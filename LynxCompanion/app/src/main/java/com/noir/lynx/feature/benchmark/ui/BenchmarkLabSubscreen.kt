@@ -311,7 +311,7 @@ private fun LiveBenchmarkStudioHeroCard(
 
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "LIVE HARDWARE PROFILER",
+                            text = "STUDIO PROFILER FRAME PACING",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = if (isRunning) AccentOrange else AccentPurple,
@@ -331,7 +331,7 @@ private fun LiveBenchmarkStudioHeroCard(
                                     )
                             )
                             Text(
-                                text = if (isRunning) "MEREKAM PRESENTATION TIMESTAMPS" else "FRAME PACING STUDIO SIAP",
+                                text = if (isRunning) "Merekam Presentation Timestamps..." else "Siaga Pengujian Frame Rate & Jitter",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
@@ -362,7 +362,9 @@ private fun LiveBenchmarkStudioHeroCard(
                 shape = RoundedCornerShape(14.dp),
                 color = BgElevated,
                 border = BorderStroke(0.8.dp, BorderGlass),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 50.dp)
             ) {
                 Row(
                     modifier = Modifier
@@ -510,7 +512,7 @@ private fun LiveBenchmarkStudioHeroCard(
                         val (verdictText, verdictColor) = when {
                             result.jankyFramesPercent <= 5f -> "Ultra Smooth — Frame Pacing Sangat Stabil" to AccentGreen
                             result.jankyFramesPercent <= 15f -> "Sangat Baik — Stabilitas Tinggi" to AccentCyan
-                            else -> "Variasi Frametime Terdeteksi" to AccentOrange
+                            else -> "Fluktuasi Moderat — Variasi Terdeteksi" to AccentOrange
                         }
                         Surface(
                             shape = RoundedCornerShape(6.dp),
@@ -530,7 +532,7 @@ private fun LiveBenchmarkStudioHeroCard(
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             MetricChip("1% LOW", "${String.format(Locale.US, "%.1f", result.fps1PercentLow)} FPS", AccentCyan, Modifier.weight(1f))
                             MetricChip("JITTER", "±${String.format(Locale.US, "%.1f", result.frametimeJitterMs)} ms", AccentPurple, Modifier.weight(1f))
-                            MetricChip("JANK FRAME", "${result.jankyFramesPercent}%", if (result.jankyFramesPercent > 10f) AccentRed else AccentGreen, Modifier.weight(1f))
+                            MetricChip("FRAME JANK", "${result.jankyFramesPercent}%", if (result.jankyFramesPercent > 15f) AccentOrange else AccentGreen, Modifier.weight(1f))
                             MetricChip("SAMPLED", "${result.sampledFrames}", TextPrimary, Modifier.weight(1f))
                         }
 
@@ -566,13 +568,17 @@ private fun LiveBenchmarkStudioHeroCard(
                         border = BorderStroke(1.dp, if (isSel) AccentPurple else BorderGlass),
                         modifier = Modifier
                             .weight(1f)
+                            .defaultMinSize(minHeight = 48.dp)
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onSelectDuration(sec)
                             }
                     ) {
                         Box(
-                            modifier = Modifier.padding(vertical = 10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -675,13 +681,13 @@ private fun SystemOptimizationSuiteCard(
                     Icon(Icons.Default.Build, null, tint = AccentCyan, modifier = Modifier.size(20.dp))
                 }
                 Column {
-                    Text("SUITE OPTIMASI & STORAGE", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = AccentCyan, letterSpacing = 0.5.sp)
-                    Text("Pemeliharaan Sistem 1-Klik", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                    Text("SUITE PEMELIHARAAN SISTEM", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = AccentCyan, letterSpacing = 0.5.sp)
+                    Text("Optimasi I/O Storage, RAM & Kernel", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                 }
             }
 
             Text(
-                text = "Pembersihan memori fisik, defragmentasi database aplikasi Android, dan trim blok penyimpanan flash NAND.",
+                text = "Pembersihan memori fisik, defragmentasi database aplikasi Android, dan pemulihan parameter kernel secara aman.",
                 fontSize = 11.sp,
                 color = TextSecondary,
                 lineHeight = 15.sp
@@ -705,7 +711,7 @@ private fun SystemOptimizationSuiteCard(
 
                 // Module 2: CCleaner
                 OptimizationActionTile(
-                    title = "Jalankan CCleaner (Memory Purge)",
+                    title = "Pembersihan Memori (CCleaner Purge)",
                     subtitle = "Memadatkan ZRAM swap, membersihkan cache kernel L1/L2/L3 (drop_caches 3), dan merapikan log crash.",
                     icon = Icons.Default.CleaningServices,
                     accent = AccentBlue,
@@ -733,7 +739,7 @@ private fun SystemOptimizationSuiteCard(
 
                 // Module 4: Reset Aman Kernel
                 OptimizationActionTile(
-                    title = "Reset Aman Kernel ke Bawaan (Stock Safe)",
+                    title = "Reset Aman Konfigurasi Kernel",
                     subtitle = "Kembalikan seluruh parameter CPU, GPU, governor, dan I/O scheduler ke konfigurasi awal OEM.",
                     icon = Icons.Default.RestartAlt,
                     accent = AccentGreen,
@@ -948,13 +954,13 @@ private fun SavedBenchmarkItemRow(
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onDelete()
                     },
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.DeleteOutline,
                         contentDescription = "Hapus Sesi",
                         tint = AccentRed.copy(alpha = 0.85f),
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -1173,7 +1179,7 @@ private fun BenchmarkSessionDetailDialog(
                         border = BorderStroke(0.8.dp, BorderSubtle),
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 46.dp)
+                            .heightIn(min = 50.dp)
                     ) {
                         Text("Tutup", color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
@@ -1187,7 +1193,7 @@ private fun BenchmarkSessionDetailDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = AccentPurple),
                         modifier = Modifier
                             .weight(1.4f)
-                            .heightIn(min = 46.dp)
+                            .heightIn(min = 50.dp)
                     ) {
                         Icon(Icons.Default.ContentCopy, null, tint = Color.White, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
@@ -1210,17 +1216,18 @@ private fun MetricChip(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(10.dp),
         color = BgCard,
-        border = BorderStroke(0.6.dp, BorderSubtle),
+        border = BorderStroke(0.8.dp, BorderGlass),
         modifier = modifier
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(label, fontSize = 8.sp, color = TextTertiary, fontWeight = FontWeight.Bold)
-            Text(value, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = accent, maxLines = 1)
+            Text(label, fontSize = 8.5.sp, color = TextTertiary, fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp)
+            Spacer(Modifier.height(2.dp))
+            Text(value, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = accent, maxLines = 1)
         }
     }
 }
@@ -1278,13 +1285,13 @@ private fun OptimizationActionTile(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(10.dp))
                         .background(accent.copy(alpha = 0.15f))
-                        .border(BorderStroke(0.8.dp, accent.copy(alpha = 0.4f)), RoundedCornerShape(8.dp)),
+                        .border(BorderStroke(0.8.dp, accent.copy(alpha = 0.45f)), RoundedCornerShape(10.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(icon, null, tint = accent, modifier = Modifier.size(18.dp))
+                    Icon(icon, null, tint = accent, modifier = Modifier.size(19.dp))
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1293,17 +1300,28 @@ private fun OptimizationActionTile(
                 }
             }
 
-            Button(
+            Surface(
                 onClick = onClick,
                 enabled = !isLoading,
                 shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = accent),
-                modifier = Modifier.heightIn(min = 44.dp)
+                color = accent.copy(alpha = 0.12f),
+                border = BorderStroke(0.8.dp, accent.copy(alpha = 0.45f)),
+                modifier = Modifier.defaultMinSize(minWidth = 100.dp, minHeight = 48.dp)
             ) {
-                if (isLoading) {
-                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
-                } else {
-                    Text(buttonText, color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                Box(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isLoading) {
+                        CircularProgressIndicator(color = accent, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                    } else {
+                        Text(
+                            text = buttonText,
+                            color = accent,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }
