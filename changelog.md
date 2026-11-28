@@ -17,6 +17,15 @@ Released on: 2026-11-29
     - Tombol aksi per-item pada Pengelola Skrip Shell (*Jalankan, Edit, Hapus*): dinaikkan dari 36dp menjadi `size = 48.dp`.
     - Tombol aksi pada Konsol Log dmesg (*Segarkan* dan *Salin Log*): dinaikkan dari 40dp menjadi `size = 48.dp`.
 
+# Lynx Universal [Anti-Stuck 33W Direct Charge Re-Arm & Penghapusan Reset PE20/PE40 Cold-Plug] 7.0.0-RC491
+Released on: 2026-11-29
+> Lynx Kernel Manager v3.4.108
+
+### Native Core — Smart 33W Direct Charge (`native/lynxd/src/hardware/charging.rs`)
+- **Deteksi Anti-Stuck 5V Buck Pada Perangkat `RT9759` 2:1 Direct Charge**:
+  - Memperbaiki *fast-path* `enforce_live_charging_invariants` yang sebelumnya melewati pemeriksaan *re-arm* DV2 saat arus buck 5V mencapai `>= 2500 mA`, kini memastikan perangkat `RT9759` selalu mengecek tegangan VBUS (`>= 6,5V`) atau arus `>= 3500 mA` agar tidak pernah terjebak di buck 5V (`~2,3–2,6 A`).
+  - Memperluas guard `should_mtk_hyper_rearm_dv2` (`cur_now_ma < 3200`, `batt_temp_c < 45,5°C`, `cur_cap < 92%`) dan menghapus reset `pe20=0`/`pe40=0` saat cabut kabel agar *handshake* colok ulang instan tanpa *race*.
+
 # Lynx Universal [Anti-Micro-Stutter Gaming MountX Non-MGLRU, CFS 120Hz, Isolasi IRQ Big Core & Zero Thermal Degradation Performance/Extreme] 7.0.0-RC490
 Released on: 2026-11-29
 > Lynx Kernel Manager v3.4.108
