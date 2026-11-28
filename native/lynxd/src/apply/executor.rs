@@ -207,13 +207,15 @@ impl ProfileExecutor {
 
         // ── Phase 6c: OEM Throttler Process Neutralization & Active Marker ──
         let is_perf_or_ext = matches!(plan.base_profile, "extreme" | "performance");
+        let hyper_charging_active = ChargingRegulator::is_hyper_charging_active();
+        let pause_charging_throttlers = is_perf_or_ext || hyper_charging_active;
         let is_qcom = plan.vendor == crate::hardware::Vendor::Qualcomm;
         if is_qcom {
             // NEVER freeze thermal-engine on Qualcomm! It provides Thermal HAL and IPC deadlock freezes system_server.
-            ChargingRegulator::signal_processes(&["mi_thermald", "ituxd"], is_perf_or_ext);
+            ChargingRegulator::signal_processes(&["mi_thermald", "ituxd"], pause_charging_throttlers);
             ChargingRegulator::signal_processes(&["thermal-engine", "thermal-engine-v2"], false);
         } else {
-            ChargingRegulator::signal_processes(&["mi_thermald", "ituxd"], is_perf_or_ext);
+            ChargingRegulator::signal_processes(&["mi_thermald", "ituxd"], pause_charging_throttlers);
         }
         crate::subsystems::thermal::ThermalController::un_isolate_all_cpus();
 

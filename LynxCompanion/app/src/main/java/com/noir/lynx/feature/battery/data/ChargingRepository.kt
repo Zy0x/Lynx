@@ -358,6 +358,12 @@ class ChargingRepository(
                 else -> 2000
             }
 
+            val nativeCmd = "if [ -x '$LYNXD_PATH' ]; then '$LYNXD_PATH' charging mode $normalizedMode $targetMa && echo ok; fi"
+            val fastRes = Shell.cmd(nativeCmd).exec()
+            if (fastRes.isSuccess && fastRes.out.any { it.trim() == "ok" }) {
+                return@withContext true
+            }
+
             Shell.cmd(
                 "rm -f /dev/lynx_bypass_active /dev/lynx_charging_state /dev/lynx_standard_charging; " +
                 "if [ -e /proc/lynx/bypass_charging ]; then " +
@@ -377,12 +383,6 @@ class ChargingRepository(
                 "echo 0 > /sys/class/power_supply/battery/input_suspend 2>/dev/null; " +
                 "fi"
             ).exec()
-
-            val nativeCmd = "if [ -x '$LYNXD_PATH' ]; then '$LYNXD_PATH' charging mode $normalizedMode $targetMa && echo ok; fi"
-            val fastRes = Shell.cmd(nativeCmd).exec()
-            if (fastRes.isSuccess && fastRes.out.any { it.trim() == "ok" }) {
-                return@withContext true
-            }
 
             // Fallback: batch write config state keys when native daemon is not reachable
             if (repository.isModuleInstalled()) {

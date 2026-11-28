@@ -113,11 +113,6 @@ object ExtremeChargingScript {
                     qcom_ua=6000000
                     qcom_usb_ua=6000000
                     qcom_ma=6000
-                elif [ -f /sys/class/power_supply/usb/hw_current_max ]; then
-                    read -r hw_max < /sys/class/power_supply/usb/hw_current_max 2>/dev/null
-                    if [ "${'$'}hw_max" -ge 1500000 ] 2>/dev/null && [ "${'$'}hw_max" -le 3000000 ] 2>/dev/null; then
-                        qcom_usb_ua="${'$'}hw_max"
-                    fi
                 fi
                 for node in /sys/class/power_supply/battery/constant_charge_current_max \
                             /sys/class/power_supply/battery/constant_charge_current \

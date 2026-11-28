@@ -39,10 +39,16 @@ class LynxPowerReceiver : BroadcastReceiver() {
             val pendingResult = goAsync()
             CoroutineScope(Dispatchers.IO).launch {
                 try {
-                    val state = LynxRepository.readState().charging
-                    if (state.extremeChargingEnabled || state.bypassEnabled || state.chargingMode == "hyper") {
-                        Log.i("LynxPowerReceiver", "Re-asserting hardware charging mode (extreme=${state.extremeChargingEnabled}, bypass=${state.bypassEnabled})...")
-                        LynxRepository.applySavedChargingConfig()
+                    val daemonAlive = com.topjohnwu.superuser.Shell.cmd("pgrep -f 'lynxd daemon' >/dev/null 2>&1 && echo 1 || echo 0")
+                        .exec().out.firstOrNull()?.trim() == "1"
+                    if (action == Intent.ACTION_POWER_CONNECTED && daemonAlive) {
+                        Log.i("LynxPowerReceiver", "Native lynxd daemon already running; letting daemon handle cold-plug handshake without race.")
+                    } else {
+                        val state = LynxRepository.readState().charging
+                        if (state.extremeChargingEnabled || state.bypassEnabled || state.chargingMode == "hyper") {
+                            Log.i("LynxPowerReceiver", "Re-asserting hardware charging mode (extreme=${state.extremeChargingEnabled}, bypass=${state.bypassEnabled})...")
+                            LynxRepository.applySavedChargingConfig()
+                        }
                     }
                 } catch (e: Exception) {
                     Log.e("LynxPowerReceiver", "Error in power connected receiver: ${e.message}")
@@ -60,7 +66,13 @@ class LynxPowerReceiver : BroadcastReceiver() {
             val pendingResult = goAsync()
             CoroutineScope(Dispatchers.IO).launch {
                 try {
-                    LynxRepository.handlePowerDisconnected()
+                    val daemonAlive = com.topjohnwu.superuser.Shell.cmd("pgrep -f 'lynxd daemon' >/dev/null 2>&1 && echo 1 || echo 0")
+                        .exec().out.firstOrNull()?.trim() == "1"
+                    if (daemonAlive) {
+                        Log.i("LynxPowerReceiver", "Native lynxd daemon already running; skipping duplicate disconnect cleanup.")
+                    } else {
+                        LynxRepository.handlePowerDisconnected()
+                    }
                 } catch (e: Exception) {
                     Log.e("LynxPowerReceiver", "Error in power disconnected receiver: ${e.message}")
                 } finally {

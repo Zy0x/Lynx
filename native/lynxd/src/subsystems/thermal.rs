@@ -131,6 +131,23 @@ impl ThermalController {
         if Path::new(crate::hardware::mtk::MtkHardware::LYNX_THERMAL_SILENCER).exists() {
             Self::write_opt(crate::hardware::mtk::MtkHardware::LYNX_THERMAL_SILENCER, "1");
         }
+        // 1b. Cold-boot anti-lag process flood quarantine: contain dex2oat & background storms
+        // to Little cores (0-2) with low CFS shares while keeping top-app/foreground latency-sensitive.
+        for grp in &["background", "dex2oat"] {
+            for root in &["/dev/cpuset", "/sys/fs/cgroup/cpuset"] {
+                let p = format!("{}/{}/cpus", root, grp);
+                if Path::new(&p).exists() {
+                    Self::write_opt(&p, "0-2");
+                }
+            }
+            let shares = format!("/dev/cpuctl/{}/cpu.shares", grp);
+            if Path::new(&shares).exists() {
+                Self::write_opt(&shares, "64");
+            }
+        }
+        if Path::new("/dev/cpuctl/top-app/cpu.uclamp.latency_sensitive").exists() {
+            Self::write_opt("/dev/cpuctl/top-app/cpu.uclamp.latency_sensitive", "1");
+        }
         // 2. MediaTek PPM dynamic thermal policy pause (never hardcoded index)
         if let Ok(ppm) = std::fs::read_to_string("/proc/ppm/policy_status") {
             if let Some(idx) = Self::parse_ppm_policy_index(&ppm, "PPM_POLICY_THERMAL") {
@@ -187,7 +204,9 @@ impl ThermalController {
         if Self::user_explicitly_bypassed_thermal() {
             return;
         }
-        if Path::new(crate::hardware::mtk::MtkHardware::LYNX_THERMAL_SILENCER).exists() {
+        if !crate::hardware::ChargingRegulator::is_hyper_charging_active()
+            && Path::new(crate::hardware::mtk::MtkHardware::LYNX_THERMAL_SILENCER).exists()
+        {
             Self::write_opt(crate::hardware::mtk::MtkHardware::LYNX_THERMAL_SILENCER, "0");
         }
         if let Ok(ppm) = std::fs::read_to_string("/proc/ppm/policy_status") {
@@ -195,6 +214,14 @@ impl ThermalController {
                 Self::write_opt("/proc/ppm/policy_status", format!("{} 1", idx));
             }
         }
+        // Release cold-boot background/dex2oat CFS shares & restore normal Balanced cpuset cleanly
+        for grp in &["background", "dex2oat"] {
+            let shares = format!("/dev/cpuctl/{}/cpu.shares", grp);
+            if Path::new(&shares).exists() {
+                Self::write_opt(&shares, "128");
+            }
+        }
+        let _ = crate::subsystems::cpuset::CpusetController::apply_preset("balanced");
     }
 
     /// Starts (or refreshes) the universal 60-second cold-boot Big-Core thermal burst window.
@@ -619,12 +646,32 @@ impl ThermalController {
         Self::un_isolate_all_cpus();
     }
 
+    #[inline]
+    pub(crate) fn should_skip_restore_during_hyper(name_lower: &str, hyper_charging: bool) -> bool {
+        hyper_charging
+            && (name_lower.contains("battery")
+                || name_lower.contains("bms")
+                || name_lower.contains("bcct")
+                || name_lower.contains("chg"))
+    }
+
     /// Applies thermal mode (conservative, balanced, stable, gaming, extreme, bypass).
     pub fn set_mode(mode: &str) -> String {
         let m = mode.trim().to_lowercase();
         match m.as_str() {
             "conservative" | "balanced" | "default" | "default_oem" | "restore" => {
-                Self::unfreeze_oem_throttlers();
+                let hyper_charging = crate::hardware::ChargingRegulator::is_hyper_charging_active();
+                if hyper_charging {
+                    // Keep charging throttlers (mi_thermald, joyose, ituxd, thermalloadalgod) paused
+                    // while Hyper Charge is actively plugged in, even when CPU profile switches to balance/powersave.
+                    crate::hardware::ChargingRegulator::signal_processes(
+                        &["thermal-engine", "thermal-engine-v2", "iomanager"],
+                        false,
+                    );
+                    Self::un_isolate_all_cpus();
+                } else {
+                    Self::unfreeze_oem_throttlers();
+                }
 
                 // Restore PPM (MTK)
                 Self::write_opt("/proc/ppm/policy_status", "3 1");
@@ -633,7 +680,9 @@ impl ThermalController {
                 Self::write_opt("/proc/ppm/cpi/cpi_enabled", "1");
                 Self::write_opt(crate::hardware::mtk::MtkHardware::CPUFREQ_IMAX_THERMAL_PROTECT, "1");
                 crate::hardware::mtk::MtkHardware::restore_orig_imax();
-                Self::write_opt(crate::hardware::mtk::MtkHardware::LYNX_THERMAL_SILENCER, "0");
+                if !hyper_charging {
+                    Self::write_opt(crate::hardware::mtk::MtkHardware::LYNX_THERMAL_SILENCER, "0");
+                }
                 crate::hardware::mtk::MtkHardware::restore_orig_gpu_max_khz();
 
                 // Restore GPU limits (MTK)
@@ -650,19 +699,29 @@ impl ThermalController {
                 Self::write_opt("/sys/class/kgsl/kgsl-3d0/throttling", "1");
                 Self::write_opt("/sys/class/kgsl/kgsl-3d0/thermal_pwrlevel", "0");
 
-                // Re-enable thermal zone modes
+                // Re-enable thermal zone modes (skip battery charging zones while Hyper Charge is active)
                 for id in 0..128 {
                     let tz_dir = format!("/sys/class/thermal/thermal_zone{}", id);
                     if Path::new(&tz_dir).exists() {
-                        Self::write_opt(format!("{}/mode", tz_dir), "enabled");
+                        let skip = Self::read_trimmed(format!("{}/type", tz_dir))
+                            .map(|t| Self::should_skip_restore_during_hyper(&t.to_lowercase(), hyper_charging))
+                            .unwrap_or(false);
+                        if !skip {
+                            Self::write_opt(format!("{}/mode", tz_dir), "enabled");
+                        }
                     }
                 }
 
-                // Reset cooling devices
+                // Reset cooling devices (skip BCCT/ABCCT/battery coolers while Hyper Charge is active)
                 for id in 0..128 {
                     let cdev_dir = format!("/sys/class/thermal/cooling_device{}", id);
                     if Path::new(&cdev_dir).exists() {
-                        Self::write_opt(format!("{}/cur_state", cdev_dir), "0");
+                        let skip = Self::read_trimmed(format!("{}/type", cdev_dir))
+                            .map(|t| Self::should_skip_restore_during_hyper(&t.to_lowercase(), hyper_charging))
+                            .unwrap_or(false);
+                        if !skip {
+                            Self::write_opt(format!("{}/cur_state", cdev_dir), "0");
+                        }
                     }
                 }
                 Self::un_isolate_all_cpus();
@@ -985,5 +1044,15 @@ mod tests {
             ThermalController::boot_burst_should_restore(1020, 1060, 39.0, 75.0, true, "performance", true),
             Some("handoff_game")
         );
+    }
+
+    #[test]
+    fn hyper_charging_shields_battery_zones_and_coolers_during_profile_restore() {
+        assert!(ThermalController::should_skip_restore_during_hyper("battery", true));
+        assert!(ThermalController::should_skip_restore_during_hyper("bms", true));
+        assert!(ThermalController::should_skip_restore_during_hyper("mtk-bcct-0", true));
+        assert!(ThermalController::should_skip_restore_during_hyper("charger-chg", true));
+        assert!(!ThermalController::should_skip_restore_during_hyper("cpu-1-0-step", true));
+        assert!(!ThermalController::should_skip_restore_during_hyper("battery", false));
     }
 }

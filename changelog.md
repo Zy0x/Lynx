@@ -1,10 +1,23 @@
+# Lynx Universal [Perisai Hyper Charge Menyeluruh: Layar Mati/Hidup, Transisi Profil & Anti-Race Cold Plug] 7.0.0-RC488
+Released on: 2026-11-29
+> Lynx Kernel Manager v3.4.107
+
+### Native Core & Thermal Shield (`native/lynxd/src/hardware/charging.rs`, `subsystems/thermal.rs`, `apply/executor.rs`)
+- **Anti-Interferensi Saat Peralihan Profil & Layar Mati/Hidup**:
+  - Menambahkan `is_hyper_charging_active()` dan proteksi pada `ProfileExecutor` serta `ThermalController::set_mode` agar perpindahan profil (misalnya keluar dari game ke `balance`/`powersave`) tidak me-`SIGCONT` daemon pembatas pengisian daya (`mi_thermald`, `ituxd`, `com.xiaomi.joyose`), tidak me-reset `battery`/`bms`/`bcct` zone, dan tidak menonaktifkan `/proc/lynx/thermal_silencer` selama Hyper Charge aktif.
+  - Mengamankan penyegaran perisai proses termal periodik (`LAST_HYPER_DAEMON_SHIELD_EPOCH`) di `enforce_live_charging_invariants` serta memastikan node QCOM di `apply_charger_thermal_neutralization` tetap berizin baca-tulis (`0666`) agar tidak mengunci HAL.
+- **Deteksi Port Laptop Anti-False-Positive (`classify_is_laptop_port`)**:
+  - Memprioritaskan pembacaan `usb/real_type` bersama `usb/type` agar `USB_DCP`/`USB_HVDCP`/`USB_PD` selalu teridentifikasi sebagai pengisi daya cepat walau `usb/type` masih sementara melaporkan `"USB"` saat awal colok, serta memakai status UDC (`configured`) / jendela APSD 3 detik untuk mencegah pemangkasan dini 1500 mA saat *cold plug*.
+
+### Companion App (`LynxPowerReceiver.kt`, `ChargingRepository.kt`, `ExtremeChargingScript.kt`)
+- Menghilangkan balapan *cold-plug* dengan mengecek apakah daemon `lynxd` sudah aktif sebelum menjalankan fallback `ACTION_POWER_CONNECTED`/`DISCONNECTED`, memprioritaskan `lynxd charging mode` sebelum menghapus marker state, serta membersihkan fallback sisa pembacaan dinamis `usb/hw_current_max` pada `ExtremeChargingScript`.
 # Lynx Universal [Penyelarasan Judul Halaman Audio & Haptic serta Indikator Hub] 7.0.0-RC487
 Released on: 2026-11-29
 > Lynx Kernel Manager v3.4.106
 
 ### UI/UX & Companion App (`feature/navigation/model/TuningCategory.kt`, `ui/TuningTabContent.kt`)
 - **Penamaan Halaman & Subjudul Konsisten**: Mengubah judul kategori dan header sub-halaman dari *"Sound & Audio Subsystem"* menjadi **"Audio & Haptic"** dengan subjudul *"Low-Latency MMAP, DAC Gain & Haptic Motor"*.
-- **Indikator Status Hub**: Kartu `Audio & Haptic` pada Pusat Tuning kini menampilkan status gabungan `Gain • Haptic <persen>%` ketika driver Sound Control & Haptic terdeteksi.
+- **Indikator Status Hub**: Kartu `Audio & Haptic` pada Pusat Tuning kini menampilkan status gabungan `Gain ï¿½ Haptic <persen>%` ketika driver Sound Control & Haptic terdeteksi.
 # Lynx Universal [Universal Haptic & Vibrator Control, Tab Haptic Audio & Persistensi Boot] 7.0.0-RC486
 Released on: 2026-11-29
 > Lynx Kernel Manager v3.4.105
@@ -12,7 +25,7 @@ Released on: 2026-11-29
 ### UI/UX & Companion App (`feature/audio/ui/AudioHapticTab.kt`)
 - **Tab baru "Haptic" di halaman Audio (Audio & Haptic)**:
   - Kartu status driver: nama driver, kekuatan aktif, VMAX/Gain, dan frekuensi resonansi motor LRA (`f0`).
-  - Slider intensitas getar 0–100% (hingga 135% Boost aman jika driver mendukung) + preset sekali ketuk: Off, Halus, Normal, Penuh, Boost.
+  - Slider intensitas getar 0ï¿½100% (hingga 135% Boost aman jika driver mendukung) + preset sekali ketuk: Off, Halus, Normal, Penuh, Boost.
   - Uji respons getar langsung: Klik Singkat (25 ms) dan Pulsa Panjang (200 ms).
   - Opsi lanjutan: terapkan otomatis saat boot dan kompensasi tegangan baterai (bila didukung).
   - Seluruh tombol dan preset memenuhi target sentuh minimal 48 dp.

@@ -749,37 +749,112 @@ impl ChargingRegulator {
         }
     }
 
-    /// Checks if connected power source is a laptop / computer USB port (SDP/CDP).
-    pub fn is_laptop_port() -> bool {
-        let chg_type = Self::read_node(&format!("{}/Charger_Type", MTK_DIR)).unwrap_or_default();
+    /// Checks whether Hyper / Extreme charging mode is configured and a power cable is physically connected.
+    pub fn is_hyper_charging_active() -> bool {
+        if !Self::is_hardware_plugged() || Path::new("/dev/lynx_bypass_active").exists() {
+            return false;
+        }
+        let cfg = ConfigStore::load_charging_config();
+        !cfg.bypass_enabled && (cfg.charging_mode == "hyper" || cfg.extreme_charging_enabled)
+    }
+
+    pub(crate) fn classify_is_laptop_port(
+        chg_type: &str,
+        usb_type: &str,
+        real_type: &str,
+        usb_cmax: i64,
+        adpv_mv: i64,
+        pd_active: bool,
+        typec_pd: bool,
+        udc_configured: bool,
+        plugged_elapsed: u64,
+    ) -> bool {
         if chg_type == "4" || chg_type == "9" || chg_type == "5" || chg_type == "7" {
             return false;
         }
-        let ptyp = Self::read_node(&format!("{}/type", USB_DIR))
-            .or_else(|| Self::read_node(&format!("{}/real_type", USB_DIR)))
-            .or_else(|| Self::read_node(&format!("{}/Charger_Type", MTK_DIR)))
-            .unwrap_or_default()
-            .to_uppercase();
-        if ptyp.contains("PD") || ptyp.contains("DCP") || ptyp.contains("HVDCP") {
+        if pd_active || typec_pd {
             return false;
         }
-        if Self::read_node(&format!("{}/pd_active", USB_DIR)).map(|v| v.trim() != "0" && !v.is_empty()).unwrap_or(false) {
+        let usb_u = usb_type.trim().to_ascii_uppercase();
+        let real_u = real_type.trim().to_ascii_uppercase();
+        // Fast-charge adapters (`PD`/`DCP`/`HVDCP`) take strict precedence even when
+        // `usb/type` still reads `"USB"` transiently during BC1.2/QC cold-plug transition.
+        if real_u.contains("PD")
+            || real_u.contains("DCP")
+            || real_u.contains("HVDCP")
+            || usb_u.contains("PD")
+            || usb_u.contains("DCP")
+            || usb_u.contains("HVDCP")
+        {
             return false;
         }
-        if Self::read_node("/sys/class/typec/port0-partner/supports_usb_power_delivery").map(|v| v.trim() == "yes").unwrap_or(false) {
-            return false;
+        if real_u.contains("SDP")
+            || real_u.contains("CDP")
+            || real_u.contains("PC")
+            || usb_u.contains("SDP")
+            || usb_u.contains("CDP")
+            || usb_u.contains("PC")
+        {
+            return true;
         }
-        if ptyp == "USB" {
-            let usb_cmax = Self::read_i64(&format!("{}/current_max", USB_DIR)).unwrap_or(500_000);
-            let adpv = Self::read_i64(&format!("{}/ADC_Charger_Voltage", MTK_DIR))
-                .or_else(|| Self::read_i64(&format!("{}/voltage_now", USB_DIR)))
-                .unwrap_or(0);
-            let adpv_mv = if adpv > 100_000 { adpv / 1000 } else { adpv };
-            if usb_cmax <= 900_000 && adpv_mv < 6500 {
-                return true;
+        let bare_usb = real_u == "USB"
+            || real_u == "USB_FLOAT"
+            || (real_u.is_empty() && usb_u == "USB");
+        if bare_usb && usb_cmax <= 900_000 && adpv_mv < 6500 {
+            // Confirm enumerated PC USB host immediately via UDC state; otherwise wait 3s for APSD
+            // to settle so cold-plugged wall chargers are never prematurely capped to 1500mA at t=0s.
+            return udc_configured || plugged_elapsed >= 3;
+        }
+        false
+    }
+
+    fn is_udc_host_configured() -> bool {
+        if let Ok(entries) = fs::read_dir("/sys/class/udc") {
+            for entry in entries.flatten() {
+                if let Some(st) = Self::read_node(&entry.path().join("state").to_string_lossy()) {
+                    if st.trim().eq_ignore_ascii_case("configured") {
+                        return true;
+                    }
+                }
             }
         }
-        ptyp.contains("SDP") || ptyp.contains("CDP") || ptyp.contains("PC")
+        Self::read_node("/sys/class/android_usb/android0/state")
+            .or_else(|| Self::read_node("/sys/devices/virtual/android_usb/android0/state"))
+            .map(|s| s.trim().eq_ignore_ascii_case("configured"))
+            .unwrap_or(false)
+    }
+
+    /// Checks if connected power source is a laptop / computer USB port (SDP/CDP).
+    pub fn is_laptop_port() -> bool {
+        let chg_type = Self::read_node(&format!("{}/Charger_Type", MTK_DIR)).unwrap_or_default();
+        let usb_type = Self::read_node(&format!("{}/type", USB_DIR)).unwrap_or_default();
+        let real_type = Self::read_node(&format!("{}/real_type", USB_DIR)).unwrap_or_default();
+        let usb_cmax = Self::read_i64(&format!("{}/current_max", USB_DIR)).unwrap_or(500_000);
+        let adpv = Self::read_i64(&format!("{}/ADC_Charger_Voltage", MTK_DIR))
+            .or_else(|| Self::read_i64(&format!("{}/voltage_now", USB_DIR)))
+            .unwrap_or(0);
+        let adpv_mv = if adpv > 100_000 { adpv / 1000 } else { adpv };
+        let pd_active = Self::read_node(&format!("{}/pd_active", USB_DIR))
+            .map(|v| v.trim() != "0" && !v.is_empty())
+            .unwrap_or(false);
+        let typec_pd = Self::read_node("/sys/class/typec/port0-partner/supports_usb_power_delivery")
+            .map(|v| v.trim().eq_ignore_ascii_case("yes"))
+            .unwrap_or(false);
+        let udc_configured = Self::is_udc_host_configured();
+        let now_sec = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        let plugged_at = PLUGGED_AT_EPOCH.load(Ordering::Relaxed);
+        let plugged_elapsed = if plugged_at > 0 { now_sec.saturating_sub(plugged_at) } else { 999 };
+        Self::classify_is_laptop_port(
+            &chg_type,
+            &usb_type,
+            &real_type,
+            usb_cmax,
+            adpv_mv,
+            pd_active,
+            typec_pd,
+            udc_configured,
+            plugged_elapsed,
+        )
     }
 
     /// Detects whether an active USB Power Delivery (USB-PD / Type-C PD / PPS) contract is established.
@@ -1649,6 +1724,20 @@ impl ChargingRegulator {
 
         let is_hyper = cfg.charging_mode == "hyper" || cfg.extreme_charging_enabled;
         let is_qcom = Self::is_qualcomm_soc();
+        if is_hyper && !Self::is_laptop_port() {
+            static LAST_HYPER_DAEMON_SHIELD_EPOCH: AtomicU64 = AtomicU64::new(0);
+            let now_shield = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+            let prev_shield = LAST_HYPER_DAEMON_SHIELD_EPOCH.load(Ordering::Relaxed);
+            if now_shield.saturating_sub(prev_shield) >= 30 {
+                LAST_HYPER_DAEMON_SHIELD_EPOCH.store(now_shield, Ordering::Relaxed);
+                Self::signal_processes(Self::THERMAL_PROCESS_NAMES, true);
+                if is_qcom {
+                    Self::signal_processes(&["thermal-engine", "thermal-engine-v2"], false);
+                } else {
+                    Self::signal_processes(&["ituxd"], true);
+                }
+            }
+        }
 
         if is_qcom {
             // Keep Qualcomm battery telemetry strictly authentic and remove any residual spoofed files
@@ -3808,10 +3897,17 @@ impl ChargingRegulator {
         }
 
         // 7. Qualcomm Snapdragon Platform Thermal Uncaps & BMS JEITA Expansion
-        Self::write_node_lock(&format!("{}/system_temp_level", QC_DIR), "0");
-        Self::write_node_lock(&format!("{}/system_temp_level", BATT_DIR), "0");
+        let write_thermal_node = |path: &str, val: &str| {
+            if Self::is_qualcomm_soc() {
+                Self::write_node(path, val);
+            } else {
+                Self::write_node_lock(path, val);
+            }
+        };
+        write_thermal_node(&format!("{}/system_temp_level", QC_DIR), "0");
+        write_thermal_node(&format!("{}/system_temp_level", BATT_DIR), "0");
         Self::write_node(&format!("{}/temp_state", BATT_DIR), "0");
-        Self::write_node_lock(&format!("{}/thermal_input_current_limit", BATT_DIR), "-1");
+        write_thermal_node(&format!("{}/thermal_input_current_limit", BATT_DIR), "-1");
         let fv_uv_str = Self::probe_hardware_voltage_ceiling_uv().to_string();
         Self::write_node(&format!("{}/step_charging_enabled", BATT_DIR), "0");
         Self::write_node(&format!("{}/sw_jeita_enabled", BATT_DIR), "0");
@@ -3820,8 +3916,8 @@ impl ChargingRegulator {
         Self::write_node(&format!("{}/voltage_max", BATT_DIR), &fv_uv_str);
         let silicon_ceiling_ma = (Self::probe_silicon_charge_ceiling_ua() / 1000) as u32;
         let restrict_cur_str = silicon_ceiling_ma.to_string();
-        Self::write_node_lock(&format!("{}/restricted_charging", QC_DIR), "0");
-        Self::write_node_lock(&format!("{}/restricted_charging", BATT_DIR), "0");
+        write_thermal_node(&format!("{}/restricted_charging", QC_DIR), "0");
+        write_thermal_node(&format!("{}/restricted_charging", BATT_DIR), "0");
         Self::write_node(&format!("{}/restrict_cur", QC_DIR), &restrict_cur_str);
 
         // Relax BMS / Battery JEITA temperature thresholds dynamically across any device
@@ -6567,6 +6663,28 @@ mod tests {
             clean_mountinfo,
             "/odm/etc/thermal-engine.conf"
         ));
+    }
+
+    #[test]
+    fn test_classify_is_laptop_port_coldplug_and_real_type_priority() {
+        // Real type DCP / HVDCP / PD MUST beat transient usb/type="USB"
+        assert!(!ChargingRegulator::classify_is_laptop_port("", "USB", "USB_DCP", 500_000, 5000, false, false, false, 1));
+        assert!(!ChargingRegulator::classify_is_laptop_port("", "USB", "USB_HVDCP_3", 500_000, 5100, false, false, false, 1));
+        assert!(!ChargingRegulator::classify_is_laptop_port("", "USB", "USB_PD", 500_000, 5000, true, true, false, 1));
+
+        // MTK Pump Express / fast AC charger types
+        assert!(!ChargingRegulator::classify_is_laptop_port("9", "USB", "", 500_000, 5000, false, false, false, 10));
+        assert!(!ChargingRegulator::classify_is_laptop_port("4", "USB", "", 500_000, 5000, false, false, false, 10));
+
+        // Cold-plug APSD transition window (< 3s) without UDC host must NOT clamp bare "USB" to 1500mA
+        assert!(!ChargingRegulator::classify_is_laptop_port("", "USB", "USB_FLOAT", 500_000, 4860, false, false, false, 0));
+        assert!(!ChargingRegulator::classify_is_laptop_port("", "USB", "USB", 500_000, 5000, false, false, false, 2));
+
+        // Confirmed PC USB host via UDC configured or explicit SDP/CDP/settled PC port
+        assert!(ChargingRegulator::classify_is_laptop_port("", "USB", "USB", 500_000, 5000, false, false, true, 0));
+        assert!(ChargingRegulator::classify_is_laptop_port("", "USB", "USB_SDP", 500_000, 5000, false, false, false, 1));
+        assert!(ChargingRegulator::classify_is_laptop_port("", "USB_CDP", "USB_CDP", 1_500_000, 5000, false, false, false, 1));
+        assert!(ChargingRegulator::classify_is_laptop_port("", "USB", "USB_FLOAT", 500_000, 4860, false, false, false, 3));
     }
 }
 
