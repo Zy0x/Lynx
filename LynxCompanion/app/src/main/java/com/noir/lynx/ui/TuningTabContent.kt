@@ -309,11 +309,20 @@ fun TuningTabContent(
                                 }
 
                                 item(key = "hub_card_audio") {
+                                    val audioDetail2 = when {
+                                        uiState.soundControl.isSupported && uiState.hapticControl.isSupported ->
+                                            "Gain • Haptic ${uiState.hapticControl.strengthPct}%"
+                                        uiState.hapticControl.isSupported ->
+                                            "Haptic ${uiState.hapticControl.strengthPct}%"
+                                        uiState.soundControl.isSupported ->
+                                            "Sound Control"
+                                        else -> "AAudio HAL"
+                                    }
                                     SubsystemCategoryCard(
                                         category = TuningCategory.AUDIO,
                                         badgeText = if (state.audio.lowLatencyMmap) "MMAP DMA" else "Standard",
                                         detailText1 = uiState.audioTelemetry.activeDevice,
-                                        detailText2 = if (uiState.soundControl.isSupported) "Faux Driver" else "AAudio HAL",
+                                        detailText2 = audioDetail2,
                                         onClick = {
                                             onSelectedCategoryChange("audio")
                                         },

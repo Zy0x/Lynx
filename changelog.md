@@ -1,3 +1,10 @@
+# Lynx Universal [Penyelarasan Judul Halaman Audio & Haptic serta Indikator Hub] 7.0.0-RC487
+Released on: 2026-11-29
+> Lynx Kernel Manager v3.4.106
+
+### UI/UX & Companion App (`feature/navigation/model/TuningCategory.kt`, `ui/TuningTabContent.kt`)
+- **Penamaan Halaman & Subjudul Konsisten**: Mengubah judul kategori dan header sub-halaman dari *"Sound & Audio Subsystem"* menjadi **"Audio & Haptic"** dengan subjudul *"Low-Latency MMAP, DAC Gain & Haptic Motor"*.
+- **Indikator Status Hub**: Kartu `Audio & Haptic` pada Pusat Tuning kini menampilkan status gabungan `Gain • Haptic <persen>%` ketika driver Sound Control & Haptic terdeteksi.
 # Lynx Universal [Universal Haptic & Vibrator Control, Tab Haptic Audio & Persistensi Boot] 7.0.0-RC486
 Released on: 2026-11-29
 > Lynx Kernel Manager v3.4.105
