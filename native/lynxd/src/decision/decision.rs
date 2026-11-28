@@ -243,20 +243,10 @@ impl DecisionEngine {
                 }
             }
 
-            // C. If already in requested_profile, evaluate Adaptive Governor modifier
+            // C. Performance & Extreme are unrestricted high-performance modes (bypass thermal/battery degradation).
+            // Never downgrade CPU floor, uclamp, or GPU boost mid-gameplay or trigger redundant profile re-applies.
             if self.current_profile == "performance" || self.current_profile == "extreme" {
-                if let Some((new_modifier, reason)) = self.adaptive.update(telemetry) {
-                    let target_prof = if self.current_profile == "extreme" {
-                        "extreme"
-                    } else {
-                        "performance"
-                    };
-                    return DecisionAction::ApplyModifier {
-                        target_profile: target_prof,
-                        modifier: new_modifier,
-                        reason,
-                    };
-                }
+                self.adaptive.reset();
                 return DecisionAction::MaintainCurrent;
             }
             DecisionAction::MaintainCurrent
@@ -455,7 +445,7 @@ mod tests {
     fn test_decision_inhibit_on_low_battery() {
         let mut engine = DecisionEngine::new("balance", 5);
         let mut telemetry = make_test_telemetry();
-        telemetry.raw.battery.capacity = 10; // Low battery (<= 15%)
+        telemetry.raw.battery.capacity = 5; // Critical emergency battery (<= 5%)
 
         let game_app = ForegroundApp {
             package: "com.miHoYo.GenshinImpact".to_string(),
@@ -493,32 +483,16 @@ mod tests {
         assert!(matches!(action1, DecisionAction::ApplyProfile { target_profile: "performance", .. }));
         engine.notify_applied("performance");
 
-        // 2. Temp elevates to 46.0°C: ApplyModifier ThermalCooling
+        // 2. Temp elevates to 46.0°C and 49.0°C: Performance/Extreme bypass thermal degradation
         telemetry.derived.temp_celsius_float = 46.0;
         let action2 = engine.evaluate(Some(&game_app), ScreenState::On, &telemetry, 101);
-        match action2 {
-            DecisionAction::ApplyModifier { target_profile, modifier, .. } => {
-                assert_eq!(target_profile, "performance");
-                assert_eq!(modifier, ModifierLevel::ThermalCooling);
-            }
-            _ => panic!("Expected ApplyModifier ThermalCooling"),
-        }
+        assert_eq!(action2, DecisionAction::MaintainCurrent);
+        assert_eq!(engine.current_modifier(), ModifierLevel::None);
 
-        // 3. Next tick at 46.5°C: remains in ThermalCooling without redundant mutations
-        telemetry.derived.temp_celsius_float = 46.5;
+        telemetry.derived.temp_celsius_float = 49.0;
         let action3 = engine.evaluate(Some(&game_app), ScreenState::On, &telemetry, 102);
         assert_eq!(action3, DecisionAction::MaintainCurrent);
-
-        // 4. Temp cools down to 41.0°C: releases modifier back to None
-        telemetry.derived.temp_celsius_float = 41.0;
-        let action4 = engine.evaluate(Some(&game_app), ScreenState::On, &telemetry, 103);
-        match action4 {
-            DecisionAction::ApplyModifier { target_profile, modifier, .. } => {
-                assert_eq!(target_profile, "performance");
-                assert_eq!(modifier, ModifierLevel::None);
-            }
-            _ => panic!("Expected ApplyModifier None"),
-        }
+        assert_eq!(engine.current_modifier(), ModifierLevel::None);
     }
 
     #[test]

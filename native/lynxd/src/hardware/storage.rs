@@ -175,9 +175,11 @@ impl StoragePolicy {
 
         match effective_type {
             BlockDeviceType::Ufs => {
+                // Keep gaming UFS/dm read_ahead at 128KB to prevent 512KB random-fault read amplification
+                // and unnecessary page-cache churn during open-world asset/shader streaming.
                 let (ra, nr, sched) = match profile_name {
-                    "extreme" => (512, 256, "kyber"),
-                    "performance" => (512, 256, "kyber"),
+                    "extreme" => (128, 256, "kyber"),
+                    "performance" => (128, 256, "kyber"),
                     "powersave" => (128, 64, "mq-deadline"),
                     _ => (256, 128, "mq-deadline"), // Balance
                 };
@@ -721,7 +723,7 @@ mod tests {
         assert_eq!(emmc_p.rq_affinity, 1);
         assert_eq!(emmc_p.wbt_lat_usec, Some(30000));
 
-        assert_eq!(ufs_p.read_ahead_kb, 512);
+        assert_eq!(ufs_p.read_ahead_kb, 128);
         assert_eq!(ufs_p.nr_requests, Some(256));
         assert_eq!(ufs_p.scheduler, "kyber");
         assert_eq!(ufs_p.rq_affinity, 2);

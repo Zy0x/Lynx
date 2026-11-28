@@ -1129,10 +1129,12 @@ impl HardwareTranslator {
             );
         }
 
+        // Performance & Extreme: 6ms CFS period / 1.0ms min_gran / 0.75ms wakeup_gran for crisp 120Hz frame
+        // preemption paired with 1.5ms migration cost so Unity/render workers stay L1/L2 cache-warm on their cores.
         let (sched_lat, sched_min_gran, sched_wakeup_gran, mig_cost, timer_mig, child_runs_first, cstate_aware) = if is_extreme {
-            ("10000000", "3000000", "2000000", "500000", "0", "1", "0")
+            ("6000000", "1000000", "750000", "1500000", "0", "1", "0")
         } else if is_perf_or_ext {
-            ("10000000", "3000000", "2000000", "500000", "1", "0", "1")
+            ("6000000", "1000000", "750000", "1500000", "1", "0", "1")
         } else if is_powersave {
             ("24000000", "6000000", "4000000", "500000", "1", "0", "1")
         } else {

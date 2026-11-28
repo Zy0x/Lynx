@@ -420,9 +420,9 @@ impl DaemonRunner {
                     if let Some(pid) = game_boost_pid {
                         crate::subsystems::GameController::optimize_pid(pid);
                     }
-                    // Keep periodic sub-millisecond thread quarantine & uclamp sweeps snappy (4s)
-                    // so late-spawned workers and PowerHAL scene-transition resets recover immediately.
-                    game_boost_recheck_at = Some(now + 4);
+                    // Keep periodic thread quarantine & uclamp sweeps lightweight (12s steady-state)
+                    // to avoid scanning 200+ /proc/<pid>/task/* entries every 4s during active combat.
+                    game_boost_recheck_at = Some(now + 12);
                 }
                 if game_mem_guard_at.map(|ts| now >= ts).unwrap_or(false) {
                     let mut triggered = false;
@@ -508,10 +508,11 @@ impl DaemonRunner {
             // Autonomous Charging Regulator & Safety Guard tick (Zero-fork native)
             ChargingRegulator::tick();
 
-            // Autonomous Scheduler & EAS Boost Priority Guardian tick (respecting active thermal/battery cooling modifiers)
+            // Autonomous Scheduler & EAS Boost Priority Guardian tick
+            // Performance & Extreme stay 100% unrestricted without thermal/battery downgrade.
             let guardian_prof = match (active_prof, current_mod) {
+                ("extreme", _) | ("performance", _) => active_prof,
                 (_, ModifierLevel::None) => active_prof,
-                ("extreme", ModifierLevel::ThermalCooling) => "performance",
                 (_, ModifierLevel::ThermalThrottled) | (_, ModifierLevel::BatterySaver) => "balance",
                 _ => active_prof,
             };

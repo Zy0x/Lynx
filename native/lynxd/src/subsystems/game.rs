@@ -337,13 +337,15 @@ impl GameController {
             Self::write_opt("/proc/sys/kernel/sched_latency_ns", "6000000");
             Self::write_opt("/proc/sys/kernel/sched_min_granularity_ns", "1000000");
             Self::write_opt("/proc/sys/kernel/sched_wakeup_granularity_ns", "750000");
-            Self::write_opt("/proc/sys/kernel/sched_migration_cost_ns", "1000000");
+            Self::write_opt("/proc/sys/kernel/sched_migration_cost_ns", "1500000");
         } else {
             Self::write_opt("/proc/sys/kernel/sched_latency_ns", "8000000");
             Self::write_opt("/proc/sys/kernel/sched_min_granularity_ns", "1500000");
             Self::write_opt("/proc/sys/kernel/sched_wakeup_granularity_ns", "1500000");
             Self::write_opt("/proc/sys/kernel/sched_migration_cost_ns", "1500000");
         }
+        // Prevent SurfaceFlinger from skipping an entire VSync when GPU render fence completes near latch deadline
+        let _ = Command::new("setprop").args(&["debug.sf.auto_latch_unsignaled", "1"]).output();
         Self::write_opt("/proc/sys/vm/watermark_boost_factor", "0");
         Self::write_opt("/proc/sys/vm/extfrag_threshold", "750");
         Self::write_opt("/proc/sys/vm/compact_unevictable_allowed", "0");
@@ -472,17 +474,19 @@ impl GameController {
         let _ = fs::remove_file("/dev/lynx_orig_cpuctl_uclamp_lat");
 
         // Balanced Schedutil Rate Limits (2ms snappy ramp-up, 3ms rapid drop to idle floor)
+        // Restore per-cluster Balance schedutil rate limits (Little 1500/3000us, Big 2500/2000us)
         for id in 0..16 {
+            let (up_us, down_us) = if id == 0 { ("1500", "3000") } else { ("2500", "2000") };
             Self::write_opt(
                 format!("/sys/devices/system/cpu/cpufreq/policy{}/schedutil/up_rate_limit_us", id),
-                "2000",
+                up_us,
             );
             Self::write_opt(
                 format!("/sys/devices/system/cpu/cpufreq/policy{}/schedutil/down_rate_limit_us", id),
-                "3000",
+                down_us,
             );
         }
-        Self::write_opt("/sys/devices/system/cpu/cpufreq/schedutil/up_rate_limit_us", "2000");
+        Self::write_opt("/sys/devices/system/cpu/cpufreq/schedutil/up_rate_limit_us", "1500");
         Self::write_opt("/sys/devices/system/cpu/cpufreq/schedutil/down_rate_limit_us", "3000");
 
         // 3. Clear Sched Lib only on kernels exposing Qualcomm/WALT sched_lib_name
@@ -493,6 +497,8 @@ impl GameController {
         Self::write_opt("/proc/sys/kernel/sched_latency_ns", "10000000");
         Self::write_opt("/proc/sys/kernel/sched_min_granularity_ns", "3000000");
         Self::write_opt("/proc/sys/kernel/sched_wakeup_granularity_ns", "2000000");
+        Self::write_opt("/proc/sys/kernel/sched_migration_cost_ns", "500000");
+        let _ = Command::new("setprop").args(&["debug.sf.auto_latch_unsignaled", "0"]).output();
         Self::prioritize_surfaceflinger(-8);
 
         // 4. Reset Audio Multiplier
@@ -1255,7 +1261,16 @@ impl GameController {
                 || lower.contains("disp")
                 || lower.contains("dsi")
                 || lower.contains("mdss")
-                || lower.contains("cmdq");
+                || lower.contains("cmdq")
+                || lower.contains("wlan")
+                || lower.contains("wifi")
+                || lower.contains("cnss")
+                || lower.contains("wmt")
+                || lower.contains("ccci")
+                || lower.contains("dpmaif")
+                || lower.contains("novatek")
+                || lower.contains("nvt-ts")
+                || lower.contains("ts-spi");
             if !is_heavy_irq {
                 continue;
             }

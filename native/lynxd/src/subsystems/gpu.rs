@@ -640,10 +640,7 @@ impl GpuController {
                 DynamicGpuState::Fluid
             } else if is_touch || is_media || gpu.load_pct > 20 || normalized_pct > 18 {
                 DynamicGpuState::Light
-            } else if tier.is_low_end_ram
-                || tier.is_emmc_primary
-                || Self::is_soc_thermally_hot(temp_c, 12.0, 44.5)
-            {
+            } else if tier.is_low_end_ram || tier.is_emmc_primary {
                 // Stationary reading/idle UI drops cleanly to Idle floor (0ms wake on touch)
                 DynamicGpuState::Idle
             } else {
@@ -702,7 +699,8 @@ impl GpuController {
         };
 
         // Step 2: Proactive Thermal Guard using real hardware thermal zone + battery temperature
-        if active_profile != "extreme"
+        // Performance & Extreme bypass thermal downclocking completely for unrestricted gaming/heavy loads.
+        if !matches!(active_profile, "extreme" | "performance")
             && target_state == DynamicGpuState::Peak
             && Self::is_soc_thermally_hot(temp_c, 8.0, 47.5)
         {

@@ -13,6 +13,7 @@ use crate::utils::Logger;
 
 static CURRENT_DISPLAY_HZ: AtomicU32 = AtomicU32::new(0);
 static LAST_HZ_CHANGE_MS: AtomicU64 = AtomicU64::new(0);
+static LAST_GAME_HZ_VERIFY_MS: AtomicU64 = AtomicU64::new(0);
 static LAST_LOCK_CFG_CHECK_MS: AtomicU64 = AtomicU64::new(0);
 static CACHED_REFRESH_LOCK_HZ: AtomicU32 = AtomicU32::new(0);
 
@@ -507,6 +508,7 @@ impl DisplayController {
                 Self::apply_hz_auto(target_hz, sf_id);
                 CURRENT_DISPLAY_HZ.store(target_hz, Ordering::Relaxed);
                 LAST_HZ_CHANGE_MS.store(now_ms, Ordering::Relaxed);
+                LAST_GAME_HZ_VERIFY_MS.store(now_ms, Ordering::Relaxed);
                 Logger::info(format!(
                     "[DISPLAY] Dynamic Hz scale: {} Hz -> {} Hz (App: {:?}, Multitask: {})",
                     current_hz,
@@ -515,7 +517,46 @@ impl DisplayController {
                     is_multitask
                 ));
             }
+        } else if is_game && target_hz >= 90 {
+            // Anti-drift guard: every 10s during active gaming, verify SurfaceFlinger's real activeMode
+            // was not silently downgraded to 60Hz by Android/DisplayManager (which causes 30fps VSync quantization).
+            let last_verify = LAST_GAME_HZ_VERIFY_MS.load(Ordering::Relaxed);
+            if now_ms.saturating_sub(last_verify) >= 10_000 {
+                LAST_GAME_HZ_VERIFY_MS.store(now_ms, Ordering::Relaxed);
+                if let Some(live_hz) = Self::probe_live_active_hz() {
+                    if live_hz + 5 < target_hz {
+                        let sf_id = modes.sf_modes.iter().find(|(h, _)| *h == target_hz).map(|(_, id)| *id);
+                        Self::apply_hz_auto(target_hz, sf_id);
+                        LAST_HZ_CHANGE_MS.store(now_ms, Ordering::Relaxed);
+                        Logger::info(format!(
+                            "[DISPLAY] Anti-drift healed activeMode: {} Hz -> {} Hz (App: {:?})",
+                            live_hz,
+                            target_hz,
+                            fg_app.map(|a| a.package.as_str())
+                        ));
+                    }
+                }
+            }
         }
+    }
+
+    /// Reads SurfaceFlinger's real active display refresh rate (e.g. `activeMode=60.00 Hz`) for anti-drift healing.
+    fn probe_live_active_hz() -> Option<u32> {
+        let out = Self::run_cmd("dumpsys", &["SurfaceFlinger"]).ok()?;
+        let text = String::from_utf8_lossy(&out.stdout);
+        for line in text.lines() {
+            let trimmed = line.trim();
+            if let Some(rest) = trimmed.strip_prefix("activeMode=") {
+                let num = rest.split_whitespace().next()?;
+                if let Ok(hz_f) = num.parse::<f32>() {
+                    let hz = hz_f.round() as u32;
+                    if (30..=360).contains(&hz) {
+                        return Some(hz);
+                    }
+                }
+            }
+        }
+        None
     }
 
     /// Returns current refresh rate settings as JSON.

@@ -19,9 +19,14 @@ impl Default for SwitchingPolicy {
 impl SwitchingPolicy {
     /// Validates hardware envelope safety before allowing a boost transition to performance/extreme.
     pub fn can_boost_profile(&self, target_profile: &str, telemetry: &DeviceState) -> Result<(), &'static str> {
-        // Mode Extreme: True Unrestricted Mode (Bypass thermal limiter 48°C!)
-        if target_profile == "extreme" {
-            if telemetry.raw.battery.capacity <= 5 {
+        // Mode Performance & Extreme: Unrestricted bypass of normal 48°C thermal throttling!
+        // Only guard against emergency critical shutdown (<= 5% battery) or catastrophic runaway (>= 60°C).
+        if matches!(target_profile, "extreme" | "performance") {
+            let is_plugged = matches!(
+                telemetry.raw.battery.status.as_str(),
+                "Charging" | "Full" | "Not charging"
+            ) || crate::hardware::ChargingRegulator::is_hardware_plugged();
+            if !is_plugged && telemetry.raw.battery.capacity <= 5 {
                 return Err("Battery level <= 5% (Emergency critical battery protection)");
             }
             if telemetry.derived.temp_celsius_float >= 60.0 {
@@ -30,7 +35,7 @@ impl SwitchingPolicy {
             return Ok(());
         }
 
-        // Standard Performance / Auto Mode:
+        // Other profiles:
         // Guard 1: Battery level safety (prevents sudden battery shutdown at low voltage when on battery)
         let is_plugged = matches!(
             telemetry.raw.battery.status.as_str(),
@@ -90,12 +95,17 @@ mod tests {
         let ok_state = make_test_state(80, ThermalLevel::Normal);
         assert!(policy.can_boost(&ok_state).is_ok());
 
-        // Low battery guardrail
-        let low_bat_state = make_test_state(12, ThermalLevel::Normal);
-        assert!(policy.can_boost(&low_bat_state).is_err());
-
-        // Thermal throttling guardrail
+        // Performance & Extreme bypass 48°C thermal throttling cleanly
         let hot_state = make_test_state(90, ThermalLevel::Throttling);
-        assert!(policy.can_boost(&hot_state).is_err());
+        assert!(policy.can_boost(&hot_state).is_ok());
+        assert!(policy.can_boost_profile("extreme", &hot_state).is_ok());
+
+        // Emergency critical battery (<= 5%) and catastrophic thermal runaway (>= 60°C) still guard
+        let crit_bat_state = make_test_state(5, ThermalLevel::Normal);
+        assert!(policy.can_boost(&crit_bat_state).is_err());
+
+        let mut runaway_state = make_test_state(90, ThermalLevel::Throttling);
+        runaway_state.derived.temp_celsius_float = 60.5;
+        assert!(policy.can_boost(&runaway_state).is_err());
     }
 }
