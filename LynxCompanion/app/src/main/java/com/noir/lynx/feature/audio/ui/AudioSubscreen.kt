@@ -32,10 +32,11 @@ import com.noir.lynx.designsystem.theme.*
 import com.noir.lynx.ui.*
 
 /**
- * AudioTabRow — 3-segment Obsidian Pill TabRow matching MemoryStorageTabRow, NetworkTabRow & BatterySubscreenTabRow.
+ * AudioTabRow — 4-segment Obsidian Pill TabRow matching GpuDisplayTabRow & EngineTabRow.
  * 0: Pipeline (Monitor, 1-Tap Presets, AAudio MMAP, Deep Buffer, DAC Offload, Resampler, Spatial, Hardware Gain)
  * 1: Bluetooth (A2DP Offload, Absolute Volume, LDAC Bitrate, SBC HD, aptX Adaptive, HFP HD Voice, LE Audio, AVRCP, USB)
  * 2: GSI & HAL (Treble/PHH Detection, System BT Audio HAL, SoundFX Bypass, CAF Policy, SoC HAL Fixes, Scanner, Reload)
+ * 3: Haptic (Universal Haptic & Vibrator Strength, LRA Telemetry, Live Pulse Tester, Boot Persistence)
  */
 @Composable
 fun AudioTabRow(
@@ -47,7 +48,8 @@ fun AudioTabRow(
     val tabs = listOf(
         Triple(0, "Pipeline", Icons.Default.Speed),
         Triple(1, "Bluetooth", Icons.Default.BluetoothAudio),
-        Triple(2, "GSI & HAL", Icons.Default.Build)
+        Triple(2, "GSI & HAL", Icons.Default.Build),
+        Triple(3, "Haptic", Icons.Default.Vibration)
     )
 
     Surface(
@@ -180,6 +182,10 @@ fun AudioSubscreen(
                 viewModel = viewModel
             )
             2 -> AudioGsiHalFixTab(
+                uiState = uiState,
+                viewModel = viewModel
+            )
+            3 -> AudioHapticTab(
                 uiState = uiState,
                 viewModel = viewModel
             )

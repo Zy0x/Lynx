@@ -82,6 +82,87 @@ import kotlinx.coroutines.flow.update
         }
     }
 
+    fun LynxViewModel.refreshHapticControl() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val haptic = LynxRepository.readHapticControl()
+            _uiState.update { it.copy(hapticControl = haptic) }
+        }
+    }
+
+    fun LynxViewModel.setHapticStrength(
+        strengthPct: Int,
+        applyOnBoot: Boolean,
+        pulseFeedback: Boolean = false
+    ) {
+        recordStateMutation()
+        val cur = _uiState.value.hapticControl
+        val clamped = strengthPct.coerceIn(0, cur.maxStrengthPct)
+        _uiState.update {
+            it.copy(hapticControl = cur.copy(strengthPct = clamped, applyOnBoot = applyOnBoot))
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            if (!cur.isSupported) {
+                _uiState.update { it.copy(errorMessage = "Kontrol haptic tidak didukung oleh kernel perangkat ini") }
+                return@launch
+            }
+            val ok = LynxRepository.applyHapticStrength(cur, clamped, applyOnBoot)
+            val fresh = LynxRepository.readHapticControl()
+            if (ok && pulseFeedback && clamped > 0) {
+                LynxRepository.triggerHapticPulse(25)
+            }
+            _uiState.update {
+                if (ok) {
+                    it.copy(
+                        hapticControl = fresh,
+                        successMessage = "Kekuatan getar diatur ke ${fresh.strengthPct}%"
+                    )
+                } else {
+                    it.copy(
+                        hapticControl = fresh,
+                        errorMessage = "Gagal menerapkan kekuatan getar ke kernel"
+                    )
+                }
+            }
+        }
+    }
+
+    fun LynxViewModel.setHapticVbatComp(enabled: Boolean) {
+        recordStateMutation()
+        val cur = _uiState.value.hapticControl
+        _uiState.update {
+            it.copy(hapticControl = cur.copy(vbatCompEnabled = enabled))
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            val ok = LynxRepository.setHapticVbatCompensation(cur, enabled)
+            val fresh = LynxRepository.readHapticControl()
+            if (ok && cur.applyOnBoot) {
+                LynxRepository.applyHapticStrength(fresh, fresh.strengthPct, true)
+            }
+            _uiState.update {
+                if (ok) {
+                    it.copy(
+                        hapticControl = fresh,
+                        successMessage = if (enabled) "Kompensasi VBAT LRA diaktifkan" else "Kompensasi VBAT LRA dinonaktifkan"
+                    )
+                } else {
+                    it.copy(
+                        hapticControl = fresh,
+                        errorMessage = "Gagal mengubah kompensasi VBAT LRA"
+                    )
+                }
+            }
+        }
+    }
+
+    fun LynxViewModel.testHapticPulse(durationMs: Int) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val ok = LynxRepository.triggerHapticPulse(durationMs)
+            if (!ok) {
+                _uiState.update { it.copy(errorMessage = "Gagal memicu pulsa getar perangkat keras") }
+            }
+        }
+    }
+
 
     fun LynxViewModel.setEntropyThresholds(readThresh: Int, writeThresh: Int) {
         recordStateMutation(com.noir.lynx.profiles.ProfileDomain.MEMORY)

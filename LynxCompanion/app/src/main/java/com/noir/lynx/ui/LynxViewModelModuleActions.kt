@@ -134,7 +134,8 @@ fun LynxViewModel.loadSystemSubsystemData() {
 fun LynxViewModel.loadAudioSubsystemData() {
     viewModelScope.launch(Dispatchers.IO) {
         val sound = LynxRepository.readSoundControl()
-        _uiState.update { it.copy(soundControl = sound) }
+        val haptic = LynxRepository.readHapticControl()
+        _uiState.update { it.copy(soundControl = sound, hapticControl = haptic) }
         refreshAudioSubsystem()
     }
 }

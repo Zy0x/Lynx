@@ -24,6 +24,25 @@ fi
     [ "$(settings get global disable_window_blurs 2>/dev/null)" != "1" ] && settings put global disable_window_blurs 1 2>/dev/null
     setprop persist.sys.sf.disable_blurs 1 2>/dev/null
 
+    # Universal Haptic & Vibrator strength restore (opt-in via Lynx Companion)
+    HAPTIC_CONF="$MODPATH/haptic_boot.conf"
+    if [ -f "$HAPTIC_CONF" ] && grep -q '^APPLY_ON_BOOT=1' "$HAPTIC_CONF" 2>/dev/null; then
+        H_NODE=$(grep '^NODE=' "$HAPTIC_CONF" | head -n 1 | cut -d= -f2-)
+        H_VAL=$(grep '^VALUE=' "$HAPTIC_CONF" | head -n 1 | cut -d= -f2-)
+        H_VC_NODE=$(grep '^VBAT_COMP_NODE=' "$HAPTIC_CONF" | head -n 1 | cut -d= -f2-)
+        H_VC=$(grep '^VBAT_COMP=' "$HAPTIC_CONF" | head -n 1 | cut -d= -f2- | tr -dc '01')
+        case "$H_NODE" in
+            /sys/class/leds/vibrator/*|/sys/class/timed_output/vibrator/*|/sys/devices/*)
+                if [ -f "$H_NODE" ] && [ -n "$H_VAL" ]; then
+                    case "$H_VAL" in *[!0-9xXa-fA-F]*) ;; *) echo "$H_VAL" > "$H_NODE" 2>/dev/null ;; esac
+                fi
+                ;;
+        esac
+        if [ -n "$H_VC_NODE" ] && [ -f "$H_VC_NODE" ] && [ -n "$H_VC" ]; then
+            echo "$H_VC" > "$H_VC_NODE" 2>/dev/null
+        fi
+    fi
+
     # Preserve genuine OEM /vendor/firmware/wifi.cfg RF/EDCCA/antenna calibration on MediaTek gen4m
     # and avoid runtime /proc/net/wlan/{cfg,autoPerfCfg,setCAM} writes that can stall MT6631 FW.
 

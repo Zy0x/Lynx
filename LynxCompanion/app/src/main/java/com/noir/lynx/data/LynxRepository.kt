@@ -1149,6 +1149,24 @@ object LynxRepository {
         LynxSoundControlRepository.setSoundGain(hpL, hpR, spk, mic, highPerf)
 
     // ============================================================
+    //  UNIVERSAL HAPTIC & VIBRATOR CONTROL
+    // ============================================================
+
+    suspend fun readHapticControl(): HapticControlInfo = LynxHapticRepository.readHapticControl()
+
+    suspend fun applyHapticStrength(
+        info: HapticControlInfo,
+        strengthPct: Int,
+        applyOnBoot: Boolean = info.applyOnBoot
+    ): Boolean = LynxHapticRepository.applyHapticStrength(info, strengthPct, applyOnBoot)
+
+    suspend fun setHapticVbatCompensation(info: HapticControlInfo, enabled: Boolean): Boolean =
+        LynxHapticRepository.setVbatCompensation(info, enabled)
+
+    suspend fun triggerHapticPulse(durationMs: Int): Boolean =
+        LynxHapticRepository.triggerHardwarePulse(durationMs)
+
+    // ============================================================
     //  FKM ADVANCED SUBSYSTEMS: MEMORY LMK & ENTROPY TUNER
     // ============================================================
 

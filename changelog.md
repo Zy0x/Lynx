@@ -1,3 +1,21 @@
+# Lynx Universal [Universal Haptic & Vibrator Control, Tab Haptic Audio & Persistensi Boot] 7.0.0-RC486
+Released on: 2026-11-29
+> Lynx Kernel Manager v3.4.105
+
+### UI/UX & Companion App (`feature/audio/ui/AudioHapticTab.kt`)
+- **Tab baru "Haptic" di halaman Audio (Audio & Haptic)**:
+  - Kartu status driver: nama driver, kekuatan aktif, VMAX/Gain, dan frekuensi resonansi motor LRA (`f0`).
+  - Slider intensitas getar 0–100% (hingga 135% Boost aman jika driver mendukung) + preset sekali ketuk: Off, Halus, Normal, Penuh, Boost.
+  - Uji respons getar langsung: Klik Singkat (25 ms) dan Pulsa Panjang (200 ms).
+  - Opsi lanjutan: terapkan otomatis saat boot dan kompensasi tegangan baterai (bila didukung).
+  - Seluruh tombol dan preset memenuhi target sentuh minimal 48 dp.
+
+### Backend Universal (`data/LynxHapticRepository.kt`)
+- **Deteksi otomatis multi-driver** dalam satu skrip shell: persentase `strength`, Qualcomm `vmax_mv`, PMIC `vtg_level`, Awinic LRA `gain`, Samsung `intensity`, dan LED vibrator generik (`level`/`amplitude`).
+- Semua driver dinormalisasi ke satu skala persentase agar tampilan konsisten di Snapdragon maupun MediaTek.
+
+### Modul (`service.sh`)
+- Pemulihan kekuatan getar saat boot bersifat opt-in, dengan validasi path dan nilai sebelum ditulis ke kernel.
 # Lynx Universal [Audit Performa Flasher Partisi Boot, Zero Lag eMMC & Batch Root Shell IPC] 7.0.0-RC485
 Released on: 2026-11-28
 > Lynx Kernel Manager v3.4.104

@@ -383,16 +383,18 @@ fun AudioSwipeableSubscreen(
 ) {
     LaunchedEffect(Unit) {
         viewModel.refreshAudioSubsystem()
+        viewModel.refreshHapticControl()
     }
 
     var selectedAudioTab by rememberSaveable { mutableIntStateOf(0) }
     val page0State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val page1State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val page2State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    val page3State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
 
     LynxTabPager(
-        pageCount = 3,
-        selectedPage = selectedAudioTab.coerceIn(0, 2),
+        pageCount = 4,
+        selectedPage = selectedAudioTab.coerceIn(0, 3),
         onPageSelected = { selectedAudioTab = it },
         tabRow = { curPage, onSelect ->
             AudioTabRow(
@@ -408,7 +410,8 @@ fun AudioSwipeableSubscreen(
         val listState = when (page) {
             0 -> page0State
             1 -> page1State
-            else -> page2State
+            2 -> page2State
+            else -> page3State
         }
         LazyColumn(
             state = listState,

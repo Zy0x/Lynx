@@ -438,6 +438,26 @@ data class SoundControlInfo(
     val highPerfMode: Boolean = false,
 )
 
+data class HapticControlInfo(
+    val isSupported: Boolean = false,
+    val unsupportedReason: String = "Driver kontrol kekuatan haptic/vibrator tidak ditemukan di kernel ini",
+    val backendId: String = "",
+    val sysfsPath: String = "",
+    val driverLabel: String = "",
+    val strengthPct: Int = 100,
+    val maxStrengthPct: Int = 100,
+    val minRaw: Int = 0,
+    val maxRaw: Int = 100,
+    val rawValue: String = "",
+    val vmaxMv: Int = 0,
+    val gainHex: String = "",
+    val resonantF0Label: String = "",
+    val vbatCompSupported: Boolean = false,
+    val vbatCompEnabled: Boolean = false,
+    val vbatCompPath: String = "",
+    val applyOnBoot: Boolean = false,
+)
+
 data class MemoryEntropyInfo(
     val isLmkLegacySupported: Boolean = false,
     val isLmkWritable: Boolean = false,
@@ -651,6 +671,7 @@ data class LynxUiState(
     val batteryHealthStats: BatteryHealthStats = BatteryHealthStats(),
     val displayCalibration: DisplayCalibrationInfo = DisplayCalibrationInfo(),
     val soundControl: SoundControlInfo = SoundControlInfo(),
+    val hapticControl: HapticControlInfo = HapticControlInfo(),
     val memoryEntropy: MemoryEntropyInfo = MemoryEntropyInfo(),
     val customScripts: List<CustomScriptItem> = emptyList(),
     val dmesgState: DmesgLogState = DmesgLogState(),
