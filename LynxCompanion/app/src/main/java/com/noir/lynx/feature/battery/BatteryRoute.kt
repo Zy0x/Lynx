@@ -35,7 +35,7 @@ fun ChargingScreenLifecycle(
             try {
                 viewModel.refreshBatteryDetails(forceDeepStats = true)
                 while (isActive) {
-                    delay(1000L)
+                    delay(2000L)
                     viewModel.refreshBatteryDetails(forceDeepStats = false)
                 }
             } finally {

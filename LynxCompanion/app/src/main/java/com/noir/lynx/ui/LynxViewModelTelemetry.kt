@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
             while (true) {
                 val startMs = System.currentTimeMillis()
                 if (!isForeground) {
-                    delay(12000L)
+                    delay(30000L)
                     continue
                 }
                 // When user is actively dragging or flinging lists, throttle UI updates so
@@ -151,10 +151,11 @@ import kotlinx.coroutines.launch
                     }
                     val isDashboardActive = _uiState.value.currentTab == 0 && _uiState.value.selectedTuningCategory == null
                     val shouldPollThermal = isThermalCategoryActive || isDashboardActive
-                    val therm = if (shouldPollThermal && (counter == 1 || counter % 3 == 0)) LynxRepository.readThermalZones() else null
+                    val hasInlineThermal = tel?.thermalZones?.any { it.tempC in 10f..120f } == true
+                    val therm = if (shouldPollThermal && !hasInlineThermal && (counter == 1 || counter % 5 == 0)) LynxRepository.readThermalZones() else null
                     val needsClusters = _uiState.value.clusters.isEmpty()
-                    val freshClusters = if ((isCpuCategoryActive || needsClusters) && (counter == 1 || counter % 6 == 0)) LynxRepository.readClusters() else null
-                    val freshNatStatus = if (counter == 1 || counter % 6 == 0) LynxRepository.readNativeStatus() else null
+                    val freshClusters = if ((isCpuCategoryActive || needsClusters) && (counter == 1 || counter % 8 == 0)) LynxRepository.readClusters() else null
+                    val freshNatStatus = if (counter == 1 || counter % 10 == 0) LynxRepository.readNativeStatus() else null
 
                     if (counter % 8 == 0 && _uiState.value.adbKeepAliveEnabled) {
                         val adbStatusJson = LynxRepository.getAdbStatus()
@@ -215,9 +216,9 @@ import kotlinx.coroutines.launch
                 } catch (e: Exception) {
                     // Ignore transient read errors
                 }
-                val targetInterval = if (hasFastTel) 1000L else 2000L
+                val targetInterval = if (hasFastTel) 1500L else 2500L
                 val elapsed = System.currentTimeMillis() - startMs
-                val nextDelay = (targetInterval - elapsed).coerceAtLeast(200L)
+                val nextDelay = (targetInterval - elapsed).coerceAtLeast(300L)
                 delay(nextDelay)
             }
         }

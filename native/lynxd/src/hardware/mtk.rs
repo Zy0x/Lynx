@@ -95,6 +95,7 @@ impl MtkHardware {
     pub const LYNX_THERMAL_SILENCER: &'static str = "/proc/lynx/thermal_silencer";
     pub const CPUFREQ_IMAX_ENABLE: &'static str = "/proc/cpufreq/cpufreq_imax_enable";
     pub const DRAM_CTRL_DDR: &'static str = "/proc/perfmgr/boost_ctrl/dram_ctrl/ddr";
+    pub const CM_MGR_DBG: &'static str = "/proc/cm_mgr/dbg_cm_mgr";
 
     const ORIG_GPU_MAX_FILE: &'static str = "/dev/lynx_orig_gpu_max_khz";
     const VERIFIED_GPU_MAX_FILE: &'static str = "/dev/lynx_verified_gpu_max_khz";

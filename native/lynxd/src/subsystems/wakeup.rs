@@ -224,17 +224,25 @@ pub fn run_wakeup_boost(duration_ms: u64) -> String {
             "2048"
         };
         write_opt("/dev/cpuctl/top-app/cpu.shares", restored_shares);
-        let restored_up = match latest_profile.as_str() {
-            "extreme" | "performance" => "0",
-            "powersave" => "5000",
-            _ => "2000",
-        };
+        let multi_cluster = cpu.policies.len() > 1;
         for pol in &cpu.policies {
+            let is_little = multi_cluster
+                && (pol.role.contains("Little") || pol.role.contains("Efficiency") || pol.index == 0);
+            let restored_up = match latest_profile.as_str() {
+                "extreme" | "performance" => "0",
+                "powersave" => "5000",
+                _ => if is_little { "1500" } else { "2500" },
+            };
             for gdir in &pol.gov_tunable_dirs {
                 write_opt(gdir.join("up_rate_limit_us"), restored_up);
             }
         }
-        write_opt("/sys/devices/system/cpu/cpufreq/schedutil/up_rate_limit_us", restored_up);
+        let global_restored_up = match latest_profile.as_str() {
+            "extreme" | "performance" => "0",
+            "powersave" => "5000",
+            _ => "2000",
+        };
+        write_opt("/sys/devices/system/cpu/cpufreq/schedutil/up_rate_limit_us", global_restored_up);
 
         match vendor {
             crate::hardware::detector::Vendor::Qualcomm => {

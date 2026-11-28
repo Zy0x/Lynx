@@ -379,7 +379,7 @@ fn handle_profile_apply(name: &str, dry_run: bool, transient: bool, silent: bool
                 }
                 if plan.profile_name == "performance" || plan.profile_name == "extreme" {
                     crate::subsystems::NetworkController::apply_game();
-                } else if plan.profile_name == "balance" || plan.profile_name == "powersave" || plan.profile_name == "battery" {
+                } else if plan.profile_name == "balance" || plan.profile_name == "balanced" || plan.profile_name == "powersave" || plan.profile_name == "battery" {
                     crate::subsystems::NetworkController::apply_balance();
                 }
                 if !silent {

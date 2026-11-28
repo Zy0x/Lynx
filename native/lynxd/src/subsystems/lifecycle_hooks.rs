@@ -145,30 +145,34 @@ impl LifecycleHooks {
             Self::log_msg(&format!("[+] Boot recovery verified system state: {:?}", report));
         }
 
-        // 4. WebUI HTTP Server on 127.0.0.1:8080
+        // 4. WebUI HTTP Server on 127.0.0.1:8080 (deferred 10s in background to keep cold-boot I/O & CPU uncontested)
         let webroot = format!("{}/webroot", MODPATH);
         if Path::new(&webroot).is_dir() {
-            ChargingRegulator::signal_processes(&["httpd -p 127.0.0.1:8080"], true);
-            for bin in &[
-                "/data/adb/magisk/busybox",
-                "/data/adb/ksu/bin/busybox",
-                "/data/adb/ap/bin/busybox",
-                "busybox",
-                "toybox",
-            ] {
-                if *bin == "busybox" || *bin == "toybox" || Path::new(bin).exists() {
-                    if Command::new(bin)
-                        .args(["httpd", "-p", "127.0.0.1:8080", "-h", &webroot])
-                        .stdout(Stdio::null())
-                        .stderr(Stdio::null())
-                        .spawn()
-                        .is_ok()
-                    {
-                        Self::log_msg("[*] WebUI HTTP Server active on 127.0.0.1:8080");
-                        break;
+            let webroot_bg = webroot.clone();
+            std::thread::spawn(move || {
+                sleep(Duration::from_secs(10));
+                ChargingRegulator::signal_processes(&["httpd -p 127.0.0.1:8080"], true);
+                for bin in &[
+                    "/data/adb/magisk/busybox",
+                    "/data/adb/ksu/bin/busybox",
+                    "/data/adb/ap/bin/busybox",
+                    "busybox",
+                    "toybox",
+                ] {
+                    if *bin == "busybox" || *bin == "toybox" || Path::new(bin).exists() {
+                        if Command::new(bin)
+                            .args(["httpd", "-p", "127.0.0.1:8080", "-h", &webroot_bg])
+                            .stdout(Stdio::null())
+                            .stderr(Stdio::null())
+                            .spawn()
+                            .is_ok()
+                        {
+                            Self::log_msg("[*] WebUI HTTP Server active on 127.0.0.1:8080");
+                            break;
+                        }
                     }
                 }
-            }
+            });
         }
 
         // 5. Profile Enforcement & First-Boot Dormant Safety Guard

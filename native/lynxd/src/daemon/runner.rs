@@ -123,6 +123,8 @@ impl DaemonRunner {
         let mut last_tmp_status_sync = 0u64;
         let mut last_tmp_status_sig = String::new();
         let mut last_tmp_bat_pct = u32::MAX;
+        let mut last_tele_log_ts = 0u64;
+        let mut last_tele_log_sig = String::new();
         let mut last_hud_override: Option<(String, String)> = None;
         let mut game_boost_active: bool = false;
         let mut game_boost_pkg: Option<String> = None;
@@ -204,7 +206,12 @@ impl DaemonRunner {
 
             // Dynamic sync of active profile from external events (HUD, Companion, CLI)
             if let Ok(active_content) = std::fs::read_to_string("/data/adb/lynx/active_profile") {
-                let active_str = active_content.trim();
+                let raw_active = active_content.trim();
+                let active_str = if raw_active.eq_ignore_ascii_case("balanced") {
+                    "balance"
+                } else {
+                    raw_active
+                };
                 if !active_str.is_empty() && active_str != decision_engine.current_profile() {
                     if matches!(active_str, "powersave" | "balance" | "performance" | "extreme" | "dormant") {
                         decision_engine.notify_applied(active_str);
@@ -478,11 +485,22 @@ impl DaemonRunner {
                 None => ui("Tidak ada (Diam/Layar Mati)", "None (Idle/ScreenOff)").to_string(),
             };
 
-            Logger::info(if is_english() {
-                format!("[DAEMON] Telemetry: Temp: {:.1}°C | Battery: {}% | Workload: {} | Profile: {} | Screen: {:?} | App: {}", temp_c, bat_pct, workload, profile_desc, current_screen, app_desc)
-            } else {
-                format!("[DAEMON] Telemetri: Suhu: {:.1}°C | Baterai: {}% | Beban: {} | Profil: {} | Layar: {:?} | Aplikasi: {}", temp_c, bat_pct, workload, profile_desc, current_screen, app_desc)
-            });
+            // Deduplicate telemetry log lines to eliminate continuous 1Hz flash writes during idle;
+            // still logs immediately on any meaningful state change or 60s heartbeat.
+            let temp_bucket = temp_c.round() as i32;
+            let tele_log_sig = format!(
+                "{}|{}|{}|{}|{:?}|{}",
+                temp_bucket, bat_pct, workload, profile_desc, current_screen, app_desc
+            );
+            if tele_log_sig != last_tele_log_sig || now.saturating_sub(last_tele_log_ts) >= 60 {
+                last_tele_log_sig = tele_log_sig;
+                last_tele_log_ts = now;
+                Logger::info(if is_english() {
+                    format!("[DAEMON] Telemetry: Temp: {:.1}°C | Battery: {}% | Workload: {} | Profile: {} | Screen: {:?} | App: {}", temp_c, bat_pct, workload, profile_desc, current_screen, app_desc)
+                } else {
+                    format!("[DAEMON] Telemetri: Suhu: {:.1}°C | Baterai: {}% | Beban: {} | Profil: {} | Layar: {:?} | Aplikasi: {}", temp_c, bat_pct, workload, profile_desc, current_screen, app_desc)
+                });
+            }
 
             daemon_state.update_telemetry(state.clone());
             daemon_state.cycle_count += 1;
@@ -628,12 +646,13 @@ impl DaemonRunner {
                     ScreenState::Off => Duration::from_secs(20), // Deep Sleep Shield: 20 seconds
                     _ => {
                         if (active_prof == "balance" || active_prof == "powersave")
-                            && !crate::daemon::TouchDetector::is_touch_recent(2000)
+                            && state.derived.workload_level == crate::state::device_state::WorkloadLevel::Idle
+                            && !crate::daemon::TouchDetector::is_touch_recent(2500)
                             && !crate::daemon::TouchDetector::is_finger_down()
                         {
-                            Duration::from_secs(2) // Stationary daily idle: halve daemon wakeups while keeping <=1s plug-in checks
+                            Duration::from_secs(3) // Stationary daily idle: cut daemon wakeups 3x while breaking immediately on touch/plug-in
                         } else {
-                            Duration::from_secs(1) // Active touch / gaming: 1 second for instant responsiveness
+                            Duration::from_secs(1) // Active touch / burst / gaming: 1 second for instant responsiveness
                         }
                     }
                 }

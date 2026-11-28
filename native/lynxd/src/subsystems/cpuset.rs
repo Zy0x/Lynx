@@ -138,12 +138,29 @@ impl CpusetController {
             }
 
             "balanced" | "default" => {
-                Self::write_cpuset_group("top-app", &format!("0-{}", max_core));
-                Self::write_cpuset_group("foreground", &format!("0-{}", max_core));
-                Self::write_cpuset_group("background", &format!("0-{}", little_max));
-                Self::write_cpuset_group("system-background", &format!("0-{}", little_max));
+                // Keep top-app & foreground uncontested across ALL cores (0-max_core) for instant app launch,
+                // multitasking, and heavy bursts, while containing background/dex2oat on a frugal Little subset
+                // so noisy background tasks never crowd foreground headroom or wake idle Big cores.
+                let bg_idle_max = if little_max >= 5 {
+                    3
+                } else if little_max >= 3 {
+                    2
+                } else {
+                    little_max
+                };
+                let all_mask = format!("0-{}", max_core);
+                let bg_mask = format!("0-{}", bg_idle_max);
+                Self::write_cpuset_group("top-app", &all_mask);
+                Self::write_cpuset_group("foreground", &all_mask);
+                Self::write_cpuset_group("foreground_window", &all_mask);
+                Self::write_cpuset_group("background", &bg_mask);
+                Self::write_cpuset_group("system-background", &bg_mask);
+                Self::write_cpuset_group("dex2oat", &bg_mask);
                 Self::write_cpuset_group("restricted", "0-1");
-                format!("Cpuset Balanced preset applied (top-app/fg: 0-{}, bg: 0-{}).", max_core, little_max)
+                format!(
+                    "Cpuset Balanced preset applied (top-app/fg: 0-{}, bg/dex2oat: 0-{}).",
+                    max_core, bg_idle_max
+                )
             }
 
             "background-isolation" => {

@@ -285,13 +285,23 @@ impl HardwareTranslator {
             }
 
             // C. Governor Sub-Directory Rate Limits (schedutil / walt / sugov_ext)
-            // Balance: 2ms ramp-up handles multitasking & heavy bursts instantaneously (<1/8th of a 60Hz frame)
-            // while filtering sub-millisecond background wakes and dropping back to idle clocks in 3ms.
+            // Balance: Little ramps in 1.5ms (instant UI/touch/notifications) and decays in 3ms;
+            // Big filters tiny <2.5ms background wakes while bursting in 2.5ms (<1/6th of a 60Hz frame)
+            // for app launch/multitasking/heavy loads and decaying promptly in 2ms afterward.
+            // Performance & Extreme stay 100% full-throttle (0us up / 15-20ms sustained hold).
+            let is_little_pol = cap.cpu.policies.len() > 1
+                && (pol.role.contains("Little") || pol.role.contains("Efficiency") || pol.index == 0);
             let (up_rate, down_rate) = match profile.name {
                 "extreme" => ("0", "20000"),
                 "performance" => ("0", "15000"),
                 "powersave" => ("5000", "1000"),
-                _ => ("2000", "3000"),
+                _ => {
+                    if is_little_pol {
+                        ("1500", "3000")
+                    } else {
+                        ("2500", "2000")
+                    }
+                }
             };
 
             for gdir in &pol.gov_tunable_dirs {
@@ -609,6 +619,25 @@ impl HardwareTranslator {
                 Self::push_op(&mut ops, "MTK-CCI", "MediaTek CPU frequency power mode", MtkHardware::CPUFREQ_POWER_MODE, power_mode, false);
                 Self::push_op(&mut ops, "MTK-CCI", "MediaTek CCI interconnect mode", MtkHardware::CPUFREQ_CCI_MODE, cci_mode, false);
 
+                // MediaTek CM_MGR SSPM DDR/Vcore Gate:
+                // Disable SSPM idle DDR pinning (4266MHz/800mV -> 1534MHz/700mV at idle, HW EMI/QoS still bursts on demand)
+                // in Balance/Powersave, while keeping SSPM proactive DDR boosting ENABLED in Performance & Extreme!
+                if Path::new(MtkHardware::CM_MGR_DBG).exists() {
+                    let sspm_cmd = if is_perf_or_ext {
+                        "cm_mgr_sspm_enable 1"
+                    } else {
+                        "cm_mgr_sspm_enable 0"
+                    };
+                    ops.push(PlannedOperation {
+                        subsystem: "MTK-DVFSRC",
+                        description: "MediaTek CM_MGR SSPM DDR boost gate".to_string(),
+                        path: PathBuf::from(MtkHardware::CM_MGR_DBG),
+                        current_value: "dynamic".to_string(),
+                        target_value: sspm_cmd.to_string(),
+                        critical: false,
+                    });
+                }
+
                 // MediaTek PPM Policy 9 (PPM_POLICY_SYS_BOOST) & Policy 3 (PPM_POLICY_PWR_THRO)
                 // Active in Balanced, Performance, and Extreme to guarantee instantaneous touch-boost reaction!
                 let ppm_sys_boost = if is_powersave { "9 0" } else { "9 1" };
@@ -644,9 +673,12 @@ impl HardwareTranslator {
                 Self::push_op(&mut ops, "MTK-EAS", "MediaTek Perfmgr big task rotation", MtkHardware::PERFMGR_BIG_TASK_ROTATION, big_task_rot, false);
 
                 // MediaTek Perfmgr EAS Task Migration Cost & Throttle Bounds (Anti-Jank & Frame Pacing)
-                // Restored safely to default on Balanced / Powersave
-                let (mtk_mig_cost, up_throttle, down_throttle, sync_flag) = if is_perf_or_ext {
-                    ("200000", "500", "40000", "1")
+                // Note: kernel `perfserv_schedplus_{up,down}_throttle` takes NANOSECONDS (`update_schedplus_down_throttle_ns`)!
+                // Passing 40000 ns previously truncated Performance/Extreme down_rate_limit_us to 40 us.
+                let (mtk_mig_cost, up_throttle, down_throttle, sync_flag) = if is_extreme {
+                    ("200000", "0", "20000000", "1")
+                } else if is_perf_or_ext {
+                    ("200000", "0", "15000000", "1")
                 } else {
                     ("50000", "-1", "-1", "0")
                 };
@@ -1699,15 +1731,31 @@ impl HardwareTranslator {
         }
 
         // ── 8. Power-Efficient Workqueue (Battery Saver & Balanced) ─────────
+        // Active (Y) in Balance/Powersave to pack unbound background workqueues onto Little cores;
+        // Disabled (N) in BOTH Performance & Extreme for zero workqueue latency during gaming.
         let wq_path = Path::new("/sys/module/workqueue/parameters/power_efficient");
         if wq_path.exists() {
-            let target_wq = if is_extreme { "N" } else { "Y" };
+            let target_wq = if is_perf_or_ext { "N" } else { "Y" };
             Self::push_op(
                 &mut ops,
                 "Kernel",
                 "Power-efficient workqueue",
                 wq_path,
                 target_wq,
+                false,
+            );
+        }
+
+        // ── 9. Top-App Latency Sensitivity (Instant UI/Touch/App-Launch Wake) ─
+        let top_lat_path = Path::new("/dev/cpuctl/top-app/cpu.uclamp.latency_sensitive");
+        if top_lat_path.exists() {
+            let lat_val = if is_powersave { "0" } else { "1" };
+            Self::push_op(
+                &mut ops,
+                "Scheduler",
+                "Top-App uclamp latency sensitivity",
+                top_lat_path,
+                lat_val,
                 false,
             );
         }
