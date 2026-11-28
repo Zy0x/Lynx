@@ -812,7 +812,7 @@ private fun SavedBenchmarkHistoryCard(
                                 )
                             }
                         }
-                        Text("Arsip Frame Pacing 1, 2, 3, dst", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                        Text("Daftar Riwayat Sesi Benchmark", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                     }
                 }
 
@@ -840,7 +840,7 @@ private fun SavedBenchmarkHistoryCard(
             }
 
             Text(
-                text = "Setiap pengujian benchmark yang selesai otomatis diarsipkan secara lokal. Anda dapat membuka detail analitik atau menghapus sesi kapan saja.",
+                text = "Setiap sesi benchmark yang selesai otomatis tersimpan secara lokal. Anda dapat membuka detail analitik atau menghapus sesi kapan saja.",
                 fontSize = 11.sp,
                 color = TextSecondary,
                 lineHeight = 15.sp
@@ -863,7 +863,7 @@ private fun SavedBenchmarkHistoryCard(
                         Icon(Icons.Default.HourglassEmpty, null, tint = TextTertiary, modifier = Modifier.size(28.dp))
                         Text("Belum Ada Sesi Benchmark Tersimpan", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = TextSecondary)
                         Text(
-                            text = "Jalankan benchmark di atas untuk mengarsipkan data sesi pengujian pertama.",
+                            text = "Jalankan benchmark di atas untuk menyimpan data sesi pengujian pertama.",
                             fontSize = 10.5.sp,
                             color = TextTertiary,
                             textAlign = TextAlign.Center

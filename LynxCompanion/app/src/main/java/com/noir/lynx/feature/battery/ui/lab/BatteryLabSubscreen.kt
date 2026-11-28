@@ -42,9 +42,10 @@ import com.noir.lynx.ui.LynxViewModel
 import java.util.Locale
 
 /**
- * BatteryLabSubscreen — Modern Battery & Power Lab Studio.
- * Features live charging stopwatch with real-time waveform sparkline,
- * true capacity fuel-gauge audit, interactive stage pipeline, and 1-click reports.
+ * BatteryLabSubscreen — Studio Lab Baterai & Daya Terpadu.
+ * Dirancang dengan filosofi "Calm & Trustworthy Engineering" untuk menghilangkan kecemasan baterai (Battery Anxiety),
+ * meminimalisir beban kognitif, mengeliminasi duplikasi data numerik, serta menyajikan telemetri pengisian daya
+ * secara transparan, presisi, dan menenangkan bagi pengguna.
  */
 @Composable
 fun BatteryLabSubscreen(
@@ -67,7 +68,7 @@ fun BatteryLabSubscreen(
         BatteryLabSessionManager.loadSessions(context)
     }
 
-    // Update telemetry whenever uiState delivers fresh battery details
+    // Pembaruan telemetri real-time saat sesi berjalan
     LaunchedEffect(details?.currentMa, details?.voltageMv, details?.level, details?.tempC) {
         if (sessionState.isRunning) {
             BatteryLabSessionManager.updateTelemetry(context, details, health)
@@ -80,7 +81,7 @@ fun BatteryLabSubscreen(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // ── 1. Live Charging Session Runner Card ───────────────────────────
+        // ── 1. Studio Pengujian Pengisian Daya & Stopwatch ─────────────────
         LiveChargingSessionCard(
             sessionState = sessionState,
             uiState = uiState,
@@ -89,24 +90,23 @@ fun BatteryLabSubscreen(
             onReset = { BatteryLabSessionManager.resetSession() }
         )
 
-        // ── 2. True Battery Capacity & Label Audit Card ─────────────────────
+        // ── 2. Audit Kapasitas & Kesehatan Sel Baterai (Calm & Serene) ─────
         BatteryTrueCapacityAuditCard(
-            uiState = uiState,
-            sessionState = sessionState
+            uiState = uiState
         )
 
-        // ── 3. Dual-IC Handover & Physical Curve Card ──────────────────────
-        DualIcHandoverStageCard(
+        // ── 3. Alur Regulasi Tahapan Pengisian (Multi-Stage Pipeline) ──────
+        IntelligentChargingPipelineCard(
             sessionState = sessionState,
             uiState = uiState
         )
 
-        // ── 4. Milestone Timeline Card ──────────────────────────────────────
+        // ── 4. Milestone Capaian Pengisian (Tampil Saat Ada Data) ──────────
         if (sessionState.milestones.isNotEmpty()) {
             ChargingMilestonesCard(sessionState = sessionState)
         }
 
-        // ── 5. Saved Sessions History Card (Pengujian 1, 2, 3, dst) ─────────
+        // ── 5. Riwayat Arsip Sesi Pengujian (Pengujian 1, 2, 3...) ─────────
         SavedSessionsHistoryCard(
             savedSessions = savedSessions,
             onInspect = { inspectedSession = it },
@@ -114,15 +114,14 @@ fun BatteryLabSubscreen(
             onClearAll = { showClearAllConfirm = true }
         )
 
-        // ── 6. 1-Click Export Report Card ───────────────────────────────────
+        // ── 6. Ekspor Laporan Telemetri ────────────────────────────────────
         ChargingExportReportCard(
-            sessionState = sessionState,
             onExport = {
                 BatteryLabSessionManager.exportReportToClipboard(context, health, details)
             }
         )
 
-        // ── 7. Non-Redundant Navigation Link to Tuning ─────────────────────
+        // ── 7. Navigasi Cepat ke Tab Tuning ────────────────────────────────
         NonRedundantTuningLinkCard(
             onNavigate = onNavigateToTuningBattery
         )
@@ -130,7 +129,7 @@ fun BatteryLabSubscreen(
         Spacer(Modifier.height(115.dp).navigationBarsPadding())
     }
 
-    // Dialogs: Inspected Session, Clear All Confirm, and Delete Single Confirm
+    // ── Dialog Detail Inspeksi Sesi ─────────────────────────────────────────
     if (inspectedSession != null) {
         BatterySessionDetailDialog(
             session = inspectedSession!!,
@@ -142,6 +141,7 @@ fun BatteryLabSubscreen(
         )
     }
 
+    // ── Dialog Konfirmasi Pembersihan Riwayat ──────────────────────────────
     if (showClearAllConfirm) {
         AlertDialog(
             onDismissRequest = { showClearAllConfirm = false },
@@ -182,6 +182,7 @@ fun BatteryLabSubscreen(
         )
     }
 
+    // ── Dialog Konfirmasi Hapus Sesi Tunggal ───────────────────────────────
     if (sessionToDelete != null) {
         val s = sessionToDelete!!
         AlertDialog(
@@ -266,7 +267,7 @@ private fun LiveChargingSessionCard(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Header Row: Icon + Title + Liveness Dot + Status Badge
+            // Header: Judul Studio & Status Koneksi Daya
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -297,7 +298,7 @@ private fun LiveChargingSessionCard(
 
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "SESI PENGUJIAN CHARGING",
+                            text = "STUDIO PENGUJIAN PENGISIAN",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = if (isRunning) AccentGreen else AccentCyan,
@@ -317,7 +318,7 @@ private fun LiveChargingSessionCard(
                                     )
                             )
                             Text(
-                                text = if (isRunning) "MEREKAM DATA CHARGING" else "SIAP MENGUJI",
+                                text = if (isRunning) "Merekam Alur Daya Real-time" else "Siaga Pengujian Laboratorium",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
@@ -326,28 +327,36 @@ private fun LiveChargingSessionCard(
                     }
                 }
 
-                // Mode Badge: Charging vs Discharging
+                // Status Badge Tenang & Positif
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = if (isCharging) AccentGreen.copy(alpha = 0.18f) else BgElevated,
-                    border = BorderStroke(0.8.dp, if (isCharging) AccentGreen.copy(alpha = 0.5f) else BorderSubtle)
+                    color = if (isCharging) AccentGreen.copy(alpha = 0.15f) else BgElevated,
+                    border = BorderStroke(0.8.dp, if (isCharging) AccentGreen.copy(alpha = 0.4f) else BorderSubtle)
                 ) {
-                    Text(
-                        text = if (isCharging) "CHARGING IN" else "DISCHARGING",
-                        color = if (isCharging) AccentGreen else AccentOrange,
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (isCharging) {
+                            Icon(Icons.Default.Bolt, null, tint = AccentGreen, modifier = Modifier.size(12.dp))
+                        }
+                        Text(
+                            text = if (isCharging) "PENGISIAN AKTIF" else "KONSUMSI SISTEM",
+                            color = if (isCharging) AccentGreen else TextSecondary,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.4.sp
+                        )
+                    }
                 }
             }
 
-            // Main Stopwatch Banner
+            // Stopwatch Banner Utama (Fokus, Tenang, Elegan)
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = Color(0xFF070B0E),
-                border = BorderStroke(1.dp, if (isRunning) AccentGreen.copy(alpha = 0.4f) else BorderGlass),
+                border = BorderStroke(1.dp, if (isRunning) AccentGreen.copy(alpha = 0.35f) else BorderGlass),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -376,17 +385,24 @@ private fun LiveChargingSessionCard(
                     if (sessionState.startLevel > 0) {
                         Spacer(Modifier.height(4.dp))
                         val delta = sessionState.currentLevel - sessionState.startLevel
-                        Text(
-                            text = "Rentang: ${sessionState.startLevel}% → ${sessionState.currentLevel}% (${if (delta >= 0) "+$delta" else "$delta"}%)",
-                            color = AccentCyan,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = AccentCyan.copy(alpha = 0.12f),
+                            border = BorderStroke(0.6.dp, AccentCyan.copy(alpha = 0.3f))
+                        ) {
+                            Text(
+                                text = "Progres: ${sessionState.startLevel}% → ${sessionState.currentLevel}% (${if (delta >= 0) "+$delta" else "$delta"}%)",
+                                color = AccentCyan,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
                     }
                 }
             }
 
-            // Integrated Live Sparkline Waveform
+            // Grafik Gelombang Arus Real-Time (Sparkline)
             val currentSamples = details?.currentHistorySamples ?: emptyList()
             if (currentSamples.isNotEmpty()) {
                 ChargingSparklineWaveform(
@@ -397,24 +413,24 @@ private fun LiveChargingSessionCard(
                 )
             }
 
-            // 4-Tile Live Metrics Bento Grid
+            // Grid Metrik 4-Tile: Bersih, Rapi, Tanpa Duplikasi
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 MetricMiniTile(
                     title = "Daya Baterai",
-                    value = "${String.format(Locale.US, "%.1f", liveWatt)} W",
-                    subtitle = "Peak: ${String.format(Locale.US, "%.1f", sessionState.peakWatt)}W",
+                    value = "${String.format(Locale.US, "%.1f", liveWatt.coerceAtLeast(0f))} W",
+                    subtitle = if (sessionState.peakWatt > 0f) "Puncak: ${String.format(Locale.US, "%.1f", sessionState.peakWatt)} W" else "Daya Pengisian Nyata",
                     accent = AccentGreen,
                     icon = Icons.Default.Bolt,
                     modifier = Modifier.weight(1f)
                 )
                 MetricMiniTile(
-                    title = if (isCharging) "Arus Pengisian" else "Arus Keluar",
+                    title = if (isCharging) "Arus Pengisian" else "Arus Keluar Sistem",
                     value = "${if (curMa > 0) "+$curMa" else "$curMa"} mA",
-                    subtitle = "Peak: ${sessionState.peakCurrentMa}mA",
-                    accent = if (isCharging) AccentCyan else AccentOrange,
+                    subtitle = if (sessionState.peakCurrentMa > 0) "Puncak: ${sessionState.peakCurrentMa} mA" else if (isCharging) "Arus Masuk Sel" else "Beban Daya Standby",
+                    accent = if (isCharging) AccentCyan else AccentCyan.copy(alpha = 0.85f),
                     icon = Icons.Default.Speed,
                     modifier = Modifier.weight(1f)
                 )
@@ -427,22 +443,22 @@ private fun LiveChargingSessionCard(
                 MetricMiniTile(
                     title = "Tegangan Sel",
                     value = "${String.format(Locale.US, "%.2f", curVolt / 1000f)} V",
-                    subtitle = "$curVolt mV",
+                    subtitle = "Tegangan Kerja Stabil",
                     accent = AccentOrange,
                     icon = Icons.Default.FlashOn,
                     modifier = Modifier.weight(1f)
                 )
                 MetricMiniTile(
-                    title = "Energi & Suhu",
-                    value = "${sessionState.absorbedMah} mAh",
-                    subtitle = "Suhu: ${String.format(Locale.US, "%.1f", details?.tempC ?: 0f)}°C",
+                    title = "Suhu & Energi",
+                    value = "${String.format(Locale.US, "%.1f", details?.tempC ?: 0f)}°C",
+                    subtitle = "Energi: +${sessionState.absorbedMah} mAh",
                     accent = AccentPurple,
                     icon = Icons.Default.Thermostat,
                     modifier = Modifier.weight(1f)
                 )
             }
 
-            // Action Buttons Row (min 50dp touch target)
+            // Tombol Aksi Utama (Touch target nyaman min 50dp)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -473,9 +489,11 @@ private fun LiveChargingSessionCard(
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, BorderGlass),
                             colors = ButtonDefaults.outlinedButtonColors(containerColor = BgElevated),
-                            modifier = Modifier.heightIn(min = 50.dp)
+                            modifier = Modifier
+                                .heightIn(min = 50.dp)
+                                .defaultMinSize(minWidth = 50.dp)
                         ) {
-                            Icon(Icons.Default.Refresh, null, tint = TextSecondary, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Refresh, null, tint = TextSecondary, modifier = Modifier.size(20.dp))
                         }
                     }
                 } else {
@@ -497,7 +515,7 @@ private fun LiveChargingSessionCard(
                 }
             }
 
-            // Summary of completed session if available
+            // Ringkasan Sesi Terakhir (Jika Selesai)
             sessionState.lastCompletedSessionSummary?.let { summary ->
                 Surface(
                     shape = RoundedCornerShape(12.dp),
@@ -525,12 +543,11 @@ private fun LiveChargingSessionCard(
 }
 
 // ============================================================================
-// 2. True Battery Capacity & Label Audit Card (with Cell Silhouette)
+// 2. True Battery Capacity & Label Audit Card (Tenang, Nyaman & Informatif)
 // ============================================================================
 @Composable
 private fun BatteryTrueCapacityAuditCard(
-    uiState: LynxUiState,
-    sessionState: BatteryLabSessionState
+    uiState: LynxUiState
 ) {
     val health = uiState.batteryHealthStats
     val details = uiState.batteryDetails
@@ -538,19 +555,12 @@ private fun BatteryTrueCapacityAuditCard(
     val designMah = health.designedCapacityMah.coerceAtLeast(1000)
     val actualMah = health.actualCapacityMah.coerceAtLeast(1000)
     val healthPct = if (designMah > 0) ((actualMah.toFloat() / designMah.toFloat()) * 100f).toInt() else 100
-    val isScamOrDegraded = healthPct < 75
-
-    val healthGrade = when {
-        healthPct >= 95 -> "Grade A+ • Sangat Prima"
-        healthPct >= 85 -> "Grade A • Sehat Normal"
-        healthPct >= 75 -> "Grade B • Degradasi Ringan"
-        else -> "Grade C • Disarankan Servis"
-    }
+    val isDegraded = healthPct < 80
 
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = BgCard,
-        border = BorderStroke(1.dp, if (isScamOrDegraded) AccentOrange.copy(alpha = 0.5f) else BorderSubtle),
+        border = BorderStroke(1.dp, if (isDegraded) AccentOrange.copy(alpha = 0.4f) else BorderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -559,7 +569,7 @@ private fun BatteryTrueCapacityAuditCard(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Header Row
+            // Header: Judul & Status Kalibrasi
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -573,31 +583,31 @@ private fun BatteryTrueCapacityAuditCard(
                         modifier = Modifier
                             .size(42.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(if (isScamOrDegraded) AccentOrange.copy(alpha = 0.16f) else AccentGreen.copy(alpha = 0.16f))
+                            .background(if (isDegraded) AccentOrange.copy(alpha = 0.15f) else AccentGreen.copy(alpha = 0.15f))
                             .border(
-                                BorderStroke(0.8.dp, if (isScamOrDegraded) AccentOrange.copy(alpha = 0.4f) else AccentGreen.copy(alpha = 0.4f)),
+                                BorderStroke(0.8.dp, if (isDegraded) AccentOrange.copy(alpha = 0.4f) else AccentGreen.copy(alpha = 0.4f)),
                                 RoundedCornerShape(12.dp)
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = if (isScamOrDegraded) Icons.Default.Warning else Icons.Default.VerifiedUser,
+                            imageVector = if (isDegraded) Icons.Default.ShieldMoon else Icons.Default.VerifiedUser,
                             contentDescription = null,
-                            tint = if (isScamOrDegraded) AccentOrange else AccentGreen,
+                            tint = if (isDegraded) AccentOrange else AccentGreen,
                             modifier = Modifier.size(22.dp)
                         )
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "DIAGNOSTIK KAPASITAS FISIK BATERAI",
+                            text = "KESEHATAN & KAPASITAS SEL",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (isScamOrDegraded) AccentOrange else AccentGreen,
+                            color = if (isDegraded) AccentOrange else AccentGreen,
                             letterSpacing = 0.6.sp
                         )
                         Text(
-                            text = "Audit Fuel Gauge Kernel vs Klaim Label",
+                            text = "Audit Fuel Gauge Kernel vs Spesifikasi",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
@@ -607,21 +617,21 @@ private fun BatteryTrueCapacityAuditCard(
 
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = if (isScamOrDegraded) AccentOrange.copy(alpha = 0.18f) else AccentGreen.copy(alpha = 0.18f),
-                    border = BorderStroke(0.8.dp, if (isScamOrDegraded) AccentOrange else AccentGreen)
+                    color = if (isDegraded) AccentOrange.copy(alpha = 0.15f) else AccentGreen.copy(alpha = 0.15f),
+                    border = BorderStroke(0.8.dp, if (isDegraded) AccentOrange.copy(alpha = 0.4f) else AccentGreen.copy(alpha = 0.4f))
                 ) {
                     Text(
-                        text = if (isScamOrDegraded) "3RD-PARTY" else "GENUINE",
-                        color = if (isScamOrDegraded) AccentOrange else AccentGreen,
+                        text = if (isDegraded) "KONDISI ADAPTIF" else "TERKALIBRASI PRIMA",
+                        color = if (isDegraded) AccentOrange else AccentGreen,
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp,
+                        letterSpacing = 0.4.sp,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
             }
 
-            // Visual Silhouette Battery Cell
+            // Kartu Status Kondisi Utama (Menenangkan Psikologis Pengguna)
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = Color(0xFF070B0E),
@@ -636,48 +646,53 @@ private fun BatteryTrueCapacityAuditCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isDegraded) AccentOrange else AccentGreen)
+                            )
+                            Text(
+                                text = if (healthPct >= 90) "Kondisi Baterai Sangat Prima"
+                                else if (healthPct >= 80) "Kondisi Baterai Sehat Normal"
+                                else "Kapasitas Sel Beroperasi Adaptif",
+                                color = if (isDegraded) AccentOrange else AccentGreen,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(Modifier.height(3.dp))
                         Text(
-                            text = healthGrade,
-                            color = if (isScamOrDegraded) AccentOrange else AccentGreen,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = "Kapasitas Kimia: $actualMah mAh (${healthPct}% Integritas)",
+                            text = "Integritas $healthPct% • Proteksi Suhu & Arus Aktif",
                             color = TextSecondary,
                             fontSize = 11.sp
                         )
                     }
 
-                    // Battery Terminal Icon & Level
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    // Level Baterai Saat Ini
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = BgElevated,
+                        border = BorderStroke(0.8.dp, BorderSubtle)
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = BgElevated,
-                            border = BorderStroke(0.6.dp, BorderSubtle)
-                        ) {
-                            Text(
-                                text = "${details?.level ?: 0}% SoC",
-                                color = AccentCyan,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
+                        Text(
+                            text = "${details?.level ?: 0}% Terisi",
+                            color = AccentCyan,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
                     }
                 }
             }
 
-            // Capacity Comparison Row
+            // Komparasi Kapasitas: Desain OEM vs Aktual Kernel (Tersusun Seimbang)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Klaim Label
+                // Kapasitas Desain
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = BgElevated,
@@ -685,18 +700,18 @@ private fun BatteryTrueCapacityAuditCard(
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(Modifier.padding(12.dp)) {
-                        Text("Klaim Label / Desain OEM", color = TextTertiary, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                        Text("Kapasitas Desain OEM", color = TextTertiary, fontSize = 10.sp, fontWeight = FontWeight.Medium)
                         Spacer(Modifier.height(4.dp))
                         Text("$designMah mAh", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Text("PowerProfile spesifikasi", color = TextSecondary, fontSize = 9.5.sp)
+                        Text("Standar pabrik perangkat", color = TextSecondary, fontSize = 9.5.sp)
                     }
                 }
 
-                // Aktual Fisik Kernel
+                // Kapasitas Fisik Terbaca
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = BgElevated,
-                    border = BorderStroke(0.8.dp, if (isScamOrDegraded) AccentOrange.copy(alpha = 0.4f) else BorderGlass),
+                    border = BorderStroke(0.8.dp, if (isDegraded) AccentOrange.copy(alpha = 0.35f) else BorderGlass),
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(Modifier.padding(12.dp)) {
@@ -704,23 +719,23 @@ private fun BatteryTrueCapacityAuditCard(
                         Spacer(Modifier.height(4.dp))
                         Text(
                             "$actualMah mAh",
-                            color = if (isScamOrDegraded) AccentOrange else AccentGreen,
+                            color = if (isDegraded) AccentOrange else AccentGreen,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold
                         )
-                        Text("Fuel Gauge charge_full", color = TextSecondary, fontSize = 9.5.sp)
+                        Text("Sensor fuel gauge kernel", color = TextSecondary, fontSize = 9.5.sp)
                     }
                 }
             }
 
-            // Capacity Integrity Bar
+            // Progress Bar Rasio Integritas Kapasitas
             Column(Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text("Rasio Integritas Sel Nyata", color = TextSecondary, fontSize = 11.sp)
-                    Text("$healthPct%", color = if (isScamOrDegraded) AccentOrange else AccentGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("$healthPct%", color = if (isDegraded) AccentOrange else AccentGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(6.dp))
                 LinearProgressIndicator(
@@ -729,40 +744,34 @@ private fun BatteryTrueCapacityAuditCard(
                         .fillMaxWidth()
                         .height(8.dp)
                         .clip(CircleShape),
-                    color = if (isScamOrDegraded) AccentOrange else AccentGreen,
+                    color = if (isDegraded) AccentOrange else AccentGreen,
                     trackColor = BgElevated
                 )
             }
 
-            // Forensic Explanation Box
+            // Catatan Psikologis & Transparansi Sistem (Memberikan Rasa Tenang & Aman)
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = Color(0xFF070B0E),
-                border = BorderStroke(0.8.dp, if (isScamOrDegraded) AccentOrange.copy(alpha = 0.25f) else BorderGlass),
+                border = BorderStroke(0.8.dp, if (isDegraded) AccentOrange.copy(alpha = 0.25f) else BorderGlass),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(Modifier.padding(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            if (isScamOrDegraded) Icons.Default.Info else Icons.Default.Check,
-                            null,
-                            tint = if (isScamOrDegraded) AccentOrange else AccentGreen,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            if (isScamOrDegraded) "ANALISIS FORENSIK KESEHATAN BATERAI" else "ANALISIS STATUS BATERAI",
-                            color = if (isScamOrDegraded) AccentOrange else AccentGreen,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = if (isDegraded) Icons.Default.Info else Icons.Default.Verified,
+                        contentDescription = null,
+                        tint = if (isDegraded) AccentOrange else AccentGreen,
+                        modifier = Modifier.size(16.dp).padding(top = 1.dp)
+                    )
                     Text(
-                        if (isScamOrDegraded) {
-                            "Kapasitas kimia sel terbaca $actualMah mAh (~$healthPct% dari spesifikasi desain $designMah mAh). Baterai mengalami penurunan kapasitas akibat siklus pemakaian atau menggunakan sel non-standar. Lynx otomatis menerapkan kurva arus adaptif agar sel tidak overload dan terhindar dari panas berlebih."
+                        text = if (isDegraded) {
+                            "Kapasitas kimia sel terbaca $actualMah mAh (~$healthPct% dari desain $designMah mAh). Kernel Lynx secara otomatis mengaktifkan modulasi arus cerdas untuk melindungi baterai dari panas berlebih dan memperpanjang masa pakainya."
                         } else {
-                            "Kapasitas kimia sel baterai konsisten dengan spesifikasi desain OEM ($actualMah / $designMah mAh, ~$healthPct%). Kalibrasi fuel gauge kernel sinkron."
+                            "Fuel gauge kernel terkalibrasi akurat dengan baterai perangkat Anda ($actualMah / $designMah mAh, ~$healthPct%). Sistem proteksi Lynx aktif menjaga sel beroperasi dalam kondisi aman dan prima."
                         },
                         color = TextSecondary,
                         fontSize = 11.sp,
@@ -775,18 +784,16 @@ private fun BatteryTrueCapacityAuditCard(
 }
 
 // ============================================================================
-// 3. Interactive Charging Pipeline Stepper Card
+// 3. Alur Regulasi Tahapan Pengisian (Multi-Stage Pipeline)
 // ============================================================================
 @Composable
-private fun DualIcHandoverStageCard(
+private fun IntelligentChargingPipelineCard(
     sessionState: BatteryLabSessionState,
     uiState: LynxUiState
 ) {
     val details = uiState.batteryDetails
     val curLevel = details?.level ?: 0
-    val curMa = details?.currentMa ?: 0
-    val isTranssionHw = details?.hardwarePlatform.equals("Transsion", ignoreCase = true) ||
-            details?.activeICName?.contains("RT9759", ignoreCase = true) == true
+    val isCharging = details?.isCharging == true || (details?.currentMa ?: 0) > 0
 
     Surface(
         shape = RoundedCornerShape(20.dp),
@@ -800,6 +807,7 @@ private fun DualIcHandoverStageCard(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // Header
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -821,14 +829,14 @@ private fun DualIcHandoverStageCard(
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        if (isTranssionHw) "TAHAPAN FISIK & HANDOVER DUAL-IC" else "PIPELINE TAHAPAN REGULASI CHARGING",
+                        text = "ALUR REGULASI PENGISIAN DAYA",
                         color = AccentCyan,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.6.sp
                     )
                     Text(
-                        if (isTranssionHw) "Direct Pump 2:1 ke Switching Buck" else "Alur Constant Current (CC) ke Constant Voltage (CV)",
+                        text = "Manajemen Arus Cerdas Multi-Tahap",
                         color = TextPrimary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
@@ -836,11 +844,11 @@ private fun DualIcHandoverStageCard(
                 }
             }
 
-            // Active Stage Highlight Box
+            // Kartu Highlight Tahap Aktif
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = AccentCyan.copy(alpha = 0.08f),
-                border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.4f)),
+                border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -848,13 +856,34 @@ private fun DualIcHandoverStageCard(
                         .fillMaxWidth()
                         .padding(14.dp)
                 ) {
-                    Text(
-                        text = "TAHAPAN REGULASI AKTIF SAAT INI:",
-                        color = AccentCyan,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "STATUS REGULASI AKTIF:",
+                            color = AccentCyan,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.5.sp
+                        )
+                        if (isCharging) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = AccentGreen.copy(alpha = 0.2f),
+                                border = BorderStroke(0.6.dp, AccentGreen.copy(alpha = 0.4f))
+                            ) {
+                                Text(
+                                    text = "CHARGING AKTIF",
+                                    color = AccentGreen,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = sessionState.activeStageName,
@@ -872,22 +901,37 @@ private fun DualIcHandoverStageCard(
                 }
             }
 
-            // Pipeline Stepper List
-            val stages = if (isTranssionHw) {
-                listOf(
-                    StageStepData("1. Direct Pump 2:1", "0% - 90% @ High-Current Direct", "Target > 3000 mA", curLevel < 90 && curMa > 3000),
-                    StageStepData("2. Switching Buck", "Modulasi arus adaptif baterai", "Target 1500–3000 mA", curLevel < 90 && curMa in 1500..3000),
-                    StageStepData("3. CV Safe Tapering", "90% - 100% @ Tapered Saturation", "Taper < 1500 mA", curLevel in 90..99),
-                    StageStepData("4. AutoCut Cutoff", "100% Full Saturation / Cutoff", "Target 0 mA", curLevel >= 100)
+            // 4-Tahap Alur Regulasi (Mudah Dipahami, Tanpa Jargon Rumit)
+            val stages = listOf(
+                ChargingStageInfo(
+                    step = 1,
+                    title = "Arus Puncak Cepat (Rapid CC)",
+                    desc = "0% – 85% • Pengisian optimal sesuai batas daya charger",
+                    tag = "Arus Maksimal",
+                    isCurrent = isCharging && curLevel < 85
+                ),
+                ChargingStageInfo(
+                    step = 2,
+                    title = "Regulasi Adaptif (Balanced CC)",
+                    desc = "85% – 92% • Penyesuaian suhu dan beban termal sel",
+                    tag = "Penyeimbangan",
+                    isCurrent = isCharging && curLevel in 85..91
+                ),
+                ChargingStageInfo(
+                    step = 3,
+                    title = "Penjenuhan Halus (CV Tapering)",
+                    desc = "92% – 100% • Penurunan arus bertahap demi keawetan baterai",
+                    tag = "Penjenuhan",
+                    isCurrent = isCharging && curLevel in 92..99
+                ),
+                ChargingStageInfo(
+                    step = 4,
+                    title = "Pemutusan Otomatis (AutoCut)",
+                    desc = "100% • Arus diputus saat penuh untuk mencegah overcharge",
+                    tag = "Proteksi Penuh",
+                    isCurrent = curLevel >= 100
                 )
-            } else {
-                listOf(
-                    StageStepData("1. Rapid CC Phase", "0% - 90% @ Puncak Arus via PMIC", "Target > 2000 mA", curLevel < 90 && curMa >= 2000),
-                    StageStepData("2. Regulated CC Step", "Modulasi arus adaptif baterai", "Target 1000–2000 mA", curLevel < 90 && curMa in 1..1999),
-                    StageStepData("3. CV Safe Tapering", "90% - 100% @ Tapered Saturation", "Taper < 1000 mA", curLevel in 90..99),
-                    StageStepData("4. AutoCut Cutoff", "100% Full Saturation / Cutoff", "Target 0 mA", curLevel >= 100)
-                )
-            }
+            )
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 stages.forEach { stage ->
@@ -914,10 +958,19 @@ private fun DualIcHandoverStageCard(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(10.dp)
+                                        .size(24.dp)
                                         .clip(CircleShape)
-                                        .background(if (stage.isCurrent) AccentCyan else BorderGlass)
-                                )
+                                        .background(if (stage.isCurrent) AccentCyan else BgSurfaceLowest)
+                                        .border(BorderStroke(0.8.dp, if (stage.isCurrent) AccentCyan else BorderSubtle), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "${stage.step}",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (stage.isCurrent) Color.Black else TextSecondary
+                                    )
+                                }
                                 Column {
                                     Text(
                                         text = stage.title,
@@ -954,7 +1007,8 @@ private fun DualIcHandoverStageCard(
     }
 }
 
-private data class StageStepData(
+private data class ChargingStageInfo(
+    val step: Int,
     val title: String,
     val desc: String,
     val tag: String,
@@ -962,7 +1016,7 @@ private data class StageStepData(
 )
 
 // ============================================================================
-// 4. Milestone Timeline Card
+// 4. Milestone Timeline Card (Tampil Saat Merekam Milestone)
 // ============================================================================
 @Composable
 private fun ChargingMilestonesCard(
@@ -1043,11 +1097,367 @@ private fun ChargingMilestonesCard(
 }
 
 // ============================================================================
-// 5. 1-Click Export Report Card
+// 5. Saved Sessions History Card (Pengujian 1, 2, 3, dst)
+// ============================================================================
+@Composable
+private fun SavedSessionsHistoryCard(
+    savedSessions: List<SavedBatteryLabSession>,
+    onInspect: (SavedBatteryLabSession) -> Unit,
+    onDelete: (SavedBatteryLabSession) -> Unit,
+    onClearAll: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = BgCard,
+        border = BorderStroke(1.dp, BorderSubtle),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Header: Judul + Badge Jumlah Sesi + Tombol Bersihkan
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(AccentPurple.copy(alpha = 0.15f))
+                            .border(BorderStroke(0.8.dp, AccentPurple.copy(alpha = 0.4f)), RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.History,
+                            contentDescription = null,
+                            tint = AccentPurple,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "LOG RIWAYAT PENGUJIAN",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = AccentPurple,
+                                letterSpacing = 0.5.sp
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = BgElevated,
+                                border = BorderStroke(0.8.dp, BorderGlass)
+                            ) {
+                                Text(
+                                    text = "${savedSessions.size} Sesi",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TextSecondary,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = "Daftar Riwayat Sesi Pengujian",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary
+                        )
+                    }
+                }
+
+                if (savedSessions.isNotEmpty()) {
+                    Surface(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onClearAll()
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                        color = AccentRed.copy(alpha = 0.12f),
+                        border = BorderStroke(0.8.dp, AccentRed.copy(alpha = 0.4f)),
+                        modifier = Modifier.defaultMinSize(minHeight = 44.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                        ) {
+                            Icon(Icons.Default.DeleteSweep, null, tint = AccentRed, modifier = Modifier.size(15.dp))
+                            Text("Bersihkan", fontSize = 10.5.sp, color = AccentRed, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+
+            Text(
+                text = "Setiap pengujian charging yang dihentikan otomatis tersimpan secara lokal. Anda dapat membuka detail riwayat atau menghapus sesi kapan saja.",
+                fontSize = 11.sp,
+                color = TextSecondary,
+                lineHeight = 15.sp
+            )
+
+            if (savedSessions.isEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = BgElevated,
+                    border = BorderStroke(0.8.dp, BorderGlass),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.HourglassEmpty,
+                            contentDescription = null,
+                            tint = TextTertiary,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Text(
+                            text = "Belum Ada Sesi Pengujian Tersimpan",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextSecondary
+                        )
+                        Text(
+                            text = "Jalankan pengujian di atas lalu tekan 'Hentikan & Catat Sesi' untuk menyimpan riwayat pengujian pertama Anda.",
+                            fontSize = 10.5.sp,
+                            color = TextTertiary,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            } else {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    savedSessions.forEach { session ->
+                        SavedSessionItemRow(
+                            session = session,
+                            onInspect = { onInspect(session) },
+                            onDelete = { onDelete(session) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SavedSessionItemRow(
+    session: SavedBatteryLabSession,
+    onInspect: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    val deltaLevel = session.endLevel - session.startLevel
+    val formattedDuration = BatteryLabSessionManager.formatDuration(session.durationSeconds)
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = BgElevated,
+        border = BorderStroke(0.8.dp, BorderGlass),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onInspect()
+            }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // Baris Atas: Badge Sesi + Tanggal + Tombol Hapus
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = AccentCyan.copy(alpha = 0.16f),
+                        border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.5f))
+                    ) {
+                        Text(
+                            text = "SESI #${session.sessionNumber}",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AccentCyan,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                    Text(
+                        text = session.dateFormatted,
+                        fontSize = 11.sp,
+                        color = TextSecondary
+                    )
+                }
+
+                IconButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onDelete()
+                    },
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.DeleteOutline,
+                        contentDescription = "Hapus Sesi",
+                        tint = AccentRed.copy(alpha = 0.85f),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            // Baris Tengah: Chips Metrik Utama
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = BgCard,
+                    border = BorderStroke(0.6.dp, BorderSubtle),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("LEVEL", fontSize = 8.5.sp, color = TextTertiary, fontWeight = FontWeight.Bold)
+                        Text(
+                            "${session.startLevel}%→${session.endLevel}%",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (deltaLevel >= 0) AccentGreen else AccentOrange
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = BgCard,
+                    border = BorderStroke(0.6.dp, BorderSubtle),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("DURASI", fontSize = 8.5.sp, color = TextTertiary, fontWeight = FontWeight.Bold)
+                        Text(formattedDuration, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = BgCard,
+                    border = BorderStroke(0.6.dp, BorderSubtle),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("PUNCAK", fontSize = 8.5.sp, color = TextTertiary, fontWeight = FontWeight.Bold)
+                        Text("${String.format(Locale.US, "%.1f", session.peakWatt)}W", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = AccentCyan)
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = BgCard,
+                    border = BorderStroke(0.6.dp, BorderSubtle),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("TERSERAP", fontSize = 8.5.sp, color = TextTertiary, fontWeight = FontWeight.Bold)
+                        Text("${session.absorbedMah}mAh", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = AccentPurple)
+                    }
+                }
+            }
+
+            // Baris Bawah: Tahap Regulasi & Tombol Buka Detail
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.weight(1f, fill = false)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(AccentGreen)
+                    )
+                    Text(
+                        text = session.activeStageName,
+                        fontSize = 10.5.sp,
+                        color = TextSecondary,
+                        maxLines = 1
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Buka Detail",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AccentCyan
+                    )
+                    Icon(
+                        imageVector = Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = AccentCyan,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ============================================================================
+// 6. Ekspor Laporan Pengujian
 // ============================================================================
 @Composable
 private fun ChargingExportReportCard(
-    sessionState: BatteryLabSessionState,
     onExport: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
@@ -1072,13 +1482,13 @@ private fun ChargingExportReportCard(
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
-                    text = "Ekspor Laporan Pengujian",
+                    text = "Ekspor Laporan Telemetri",
                     color = TextPrimary,
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Salin ringkasan telemetri charging & audit kapasitas ke clipboard (format Markdown rapi)",
+                    text = "Salin ringkasan daya, tegangan & audit kapasitas ke clipboard (format Markdown rapi)",
                     color = TextSecondary,
                     fontSize = 11.sp,
                     lineHeight = 15.sp
@@ -1103,7 +1513,7 @@ private fun ChargingExportReportCard(
 }
 
 // ============================================================================
-// 6. Non-Redundant Navigation Link to Tuning
+// 7. Navigasi Pintasan ke Tab Tuning
 // ============================================================================
 @Composable
 private fun NonRedundantTuningLinkCard(
@@ -1157,368 +1567,7 @@ private fun NonRedundantTuningLinkCard(
 }
 
 // ============================================================================
-// 5. Saved Sessions History Card (Pengujian 1, 2, 3, dst)
-// ============================================================================
-@Composable
-private fun SavedSessionsHistoryCard(
-    savedSessions: List<SavedBatteryLabSession>,
-    onInspect: (SavedBatteryLabSession) -> Unit,
-    onDelete: (SavedBatteryLabSession) -> Unit,
-    onClearAll: () -> Unit
-) {
-    val haptic = LocalHapticFeedback.current
-
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = BgCard,
-        border = BorderStroke(1.dp, BorderSubtle),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Header: Title + Session Count Badge + Clear All Button
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(AccentPurple.copy(alpha = 0.15f))
-                            .border(BorderStroke(0.8.dp, AccentPurple.copy(alpha = 0.4f)), RoundedCornerShape(10.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.History,
-                            contentDescription = null,
-                            tint = AccentPurple,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = "LOG RIWAYAT PENGUJIAN",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = AccentPurple,
-                                letterSpacing = 0.5.sp
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = BgElevated,
-                                border = BorderStroke(0.8.dp, BorderGlass)
-                            ) {
-                                Text(
-                                    text = "${savedSessions.size} Sesi",
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = TextSecondary,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                        Text(
-                            text = "Arsip Pengujian 1, 2, 3, dst",
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary
-                        )
-                    }
-                }
-
-                if (savedSessions.isNotEmpty()) {
-                    Surface(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onClearAll()
-                        },
-                        shape = RoundedCornerShape(8.dp),
-                        color = AccentRed.copy(alpha = 0.12f),
-                        border = BorderStroke(0.8.dp, AccentRed.copy(alpha = 0.4f)),
-                        modifier = Modifier.defaultMinSize(minHeight = 44.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                        ) {
-                            Icon(Icons.Default.DeleteSweep, null, tint = AccentRed, modifier = Modifier.size(15.dp))
-                            Text("Bersihkan", fontSize = 10.5.sp, color = AccentRed, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-
-            Text(
-                text = "Setiap pengujian charging yang dihentikan akan otomatis diarsipkan secara lokal. Anda dapat membuka detail metrik atau menghapus sesi kapan saja.",
-                fontSize = 11.sp,
-                color = TextSecondary,
-                lineHeight = 15.sp
-            )
-
-            if (savedSessions.isEmpty()) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = BgElevated,
-                    border = BorderStroke(0.8.dp, BorderGlass),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.HourglassEmpty,
-                            contentDescription = null,
-                            tint = TextTertiary,
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Text(
-                            text = "Belum Ada Sesi Pengujian Tersimpan",
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = TextSecondary
-                        )
-                        Text(
-                            text = "Jalankan pengujian di atas lalu tekan 'Selesai & Kunci Data' untuk mengarsipkan data sesi pengujian pertama.",
-                            fontSize = 10.5.sp,
-                            color = TextTertiary,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
-            } else {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    savedSessions.forEach { session ->
-                        SavedSessionItemRow(
-                            session = session,
-                            onInspect = { onInspect(session) },
-                            onDelete = { onDelete(session) }
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SavedSessionItemRow(
-    session: SavedBatteryLabSession,
-    onInspect: () -> Unit,
-    onDelete: () -> Unit
-) {
-    val haptic = LocalHapticFeedback.current
-    val deltaLevel = session.endLevel - session.startLevel
-    val formattedDuration = BatteryLabSessionManager.formatDuration(session.durationSeconds)
-
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = BgElevated,
-        border = BorderStroke(0.8.dp, BorderGlass),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onInspect()
-            }
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            // Top Row: Sesi # badge + Date + Delete icon
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = AccentCyan.copy(alpha = 0.16f),
-                        border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.5f))
-                    ) {
-                        Text(
-                            text = "SESI #${session.sessionNumber}",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = AccentCyan,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
-                    Text(
-                        text = session.dateFormatted,
-                        fontSize = 11.sp,
-                        color = TextSecondary
-                    )
-                }
-
-                IconButton(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onDelete()
-                    },
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.DeleteOutline,
-                        contentDescription = "Hapus Sesi",
-                        tint = AccentRed.copy(alpha = 0.85f),
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-
-            // Middle Row: Metrics chips (Delta level, Duration, Peak Watt, Absorbed)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                // Delta level chip
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = BgCard,
-                    border = BorderStroke(0.6.dp, BorderSubtle),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text("LEVEL", fontSize = 8.5.sp, color = TextTertiary, fontWeight = FontWeight.Bold)
-                        Text(
-                            "${session.startLevel}%→${session.endLevel}%",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (deltaLevel >= 0) AccentGreen else AccentOrange
-                        )
-                    }
-                }
-
-                // Duration chip
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = BgCard,
-                    border = BorderStroke(0.6.dp, BorderSubtle),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text("DURASI", fontSize = 8.5.sp, color = TextTertiary, fontWeight = FontWeight.Bold)
-                        Text(formattedDuration, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                    }
-                }
-
-                // Peak Watt chip
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = BgCard,
-                    border = BorderStroke(0.6.dp, BorderSubtle),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text("PEAK", fontSize = 8.5.sp, color = TextTertiary, fontWeight = FontWeight.Bold)
-                        Text("${String.format(Locale.US, "%.1f", session.peakWatt)}W", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = AccentCyan)
-                    }
-                }
-
-                // Absorbed chip
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = BgCard,
-                    border = BorderStroke(0.6.dp, BorderSubtle),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text("TERSERAP", fontSize = 8.5.sp, color = TextTertiary, fontWeight = FontWeight.Bold)
-                        Text("${session.absorbedMah}mAh", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = AccentPurple)
-                    }
-                }
-            }
-
-            // Bottom Row: Stage tag + Open button
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.weight(1f, fill = false)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(AccentGreen)
-                    )
-                    Text(
-                        text = session.activeStageName,
-                        fontSize = 10.5.sp,
-                        color = TextSecondary,
-                        maxLines = 1
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = "Buka Detail",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = AccentCyan
-                    )
-                    Icon(
-                        imageVector = Icons.Default.ChevronRight,
-                        contentDescription = null,
-                        tint = AccentCyan,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
-        }
-    }
-}
-
-// ============================================================================
-// BatterySessionDetailDialog — Inspection Dialog for Saved Session
+// Modal Dialog Detail Sesi Pengujian
 // ============================================================================
 @Composable
 private fun BatterySessionDetailDialog(
@@ -1548,177 +1597,152 @@ private fun BatterySessionDetailDialog(
                     .fillMaxSize()
                     .padding(18.dp)
             ) {
-                // Dialog Header: Title + Session # + Close Button
+                // Header Dialog
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(AccentCyan.copy(alpha = 0.16f))
-                                .border(BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.5f)), RoundedCornerShape(10.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.BatteryChargingFull, null, tint = AccentCyan, modifier = Modifier.size(20.dp))
-                        }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Default.Analytics, null, tint = AccentCyan, modifier = Modifier.size(22.dp))
                         Column {
-                            Text(
-                                text = "DETAIL SESI #${session.sessionNumber}",
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = TextPrimary
-                            )
-                            Text(
-                                text = session.dateFormatted,
-                                fontSize = 10.5.sp,
-                                color = TextTertiary
-                            )
+                            Text("Detail Sesi Pengujian #${session.sessionNumber}", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text(session.dateFormatted, color = TextSecondary, fontSize = 11.sp)
                         }
                     }
 
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(Icons.Default.Close, "Tutup", tint = TextSecondary, modifier = Modifier.size(20.dp))
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Default.Close, null, tint = TextSecondary, modifier = Modifier.size(20.dp))
                     }
                 }
 
-                Spacer(Modifier.height(14.dp))
+                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = BorderGlass)
 
-                // Scrollable Body Content
+                // Konten Scrollable Modal
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Summary Banner
+                    // Ringkasan SoC & Durasi
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFF070B0E),
+                        border = BorderStroke(0.8.dp, BorderGlass),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            horizontalArrangement = Arrangement.SpaceAround,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("PROGRES LEVEL", fontSize = 9.sp, color = TextTertiary, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    "${session.startLevel}% → ${session.endLevel}%",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (deltaLevel >= 0) AccentGreen else AccentOrange
+                                )
+                                Text(if (deltaLevel >= 0) "+$deltaLevel%" else "$deltaLevel%", fontSize = 10.sp, color = TextSecondary)
+                            }
+
+                            VerticalDivider(modifier = Modifier.height(36.dp), color = BorderGlass)
+
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("DURASI WAKTU", fontSize = 9.sp, color = TextTertiary, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(2.dp))
+                                Text(formattedDuration, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextPrimary, fontFamily = FontFamily.Monospace)
+                                Text("Detik Aktif", fontSize = 10.sp, color = TextSecondary)
+                            }
+
+                            VerticalDivider(modifier = Modifier.height(36.dp), color = BorderGlass)
+
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("ENERGI MASUK", fontSize = 9.sp, color = TextTertiary, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(2.dp))
+                                Text("+${session.absorbedMah} mAh", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AccentPurple)
+                                Text("Kapasitas Terserap", fontSize = 10.sp, color = TextSecondary)
+                            }
+                        }
+                    }
+
+                    // Grid 4 Metrik Puncak
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MetricMiniTile(
+                            title = "Daya Puncak",
+                            value = "${String.format(Locale.US, "%.1f", session.peakWatt)} W",
+                            subtitle = "Maksimal sesi ini",
+                            accent = AccentGreen,
+                            icon = Icons.Default.Bolt,
+                            modifier = Modifier.weight(1f)
+                        )
+                        MetricMiniTile(
+                            title = "Arus Puncak",
+                            value = "${session.peakCurrentMa} mA",
+                            subtitle = "Arus masuk maksimal",
+                            accent = AccentCyan,
+                            icon = Icons.Default.Speed,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MetricMiniTile(
+                            title = "Tegangan Akhir",
+                            value = "${String.format(Locale.US, "%.2f", session.endVoltageMv / 1000f)} V",
+                            subtitle = "Awal: ${String.format(Locale.US, "%.2f", session.startVoltageMv / 1000f)} V",
+                            accent = AccentOrange,
+                            icon = Icons.Default.FlashOn,
+                            modifier = Modifier.weight(1f)
+                        )
+                        MetricMiniTile(
+                            title = "Suhu Puncak",
+                            value = "${String.format(Locale.US, "%.1f", session.peakTempC)} °C",
+                            subtitle = "Rentang operasi aman",
+                            accent = AccentPurple,
+                            icon = Icons.Default.Thermostat,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    // Tahapan Regulasi Aktif
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = BgElevated,
                         border = BorderStroke(0.8.dp, BorderGlass),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("RINGKASAN SESI", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = AccentCyan)
-                            Text(session.summary, fontSize = 11.5.sp, color = TextPrimary, lineHeight = 16.sp)
+                        Column(Modifier.padding(12.dp)) {
+                            Text("TAHAPAN REGULASI AKHIR", fontSize = 10.sp, color = TextTertiary, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(4.dp))
+                            Text(session.activeStageName, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                            Text("Kapasitas Desain: ${health.designedCapacityMah} mAh • Aktual: ${health.actualCapacityMah} mAh", fontSize = 10.5.sp, color = TextSecondary)
                         }
                     }
 
-                    // 2x3 Metric Grid
-                    Text("METRIK ANALITIK PENGISIAN", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = TextTertiary)
-
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MetricMiniTile(
-                            title = "Rentang Persentase",
-                            value = "${session.startLevel}% → ${session.endLevel}%",
-                            subtitle = if (deltaLevel >= 0) "+$deltaLevel% Baterai" else "$deltaLevel% Baterai",
-                            accent = if (deltaLevel >= 0) AccentGreen else AccentOrange,
-                            icon = Icons.Default.Bolt,
-                            modifier = Modifier.weight(1f)
-                        )
-                        MetricMiniTile(
-                            title = "Durasi Pengujian",
-                            value = formattedDuration,
-                            subtitle = "${session.durationSeconds} detik total",
-                            accent = TextPrimary,
-                            icon = Icons.Default.Timer,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MetricMiniTile(
-                            title = "Daya Puncak (Watt)",
-                            value = "${String.format(Locale.US, "%.1f", session.peakWatt)} W",
-                            subtitle = "Arus Puncak: ${session.peakCurrentMa} mA",
-                            accent = AccentCyan,
-                            icon = Icons.Default.FlashOn,
-                            modifier = Modifier.weight(1f)
-                        )
-                        MetricMiniTile(
-                            title = "Energi Terserap",
-                            value = "${session.absorbedMah} mAh",
-                            subtitle = "Kapasitas muatan masuk",
-                            accent = AccentPurple,
-                            icon = Icons.Default.BatteryFull,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MetricMiniTile(
-                            title = "Tegangan Sel Akhir",
-                            value = "${session.endVoltageMv} mV",
-                            subtitle = "Awal: ${session.startVoltageMv} mV",
-                            accent = AccentBlue,
-                            icon = Icons.Default.Power,
-                            modifier = Modifier.weight(1f)
-                        )
-                        MetricMiniTile(
-                            title = "Suhu Puncak",
-                            value = "${String.format(Locale.US, "%.1f", session.peakTempC)} °C",
-                            subtitle = if (session.peakTempC < 42f) "Suhu Aman Termal" else "Mendekati Throttling",
-                            accent = if (session.peakTempC < 42f) AccentGreen else AccentRed,
-                            icon = Icons.Default.Thermostat,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    // Milestone Timeline if available
+                    // Daftar Milestone Jika Tersedia
                     if (session.milestones.isNotEmpty()) {
-                        Text("MILESTONE WAKTU CAPAI TAHAP", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = TextTertiary)
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = BgElevated,
-                            border = BorderStroke(0.8.dp, BorderGlass),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                session.milestones.forEach { m ->
+                        Text("Capaian Milestone (${session.milestones.size})", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            session.milestones.forEach { m ->
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color(0xFF070B0E),
+                                    border = BorderStroke(0.6.dp, BorderGlass),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Surface(
-                                                shape = RoundedCornerShape(4.dp),
-                                                color = AccentGreen.copy(alpha = 0.15f)
-                                            ) {
-                                                Text(
-                                                    "${m.level}%",
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = AccentGreen,
-                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                                                )
-                                            }
-                                            Text(
-                                                m.stage,
-                                                fontSize = 10.sp,
-                                                color = TextSecondary,
-                                                maxLines = 1
-                                            )
-                                        }
-
-                                        Text(
-                                            "${BatteryLabSessionManager.formatDuration(m.elapsedSeconds)} • ${String.format(Locale.US, "%.1f", m.watt)}W",
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = TextPrimary
-                                        )
+                                        Text("${m.level}% (${BatteryLabSessionManager.formatDuration(m.elapsedSeconds)})", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = AccentPurple)
+                                        Text("${String.format(Locale.US, "%.1f", m.watt)}W • ${m.currentMa}mA • ${String.format(Locale.US, "%.1f", m.tempC)}°C", fontSize = 10.5.sp, color = TextSecondary)
                                     }
                                 }
                             }
@@ -1726,17 +1750,14 @@ private fun BatterySessionDetailDialog(
                     }
                 }
 
-                Spacer(Modifier.height(14.dp))
+                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = BorderGlass)
 
-                // Bottom Action Buttons: Copy Markdown Report + Close Button
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+                // Tombol Aksi Dialog
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
                         onClick = onDismiss,
                         shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(0.8.dp, BorderSubtle),
+                        border = BorderStroke(1.dp, BorderSubtle),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 46.dp)

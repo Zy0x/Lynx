@@ -2232,7 +2232,7 @@
     <string name="hud_network_dual">Wi-Fi: %1$s · Seluler: %2$s</string>
     <string name="hud_network_bonding_note">Dua koneksi tersedia bukan berarti bandwidth digabung. Bonding untuk aplikasi lain memerlukan transport/server yang mendukung; Lynx tidak mengklaim dukungan itu.</string>
     <string name="hud_magic_title">Kombo Makro (Combo Macro)</string>
-    <string name="hud_magic_description">Simpan &amp; picu urutan kombo sentuhan (C₁, C₂, dst.) saat bermain game dengan tombol melayang di layar.</string>
+    <string name="hud_magic_description">Simpan &amp; picu urutan kombo sentuhan (C₁, C₂, C₃...) saat bermain game dengan tombol melayang di layar.</string>
     <string name="hud_magic_point">Titik %1$d</string>
     <string name="hud_magic_position">X %1$d%% · Y %2$d%%</string>
     <string name="hud_magic_add">Tambah</string>
