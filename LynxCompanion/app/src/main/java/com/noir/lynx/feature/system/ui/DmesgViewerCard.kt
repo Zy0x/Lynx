@@ -237,19 +237,19 @@ fun DmesgViewerCard(
                     )
                 )
 
-                // Tombol Refresh Log
+                // Tombol Refresh Log (Touch target >= 48dp)
                 IconButton(
                     onClick = { onLoadLogs(searchFilter) },
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     if (dmesgState.isLoading) {
-                        CircularProgressIndicator(color = AccentBlue, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                        CircularProgressIndicator(color = AccentBlue, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
                     } else {
-                        Icon(Icons.Default.Refresh, contentDescription = "Segarkan", tint = AccentBlue, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Refresh, contentDescription = "Segarkan", tint = AccentBlue, modifier = Modifier.size(22.dp))
                     }
                 }
 
-                // Tombol Salin Log
+                // Tombol Salin Log (Touch target >= 48dp)
                 IconButton(
                     onClick = {
                         if (dmesgState.logs.isNotEmpty()) {
@@ -258,9 +258,9 @@ fun DmesgViewerCard(
                             Toast.makeText(context, "${dmesgState.logs.size} baris log disalin ke papan klip", Toast.LENGTH_SHORT).show()
                         }
                     },
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
-                    Icon(Icons.Default.ContentCopy, contentDescription = "Salin Log", tint = TextSecondary, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.ContentCopy, contentDescription = "Salin Log", tint = TextSecondary, modifier = Modifier.size(20.dp))
                 }
             }
 

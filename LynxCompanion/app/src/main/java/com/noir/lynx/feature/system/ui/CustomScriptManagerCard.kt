@@ -523,7 +523,7 @@ fun CustomScriptManagerCard(
                                 }
                             }
 
-                            // Action buttons: Run, Edit, Delete (minimum touch targets)
+                            // Action buttons: Run, Edit, Delete (minimum touch targets >= 48dp)
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -531,13 +531,13 @@ fun CustomScriptManagerCard(
                                 // Execute Button
                                 IconButton(
                                     onClick = { onExecute(item) },
-                                    modifier = Modifier.size(36.dp)
+                                    modifier = Modifier.size(48.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.PlayArrow,
                                         contentDescription = "Jalankan Skrip",
                                         tint = AccentCyan,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size(22.dp)
                                     )
                                 }
 
@@ -549,26 +549,26 @@ fun CustomScriptManagerCard(
                                         formRunOnBoot = item.runOnBoot
                                         editingScript = item
                                     },
-                                    modifier = Modifier.size(36.dp)
+                                    modifier = Modifier.size(48.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Edit,
                                         contentDescription = "Edit Skrip",
                                         tint = AccentBlue,
-                                        modifier = Modifier.size(17.dp)
+                                        modifier = Modifier.size(19.dp)
                                     )
                                 }
 
                                 // Delete Button
                                 IconButton(
                                     onClick = { scriptToDelete = item },
-                                    modifier = Modifier.size(36.dp)
+                                    modifier = Modifier.size(48.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Delete,
                                         contentDescription = "Hapus Skrip",
                                         tint = AccentRed.copy(alpha = 0.85f),
-                                        modifier = Modifier.size(17.dp)
+                                        modifier = Modifier.size(19.dp)
                                     )
                                 }
                             }

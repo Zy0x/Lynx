@@ -123,7 +123,10 @@ internal fun LazyListScope.toolsKernelDiagnosticsItems(uiState: LynxUiState, vie
                                             color = TextSecondary, fontSize = 11.sp, maxLines = 1
                                         )
                                     }
-                                    IconButton(onClick = { viewModel.scanKernelCapabilities() }) {
+                                    IconButton(
+                                        onClick = { viewModel.scanKernelCapabilities() },
+                                        modifier = Modifier.size(48.dp)
+                                    ) {
                                         Icon(Icons.Default.Refresh, "Rescan", tint = AccentGreen, modifier = Modifier.size(20.dp))
                                     }
                                 }
@@ -162,15 +165,15 @@ internal fun LazyListScope.toolsKernelDiagnosticsItems(uiState: LynxUiState, vie
                                                         Spacer(Modifier.width(6.dp))
                                                         Surface(
                                                             shape = RoundedCornerShape(6.dp),
-                                                            color = if (cap.isSupported) AccentGreen.copy(alpha = 0.18f) else Color.Red.copy(alpha = 0.12f),
-                                                            border = BorderStroke(1.dp, if (cap.isSupported) AccentGreen.copy(alpha = 0.5f) else Color.Red.copy(alpha = 0.3f))
+                                                            color = if (cap.isSupported) AccentGreen.copy(alpha = 0.15f) else TextTertiary.copy(alpha = 0.12f),
+                                                            border = BorderStroke(0.8.dp, if (cap.isSupported) AccentGreen.copy(alpha = 0.45f) else BorderSubtle)
                                                         ) {
                                                             Text(
-                                                                if (cap.isSupported) "SUPPORTED" else "UNAVAILABLE",
-                                                                color = if (cap.isSupported) AccentGreen else Color.Red.copy(alpha = 0.8f),
+                                                                if (cap.isSupported) "DIDUKUNG" else "BAWAAN OEM",
+                                                                color = if (cap.isSupported) AccentGreen else TextSecondary,
                                                                 fontSize = 9.sp,
                                                                 fontWeight = FontWeight.Bold,
-                                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
                                                             )
                                                         }
                                                     }

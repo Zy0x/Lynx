@@ -433,15 +433,15 @@ fun ToolsTabContent(
                                             }
                                             Surface(
                                                 shape = RoundedCornerShape(8.dp),
-                                                color = if (wlInfo.isDriverSupported) AccentGreen.copy(alpha = 0.18f) else AccentOrange.copy(alpha = 0.18f),
-                                                border = BorderStroke(1.dp, if (wlInfo.isDriverSupported) AccentGreen.copy(alpha = 0.4f) else AccentOrange.copy(alpha = 0.4f))
+                                                color = if (wlInfo.isDriverSupported) AccentGreen.copy(alpha = 0.15f) else AccentCyan.copy(alpha = 0.12f),
+                                                border = BorderStroke(0.8.dp, if (wlInfo.isDriverSupported) AccentGreen.copy(alpha = 0.45f) else AccentCyan.copy(alpha = 0.35f))
                                             ) {
                                                 Text(
-                                                    if (wlInfo.isDriverSupported) "DRIVER: BOEFFLA" else "DRIVER: UNSUPPORTED",
-                                                    color = if (wlInfo.isDriverSupported) AccentGreen else AccentOrange,
+                                                    if (wlInfo.isDriverSupported) "BOEFFLA DRIVER" else "DRIVER STANDAR OEM",
+                                                    color = if (wlInfo.isDriverSupported) AccentGreen else AccentCyan,
                                                     fontSize = 9.5.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.5.dp)
                                                 )
                                             }
                                         }
@@ -454,10 +454,10 @@ fun ToolsTabContent(
                                                 modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
                                             ) {
                                                 Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                    Icon(Icons.Default.Info, null, tint = AccentOrange, modifier = Modifier.size(18.dp))
+                                                    Icon(Icons.Default.Info, null, tint = AccentCyan, modifier = Modifier.size(18.dp))
                                                     Spacer(Modifier.width(8.dp))
                                                     Text(
-                                                        "Kernel stock OEM ini tidak memiliki driver Boeffla Wakelock Blocker. Pemantauan wakeup sources tetap aktif 100%, dan penghematan daya dilakukan via Aggressive Doze.",
+                                                        "Driver kernel OEM memantau sumber wakeup secara native. Penghematan daya standby dan status deep sleep dioptimasi otomatis via Aggressive Doze.",
                                                         color = TextSecondary, fontSize = 10.5.sp, lineHeight = 15.sp
                                                     )
                                                 }
@@ -482,8 +482,11 @@ fun ToolsTabContent(
                                                 "Sumber Wakeup Tertinggi (${uiState.topWakelocks.size})",
                                                 color = TextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold
                                             )
-                                            IconButton(onClick = { viewModel.refreshWakelocks() }) {
-                                                Icon(Icons.Default.Refresh, "Refresh", tint = AccentPurple, modifier = Modifier.size(18.dp))
+                                            IconButton(
+                                                onClick = { viewModel.refreshWakelocks() },
+                                                modifier = Modifier.size(48.dp)
+                                            ) {
+                                                Icon(Icons.Default.Refresh, "Refresh", tint = AccentPurple, modifier = Modifier.size(20.dp))
                                             }
                                         }
 
@@ -560,6 +563,7 @@ fun ToolsTabContent(
                             // Dynamic Hardware Thermal Zones Card
                             if (uiState.thermalZones.isNotEmpty()) {
                                 item(key = "thermal_zones_monitor") {
+                                    var isExpanded by rememberSaveable { mutableStateOf(false) }
                                     Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                                         LynxCard(
                                             title = "Monitor Sensor Thermal Hardware",
@@ -575,11 +579,15 @@ fun ToolsTabContent(
                                                     "${uiState.thermalZones.size} Sensor Thermal Hardware Aktif",
                                                     color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp
                                                 )
-                                                IconButton(onClick = { viewModel.refreshThermalZones() }) {
-                                                    Icon(Icons.Default.Refresh, "Refresh", tint = AccentRed, modifier = Modifier.size(18.dp))
+                                                IconButton(
+                                                    onClick = { viewModel.refreshThermalZones() },
+                                                    modifier = Modifier.size(48.dp)
+                                                ) {
+                                                    Icon(Icons.Default.Refresh, "Refresh", tint = AccentRed, modifier = Modifier.size(20.dp))
                                                 }
                                             }
-                                            val chunkedZones = uiState.thermalZones.chunked(2)
+                                            val displayedZones = if (isExpanded || uiState.thermalZones.size <= 8) uiState.thermalZones else uiState.thermalZones.take(8)
+                                            val chunkedZones = displayedZones.chunked(2)
                                             chunkedZones.forEach { row ->
                                                 Row(
                                                     Modifier.fillMaxWidth().padding(bottom = 6.dp),
@@ -622,6 +630,32 @@ fun ToolsTabContent(
                                                         }
                                                     }
                                                     if (row.size == 1) Spacer(Modifier.weight(1f))
+                                                }
+                                            }
+
+                                            // Tombol Expand / Collapse jika sensor lebih dari 8
+                                            if (uiState.thermalZones.size > 8) {
+                                                OutlinedButton(
+                                                    onClick = { isExpanded = !isExpanded },
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .height(48.dp)
+                                                        .padding(top = 4.dp),
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    border = BorderStroke(0.8.dp, AccentRed.copy(alpha = 0.45f)),
+                                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentRed)
+                                                ) {
+                                                    Icon(
+                                                        if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                                        null,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                    Spacer(Modifier.width(6.dp))
+                                                    Text(
+                                                        if (isExpanded) "Sembunyikan Sensor Tambahan (Tampilkan 8)" else "Lihat Seluruh Sensor (${uiState.thermalZones.size} Sensor)",
+                                                        fontSize = 11.5.sp,
+                                                        fontWeight = FontWeight.SemiBold
+                                                    )
                                                 }
                                             }
                                         }
@@ -670,7 +704,7 @@ fun ToolsTabContent(
                                         ) {
                                             Button(
                                                 onClick = { viewModel.setSelinuxMode(true) },
-                                                modifier = Modifier.weight(1f),
+                                                modifier = Modifier.weight(1f).height(48.dp),
                                                 shape = RoundedCornerShape(10.dp),
                                                 colors = ButtonDefaults.buttonColors(
                                                     containerColor = if (isEnforcing) AccentCyan else BgElevated
@@ -681,7 +715,7 @@ fun ToolsTabContent(
                                             }
                                             Button(
                                                 onClick = { viewModel.setSelinuxMode(false) },
-                                                modifier = Modifier.weight(1f),
+                                                modifier = Modifier.weight(1f).height(48.dp),
                                                 shape = RoundedCornerShape(10.dp),
                                                 colors = ButtonDefaults.buttonColors(
                                                     containerColor = if (!isEnforcing) AccentOrange else BgElevated
@@ -816,9 +850,13 @@ fun ToolsTabContent(
                                                         viewModel.saveCustomRules(customScriptText)
                                                     }
                                                 },
-                                                modifier = Modifier.weight(1f),
+                                                modifier = Modifier.weight(1f).height(50.dp),
                                                 shape = RoundedCornerShape(12.dp),
-                                                colors = ButtonDefaults.buttonColors(containerColor = AccentOrange)
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = AccentOrange.copy(alpha = 0.16f),
+                                                    contentColor = AccentOrange
+                                                ),
+                                                border = BorderStroke(0.8.dp, AccentOrange.copy(alpha = 0.5f))
                                             ) {
                                                 Icon(Icons.Default.Save, null, modifier = Modifier.size(16.dp))
                                                 Spacer(Modifier.width(6.dp))
@@ -836,16 +874,20 @@ fun ToolsTabContent(
                                                     }
                                                 },
                                                 enabled = !uiState.customRulesRunning,
-                                                modifier = Modifier.weight(1f),
+                                                modifier = Modifier.weight(1f).height(50.dp),
                                                 shape = RoundedCornerShape(12.dp),
-                                                colors = ButtonDefaults.buttonColors(containerColor = AccentCyan)
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = AccentCyan.copy(alpha = 0.18f),
+                                                    contentColor = AccentCyan
+                                                ),
+                                                border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.5f))
                                             ) {
                                                 if (uiState.customRulesRunning) {
-                                                    CircularProgressIndicator(color = Color.Black, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                                    CircularProgressIndicator(color = AccentCyan, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                                                 } else {
-                                                    Icon(Icons.Default.PlayArrow, null, tint = Color.Black, modifier = Modifier.size(16.dp))
+                                                    Icon(Icons.Default.PlayArrow, null, tint = AccentCyan, modifier = Modifier.size(16.dp))
                                                     Spacer(Modifier.width(4.dp))
-                                                    Text("Jalankan (Root)", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                    Text("Jalankan (Root)", color = AccentCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                                 }
                                             }
                                         }

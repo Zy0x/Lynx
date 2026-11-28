@@ -1,3 +1,22 @@
+# Lynx Universal [Audit Humanistik Diagnostik & Audit Sistem, Anti-Scroll Fatigue Sensor Thermal & Touch Target 48dp+] 7.0.0-RC491
+Released on: 2026-11-29
+> Lynx Kernel Manager v3.4.109
+
+### UI/UX & Companion App (`ui/ToolsTabContent.kt`, `ui/ToolsKernelDiagnosticsItems.kt`, `feature/system/ui/`)
+- **Audit Humanistik Diagnostik & Audit Sistem & Eliminasi Scroll Fatigue**:
+  - **Manajemen Sensor Thermal Pintar (Expandable Sensor Matrix)**:
+    - Mengeliminasi *scrolling fatigue* parah pada perangkat dengan banyak sensor thermal (seperti Redmi Note 7 Snapdragon 660 dengan 30 sensor aktif) yang sebelumnya memakan 15 baris / 2 layar penuh.
+    - Menampilkan 8 sensor inti (CPU, GPU, Baterai, Skin) secara ringkas secara default, dilengkapi tombol aksi ekspansi ergonomis (`height = 48.dp`) dengan indikator jumlah sensor transparan (*"Lihat Seluruh Sensor (30 Sensor)"* vs *"Sembunyikan Sensor Tambahan"*).
+  - **Eliminasi Kecemasan Visual (Peaceful System Diagnostics)**:
+    - Menggantikan label alarm keras (*"DRIVER: UNSUPPORTED"*) pada kartu audit wakelock menjadi badge tenang *"DRIVER STANDAR OEM"* dengan tema cyan glass elegan.
+    - Menghaluskan tag alarm merah (*"UNAVAILABLE"*) pada Kernel Capability Matrix menjadi tag netral informatif *"BAWAAN OEM"*, memperjelas bahwa fitur tersebut adalah opsional tanpa menimbulkan kesan bahwa sistem perangkat bermasalah.
+  - **Kepatuhan Target Sentuh Ergonomis $\ge 48\times 48$ dp (Touch-First Precision)**:
+    - Tombol refresh pada kartu Wakelock, Thermal Zones, dan Kernel Capability Matrix: ditingkatkan ke `size = 48.dp` (ikon 20-22dp).
+    - Tombol beralih mode SELinux (*Enforcing* & *Permissive*): ditingkatkan ke `height = 48.dp`.
+    - Tombol simpan dan eksekusi root pada Custom Sysfs Rules: ditingkatkan ke `height = 50.dp` dengan gaya dark glass aksen bersih.
+    - Tombol aksi per-item pada Pengelola Skrip Shell (*Jalankan, Edit, Hapus*): dinaikkan dari 36dp menjadi `size = 48.dp`.
+    - Tombol aksi pada Konsol Log dmesg (*Segarkan* dan *Salin Log*): dinaikkan dari 40dp menjadi `size = 48.dp`.
+
 # Lynx Universal [Anti-Micro-Stutter Gaming MountX Non-MGLRU, CFS 120Hz, Isolasi IRQ Big Core & Zero Thermal Degradation Performance/Extreme] 7.0.0-RC490
 Released on: 2026-11-29
 > Lynx Kernel Manager v3.4.108
