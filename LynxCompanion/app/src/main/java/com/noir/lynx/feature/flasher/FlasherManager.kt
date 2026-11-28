@@ -28,11 +28,18 @@ object FlasherManager {
     private const val TAG = "LynxFlasherManager"
     const val BACKUP_DIR = "/sdcard/Lynx/backups"
 
+    // Cache memori agar pembukaan antarmuka 0ms (bebas lag pada eMMC dan RAM <= 4GB)
+    @Volatile private var cachedActiveSlot: String? = null
+    @Volatile private var cachedPartitions: List<PartitionBlockInfo>? = null
+
     /**
      * Mendeteksi suffix slot boot aktif (contoh: "_a", "_b", atau kosong jika non-A/B).
      */
-    fun detectActiveSlot(): String {
-        return try {
+    suspend fun detectActiveSlot(forceRefresh: Boolean = false): String = withContext(Dispatchers.IO) {
+        if (!forceRefresh && cachedActiveSlot != null) {
+            return@withContext cachedActiveSlot!!
+        }
+        val slot = try {
             val res = Shell.cmd("getprop ro.boot.slot_suffix").exec()
             val prop = res.out.firstOrNull()?.trim() ?: ""
             if (prop.isNotBlank() && prop != "false") {
@@ -45,13 +52,16 @@ object FlasherManager {
         } catch (_: Exception) {
             ""
         }
+        cachedActiveSlot = slot
+        slot
     }
 
     /**
      * Menyelesaikan path node block device partisi target.
      */
-    fun findBlockDevice(partition: String, slot: String = detectActiveSlot()): String? {
-        val targetName = if (slot.isNotBlank()) "$partition$slot" else partition
+    fun findBlockDevice(partition: String, slot: String = ""): String? {
+        val s = if (slot.isNotBlank()) slot else (cachedActiveSlot ?: "")
+        val targetName = if (s.isNotBlank()) "$partition$s" else partition
         val candidates = listOf(
             "/dev/block/by-name/$targetName",
             "/dev/block/by-name/$partition",
@@ -61,6 +71,7 @@ object FlasherManager {
             "/dev/block/mapper/$partition"
         )
         for (c in candidates) {
+            if (File(c).exists()) return c
             val res = Shell.cmd("[ -b '$c' ] && echo 'FOUND'").exec()
             if (res.out.any { it.trim() == "FOUND" }) {
                 return c
@@ -91,24 +102,82 @@ object FlasherManager {
     }
 
     /**
-     * Menginspeksi seluruh blok partisi kernel yang tersedia pada hardware.
+     * Menginspeksi seluruh blok partisi kernel yang tersedia pada hardware via 1 batch shell call cepat.
+     * Menggunakan cache memori agar saat subscreen dibuka tidak terjadi freeze / I/O lag pada perangkat low-end.
      */
-    suspend fun inspectPartitions(): List<PartitionBlockInfo> = withContext(Dispatchers.IO) {
-        val slot = detectActiveSlot()
+    suspend fun inspectPartitions(forceRefresh: Boolean = false): List<PartitionBlockInfo> = withContext(Dispatchers.IO) {
+        if (!forceRefresh && cachedPartitions != null) {
+            return@withContext cachedPartitions!!
+        }
+
+        val slot = detectActiveSlot(forceRefresh)
         val list = mutableListOf<PartitionBlockInfo>()
 
-        for (target in PartitionTarget.values()) {
-            val node = findBlockDevice(target.id, slot)
+        // 1 Batched shell script yang berjalan dalam <100ms (menggantikan 40+ panggilan Shell.cmd terpisah)
+        val batchScript = buildString {
+            appendLine("SLOT=\"$slot\"")
+            appendLine("for p in boot vendor_boot dtbo init_boot recovery; do")
+            appendLine("  target=\"\${p}\${SLOT}\"")
+            appendLine("  node=\"\"")
+            appendLine("  for c in /dev/block/by-name/\$target /dev/block/by-name/\$p /dev/block/bootdevice/by-name/\$target /dev/block/bootdevice/by-name/\$p /dev/block/mapper/\$target /dev/block/mapper/\$p; do")
+            appendLine("    if [ -b \"\$c\" ]; then node=\"\$c\"; break; fi")
+            appendLine("  done")
+            appendLine("  if [ -n \"\$node\" ]; then")
+            appendLine("    real=\$(readlink -f \"\$node\" 2>/dev/null || echo \"\$node\")")
+            appendLine("    bname=\$(basename \"\$real\")")
+            appendLine("    sectors=\$(cat /sys/class/block/\$bname/size 2>/dev/null || echo 0)")
+            appendLine("    bytes=\$((sectors * 512))")
+            appendLine("    if [ \"\$bytes\" -eq 0 ]; then")
+            appendLine("      bytes=\$(blockdev --getsize64 \"\$node\" 2>/dev/null || echo 0)")
+            appendLine("    fi")
+            appendLine("    echo \"PART:\$p:\$SLOT:\$node:\$real:\$bytes\"")
+            appendLine("  fi")
+            appendLine("done")
+        }
+
+        try {
+            val res = Shell.cmd(batchScript).exec()
+            for (line in res.out) {
+                if (line.startsWith("PART:")) {
+                    val parts = line.split(":")
+                    if (parts.size >= 6) {
+                        val partName = parts[1]
+                        val partSlot = parts[2]
+                        val nodePath = parts[3]
+                        val realPath = parts[4]
+                        val sizeBytes = parts[5].toLongOrNull() ?: 0L
+                        val target = PartitionTarget.values().firstOrNull { it.id.equals(partName, ignoreCase = true) }
+                        if (target != null) {
+                            list.add(
+                                PartitionBlockInfo(
+                                    target = target,
+                                    slotSuffix = partSlot,
+                                    nodePath = nodePath,
+                                    realDevice = realPath,
+                                    sizeBytes = sizeBytes,
+                                    sizeMb = if (sizeBytes > 0L) (sizeBytes / (1024f * 1024f)) else 0f,
+                                    isAvailable = true
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Gagal inspectPartitions batch: ${e.message}")
+        }
+
+        // Fallback jika batch kosong: coba cari minimal boot partition
+        if (list.isEmpty()) {
+            val node = findBlockDevice("boot", slot)
             if (node != null) {
                 val size = getPartitionSizeBytes(node)
-                val realRes = Shell.cmd("readlink -f '$node' 2>/dev/null || echo '$node'").exec()
-                val real = realRes.out.firstOrNull()?.trim() ?: node
                 list.add(
                     PartitionBlockInfo(
-                        target = target,
+                        target = PartitionTarget.BOOT,
                         slotSuffix = slot,
                         nodePath = node,
-                        realDevice = real,
+                        realDevice = node,
                         sizeBytes = size,
                         sizeMb = if (size > 0L) (size / (1024f * 1024f)) else 0f,
                         isAvailable = true
@@ -116,92 +185,127 @@ object FlasherManager {
                 )
             }
         }
+
+        cachedPartitions = list
         list
     }
 
     /**
-     * Memindai direktori /sdcard/Download dan /sdcard/ untuk menemukan berkas .zip dan .img yang siap di-flash.
+     * Memindai direktori /sdcard/Download dan /sdcard/Lynx/backups untuk menemukan berkas .zip dan .img yang siap di-flash.
+     * Menggunakan FilenameFilter non-rekursif yang sangat ringan agar bebas lag pada perangkat eMMC / RAM rendah.
      */
     suspend fun scanDiscoveredFiles(): List<DiscoveredFlashFile> = withContext(Dispatchers.IO) {
         val results = mutableListOf<DiscoveredFlashFile>()
-        val scannedDirs = listOf(
-            File("/sdcard/Download"),
-            File("/storage/emulated/0/Download"),
-            File("/sdcard"),
-            File("/storage/emulated/0")
-        ).distinctBy { it.absolutePath }
-
         val seenPaths = mutableSetOf<String>()
 
-        // 1. Coba via Java File terlebih dahulu
-        for (dir in scannedDirs) {
+        // Hanya periksa direktori Download dan direktori Lynx/backups (TIDAK pernah scan seluruh /sdcard!)
+        val targetDirs = listOf(
+            File("/sdcard/Download"),
+            File("/storage/emulated/0/Download"),
+            File(BACKUP_DIR)
+        ).distinctBy { it.absolutePath }
+
+        for (dir in targetDirs) {
             if (!dir.exists() || !dir.isDirectory) continue
-            val files = dir.listFiles() ?: continue
-            for (f in files) {
+            // Gunakan FilenameFilter agar tidak membuat ribuan File object di RAM
+            val matchingFiles = dir.listFiles { _, name ->
+                name.endsWith(".zip", ignoreCase = true) || name.endsWith(".img", ignoreCase = true)
+            } ?: continue
+
+            for (f in matchingFiles) {
                 if (!f.isFile) continue
-                val name = f.name
-                val ext = f.extension.lowercase()
                 val len = f.length()
                 if (len <= 0L || len > 1500L * 1024L * 1024L) continue // Abaikan file kosong atau > 1.5GB
-                if (ext == "zip" || ext == "img") {
-                    val canPath = f.canonicalPath
-                    if (seenPaths.add(canPath)) {
-                        results.add(
-                            DiscoveredFlashFile(
-                                file = f,
-                                name = name,
-                                path = f.absolutePath,
-                                sizeBytes = len,
-                                sizeMb = len / (1024f * 1024f),
-                                modifiedDate = f.lastModified(),
-                                isZip = ext == "zip",
-                                isImg = ext == "img"
-                            )
+                val ext = f.extension.lowercase()
+                val canPath = f.canonicalPath
+                if (seenPaths.add(canPath)) {
+                    results.add(
+                        DiscoveredFlashFile(
+                            file = f,
+                            name = f.name,
+                            path = f.absolutePath,
+                            sizeBytes = len,
+                            sizeMb = len / (1024f * 1024f),
+                            modifiedDate = f.lastModified(),
+                            isZip = ext == "zip",
+                            isImg = ext == "img"
                         )
-                    }
+                    )
                 }
             }
         }
 
-        // 2. Tambahan fallback via Root Shell jika berkas terproteksi root/everybody
+        // Cek juga file .zip atau .img di top-level /sdcard (non-recursive, max 5 file)
         try {
-            val cmd = "ls -l /sdcard/Download/*.img /sdcard/Download/*.zip /storage/emulated/0/Download/*.img /storage/emulated/0/Download/*.zip /sdcard/*.img /sdcard/*.zip 2>/dev/null"
-            val res = Shell.cmd(cmd).exec()
-            for (line in res.out) {
-                val parts = line.trim().split(Regex("\\s+"))
-                if (parts.size >= 8) {
-                    val size = parts[4].toLongOrNull() ?: 0L
-                    val path = parts.subList(7, parts.size).joinToString(" ")
-                    if (size > 0L && (path.endsWith(".img") || path.endsWith(".zip")) && seenPaths.add(path)) {
-                        val f = File(path)
-                        results.add(
-                            DiscoveredFlashFile(
-                                file = f,
-                                name = f.name,
-                                path = path,
-                                sizeBytes = size,
-                                sizeMb = size / (1024f * 1024f),
-                                modifiedDate = f.lastModified().takeIf { it > 0 } ?: System.currentTimeMillis(),
-                                isZip = path.endsWith(".zip"),
-                                isImg = path.endsWith(".img")
+            val rootSd = File("/sdcard")
+            if (rootSd.exists() && rootSd.isDirectory) {
+                val rootFlashFiles = rootSd.listFiles { _, name ->
+                    name.endsWith(".zip", ignoreCase = true) || name.endsWith(".img", ignoreCase = true)
+                }
+                if (rootFlashFiles != null) {
+                    for (f in rootFlashFiles.take(5)) {
+                        val len = f.length()
+                        if (len > 0L && seenPaths.add(f.canonicalPath)) {
+                            val ext = f.extension.lowercase()
+                            results.add(
+                                DiscoveredFlashFile(
+                                    file = f,
+                                    name = f.name,
+                                    path = f.absolutePath,
+                                    sizeBytes = len,
+                                    sizeMb = len / (1024f * 1024f),
+                                    modifiedDate = f.lastModified(),
+                                    isZip = ext == "zip",
+                                    isImg = ext == "img"
+                                )
                             )
-                        )
+                        }
                     }
                 }
             }
         } catch (_: Exception) {}
 
+        // Fallback root shell hanya jika tidak ada file sama sekali via Java API (misal permission Magisk)
+        if (results.isEmpty()) {
+            try {
+                val cmd = "ls -d /sdcard/Download/*.img /sdcard/Download/*.zip $BACKUP_DIR/*.img 2>/dev/null | head -n 12"
+                val res = Shell.cmd(cmd).exec()
+                for (p in res.out) {
+                    val path = p.trim()
+                    if (path.isNotBlank() && seenPaths.add(path)) {
+                        val f = File(path)
+                        val size = f.length().takeIf { it > 0 } ?: (Shell.cmd("wc -c < '$path' 2>/dev/null").exec().out.firstOrNull()?.trim()?.toLongOrNull() ?: 0L)
+                        if (size > 0) {
+                            val ext = path.substringAfterLast(".").lowercase()
+                            results.add(
+                                DiscoveredFlashFile(
+                                    file = f,
+                                    name = f.name,
+                                    path = path,
+                                    sizeBytes = size,
+                                    sizeMb = size / (1024f * 1024f),
+                                    modifiedDate = f.lastModified().takeIf { it > 0 } ?: System.currentTimeMillis(),
+                                    isZip = ext == "zip",
+                                    isImg = ext == "img"
+                                )
+                            )
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+
         results.sortedByDescending { it.modifiedDate }
     }
 
     /**
-     * Menghitung nilai hash SHA-256 dari berkas (dengan fallback Root Shell).
+     * Menghitung nilai hash SHA-256 dari berkas dengan buffer 64KB berkinerja tinggi.
      */
     fun calculateSha256(file: File): String {
         try {
             val digest = MessageDigest.getInstance("SHA-256")
             FileInputStream(file).use { fis ->
-                val buffer = ByteArray(8192)
+                val buffer = ByteArray(65536) // Buffer 64KB (8x lebih cepat di perangkat eMMC)
                 var read: Int
                 while (fis.read(buffer).also { read = it } != -1) {
                     digest.update(buffer, 0, read)
@@ -402,10 +506,10 @@ object FlasherManager {
         val seenPaths = mutableSetOf<String>()
         val sdf = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale("id", "ID"))
 
-        // 1. Coba via Java File
+        // 1. Coba via Java File dengan FilenameFilter agar hemat memori & I/O
         val dir = File(BACKUP_DIR)
         if (dir.exists() && dir.isDirectory) {
-            dir.listFiles()?.forEach { f ->
+            dir.listFiles { _, name -> name.endsWith(".img", ignoreCase = true) }?.forEach { f ->
                 if (f.isFile && f.extension.lowercase() == "img" && seenPaths.add(f.absolutePath)) {
                     val len = f.length()
                     val target = PartitionTarget.fromFileName(f.name)

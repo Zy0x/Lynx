@@ -95,24 +95,32 @@ fun FlasherSubscreen(
 
     val terminalScrollState = rememberScrollState()
 
-    // Fungsi refresh seluruh data hardware & backup
-    suspend fun refreshDataInternal() {
+    // Fungsi refresh seluruh data hardware & backup dengan eksekusi background IO tanpa memblokir UI
+    suspend fun refreshDataInternal(forceRefresh: Boolean = false) {
         isLoadingData = true
-        activeSlot = FlasherManager.detectActiveSlot()
-        partitions = FlasherManager.inspectPartitions()
-        discoveredFiles = FlasherManager.scanDiscoveredFiles()
-        savedBackups = FlasherManager.listBackups()
-        isLoadingData = false
+        withContext(Dispatchers.IO) {
+            val slot = FlasherManager.detectActiveSlot(forceRefresh)
+            val parts = FlasherManager.inspectPartitions(forceRefresh)
+            val files = FlasherManager.scanDiscoveredFiles()
+            val backups = FlasherManager.listBackups()
+            withContext(Dispatchers.Main) {
+                activeSlot = slot
+                partitions = parts
+                discoveredFiles = files
+                savedBackups = backups
+                isLoadingData = false
+            }
+        }
     }
 
-    fun reloadAllData() {
+    fun reloadAllData(forceRefresh: Boolean = false) {
         scope.launch {
-            refreshDataInternal()
+            refreshDataInternal(forceRefresh)
         }
     }
 
     LaunchedEffect(Unit) {
-        reloadAllData()
+        reloadAllData(forceRefresh = false)
     }
 
     // Auto-scroll terminal log ke bawah saat ada pesan baru
@@ -190,7 +198,7 @@ fun FlasherSubscreen(
             activeSlot = activeSlot,
             partitions = partitions,
             isLoading = isLoadingData,
-            onRefresh = { reloadAllData() }
+            onRefresh = { reloadAllData(forceRefresh = true) }
         )
 
         // ── 2. Universal Kernel & Image Flasher Studio Card ─────────────────
@@ -695,19 +703,36 @@ private fun ActiveKernelSlotHeroCard(
                     }
                 }
 
-                // Slot Badge
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = AccentGreen.copy(alpha = 0.15f),
-                    border = BorderStroke(0.8.dp, AccentGreen.copy(alpha = 0.5f))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
-                        text = if (activeSlot.isNotBlank()) "SLOT ${activeSlot.replace("_", "").uppercase()} (AKTIF)" else "NON-A/B",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AccentGreen,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
+                    // Slot Badge
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = AccentGreen.copy(alpha = 0.15f),
+                        border = BorderStroke(0.8.dp, AccentGreen.copy(alpha = 0.5f))
+                    ) {
+                        Text(
+                            text = if (activeSlot.isNotBlank()) "SLOT ${activeSlot.replace("_", "").uppercase()} (AKTIF)" else "NON-A/B",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AccentGreen,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = onRefresh,
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Pindai Ulang",
+                            tint = AccentCyan,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
 
@@ -888,7 +913,7 @@ private fun UniversalFlasherStudioCard(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp),
+                    .height(50.dp),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = BgElevated),
                 border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.4f))
@@ -997,8 +1022,8 @@ private fun UniversalFlasherStudioCard(
                                 Text(f.name, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("${"%.2f".format(f.sizeMb)} MB  •  ${if (f.isZip) "Paket AnyKernel3 ZIP" else "Citra Mentah Partisi IMG"}", color = TextSecondary, fontSize = 10.5.sp)
                             }
-                            IconButton(onClick = onClearSelectedFile, modifier = Modifier.size(28.dp)) {
-                                Icon(Icons.Default.Close, "Batal Pilih", tint = TextTertiary, modifier = Modifier.size(18.dp))
+                            IconButton(onClick = onClearSelectedFile, modifier = Modifier.size(48.dp)) {
+                                Icon(Icons.Default.Close, "Batal Pilih", tint = TextTertiary, modifier = Modifier.size(20.dp))
                             }
                         }
 
@@ -1125,7 +1150,7 @@ private fun UniversalFlasherStudioCard(
                             enabled = !isFlashing && (validationResult?.isValid == true),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp),
+                                .height(50.dp),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = AccentCyan)
                         ) {
@@ -1270,7 +1295,7 @@ private fun BootBackupVaultCard(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(44.dp),
+                    .height(48.dp),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = AccentBlue)
             ) {
@@ -1364,9 +1389,9 @@ private fun BootBackupVaultCard(
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                             onDelete(b)
                                         },
-                                        modifier = Modifier.size(32.dp)
+                                        modifier = Modifier.size(48.dp)
                                     ) {
-                                        Icon(Icons.Default.DeleteOutline, "Hapus", tint = AccentRed, modifier = Modifier.size(16.dp))
+                                        Icon(Icons.Default.DeleteOutline, "Hapus", tint = AccentRed, modifier = Modifier.size(20.dp))
                                     }
                                 }
 
@@ -1380,13 +1405,13 @@ private fun BootBackupVaultCard(
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                             onRestore(b)
                                         },
-                                        modifier = Modifier.weight(1f).height(38.dp),
-                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.weight(1f).height(48.dp),
+                                        shape = RoundedCornerShape(10.dp),
                                         colors = ButtonDefaults.buttonColors(containerColor = AccentOrange)
                                     ) {
-                                        Icon(Icons.Default.Restore, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                        Icon(Icons.Default.Restore, null, tint = Color.White, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(6.dp))
-                                        Text("Pulihkan (Restore)", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                        Text("Pulihkan (Restore)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                     }
 
                                     // Tombol Bagikan
@@ -1395,11 +1420,11 @@ private fun BootBackupVaultCard(
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                             onShare(b)
                                         },
-                                        modifier = Modifier.height(38.dp),
-                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.height(48.dp),
+                                        shape = RoundedCornerShape(10.dp),
                                         border = BorderStroke(0.8.dp, BorderGlass)
                                     ) {
-                                        Icon(Icons.Default.Share, null, tint = TextSecondary, modifier = Modifier.size(14.dp))
+                                        Icon(Icons.Default.Share, null, tint = TextSecondary, modifier = Modifier.size(16.dp))
                                     }
                                 }
                             }
@@ -1471,7 +1496,7 @@ private fun FlasherSafetyToolsCard(
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onReboot("system")
                     },
-                    modifier = Modifier.weight(1f).height(42.dp),
+                    modifier = Modifier.weight(1f).height(48.dp),
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = BgElevated),
                     border = BorderStroke(0.8.dp, BorderSubtle)
@@ -1486,7 +1511,7 @@ private fun FlasherSafetyToolsCard(
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onReboot("recovery")
                     },
-                    modifier = Modifier.weight(1f).height(42.dp),
+                    modifier = Modifier.weight(1f).height(48.dp),
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = BgElevated),
                     border = BorderStroke(0.8.dp, AccentOrange.copy(alpha = 0.4f))
@@ -1501,7 +1526,7 @@ private fun FlasherSafetyToolsCard(
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onReboot("bootloader")
                     },
-                    modifier = Modifier.weight(1f).height(42.dp),
+                    modifier = Modifier.weight(1f).height(48.dp),
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = BgElevated),
                     border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.4f))
@@ -1520,7 +1545,7 @@ private fun FlasherSafetyToolsCard(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(44.dp),
+                    .height(50.dp),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = AccentGreen.copy(alpha = 0.2f)),
                 border = BorderStroke(1.dp, AccentGreen.copy(alpha = 0.5f))
