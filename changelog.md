@@ -1,3 +1,24 @@
+# Lynx Universal [Anti-Micro-Stutter Gaming MountX Non-MGLRU, CFS 120Hz, Isolasi IRQ Big Core & Zero Thermal Degradation Performance/Extreme] 7.0.0-RC490
+Released on: 2026-11-29
+> Lynx Kernel Manager v3.4.108
+
+### Native Core — Zero Degradation Performance & Extreme (`decision/decision.rs`, `decision/rules.rs`, `subsystems/gpu.rs`, `daemon/runner.rs`)
+- **Bypass Penuh Tanpa Degradasi Suhu/Baterai**: Menonaktifkan `ThermalCooling`, `ThermalThrottled`, dan `BatterySaver` degradasi pada profil `performance` dan `extreme`, membebaskan `can_boost_profile` dari blokir suhu `48°C` (hanya menyisakan pengaman darurat runaway `>= 60°C` / baterai kritis `<= 5%`), serta menghapus downclock GPU `44,5°C`/`47,5°C` dan downgrade `SchedulerGuardian` untuk kedua mode performa penuh.
+- **Anti-Micro-Stutter VM & I/O MountX Non-MGLRU (`hardware/device_tier.rs`, `hardware/storage.rs`)**:
+  - Membedakan kernel klasik tanpa MGLRU (`!has_mglru`, mis. Linux 4.19) saat MountX MicroSD aktif: memakai `swappiness=45`, `watermark_scale_factor=65`, `extra_free_kbytes=24576`, dan UFS/`dm-*` `read_ahead_kb=128` sehingga `kswapd0` tidak lagi menggusur file cache game dari MicroSD (`-96,5%` `majflt` game, `-92,5%` `workingset_refault`, `0 allocstall`).
+- **CFS 120Hz Gaming, Isolasi IRQ Big Core, Anti-Drift Refresh Rate & Pemulihan Balance Presisi (`hardware/translator.rs`, `subsystems/game.rs`, `subsystems/display.rs`, `daemon/runner.rs`)**:
+  - Menyelaraskan CFS `performance`/`extreme` ke `6ms / 1.0ms / 0.75ms / 1.5ms` `sched_migration_cost_ns` dan mengaktifkan `debug.sf.auto_latch_unsignaled=1` selama sesi game (dipulihkan otomatis saat keluar).
+  - Memperluas isolasi IRQ non-prime (`offload_heavy_irqs`) untuk Wi-Fi (`wlan`/`cnss`/`wmt`), modem (`ccci`/`dpmaif`), dan touch SPI (`novatek`/`nvt-ts`) agar Big/Prime core tetap murni untuk `UnityMain` & `UnityGfxDeviceWorker`.
+  - Menambahkan guard anti-drift 10 detik di `DisplayController` untuk memulihkan `activeMode` `120 Hz` bila SurfaceFlinger diam-diam turun ke `60 Hz` saat game aktif, mengurangi interval scan `optimize_pid` menjadi `12s`, serta memulihkan per-cluster Balance `schedutil` (`1500/3000` Little, `2500/2000` Big) secara presisi pada `game_off()`.
+
+# Lynx Universal [Ultra-Efisiensi Mode Balance, Anti-Lag Cold Boot & Perbaikan Unit Schedplus Nanosecond] 7.0.0-RC489
+Released on: 2026-11-29
+> Lynx Kernel Manager v3.4.108
+
+### Native Core & Companion App (`hardware/mtk.rs`, `hardware/translator.rs`, `subsystems/cpuset.rs`, `subsystems/thermal.rs`, `daemon/runner.rs`, `LynxCompanion`)
+- **Balance Ultra-Hemat + Respons Instan**: Rate-limit `schedutil` per-klaster (`1500/3000 us` Little, `2500/2000 us` Big), gate dinamis `cm_mgr_sspm_enable` (`0` di Balance/Powersave, `1` di Performance/Extreme), `workqueue/power_efficient` (`Y` Balance, `N` Performance/Extreme), `top-app uclamp.latency_sensitive=1`, dan karantina background/dex2oat saat cold boot 60 detik.
+- **Perbaikan Unit `perfserv_schedplus_down_throttle`**: Memperbaiki nilai nanodetik (`15000000` Performance, `20000000` Extreme) yang sebelumnya terpotong ke `40 us`, deduplikasi log telemetri, serta pengurangan frekuensi polling UI `LynxCompanion` saat layar diam/background.
+
 # Lynx Universal [Perisai Hyper Charge Menyeluruh: Layar Mati/Hidup, Transisi Profil & Anti-Race Cold Plug] 7.0.0-RC488
 Released on: 2026-11-29
 > Lynx Kernel Manager v3.4.107
