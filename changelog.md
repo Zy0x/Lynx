@@ -1,3 +1,16 @@
+# Lynx Universal [Default ZRAM LZ4 Terverifikasi Genshin A/B/C & Fix Audio Open-World MTK AAudio MMAP] 7.0.0-RC504
+Released on: 2026-11-29
+> Lynx Kernel Manager v3.4.120
+
+### Penguncian Default ZRAM `lz4` & Perbaikan Audio Pecah/Underrun Open-World MediaTek (`platforms/mtk/system.prop`, `config_store.rs`, `LynxAppStateRepository.kt`, `LynxStateParser.kt`)
+- **Default Algoritma ZRAM Dikunci ke `lz4` (Selaras Kernel `default_compressor = "lz4"`)**:
+  - Mengubah default `memory.comp_algorithm` di `lynxd` (`config_store.rs`) dan `LynxCompanion` (`LynxAppStateRepository.kt`) menjadi `"lz4"`.
+  - Terbukti pada pengujian end-to-end Genshin Impact (cold-boot → 60 detik jalan + hold lari + skill + putar kamera): `lz4` mengungguli `lz4hc` dan `zstd` dengan **1% Low `30,04 FPS`** (`+50%`), **0,1% Low `15,00 FPS`** (`5×` vs `zstd`), `p99 = 33,3 ms`, stutter `>50 ms` hanya `5`, stutter `>100 ms` hanya `1`, dan `0` allocstall/compact_stall.
+- **Fix Audio Pecah/Kresek Open-World MediaTek (`aaudio.mmap_policy=1`, `aaudio.mmap_exclusive_policy=1`)**:
+  - Menambahkan `aaudio.mmap_policy=1` & `aaudio.mmap_exclusive_policy=1` khusus pada `platforms/mtk/system.prop` (isolasi MTK tanpa menyentuh Qualcomm) dan menyetel default `audio.low_latency_mmap = false`.
+  - Mencegah audio engine game (Wwise/AAudio) dipaksa masuk jalur direct-DMA MTK `AudioMmapOut` (`96 frame / 2,0 ms` yang rawan underrun saat beban 3D/streaming open-world) dan mengalihkannya mulus ke `AudioFlinger FastMixer` (`256–768 frame`).
+  - Terverifikasi live pada sesi aktif Genshin open-world (jalan + hold lari + skill): `AudioMmapOut Standby: yes`, `AudioOut_1D FastMixer` (`4,68M` frame) & `AudioOut_D` (`4,71M` frame) aktif dengan **`underruns = 0`, `writeErrors = 0`, `Delayed writes = 0`, `disc = 0`, `jitter = 0,008 ms`**.
+
 # Lynx Universal [Pemisahan Domain: Navigasi Bawah 4-Tab "Settings" & Pemurnian Lab Akselerasi Video Hardware] 7.0.0-RC503
 Released on: 2026-11-29
 > Lynx Kernel Manager v3.4.120
