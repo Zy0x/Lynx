@@ -1,6 +1,6 @@
-# Lynx Universal [UFS 2.2 Samsung SSG blk-mq Priority (`NR=64`, `WR=35%`, `RA=128KB`, `WBT=2ms`) + Screen-Aware UFS Clock-Gating Shield] 7.0.0-RC499
+# Lynx Universal [UFS 2.2 Samsung SSG blk-mq Priority (`NR=64`, `WR=35%`, `RA=128KB`, `WBT=2ms`) + Screen-Aware UFS Clock-Gating Shield & Bundled APK Sync] 7.0.0-RC499
 Released on: 2026-11-29
-> Lynx Kernel Manager v3.4.115
+> Lynx Kernel Manager v3.4.116
 
 ### UFS 2.2 Ultra-Low-Latency & Peak R/W Engine (`native/lynxd/src/hardware/{storage.rs,translator.rs}`, `subsystems/game.rs`, `daemon/runner.rs`)
 - **Prioritas Scheduler UFS/NVMe Berbasis Benchmark Empiris (`ssg -> none -> mq-deadline -> kyber`)**:
