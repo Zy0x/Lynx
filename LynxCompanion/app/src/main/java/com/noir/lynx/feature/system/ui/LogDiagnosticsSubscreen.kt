@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -495,6 +496,8 @@ private fun KernelPanicTabContent(
                 }
             }
         }
+
+        Spacer(modifier = Modifier.height(135.dp).navigationBarsPadding())
     }
 }
 
@@ -615,9 +618,10 @@ private fun AndroidCrashTabContent(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 135.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(filteredIncidents, key = { it.id }) { incident ->
+                itemsIndexed(filteredIncidents, key = { index, incident -> "${incident.id}_$index" }) { _, incident ->
                     val isAnr = incident.tag.contains("anr", ignoreCase = true)
                     val tagColor = if (isAnr) AccentOrange else Color(0xFFFF5252)
 
@@ -671,6 +675,10 @@ private fun AndroidCrashTabContent(
                             Icon(Icons.Default.ChevronRight, null, tint = TextSecondary, modifier = Modifier.size(20.dp))
                         }
                     }
+                }
+
+                item(key = "crash_bottom_spacer") {
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
             }
         }
@@ -799,6 +807,8 @@ private fun LynxDaemonTabContent(
                 }
             }
         }
+
+        Spacer(modifier = Modifier.height(135.dp).navigationBarsPadding())
     }
 }
 
@@ -922,5 +932,7 @@ private fun LiveDmesgTabContent(
                 }
             }
         }
+
+        Spacer(modifier = Modifier.height(135.dp).navigationBarsPadding())
     }
 }

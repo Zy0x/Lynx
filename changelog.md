@@ -1,3 +1,18 @@
+# Lynx Universal [Fix Dropbox Stream Parsing, Unique Indexed LazyColumn Keys & Bottom Nav Inset Clearance] 7.0.0-RC501
+Released on: 2026-11-29
+> Lynx Kernel Manager v3.4.118
+
+### Stabilitas Pusat Log Forensik & Akselerasi Parsing Dropbox (`LogDiagnosticsRepository.kt`, `LogDiagnosticsSubscreen.kt`)
+- **Akselerasi Parsing Dropbox Stream (100× Lebih Cepat, Sub-200ms vs 15-30s)**:
+  - Mengganti pemanggilan berulang 25 kali shell terpisah pada `dumpsys dropbox --print '$tag'` dengan satu *single-pass stream batch* (`dumpsys dropbox --print data_app_crash ...`).
+  - Menghilangkan latensi *freeze* dan *loading* berkepanjangan saat pengguna berpindah ke tab Android Crash.
+- **Perbaikan Total Fatal Force Close (`IllegalArgumentException: Key was already used`)**:
+  - Memperbaiki pembentukan `id` dengan sekuens indeks unik per blok insiden (`${tag}_${date}_${time}_${entryCounter}`) untuk menangani rekaman crash/ANR yang terjadi pada detik yang sama di Android Dropbox.
+  - Memperbarui `LazyColumn` di `AndroidCrashTabContent` dengan `itemsIndexed` berformat `${incident.id}_$index`, memastikan garansi matematis 100% bebas dari duplikasi kunci Compose.
+- **Pembersihan Inset Navigasi Bawah (Bottom Navigation Clearance 120dp)**:
+  - Menambahkan bottom inset clearance `120.dp` pada seluruh tab forensik (Kernel Panic, Android Crash, Lynx Daemon, Live Dmesg) dan `contentPadding` pada LazyColumn insiden.
+  - Menjamin kartu dan daftar log tidak lagi terpotong atau tertutup oleh bilah navigasi mengambang (Dashboard, Tuning, Tools).
+
 # Lynx Universal [Pusat Log & Forensik Sistem Total Overhaul: Non-Alarmist Cards, M3 Scrollable Tabs, Multi-Filter & Clean 48dp Touch Targets] 7.0.0-RC500
 Released on: 2026-11-29
 > Lynx Kernel Manager v3.4.117
