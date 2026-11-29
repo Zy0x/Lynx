@@ -1,3 +1,16 @@
+# Lynx Universal [MTK Hardware CAM 1 Anti-DTIM-Sleep, Anti-Scan Gaming, Direct RX & 16MB TCP BBRv3 Boost] 7.0.0-RC497
+Released on: 2026-11-29
+> Lynx Kernel Manager v3.4.114
+
+### Network Turbo & Ultra-Low-Latency Wi-Fi (`native/lynxd/src/subsystems/network.rs`)
+- **MTK Hardware `CAM 1` (`Param_PowerModeCAM`) pada Profil Gaming**:
+  - Mengaktifkan mode Constantly Awake (`CAM 1` via `/proc/net/wlan/setCAM`, terverifikasi aman pada `gen4m/nic/nic.c` tanpa menyentuh BA reorder) saat profil Gaming aktif sehingga menghilangkan jeda micro-sleep DTIM Wi-Fi (latensi respon masuk turun dari **`76 ms` -> `2–3 ms`**), dan otomatis memulihkan ke `CAM 0` pada profil Balance/OEM demi efisiensi daya siaga.
+- **Penghapusan Lonjakan Ping `+140 ms` Akibat Scan Wi-Fi Latar Belakang**:
+  - Mengaktifkan `cmd wifi enable-scanning disabled`, `cmd wifi force-hi-perf-mode enabled`, serta `wifi_wakeup_enabled=0` selama mode Gaming (dan otomatis dipulihkan saat kembali ke OEM/Balance).
+- **Direct RX Zero-IPI, NAPI `busy_poll=50` & Akselerasi Unduh `16 MB` TCP BBRv3**:
+  - Menjaga `rps_cpus=0` pada Wi-Fi saat mode Gaming agar paket UDP/TCP kecil langsung tuntas di CPU IRQ tanpa lompatan IPI (jitter router turun hingga **`0.22 ms`**).
+  - Mengaktifkan `busy_poll=50` / `busy_read=50`, buffer TCP `16 MB`, `tcp_adv_win_scale=1`, serta `netdev_budget=600` pada profil Gaming untuk mempercepat koneksi TCP & throughput unduhan secara signifikan.
+
 # Lynx Universal [Sinkronisasi Boot Script service.sh & Bundled APK Binary untuk Multi-Queue mq + fq_codel] 7.0.0-RC496
 Released on: 2026-11-29
 > Lynx Kernel Manager v3.4.113

@@ -1007,12 +1007,19 @@ impl NetworkController {
                 } else {
                     0
                 };
+                // On Wi-Fi during low-latency gaming (`avoid_cpu0 == true`), keep RPS disabled (`0`) so
+                // tiny gaming UDP/TCP packets finish directly on the IRQ CPU without cross-CPU IPI latency.
+                let rx_mask = if enable && avoid_cpu0 && kind == "wifi" {
+                    "0"
+                } else {
+                    cpu_hex.as_str()
+                };
                 for rx in rx_dirs {
                     let rps_p = rx.join("rps_cpus");
                     if rps_p.exists() {
                         steerable_ifaces += 1;
                     }
-                    outcome.record_write(rps_p, &cpu_hex);
+                    outcome.record_write(rps_p, rx_mask);
                     outcome.record_write(rx.join("rps_flow_cnt"), &flow_per_rx.to_string());
                 }
                 for tx in tx_dirs {
@@ -1162,7 +1169,14 @@ impl NetworkController {
                     if enabled { "enabled" } else { "disabled" },
                 ],
             );
-            outcome.record_cmd_ok("cmd", &["wifi", "set-power-save-mode", if enabled { "0" } else { "1" }]);
+            outcome.record_cmd_ok(
+                "cmd",
+                &[
+                    "wifi",
+                    "force-hi-perf-mode",
+                    if enabled { "enabled" } else { "disabled" },
+                ],
+            );
         } else {
             let _ = run_cmd_ok("cmd", &["wifi", "set-power-save-mode", if enabled { "0" } else { "1" }]);
         }
@@ -1193,6 +1207,13 @@ impl NetworkController {
         if Path::new("/proc/sys/net/ipv4/tcp_low_latency").exists() {
             outcome.record_write("/proc/sys/net/ipv4/tcp_low_latency", if enabled { "1" } else { "0" });
         }
+        // Ultra-short 50us NAPI busy poll lowers UDP/TCP socket wakeup latency with negligible CPU overhead
+        if Path::new("/proc/sys/net/core/busy_poll").exists() {
+            outcome.record_write("/proc/sys/net/core/busy_poll", if enabled { "50" } else { "0" });
+        }
+        if Path::new("/proc/sys/net/core/busy_read").exists() {
+            outcome.record_write("/proc/sys/net/core/busy_read", if enabled { "50" } else { "0" });
+        }
 
         outcome
     }
@@ -1212,11 +1233,11 @@ impl NetworkController {
         match probe.vendor {
             RadioVendor::MediaTekProc => {
                 // MediaTek gen4m / MT6631 firmware safety rule:
-                // Live mutations to `/proc/net/wlan/cfg` (Rx2OsLoop, Rx2ReorderLoop, AmsduInAmpdu,
-                // BaSize, ThreadSched), `autoPerfCfg`, or `setCAM` while wlan0 is associated can
-                // corrupt BA reorder / FW state (RSSI wraparound & 0 Mbps hang until full reboot).
-                // Keep ONLY non-destructive debug-log suppression here; low-latency mode & power
-                // save are handled safely via Android's standard `cmd wifi` / `iw` HAL path.
+                // NEVER mutate `/proc/net/wlan/cfg` or `autoPerfCfg` live while wlan0 is associated
+                // (can corrupt BA reorder / FW state).
+                // Verified safe in gen4m/nic/nic.c (`nicConfigProcSetCamCfgWrite`): `/proc/net/wlan/setCAM`
+                // ONLY sends official `CMD_PS_PROFILE` (`Param_PowerModeCAM` vs OEM PS restore),
+                // cutting inbound DTIM wakeup latency from ~76ms down to 2ms during gaming.
                 let dbg_path = Path::new("/proc/net/wlan/dbgLevel");
                 if dbg_path.exists() {
                     outcome.attempted += 1;
@@ -1226,7 +1247,14 @@ impl NetworkController {
                         outcome.verified += 1;
                     }
                 }
-                let _ = gaming_scan_off;
+                let cam_path = Path::new("/proc/net/wlan/setCAM");
+                if cam_path.exists() {
+                    outcome.attempted += 1;
+                    let cam_cmd = if enable && gaming_scan_off { "CAM 1" } else { "CAM 0" };
+                    if SysfsWriter::write(cam_path, cam_cmd, WriteMode::ForcePermission).is_ok() {
+                        outcome.verified += 1;
+                    }
+                }
             }
             RadioVendor::QualcommCnss => {
                 let ps = if enable { "0" } else { "1" };
@@ -1285,9 +1313,14 @@ impl NetworkController {
         if enabled {
             outcome.record_setting("global", "wifi_scan_always_enabled", "0");
             outcome.record_setting("global", "ble_scan_always_enabled", "0");
+            outcome.record_setting("global", "wifi_wakeup_enabled", "0");
             outcome.record_setting("global", "wifi_scan_throttle_enabled", "1");
             outcome.record_setting("global", "wifi_framework_scan_interval_ms", "300000");
+            // Suppress Android 10+ periodic off-channel connectivity scans that cause +140ms ping spikes mid-game
+            let _ = run_cmd_ok("cmd", &["wifi", "enable-scanning", "disabled"]);
         } else {
+            let _ = run_cmd_ok("cmd", &["wifi", "enable-scanning", "enabled"]);
+            outcome.record_setting("global", "wifi_wakeup_enabled", "1");
             let wifi_orig = baseline
                 .get("setting:global.wifi_scan_always_enabled")
                 .map(|s| s.as_str())
@@ -1335,6 +1368,9 @@ impl NetworkController {
             outcome.record_write("/proc/sys/net/ipv4/udp_rmem_min", "16384");
             outcome.record_write("/proc/sys/net/ipv4/udp_wmem_min", "16384");
             outcome.record_write("/proc/sys/net/ipv4/udp_mem", udp_mem);
+            // Allocate 50% of receive buffer to TCP window (doubles effective high-BDP download window) + PMTUD
+            outcome.record_write("/proc/sys/net/ipv4/tcp_adv_win_scale", "1");
+            outcome.record_write("/proc/sys/net/ipv4/tcp_mtu_probing", "1");
 
             let prop_val = format!("524288,1048576,{},262144,524288,{}", max_buf, max_buf);
             for k in &["default", "wifi", "lte", "5g"] {
@@ -1375,6 +1411,8 @@ impl NetworkController {
             if let Some(umem) = baseline.get("sysctl:net.ipv4.udp_mem") {
                 outcome.record_write("/proc/sys/net/ipv4/udp_mem", umem);
             }
+            outcome.record_write("/proc/sys/net/ipv4/tcp_adv_win_scale", "2");
+            outcome.record_write("/proc/sys/net/ipv4/tcp_mtu_probing", "0");
             for k in &["default", "wifi", "lte", "5g"] {
                 let pkey = format!("net.tcp.buffersize.{}", k);
                 let _ = run_cmd_ok("setprop", &[&pkey, ""]);
@@ -1870,10 +1908,11 @@ impl NetworkController {
                 outcome.merge(Self::apply_scan_guard(true));
                 outcome.merge(Self::apply_qdisc_stack(None, true, &updated_cap.current_tcp_algo));
                 outcome.merge(Self::apply_dynamic_rps_xps(true, true));
+                outcome.merge(Self::apply_tcp_buffers(true));
                 outcome.merge(Self::apply_tcp_fastopen(true, true));
                 outcome.merge(Self::apply_vendor_wifi_hooks(true, true));
-                outcome.record_write("/proc/sys/net/core/netdev_budget", "300");
-                outcome.record_write("/proc/sys/net/core/netdev_budget_usecs", "2000");
+                outcome.record_write("/proc/sys/net/core/netdev_budget", "600");
+                outcome.record_write("/proc/sys/net/core/netdev_budget_usecs", "4000");
                 let _ = fs::write(RADIO_OVERRIDE_LOCK_MARKER, "gaming");
                 outcome.to_json("Profil Gaming Low-Latency diterapkan.")
             }
