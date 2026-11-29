@@ -198,7 +198,6 @@ impl LifecycleHooks {
         // does not choke Big cores at premature 56°C skin/adaptive thermal trip points.
         let _ = ThermalController::start_cold_boot_burst(&active_profile);
         let _ = SystemController::apply();
-        let _ = crate::subsystems::NetworkController::apply_universal();
         let _ = crate::subsystems::NetworkController::apply_balance();
         Self::log_msg("[+] Core, network, and platform subsystems optimized natively via lynxd");
 

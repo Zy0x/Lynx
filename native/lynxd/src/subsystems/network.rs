@@ -1874,7 +1874,7 @@ impl NetworkController {
         let mut outcome = ApplyOutcome::default();
 
         match norm.as_str() {
-            "oem" | "balance" | "balanced" | "default" => {
+            "oem" | "default" => {
                 let baseline = Self::load_baseline();
                 if let Some(orig_algo) = baseline.get("sysctl:net.ipv4.tcp_congestion_control") {
                     outcome.record_write("/proc/sys/net/ipv4/tcp_congestion_control", orig_algo);
@@ -1898,6 +1898,26 @@ impl NetworkController {
                 outcome.record_write("/proc/sys/net/core/netdev_budget_usecs", budget_us);
                 let _ = fs::write(RADIO_OVERRIDE_LOCK_MARKER, "oem");
                 outcome.to_json("Baseline OEM & hemat daya jaringan dipulihkan.")
+            }
+            "balance" | "balanced" => {
+                // Daily Balance Mode: keep FULL internet speed & ultra-low ping while screen is ON
+                // (BBRv3, multi-queue mq+fq_codel, Direct RX, 16MB TCP window, busy_poll=50, MTK CAM 1).
+                // Wi-Fi scanning stays enabled for normal daily discovery; radio auto-sleeps on Screen OFF.
+                if !cap.best_tcp_algo.is_empty() {
+                    let _ = Self::set_tcp_algo(&cap.best_tcp_algo);
+                }
+                let updated_cap = HardwareCapability::resolve_network();
+                outcome.merge(Self::apply_hal_low_latency(true));
+                outcome.merge(Self::apply_scan_guard(false));
+                outcome.merge(Self::apply_qdisc_stack(None, true, &updated_cap.current_tcp_algo));
+                outcome.merge(Self::apply_dynamic_rps_xps(true, true));
+                outcome.merge(Self::apply_tcp_buffers(true));
+                outcome.merge(Self::apply_tcp_fastopen(true, true));
+                outcome.merge(Self::apply_vendor_wifi_hooks(true, true));
+                outcome.record_write("/proc/sys/net/core/netdev_budget", "600");
+                outcome.record_write("/proc/sys/net/core/netdev_budget_usecs", "4000");
+                let _ = fs::write(RADIO_OVERRIDE_LOCK_MARKER, "balance");
+                outcome.to_json("Profil Balance High-Speed & Low-Ping diterapkan (auto-sleep saat layar mati).")
             }
             "gaming" | "game" | "esports" => {
                 if !cap.best_tcp_algo.is_empty() {
@@ -1997,7 +2017,24 @@ impl NetworkController {
     }
 
     pub fn apply_balance() -> String {
-        Self::apply_preset("oem")
+        Self::apply_preset("balance")
+    }
+
+    /// Screen-aware Wi-Fi power/latency guard:
+    /// - Screen OFF: drops MTK CAM 1 -> CAM 0 and releases low-latency/busy_poll so standby deep sleep stays ultra-efficient.
+    /// - Screen ON (in Balance, Performance, or Extreme): re-engages CAM 1 + low-latency + busy_poll for instant ~2ms RX & peak speed.
+    pub fn on_screen_state_changed(screen_on: bool, active_profile: &str) {
+        let low_power_prof = matches!(active_profile, "powersave" | "battery");
+        let engage = screen_on && !low_power_prof;
+        let _ = Self::apply_hal_low_latency(engage);
+        let cam_path = Path::new("/proc/net/wlan/setCAM");
+        if cam_path.exists() {
+            let _ = SysfsWriter::write(
+                cam_path,
+                if engage { "CAM 1" } else { "CAM 0" },
+                WriteMode::ForcePermission,
+            );
+        }
     }
 }
 

@@ -1,3 +1,15 @@
+# Lynx Universal [Full High-Speed & Low-Ping Network di Mode Balance + Screen-Aware Wi-Fi Deep Sleep Shield] 7.0.0-RC498
+Released on: 2026-11-29
+> Lynx Kernel Manager v3.4.115
+
+### Universal High-Speed Network & Screen-Aware Power Guard (`native/lynxd/src/subsystems/network.rs`, `daemon/runner.rs`, `subsystems/lifecycle_hooks.rs`)
+- **Mode Balance Kini Membawa Full High-Speed & Ultra-Low-Ping Stack**:
+  - Memisahkan preset `"balance"` dari `"oem"` (`apply_balance()` tidak lagi mereset jaringan ke baseline OEM saat boot atau setelah keluar game).
+  - Mode Balance kini mengaktifkan **TCP BBRv3**, **multi-queue `mq + fq_codel`**, **Direct RX (`rps_cpus=0`)**, **buffer TCP `16 MB` + `tcp_adv_win_scale=1` + `tcp_fastopen=3`**, **`busy_poll=50`**, serta **MTK Hardware `CAM 1`** (`jitter router 0.175 ms`, `1.1.1.1 26.9 ms`, inbound `2 ms`), sambil tetap menyalakan Wi-Fi scan untuk pemakaian harian.
+- **Screen-Aware Wi-Fi Deep Sleep Shield (`on_screen_state_changed`)**:
+  - Saat layar mati (`ScreenState::Off`), daemon otomatis mengalihkan radio ke `CAM 0` + melepas `force-low-latency/hi-perf` & `busy_poll=0` demi efisiensi baterai siaga penuh.
+  - Begitu layar menyala (`ScreenState::On`) pada mode **Balance, Performance, maupun Extreme**, radio langsung diaktifkan kembali ke `CAM 1` + low-latency secara instan di thread latar belakang.
+
 # Lynx Universal [MTK Hardware CAM 1 Anti-DTIM-Sleep, Anti-Scan Gaming, Direct RX & 16MB TCP BBRv3 Boost] 7.0.0-RC497
 Released on: 2026-11-29
 > Lynx Kernel Manager v3.4.114

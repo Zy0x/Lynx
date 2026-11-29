@@ -272,16 +272,21 @@ impl DaemonRunner {
 
             // Screen transition tracking
             if daemon_state.update_screen(current_screen, now) {
+                let prof_for_screen = decision_engine.current_profile().to_string();
                 match current_screen {
                     ScreenState::Off => {
                         Logger::info(ui("[DAEMON] Layar MATI terdeteksi. Perlindungan tidur dalam aktif (interval loop 20 dtk).", "[DAEMON] Screen OFF detected. Activating Deep Sleep Shield (loop throttled to 20s)."));
                         ChargingRegulator::apply_from_config();
+                        std::thread::spawn(move || {
+                            crate::subsystems::NetworkController::on_screen_state_changed(false, &prof_for_screen);
+                        });
                     }
                     ScreenState::On => {
                         Logger::info(ui("[DAEMON] Layar MENYALA terdeteksi. Pemantauan aktif dilanjutkan (interval: 5 dtk).", "[DAEMON] Screen ON detected. Resuming active monitoring (interval: 5s)."));
                         ChargingRegulator::apply_from_config();
-                        std::thread::spawn(|| {
+                        std::thread::spawn(move || {
                             crate::subsystems::SystemController::wakeup_boost(3000);
+                            crate::subsystems::NetworkController::on_screen_state_changed(true, &prof_for_screen);
                         });
                     }
                     ScreenState::Unknown => {}
