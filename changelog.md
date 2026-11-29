@@ -1,3 +1,45 @@
+# Lynx Universal [Pemisahan Domain: Navigasi Bawah 4-Tab "Settings" & Pemurnian Lab Akselerasi Video Hardware] 7.0.0-RC503
+Released on: 2026-11-29
+> Lynx Kernel Manager v3.4.120
+
+### Arsitektur Navigasi Bawah 4-Tab & Pemisahan Domain Mutlak (`LynxBottomNavigationDock.kt`, `SettingsTabContent.kt`, `MediaCodecSubscreen.kt`)
+- **Navigasi Bawah 4-Pilar Simetris (Dashboard, Tuning, Tools, Settings)**:
+  - Memperkenalkan pilar ke-4 pada bilah navigasi bawah mengambang (*floating navbar capsule*): **Settings (⚙️)**.
+  - Memisahkan secara total antara domain utilitas teknis kernel/hardware di Tools dengan domain preferensi aplikasi di Settings.
+  - Memperpendek label "Tuning Engine" menjadi "Tuning" untuk menjaga proporsi simetris dan kenyamanan sentuh 48dp di seluruh layar mobile.
+- **Tab Baru "Settings & Preferensi" (`SettingsTabContent.kt`)**:
+  - **Bahasa Antarmuka (App Locale)**: Pilihan kartu Bento touch-first (Ikuti Sistem, Bahasa Indonesia, English) dengan indikator aktif radio glow dan re-kreasi instan.
+  - **Personalisasi Aksen Warna (Theme Accents)**: Picker 6 warna aksen (Cyan, Blue, Purple, Orange, Red, Green) dengan chip sentuh 44dp dan ikon centang visual.
+  - **Informasi Ekosistem Lynx**: Ringkasan versi kernel, versi Companion APK, root provider (`libsu`), arsitektur chipset live (MTK/QCOM), dan status SELinux.
+  - **Pusat Pemulihan Stok Pabrik**: Tombol aman untuk mengembalikan seluruh setelan media & swapinterval ke konfigurasi standar OEM.
+- **Pemurnian Lab Akselerasi Video Hardware (`MediaCodecSubscreen.kt`)**:
+  - Kartu ke-5 di Tools dimurnikan menjadi **"Akselerasi Video & Codec"** (bebas dari campur aduk setelan bahasa aplikasi).
+  - Fokus 100% pada hardware VPU engine (MediaTek MiraVision vs Qualcomm Spectra), switch profil Bento OMX vs Codec2, diagnostik ExoPlayer, dan Penjelajah Codec terdaftar (*Codec Explorer*).
+- **Garansi Edge-to-Edge & Bottom Clearance 135dp**:
+  - Seluruh halaman (Settings dan Media Codec) mempertahankan latar belakang tembus pandang edge-to-edge dengan clearance 135dp agar konten terakhir dapat di-scroll sepenuhnya di atas bilah navigasi bawah.
+
+# Lynx Universal [Preferensi & Media Decoder Overhaul: Dual-Tab Architecture, Hardware VPU Telemetry, Bento Mode Cards & Codec Explorer] 7.0.0-RC502
+Released on: 2026-11-29
+> Lynx Kernel Manager v3.4.119
+
+### Perombakan Total Preferensi & Akselerasi Video Hardware (`MediaPreferencesSubscreen.kt`)
+- **Pemisahan Domain & Arsitektur 2 Tab Terpadu**:
+  - Mengeliminasi tata letak campur aduk lama antara setelan bahasa dan tombol radio decoder ungu.
+  - Memperkenalkan antarmuka M3 terstruktur dengan 2 Tab independen: **Tab 0: Akselerasi Video & Codec** dan **Tab 1: Preferensi & Setelan Lynx**.
+- **Deteksi Otomatis & Telemetri Hardware VPU Real-Time**:
+  - Banner status VPU cerdas mendeteksi hardware video engine secara live (MediaTek MiraVision/VPU pada Helio G96 vs Qualcomm Spectra/Adreno VPU pada Snapdragon 660).
+  - Menampilkan kapabilitas format video (VP9, HEVC/H.265, AVC/H.264) serta peringatan asimetri decoder hardware vs software.
+- **Kartu Mode Bento & Kontrol Touch-First (Target Sentuh Minimal 48dp)**:
+  - Mengganti radio button konvensional dengan Kartu Bento interaktif (OMX Hardware Direct vs Codec2 Google Framework).
+  - Indikator visual aktif Cyan/Emerald dengan tombol apply 48dp, switch boot persistence, dan status verifikasi langsung dari sysfs/system properties (`media.stagefright.omx-codec`).
+- **Penjelajah Codec Interaktif (Interactive Codec Explorer Sheet)**:
+  - Bottom Sheet pencarian codec interaktif untuk mengaudit seluruh decoder yang terdaftar di sistem.
+  - Indikator pill real-time yang membedakan decoder `HARDWARE` (akselerasi chip) vs `SOFTWARE` (CPU emulasi).
+- **Alat Diagnostik & Pemulihan Mandiri (One-Click Self-Heal)**:
+  - Tombol self-heal cepat pada header untuk me-restart layanan `media.swcodec` dan `media.extractor` secara aman jika terjadi video freeze atau frame-drop saat streaming.
+- **Konsistensi Edge-to-Edge & Clearance Navigasi Bawah**:
+  - Preservasi penuh transparansi edge-to-edge dengan bottom clearance 135dp (`contentPadding` dan bottom spacer) memastikan seluruh kartu dan tombol dapat di-scroll sepenuhnya di atas floating bottom navbar tanpa terpotong.
+
 # Lynx Universal [Fix Dropbox Stream Parsing, Unique Indexed LazyColumn Keys & Bottom Nav Inset Clearance] 7.0.0-RC501
 Released on: 2026-11-29
 > Lynx Kernel Manager v3.4.118

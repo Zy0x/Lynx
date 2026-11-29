@@ -47,15 +47,18 @@ enum class ToolsCategory(
         icon = Icons.Default.Terminal,
         accentColor = AccentBlue
     ),
-    PREFERENCES(
-        id = "preferences",
-        title = "Preferensi & Media Decoder",
-        subtitle = "Bahasa Aplikasi & Akselerasi Video Hardware",
-        icon = Icons.Default.Settings,
-        accentColor = AccentBlue
+    MEDIA_CODEC(
+        id = "media_codec",
+        title = "Akselerasi Video & Codec",
+        subtitle = "VPU Hardware Engine, Switch OMX / Codec2 & Codec Explorer",
+        icon = Icons.Default.Movie,
+        accentColor = AccentCyan
     );
 
     companion object {
-        fun fromId(id: String?): ToolsCategory? = values().firstOrNull { it.id == id }
+        fun fromId(id: String?): ToolsCategory? = when (id) {
+            "preferences", "media_codec" -> MEDIA_CODEC
+            else -> values().firstOrNull { it.id == id }
+        }
     }
 }

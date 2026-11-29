@@ -106,8 +106,9 @@ internal fun BoxScope.LynxBottomNavigationDock(
         val haptic = LocalHapticFeedback.current
         val navItems = listOf(
             Triple("Dashboard", Icons.Default.Speed, 0),
-            Triple("Tuning Engine", Icons.Default.Tune, 1),
+            Triple("Tuning", Icons.Default.Tune, 1),
             Triple("Tools", Icons.Default.Build, 2),
+            Triple("Settings", Icons.Default.Settings, 3),
         )
 
         Box(

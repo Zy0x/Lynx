@@ -244,13 +244,13 @@ fun ToolsTabContent(
                             onClick = { onSelectedCategoryChange(ToolsCategory.LOG_CENTER.id) }
                         )
 
-                        // 5. Preferensi & Media Decoder
+                        // 5. Akselerasi Video & Codec
                         ToolCategoryCard(
-                            category = ToolsCategory.PREFERENCES,
-                            badgeText = "SETELAN",
-                            detailText1 = "Bahasa Aplikasi",
-                            detailText2 = "Media Decoder OMX",
-                            onClick = { onSelectedCategoryChange(ToolsCategory.PREFERENCES.id) }
+                            category = ToolsCategory.MEDIA_CODEC,
+                            badgeText = "CODEC",
+                            detailText1 = "Hardware VPU Engine",
+                            detailText2 = "Switch OMX vs Codec2",
+                            onClick = { onSelectedCategoryChange(ToolsCategory.MEDIA_CODEC.id) }
                         )
                     }
                 }
@@ -263,6 +263,10 @@ fun ToolsTabContent(
             com.noir.lynx.feature.system.ui.LogDiagnosticsSubscreen(
                 uiState = uiState,
                 viewModel = viewModel,
+                onBack = { onSelectedCategoryChange(null) }
+            )
+        } else if (currentCategory == ToolsCategory.MEDIA_CODEC.id || currentCategory == "preferences") {
+            com.noir.lynx.feature.media.ui.MediaCodecSubscreen(
                 onBack = { onSelectedCategoryChange(null) }
             )
         } else {
@@ -394,8 +398,8 @@ fun ToolsTabContent(
                             }
                         }
 
-                        ToolsCategory.PREFERENCES -> {
-                            toolsPreferenceItems()
+                        ToolsCategory.MEDIA_CODEC -> {
+                            // Handled at parent level in MediaCodecSubscreen
                         }
 
                         ToolsCategory.LOG_CENTER -> {

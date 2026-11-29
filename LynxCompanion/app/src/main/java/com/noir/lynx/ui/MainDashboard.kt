@@ -148,7 +148,7 @@ fun MainDashboard(
         android.util.Log.i("LynxNavigation", "system-back category=${uiState.selectedTuningCategory} scrolling=${subscreenLazyState.isScrollInProgress}")
         viewModel.setSelectedTuningCategory(null)
     }
-    BackHandler(enabled = (uiState.currentTab == 2 || uiState.currentTab == 3) && selectedToolsCategory != null) {
+    BackHandler(enabled = (uiState.currentTab == 2) && selectedToolsCategory != null) {
         android.util.Log.i("LynxNavigation", "system-back toolsCategory=$selectedToolsCategory")
         selectedToolsCategory = null
     }
@@ -257,8 +257,8 @@ fun MainDashboard(
                 onExtremeConfirmRequired = onExtremeConfirmRequired
             )
 
-            // ── TAB 2 & 3: TOOLS & FLASHER (CATEGORIZED TOOLS & LAB HUB) ─
-            2, 3 -> ToolsTabContent(
+            // ── TAB 2: TOOLS (CATEGORIZED TOOLS & LAB HUB) ─
+            2 -> ToolsTabContent(
                 uiState = uiState,
                 viewModel = viewModel,
                 selectedCategory = selectedToolsCategory,
@@ -274,6 +274,13 @@ fun MainDashboard(
                     viewModel.setSelectedTuningCategory(targetCategory)
                     viewModel.switchTab(1)
                 }
+            )
+
+            // ── TAB 3: SETTINGS & PREFERENCES (DEDICATED APP SETTINGS) ─
+            3 -> SettingsTabContent(
+                uiState = uiState,
+                viewModel = viewModel,
+                currentAccent = currentAccent
             )
         }
 
