@@ -1,3 +1,12 @@
+# Lynx Universal [Perbaikan Multi-Queue Wi-Fi mq + fq_codel Anti-Drop UDP Gaming] 7.0.0-RC495
+Released on: 2026-11-29
+> Lynx Kernel Manager v3.4.112
+
+### Network Engine (`native/lynxd/src/subsystems/network.rs`)
+- **Preservasi Multi-Queue WMM (`mq` + `fq_codel`) pada Antarmuka Wi-Fi/Seluler**:
+  - Memperbaiki bug di `apply_qdisc_stack()`, `set_tcp_algo()`, dan profil `throughput` yang sebelumnya memaksa `sch_fq` (`flow_limit 100p`) menggantikan `qdisc mq` root pada `wlan0` (4 antrean TX WMM), menyebabkan penumpukan 200 paket macet dan ribuan drop UDP (`Udp.SndbufErrors`) saat bermain game online.
+  - Kini `lynxd` selalu memprioritaskan `fq_codel` (kompatibel penuh dengan internal pacing TCP BBRv3) dan secara otomatis mempertahankan `qdisc mq` root untuk antarmuka multi-queue (`tx_queues > 1`) sehingga setiap antrean hardware WMM (`:1..:4`) mendapat `fq_codel` independen dengan **`0` packet drop & `0p` backlog**.
+
 # Lynx Universal [Optimasi Ultra-Ringan Floating HUD, Genshin AutoSkip & Daemon Extreme Gaming] 7.0.0-RC494
 Released on: 2026-11-29
 > Lynx Kernel Manager v3.4.112

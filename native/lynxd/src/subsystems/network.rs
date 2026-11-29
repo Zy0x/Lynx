@@ -1044,12 +1044,12 @@ impl NetworkController {
         let chosen = if enable {
             if let Some(explicit) = target_qdisc {
                 explicit.to_string()
-            } else if current_tcp_algo.starts_with("bbr")
-                && available_qdiscs.iter().any(|q| q == "fq")
-            {
-                "fq".to_string()
             } else {
-                ["fq_codel", "fq", "cake"]
+                // Always prefer fq_codel over fq on mobile Wi-Fi/cellular:
+                // Linux 4.19 BBRv3 uses internal pacing seamlessly with fq_codel, whereas sch_fq's
+                // 100p flow_limit can stall/drop high-rate single-socket UDP/KCP gaming flows.
+                let _ = current_tcp_algo;
+                ["fq_codel", "cake", "fq"]
                     .iter()
                     .find(|c| available_qdiscs.iter().any(|q| q == **c))
                     .map(|s| (*s).to_string())
@@ -1059,7 +1059,7 @@ impl NetworkController {
             baseline
                 .get("sysctl:net.core.default_qdisc")
                 .cloned()
-                .unwrap_or_else(|| "pfifo_fast".to_string())
+                .unwrap_or_else(|| "fq_codel".to_string())
         };
 
         outcome.record_write("/proc/sys/net/core/default_qdisc", &chosen);
@@ -1080,11 +1080,26 @@ impl NetworkController {
                     if !is_iface_up(&entry.path(), &oper) {
                         continue;
                     }
+                    let tx_queues = fs::read_dir(entry.path().join("queues"))
+                        .map(|rd| {
+                            rd.flatten()
+                                .filter(|qe| qe.file_name().to_string_lossy().starts_with("tx-"))
+                                .count()
+                        })
+                        .unwrap_or(1);
                     if enable {
-                        outcome.record_cmd_ok(
-                            "tc",
-                            &["qdisc", "replace", "dev", &iface, "root", &chosen],
-                        );
+                        if tx_queues > 1 {
+                            // Preserve native multi-queue WMM hardware scheduling (`mq` root) so the kernel
+                            // attaches `default_qdisc` (fq_codel) independently to every TX queue (:1..:N).
+                            // Replacing root with a single-queue qdisc on multi-queue Wi-Fi collapses WMM queues.
+                            let _ = run_cmd_ok("tc", &["qdisc", "del", "dev", &iface, "root"]);
+                            outcome.record_cmd_ok("tc", &["qdisc", "replace", "dev", &iface, "root", "mq"]);
+                        } else {
+                            outcome.record_cmd_ok(
+                                "tc",
+                                &["qdisc", "replace", "dev", &iface, "root", &chosen],
+                            );
+                        }
                     } else {
                         let _ = run_cmd_ok("tc", &["qdisc", "del", "dev", &iface, "root"]);
                     }
@@ -1695,12 +1710,12 @@ impl NetworkController {
         if actual != target {
             return Err(format!("Kernel rejected TCP congestion '{}' (active: '{}')", target, actual));
         }
-        // Smart BBR pairing: if default_qdisc is plain pfifo_fast, pair with fq (or fq_codel)
+        // Smart BBR pairing: if default_qdisc is plain pfifo_fast or stale fq, pair with fq_codel (multi-queue & UDP safe)
         if target.starts_with("bbr") {
             let cur_q = SysfsReader::read_trimmed("/proc/sys/net/core/default_qdisc").unwrap_or_default();
-            if cur_q == "pfifo_fast" || cur_q.is_empty() {
+            if cur_q == "pfifo_fast" || cur_q == "fq" || cur_q.is_empty() {
                 let avail_q = Self::probe_available_qdiscs();
-                if let Some(q) = ["fq", "fq_codel"].iter().find(|c| avail_q.iter().any(|x| x == **c)) {
+                if let Some(q) = ["fq_codel", "cake", "fq"].iter().find(|c| avail_q.iter().any(|x| x == **c)) {
                     let _ = Self::apply_qdisc_stack(Some(q), true, target);
                 }
             }
@@ -1868,8 +1883,8 @@ impl NetworkController {
                 }
                 let updated_cap = HardwareCapability::resolve_network();
                 let avail_q = Self::probe_available_qdiscs();
-                let target_q = if avail_q.iter().any(|q| q == "fq") {
-                    Some("fq")
+                let target_q = if avail_q.iter().any(|q| q == "fq_codel") {
+                    Some("fq_codel")
                 } else {
                     None
                 };
