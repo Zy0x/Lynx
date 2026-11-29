@@ -1,3 +1,10 @@
+# Lynx Universal [Zero-Audit SELinux Storm Suppression: dontaudit surfaceflinger & mnld] 7.0.0-RC505
+Released on: 2026-11-29
+> Lynx Kernel Manager v3.4.120
+
+### Eliminasi Badai Log `avc: denied` SELinux di Runtime (`sepolicy.rule`)
+- Menambahkan 3 aturan `dontaudit` presisi pada `sepolicy.rule` untuk membungkam banjir log audit rutin (`854` entri per jam) dari `surfaceflinger` (`getattr` pada `untrusted_app`/`system_server`) dan `mnld` (`read`/`open`/`getattr` pada `sysfs_backlight_file`) tanpa melonggarkan izin keamanan (`allow`), sehingga memangkas beban penulisan `auditd`/`logd` saat gaming dan multitasking.
+
 # Lynx Universal [Default ZRAM LZ4 Terverifikasi Genshin A/B/C & Fix Audio Open-World MTK AAudio MMAP] 7.0.0-RC504
 Released on: 2026-11-29
 > Lynx Kernel Manager v3.4.120

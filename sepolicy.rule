@@ -11,3 +11,6 @@ allow magisk proc_thermal file { read write open getattr setattr }
 allow init proc_thermal file { read write open getattr setattr }
 allow untrusted_app proc_thermal file { read open getattr }
 allow * proc_thermal filesystem { associate }
+dontaudit surfaceflinger untrusted_app process { getattr }
+dontaudit surfaceflinger system_server process { getattr }
+dontaudit mnld sysfs_backlight_file file { read open getattr }
