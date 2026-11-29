@@ -279,6 +279,10 @@ impl DaemonRunner {
                         ChargingRegulator::apply_from_config();
                         std::thread::spawn(move || {
                             crate::subsystems::NetworkController::on_screen_state_changed(false, &prof_for_screen);
+                            let ufs_cg = std::path::Path::new("/sys/devices/platform/bootdevice/clkgate_enable");
+                            if ufs_cg.exists() {
+                                let _ = std::fs::write(ufs_cg, "1\n");
+                            }
                         });
                     }
                     ScreenState::On => {
@@ -287,6 +291,11 @@ impl DaemonRunner {
                         std::thread::spawn(move || {
                             crate::subsystems::SystemController::wakeup_boost(3000);
                             crate::subsystems::NetworkController::on_screen_state_changed(true, &prof_for_screen);
+                            let ufs_cg = std::path::Path::new("/sys/devices/platform/bootdevice/clkgate_enable");
+                            if ufs_cg.exists() {
+                                let is_high = matches!(prof_for_screen.as_str(), "performance" | "extreme");
+                                let _ = std::fs::write(ufs_cg, if is_high { "0\n" } else { "1\n" });
+                            }
                         });
                     }
                     ScreenState::Unknown => {}

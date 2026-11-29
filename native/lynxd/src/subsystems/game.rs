@@ -288,12 +288,19 @@ impl GameController {
                 let sched_candidates: &[&str] = match effective_type {
                     crate::hardware::capability::BlockDeviceType::Emmc => &["bfq", "mq-deadline", "deadline", "none"],
                     crate::hardware::capability::BlockDeviceType::Ufs
-                    | crate::hardware::capability::BlockDeviceType::Nvme => &["kyber", "mq-deadline", "deadline", "bfq", "none", "noop"],
+                    | crate::hardware::capability::BlockDeviceType::Nvme => &["ssg", "none", "mq-deadline", "deadline", "kyber", "bfq", "noop"],
                     crate::hardware::capability::BlockDeviceType::Sd => &["mq-deadline", "deadline", "bfq", "noop", "none"],
                     _ => &["mq-deadline", "deadline", "none"],
                 };
                 if let Some(chosen) = sched_candidates.iter().find(|&&c| dev.available_schedulers.iter().any(|s| s == c)) {
                     Self::write_opt(dev.queue_path.join("scheduler"), chosen);
+                    if *chosen == "ssg" {
+                        Self::write_opt(dev.queue_path.join("iosched/max_write_ratio"), "35");
+                        Self::write_opt(dev.queue_path.join("iosched/boost_sync_read"), "1");
+                    }
+                }
+                if effective_type == crate::hardware::capability::BlockDeviceType::Ufs {
+                    Self::write_opt(Path::new("/sys/devices/platform/bootdevice/clkgate_enable"), "0");
                 }
             }
         }

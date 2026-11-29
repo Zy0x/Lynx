@@ -1354,11 +1354,7 @@ impl HardwareTranslator {
                     }
                     crate::hardware::capability::BlockDeviceType::Ufs
                     | crate::hardware::capability::BlockDeviceType::Nvme => {
-                        if is_perf_or_ext {
-                            &["kyber", "mq-deadline", "deadline", "bfq", "none", "noop"]
-                        } else {
-                            &["mq-deadline", "deadline", "bfq", "kyber", "none", "noop"]
-                        }
+                        &["ssg", "none", "mq-deadline", "deadline", "kyber", "bfq", "noop"]
                     }
                     crate::hardware::capability::BlockDeviceType::Sd => {
                         &["mq-deadline", "deadline", "bfq", "noop", "none"]
@@ -1513,6 +1509,69 @@ impl HardwareTranslator {
                             to_sync.to_string(),
                             false,
                         );
+                    }
+                }
+
+                if chosen_sched == "ssg" {
+                    Self::push_op(
+                        &mut ops,
+                        "Storage",
+                        format!("Block {} ({}): ssg max_write_ratio 35%", dev.name, effective_type.as_str()),
+                        q_dir.join("iosched/max_write_ratio"),
+                        "35",
+                        false,
+                    );
+                    Self::push_op(
+                        &mut ops,
+                        "Storage",
+                        format!("Block {} ({}): ssg boost_sync_read", dev.name, effective_type.as_str()),
+                        q_dir.join("iosched/boost_sync_read"),
+                        "1",
+                        false,
+                    );
+                }
+
+                if effective_type == crate::hardware::capability::BlockDeviceType::Ufs {
+                    Self::push_op(
+                        &mut ops,
+                        "Storage",
+                        format!("Block {} (UFS): nomerges=0 for peak 4K/Seq", dev.name),
+                        q_dir.join("nomerges"),
+                        "0",
+                        false,
+                    );
+                    let ufs_cg = std::path::Path::new("/sys/devices/platform/bootdevice/clkgate_enable");
+                    if ufs_cg.exists() {
+                        if is_perf_or_ext {
+                            Self::push_op(
+                                &mut ops,
+                                "Storage",
+                                "UFS Controller: disable clkgate wakeup penalty (keep Hibern8 SLC flush)",
+                                ufs_cg.to_path_buf(),
+                                "0",
+                                false,
+                            );
+                        } else {
+                            Self::push_op(
+                                &mut ops,
+                                "Storage",
+                                "UFS Controller: enable balanced clkgate (200ms burst hold)",
+                                ufs_cg.to_path_buf(),
+                                "1",
+                                false,
+                            );
+                            let ufs_cgd = std::path::Path::new("/sys/devices/platform/bootdevice/clkgate_delay_ms");
+                            if ufs_cgd.exists() {
+                                Self::push_op(
+                                    &mut ops,
+                                    "Storage",
+                                    "UFS Controller: clkgate_delay_ms 200ms",
+                                    ufs_cgd.to_path_buf(),
+                                    "200",
+                                    false,
+                                );
+                            }
+                        }
                     }
                 }
 

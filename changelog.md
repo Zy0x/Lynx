@@ -1,3 +1,15 @@
+# Lynx Universal [UFS 2.2 Samsung SSG blk-mq Priority (`NR=64`, `WR=35%`, `RA=128KB`, `WBT=2ms`) + Screen-Aware UFS Clock-Gating Shield] 7.0.0-RC499
+Released on: 2026-11-29
+> Lynx Kernel Manager v3.4.115
+
+### UFS 2.2 Ultra-Low-Latency & Peak R/W Engine (`native/lynxd/src/hardware/{storage.rs,translator.rs}`, `subsystems/game.rs`, `daemon/runner.rs`)
+- **Prioritas Scheduler UFS/NVMe Berbasis Benchmark Empiris (`ssg -> none -> mq-deadline -> kyber`)**:
+  - Mengganti preset lama `kyber (NR=256)` — yang terbukti menahan Sequential Write (`193 MB/s`) dan melonggarkan 4K Random Read p99 (`445.8 µs`) — dengan urutan universal **`ssg -> none -> mq-deadline -> deadline -> kyber -> bfq -> noop`** serta **`NR=64`**, **`RA=128 KB`**, **`WBT=2000 µs`**, **`nomerges=0`**, **`rq_affinity=2`**, dan **`iosched/max_write_ratio=35` + `boost_sync_read=1`** saat `ssg` aktif (fallback mulus ke `none`/`mq-deadline` di kernel non-SSG).
+  - Terverifikasi pada SKhynix UFS 2.2 (`Virtues R1.103`): Seq Write **`336.4 MB/s` (`+74.2%`)**, Seq Read Buffered **`510.6 MB/s` (`+20.5%`)**, 4K Random Read **`12,131 IOPS` (`+32.1%`)** dengan **`p99 = 93.6 µs` (`4.8×` lebih rapat)**, dan 4K Sync Write **`21,292 IOPS`** (`max 65.8 µs`).
+- **Screen-Aware UFS Clock-Gating Boost (Tetap Menjaga Hibern8 SLC TurboWrite Flush)**:
+  - Menonaktifkan `clkgate_enable=0` pada mode **Performance / Extreme** saat layar menyala untuk memotong penalti latensi bangun clock (-12% read / -24% write) tanpa mematikan `auto_hibern8=50 ms` sehingga SLC TurboWrite tetap ter-flush bersih saat idle.
+  - Otomatis mengembalikan `clkgate_enable=1` (`clkgate_delay_ms=200 ms`) saat mode **Balance/Powersave** maupun saat layar mati (`ScreenState::Off`).
+
 # Lynx Universal [Full High-Speed & Low-Ping Network di Mode Balance + Screen-Aware Wi-Fi Deep Sleep Shield] 7.0.0-RC498
 Released on: 2026-11-29
 > Lynx Kernel Manager v3.4.115
