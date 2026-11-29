@@ -1,3 +1,44 @@
+# Lynx Universal [Penghapusan Kategori Diagnostik Serabutan, Pemindahan Deep Sleep ke Lab Baterai & Penyatuan Alat] 7.0.0-RC493
+Released on: 2026-11-29
+> Lynx Kernel Manager v3.4.111
+
+### UI/UX & Companion App (`feature/navigation/model/ToolsCategory.kt`, `ui/ToolsTabContent.kt`, `feature/battery/ui/lab/BatteryLabSubscreen.kt`)
+- **Penghapusan Kategori Diagnostik & Audit Sistem dari Tools Hub**:
+  - Menghapus menu ambigu `SYSTEM_DIAG` ("Diagnostik & Audit Sistem") dari halaman Tools untuk menghilangkan fragmentasi dan beban kognitif pengguna.
+  - Halaman Tools kini memiliki 5 modul laboratorium inti yang murni dan berfokus tajam:
+    1. 🔋 **Lab Baterai & Daya**
+    2. 📊 **Lab Benchmark & Optimasi**
+    3. 📲 **Flasher & Partisi Boot**
+    4. 📜 **Pusat Log & Forensik Sistem**
+    5. ⚙️ **Preferensi & Media Decoder**
+- **Pemindahan & Integrasi Alami Modul Deep Sleep ke Lab Baterai & Daya**:
+  - Menghadirkan kartu terintegrasi **"Efisiensi Siaga & Deep Sleep"** langsung di dalam `BatteryLabSubscreen.kt`.
+  - Dilengkapi indikator status tenang *"DEEP SLEEP OPTIMAL"*, switch kontrol Aggressive Doze dengan target sentuh ergonomis ($\ge 48$ dp), serta daftar ringkas sumber bangun siaga tanpa teks peringatan yang menakut-nakuti pengguna.
+- **Konsolidasi Fitur Keamanan Kernel & Skrip Shell**:
+  - Memusatkan kontrol keamanan SELinux dan switch Kernel Printk Silent Mode di `Subsystem & Deep Tunables` (Tuning Engine) yang sudah memiliki dialog konfirmasi keamanan native.
+  - Memusatkan eksekusi skrip boot kustom ke dalam Pengelola Skrip Shell (`CustomScriptManagerCard`) terpadu.
+
+# Lynx Universal [Penyederhanaan Humanistik Diagnostik, Eliminasi Redundansi Log/Skrip & Suhu 4-Tile] 7.0.0-RC492
+Released on: 2026-11-29
+> Lynx Kernel Manager v3.4.110
+
+### UI/UX & Companion App (`ui/ToolsTabContent.kt`, `ui/ToolsKernelDiagnosticsItems.kt`)
+- **Penyederhanaan Holistik & Humanis Diagnostik & Audit Sistem**:
+  - **Eliminasi Redundansi Ganda & Beban Kognitif**:
+    - Menghapus duplikasi pengelola skrip shell kustom kedua (`CustomScriptManagerCard`) dan konsol raw log dmesg 300 baris (`DmesgViewerCard`) yang sebelumnya menumpuk di subscreen Diagnostik. Konsol log dmesg kini terpusat penuh di *Pusat Log & Forensik Sistem*.
+  - **Hero Card: Audit Integritas & Fitur Kernel**:
+    - Menyajikan visual ringkas 4-Pillar Utama (*Penjadwalan Core EAS, Akselerasi Grafis GPU, Manajemen Memori ZRAM, dan Keamanan Sistem SELinux*).
+    - Menampilkan badge penenang *"KERNEL STABIL & SIAP TWEAK"* / *"KERNEL STANDAR OEM AKTIF"* dengan tombol pindai ulang ergonomis (`48.dp`).
+    - Menyembunyikan rincian 9 subsistem dalam drawer collapsible dengan badge ramah (*"DIDUKUNG"* / *"STANDAR OEM"*), mengeliminasi kecemasan pengguna dari tag alarm merah.
+  - **Status Suhu Hardware Terpadu (Thermal Intelligence)**:
+    - Menggantikan tumpukan 30 sensor kode mentah kernel OEM (*pm660-tz, quiet-therm-adc, xo-therm-adc*) dengan matriks ringkas 4-Tile Utama: **Prosesor (CPU)**, **Grafis (GPU)**, **Baterai (BMS)**, dan **Permukaan Sasis (Skin)**.
+    - Menghadirkan banner status suhu terpadu (*"Suhu Hardware Sejuk & Optimal"*) dengan tombol refresh ergonomis (`48.dp`) dan tombol inspeksi seluruh sensor OEM collapsible yang rapi untuk pengguna mahir.
+  - **Audit Efisiensi Siaga & Deep Sleep Ramah Psikologis**:
+    - Menyajikan status *"DEEP SLEEP OPTIMAL"* dengan penjelasan non-alarmist, switch Aggressive Doze sentuh presisi ($\ge 48$ dp), dan daftar ringkas sumber bangun siaga tanpa teks peringatan keras.
+  - **Keamanan Kernel & Aturan Sysfs Boot Bersih**:
+    - Menyelaraskan kartu SELinux dengan tombol Enforcing/Permissive (48dp) dan switch Kernel Printk Silent Mode.
+    - Editor tunggal Aturan Sysfs Boot Kustom dengan chip templat cepat (+ Drop Caches, + TCP FastOpen) dan tombol aksi 50dp.
+
 # Lynx Universal [Audit Humanistik Diagnostik & Audit Sistem, Anti-Scroll Fatigue Sensor Thermal & Touch Target 48dp+] 7.0.0-RC491
 Released on: 2026-11-29
 > Lynx Kernel Manager v3.4.109

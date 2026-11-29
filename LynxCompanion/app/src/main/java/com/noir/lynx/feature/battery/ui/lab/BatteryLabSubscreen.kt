@@ -38,7 +38,7 @@ import com.noir.lynx.feature.battery.lab.BatteryLabSessionManager
 import com.noir.lynx.feature.battery.lab.BatteryLabSessionState
 import com.noir.lynx.feature.battery.lab.SavedBatteryLabSession
 import com.noir.lynx.feature.battery.ui.ChargingSparklineWaveform
-import com.noir.lynx.ui.LynxViewModel
+import com.noir.lynx.ui.*
 import java.util.Locale
 
 /**
@@ -95,7 +95,13 @@ fun BatteryLabSubscreen(
             uiState = uiState
         )
 
-        // ── 3. Alur Regulasi Tahapan Pengisian (Multi-Stage Pipeline) ──────
+        // ── 3. Audit Efisiensi Siaga & Deep Sleep (Standby & Idle) ─────────
+        BatteryDeepSleepStandbyCard(
+            uiState = uiState,
+            viewModel = viewModel
+        )
+
+        // ── 4. Alur Regulasi Tahapan Pengisian (Multi-Stage Pipeline) ──────
         IntelligentChargingPipelineCard(
             sessionState = sessionState,
             uiState = uiState
@@ -784,7 +790,278 @@ private fun BatteryTrueCapacityAuditCard(
 }
 
 // ============================================================================
-// 3. Alur Regulasi Tahapan Pengisian (Multi-Stage Pipeline)
+// 3. Efisiensi Siaga & Deep Sleep (Standby & Idle)
+// ============================================================================
+@Composable
+private fun BatteryDeepSleepStandbyCard(
+    uiState: LynxUiState,
+    viewModel: LynxViewModel
+) {
+    val wlInfo = uiState.wakelockBlockerInfo
+
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = BgCard,
+        border = BorderStroke(1.dp, BorderSubtle),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Header: Judul & Status Deep Sleep
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(AccentPurple.copy(alpha = 0.15f))
+                            .border(
+                                BorderStroke(0.8.dp, AccentPurple.copy(alpha = 0.4f)),
+                                RoundedCornerShape(12.dp)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Bedtime,
+                            contentDescription = null,
+                            tint = AccentPurple,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "EFISIENSI SIAGA & DEEP SLEEP",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = AccentPurple,
+                            letterSpacing = 0.6.sp
+                        )
+                        Text(
+                            text = "Manajemen Daya Mode Layar Mati",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = AccentGreen.copy(alpha = 0.15f),
+                    border = BorderStroke(0.8.dp, AccentGreen.copy(alpha = 0.45f))
+                ) {
+                    Text(
+                        "DEEP SLEEP OPTIMAL",
+                        color = AccentGreen,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.5.dp)
+                    )
+                }
+            }
+
+            // Info ringkas non-alarmist
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = BgElevated,
+                border = BorderStroke(0.8.dp, BorderSubtle),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Bedtime,
+                        contentDescription = null,
+                        tint = AccentCyan,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = "Kernel mengelola C-States otomatis saat layar dimatikan untuk mencegah penurunan persentase baterai saat standby.",
+                        color = TextSecondary,
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp
+                    )
+                }
+            }
+
+            // Aggressive Doze Switch (Touch target ergonomis >= 48dp)
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = BgElevated,
+                border = BorderStroke(1.dp, BorderGlass),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = "Aggressive Doze (Siaga Hemat Daya)",
+                            color = TextPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.5.sp
+                        )
+                        Text(
+                            text = "Memaksa sistem memasuki status deep sleep segera setelah layar dimatikan",
+                            color = TextSecondary,
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                    }
+                    Switch(
+                        checked = wlInfo.aggressiveDozeEnabled,
+                        onCheckedChange = { viewModel.toggleAggressiveDoze(it) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = BgDeepOled,
+                            checkedTrackColor = AccentPurple,
+                            uncheckedThumbColor = TextSecondary,
+                            uncheckedTrackColor = BgElevated
+                        ),
+                        modifier = Modifier.size(48.dp)
+                    )
+                }
+            }
+
+            // Sumber Bangun Latar Belakang (Wakelocks)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Sumber Bangun Latar Belakang (${uiState.topWakelocks.size})",
+                    color = TextPrimary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                IconButton(
+                    onClick = { viewModel.refreshWakelocks() },
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(Icons.Default.Refresh, "Segarkan", tint = AccentPurple, modifier = Modifier.size(20.dp))
+                }
+            }
+
+            if (uiState.topWakelocks.isEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = BgElevated,
+                    border = BorderStroke(1.dp, BorderGlass),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Default.CheckCircle, null, tint = AccentGreen, modifier = Modifier.size(18.dp))
+                        Text(
+                            text = "Tidak ada proses yang menahan sistem. Penggunaan daya siaga berjalan optimal.",
+                            color = TextSecondary,
+                            fontSize = 11.5.sp
+                        )
+                    }
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    uiState.topWakelocks.take(4).forEach { wl ->
+                        val isBlocked = wlInfo.blockedWakelocks.contains(wl.name)
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = BgElevated,
+                            border = BorderStroke(1.dp, if (isBlocked) AccentOrange.copy(alpha = 0.5f) else BorderGlass),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = wl.name,
+                                            color = if (isBlocked) AccentOrange else TextPrimary,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        if (isBlocked) {
+                                            Spacer(Modifier.width(6.dp))
+                                            Surface(
+                                                shape = RoundedCornerShape(4.dp),
+                                                color = AccentOrange.copy(alpha = 0.2f)
+                                            ) {
+                                                Text(
+                                                    "DIBATASI",
+                                                    color = AccentOrange,
+                                                    fontSize = 8.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(top = 2.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            text = "${wl.activeCount}x bangun",
+                                            color = AccentCyan,
+                                            fontSize = 10.5.sp
+                                        )
+                                        if (wl.preventSuspendMs > 0) {
+                                            Text(
+                                                text = "${wl.preventSuspendMs}ms aktif",
+                                                color = AccentPurple,
+                                                fontSize = 10.5.sp
+                                            )
+                                        }
+                                    }
+                                }
+
+                                if (wlInfo.isDriverSupported) {
+                                    Switch(
+                                        checked = isBlocked,
+                                        onCheckedChange = { viewModel.toggleWakelockBlocked(wl.name, it) },
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = BgDeepOled,
+                                            checkedTrackColor = AccentOrange
+                                        ),
+                                        modifier = Modifier.size(48.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ============================================================================
+// 4. Alur Regulasi Tahapan Pengisian (Multi-Stage Pipeline)
 // ============================================================================
 @Composable
 private fun IntelligentChargingPipelineCard(

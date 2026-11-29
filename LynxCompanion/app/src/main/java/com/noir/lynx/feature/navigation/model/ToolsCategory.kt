@@ -40,13 +40,6 @@ enum class ToolsCategory(
         icon = Icons.Default.InstallMobile,
         accentColor = AccentOrange
     ),
-    SYSTEM_DIAG(
-        id = "system_diag",
-        title = "Diagnostik & Audit Sistem",
-        subtitle = "Wakelocks, Sensor Thermal, SELinux & Custom Rules",
-        icon = Icons.Default.Troubleshoot,
-        accentColor = AccentCyan
-    ),
     LOG_CENTER(
         id = "log_center",
         title = "Pusat Log & Forensik Sistem",
