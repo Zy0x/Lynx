@@ -199,6 +199,7 @@ pub fn run() {
     let mut next_hw = 0;
     let mut next_temp = 0;
     let mut next_dumpsys_top = 0;
+    let mut next_hz_fallback = 0;
     let mut stdout = std::io::stdout().lock();
     while alive.load(Ordering::Relaxed) {
         let started = Instant::now();
@@ -244,11 +245,6 @@ pub fn run() {
                     Err(status) => frame_status = status,
                 }
             }
-            if display_hz.is_none() {
-                if let Ok(raw) = query(&["SurfaceFlinger","--latency"]) {
-                    display_hz = refresh_rate(&raw);
-                }
-            }
             if let Some((_,name,ts)) = unique_content_candidate(&candidates) {
                 if *name != layer { frames.reset(); layer = name.clone(); }
                 frames.ingest(ts,frame_now_ns());
@@ -263,12 +259,12 @@ pub fn run() {
             }
         }
         // Continuous, Dynamic, Real-time Display Refresh Rate Detection
-        // Hardware VSync period from SurfaceFlinger latency is an intrinsic panel/display property,
-        // valid across ALL packages (Launcher, SystemUI, Lockscreen, Games, Video).
-        if display_hz.is_none() {
+        // Fallback query is throttled to 2s so SurfaceFlinger isn't forked redundantly on every tick.
+        if display_hz.is_none() && (last_known_hz.is_none() || now >= next_hz_fallback) {
             if let Ok(raw) = query(&["SurfaceFlinger", "--latency"]) {
                 display_hz = refresh_rate(&raw);
             }
+            next_hz_fallback = now + 2000;
         }
         if let Some(hz) = display_hz {
             last_known_hz = Some(hz);
@@ -320,7 +316,7 @@ pub fn run() {
         let profile = quote(&profile_str);
         if writeln!(stdout,"{{\"version\":1,\"at_ms\":{stamp},\"package\":{},\"layer\":{},\"profile\":{profile},\"charging\":{charging},\"metrics\":{{{metrics_json}}},\"policies\":[{policies_json}],\"history\":[{history_json}],\"collection_ms\":{}}}",quote(&package),quote(&layer),started.elapsed().as_millis()).is_err() { break; }
         if stdout.flush().is_err() { break; }
-        let remaining = Duration::from_millis(500).saturating_sub(started.elapsed());
+        let remaining = Duration::from_millis(750).saturating_sub(started.elapsed());
         std::thread::sleep(remaining);
     }
 }

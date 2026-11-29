@@ -60,6 +60,8 @@ import com.noir.lynx.feature.hud.ui.hudString
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -73,8 +75,8 @@ import kotlin.math.roundToInt
 internal class HudComboRecorderWindow(
     private val context: Context,
     scope: CoroutineScope,
-    lifecycle: LifecycleOwner,
-    savedState: SavedStateRegistryOwner,
+    private val lifecycle: LifecycleOwner,
+    private val savedState: SavedStateRegistryOwner,
     private val comboManager: HudComboManager,
     private val onClosePlacer: (reopenPanel: Boolean) -> Unit
 ) {
@@ -99,8 +101,9 @@ internal class HudComboRecorderWindow(
         }
     }
 
-    private val host: FrameLayout = FrameLayout(context)
-    private val compose = ComposeView(context)
+    private var host: FrameLayout? = null
+    private var compose: ComposeView? = null
+    private var attached = false
     private val visibilityJob: Job
 
     fun setFocusable(focusable: Boolean) {
@@ -109,51 +112,72 @@ internal class HudComboRecorderWindow(
         } else {
             params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         }
-        runCatching { windows.updateViewLayout(host, params) }
+        val currentHost = host
+        if (attached && currentHost != null) {
+            runCatching { windows.updateViewLayout(currentHost, params) }
+        }
+    }
+
+    private fun attach() {
+        if (attached) return
+        val newHost = FrameLayout(context).apply {
+            setViewTreeLifecycleOwner(lifecycle)
+            setViewTreeSavedStateRegistryOwner(savedState)
+        }
+        val newCompose = ComposeView(context).apply {
+            setContent {
+                ComboRecorderContent(
+                    comboManager = comboManager,
+                    onSetFocusable = ::setFocusable,
+                    onSave = { updatedCombo ->
+                        comboManager.updateCombo(updatedCombo)
+                        comboManager.setEditing(null)
+                        onClosePlacer(true)
+                    },
+                    onCancel = {
+                        comboManager.setEditing(null)
+                        onClosePlacer(true)
+                    }
+                )
+            }
+        }
+        newHost.addView(newCompose)
+        params.flags = (params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()) or
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        runCatching {
+            windows.addView(newHost, params)
+            host = newHost
+            compose = newCompose
+            attached = true
+        }.onFailure {
+            newCompose.disposeComposition()
+        }
+    }
+
+    private fun detach() {
+        if (!attached && host == null) return
+        val currentHost = host
+        val currentCompose = compose
+        host = null
+        compose = null
+        attached = false
+        if (currentHost != null) {
+            runCatching { windows.removeView(currentHost) }
+        }
+        currentCompose?.disposeComposition()
     }
 
     init {
-        host.setViewTreeLifecycleOwner(lifecycle)
-        host.setViewTreeSavedStateRegistryOwner(savedState)
-        compose.setContent {
-            ComboRecorderContent(
-                comboManager = comboManager,
-                onSetFocusable = ::setFocusable,
-                onSave = { updatedCombo ->
-                    comboManager.updateCombo(updatedCombo)
-                    comboManager.setEditing(null)
-                    onClosePlacer(true)
-                },
-                onCancel = {
-                    comboManager.setEditing(null)
-                    onClosePlacer(true)
-                }
-            )
-        }
-        host.addView(compose)
-        host.visibility = View.GONE
-        params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-        runCatching { windows.addView(host, params) }
-
         visibilityJob = scope.launch {
-            comboManager.editingComboId.collect { editingId ->
-                if (editingId != null) {
-                    params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
-                    runCatching { windows.updateViewLayout(host, params) }
-                    host.visibility = View.VISIBLE
-                } else {
-                    host.visibility = View.GONE
-                    params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                    runCatching { windows.updateViewLayout(host, params) }
-                }
+            comboManager.editingComboId.map { it != null }.distinctUntilChanged().collect { editing ->
+                if (editing) attach() else detach()
             }
         }
     }
 
     fun close() {
         visibilityJob.cancel()
-        runCatching { windows.removeView(host) }
-        compose.disposeComposition()
+        detach()
     }
 }
 

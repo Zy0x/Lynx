@@ -46,23 +46,14 @@ fun HudSmartTriggerOverlay(
     )
 
     val pulseActive = mode == GenshinSkipRunner.SkipMode.AUTO && isExecuting
-    val pulseAlpha = if (pulseActive) {
-        val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-        infiniteTransition.animateFloat(
-            initialValue = 0.35f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(700, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "pulseAlpha"
-        ).value
-    } else {
-        1f
-    }
-
-    val borderAlpha = if (pulseActive) pulseAlpha else 0.5f
-    val beaconAlpha = if (pulseActive) pulseAlpha else 1f
+    // One-shot state transition instead of 60/120 FPS infinite animation (0 continuous GPU redraws while skipping)
+    val borderAlpha by animateFloatAsState(
+        targetValue = if (pulseActive) 0.95f else 0.5f,
+        animationSpec = tween(180),
+        label = "skipBorderAlpha"
+    )
+    val beaconAlpha = if (pulseActive) 1f else 0.85f
+    val beaconSize = if (pulseActive) 5.dp else 4.dp
     val status = hudString(
         when (mode) {
             GenshinSkipRunner.SkipMode.AUTO -> R.string.hud_autoskip_mode_auto
@@ -94,7 +85,7 @@ fun HudSmartTriggerOverlay(
                     Modifier
                         .align(Alignment.TopEnd)
                         .padding(5.dp)
-                        .size(4.dp)
+                        .size(beaconSize)
                         .background(tint.copy(alpha = beaconAlpha), CircleShape)
                 )
             }

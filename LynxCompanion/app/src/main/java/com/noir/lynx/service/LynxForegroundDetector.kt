@@ -54,6 +54,13 @@ class LynxForegroundDetector(private val context: Context) {
             return info
         }
 
+        // 2b. Zero-fork RAM tmpfs snapshot published by lynxd daemon (prevents dumpsys fallback after >5m in-game)
+        getTopPackageFromDaemonSnapshot()?.let { info ->
+            lastDetectedPackage = info.packageName
+            lastDetectedPid = info.pid
+            return info
+        }
+
         // 3. Fast Root Query fallback (dumpsys activity activities topResumedActivity)
         getTopPackageFromRoot()?.let { info ->
             lastDetectedPackage = info.packageName
@@ -132,6 +139,22 @@ class LynxForegroundDetector(private val context: Context) {
             } else {
                 null
             }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun getTopPackageFromDaemonSnapshot(): ForegroundAppInfo? {
+        return try {
+            val file = File("/dev/lynxd_status.json").takeIf { it.exists() && it.canRead() }
+                ?: File("/data/local/tmp/lynxd_status.json").takeIf { it.exists() && it.canRead() }
+                ?: return null
+            val raw = file.readText()
+            val match = Regex(""""app"\s*:\s*"([^"\s(]+)""").find(raw) ?: return null
+            val pkg = match.groupValues[1].trim()
+            if (pkg.contains('.') && pkg != "null" && !pkg.startsWith("${context.packageName}:")) {
+                ForegroundAppInfo(pkg, null)
+            } else null
         } catch (_: Exception) {
             null
         }

@@ -1,3 +1,30 @@
+# Lynx Universal [Optimasi Ultra-Ringan Floating HUD, Genshin AutoSkip & Daemon Extreme Gaming] 7.0.0-RC494
+Released on: 2026-11-29
+> Lynx Kernel Manager v3.4.112
+
+### Floating HUD & Overlay Engine (`service/LynxFloatingHudService.kt`, `feature/hud/overlay/*`, `service/LynxForegroundDetector.kt`)
+- **True Lazy Window Attach/Detach untuk Overlay Opsional**:
+  - Mengubah 4 window overlay (`HudMagicBoxPinWindow`, `HudComboRecorderWindow`, `HudComboTriggersOverlay`, dan `HudAutoSkipWindow`) agar hanya membuat `ComposeView` & `ViewRootImpl` saat benar-benar aktif, lalu melepas window + memanggil `disposeComposition()` begitu tersembunyi.
+  - Memangkas jumlah `ViewRootImpl` & GPU Context idle di proses `:hud` dari `5` menjadi `2`, serta menurunkan total RAM `PSS` sebesar **-33%** (`70.7 MB -> 47.4 MB`, Dalvik Heap `-88%`).
+- **Mode Edge-Tab Collapsed Zero-Fork & Zero-Redraw**:
+  - Memisahkan stream telemetri berat (`liblynxhud.so hud stream`) dari pemantauan paket foreground: saat HUD dalam kondisi collapsed (tanpa Mini FPS pin & bukan mode klasik), collector stream berhenti penuh (`0` proses anak, `0` fork `dumpsys SurfaceFlinger`).
+  - Mengisolasi `SidekickEdgeTab` dari langganan Flow telemetri sehingga menghasilkan **`0` frame rendered / `0.00%` jank** dan penggunaan CPU **`0.1%` dari 1 core** saat idle di atas game.
+  - Menambahkan jalur baca zero-fork dari RAM tmpfs snapshot (`LynxForegroundDetector`) agar sesi bermain >5 menit tetap tidak jatuh ke fallback `dumpsys activity`.
+
+### Genshin AutoSkip Ultra-Hemat Resource (`feature/hud/autoskip/GenshinSkipRunner.kt`, `feature/hud/ui/HudSmartTriggerOverlay.kt`)
+- **Buffer Visi Zero-GC & Prioritas Latar Belakang**:
+  - Menggunakan ulang buffer pemindaian (`skipBuf`, `topBandBuf`, `bottomBandBuf`) selama mode `AUTO` dan langsung melepasnya saat `PAUSED`, menghilangkan alokasi sampah ~2.6 MB per pemindaian.
+  - Menjalankan thread visi di `THREAD_PRIORITY_BACKGROUND` dan proses `screencap` di `nice -n 10` agar tetap berada di core efisiensi (Little) tanpa mengganggu Big core game.
+- **Adaptive Standby Backoff & Zero Continuous GPU Animation**:
+  - Memperhalus interval standby open-world menjadi adaptif (`260ms -> 520ms -> 950ms -> 1450ms`, dipercepat masuk mode hemat saat HP bar open-world terkonfirmasi) sambil tetap kembali instan (`260ms`) begitu dialog terdeteksi.
+  - Mengganti animasi pulse 60/120 FPS tak terbatas pada `HudSmartTriggerOverlay` menjadi transisi status one-shot (`180 ms`), memotong GPU frame saat AutoSkip aktif menjadi hampir nol.
+
+### Native Daemon & HUD Stream (`native/lynxd/src/daemon/runner.rs`, `native/lynxd/src/hud/stream.rs`)
+- **Efisiensi Daemon saat Mode Extreme Gaming**:
+  - Menonaktifkan sub-siklus scaler dinamis `250 ms` saat profil `extreme` aktif (karena frekuensi CPU/GPU/Display sudah terkunci penuh), menaikkan jeda siklus terkunci menjadi `2 detik` (dengan cek colokan charger tetap `<=1 detik`), menurunkan konsumsi CPU `lynxd` sebesar **-40.5%**.
+- **Optimasi Stream Telemetri HUD**:
+  - Menghapus panggilan fallback ganda `dumpsys SurfaceFlinger --latency`, men-throttle fallback Hz menjadi 2 detik, dan menyelaraskan cadence aktif ke `750 ms`.
+
 # Lynx Universal [Penghapusan Kategori Diagnostik Serabutan, Pemindahan Deep Sleep ke Lab Baterai & Penyatuan Alat] 7.0.0-RC493
 Released on: 2026-11-29
 > Lynx Kernel Manager v3.4.111

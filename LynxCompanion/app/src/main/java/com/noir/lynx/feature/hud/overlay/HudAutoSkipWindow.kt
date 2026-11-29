@@ -23,11 +23,11 @@ import kotlin.math.roundToInt
 /** Owns the badge window only. It cannot start a game or execute a touch sequence. */
 internal class HudAutoSkipWindow(
     private val context: Context, scope: CoroutineScope,
-    lifecycle: LifecycleOwner, savedState: SavedStateRegistryOwner,
-    skipping: StateFlow<Boolean>, paused: StateFlow<Boolean>, visible: Flow<Boolean>,
+    private val lifecycle: LifecycleOwner, private val savedState: SavedStateRegistryOwner,
+    private val skipping: StateFlow<Boolean>, private val paused: StateFlow<Boolean>, visible: Flow<Boolean>,
     private val onToggle: () -> Unit,
-    mode: StateFlow<com.noir.lynx.feature.hud.autoskip.GenshinSkipRunner.SkipMode>? = null,
-    executing: StateFlow<Boolean>? = null,
+    private val mode: StateFlow<com.noir.lynx.feature.hud.autoskip.GenshinSkipRunner.SkipMode>? = null,
+    private val executing: StateFlow<Boolean>? = null,
     private val onTouchInteracting: (Boolean, Boolean) -> Unit = { _, _ -> },
     private val shouldRecoverCancelledTap: () -> Boolean = { false },
     private val onBoundsChanged: (GenshinSkipEngine.OverlayRect?) -> Unit = {}
@@ -52,7 +52,12 @@ internal class HudAutoSkipWindow(
     }
     private var downX = 0f; private var downY = 0f; private var downUptimeMs = 0L
     private var startX = 0; private var startY = 0; private var dragging = false
-    private val host: FrameLayout = object : FrameLayout(context) {
+    private var host: FrameLayout? = null
+    private var compose: ComposeView? = null
+    private var attached = false
+    private val visibilityJob: Job
+
+    private fun createHost(): FrameLayout = object : FrameLayout(context) {
         override fun dispatchTouchEvent(event: MotionEvent): Boolean {
             val density = resources.displayMetrics.density
             val dragSlop = maxOf(ViewConfiguration.get(context).scaledTouchSlop * 1.6f, 14f * density)
@@ -88,39 +93,70 @@ internal class HudAutoSkipWindow(
             return true
         }
     }
-    private val compose = ComposeView(context)
-    private val visibilityJob: Job
 
-    init {
-        host.setViewTreeLifecycleOwner(lifecycle); host.setViewTreeSavedStateRegistryOwner(savedState)
-        host.setOnClickListener { onToggle() }
-        compose.setContent {
-            val modeState = mode?.collectAsState()?.value
-            val tapping = executing?.collectAsState()?.value ?: false
-            val active by skipping.collectAsState(); val idle by paused.collectAsState(); val position by alignment.collectAsState()
-            if (modeState != null) {
-                HudSmartTriggerOverlay(modeState, isExecuting = tapping, contentAlignment = BiasAlignment(position.edgeX, position.edgeY))
-            } else {
-                HudSmartTriggerOverlay(active, idle, contentAlignment = BiasAlignment(position.edgeX, position.edgeY))
+    private fun attach() {
+        if (attached) return
+        val newHost = createHost().apply {
+            setViewTreeLifecycleOwner(lifecycle)
+            setViewTreeSavedStateRegistryOwner(savedState)
+            setOnClickListener { onToggle() }
+        }
+        val newCompose = ComposeView(context).apply {
+            setContent {
+                val modeState = mode?.collectAsState()?.value
+                val tapping = executing?.collectAsState()?.value ?: false
+                val active by skipping.collectAsState(); val idle by paused.collectAsState(); val position by alignment.collectAsState()
+                if (modeState != null) {
+                    HudSmartTriggerOverlay(modeState, isExecuting = tapping, contentAlignment = BiasAlignment(position.edgeX, position.edgeY))
+                } else {
+                    HudSmartTriggerOverlay(active, idle, contentAlignment = BiasAlignment(position.edgeX, position.edgeY))
+                }
             }
         }
-        host.addView(compose)
-        host.visibility = View.GONE
-        restore()
-        host.addOnLayoutChangeListener { _, l, t, r, b, oldL, oldT, oldR, oldB ->
+        newHost.addView(newCompose)
+        newHost.addOnLayoutChangeListener { _, l, t, r, b, oldL, oldT, oldR, oldB ->
             if (r - l != oldR - oldL || b - t != oldB - oldT) restore() else publishBounds()
         }
-        host.setOnApplyWindowInsetsListener { _, insets -> updateBounds(); insets }
-        runCatching { windows.addView(host, params) }
-        visibilityJob = scope.launch { visible.distinctUntilChanged().collect {
-            if (it) updateBounds()
-            host.visibility = if (it) View.VISIBLE else View.GONE
-            if (!it) onBoundsChanged(null) else host.post { publishBounds() }
-        } }
+        newHost.setOnApplyWindowInsetsListener { _, insets -> updateBounds(); insets }
+        bounds = readHudBadgeBounds(windows, null)
+        landscape = bounds.frame.right - bounds.frame.left > bounds.frame.bottom - bounds.frame.top
+        restore()
+        runCatching {
+            windows.addView(newHost, params)
+            host = newHost
+            compose = newCompose
+            attached = true
+            newHost.post { publishBounds() }
+        }.onFailure {
+            newCompose.disposeComposition()
+        }
     }
 
-    private fun badgeWidth(): Int = host.width.takeIf { it > 0 } ?: (48f * context.resources.displayMetrics.density).roundToInt()
-    private fun badgeHeight(): Int = host.height.takeIf { it > 0 } ?: (48f * context.resources.displayMetrics.density).roundToInt()
+    private fun detach() {
+        if (!attached && host == null) return
+        onTouchInteracting(false, false)
+        onBoundsChanged(null)
+        val currentHost = host
+        val currentCompose = compose
+        host = null
+        compose = null
+        attached = false
+        if (currentHost != null) {
+            runCatching { windows.removeView(currentHost) }
+        }
+        currentCompose?.disposeComposition()
+    }
+
+    init {
+        visibilityJob = scope.launch {
+            visible.distinctUntilChanged().collect { shouldShow ->
+                if (shouldShow) attach() else detach()
+            }
+        }
+    }
+
+    private fun badgeWidth(): Int = host?.width?.takeIf { it > 0 } ?: (48f * context.resources.displayMetrics.density).roundToInt()
+    private fun badgeHeight(): Int = host?.height?.takeIf { it > 0 } ?: (48f * context.resources.displayMetrics.density).roundToInt()
     private fun xKey() = if (landscape) "autoskip_x_landscape_fraction" else "autoskip_x_portrait_fraction"
     private fun yKey() = if (landscape) "autoskip_y_landscape_fraction" else "autoskip_y_portrait_fraction"
     private fun restore() = move(bounds.fromFractions(preferences.getFloat(xKey(), if (landscape) .94f else .88f),
@@ -130,7 +166,8 @@ internal class HudAutoSkipWindow(
         preferences.edit().putFloat(xKey(), x).putFloat(yKey(), y).apply()
     }
     private fun publishBounds() {
-        if (host.visibility != View.VISIBLE || !host.isAttachedToWindow) {
+        val currentHost = host
+        if (!attached || currentHost == null || currentHost.visibility != View.VISIBLE || !currentHost.isAttachedToWindow) {
             onBoundsChanged(null)
             return
         }
@@ -141,19 +178,21 @@ internal class HudAutoSkipWindow(
     private fun move(point: HudBadgePoint) {
         val changed = params.x != point.x || params.y != point.y
         params.x = point.x; params.y = point.y; alignment.value = point
-        if (changed && host.isAttachedToWindow) runCatching { windows.updateViewLayout(host, params) }
+        val currentHost = host
+        if (changed && attached && currentHost != null && currentHost.isAttachedToWindow) {
+            runCatching { windows.updateViewLayout(currentHost, params) }
+        }
         publishBounds()
     }
     fun updateBounds() {
-        val next = readHudBadgeBounds(windows, host.rootWindowInsets)
+        val next = readHudBadgeBounds(windows, host?.rootWindowInsets)
         val nextLandscape = next.frame.right - next.frame.left > next.frame.bottom - next.frame.top
         val rotated = nextLandscape != landscape
         bounds = next; landscape = nextLandscape
         if (rotated) restore() else move(bounds.place(params.x, params.y, badgeWidth(), badgeHeight()))
     }
     fun close() {
-        onTouchInteracting(false, false)
-        onBoundsChanged(null)
-        visibilityJob.cancel(); runCatching { windows.removeView(host) }; compose.disposeComposition()
+        visibilityJob.cancel()
+        detach()
     }
 }

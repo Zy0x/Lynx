@@ -48,6 +48,7 @@ import com.noir.lynx.feature.hud.ui.HudRed
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -61,8 +62,8 @@ import kotlin.math.roundToInt
 internal class HudComboTriggersOverlay(
     private val context: Context,
     scope: CoroutineScope,
-    lifecycle: LifecycleOwner,
-    savedState: SavedStateRegistryOwner,
+    private val lifecycle: LifecycleOwner,
+    private val savedState: SavedStateRegistryOwner,
     private val comboManager: HudComboManager,
     private val isHudOpenFlow: kotlinx.coroutines.flow.StateFlow<Boolean>
 ) {
@@ -87,23 +88,52 @@ internal class HudComboTriggersOverlay(
         }
     }
 
-    private val host: FrameLayout = FrameLayout(context)
-    private val compose = ComposeView(context)
+    private var host: FrameLayout? = null
+    private var compose: ComposeView? = null
+    private var attached = false
     private val visibilityJob: Job
     private var insetsSupported = false
 
-    init {
-        host.setViewTreeLifecycleOwner(lifecycle)
-        host.setViewTreeSavedStateRegistryOwner(savedState)
-        compose.setContent {
-            ComboTriggersContent(comboManager = comboManager)
+    private fun attach() {
+        if (attached) return
+        val newHost = FrameLayout(context).apply {
+            setViewTreeLifecycleOwner(lifecycle)
+            setViewTreeSavedStateRegistryOwner(savedState)
         }
-        host.addView(compose)
-        host.visibility = View.GONE
-        params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-        setupTouchableInsets(host)
-        runCatching { windows.addView(host, params) }
+        insetsSupported = false
+        setupTouchableInsets(newHost)
+        if (!insetsSupported) return
+        val newCompose = ComposeView(context).apply {
+            setContent {
+                ComboTriggersContent(comboManager = comboManager)
+            }
+        }
+        newHost.addView(newCompose)
+        params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        runCatching {
+            windows.addView(newHost, params)
+            host = newHost
+            compose = newCompose
+            attached = true
+        }.onFailure {
+            newCompose.disposeComposition()
+        }
+    }
 
+    private fun detach() {
+        if (!attached && host == null) return
+        val currentHost = host
+        val currentCompose = compose
+        host = null
+        compose = null
+        attached = false
+        if (currentHost != null) {
+            runCatching { windows.removeView(currentHost) }
+        }
+        currentCompose?.disposeComposition()
+    }
+
+    init {
         visibilityJob = scope.launch {
             combine(
                 comboManager.combos,
@@ -113,18 +143,9 @@ internal class HudComboTriggersOverlay(
             ) { combos, editingId, hudOpen, pkg ->
                 val hasEnabled = combos.any { it.enabled && it.taps.isNotEmpty() }
                 val isGame = isGamePackage(pkg)
-                val shouldShow = hasEnabled && editingId == null && !hudOpen && isGame
-                shouldShow
-            }.collect { visible ->
-                if (visible && insetsSupported) {
-                    params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
-                    runCatching { windows.updateViewLayout(host, params) }
-                    host.visibility = View.VISIBLE
-                } else {
-                    host.visibility = View.GONE
-                    params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                    runCatching { windows.updateViewLayout(host, params) }
-                }
+                hasEnabled && editingId == null && !hudOpen && isGame
+            }.distinctUntilChanged().collect { visible ->
+                if (visible) attach() else detach()
             }
         }
     }
@@ -150,8 +171,8 @@ internal class HudComboTriggersOverlay(
                     val density = context.resources.displayMetrics.density
                     val btnSizePx = (56f * density).toInt()
                     val radiusPx = btnSizePx / 2
-                    val w = host.width.toFloat().coerceAtLeast(1f)
-                    val h = host.height.toFloat().coerceAtLeast(1f)
+                    val w = view.width.toFloat().coerceAtLeast(1f)
+                    val h = view.height.toFloat().coerceAtLeast(1f)
 
                     val activeCombos = comboManager.combos.value.filter { it.enabled && it.taps.isNotEmpty() }
                     activeCombos.forEach { combo ->
@@ -179,8 +200,7 @@ internal class HudComboTriggersOverlay(
 
     fun close() {
         visibilityJob.cancel()
-        runCatching { windows.removeView(host) }
-        compose.disposeComposition()
+        detach()
     }
 }
 

@@ -588,7 +588,9 @@ impl DaemonRunner {
             let bat_changed = bat_pct != last_tmp_bat_pct;
             let tier = crate::hardware::DeviceTier::cached_live();
             let is_plugged_now = ChargingRegulator::is_hardware_plugged();
-            let tele_mirror_interval = if !is_plugged_now && (active_prof == "balance" || active_prof == "powersave") {
+            let tele_mirror_interval = if !is_plugged_now
+                && (active_prof == "balance" || active_prof == "powersave" || (active_prof == "extreme" && game_boost_active))
+            {
                 5u64
             } else if tier.is_emmc_primary {
                 3u64
@@ -652,6 +654,8 @@ impl DaemonRunner {
                             && !crate::daemon::TouchDetector::is_finger_down()
                         {
                             Duration::from_secs(3) // Stationary daily idle: cut daemon wakeups 3x while breaking immediately on touch/plug-in
+                        } else if active_prof == "extreme" && game_boost_active {
+                            Duration::from_secs(2) // Extreme locked-clock gaming: clocks are pinned, avoid 1Hz daemon CPU churn while keeping <=1s plug-in detection
                         } else {
                             Duration::from_secs(1) // Active touch / burst / gaming: 1 second for instant responsiveness
                         }
@@ -706,12 +710,13 @@ impl DaemonRunner {
                 }
             } else {
                 // Active screen (unplugged):
-                // - During active touch or gaming profiles: 250ms sub-cycle ticks for instant 60<->120Hz & GPU scaling.
-                // - During stationary reading/idle in Balance/Powersave: single clean sleep (<=1000ms) to avoid 4x/sec CPU wakeups.
-                let needs_subcycle = active_prof == "performance"
-                    || active_prof == "extreme"
-                    || crate::daemon::TouchDetector::is_touch_recent(1500)
-                    || crate::daemon::TouchDetector::is_finger_down();
+                // - In Extreme mode clocks are locked at peak OPP/Hz, so 250ms dynamic scaling sub-cycles are redundant CPU waste.
+                // - During active touch or Performance profile: 250ms sub-cycle ticks for instant 60<->120Hz & GPU scaling.
+                // - During stationary reading/idle in Balance/Powersave or locked Extreme: clean 1s sleep chunks with instant plug-in check.
+                let needs_subcycle = active_prof != "extreme"
+                    && (active_prof == "performance"
+                        || crate::daemon::TouchDetector::is_touch_recent(1500)
+                        || crate::daemon::TouchDetector::is_finger_down());
                 if needs_subcycle {
                     let chunks = (sleep_duration.as_millis() / 250).max(1);
                     for _ in 0..chunks {
@@ -745,8 +750,9 @@ impl DaemonRunner {
                             break;
                         }
                         sleep(Duration::from_secs(1));
-                        if crate::daemon::TouchDetector::is_touch_recent(1000)
-                            || crate::daemon::TouchDetector::is_finger_down()
+                        if active_prof != "extreme"
+                            && (crate::daemon::TouchDetector::is_touch_recent(1000)
+                                || crate::daemon::TouchDetector::is_finger_down())
                         {
                             break;
                         }

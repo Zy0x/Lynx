@@ -91,6 +91,18 @@ class GenshinSkipRunner(
     private val overlayRects = ConcurrentHashMap<String, GenshinSkipEngine.OverlayRect>()
     private val tapPipe = RootTapPipeClient(scope)
 
+    // Reusable zero-GC vision scratch buffers (released immediately on PAUSED/stop)
+    private val reusableHeaderBuf = ByteArray(16)
+    private var reusableSkipBuf: ByteArray? = null
+    private var reusableTopBandBuf: ByteArray? = null
+    private var reusableBottomBandBuf: ByteArray? = null
+
+    private fun releaseVisionBuffers() {
+        reusableSkipBuf = null
+        reusableTopBandBuf = null
+        reusableBottomBandBuf = null
+    }
+
     private var tapJob: Job? = null
     private val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
 
@@ -244,6 +256,7 @@ class GenshinSkipRunner(
                 tapJob?.cancel()
                 tapJob = null
                 tapPipe.closeAsync()
+                releaseVisionBuffers()
                 triggerHaptic(25L)
             }
             SkipMode.AUTO -> {
@@ -300,13 +313,18 @@ class GenshinSkipRunner(
     }
 
     suspend fun probeScene(): GenshinSkipEngine.SceneClassification = withContext(Dispatchers.IO) {
+        val prevPriority = runCatching {
+            android.os.Process.getThreadPriority(android.os.Process.myTid())
+        }.getOrNull()
+        runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND) }
         var proc: Process? = null
         try {
             val suBin = com.noir.lynx.data.LynxRepository.getSuBinary()
-            proc = ProcessBuilder(suBin, "-c", "exec screencap").start()
-            val stream = BufferedInputStream(proc.inputStream, 32768)
+            // Run screencap at nice +10 so capture stays off Genshin's Big-core critical path
+            proc = ProcessBuilder(suBin, "-c", "exec nice -n 10 screencap").start()
+            val stream = BufferedInputStream(proc.inputStream, 65536)
 
-            val headerBuf = ByteArray(16)
+            val headerBuf = reusableHeaderBuf
             if (readExactBytes(stream, headerBuf) < 16) {
                 return@withContext GenshinSkipEngine.SceneClassification(
                     GenshinSkipEngine.SceneType.UNKNOWN, 0f, 0, 0, 0f, 0f
@@ -326,7 +344,7 @@ class GenshinSkipRunner(
             }
 
             val bandSpec = GenshinSkipEngine.calculateDialogueHeaderBand(frameW, frameH)
-            val skipBuf = ByteArray(16384)
+            val skipBuf = reusableSkipBuf ?: ByteArray(65536).also { reusableSkipBuf = it }
             val initialSkip = (bandSpec.bandStartByte - 16L).coerceAtLeast(0L)
             if (!skipExactBytes(stream, initialSkip, skipBuf)) {
                 return@withContext GenshinSkipEngine.SceneClassification(
@@ -334,7 +352,8 @@ class GenshinSkipRunner(
                 )
             }
 
-            val bandBuf = ByteArray(bandSpec.bandBytes)
+            val bandBuf = reusableTopBandBuf?.takeIf { it.size == bandSpec.bandBytes }
+                ?: ByteArray(bandSpec.bandBytes).also { reusableTopBandBuf = it }
             if (readExactBytes(stream, bandBuf) < bandBuf.size) {
                 return@withContext GenshinSkipEngine.SceneClassification(
                     GenshinSkipEngine.SceneType.UNKNOWN, 0f, 0, 0, 0f, 0f
@@ -379,7 +398,8 @@ class GenshinSkipRunner(
                 )
             }
 
-            val bottomBuf = ByteArray(bottomSpec.bandBytes)
+            val bottomBuf = reusableBottomBandBuf?.takeIf { it.size == bottomSpec.bandBytes }
+                ?: ByteArray(bottomSpec.bandBytes).also { reusableBottomBandBuf = it }
             if (readExactBytes(stream, bottomBuf) < bottomBuf.size) {
                 val fallbackType = if (bandMetrics.isConfirmedDialogue) {
                     GenshinSkipEngine.SceneType.STANDARD_DIALOGUE
@@ -463,6 +483,9 @@ class GenshinSkipRunner(
             )
         } finally {
             runCatching { proc?.destroy() }
+            if (prevPriority != null) {
+                runCatching { android.os.Process.setThreadPriority(prevPriority) }
+            }
         }
     }
 
@@ -475,14 +498,15 @@ class GenshinSkipRunner(
     }
 
     /**
-     * Waits up to [durationMs] while aborting promptly (<=25ms) if an overlay touch, HUD open,
+     * Waits up to [durationMs] while aborting promptly if an overlay touch, HUD open,
      * or PAUSED state transition interrupts tapping.
      */
-    private suspend fun awaitWithTouchShield(durationMs: Long): Boolean {
+    private suspend fun awaitWithTouchShield(durationMs: Long, sliceMs: Long = 25L): Boolean {
         var remaining = durationMs.coerceAtLeast(0L)
+        val step = sliceMs.coerceAtLeast(25L)
         while (remaining > 0L && currentCoroutineContext().isActive) {
             if (shouldSuppressTappingNow()) return false
-            val slice = min(25L, remaining)
+            val slice = min(step, remaining)
             delay(slice)
             remaining -= slice
         }
@@ -541,13 +565,17 @@ class GenshinSkipRunner(
                             else -> {
                                 burstCountRemaining = 0
                                 executingState.value = false
-                                consecutiveInactiveCount++
+                                // Confirmed open-world HP bar accelerates into quiet polling faster to keep combat stutter-free
+                                consecutiveInactiveCount += if (
+                                    scene.sceneType == GenshinSkipEngine.SceneType.OPEN_WORLD && scene.confidence >= 0.99f
+                                ) 2 else 1
                                 val standbyDelay = when {
-                                    consecutiveInactiveCount <= 2 -> 220L
-                                    consecutiveInactiveCount <= 10 -> 420L
-                                    else -> 700L
+                                    consecutiveInactiveCount <= 2 -> 260L
+                                    consecutiveInactiveCount <= 6 -> 520L
+                                    consecutiveInactiveCount <= 14 -> 950L
+                                    else -> 1450L
                                 }
-                                awaitWithTouchShield(standbyDelay)
+                                awaitWithTouchShield(standbyDelay, sliceMs = 100L)
                                 continue
                             }
                         }
@@ -610,6 +638,7 @@ class GenshinSkipRunner(
         } finally {
             executingState.value = false
             tapPipe.closeAsync()
+            releaseVisionBuffers()
             if (modeState.value != SkipMode.PAUSED && !currentCoroutineContext().isActive) {
                 modeState.value = SkipMode.PAUSED
                 activeState.value = false

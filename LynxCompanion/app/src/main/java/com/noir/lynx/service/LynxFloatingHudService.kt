@@ -51,6 +51,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
     private var comboTriggersOverlay: com.noir.lynx.feature.hud.overlay.HudComboTriggersOverlay? = null
     private val interactive = MutableStateFlow(false)
     private val rendered = MutableStateFlow(HudSnapshot())
+    private val foregroundPkg = MutableStateFlow("")
     private val viewport = MutableStateFlow(HudViewport())
     private val open = MutableStateFlow(false)
     private val dockRight = MutableStateFlow(false)
@@ -297,20 +298,18 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                 v.post { clamp() }
             }
         }
+        // 1. Heavy native telemetry collector: ONLY runs while metrics UI is actually visible
+        //    (drawer open, Mini FPS pinned, or Classic HUD mode). Collapsed edge-tab runs 0 child processes & 0 SurfaceFlinger forks.
         scope.launch {
             combine(
                 interactive,
                 open,
                 pinMiniFpsFlow,
-                activeModeFlow,
-                preferences.changes
-            ) { isInteractive, isOpen, isPinned, mode, prefs ->
-                isInteractive && (isOpen || isPinned || mode == 1 || prefs.autoSkipEnabled)
-            }.distinctUntilChanged().collectLatest { shouldCollect ->
-                if (!shouldCollect) {
-                    repository.unavailable("stale")
-                    rendered.value = repository.current()
-                    snapshotFlow.value = rendered.value
+                activeModeFlow
+            ) { isInteractive, isOpen, isPinned, mode ->
+                isInteractive && (isOpen || isPinned || mode == 1)
+            }.distinctUntilChanged().collectLatest { needsTelemetryStream ->
+                if (!needsTelemetryStream) {
                     return@collectLatest
                 }
                 coroutineScope {
@@ -334,6 +333,9 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                                 hz.value.copy(atMs = SystemClock.elapsedRealtime())
                             }
                             val detectedPkg = resolveActivePackage(sample.packageName)
+                            if (detectedPkg != foregroundPkg.value) {
+                                foregroundPkg.value = detectedPkg
+                            }
                             val resolvedProfile = resolveContextualProfile(detectedPkg, sample.profile)
                             val current = sample.copy(
                                 packageName = detectedPkg,
@@ -344,14 +346,52 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                             snapshotFlow.value = current
                             val dm = resources.displayMetrics
                             HudGamingAddins.current?.comboManager?.updateDimensions(current.packageName, open.value, dm.widthPixels, dm.heightPixels)
-                            val isFocused = open.value || pinMiniFpsFlow.value || activeModeFlow.value == 1
-                            val pollInterval = if (isFocused) 500L else 1500L
-                            delay(pollInterval)
+                            delay(750L)
                         }
                     } finally {
                         withContext(NonCancellable + Dispatchers.IO) { repository.stop() }
                     }
                 }
+            }
+        }
+        // 2. Whisper-light foreground package poll when HUD is collapsed to the edge tab (0 SurfaceFlinger forks, 0 JSON/Compose redraws).
+        scope.launch {
+            combine(
+                interactive,
+                open,
+                pinMiniFpsFlow,
+                activeModeFlow,
+                preferences.changes.map { it.autoSkipEnabled }.distinctUntilChanged()
+            ) { isInteractive, isOpen, isPinned, mode, autoSkipEnabled ->
+                val needsStream = isOpen || isPinned || mode == 1
+                val hasCombos = HudGamingAddins.current?.comboManager?.combos?.value?.any { it.enabled && it.taps.isNotEmpty() } == true
+                isInteractive && !needsStream && (autoSkipEnabled || hasCombos)
+            }.distinctUntilChanged().collectLatest { needsLightPoll ->
+                if (!needsLightPoll) return@collectLatest
+                while (isActive) {
+                    val detectedPkg = withContext(Dispatchers.IO) { resolveActivePackage("") }
+                    if (detectedPkg != foregroundPkg.value) {
+                        foregroundPkg.value = detectedPkg
+                    }
+                    val dm = resources.displayMetrics
+                    HudGamingAddins.current?.comboManager?.updateDimensions(detectedPkg, open.value, dm.widthPixels, dm.heightPixels)
+                    delay(2500L)
+                }
+            }
+        }
+        // 3. Dedicated AutoSkip state sync (decoupled from Compose so collapsed edge-tab triggers 0 recompositions).
+        scope.launch {
+            combine(foregroundPkg, open, viewport, preferences.changes) { pkg, isOpen, _, prefs ->
+                Triple(pkg, isOpen, prefs)
+            }.distinctUntilChanged().collect { (pkg, isOpen, prefs) ->
+                val dm = resources.displayMetrics
+                controller.syncAutoSkip(
+                    pkg = pkg,
+                    isHudOpen = isOpen,
+                    width = dm.widthPixels,
+                    height = dm.heightPixels,
+                    prefs = prefs
+                )
             }
         }
         runCatching {
@@ -544,14 +584,13 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
     }
 
     private fun createAutoSkipOverlay() {
-        val visible = combine(rendered, preferences.changes, interactive) { sample, prefs, isInteractive ->
-            val pkg = resolveActivePackage(sample.packageName)
+        val visible = combine(foregroundPkg, preferences.changes, interactive) { pkg, prefs, isInteractive ->
             if (pkg.isNotBlank() && controller.currentPackage != pkg) controller.currentPackage = pkg
             if (pkg.isNotBlank() && controller.skipRunner.currentForegroundPackage != pkg) {
                 controller.skipRunner.currentForegroundPackage = pkg
             }
             prefs.autoSkipEnabled && GenshinSkipEngine.isGameSupported(pkg) && isInteractive
-        }
+        }.distinctUntilChanged()
         autoSkipWindow = HudAutoSkipWindow(
             this, scope, this, this, controller.isSkipping,
             controller.isPaused, visible, controller::toggleAutoSkip,
@@ -752,13 +791,22 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
             setOnApplyWindowInsetsListener { _, insets -> post { updateBounds() }; insets }
         }
         cv.setContent {
+            val mode by activeModeFlow.collectAsState()
+            val expanded by open.collectAsState()
+            val pinned by pinMiniFpsFlow.collectAsState()
+            val isDockRight by dockRight.collectAsState()
+
+            if (mode == 0 && !expanded && !pinned) {
+                // Ultra-low-overhead collapsed edge handle: subscribes to zero telemetry or controller flows (0 frames/min).
+                HudTheme {
+                    SidekickEdgeTab(dockRight = isDockRight)
+                }
+                return@setContent
+            }
+
             val sample by rendered.collectAsState()
             val size by viewport.collectAsState()
-            val expanded by open.collectAsState()
-            val isDockRight by dockRight.collectAsState()
-            val mode by activeModeFlow.collectAsState()
             val style by activeStyleFlow.collectAsState()
-            val pinned by pinMiniFpsFlow.collectAsState()
             val action by controller.actions.collectAsState()
             val apps by controller.apps.collectAsState()
             val supported by rates.collectAsState()
@@ -770,19 +818,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
             val isSkipping by controller.isSkipping.collectAsState()
             val isPaused by controller.isPaused.collectAsState()
             val isTappingLive by controller.autoSkipExecuting.collectAsState()
-            val hudPrefs by preferences.changes.collectAsState(initial = preferences.read())
 
-            LaunchedEffect(sample.packageName, expanded, size, hudPrefs) {
-                val dm = resources.displayMetrics
-                val activePkg = resolveActivePackage(sample.packageName)
-                controller.syncAutoSkip(
-                    pkg = activePkg,
-                    isHudOpen = expanded,
-                    width = dm.widthPixels,
-                    height = dm.heightPixels,
-                    prefs = hudPrefs
-                )
-            }
             if (mode == 0) {
                 HudSidebar(
                     snapshot = sample,
