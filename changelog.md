@@ -1,3 +1,23 @@
+# Lynx Universal [Pusat Log & Forensik Sistem Total Overhaul: Non-Alarmist Cards, M3 Scrollable Tabs, Multi-Filter & Clean 48dp Touch Targets] 7.0.0-RC500
+Released on: 2026-11-29
+> Lynx Kernel Manager v3.4.117
+
+### Perombakan Total Pusat Log & Forensik Sistem (`LogDiagnosticsSubscreen.kt`)
+- **TopBar Material 3 & Navigasi Terpadu**:
+  - Mengganti header multi-baris lama yang padat dengan TopBar M3 yang rapi dan elegan: tombol kembali `48.dp`, aksi Salin Ringkasan `48.dp`, dan aksi Ekspor Forensik ZIP `48.dp`.
+  - Mengganti `LazyRow` tab bar lama dengan `ScrollableTabRow` (tinggi `48.dp`, edge padding `16.dp`) untuk navigasi mulus 4 tab: **Kernel Panic**, **Android Crash**, **Lynx Daemon**, dan **Live Dmesg**.
+- **Tab Kernel Panic — Non-Alarmist & Peaceful UX**:
+  - Menghilangkan void terminal hitam kosong yang menakutkan pengguna saat sistem boot normal.
+  - Menggantinya dengan kartu status hijau zamrud ramah psikologis (*"Sistem Boot Normal & Bebas Panic"*), badge status tenang, metrik SoC/Kernel, dan buffer kmsg mentah yang disembunyikan rapi dalam accordion/drawer terlipat dengan tombol sentuh `48.dp`.
+- **Tab Android Crash & ANR — Filter Cerdas & Touch Target 48dp**:
+  - Banner stabilitas aplikasi ("Semua Aplikasi Berjalan Stabil" jika bersih tanpa crash).
+  - Chip filter cepat ("Semua", "Force Close (FC)", "Application Not Responding (ANR)") dengan tinggi minimal 44 dp.
+  - Kartu insiden terstruktur dengan badge tingkat keparahan, tombol salin log `48.dp`, dan bottom sheet detail crash berorientasi tindakan.
+- **Tab Lynx Daemon (`lynxd`) — Engine Telemetry Banner & Log Berwarna**:
+  - Banner status native engine menampilkan PID, profil aktif (BBRv3, UFS SSG, CPU/GPU governors), filter level log (Semua, Error, Warn, Info, Debug), dan visualisasi log berpewarnaan kode terminal modern.
+- **Tab Live Dmesg — Bilah Pencarian Responsif & Chip Preset Cepat**:
+  - Kotak pencarian dmesg dengan tombol clear `48.dp`, 5 preset chip instan (`[ ⚡ CPU ]`, `[ 🎮 GPU ]`, `[ 🌡️ Suhu ]`, `[ 🔋 Baterai ]`, `[ ⚠️ Warning ]`), dan tombol aksi `48.dp` (Segarkan, Salin, Berhenti/Mulai).
+
 # Lynx Universal [UFS 2.2 Samsung SSG blk-mq Priority (`NR=64`, `WR=35%`, `RA=128KB`, `WBT=2ms`) + Screen-Aware UFS Clock-Gating Shield & Bundled APK Sync] 7.0.0-RC499
 Released on: 2026-11-29
 > Lynx Kernel Manager v3.4.116
