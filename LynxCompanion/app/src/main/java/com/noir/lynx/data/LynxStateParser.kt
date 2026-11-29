@@ -103,7 +103,7 @@ internal object LynxStateParser {
         )
 
         private fun parseAudio(j: JSONObject?) = AudioConfig(
-            lowLatencyMmap = j?.optBoolean("low_latency_mmap", true) ?: true,
+            lowLatencyMmap = j?.optBoolean("low_latency_mmap", false) ?: false,
             fastTrackEnabled = j?.optBoolean("fast_track_enabled", true) ?: true,
             btCrackleGuard = j?.optBoolean("bt_crackle_guard", true) ?: true,
             deepBufferBypass = j?.optBoolean("deep_buffer_bypass", true) ?: true,

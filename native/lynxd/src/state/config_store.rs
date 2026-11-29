@@ -111,7 +111,7 @@ pub const DEFAULT_CONFIG_TEMPLATE: &str = r#"{
   "memory": {
     "zram_enabled": true,
     "zram_size_mb": 2048,
-    "comp_algorithm": "auto",
+    "comp_algorithm": "lz4",
     "swappiness": 50,
     "mglru_enabled": true
   },
@@ -145,7 +145,7 @@ pub const DEFAULT_CONFIG_TEMPLATE: &str = r#"{
     "port": 5555
   },
   "audio": {
-    "low_latency_mmap": true,
+    "low_latency_mmap": false,
     "fast_track_enabled": true,
     "bt_crackle_guard": true
   },

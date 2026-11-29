@@ -53,3 +53,11 @@ ro.egl.blobcache.multifile=true
 ro.egl.blobcache.multifile_limit=134217728
 debug.egl.blobcache.multifile=true
 debug.egl.blobcache.multifile_limit=134217728
+
+# ── 5. MediaTek AAudio MMAP Open-World Crackle Fix (MT6781/MTK Legacy Audio HAL) ──
+# Stock aaudio.mmap_policy=2 routes Wwise/AAudio game engines (e.g. Genshin Impact)
+# onto MTK AudioMmapOut with a razor-thin 96-frame (2.0 ms) DMA ring buffer, causing
+# audio crackling/distortion under open-world CPU/GPU/ZRAM load. Setting policy=1
+# (NEVER) routes games cleanly through AudioFlinger FastMixer (256-768 frames, 0 underruns).
+aaudio.mmap_policy=1
+aaudio.mmap_exclusive_policy=1

@@ -148,6 +148,7 @@ internal object LynxAppStateRepository {
                       "active_profile": "$baseProf",
                       "target_soc": "$targetSoc",
                       "memory": {
+                        "comp_algorithm": "lz4",
                         "mglru_enabled": true,
                         "swappiness": 80
                       },
@@ -173,7 +174,7 @@ internal object LynxAppStateRepository {
                         "fq_codel_enabled": true
                       },
                       "audio": {
-                        "low_latency_mmap": true,
+                        "low_latency_mmap": false,
                         "fast_track_enabled": true
                       },
                       "oem_neutralizer": {
