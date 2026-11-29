@@ -1,3 +1,13 @@
+# Lynx Universal [Sinkronisasi Boot Script service.sh & Bundled APK Binary untuk Multi-Queue mq + fq_codel] 7.0.0-RC496
+Released on: 2026-11-29
+> Lynx Kernel Manager v3.4.113
+
+### Boot Script & Companion APK (`service.sh`, `LynxCompanion/app/build.gradle.kts`)
+- **Sinkronisasi Multi-Queue `mq + fq_codel` di `service.sh`**:
+  - Mengganti baris boot lama `tc qdisc replace dev "$iface" root fq` pada `service.sh` agar otomatis mempertahankan `qdisc mq` root + `fq_codel` per-antrean pada antarmuka multi-queue (`wlan0`), mencegah `sch_fq` terpasang kembali setelah reboot.
+- **Pembaruan Biner Bundled `lynxd` di APK `v3.4.113`**:
+  - Membundel biner `lynxd` terbaru (`RC495+`) di `assets/bin/lynxd` dan `liblynxhud.so` agar auto-sync APK saat boot tidak pernah menimpa ulang `/data/adb/modules/Lynx/system/bin/lynxd` dengan versi `fq` lama.
+
 # Lynx Universal [Perbaikan Multi-Queue Wi-Fi mq + fq_codel Anti-Drop UDP Gaming] 7.0.0-RC495
 Released on: 2026-11-29
 > Lynx Kernel Manager v3.4.112

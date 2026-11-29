@@ -133,7 +133,17 @@ fi
         [ -f "$if_path/gro_flush_timeout" ] && echo 0 > "$if_path/gro_flush_timeout" 2>/dev/null
         case "$iface" in
             wlan*|wlp*|mlan*|eth*|rmnet*|ccmni*)
-                tc qdisc replace dev "$iface" root fq 2>/dev/null || tc qdisc replace dev "$iface" root fq_codel 2>/dev/null
+                echo fq_codel > /proc/sys/net/core/default_qdisc 2>/dev/null
+                TX_CNT=0
+                for tx in "$if_path"/queues/tx-*; do
+                    [ -d "$tx" ] && TX_CNT=$(( TX_CNT + 1 ))
+                done
+                if [ "$TX_CNT" -gt 1 ]; then
+                    tc qdisc del dev "$iface" root 2>/dev/null
+                    tc qdisc replace dev "$iface" root mq 2>/dev/null
+                else
+                    tc qdisc replace dev "$iface" root fq_codel 2>/dev/null
+                fi
                 ;;
         esac
     done
