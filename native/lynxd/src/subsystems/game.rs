@@ -462,6 +462,7 @@ impl GameController {
             }
         }
         Self::prioritize_surfaceflinger(-10);
+        Self::ensure_sd_uhs_96mhz_if_cool();
 
         let pid_msg = if let Some(pid) = top_pid {
             Self::optimize_pid(pid);
@@ -473,10 +474,42 @@ impl GameController {
         format!("Game Mode successfully engaged (UClamp: {}%, SchedLib, Audio MMAP, TouchBoost).{}", min_ratio, pid_msg)
     }
 
+    /// Safely restores external MicroSD from half-speed 48MHz fallback back to 96MHz SDR104 (~44 MB/s)
+    /// when the Sol-Kernel `sd_reprobe` sysfs node is present, currently degraded (`sdr104=0`), and
+    /// battery temperature is cool (<= 40.0C). Runs asynchronously so game transitions never block.
+    fn ensure_sd_uhs_96mhz_if_cool() {
+        let reprobe_path = Path::new("/sys/devices/platform/externdevice/sd_reprobe");
+        if !reprobe_path.exists() {
+            return;
+        }
+        let state = match fs::read_to_string(reprobe_path) {
+            Ok(s) => s,
+            Err(_) => return,
+        };
+        if !state.contains("sdr104=0") {
+            return;
+        }
+        let bat_temp = fs::read_to_string("/sys/class/power_supply/battery/temp")
+            .ok()
+            .and_then(|s| s.trim().parse::<i32>().ok())
+            .unwrap_or(350);
+        if bat_temp > 400 {
+            return;
+        }
+        std::thread::spawn(move || {
+            let _ = SysfsWriter::write(
+                Path::new("/sys/devices/platform/externdevice/sd_reprobe"),
+                "96",
+                WriteMode::ForcePermission,
+            );
+        });
+    }
+
     /// Disengages game mode, restoring standard system responsiveness and scheduler balance.
     pub fn game_off() -> String {
         // 1. Unfreeze OEM Throttlers
         ThermalController::unfreeze_oem_throttlers();
+        Self::ensure_sd_uhs_96mhz_if_cool();
 
         // 2. Reset UCLAMP (restore cpuctl, cgroup2, legacy cpuset, and global sysctl)
         let orig_uclamp_min = fs::read_to_string("/dev/lynx_orig_cpuctl_uclamp_min")
@@ -1098,9 +1131,14 @@ impl GameController {
                     // onto idle Big/Prime cores without ever preempting nice -20 RenderBackend/MainGameLoop.
                     ThreadRole::AssetStreamLoader => (topo.all_mask, -11, true),
                     // Continuous per-frame workers (UnityMultiRende, NativeThread, Job.Worker) stay on
-                    // non-prime worker pool so steady-state frame prep never thrashes L1/L2 on Big/Prime cores.
-                    ThreadRole::EngineHeavyWorker => (worker_mask, -10, false),
-                    ThreadRole::GpuDriverWorker => (worker_mask, -8, false),
+                    // non-prime worker pool so steady-state frame prep never thrashes L1/L2 on Big/Prime cores,
+                    // elevated to nice -12 + RT I/O so NativeThread asset/shader-cache reads jump ahead of
+                    // background Android writes when entering new open-world areas/buildings.
+                    ThreadRole::EngineHeavyWorker => (worker_mask, -12, true),
+                    // GPU command/shader backend workers (e.g. Mali r32p1 mali-cmar-backe) handle synchronous
+                    // pipeline/shader backend submission on new areas; allowing all_mask at nice -12 lets them
+                    // burst onto idle Big/Prime cores while nice -20 RenderBackend/MainGameLoop strictly preempts.
+                    ThreadRole::GpuDriverWorker => (topo.all_mask, -12, false),
                     ThreadRole::AudioRealtime => (topo.little_mask.max(1), -10, false),
                     // Quarantine non-critical workers & background pools strictly off prime cores
                     // so IL2CPP/pool/telemetry threads never steal cache/cycles from primary render.
