@@ -706,7 +706,7 @@ object LynxRepository {
 
     suspend fun readDisplayRefreshRate(): Int = LynxDisplayRepository.readDisplayRefreshRate()
     suspend fun readIsAutoRefreshRate(): Boolean = LynxDisplayRepository.readIsAutoRefreshRate()
-    suspend fun setDisplayRefreshRate(hz: Int, isAuto: Boolean = false): Boolean = LynxDisplayRepository.setDisplayRefreshRate(hz, isAuto)
+    suspend fun setDisplayRefreshRate(hz: Int, isAuto: Boolean = false, persistConfig: Boolean = true): Boolean = LynxDisplayRepository.setDisplayRefreshRate(hz, isAuto, persistConfig)
     suspend fun readGraphicsCapabilities(): com.noir.lynx.hardware.GraphicsCapabilities = LynxDisplayRepository.readGraphicsCapabilities()
     suspend fun readDisplayPipeline(): com.noir.lynx.display.DisplayPipelineInfo = LynxDisplayRepository.readDisplayPipeline()
     suspend fun startLabRecording(pkg: String, scope: kotlinx.coroutines.CoroutineScope) = LynxDisplayRepository.startLabRecording(pkg, scope)

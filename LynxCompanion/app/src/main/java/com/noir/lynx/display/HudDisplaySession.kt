@@ -28,18 +28,25 @@ class HudDisplaySession(context: Context) {
             matchRes && abs(m.refreshRate - hz) < 0.3f
         } ?: display.supportedModes.firstOrNull { abs(it.refreshRate - hz) < 0.3f }
 
-        // Store original refresh rate for session restoration
-        if (!recovery.contains("original")) {
+        // Store original refresh rate & Auto state BEFORE the first HUD override in this session
+        if (!recovery.contains("original_hz")) {
+            val originalIsAuto = runCatching {
+                runBlocking { LynxDisplayRepository.readIsAutoRefreshRate() }
+            }.getOrDefault(false)
             val originalHz = runCatching {
                 Shell.cmd("settings get system peak_refresh_rate 2>/dev/null").exec().out.firstOrNull()?.trim()?.toFloatOrNull()?.roundToInt()
             }.getOrNull() ?: 120
-            recovery.edit().putInt("original_hz", originalHz).putInt("display", id).apply()
+            recovery.edit()
+                .putInt("original_hz", originalHz)
+                .putBoolean("original_is_auto", originalIsAuto)
+                .putInt("display", id)
+                .apply()
         }
         recovery.edit().putInt("requested_hz", targetHz).apply()
 
-        // 1. Direct invocation of battle-tested multi-tier LynxDisplayRepository engine
+        // 1. Ephemeral invocation of multi-tier LynxDisplayRepository (never corrupts baseline config.json)
         val success = runCatching {
-            runBlocking { LynxDisplayRepository.setDisplayRefreshRate(targetHz, isAuto = false) }
+            runBlocking { LynxDisplayRepository.setDisplayRefreshRate(targetHz, isAuto = false, persistConfig = false) }
         }.getOrDefault(false)
 
         // 2. Also ensure User Preferred Display Mode is explicitly dispatched via Android DisplayManager
@@ -57,9 +64,10 @@ class HudDisplaySession(context: Context) {
         if (originalHz <= 0) return
         val currentRequested = recovery.getInt("requested_hz", -1)
         if (currentRequested <= 0) return
+        val originalIsAuto = recovery.getBoolean("original_is_auto", false)
 
         runCatching {
-            runBlocking { LynxDisplayRepository.setDisplayRefreshRate(originalHz, isAuto = false) }
+            runBlocking { LynxDisplayRepository.setDisplayRefreshRate(originalHz, isAuto = originalIsAuto, persistConfig = false) }
         }
         val id = recovery.getInt("display", 0)
         Shell.cmd("cmd display clear-user-preferred-display-mode $id 2>/dev/null").exec()

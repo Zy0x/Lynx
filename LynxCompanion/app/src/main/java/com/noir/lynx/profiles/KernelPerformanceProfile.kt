@@ -52,16 +52,23 @@ data class KernelPerformanceProfile(
         if (settings["charging.max_battery_percent"]?.toIntOrNull()?.let { it !in 50..100 } == true) {
             return "Batas pengisian harus 50–100%"
         }
-        if (settings["thermal.custom_temp_limit_c"]?.toIntOrNull()?.let { it !in 35..60 } == true) {
-            return "Batas termal harus 35–60°C"
+        if (settings["thermal.custom_temp_limit_c"]?.toIntOrNull()?.let { it !in 35..85 } == true) {
+            return "Batas termal harus 35–85°C"
         }
-        if (settings["thermal.trip_point_override_c"]?.toIntOrNull()?.let { it !in 35..60 } == true) {
-            return "Trip point profil harus 35–60°C"
+        if (settings["thermal.trip_point_override_c"]?.toIntOrNull()?.let { it !in 35..85 } == true) {
+            return "Trip point profil harus 35–85°C"
         }
         if (settings["charging.limit_current_ma"]?.toIntOrNull()?.let { it !in 500..6000 } == true) {
             return "Batas arus profil harus 500–6000 mA"
         }
-        if (settings["thermal.mode"]?.let { it !in setOf("default", "stable", "performance", "hardware_safety_dominant") } == true) {
+        if (settings["thermal.mode"]?.let {
+                it !in setOf(
+                    "default", "default_oem", "stable", "thermal_stable",
+                    "performance", "dominant", "hardware_safety_dominant",
+                    "extreme", "bypass"
+                )
+            } == true
+        ) {
             return "Mode termal profil tidak dikenal"
         }
         if (settings["thermal.full_bypass"] == "true" || settings["charging.bypass_enabled"] == "true" ||
@@ -145,7 +152,7 @@ data class KernelPerformanceProfile(
                 ProfileDomain.THERMAL to when (base) {
                     "powersave" -> "default_oem"
                     "performance" -> "performance"
-                    "extreme" -> "dominant"
+                    "extreme" -> "extreme"
                     else -> "stable"
                 },
                 ProfileDomain.DISPLAY to when (base) {
@@ -166,7 +173,7 @@ data class KernelPerformanceProfile(
                     "display_touch.refresh_rate_lock" to "120"
                 )
                 "extreme" -> mapOf(
-                    "thermal.mode" to "dominant",
+                    "thermal.mode" to "extreme",
                     "thermal.custom_temp_limit_c" to "75",
                     "display_touch.refresh_rate_lock" to "120"
                 )

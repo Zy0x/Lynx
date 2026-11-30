@@ -16,8 +16,8 @@ pub fn get_profile() -> Profile {
             boost: true,
         },
         thermal: ThermalPolicy {
-            allow_boost_temperature: 48,
-            critical_temperature: 55,
+            allow_boost_temperature: 54,
+            critical_temperature: 59,
         },
         scheduler: SchedulerPolicy {
             prefer_latency: true,

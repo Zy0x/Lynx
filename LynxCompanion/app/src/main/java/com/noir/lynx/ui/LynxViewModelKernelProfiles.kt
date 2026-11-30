@@ -325,11 +325,14 @@ internal fun LynxViewModel.selectKernelPerformanceProfile(
         val displaySettings = if (ProfileDomain.DISPLAY in overrides) emptyMap() else profile.settings.filterKeys { it.startsWith("display_touch.") }
         if (displaySettings.containsKey("display_touch.refresh_rate_lock")) {
             val lockHz = displaySettings["display_touch.refresh_rate_lock"]?.toIntOrNull() ?: 0
-            val maxSupportedHz = _uiState.value.supportedRefreshRates.maxOrNull() ?: 60
+            val supportedRates = _uiState.value.supportedRefreshRates.ifEmpty {
+                LynxRepository.readSupportedRefreshRates()
+            }
+            val maxSupportedHz = supportedRates.maxOrNull() ?: 60
             if (lockHz > 0) {
-                LynxRepository.setDisplayRefreshRate(lockHz.coerceAtMost(maxSupportedHz), isAuto = false)
+                LynxRepository.setDisplayRefreshRate(lockHz.coerceAtMost(maxSupportedHz), isAuto = false, persistConfig = true)
             } else {
-                LynxRepository.setDisplayRefreshRate(maxSupportedHz, isAuto = true)
+                LynxRepository.setDisplayRefreshRate(maxSupportedHz, isAuto = true, persistConfig = true)
             }
             runtimeAppliedKeys += "display_touch.refresh_rate_lock"
         }
@@ -347,9 +350,13 @@ internal fun LynxViewModel.selectKernelPerformanceProfile(
 
         // ── Phase 3: Hardware Ground Truth Reconciliation (Asynchronous read) ──
         val refreshed = LynxRepository.readState()
+        val liveHz = LynxRepository.readDisplayRefreshRate()
+        val liveIsAuto = LynxRepository.readIsAutoRefreshRate()
         _uiState.update { current ->
             current.copy(
                 state = refreshed.copy(activeProfile = id, profileOverrides = overrides),
+                displayRefreshRate = if (liveHz > 0) liveHz else current.displayRefreshRate,
+                isAutoRefreshRate = liveIsAuto,
                 kernelProfileCatalog = catalog.copy(activeId = id),
                 successMessage = if (note.isBlank()) null
                     else "${profile.name} diterapkan; domain perlu adaptasi: $note"

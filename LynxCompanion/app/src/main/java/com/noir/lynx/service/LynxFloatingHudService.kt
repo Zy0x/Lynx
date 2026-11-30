@@ -134,6 +134,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         const val EXTRA_PIN_FPS = "extra_pin_fps"
         const val ACTION_OPEN_TOOL = "com.noir.lynx.service.OPEN_FLOATING_TOOL"
         const val EXTRA_TOOL_TYPE = "extra_tool_type"
+        const val ACTION_RESTORE_DISPLAY = "com.noir.lynx.service.RESTORE_DISPLAY"
         private const val CHANNEL = "lynx_game_hud_channel"
         private const val WINDOW_TITLE = "LynxFloatingHud"
     }
@@ -332,9 +333,17 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                             } else {
                                 hz.value.copy(atMs = SystemClock.elapsedRealtime())
                             }
+                            val prevPkg = foregroundPkg.value
                             val detectedPkg = resolveActivePackage(sample.packageName)
-                            if (detectedPkg != foregroundPkg.value) {
+                            if (detectedPkg != prevPkg) {
                                 foregroundPkg.value = detectedPkg
+                                if (prevPkg.isNotBlank() && detectedPkg.isBlank()) {
+                                    val topPkg = foregroundDetector.queryTopResumedPackage()?.packageName.orEmpty()
+                                    if (foregroundDetector.isHomeLauncher(topPkg)) {
+                                        controller.restoreDisplaySessionOnly()
+                                        updateDisplay()
+                                    }
+                                }
                             }
                             val resolvedProfile = resolveContextualProfile(detectedPkg, sample.profile)
                             val current = sample.copy(
@@ -435,6 +444,12 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                 val toolName = intent.getStringExtra(EXTRA_TOOL_TYPE)
                 val tool = runCatching { FloatingToolType.valueOf(toolName ?: "") }.getOrDefault(FloatingToolType.BROWSER)
                 LynxFloatingWindowManager.openTool(tool)
+            }
+            ACTION_RESTORE_DISPLAY -> {
+                if (::controller.isInitialized) {
+                    controller.restoreDisplaySessionOnly()
+                    updateDisplay()
+                }
             }
         }
         return START_STICKY

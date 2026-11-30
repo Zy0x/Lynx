@@ -16,7 +16,7 @@ internal object LynxThermalControlRepository {
             if (LynxRepository.isLynxdAvailable()) {
                 val rustMode = when (mode.lowercase()) {
                     "default", "default_oem" -> "conservative"
-                    "hardware_safety_dominant", "unrestricted", "dominant" -> "gaming"
+                    "hardware_safety_dominant", "unrestricted", "dominant", "performance" -> "gaming"
                     "stable", "thermal_stable" -> "stable"
                     "extreme", "bypass" -> "extreme"
                     else -> mode.lowercase()
@@ -30,10 +30,10 @@ internal object LynxThermalControlRepository {
                 "default", "default_oem" -> {
                     com.noir.lynx.safety.OEMRestoreManager.restoreCapturedBaseline()
                 }
-                "hardware_safety_dominant", "unrestricted", "dominant" -> {
+                "hardware_safety_dominant", "unrestricted", "dominant", "performance" -> {
                     applyHardwareSafetyDominantEngine()
                 }
-                "stable", "thermal_stable", "performance" -> {
+                "stable", "thermal_stable" -> {
                     applyThermalStableEngine(customTempLimit)
                 }
                 else -> {
@@ -139,9 +139,6 @@ internal object LynxThermalControlRepository {
                         min_f=${'$'}(echo "${'$'}freqs" | tr ' ' '\n' | sort -n | head -n 1)
                         [ -n "${'$'}min_f" ] && echo "OPP|${'$'}p/scaling_min_freq|${'$'}min_f"
                     fi
-                    # Schedutil rate limits (fast ramp up for multitasking, smooth downclock for low heat)
-                    [ -d "${'$'}p/schedutil" ] && echo "SCHED|${'$'}p/schedutil/up_rate_limit_us|500"
-                    [ -d "${'$'}p/schedutil" ] && echo "SCHED|${'$'}p/schedutil/down_rate_limit_us|10000"
                 done
             """.trimIndent()
 

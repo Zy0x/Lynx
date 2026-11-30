@@ -72,11 +72,14 @@ impl HardwareTranslator {
         requested: &'a str,
         is_powersave: bool,
     ) -> &'a str {
-        if avail.iter().any(|g| g == requested) {
+        // Never blindly accept raw Linux "powersave" governor upfront when dynamic/conservative
+        // governors exist: raw "powersave" locks every core to min OPP (~500 MHz) permanently,
+        // starving foreground UI while CPU max_freq ceiling already bounds power draw cleanly.
+        if !(is_powersave && requested == "powersave") && avail.iter().any(|g| g == requested) {
             return requested;
         }
         let chain: &[&str] = if is_powersave {
-            &["conservative", "powersave", "schedutil", "energy_step", "interactive", "ondemand"]
+            &["conservative", "schedutil", "walt", "energy_step", "interactive", "ondemand", "powersave"]
         } else {
             &["walt", "sugov_ext", "schedutil", "energy_step", "conservative", "interactive", "ondemand"]
         };
@@ -1865,7 +1868,7 @@ mod tests {
     use super::*;
     use crate::decision::{apply_modifier, ModifierLevel};
     use crate::hardware::capability::{BlockDeviceType, PolicyCapability};
-    use crate::profile::{balanced, extreme};
+    use crate::profile::{balanced, extreme, powersave};
 
     fn sample_policy(index: usize, role: &str, freqs: Vec<u64>, govs: Vec<&str>) -> PolicyCapability {
         PolicyCapability {
@@ -1956,5 +1959,20 @@ mod tests {
         assert_eq!(e_gov, "walt");
         assert_eq!(e_min, 2_400_000);
         assert_eq!(e_max, 2_400_000);
+
+        // Powersave must avoid pinning CPUs to hardware min with raw "powersave" governor
+        // whenever conservative/schedutil governors are available; frequency ceiling bounds power.
+        let ps = powersave::get_profile();
+        let ps_pol = sample_policy(
+            0,
+            "Efisiensi Little",
+            vec![500_000, 1_000_000, 1_500_000, 2_000_000],
+            vec!["schedutil", "powersave", "performance"],
+        );
+        let (ps_gov, _, ps_max_pct, ps_min_hz, ps_max_hz) =
+            HardwareTranslator::resolve_policy_cpu_targets(&ps, &ps_pol, &tier, true, 2);
+        assert_eq!(ps_gov, "schedutil");
+        assert!(ps_max_pct <= 60);
+        assert!(ps_max_hz > ps_min_hz);
     }
 }

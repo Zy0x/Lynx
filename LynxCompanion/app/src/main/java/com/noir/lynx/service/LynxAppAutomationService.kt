@@ -29,6 +29,8 @@ class LynxAppAutomationService : Service() {
 
     private var baselineProfile = "balance"
     private var baselineRefreshRate: Int? = null
+    private var baselineIsAutoRefreshRate: Boolean = true
+    private var appliedGameHzOverride: Boolean = false
     private var activeCustomPkg: String? = null
     private var activeCustomPid: Int? = null
     @Volatile
@@ -37,6 +39,36 @@ class LynxAppAutomationService : Service() {
     private var sessionOverrideProfile: String? = null
     private var autoStartedHud = false
     private var previousHudMode: Int? = null
+
+    private suspend fun captureDisplayBaseline() {
+        baselineIsAutoRefreshRate = LynxRepository.readIsAutoRefreshRate()
+        baselineRefreshRate = LynxRepository.readDisplayRefreshRate()
+    }
+
+    private fun restoreSessionDisplay() {
+        val hadSessionOverrideFile = runCatching {
+            java.io.File("/dev/lynx_session_hz_override").exists()
+        }.getOrDefault(false)
+        val shouldRestore = appliedGameHzOverride || hadSessionOverrideFile
+        appliedGameHzOverride = false
+
+        if (LynxFloatingHudService.isHudProcessAlive(this@LynxAppAutomationService)) {
+            runCatching {
+                val restoreIntent = Intent(this@LynxAppAutomationService, LynxFloatingHudService::class.java).apply {
+                    action = LynxFloatingHudService.ACTION_RESTORE_DISPLAY
+                }
+                startService(restoreIntent)
+            }
+        }
+
+        if (shouldRestore) {
+            val restoreHz = baselineRefreshRate ?: 120
+            val restoreAuto = baselineIsAutoRefreshRate
+            serviceScope.launch(Dispatchers.IO) {
+                LynxRepository.setDisplayRefreshRate(restoreHz, isAuto = restoreAuto, persistConfig = false)
+            }
+        }
+    }
 
     private fun restoreOrStopAutoHud() {
         if (autoStartedHud) {
@@ -75,9 +107,10 @@ class LynxAppAutomationService : Service() {
                     cooldownJob = null
                     if (activeCustomPkg != null) {
                         restoreOrStopAutoHud()
+                        restoreSessionDisplay()
                         activeCustomPkg = null
                         activeCustomPid = null
-                        val base = if (baselineProfile.isBlank() || baselineProfile == "dormant" || baselineProfile == "powersave") "balance" else baselineProfile
+                        val base = if (baselineProfile.isBlank() || baselineProfile == "dormant") "balance" else baselineProfile
                         serviceScope.launch(Dispatchers.IO) {
                             LynxRepository.setProfile(base, caller = "watcher")
                         }
@@ -97,10 +130,7 @@ class LynxAppAutomationService : Service() {
                 Intent.ACTION_USER_PRESENT -> {
                     isScreenOn = true
                     serviceScope.launch(Dispatchers.IO) {
-                        val base = if (baselineProfile.isBlank() || baselineProfile == "dormant" || baselineProfile == "powersave") "balance" else baselineProfile
-                        if (LynxRepository.lastActiveProfile == "powersave") {
-                            LynxRepository.setProfile(base, caller = "watcher")
-                        }
+                        val base = if (baselineProfile.isBlank() || baselineProfile == "dormant") "balance" else baselineProfile
                         val nativeAlive = isNativeDaemonHandlingProfiles()
                         try {
                             // Same as SCREEN_OFF: avoid re-handshaking the charger on every unlock.
@@ -299,13 +329,10 @@ class LynxAppAutomationService : Service() {
             val initialProfile = LynxRepository.readBaselineProfile().ifBlank {
                 LynxRepository.readState().activeProfile
             }.ifBlank { "balance" }
-            val safeProfile = if (initialProfile.isBlank() || initialProfile == "dormant" || initialProfile == "powersave") "balance" else initialProfile
+            val safeProfile = if (initialProfile.isBlank() || initialProfile == "dormant") "balance" else initialProfile
             baselineProfile = safeProfile
             cachedBaseline = safeProfile
             LynxRepository.cachedBaselineProfile = safeProfile
-            if (initialProfile == "powersave" || LynxRepository.lastActiveProfile == "powersave") {
-                LynxRepository.setProfile(safeProfile, caller = "watcher")
-            }
             val (pct, tempC) = notificationHelper.getLiveBatteryTelemetry()
             withContext(Dispatchers.Main) {
                 notificationHelper.updateNotification(
@@ -522,8 +549,8 @@ class LynxAppAutomationService : Service() {
             val current = LynxRepository.readBaselineProfile().ifBlank {
                 LynxRepository.readState().activeProfile
             }
-            baselineProfile = if (current.isBlank() || current == "dormant" || current == "powersave") "balance" else current
-            baselineRefreshRate = LynxRepository.readDisplayRefreshRate()
+            baselineProfile = if (current.isBlank() || current == "dormant") "balance" else current
+            captureDisplayBaseline()
 
             while (isActive) {
                 if (!isScreenOn) {
@@ -630,6 +657,7 @@ class LynxAppAutomationService : Service() {
                 activeCustomPkg = null
                 activeCustomPid = null
                 restoreOrStopAutoHud()
+                restoreSessionDisplay()
             }
             return
         }
@@ -653,7 +681,7 @@ class LynxAppAutomationService : Service() {
                     val appInfo = packageManager.getApplicationInfo(pkg, 0)
                     packageManager.getApplicationLabel(appInfo).toString()
                 } catch (_: Exception) { pkg }
-                val targetHz = matchingGfxRule?.targetRefreshRate ?: if (catProfile == "powersave") 60 else (baselineRefreshRate ?: 120)
+                val targetHz = matchingGfxRule?.targetRefreshRate ?: if (catProfile == "powersave") 60 else null
                 matchingRule = AppProfileRule(
                     packageName = pkg,
                     appName = appLabel,
@@ -706,7 +734,7 @@ class LynxAppAutomationService : Service() {
                         LynxRepository.readState().activeProfile
                     }
                     baselineProfile = if (current.isBlank() || current == "dormant") "balance" else current
-                    baselineRefreshRate = LynxRepository.readDisplayRefreshRate()
+                    captureDisplayBaseline()
                 }
                 activeCustomPkg = pkg
                 activeCustomPid = pid
@@ -739,8 +767,9 @@ class LynxAppAutomationService : Service() {
 
                 matchingRule.targetRefreshRate?.let { hz ->
                     if (hz > 0) {
+                        appliedGameHzOverride = true
                         serviceScope.launch(Dispatchers.IO) {
-                            LynxRepository.setDisplayRefreshRate(hz)
+                            LynxRepository.setDisplayRefreshRate(hz, isAuto = false, persistConfig = false)
                         }
                     }
                 }
@@ -774,8 +803,7 @@ class LynxAppAutomationService : Service() {
                     Log.i(TAG, "Target app [$targetPkg] closed: immediate restoration to baseline [$restoreTarget]")
 
                     restoreOrStopAutoHud()
-
-                    baselineRefreshRate?.let { hz -> serviceScope.launch(Dispatchers.IO) { LynxRepository.setDisplayRefreshRate(hz) } }
+                    restoreSessionDisplay()
                     val baseDisplayName = notificationHelper.getProfileDisplayName(restoreTarget)
                     if (!isNativeDaemonHandlingProfiles()) {
                         serviceScope.launch(Dispatchers.IO) {
@@ -811,8 +839,7 @@ class LynxAppAutomationService : Service() {
                         Log.i(TAG, "Cooldown finished (${elapsed}ms), restoring baseline [$restoreTarget]")
 
                         restoreOrStopAutoHud()
-
-                        baselineRefreshRate?.let { hz -> serviceScope.launch(Dispatchers.IO) { LynxRepository.setDisplayRefreshRate(hz) } }
+                        restoreSessionDisplay()
                         val baseDisplayName = notificationHelper.getProfileDisplayName(restoreTarget)
                         if (!isNativeDaemonHandlingProfiles()) {
                             serviceScope.launch(Dispatchers.IO) {

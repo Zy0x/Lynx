@@ -323,6 +323,7 @@ class HudController(private val context: Context, private val scope: CoroutineSc
         if (profile == "auto") {
             // Returning control to Smart-AI per-app/baseline automation clears any active HUD session override
             Shell.cmd("rm -f /dev/lynx_hud_override /data/adb/lynx/hud_override 2>/dev/null").exec()
+            displaySession.restore()
             com.noir.lynx.service.LynxAppAutomationService.notifyHudSessionOverride(context, "", "")
             val appliedAuto = LynxRepository.setProfile("auto", caller = "user")
             val daemonRunning = Shell.cmd("pgrep -f 'lynxd daemon' >/dev/null 2>&1").exec().isSuccess
@@ -455,6 +456,14 @@ class HudController(private val context: Context, private val scope: CoroutineSc
         gaming.close()
         skipRunner.stop()
         displaySession.restore()
+        mutable.value = mutable.value.copy(requestedHz = null)
+    }
+
+    fun restoreDisplaySessionOnly() {
+        scope.launch(Dispatchers.IO) {
+            displaySession.restore()
+            mutable.value = mutable.value.copy(requestedHz = null)
+        }
     }
 
     private var lastBoostRamTime = 0L

@@ -166,7 +166,7 @@ internal object LynxAppStateRepository {
                       },
                       "display_touch": {
                         "touchboost": false,
-                        "refresh_rate_lock": 120
+                        "refresh_rate_lock": 0
                       },
                       "network": {
                         "wifi_ping_stabilizer": true,
@@ -397,7 +397,7 @@ internal object LynxAppStateRepository {
             append("setprop lynx.mode '$profile' 2>/dev/null; ")
             if (lynxdPath != null) {
                 if (isGameSessionOverride) {
-                    append("'$safeLynxd' state set active_profile='$profile' kernel_profile_id='$profile' profile_overrides='' 2>/dev/null; ")
+                    append("'$safeLynxd' state set active_profile='$profile' 2>/dev/null; ")
                 } else {
                     append("'$safeLynxd' state set active_profile='$profile' kernel_profile_id='$profile' baseline_profile='$targetBaseline' profile_overrides='' 2>/dev/null; ")
                 }

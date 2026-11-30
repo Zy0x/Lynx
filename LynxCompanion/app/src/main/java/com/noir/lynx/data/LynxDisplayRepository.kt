@@ -47,8 +47,20 @@ internal object LynxDisplayRepository {
         result
     }
 
+    private const val SESSION_HZ_OVERRIDE_PATH = "/dev/lynx_session_hz_override"
+
     suspend fun readIsAutoRefreshRate(): Boolean = withContext(Dispatchers.IO) {
         try {
+            // 0. If an ephemeral per-app or HUD lock override is active in /dev, Auto is temporarily paused
+            val sessionOverride = try {
+                val f = java.io.File(SESSION_HZ_OVERRIDE_PATH)
+                if (f.canRead()) f.readText().trim().toIntOrNull()
+                else Shell.cmd("cat '$SESSION_HZ_OVERRIDE_PATH' 2>/dev/null").exec().out.firstOrNull()?.trim()?.toIntOrNull()
+            } catch (_: Exception) { null }
+            if (sessionOverride != null && sessionOverride > 0) {
+                return@withContext false
+            }
+
             val context = LynxApp.instance
             // 1. Instant ContentResolver check (0.01 ms latency)
             val cr = context.contentResolver
@@ -63,28 +75,59 @@ internal object LynxDisplayRepository {
                 return@withContext true
             }
 
-            // 2. Check SurfaceFlinger backdoor lock state
-            val backdoor = Shell.cmd("dumpsys SurfaceFlinger 2>/dev/null | grep -i 'debugDisplayModeSetByBackdoor=true'").exec()
-            if (backdoor.isSuccess && backdoor.out.isNotEmpty()) {
-                return@withContext false
-            }
-
-            // 3. Fallback to lynxd state if present
+            // 2. Fallback to lynxd config state (protects Auto badge even if OEM clamped min/peak)
             val lynxLock = Shell.cmd("/data/adb/modules/Lynx/system/bin/lynxd state get display_touch.refresh_rate_lock 2>/dev/null").exec()
             val lockVal = lynxLock.out.firstOrNull()?.trim()?.toIntOrNull()
             if (lockVal != null) {
                 return@withContext lockVal == 0
             }
 
+            // 3. Check SurfaceFlinger backdoor lock state
+            val backdoor = Shell.cmd("dumpsys SurfaceFlinger 2>/dev/null | grep -i 'debugDisplayModeSetByBackdoor=true'").exec()
+            if (backdoor.isSuccess && backdoor.out.isNotEmpty()) {
+                return@withContext false
+            }
+
             false
         } catch (e: Exception) { false }
     }
 
-    suspend fun setDisplayRefreshRate(hz: Int, isAuto: Boolean = false): Boolean = withContext(Dispatchers.IO) {
+    suspend fun setDisplayRefreshRate(
+        hz: Int,
+        isAuto: Boolean = false,
+        persistConfig: Boolean = true
+    ): Boolean = withContext(Dispatchers.IO) {
         try {
-            val minVal = if (isAuto) "60.0" else "$hz.0"
-            val peakVal = "$hz.0"
+            val supported = runCatching { readSupportedRefreshRates() }.getOrDefault(emptyList())
+            val lowHz = supported.firstOrNull()?.takeIf { it > 0 } ?: 60
+            val highHz = supported.lastOrNull()?.takeIf { it >= lowHz } ?: hz.coerceAtLeast(lowHz)
+            val minVal = if (isAuto) "$lowHz.0" else "$hz.0"
+            val peakVal = if (isAuto) "$highHz.0" else "$hz.0"
+            val sessionCmd = if (!persistConfig && !isAuto && hz > 0) {
+                "printf '%s' '$hz' > '$SESSION_HZ_OVERRIDE_PATH' 2>/dev/null && chmod 644 '$SESSION_HZ_OVERRIDE_PATH' 2>/dev/null"
+            } else {
+                "rm -f '$SESSION_HZ_OVERRIDE_PATH' 2>/dev/null"
+            }
+            val persistCmd = if (persistConfig) {
+                val lockVal = if (isAuto) "0" else "$hz"
+                """
+                # 5. Notify Native Lynx Daemon Governor (Autonomous Multi-Factor Display Scaler)
+                lock_val="$lockVal"
+                if [ -x /system/bin/lynxd ]; then
+                    /system/bin/lynxd state set display_touch.refresh_rate_lock="${'$'}lock_val" 2>/dev/null
+                elif [ -x /data/adb/modules/Lynx/system/bin/lynxd ]; then
+                    /data/adb/modules/Lynx/system/bin/lynxd state set display_touch.refresh_rate_lock="${'$'}lock_val" 2>/dev/null
+                fi
+                if [ -f /data/adb/lynx/config.json ]; then
+                    sed -i -E 's/"refresh_rate_lock":\s*[0-9]+/"refresh_rate_lock": '"${'$'}lock_val"'/' /data/adb/lynx/config.json 2>/dev/null
+                fi
+                """.trimIndent()
+            } else {
+                "# Ephemeral session override: baseline config.json refresh_rate_lock preserved"
+            }
             val script = """
+                $sessionCmd
+
                 # 1. Standard Android Settings Provider
                 settings put system min_refresh_rate $minVal 2>/dev/null
                 settings put system peak_refresh_rate $peakVal 2>/dev/null
@@ -132,16 +175,7 @@ internal object LynxDisplayRepository {
                     fi
                 done
 
-                # 5. Notify Native Lynx Daemon Governor (Autonomous Multi-Factor Display Scaler)
-                lock_val="${if (isAuto) "0" else "$hz"}"
-                if [ -x /system/bin/lynxd ]; then
-                    /system/bin/lynxd state set display_touch.refresh_rate_lock="${'$'}lock_val" 2>/dev/null
-                elif [ -x /data/adb/modules/Lynx/system/bin/lynxd ]; then
-                    /data/adb/modules/Lynx/system/bin/lynxd state set display_touch.refresh_rate_lock="${'$'}lock_val" 2>/dev/null
-                fi
-                if [ -f /data/adb/lynx/config.json ]; then
-                    sed -i -E 's/"refresh_rate_lock":\s*[0-9]+/"refresh_rate_lock": '"${'$'}lock_val"'/' /data/adb/lynx/config.json 2>/dev/null
-                fi
+                $persistCmd
 
                 echo ok
             """.trimIndent()

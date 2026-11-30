@@ -132,7 +132,7 @@ pub const DEFAULT_CONFIG_TEMPLATE: &str = r#"{
     "schedutil_down_rate_us": 20000
   },
   "display_touch": {
-    "refresh_rate_lock": 120
+    "refresh_rate_lock": 0
   },
   "network": {
     "wifi_ping_stabilizer": true,
@@ -753,6 +753,6 @@ mod tests {
         assert_eq!(ConfigStore::get_from_str(&content, "charging.extreme_charging_enabled").as_deref(), Some("true"));
         assert_eq!(ConfigStore::get_from_str(&content, "charging.temp_cutoff_c").as_deref(), Some("45"));
         assert_eq!(ConfigStore::get_from_str(&content, "charging.limit_current_ma").as_deref(), Some("2000"));
-        assert_eq!(ConfigStore::get_from_str(&content, "display_touch.refresh_rate_lock").as_deref(), Some("120"));
+        assert_eq!(ConfigStore::get_from_str(&content, "display_touch.refresh_rate_lock").as_deref(), Some("0"));
     }
 }

@@ -65,16 +65,37 @@ impl GameController {
         // audioserver watchdog crash loops with custom HALs / Dolby Atmos / AML mods.
         let _ = Command::new("setprop").args(&["af.fast_track_multiplier", "1"]).output();
 
-        // 6. Display Refresh Rate & Touch Sampling
+        // 6. Display Refresh Rate & Touch Sampling (preserve Auto vs Fixed baseline cleanly)
+        if !Path::new("/dev/lynx_orig_rr_state").exists() {
+            let lock_cfg = ConfigStore::get("display_touch.refresh_rate_lock")
+                .and_then(|v| v.parse::<u32>().ok())
+                .unwrap_or(0);
+            let orig_min = Command::new("settings")
+                .args(&["get", "system", "min_refresh_rate"])
+                .output()
+                .ok()
+                .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+                .filter(|s| !s.is_empty() && s != "null")
+                .unwrap_or_else(|| "60.0".to_string());
+            let orig_peak = Command::new("settings")
+                .args(&["get", "system", "peak_refresh_rate"])
+                .output()
+                .ok()
+                .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+                .filter(|s| !s.is_empty() && s != "null")
+                .unwrap_or_else(|| "120.0".to_string());
+            let is_auto = lock_cfg == 0 || orig_min != orig_peak;
+            let _ = fs::write(
+                "/dev/lynx_orig_rr_state",
+                format!("{}|{}|{}", if is_auto { "1" } else { "0" }, orig_min, orig_peak),
+            );
+            if !Path::new("/dev/lynx_orig_min_rr").exists() {
+                let _ = fs::write("/dev/lynx_orig_min_rr", &orig_min);
+            }
+        }
         if let Ok(output) = Command::new("settings").args(&["get", "system", "peak_refresh_rate"]).output() {
             let peak = String::from_utf8_lossy(&output.stdout).trim().to_string();
             if !peak.is_empty() && peak != "null" {
-                if !Path::new("/dev/lynx_orig_min_rr").exists() {
-                    if let Ok(min_out) = Command::new("settings").args(&["get", "system", "min_refresh_rate"]).output() {
-                        let orig_min = String::from_utf8_lossy(&min_out.stdout).trim().to_string();
-                        let _ = fs::write("/dev/lynx_orig_min_rr", if orig_min.is_empty() { "60.0" } else { &orig_min });
-                    }
-                }
                 let _ = Command::new("settings").args(&["put", "system", "min_refresh_rate", &peak]).output();
             }
         }
@@ -511,16 +532,8 @@ impl GameController {
         // 4. Reset Audio Multiplier
         let _ = Command::new("setprop").args(&["af.fast_track_multiplier", "2"]).output();
 
-        // 5. Restore Refresh Rate
-        if Path::new("/dev/lynx_orig_min_rr").exists() {
-            if let Ok(orig_min) = fs::read_to_string("/dev/lynx_orig_min_rr") {
-                let trimmed = orig_min.trim();
-                if !trimmed.is_empty() {
-                    let _ = Command::new("settings").args(&["put", "system", "min_refresh_rate", trimmed]).output();
-                }
-            }
-            let _ = fs::remove_file("/dev/lynx_orig_min_rr");
-        }
+        // 5. Restore Refresh Rate (via DisplayController so Auto bounds & SurfaceFlinger locks restore cleanly)
+        let _ = crate::subsystems::DisplayController::restore_refresh_rate();
 
         // Touch Game Mode Nodes Reset
         const TOUCH_NODES: &[&str] = &[

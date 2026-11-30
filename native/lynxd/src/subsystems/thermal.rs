@@ -733,28 +733,14 @@ impl ThermalController {
                 Self::unfreeze_oem_throttlers();
                 let _ = Command::new("cmd").args(&["thermalservice", "override-status", "0"]).output();
 
-                // PPM Balanced (MTK): Disable aggressive power/thermal downclocking so Big Cores reach 2.05 GHz
-                Self::write_opt("/proc/ppm/policy_status", "3 0");
-                Self::write_opt("/proc/ppm/policy_status", "4 0");
-                Self::write_opt("/proc/ppm/policy_status", "5 0");
-                Self::write_opt("/proc/cpufreq/cpufreq_imax_thermal_protect", "0");
+                // Restore balanced OEM/system thermal curve without overwriting CPU profile rate limits or PPM safety policies.
+                Self::write_opt("/proc/cpufreq/cpufreq_imax_thermal_protect", "1");
 
-                // Unthrottle MediaTek GPU thermal clamp so 120Hz UI, video playback, and media rendering scale up freely
+                // Restore standard GPU thermal throttling & calibrate skin trip point gently
                 if Path::new("/proc/gpufreq/gpufreq_limit_table").exists() {
-                    for id in 3..=7 {
-                        Self::write_opt("/proc/gpufreq/gpufreq_limit_table", format!("{} 0 0", id));
-                    }
+                    Self::write_opt("/proc/gpufreq/gpufreq_limit_table", "3 1 1");
+                    Self::write_opt("/proc/gpufreq/gpufreq_limit_table", "7 1 1");
                 }
-
-                // Schedutil rate limits (per-policy and global cpufreq fallback)
-                for id in 0..16 {
-                    let p_up = format!("/sys/devices/system/cpu/cpufreq/policy{}/schedutil/up_rate_limit_us", id);
-                    let p_down = format!("/sys/devices/system/cpu/cpufreq/policy{}/schedutil/down_rate_limit_us", id);
-                    Self::write_opt(p_up, "500");
-                    Self::write_opt(p_down, "10000");
-                }
-                Self::write_opt("/sys/devices/system/cpu/cpufreq/schedutil/up_rate_limit_us", "500");
-                Self::write_opt("/sys/devices/system/cpu/cpufreq/schedutil/down_rate_limit_us", "10000");
 
                 // Calibrate non-battery zones to user's configured temperature limit (default 50°C)
                 let custom_limit = ConfigStore::get("thermal.custom_temp_limit_c")
@@ -764,14 +750,10 @@ impl ThermalController {
                 Self::set_limit(custom_limit);
                 Self::un_isolate_all_cpus();
 
-                // FPSGO margins
-                Self::write_opt("/sys/kernel/fpsgo/fbt/thrm_limit_cpu", "0");
-                Self::write_opt("/sys/module/fbt_cpu/parameters/thrm_limit_cpu", "0");
-
                 format!("Thermal mode configured to Thermal Stable ({}°C calibrated curve).", custom_limit)
             }
 
-            "gaming" | "hardware_safety_dominant" | "dominant" => {
+            "gaming" | "hardware_safety_dominant" | "dominant" | "performance" => {
                 Self::freeze_oem_throttlers();
 
                 // Software Throttling Stripped (MTK)

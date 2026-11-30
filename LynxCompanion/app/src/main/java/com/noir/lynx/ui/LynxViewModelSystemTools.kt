@@ -63,6 +63,7 @@ fun LynxViewModel.updateLiveRefreshRate(hz: Int) {
 
 fun LynxViewModel.setDisplayRefreshRate(hz: Int, isAuto: Boolean = false) {
     recordStateMutation()
+    recordProfileOverride(com.noir.lynx.profiles.ProfileDomain.DISPLAY, if (isAuto) "auto" else hz.toString())
     activeRefreshRateIntent = Pair(hz, System.currentTimeMillis())
     _uiState.update { it.copy(displayRefreshRate = hz, isAutoRefreshRate = isAuto) }
     viewModelScope.launch(Dispatchers.IO) {

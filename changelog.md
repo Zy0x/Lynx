@@ -1,3 +1,26 @@
+# Lynx Universal [Audit Total 5 Profil Mode & Pemulihan Mutlak Refresh Rate Auto Pasca-Game] 7.0.0-RC508
+Released on: 2026-11-30
+> Lynx Kernel Manager v3.4.123
+
+### Pemulihan Mutlak Refresh Rate `Auto` & Isolasi Override Sesi Game (`display.rs`, `game.rs`, `LynxDisplayRepository.kt`, `HudDisplaySession.kt`, `LynxAppAutomationService.kt`, `LynxFloatingHudService.kt`, `HudController.kt`)
+- **Isolasi Override Refresh Rate Sementara (Zero Config Corruption)**:
+  - Override refresh rate dari aturan Per-App maupun kontrol Floating HUD kini bersifat sementara (*ephemeral session*) dan tidak lagi menimpa konfigurasi dasar pengguna (`Auto`) di penyimpanan utama.
+  - Saat menutup game atau keluar ke Launcher maupun kembali dari layar terkunci, sistem otomatis memulihkan mode `Auto` dinamis (beserta rentang `min/peak`, pembersihan `user-preferred-display-mode`, serta pelepasan penguncian SurfaceFlinger), bukan memaksanya terkunci ke `120Hz` atau `60Hz` statis.
+- **Perbaikan `HudDisplaySession` & Sinkronisasi Cross-Process HUD**:
+  - Memperbaiki deteksi baseline awal `Auto` vs statis sebelum HUD mengganti refresh rate, serta menambahkan sinyal pemulihan otomatis ke proses HUD ketika sesi permainan berakhir.
+- **Standarisasi Default Refresh Rate ke `Auto`**:
+  - Mengubah nilai awal instalasi/inisialisasi konfigurasi refresh rate menjadi `Auto` adaptif (`0`) agar perangkat dengan panel *high refresh rate* langsung beroperasi dinamis secara bawaan.
+
+### Perbaikan Menyeluruh Konsistensi 5 Profil Mode (`Extreme`, `Performance`, `Balance`, `Powersave`, `Auto`)
+- **`Powersave` (Hemat Daya Responsif)**:
+  - Menghentikan paksaan pengembalian paksa ke `Balance` oleh layanan otomasi ketika pengguna memilih `Powersave` secara manual.
+  - Mengoptimalkan pemilihan governor agar memakai governor dinamis/konservatif (dengan batas frekuensi aman 60%) sehingga antarmuka tetap responsif tanpa terkunci pada frekuensi minimum terendah terus-menerus.
+- **`Balance` & `Auto` (Konsistensi Kurva `schedutil`)**:
+  - Memastikan mode termal seimbang tidak lagi menimpa tuning laju naik/turun `schedutil` atau menonaktifkan kebijakan keselamatan CPU saat berpindah antara `Auto` dan `Balance`.
+- **`Performance` & `Extreme` (Keselarasan Batas Termal & Validasi Profil)**:
+  - Memperbaiki ketidaksesuaian nilai ambang termal profil `Extreme` agar berada di atas `Performance` secara konsisten (`54°C` boost / `59°C` kritis).
+  - Menyelaraskan pemetaan mode termal `Performance` serta memperbaiki validasi profil katalog agar profil bawaan `Powersave`, `Performance`, dan `Extreme` dapat disimpan, dimuat ulang, dan disinkronkan tanpa gagal validasi maupun saling menimpa antar-lapisan sistem.
+
 # Lynx Universal [Eliminasi Glitch/Transient Fallback Saat Beralih Refresh Rate Layar] 7.0.0-RC507
 Released on: 2026-11-30
 > Lynx Kernel Manager v3.4.122
