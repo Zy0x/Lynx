@@ -1664,6 +1664,7 @@ impl ChargingRegulator {
         is_pd: bool,
         cur_cap: i64,
         batt_temp_c: f32,
+        vbat_mv: i64,
         adpv_mv: i64,
         cur_now_ma: i64,
         plugged_elapsed: u64,
@@ -1672,8 +1673,9 @@ impl ChargingRegulator {
         has_rt9759
             && !is_laptop
             && !is_pd
-            && cur_cap < 92
+            && cur_cap < 90
             && batt_temp_c < 45.5
+            && (vbat_mv <= 0 || vbat_mv < 4360)
             && adpv_mv >= 4000
             && adpv_mv < 6500
             && cur_now_ma < 3200
@@ -5015,6 +5017,8 @@ impl ChargingRegulator {
                                     .unwrap_or(0);
                                 let adpv_mv = if adpv > 100_000 { adpv / 1000 } else { adpv };
                                 let batt_temp_c = Self::read_authentic_battery_temp_c();
+                                let vbat_raw = Self::read_i64(&format!("{}/voltage_now", BATT_DIR)).unwrap_or(0).abs();
+                                let vbat_mv = if vbat_raw >= 10_000 { vbat_raw / 1000 } else { vbat_raw };
                                 let plugged_at = PLUGGED_AT_EPOCH.load(Ordering::Relaxed);
                                 let plugged_elapsed = if plugged_at > 0 { now_s.saturating_sub(plugged_at) } else { 999 };
                                 let last_rearm = LAST_MTK_DV2_REARM_EPOCH.load(Ordering::Relaxed);
@@ -5024,6 +5028,7 @@ impl ChargingRegulator {
                                     Self::is_usb_pd_active(),
                                     cur_cap_i,
                                     batt_temp_c,
+                                    vbat_mv,
                                     adpv_mv,
                                     cur_now_ma,
                                     plugged_elapsed,
@@ -6242,37 +6247,41 @@ mod tests {
 
     #[test]
     fn test_mtk_hyper_dv2_rearm_guards() {
-        // Active 5V fallback on RT9759 (even at 2550mA 5V buck!) below 45.5C -> re-arm!
+        // Active 5V fallback on RT9759 (even at 2550mA 5V buck!) below 45.5C & 4360mV -> re-arm!
         assert!(ChargingRegulator::should_mtk_hyper_rearm_dv2(
-            true, false, false, 30, 36.5, 4570, 1200, 120, 60
+            true, false, false, 30, 36.5, 4120, 4570, 1200, 120, 60
         ));
         assert!(ChargingRegulator::should_mtk_hyper_rearm_dv2(
-            true, false, false, 38, 42.5, 4598, 2550, 120, 60
+            true, false, false, 38, 42.5, 4250, 4598, 2550, 120, 60
+        ));
+        // Late-CV cell already >= 4360mV (even if UI cap lagged < 90%) -> NEVER re-arm (anti-bounce)!
+        assert!(!ChargingRegulator::should_mtk_hyper_rearm_dv2(
+            true, false, false, 86, 32.0, 4410, 4900, 800, 120, 60
         ));
         // Qualcomm / RN7 (has_rt9759 = false) -> NEVER triggers!
         assert!(!ChargingRegulator::should_mtk_hyper_rearm_dv2(
-            false, false, false, 30, 36.5, 4570, 1200, 120, 60
+            false, false, false, 30, 36.5, 4120, 4570, 1200, 120, 60
         ));
         // Already running 9V Direct Pump -> do not touch!
         assert!(!ChargingRegulator::should_mtk_hyper_rearm_dv2(
-            true, false, false, 30, 40.0, 8950, 5400, 120, 60
+            true, false, false, 30, 40.0, 4200, 8950, 5400, 120, 60
         ));
         // Still warm (>= 45.5C) -> wait for hysteresis cooldown!
         assert!(!ChargingRegulator::should_mtk_hyper_rearm_dv2(
-            true, false, false, 30, 45.5, 4570, 1200, 120, 60
+            true, false, false, 30, 45.5, 4200, 4570, 1200, 120, 60
         ));
-        // High SoC (>= 92%) or laptop/PD or within 60s cooldown -> do not re-arm!
+        // High SoC (>= 90%) or laptop/PD or within 60s cooldown -> do not re-arm!
         assert!(!ChargingRegulator::should_mtk_hyper_rearm_dv2(
-            true, false, false, 92, 36.0, 4570, 1200, 120, 60
-        ));
-        assert!(!ChargingRegulator::should_mtk_hyper_rearm_dv2(
-            true, true, false, 30, 36.0, 4570, 1200, 120, 60
+            true, false, false, 90, 36.0, 4300, 4570, 1200, 120, 60
         ));
         assert!(!ChargingRegulator::should_mtk_hyper_rearm_dv2(
-            true, false, true, 30, 36.0, 4570, 1200, 120, 60
+            true, true, false, 30, 36.0, 4100, 4570, 1200, 120, 60
         ));
         assert!(!ChargingRegulator::should_mtk_hyper_rearm_dv2(
-            true, false, false, 30, 36.0, 4570, 1200, 120, 30
+            true, false, true, 30, 36.0, 4100, 4570, 1200, 120, 60
+        ));
+        assert!(!ChargingRegulator::should_mtk_hyper_rearm_dv2(
+            true, false, false, 30, 36.0, 4100, 4570, 1200, 120, 30
         ));
     }
 

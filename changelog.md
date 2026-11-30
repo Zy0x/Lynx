@@ -1,3 +1,12 @@
+# Lynx Universal [Proteksi Tegangan Sel Anti-Bounce Late-CV Direct Charge Pump] 7.0.0-RC515
+Released on: 2026-11-30
+> Lynx Kernel Manager v3.4.130
+
+### Penyempurnaan Guard Transisi Direct Charge → Switching CV (`charging.rs`)
+- **Pagar Tegangan Sel `< 4.360 mV` pada `should_mtk_hyper_rearm_dv2()`**:
+  - Menambahkan pembacaan tegangan sel baterai (`vbat_mv < 4360`) dan memperketat batas kapasitas `< 90%` pada mekanisme pemulihan pompa 9V agar `lynxd` tidak pernah memicu ulang Direct Charge saat sel sudah memasuki fase saturasi CV akhir pada IC switching (`4,41–4,50 V`), menjamin handoff satu arah yang halus hingga 100% penuh gemuk tanpa osilasi arus.
+  - Biner native `lynxd` (`RC515`) dibundel langsung di dalam `LynxCompanion v3.4.130` untuk persistensi penuh lintas reboot.
+
 # Lynx Universal [Peningkatan Batas Suhu Pemulihan MicroSD UHS 45,0°C] 7.0.0-RC514
 Released on: 2026-11-30
 > Lynx Kernel Manager v3.4.129
