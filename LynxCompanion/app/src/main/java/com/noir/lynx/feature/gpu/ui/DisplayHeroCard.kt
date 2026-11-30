@@ -54,8 +54,9 @@ fun DisplayHeroCard(
 
     val profileTitle = if (isAuto) "Dinamis Auto" else "${curHz}Hz Terkunci"
 
+    val maxSupportedHz = uiState.supportedRefreshRates.maxOrNull() ?: curHz.coerceAtLeast(60)
     val displaySubtitle = if (isAuto) {
-        "Dinamis Otomatis (60Hz – ${curHz}Hz) • Siap Sentuh"
+        "Dinamis Otomatis (60Hz – ${maxSupportedHz}Hz) • Siap Sentuh"
     } else {
         "Refresh Rate Terkunci • ${curHz}Hz Konsisten"
     }

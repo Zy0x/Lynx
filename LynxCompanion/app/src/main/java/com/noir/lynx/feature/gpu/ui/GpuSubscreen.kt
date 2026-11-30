@@ -238,7 +238,8 @@ fun LazyListScope.tuningGpuCategoryItems(
                     onSetRefreshRate = { hz, isAuto -> viewModel.setDisplayRefreshRate(hz, isAuto) },
                     onSetDcDimming = { viewModel.setDcDimming(it) },
                     onSetRenderScale = { preset -> viewModel.setDisplayRenderScale(preset) },
-                    onSetForcedFpsUnlocker = { fps -> viewModel.setForcedFpsUnlocker(fps) }
+                    onSetForcedFpsUnlocker = { fps -> viewModel.setForcedFpsUnlocker(fps) },
+                    onLiveRateChanged = { hz -> viewModel.updateLiveRefreshRate(hz) }
                 )
             }
 

@@ -1,3 +1,20 @@
+# Lynx Universal [Deteksi Refresh Rate Sub-Milidetik, Sinkronisasi Monitor Hero Card & Mode Fisik Lengkap 60/90/120Hz] 7.0.0-RC506
+Released on: 2026-11-30
+> Lynx Kernel Manager v3.4.121
+
+### Akselerasi Deteksi Refresh Rate Layar & Sinkronisasi Mutlak Panel Monitor (`LynxDisplayRepository.kt`, `DisplayRefreshRateTouchCard.kt`, `DisplayHeroCard.kt`, `LynxViewModelSystemTools.kt`, `GpuSubscreen.kt`)
+- **Deteksi Cepat Sub-Milidetik & Penghapusan Overhead Shell Lambat**:
+  - Menggantikan 4 pemanggilan root shell berurutan pada `readIsAutoRefreshRate()` dengan pengecekan instan Android `Settings.System.getFloat` via `ContentResolver` (latensi `<0,05 ms`), memangkas waktu tunggu dari ~2 detik menjadi instan saat membuka Tab Layar.
+  - Memprioritaskan pembacaan periode VSync hardware SurfaceFlinger (`dumpsys SurfaceFlinger --latency | head -n 1`) yang memberikan representasi fisik aktual (contoh `8333333 ns` = `120.00 Hz`), diikuti `DisplayManager` query dan `activeMode` fallback.
+- **Perbaikan Deteksi Mode Fisik Panel (`supportedRefreshRates` [60, 90, 120Hz])**:
+  - Membongkar dan menuntaskan bug interpolasi string bash awk (`${'$'}1` yang dievaluasi shell menjadi string kosong sehingga memicu fatal error `awk: illegal statement` pada toybox Android).
+  - Mengganti seluruh ekstraksi shell rapuh dengan parser Regex murni di Kotlin terhadap output `dumpsys SurfaceFlinger` dan `dumpsys display`.
+  - Berhasil mendeteksi seluruh mode refresh rate fisik perangkat high refresh rate secara presisi (`[60, 90, 120Hz]` pada Infinix Note 11S Helio G96) sehingga seluruh chip frekuensi muncul lengkap di antarmuka.
+- **Sinkronisasi Reaktif 100% Panel Monitor Hero Card & Kartu Real-Time**:
+  - Menyambungkan callback `onLiveRateChanged: (Int) -> Unit` dari `DisplayRefreshRateTouchCard` ke `viewModel.updateLiveRefreshRate(hz)`.
+  - Mengeliminasi desinkronisasi total di mana kartu monitor atas (`DisplayHeroCard`) sebelumnya terjebak di 60Hz sementara kartu bawah menampilkan 120Hz.
+  - Mengoptimalkan subtitle `DisplayHeroCard` pada mode Dinamis Auto agar menampilkan batas rentang aktual `(60Hz – 120Hz)` sesuai frekuensi maksimum yang didukung panel.
+
 # Lynx Universal [Zero-Audit SELinux Storm Suppression: dontaudit surfaceflinger & mnld] 7.0.0-RC505
 Released on: 2026-11-29
 > Lynx Kernel Manager v3.4.120

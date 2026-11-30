@@ -39,9 +39,24 @@ fun LynxViewModel.refreshDisplayRefreshRate() {
         try {
             val raw = LynxRepository.readDisplayRefreshRate()
             val isAuto = LynxRepository.readIsAutoRefreshRate()
+            val supported = LynxRepository.readSupportedRefreshRates()
             val hz = mergeRefreshRateWithIntent(raw)
-            _uiState.update { it.copy(displayRefreshRate = hz, isAutoRefreshRate = isAuto) }
+            _uiState.update {
+                it.copy(
+                    displayRefreshRate = hz,
+                    isAutoRefreshRate = isAuto,
+                    supportedRefreshRates = if (supported.isNotEmpty()) supported else it.supportedRefreshRates
+                )
+            }
         } catch (_: Exception) {}
+    }
+}
+
+fun LynxViewModel.updateLiveRefreshRate(hz: Int) {
+    if (hz <= 0) return
+    val current = _uiState.value.displayRefreshRate
+    if (current != hz) {
+        _uiState.update { it.copy(displayRefreshRate = hz) }
     }
 }
 
@@ -54,10 +69,12 @@ fun LynxViewModel.setDisplayRefreshRate(hz: Int, isAuto: Boolean = false) {
         if (ok) {
             val freshHz = LynxRepository.readDisplayRefreshRate()
             val freshAuto = LynxRepository.readIsAutoRefreshRate()
+            val supported = LynxRepository.readSupportedRefreshRates()
             _uiState.update {
                 it.copy(
                     displayRefreshRate = if (freshHz > 0) freshHz else hz,
                     isAutoRefreshRate = freshAuto,
+                    supportedRefreshRates = if (supported.isNotEmpty()) supported else it.supportedRefreshRates,
                     successMessage = if (isAuto) "Mode Refresh Rate Auto Dinamis diaktifkan" else "Refresh rate diatur ke ${hz}Hz"
                 )
             }

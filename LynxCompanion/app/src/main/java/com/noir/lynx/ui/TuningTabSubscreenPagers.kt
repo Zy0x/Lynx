@@ -158,7 +158,12 @@ fun GpuSwipeableSubscreen(
     LynxTabPager(
         pageCount = 4,
         selectedPage = uiState.selectedGpuTab,
-        onPageSelected = { viewModel.selectGpuTab(it) },
+        onPageSelected = { page ->
+            viewModel.selectGpuTab(page)
+            if (page == 1) {
+                viewModel.refreshDisplayRefreshRate()
+            }
+        },
         tabRow = { curPage, onSelect ->
             GpuDisplayTabRow(
                 selectedTab = curPage,

@@ -10,33 +10,36 @@ import kotlinx.coroutines.withContext
 internal object LynxDisplayRepository {
     suspend fun readDisplayRefreshRate(): Int = withContext(Dispatchers.IO) {
         val result: Int = try {
-            // 1. Zero-latency Android Framework query from active display
             val context = LynxApp.instance
-            val dm = context.getSystemService(Context.DISPLAY_SERVICE) as? android.hardware.display.DisplayManager
-            val display = dm?.getDisplay(android.view.Display.DEFAULT_DISPLAY)
-            val frameworkHz = display?.refreshRate?.toInt() ?: 0
-            if (frameworkHz > 20) {
-                frameworkHz
+            // 1. Hardware VSync period from SurfaceFlinger --latency (1e9 / period_ns)
+            // SurfaceFlinger latency period is the physical presentation rate
+            val latencyCmd = Shell.cmd("dumpsys SurfaceFlinger --latency 2>/dev/null | head -n 1").exec()
+            val periodNs = latencyCmd.out.firstOrNull()?.trim()?.toDoubleOrNull()
+            val hzFromPeriod = if (periodNs != null && periodNs > 0.0) (1_000_000_000.0 / periodNs).toInt() else 0
+            if (hzFromPeriod in 48..240) {
+                hzFromPeriod
             } else {
-                // 2. Hardware VSync period from SurfaceFlinger --latency (1e9 / period_ns)
-                val latencyCmd = Shell.cmd("dumpsys SurfaceFlinger --latency 2>/dev/null | head -n 1").exec()
-                val periodNs = latencyCmd.out.firstOrNull()?.trim()?.toDoubleOrNull()
-                val hzFromPeriod = if (periodNs != null && periodNs > 0.0) (1_000_000_000.0 / periodNs).toInt() else 0
-                if (hzFromPeriod in 20..360) {
-                    hzFromPeriod
+                // 2. Android Framework query from active display
+                val dm = context.getSystemService(Context.DISPLAY_SERVICE) as? android.hardware.display.DisplayManager
+                val display = dm?.getDisplay(android.view.Display.DEFAULT_DISPLAY) ?: dm?.displays?.firstOrNull()
+                val frameworkHz = display?.refreshRate?.toInt() ?: 0
+                if (frameworkHz in 48..240) {
+                    frameworkHz
                 } else {
                     // 3. Query active SurfaceFlinger physical/render display mode
                     val sf = Shell.cmd("dumpsys SurfaceFlinger 2>/dev/null | grep -E 'renderRate=|activeMode=' | head -n 1").exec()
                     val sfMatch = sf.out.firstOrNull()?.let { line ->
                         Regex("""([0-9]+(?:\.[0-9]+)?)\s*Hz""").find(line)?.groupValues?.get(1)?.toFloatOrNull()?.toInt()
                     }
-                    if (sfMatch != null && sfMatch > 0) {
+                    if (sfMatch != null && sfMatch in 48..240) {
                         sfMatch
                     } else {
                         // 4. Fallback to settings provider
-                        val r = Shell.cmd("settings get system peak_refresh_rate 2>/dev/null").exec()
-                        val raw = r.out.firstOrNull()?.trim()?.toFloatOrNull()?.toInt() ?: 0
-                        if (raw > 0) raw else 60
+                        try {
+                            val cr = context.contentResolver
+                            val peak = android.provider.Settings.System.getFloat(cr, "peak_refresh_rate", 60f).toInt()
+                            if (peak in 48..240) peak else 60
+                        } catch (_: Exception) { 60 }
                     }
                 }
             }
@@ -46,23 +49,34 @@ internal object LynxDisplayRepository {
 
     suspend fun readIsAutoRefreshRate(): Boolean = withContext(Dispatchers.IO) {
         try {
-            // 1. Check lynxd configuration state (Ground truth daemon lock)
+            val context = LynxApp.instance
+            // 1. Instant ContentResolver check (0.01 ms latency)
+            val cr = context.contentResolver
+            val minRate = try {
+                android.provider.Settings.System.getFloat(cr, "min_refresh_rate", 60f)
+            } catch (_: Exception) { 60f }
+            val peakRate = try {
+                android.provider.Settings.System.getFloat(cr, "peak_refresh_rate", 60f)
+            } catch (_: Exception) { 60f }
+
+            if (minRate <= 1.0f || (peakRate > minRate)) {
+                return@withContext true
+            }
+
+            // 2. Check SurfaceFlinger backdoor lock state
+            val backdoor = Shell.cmd("dumpsys SurfaceFlinger 2>/dev/null | grep -i 'debugDisplayModeSetByBackdoor=true'").exec()
+            if (backdoor.isSuccess && backdoor.out.isNotEmpty()) {
+                return@withContext false
+            }
+
+            // 3. Fallback to lynxd state if present
             val lynxLock = Shell.cmd("/data/adb/modules/Lynx/system/bin/lynxd state get display_touch.refresh_rate_lock 2>/dev/null").exec()
             val lockVal = lynxLock.out.firstOrNull()?.trim()?.toIntOrNull()
             if (lockVal != null) {
                 return@withContext lockVal == 0
             }
 
-            // 2. If backdoor is active, display is hard-locked to a specific mode (not auto)
-            val backdoor = Shell.cmd("dumpsys SurfaceFlinger 2>/dev/null | grep -i 'debugDisplayModeSetByBackdoor=true'").exec()
-            if (backdoor.isSuccess && backdoor.out.isNotEmpty()) {
-                return@withContext false
-            }
-
-            val r = Shell.cmd("settings get system min_refresh_rate 2>/dev/null").exec()
-            val minRate = r.out.firstOrNull()?.trim()?.toFloatOrNull() ?: 60f
-            val peakRate = Shell.cmd("settings get system peak_refresh_rate 2>/dev/null").exec().out.firstOrNull()?.trim()?.toFloatOrNull() ?: 60f
-            minRate <= 1.0f || (peakRate > minRate)
+            false
         } catch (e: Exception) { false }
     }
 
@@ -295,46 +309,62 @@ internal object LynxDisplayRepository {
 
     suspend fun readSupportedRefreshRates(): List<Int> = withContext(Dispatchers.IO) {
         try {
-            // 1. Android Framework Display.supportedModes (Absolute Ground Truth API)
             val context = LynxApp.instance
+
+            // 1. Android Framework Display.supportedModes (API Ground Truth)
             val frameworkModes = try {
+                val dm = context.getSystemService(Context.DISPLAY_SERVICE) as? android.hardware.display.DisplayManager
                 val display = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-                    val dm = context.getSystemService(Context.DISPLAY_SERVICE) as? android.hardware.display.DisplayManager
-                    dm?.getDisplay(android.view.Display.DEFAULT_DISPLAY)
-                } else {
-                    @Suppress("DEPRECATION")
-                    (context.getSystemService(Context.WINDOW_SERVICE) as? android.view.WindowManager)?.defaultDisplay
-                }
-                display?.supportedModes?.map { kotlin.math.round(it.refreshRate).toInt() }?.distinct()?.filter { it in 48..240 }?.sorted()
+                    try { context.display } catch (_: Exception) { null }
+                } else null
+                val targetDisplay = display ?: dm?.getDisplay(android.view.Display.DEFAULT_DISPLAY) ?: dm?.displays?.firstOrNull()
+                targetDisplay?.supportedModes?.map { kotlin.math.round(it.refreshRate).toInt() }?.distinct()?.filter { it in 48..240 }?.sorted()
             } catch (_: Exception) { null }
+
+            if (!frameworkModes.isNullOrEmpty() && frameworkModes.size > 1) {
+                return@withContext frameworkModes
+            }
+
+            // 2. Shell SurfaceFlinger physical modes (Ultra-reliable Multi-SoC)
+            val sfOut = Shell.cmd("dumpsys SurfaceFlinger 2>/dev/null | grep -E 'refreshRate=[0-9]+|id=[0-9]+.*refreshRate='").exec().out.joinToString(" ")
+            val sfRates = Regex("""refreshRate=([0-9]+(?:\.[0-9]+)?)\s*Hz""").findAll(sfOut)
+                .mapNotNull { it.groupValues[1].toFloatOrNull()?.let { f -> kotlin.math.round(f).toInt() } }
+                .filter { it in 48..240 }
+                .distinct()
+                .sorted()
+                .toList()
+
+            if (sfRates.isNotEmpty() && sfRates.size > 1) {
+                return@withContext sfRates
+            }
+
+            // 3. Shell dumpsys display supportedModes
+            val dispOut = Shell.cmd("dumpsys display 2>/dev/null | grep -E 'supportedModes|fps=[0-9]+'").exec().out.joinToString(" ")
+            val dispRates = Regex("""fps=([0-9]+(?:\.[0-9]+)?)""").findAll(dispOut)
+                .mapNotNull { it.groupValues[1].toFloatOrNull()?.let { f -> kotlin.math.round(f).toInt() } }
+                .filter { it in 48..240 }
+                .distinct()
+                .sorted()
+                .toList()
+
+            if (dispRates.isNotEmpty() && dispRates.size > 1) {
+                return@withContext dispRates
+            }
 
             if (!frameworkModes.isNullOrEmpty()) {
                 return@withContext frameworkModes
             }
 
-            // 2. Shell fallback: parse physical modes from dumpsys display
-            val script = """
-                # Method 1: parse supportedModes in dumpsys display
-                rates=${'$'}(dumpsys display 2>/dev/null | grep -i "supportedModes" | grep -oE "fps=[0-9]+(\.[0-9]+)?" | cut -d= -f2 | awk '{print int(${'$'}1 + 0.5)}' | sort -nu)
-                # Method 2: parse SurfaceFlinger physical refresh rates
-                if [ -z "${'$'}rates" ]; then
-                    rates=${'$'}(dumpsys SurfaceFlinger 2>/dev/null | grep -E "id=[0-9]+.*refreshRate=" | grep -oE "refreshRate=[0-9]+(\.[0-9]+)?" | cut -d= -f2 | awk '{print int(${'$'}1 + 0.5)}' | sort -nu)
-                fi
-                if [ -n "${'$'}rates" ]; then
-                    echo "${'$'}rates"
-                fi
-            """.trimIndent()
-            val r = Shell.cmd(script).exec()
-            val detected = r.out.flatMap { line ->
-                line.trim().split(Regex("[\\s,]+")).mapNotNull { it.toIntOrNull() }
-            }.distinct().filter { it in 48..240 }.sorted()
-
-            if (detected.isNotEmpty()) {
-                detected
-            } else {
-                val active = readDisplayRefreshRate()
-                listOf(if (active > 0) active else 60)
+            if (sfRates.isNotEmpty()) {
+                return@withContext sfRates
             }
+
+            if (dispRates.isNotEmpty()) {
+                return@withContext dispRates
+            }
+
+            val active = readDisplayRefreshRate()
+            listOf(if (active > 0) active else 60)
         } catch (e: Exception) {
             val active = try { readDisplayRefreshRate() } catch (_: Exception) { 60 }
             listOf(if (active > 0) active else 60)

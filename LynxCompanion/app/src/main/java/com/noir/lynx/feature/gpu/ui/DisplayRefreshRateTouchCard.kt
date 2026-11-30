@@ -59,6 +59,7 @@ fun DisplayRefreshRateTouchCard(
     onSetDcDimming: (Boolean) -> Unit,
     onSetRenderScale: ((String) -> Unit)? = null,
     onSetForcedFpsUnlocker: ((Int) -> Unit)? = null,
+    onLiveRateChanged: ((Int) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val cardAccent = AccentCyan
@@ -71,17 +72,19 @@ fun DisplayRefreshRateTouchCard(
     LaunchedEffect(currentHz, isAuto) {
         if (!isAuto && currentHz > 0) {
             liveHz = currentHz
+            onLiveRateChanged?.invoke(currentHz)
         }
         while (isActive) {
             val defaultDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                context.display
+                try { context.display } catch (_: Exception) { null }
             } else {
                 @Suppress("DEPRECATION")
                 (context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager)?.defaultDisplay
-            }
+            } ?: (displayManager?.getDisplay(android.view.Display.DEFAULT_DISPLAY))
             val dynamicRate = defaultDisplay?.refreshRate?.roundToInt() ?: 0
             if (dynamicRate > 0 && dynamicRate != liveHz) {
                 liveHz = dynamicRate
+                onLiveRateChanged?.invoke(dynamicRate)
             }
             delay(1000)
         }
@@ -94,19 +97,23 @@ fun DisplayRefreshRateTouchCard(
             override fun onDisplayChanged(displayId: Int) {
                 val display = displayManager?.getDisplay(displayId)
                 val hz = display?.refreshRate?.roundToInt() ?: 0
-                if (hz > 0) {
+                if (hz > 0 && hz != liveHz) {
                     liveHz = hz
+                    onLiveRateChanged?.invoke(hz)
                 }
             }
         }
         val defaultDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            context.display
+            try { context.display } catch (_: Exception) { null }
         } else {
             @Suppress("DEPRECATION")
             (context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager)?.defaultDisplay
-        }
+        } ?: (displayManager?.getDisplay(android.view.Display.DEFAULT_DISPLAY))
         val initialHz = defaultDisplay?.refreshRate?.roundToInt() ?: currentHz
-        if (initialHz > 0) liveHz = initialHz
+        if (initialHz > 0) {
+            liveHz = initialHz
+            onLiveRateChanged?.invoke(initialHz)
+        }
 
         displayManager?.registerDisplayListener(listener, Handler(Looper.getMainLooper()))
         onDispose {
@@ -189,8 +196,15 @@ fun DisplayRefreshRateTouchCard(
 
                         Surface(
                             onClick = {
-                                if (isAutoChip) onSetRefreshRate(maxHz, true)
-                                else hzOpt?.let { onSetRefreshRate(it, false) }
+                                if (isAutoChip) {
+                                    onSetRefreshRate(maxHz, true)
+                                } else {
+                                    hzOpt?.let { targetHz ->
+                                        liveHz = targetHz
+                                        onLiveRateChanged?.invoke(targetHz)
+                                        onSetRefreshRate(targetHz, false)
+                                    }
+                                }
                             },
                             shape = RoundedCornerShape(10.dp),
                             color = if (isSelected) cardAccent.copy(alpha = 0.22f) else BgElevated,
