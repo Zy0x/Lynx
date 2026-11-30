@@ -476,7 +476,7 @@ impl GameController {
 
     /// Safely restores external MicroSD from half-speed 48MHz fallback back to 96MHz SDR104 (~44 MB/s)
     /// when the Sol-Kernel `sd_reprobe` sysfs node is present, currently degraded (`sdr104=0`), and
-    /// battery temperature is cool (<= 40.0C). Runs asynchronously so game transitions never block.
+    /// battery temperature is within safe UHS thermal envelope (<= 45.0C). Runs asynchronously so game transitions never block.
     fn ensure_sd_uhs_96mhz_if_cool() {
         let reprobe_path = Path::new("/sys/devices/platform/externdevice/sd_reprobe");
         if !reprobe_path.exists() {
@@ -493,7 +493,7 @@ impl GameController {
             .ok()
             .and_then(|s| s.trim().parse::<i32>().ok())
             .unwrap_or(350);
-        if bat_temp > 400 {
+        if bat_temp > 450 {
             return;
         }
         std::thread::spawn(move || {
