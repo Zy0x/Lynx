@@ -561,13 +561,15 @@ impl GameController {
         Self::restore_prime_cores_after_game();
         Self::restore_offloaded_irqs();
 
-        // Restore MediaTek GPU limit table (Re-enable THERMAL ID 3 & PBM ID 7)
+        // Restore MediaTek GPU limit table (Re-enable THERMAL ID 3 & PBM ID 7 & gpufreqv2)
         Self::write_opt("/proc/gpufreq/gpufreq_limit_table", "3 1 1");
         Self::write_opt("/proc/gpufreq/gpufreq_limit_table", "7 1 1");
+        Self::write_opt("/proc/gpufreqv2/gpufreq_power_limited", "ignore_thermal_protect 0");
+        Self::write_opt("/proc/gpufreqv2/gpufreq_power_limited", "ignore_pbm_limited 0");
         Self::write_opt("/sys/kernel/ged/hal/gpu_boost_level", "0");
         Self::write_opt("/sys/kernel/ged/hal/dvfs_loading_mode", "0");
 
-        // Reset MediaTek GED, FPSGO, and PPM Hooks
+        // Reset MediaTek GED, FPSGO, and PPM Hooks completely (zero game-mode residue)
         Self::write_opt("/sys/module/ged/parameters/gx_top_app_pid", "0");
         Self::write_opt(MtkHardware::GED_GX_GAME_MODE, "0");
         Self::write_opt(MtkHardware::GED_GX_BOOST_ON, "0");
@@ -577,6 +579,11 @@ impl GameController {
         Self::write_opt(MtkHardware::GED_BOOST_EXTRA, "0");
         Self::write_opt(MtkHardware::GED_GPU_IDLE, "100");
         Self::write_opt(MtkHardware::GED_MONITOR_3D_FENCE_DISABLE, "0");
+        Self::write_opt("/sys/kernel/fpsgo/fbt/switch_idleprefer", "1");
+        Self::write_opt("/sys/kernel/fpsgo/fbt/enable_switch_down_throttle", "1");
+        Self::write_opt(MtkHardware::FBT_CPU_BOOST_AFFINITY, "0");
+        Self::write_opt("/sys/kernel/fpsgo/common/gpu_block_boost", "0 0 -1");
+        Self::write_opt("/sys/kernel/fpsgo/common/force_onoff", "0");
         if Path::new("/dev/lynx_orig_ged_t_cpu").exists() {
             if let Ok(orig_t) = fs::read_to_string("/dev/lynx_orig_ged_t_cpu") {
                 let t = orig_t.trim();
@@ -688,8 +695,9 @@ impl GameController {
         Self::write_opt(QcomHardware::CPU_BOOST_INPUT_MS, "40");
         Self::write_opt(QcomHardware::CPU_BOOST_SCHED_BOOST_ON_INPUT, "0");
 
-        // Restore physical block device runtime PM (`auto`) so standby battery drain stays untouched.
+        // Restore physical block device runtime PM (`auto`) & UFS clock gating so standby battery drain stays untouched.
         Self::restore_block_runtime_pm();
+        Self::write_opt("/sys/devices/platform/bootdevice/clkgate_enable", "1");
 
         // Restore MountX-protected SD queue & smooth compile/download writeback pacing
         let orig_sd_path = Path::new("/dev/lynx_orig_sd_io");
@@ -793,7 +801,7 @@ impl GameController {
         Self::write_opt(&pm_ctrl, "on");
     }
 
-    fn restore_block_runtime_pm() {
+    pub fn restore_block_runtime_pm() {
         let save_file = Path::new("/dev/lynx_orig_blk_pm");
         if let Ok(saved) = fs::read_to_string(save_file) {
             for line in saved.lines() {

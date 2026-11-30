@@ -1,3 +1,19 @@
+# Lynx Universal [Zero-Leak Teardown: Eliminasi Total Kebocoran Handle Baterai Saat Transisi Extreme/Performance -> Balance/Powersave] 7.0.0-RC509
+Released on: 2026-11-30
+> Lynx Kernel Manager v3.4.124
+
+### Eliminasi Total Kebocoran Handle Hardware & Daya (`translator.rs`, `thermal.rs`, `game.rs`, `gpu.rs`, `executor.rs`, `runner.rs`, `LynxGpuControlRepository.kt`, `LynxViewModelKernelProfiles.kt`)
+- **Penutupan Total Celah Thermal & GPU Bypass (`thermal.rs`)**:
+  - Memperbaiki mode `balanced`, `conservative`, dan `stable` agar memulihkan seluruh proteksi termal yang sebelumnya dibuka oleh `extreme`/`gaming`: reset pembatasan daya GPU `gpufreqv2` (`ignore_thermal_protect` & `ignore_pbm_limited`), pengaktifan kembali `msm_thermal` + `core_control` Snapdragon, pengembalian sensor kulit ke batas aman (menghentikan `un_isolate_all_cpus()` dari memicu `neutralize_quiet_therm()` saat berada di mode Balance), serta mengembalikan PPM/EARA/KGSL saat pengguna kembali ke `Balance` atau `Auto` dari aplikasi.
+- **Pembebasan Bus Memori Qualcomm DDR/GPUBW & PMQoS (`translator.rs`)**:
+  - Menutup kebocoran kritis di mana Qualcomm `qcom,gpubw` dan `llcc_ddr_bw` tetap terkunci pada governor `"performance"` setelah berpindah dari `Extreme`/`Performance` ke `Balance` (serta `llcc_ddr_bw` ke `Powersave`).
+  - Memulihkan `gpu_llc_slice_enable = 0` dan `pmqos_active_latency` pada Adreno KGSL saat keluar dari mode performa tinggi.
+- **Pembersihan Hook Game Mode, UFS Clock Gating & Mali Core Mask (`game.rs`, `translator.rs`, `LynxGpuControlRepository.kt`, `LynxViewModelKernelProfiles.kt`)**:
+  - Memulihkan `clkgate_enable = 1` pada UFS controller saat game ditutup atau beralih ke `Balance`/`Powersave` agar penyimpanan dapat tidur saat idle.
+  - Memulihkan parameter FPSGO yang sebelumnya tertinggal pasca-game (`switch_idleprefer`, `enable_switch_down_throttle`, `boost_affinity`, `gpu_block_boost`, `force_onoff`) serta mengunci reset `boost_ddr_peak(false)` dan `block runtime PM` pada eksekusi `Balance`/`Powersave`.
+  - Memastikan `LynxGpuControlRepository` memulihkan `core_mask` Mali, `LLC slice` Adreno, `target_load`, serta melepaskan penguncian frekuensi GPU (`gpu.is_locked`) secara bersih ketika beralih keluar dari `Extreme` melalui profil utama Dashboard.
+  - Mengamankan urutan transisi di daemon (`runner.rs` & `gpu.rs`) agar penonaktifan Game Mode selesai sebelum penerapan `Powersave`/`Balance` dan flag scaler puncak di-reset seketika.
+
 # Lynx Universal [Audit Total 5 Profil Mode & Pemulihan Mutlak Refresh Rate Auto Pasca-Game] 7.0.0-RC508
 Released on: 2026-11-30
 > Lynx Kernel Manager v3.4.123

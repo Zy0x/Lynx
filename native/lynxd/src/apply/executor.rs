@@ -219,7 +219,8 @@ impl ProfileExecutor {
         }
         crate::subsystems::thermal::ThermalController::un_isolate_all_cpus();
 
-        // Synchronize Thermal Controller & Hardware Bypass with Profile
+        // Synchronize Thermal Controller, GPU Dynamic State & Hardware Bypass with Profile
+        crate::subsystems::gpu::GpuController::reset_dynamic_state_for_profile(plan.base_profile);
         match plan.base_profile {
             "extreme" => {
                 crate::subsystems::thermal::ThermalController::set_mode("extreme");
@@ -236,13 +237,17 @@ impl ProfileExecutor {
                 crate::subsystems::cpuidle::CpuIdleController::apply_preset("balanced");
             }
             "powersave" => {
+                crate::hardware::mtk::MtkHardware::boost_ddr_peak(false);
+                crate::subsystems::game::GameController::restore_block_runtime_pm();
                 crate::subsystems::thermal::ThermalController::set_mode("conservative");
                 crate::subsystems::cpuset::CpusetController::apply_preset("battery");
                 // Powersave: all C-states enabled, deepest possible sleep
                 crate::subsystems::cpuidle::CpuIdleController::apply_preset("battery");
             }
             _ => {
-                // Balance (default): full C-states, all cores available
+                // Balance (default): full C-states, all cores available, release DDR/block runtime-PM game locks
+                crate::hardware::mtk::MtkHardware::boost_ddr_peak(false);
+                crate::subsystems::game::GameController::restore_block_runtime_pm();
                 crate::subsystems::thermal::ThermalController::set_mode("balanced");
                 crate::subsystems::cpuset::CpusetController::apply_preset("balanced");
                 crate::subsystems::cpuidle::CpuIdleController::apply_preset("balanced");

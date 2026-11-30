@@ -564,7 +564,6 @@ impl ThermalController {
                 }
             }
         }
-        Self::neutralize_quiet_therm();
     }
 
     /// Neutralizes Qualcomm's premature 37°C software skin throttling zone (quiet-therm-step)
@@ -655,92 +654,102 @@ impl ThermalController {
                 || name_lower.contains("chg"))
     }
 
+    fn restore_thermal_protections(hyper_charging: bool) {
+        if hyper_charging {
+            // Keep charging throttlers (mi_thermald, joyose, ituxd, thermalloadalgod) paused
+            // while Hyper Charge is actively plugged in, even when CPU profile switches to balance/powersave.
+            crate::hardware::ChargingRegulator::signal_processes(
+                &["thermal-engine", "thermal-engine-v2", "iomanager"],
+                false,
+            );
+            Self::un_isolate_all_cpus();
+        } else {
+            Self::unfreeze_oem_throttlers();
+        }
+
+        // Restore PPM (MTK)
+        Self::write_opt("/proc/ppm/policy_status", "3 1");
+        Self::write_opt("/proc/ppm/policy_status", "4 1");
+        Self::write_opt("/proc/ppm/policy_status", "5 1");
+        Self::write_opt("/proc/ppm/cpi/cpi_enabled", "1");
+        Self::write_opt(crate::hardware::mtk::MtkHardware::CPUFREQ_IMAX_THERMAL_PROTECT, "1");
+        crate::hardware::mtk::MtkHardware::restore_orig_imax();
+        if !hyper_charging {
+            Self::write_opt(crate::hardware::mtk::MtkHardware::LYNX_THERMAL_SILENCER, "0");
+        }
+        crate::hardware::mtk::MtkHardware::restore_orig_gpu_max_khz();
+
+        // Restore GPU limits (MTK v1 & v2)
+        if Path::new("/proc/gpufreq/gpufreq_limit_table").exists() {
+            for id in 3..=7 {
+                Self::write_opt("/proc/gpufreq/gpufreq_limit_table", format!("{} 1 1", id));
+            }
+        }
+        Self::write_opt("/proc/gpufreqv2/gpufreq_power_limited", "ignore_thermal_protect 0");
+        Self::write_opt("/proc/gpufreqv2/gpufreq_power_limited", "ignore_pbm_limited 0");
+        Self::write_opt("/sys/module/fbt_cpu/parameters/thrm_limit_cpu", "1");
+        Self::write_opt("/sys/kernel/fpsgo/fbt/thrm_limit_cpu", "1");
+        Self::write_opt("/sys/kernel/eara_thermal/enable", "1");
+
+        // Restore KGSL & msm_thermal (QCOM)
+        Self::write_opt("/sys/class/kgsl/kgsl-3d0/throttling", "1");
+        Self::write_opt("/sys/class/kgsl/kgsl-3d0/thermal_pwrlevel", "0");
+        Self::write_opt("/sys/module/msm_thermal/parameters/enabled", "Y");
+        Self::write_opt("/sys/module/msm_thermal/core_control/enabled", "1");
+
+        // Re-enable thermal zone modes (skip battery charging zones while Hyper Charge is active)
+        for id in 0..128 {
+            let tz_dir = format!("/sys/class/thermal/thermal_zone{}", id);
+            if Path::new(&tz_dir).exists() {
+                let skip = Self::read_trimmed(format!("{}/type", tz_dir))
+                    .map(|t| Self::should_skip_restore_during_hyper(&t.to_lowercase(), hyper_charging))
+                    .unwrap_or(false);
+                if !skip {
+                    Self::write_opt(format!("{}/mode", tz_dir), "enabled");
+                }
+            }
+        }
+
+        // Reset cooling devices (skip BCCT/ABCCT/battery coolers while Hyper Charge is active)
+        for id in 0..128 {
+            let cdev_dir = format!("/sys/class/thermal/cooling_device{}", id);
+            if Path::new(&cdev_dir).exists() {
+                let skip = Self::read_trimmed(format!("{}/type", cdev_dir))
+                    .map(|t| Self::should_skip_restore_during_hyper(&t.to_lowercase(), hyper_charging))
+                    .unwrap_or(false);
+                if !skip {
+                    Self::write_opt(format!("{}/cur_state", cdev_dir), "0");
+                }
+            }
+        }
+        Self::un_isolate_all_cpus();
+    }
+
     /// Applies thermal mode (conservative, balanced, stable, gaming, extreme, bypass).
     pub fn set_mode(mode: &str) -> String {
         let m = mode.trim().to_lowercase();
         match m.as_str() {
             "conservative" | "balanced" | "default" | "default_oem" | "restore" => {
                 let hyper_charging = crate::hardware::ChargingRegulator::is_hyper_charging_active();
-                if hyper_charging {
-                    // Keep charging throttlers (mi_thermald, joyose, ituxd, thermalloadalgod) paused
-                    // while Hyper Charge is actively plugged in, even when CPU profile switches to balance/powersave.
-                    crate::hardware::ChargingRegulator::signal_processes(
-                        &["thermal-engine", "thermal-engine-v2", "iomanager"],
-                        false,
-                    );
-                    Self::un_isolate_all_cpus();
+                Self::restore_thermal_protections(hyper_charging);
+
+                // Lower non-battery skin zones back from Extreme/Gaming elevated trips (75-85C)
+                let fallback_limit = if m == "conservative" {
+                    46
                 } else {
-                    Self::unfreeze_oem_throttlers();
-                }
-
-                // Restore PPM (MTK)
-                Self::write_opt("/proc/ppm/policy_status", "3 1");
-                Self::write_opt("/proc/ppm/policy_status", "4 1");
-                Self::write_opt("/proc/ppm/policy_status", "5 1");
-                Self::write_opt("/proc/ppm/cpi/cpi_enabled", "1");
-                Self::write_opt(crate::hardware::mtk::MtkHardware::CPUFREQ_IMAX_THERMAL_PROTECT, "1");
-                crate::hardware::mtk::MtkHardware::restore_orig_imax();
-                if !hyper_charging {
-                    Self::write_opt(crate::hardware::mtk::MtkHardware::LYNX_THERMAL_SILENCER, "0");
-                }
-                crate::hardware::mtk::MtkHardware::restore_orig_gpu_max_khz();
-
-                // Restore GPU limits (MTK)
-                if Path::new("/proc/gpufreq/gpufreq_limit_table").exists() {
-                    for id in 3..=7 {
-                        Self::write_opt("/proc/gpufreq/gpufreq_limit_table", format!("{} 1 1", id));
-                    }
-                }
-                Self::write_opt("/sys/module/fbt_cpu/parameters/thrm_limit_cpu", "1");
-                Self::write_opt("/sys/kernel/fpsgo/fbt/thrm_limit_cpu", "1");
-                Self::write_opt("/sys/kernel/eara_thermal/enable", "1");
-
-                // Restore KGSL (QCOM)
-                Self::write_opt("/sys/class/kgsl/kgsl-3d0/throttling", "1");
-                Self::write_opt("/sys/class/kgsl/kgsl-3d0/thermal_pwrlevel", "0");
-
-                // Re-enable thermal zone modes (skip battery charging zones while Hyper Charge is active)
-                for id in 0..128 {
-                    let tz_dir = format!("/sys/class/thermal/thermal_zone{}", id);
-                    if Path::new(&tz_dir).exists() {
-                        let skip = Self::read_trimmed(format!("{}/type", tz_dir))
-                            .map(|t| Self::should_skip_restore_during_hyper(&t.to_lowercase(), hyper_charging))
-                            .unwrap_or(false);
-                        if !skip {
-                            Self::write_opt(format!("{}/mode", tz_dir), "enabled");
-                        }
-                    }
-                }
-
-                // Reset cooling devices (skip BCCT/ABCCT/battery coolers while Hyper Charge is active)
-                for id in 0..128 {
-                    let cdev_dir = format!("/sys/class/thermal/cooling_device{}", id);
-                    if Path::new(&cdev_dir).exists() {
-                        let skip = Self::read_trimmed(format!("{}/type", cdev_dir))
-                            .map(|t| Self::should_skip_restore_during_hyper(&t.to_lowercase(), hyper_charging))
-                            .unwrap_or(false);
-                        if !skip {
-                            Self::write_opt(format!("{}/cur_state", cdev_dir), "0");
-                        }
-                    }
-                }
-                Self::un_isolate_all_cpus();
+                    ConfigStore::get("thermal.custom_temp_limit_c")
+                        .and_then(|s| s.parse::<i32>().ok())
+                        .unwrap_or(52)
+                        .clamp(40, 65)
+                };
+                Self::set_limit_raw((fallback_limit as i64) * 1000);
 
                 "Thermal mode restored to OEM Baseline / Balanced.".to_string()
             }
 
             "stable" | "thermal_stable" => {
-                Self::unfreeze_oem_throttlers();
-                let _ = Command::new("cmd").args(&["thermalservice", "override-status", "0"]).output();
-
-                // Restore balanced OEM/system thermal curve without overwriting CPU profile rate limits or PPM safety policies.
-                Self::write_opt("/proc/cpufreq/cpufreq_imax_thermal_protect", "1");
-
-                // Restore standard GPU thermal throttling & calibrate skin trip point gently
-                if Path::new("/proc/gpufreq/gpufreq_limit_table").exists() {
-                    Self::write_opt("/proc/gpufreq/gpufreq_limit_table", "3 1 1");
-                    Self::write_opt("/proc/gpufreq/gpufreq_limit_table", "7 1 1");
-                }
+                let hyper_charging = crate::hardware::ChargingRegulator::is_hyper_charging_active();
+                Self::restore_thermal_protections(hyper_charging);
 
                 // Calibrate non-battery zones to user's configured temperature limit (default 50°C)
                 let custom_limit = ConfigStore::get("thermal.custom_temp_limit_c")
@@ -748,7 +757,6 @@ impl ThermalController {
                     .unwrap_or(50)
                     .clamp(40, 95);
                 Self::set_limit(custom_limit);
-                Self::un_isolate_all_cpus();
 
                 format!("Thermal mode configured to Thermal Stable ({}°C calibrated curve).", custom_limit)
             }

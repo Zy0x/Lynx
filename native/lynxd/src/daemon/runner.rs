@@ -338,6 +338,15 @@ impl DaemonRunner {
                 DecisionAction::ApplyProfile { target_profile, reason } => {
                     let switch_start = std::time::Instant::now();
                     Logger::info(if is_english() { format!("[DAEMON] Profile switch triggered -> '{}' (Reason: {})", target_profile, reason) } else { format!("[DAEMON] Peralihan profil dipicu -> '{}' (Alasan: {})", target_profile, reason) });
+                    if game_boost_active && !matches!(target_profile, "performance" | "extreme") {
+                        // Disengage Game Mode BEFORE committing Balance/Powersave so game_off() never overwrites Powersave.
+                        crate::subsystems::GameController::game_off();
+                        game_boost_active = false;
+                        game_boost_pkg = None;
+                        game_boost_pid = None;
+                        game_boost_recheck_at = None;
+                        game_mem_guard_at = None;
+                    }
                     if let Some(prof) = get_profile_by_name(target_profile) {
                         let plan = ExecutionPlan::build(&prof);
                         match ProfileExecutor::execute(&plan, false) {

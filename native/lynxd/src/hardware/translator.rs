@@ -651,6 +651,17 @@ impl HardwareTranslator {
                     Self::push_op(&mut ops, "MTK-PPM", "MediaTek PPM Power Throttling Restore", MtkHardware::PPM_POLICY_STATUS, "3 1", false);
                 }
 
+                // MediaTek FPSGO / Game Hook Cleanup on Balance & Powersave (zero leak if game_off wasn't run)
+                if !is_perf_or_ext {
+                    Self::push_op(&mut ops, "MTK-FPSGO", "FPSGO switch idleprefer restore", "/sys/kernel/fpsgo/fbt/switch_idleprefer", "1", false);
+                    Self::push_op(&mut ops, "MTK-FPSGO", "FPSGO down throttle restore", "/sys/kernel/fpsgo/fbt/enable_switch_down_throttle", "1", false);
+                    Self::push_op(&mut ops, "MTK-FPSGO", "FPSGO boost affinity release", MtkHardware::FBT_CPU_BOOST_AFFINITY, "0", false);
+                    Self::push_op(&mut ops, "MTK-FPSGO", "FPSGO rescue second release", MtkHardware::FBT_CPU_RESCUE_SECOND, "0", false);
+                    Self::push_op(&mut ops, "MTK-FPSGO", "FPSGO gcc release", MtkHardware::FBT_CPU_GCC_ENABLE, "0", false);
+                    Self::push_op(&mut ops, "MTK-FPSGO", "FPSGO gpu block boost release", "/sys/kernel/fpsgo/common/gpu_block_boost", "0 0 -1", false);
+                    Self::push_op(&mut ops, "MTK-FPSGO", "FPSGO force_onoff release", "/sys/kernel/fpsgo/common/force_onoff", "0", false);
+                }
+
                 // MediaTek Perfmgr EAS Boosting (note: kernel check_uclamp_value clamps strictly 0..=100!)
                 // Keep CGROUP_ROOT (`perfserv_uclamp_min`) conservative so efficiency/idle cores scale coolly,
                 // while directing high uclamp floor specifically to CGROUP_TA (`perfserv_ta_uclamp_min`).
@@ -798,8 +809,26 @@ impl HardwareTranslator {
                 if is_extreme || (profile.name == "performance" && !tier.is_low_end_ram && !tier.is_emmc_primary) {
                     Self::push_op(&mut ops, "GPUBW", "Qualcomm GPU bus bandwidth governor", QcomHardware::QCOM_GPUBW_GOV, "performance", false);
                     Self::push_op(&mut ops, "MEMLAT", "Qualcomm LPDDR bus bandwidth boost", format!("{}/governor", QcomHardware::QCOM_LLCC_DDR_BW), "performance", false);
-                } else if is_powersave {
-                    Self::push_op(&mut ops, "GPUBW", "Qualcomm GPU bus bandwidth governor", QcomHardware::QCOM_GPUBW_GOV, "powersave", false);
+                } else {
+                    let bw_gov_candidates: &[&str] = if is_powersave {
+                        &["powersave", "simple_ondemand", "bw_hwmon", "mem_latency", "gpubw_hwmon", "ondemand"]
+                    } else {
+                        &["bw_hwmon", "mem_latency", "gpubw_hwmon", "simple_ondemand", "ondemand", "powersave"]
+                    };
+                    for (subsys, desc, base_dir) in [
+                        ("GPUBW", "Qualcomm GPU bus bandwidth dynamic governor restore", "/sys/class/devfreq/soc:qcom,gpubw"),
+                        ("MEMLAT", "Qualcomm LPDDR bus bandwidth dynamic governor restore", QcomHardware::QCOM_LLCC_DDR_BW),
+                    ] {
+                        let gov_path = format!("{}/governor", base_dir);
+                        let avail_path = format!("{}/available_governors", base_dir);
+                        let avail_list = SysfsReader::read_trimmed(&avail_path).unwrap_or_default();
+                        let picked = bw_gov_candidates
+                            .iter()
+                            .copied()
+                            .find(|c| avail_list.split_whitespace().any(|a| a == *c))
+                            .unwrap_or(if is_powersave { "powersave" } else { "bw_hwmon" });
+                        Self::push_op(&mut ops, subsys, desc, gov_path, picked, false);
+                    }
                 }
 
                 // ── E. Qualcomm Adreno KGSL GPU Acceleration ────────────────
@@ -1027,9 +1056,11 @@ impl HardwareTranslator {
                         Self::push_op(&mut ops, "GPU", "Adreno KGSL force bus auto restore", QcomHardware::KGSL_FORCE_BUS_ON, "0", false);
                         Self::push_op(&mut ops, "GPU", "Adreno KGSL force clk auto restore", QcomHardware::KGSL_FORCE_CLK_ON, "0", false);
                         Self::push_op(&mut ops, "GPU", "Adreno KGSL force power rail auto restore", QcomHardware::KGSL_FORCE_RAIL_ON, "0", false);
+                        Self::push_op(&mut ops, "GPU", "Adreno KGSL restore active latency PMQoS", QcomHardware::KGSL_PMQOS_ACTIVE_LATENCY, "100", false);
                         Self::push_op(&mut ops, "GPU", "Adreno KGSL restore SPTP PC", QcomHardware::KGSL_SPTP_PC, "1", false);
                         Self::push_op(&mut ops, "GPU", "Adreno KGSL restore save restore", QcomHardware::KGSL_SKIPSAVERESTORE, "0", false);
                         Self::push_op(&mut ops, "GPU", "Adreno KGSL restore wake nice", QcomHardware::KGSL_WAKE_NICE, "0", false);
+                        Self::push_op(&mut ops, "GPU", "Adreno KGSL disable pinned LLC slice", QcomHardware::KGSL_GPU_LLC_SLICE, "0", false);
                     }
                 }
             }
@@ -1662,10 +1693,20 @@ impl HardwareTranslator {
             }
         }
 
-        // Dynamic Fsync (Dyn_Fsync) suspend during gaming
+        // Dynamic Fsync (Dyn_Fsync) & UFS clock gating restoration on Balance / Powersave
         let dyn_fsync = if is_perf_or_ext { "0" } else { "1" };
         for fsync_node in &["/sys/kernel/dyn_fsync/Dyn_fsync_active", "/sys/class/misc/fsynccontrol/fsync_enabled"] {
             Self::push_op(&mut ops, "Storage", "Dynamic Fsync storage barrier suspend", *fsync_node, dyn_fsync, false);
+        }
+        if !is_perf_or_ext {
+            Self::push_op(
+                &mut ops,
+                "Storage",
+                "Restore UFS controller clock gating",
+                "/sys/devices/platform/bootdevice/clkgate_enable",
+                "1",
+                false,
+            );
         }
 
         // ── 6. Network & Low-Latency TCP Stack ──────────────────────────────

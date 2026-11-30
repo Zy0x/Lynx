@@ -231,6 +231,23 @@ impl GpuController {
         out
     }
 
+    /// Resets dynamic GPU scaler flags synchronously on profile switch so Extreme/Game peak locks cannot leak into Balance/Powersave.
+    pub fn reset_dynamic_state_for_profile(profile_name: &str) {
+        let tier = match profile_name {
+            "extreme" => 3,
+            "performance" => 2,
+            "powersave" | "dormant" => 0,
+            _ => 1,
+        };
+        ACTIVE_GPU_PROFILE_TIER.store(tier, Ordering::Relaxed);
+        ACTIVE_PROFILE_IS_EXTREME.store(tier == 3, Ordering::Relaxed);
+        if tier < 2 {
+            ACTIVE_GAME_PEAK_LOCK.store(false, Ordering::Relaxed);
+            ACTIVE_WORKLOAD_IS_HEAVY.store(false, Ordering::Relaxed);
+            CURRENT_SCALER_STATE.store(0, Ordering::Relaxed);
+        }
+    }
+
     pub fn set_freq(min_mhz: u64, max_mhz: Option<u64>) -> String {
         Self::set_freq_internal(min_mhz, max_mhz, true)
     }

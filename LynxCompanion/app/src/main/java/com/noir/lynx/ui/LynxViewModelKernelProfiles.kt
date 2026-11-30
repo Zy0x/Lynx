@@ -268,6 +268,9 @@ internal fun LynxViewModel.selectKernelPerformanceProfile(
         if (gpuOverride == KernelProfileSelection.CUSTOM_OVERRIDE) {
             savedCustomGpu?.let { restoreCustomGpuPolicy(it) }
         } else {
+            if (clearOverrides && base != "extreme" && (_uiState.value.gpuInfo.isLocked || previousActiveProfile == "extreme")) {
+                LynxRepository.setGpuFreq(0L, 0L)
+            }
             val gpuPreset = (gpuOverride ?: profile.domainProfiles[ProfileDomain.GPU])?.let(::normalizeGpuPreset)
                 ?: when (base) { "powersave" -> "battery"; "performance" -> "esports"; "extreme" -> "extreme"; else -> "balanced" }
             applyGpuProfile(gpuPreset, context, fromMasterProfile = true)

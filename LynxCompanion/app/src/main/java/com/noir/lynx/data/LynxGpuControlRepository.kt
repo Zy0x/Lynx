@@ -493,6 +493,9 @@ internal object LynxGpuControlRepository {
                     setMaliDvfsMargin(0)
                     setFpsgoUltraRescue(false)
                     setMaliPowerPolicy("coarse_demand")
+                    setMaliCoreMask(false)
+                    QualcommAdrenoSiliconExt.setGpuLlcSlice(false)
+                    setAdrenoTzTargetLoad(90)
                     Shell.cmd(
                         "chmod 644 /sys/module/ged/parameters/ged_monitor_3D_fence_disable 2>/dev/null; " +
                         "echo 0 > /sys/module/ged/parameters/ged_monitor_3D_fence_disable 2>/dev/null; " +
@@ -521,6 +524,9 @@ internal object LynxGpuControlRepository {
                     setMaliDvfsMargin(10)
                     setFpsgoUltraRescue(false)
                     setMaliPowerPolicy("coarse_demand")
+                    setMaliCoreMask(false)
+                    QualcommAdrenoSiliconExt.setGpuLlcSlice(false)
+                    setAdrenoTzTargetLoad(80)
                     Shell.cmd(
                         "chmod 644 /sys/module/ged/parameters/ged_monitor_3D_fence_disable 2>/dev/null; " +
                         "echo 0 > /sys/module/ged/parameters/ged_monitor_3D_fence_disable 2>/dev/null; " +
