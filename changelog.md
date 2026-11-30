@@ -1,3 +1,23 @@
+# Lynx Universal [Peningkatan Batas Suhu Pemulihan MicroSD UHS 45,0°C] 7.0.0-RC514
+Released on: 2026-11-30
+> Lynx Kernel Manager v3.4.129
+
+### Penyempurnaan Ambang Termal Pemulihan MicroSD (`game.rs`)
+- **Ambang Pemulihan MicroSD UHS 96 MHz Dinaikkan (`40,0°C → 45,0°C`)**:
+  - Menaikkan batas suhu baterai pada `GameController::ensure_sd_uhs_96mhz_if_cool()` dari `40,0°C` menjadi **`45,0°C`** sehingga kartu MicroSD yang sempat turun ke `48 MHz` dapat segera kembali ke `96 MHz SDR104` (~44 MB/s) tanpa harus menunggu perangkat benar-benar dingin, selaras dengan profil ketahanan termal kernel dan perlindungan beban gim dunia terbuka.
+  - Biner native `lynxd` (`RC514`) langsung dibundel dalam `LynxCompanion v3.4.129` untuk menjaga konsistensi penuh lintas *cold reboot*.
+
+# Lynx Universal [Anti-Stutter Open-World Streaming, Prioritas Worker Render/Shader & Late-Activation Auto Floating HUD] 7.0.0-RC513
+Released on: 2026-11-30
+> Lynx Kernel Manager v3.4.128
+
+### Optimasi Streaming Aset, Thread Engine & Aktivasi HUD Otomatis (`game.rs`, `LynxAppAutomationService.kt`)
+- **Prioritas `EngineHeavyWorker` & `GpuDriverWorker` Anti-Stutter (`game.rs`)**:
+  - Menaikkan kelas prioritas `EngineHeavyWorker` (`UnityMultiRende`, `NativeThread`, `Job.Worker`) ke `nice -12` dengan penjadwalan RT I/O pada klaster worker serta membuka `GpuDriverWorker` (`mali-cmar-backe`) ke seluruh core (`all_mask`, `nice -12`) untuk mempercepat kompilasi shader & submission draw-call saat memasuki area baru tanpa mengganggu thread utama `UnityMain`/`UnityGfxDeviceW` (`nice -20`).
+  - Menambahkan pemulihan otomatis MicroSD UHS non-blocking pada siklus `game_on()` / `game_off()`.
+- **Aktivasi Instan `Auto Floating HUD` Saat Aplikasi Sudah Berjalan (`LynxAppAutomationService.kt`)**:
+  - Menambahkan pelacakan `autoHudAttemptedPkg` sehingga ketika aturan `autoFloatingHud` baru diaktifkan atau diperbarui saat gim sudah berjalan di latar depan, Floating HUD langsung muncul tanpa perlu menutup dan membuka ulang gim.
+
 # Lynx Universal [Zero-Glitch Hz Sync, Touch Game Mode & Driver PMU Leak Closure, Non-Hardcoded Topology] 7.0.0-RC512
 Released on: 2026-11-30
 > Lynx Kernel Manager v3.4.127
