@@ -90,11 +90,13 @@ class LynxThermalGuardService : Service() {
         serviceScope.launch {
             Log.i(TAG, "Thermal Guard Watchdog loop started. Batt Limit: ${batteryWarningC}°C, SoC Emergency: ${socEmergencyC}°C")
             while (isActive && isWatchdogRunning) {
+                val screenOnNow = isScreenOn
+                var isHyperCharging = false
                 try {
-                    val chg = LynxRepository.readState().charging
-                    val isHyperCharging = chg.chargingMode == "hyper" || chg.extremeChargingEnabled
+                    if (screenOnNow) {
+                        val chg = LynxRepository.readState().charging
+                        isHyperCharging = chg.chargingMode == "hyper" || chg.extremeChargingEnabled
 
-                    if (isScreenOn) {
                         val zones = LynxRepository.readThermalZones()
                         val battTemp = zones.firstOrNull { 
                             val t = it.type.lowercase()
@@ -121,7 +123,7 @@ class LynxThermalGuardService : Service() {
                 } catch (e: Exception) {
                     Log.e(TAG, "Watchdog polling cycle error: ${e.message}")
                 }
-                delay(3000L)
+                delay(if (!screenOnNow) 15000L else if (isHyperCharging) 3000L else 5000L)
             }
         }
     }

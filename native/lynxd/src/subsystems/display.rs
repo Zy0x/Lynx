@@ -16,9 +16,11 @@ pub const SESSION_HZ_OVERRIDE_PATH: &str = "/dev/lynx_session_hz_override";
 static CURRENT_DISPLAY_HZ: AtomicU32 = AtomicU32::new(0);
 static LAST_HZ_CHANGE_MS: AtomicU64 = AtomicU64::new(0);
 static LAST_GAME_HZ_VERIFY_MS: AtomicU64 = AtomicU64::new(0);
-static LAST_LOCK_CFG_CHECK_MS: AtomicU64 = AtomicU64::new(0);
+static LAST_CFG_MTIME_MS: AtomicU64 = AtomicU64::new(0);
+static LAST_CFG_SIZE: AtomicU64 = AtomicU64::new(0);
 static CACHED_REFRESH_LOCK_HZ: AtomicU32 = AtomicU32::new(0);
 static WAS_HZ_LOCKED: AtomicBool = AtomicBool::new(false);
+static LAST_NVT_GAMING_STATE: AtomicU32 = AtomicU32::new(0); // 0=unset, 1=off, 2=on
 
 #[derive(Debug, Clone, Default)]
 pub struct DisplayModeTable {
@@ -268,22 +270,37 @@ impl DisplayController {
             .unwrap_or(60)
     }
 
+    fn sync_nvt_game_mode(is_gaming_or_perf: bool) {
+        let user_forced = ConfigStore::get("display_touch.nvt_game_mode")
+            .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "true" | "1"))
+            .unwrap_or(false);
+        let enable = is_gaming_or_perf || user_forced;
+        let state_code = if enable { 2u32 } else { 1u32 };
+        if LAST_NVT_GAMING_STATE.swap(state_code, Ordering::Relaxed) != state_code {
+            Self::write_opt("/proc/nvt_game_mode", if enable { "1" } else { "0" });
+        }
+    }
+
     /// Aligns CFS scheduler preemption tightness & HWC/Touch responsiveness to active display refresh rate:
-    /// - High refresh (>= 90Hz, 8.33ms/frame at 120Hz): tighter preemption (6ms / 1.0ms / 0.75ms / 1.0ms)
-    ///   plus Novatek 15MHz SPI & game mode so 120Hz pacing stays flat with zero missed VSyncs.
-    /// - Standard 60Hz (16.67ms/frame): preserves golden 60Hz cache-affinity tuning (8ms / 1.5ms / 1.5ms / 1.5ms)
-    ///   while still elevating HWC VSyncThread_0 to SCHED_FIFO & foreground cpuset.
-    fn sync_cfs_and_hwc_for_hz(target_hz: u32) {
+    /// - High refresh (>= 90Hz): scales preemption latency proportionally to frame period (90Hz ~7.5ms,
+    ///   120Hz ~6.25ms, 144Hz ~5.2ms) without locking Novatek touch game mode during desktop Auto idle.
+    /// - Standard 60Hz (16.67ms/frame): preserves 60Hz cache-affinity tuning (8ms / 1.5ms / 1.5ms / 1.5ms)
+    ///   and explicitly releases Novatek game mode when not actively gaming.
+    fn sync_cfs_and_hwc_for_hz(target_hz: u32, is_gaming_or_perf: bool) {
+        Self::sync_nvt_game_mode(is_gaming_or_perf);
         if target_hz >= 90 {
-            Self::write_opt("/proc/sys/kernel/sched_latency_ns", "6000000");
-            Self::write_opt("/proc/sys/kernel/sched_min_granularity_ns", "1000000");
-            Self::write_opt("/proc/sys/kernel/sched_wakeup_granularity_ns", "750000");
+            let frame_ns = 1_000_000_000u32 / target_hz.max(60);
+            let latency_ns = ((frame_ns * 3) / 4).clamp(5_000_000, 7_500_000);
+            let min_gran_ns = (frame_ns / 8).clamp(800_000, 1_250_000);
+            let wakeup_gran_ns = ((frame_ns * 9) / 100).clamp(600_000, 1_000_000);
+            Self::write_opt("/proc/sys/kernel/sched_latency_ns", &latency_ns.to_string());
+            Self::write_opt("/proc/sys/kernel/sched_min_granularity_ns", &min_gran_ns.to_string());
+            Self::write_opt("/proc/sys/kernel/sched_wakeup_granularity_ns", &wakeup_gran_ns.to_string());
             Self::write_opt("/proc/sys/kernel/sched_migration_cost_ns", "1000000");
-            Self::write_opt("/proc/nvt_game_mode", "1");
             // Keep NT36672C SPI at verified 15MHz (20MHz degrades flex signal integrity to fw_ver=0xFF)
             Self::write_opt("/proc/nvt_spi_speed", "15000000");
             let _ = Self::run_cmd("setprop", &["persist.sys.sf.disable_hwc_overlays", "0"]);
-            // Un-trap HWC composer@2.1 across all non-prime cores (0-5) & elevate VSyncThread_0 to SCHED_FIFO
+            // Un-trap HWC composer@2.1 across all non-prime cores & elevate VSyncThread_0 to SCHED_FIFO
             crate::subsystems::game::GameController::prioritize_surfaceflinger(-20);
         } else {
             Self::write_opt("/proc/sys/kernel/sched_latency_ns", "8000000");
@@ -297,37 +314,50 @@ impl DisplayController {
     /// Universally configures hardware composer, Android framework settings, and panel sysfs nodes.
     /// Used when a static fixed refresh rate is locked by the user.
     pub fn apply_hz_hardware(target_hz: u32, sf_id: Option<i32>) {
-        // 1. Universal Android settings provider & DisplayManager user-preferred mode alignment FIRST
-        // (Must execute before SurfaceFlinger 1035 so DisplayManager policy updates don't overwrite the HWC lock.)
-        let hz_str = format!("{}.0", target_hz);
-        let target_str = target_hz.to_string();
-        let modes = Self::get_display_modes();
-        if modes.width > 0 && modes.height > 0 {
-            let _ = Self::run_cmd(
-                "cmd",
-                &[
-                    "display",
-                    "set-user-preferred-display-mode",
-                    &modes.width.to_string(),
-                    &modes.height.to_string(),
-                    &target_str,
-                    "0",
-                ],
-            );
-        }
-        Self::sync_android_refresh_settings(&hz_str, &target_str);
-
-        // 2. Kernel / Vendor Panel Sysfs Nodes & 120Hz CFS/HWC alignment
-        Self::write_panel_fps_nodes(&target_str);
-        Self::sync_cfs_and_hwc_for_hz(target_hz);
-
-        // 3. Direct SurfaceFlinger HWC mode switch LAST so activeMode stays pinned post-boot
+        // 1. Direct SurfaceFlinger HWC mode switch FIRST (sub-5ms visual transition)
         if let Some(id) = sf_id {
             let _ = Self::run_cmd("service", &["call", "SurfaceFlinger", "1035", "i32", &id.to_string()]);
         }
+
+        // 2. Kernel / Vendor Panel Sysfs Nodes & CFS/HWC alignment immediately
+        let hz_str = format!("{}.0", target_hz);
+        let target_str = target_hz.to_string();
+        let active_prof = ConfigStore::get("active_profile").unwrap_or_else(|| "balance".to_string());
+        let is_perf = matches!(active_prof.as_str(), "performance" | "extreme");
+        Self::write_panel_fps_nodes(&target_str);
+        Self::sync_cfs_and_hwc_for_hz(target_hz, is_perf);
+
+        // 3. Synchronize Android Settings Provider & DisplayManager in ONE batched shell invocation
+        // (avoids 8x serial Java `settings`/`cmd` forks that previously stalled transition for ~2s),
+        // then re-assert SurfaceFlinger 1035 so DisplayManager policy updates never override the lock.
+        let modes = Self::get_display_modes();
+        let w = modes.width;
+        let h = modes.height;
+        std::thread::spawn(move || {
+            if w > 0 && h > 0 {
+                let _ = Self::run_cmd(
+                    "cmd",
+                    &[
+                        "display",
+                        "set-user-preferred-display-mode",
+                        &w.to_string(),
+                        &h.to_string(),
+                        &target_str,
+                        "0",
+                    ],
+                );
+            }
+            Self::sync_android_refresh_settings(&hz_str, &target_str);
+            if let Some(id) = sf_id {
+                if Self::effective_refresh_lock_hz() == target_hz {
+                    let _ = Self::run_cmd("service", &["call", "SurfaceFlinger", "1035", "i32", &id.to_string()]);
+                }
+            }
+        });
     }
 
-    /// Reads ephemeral session override (/dev/lynx_session_hz_override) first, then persistent config.json.
+    /// Reads ephemeral session override (/dev/lynx_session_hz_override) first, then persistent config.json
+    /// using fast `stat` mtime/size invalidation so UI changes are visible immediately with zero 1.5s rollback glitch.
     pub fn effective_refresh_lock_hz() -> u32 {
         if let Ok(raw) = fs::read_to_string(SESSION_HZ_OVERRIDE_PATH) {
             if let Ok(hz) = raw.trim().parse::<u32>() {
@@ -336,26 +366,38 @@ impl DisplayController {
                 }
             }
         }
-        let now_check_ms = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_millis() as u64;
-        let last_cfg_ms = LAST_LOCK_CFG_CHECK_MS.load(Ordering::Relaxed);
-        if last_cfg_ms == 0 || now_check_ms.saturating_sub(last_cfg_ms) >= 1500 {
-            LAST_LOCK_CFG_CHECK_MS.store(now_check_ms, Ordering::Relaxed);
+        let cfg_path = ConfigStore::resolve_config_path();
+        if let Ok(meta) = fs::metadata(&cfg_path) {
+            let mtime_ms = meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                .map(|d| d.as_millis() as u64)
+                .unwrap_or(0);
+            let size = meta.len();
+            let prev_mtime = LAST_CFG_MTIME_MS.load(Ordering::Relaxed);
+            let prev_size = LAST_CFG_SIZE.load(Ordering::Relaxed);
+            if prev_mtime != 0 && prev_mtime == mtime_ms && prev_size == size {
+                return CACHED_REFRESH_LOCK_HZ.load(Ordering::Relaxed);
+            }
             let parsed = ConfigStore::get("display_touch.refresh_rate_lock")
                 .and_then(|v| v.parse::<u32>().ok())
                 .unwrap_or(0);
             CACHED_REFRESH_LOCK_HZ.store(parsed, Ordering::Relaxed);
-            parsed
-        } else {
-            CACHED_REFRESH_LOCK_HZ.load(Ordering::Relaxed)
+            LAST_CFG_MTIME_MS.store(mtime_ms.max(1), Ordering::Relaxed);
+            LAST_CFG_SIZE.store(size, Ordering::Relaxed);
+            return parsed;
         }
+        CACHED_REFRESH_LOCK_HZ.load(Ordering::Relaxed)
     }
 
     /// Smooth zero-jitter adaptive rate adjustment for Auto mode.
     /// Switches SurfaceFlinger HWC & panel sysfs cleanly while keeping Android's Auto bounds (min < peak, user=0).
     pub fn apply_hz_auto(target_hz: u32, sf_id: Option<i32>) {
+        Self::apply_hz_auto_state(target_hz, sf_id, false);
+    }
+
+    fn apply_hz_auto_state(target_hz: u32, sf_id: Option<i32>, is_gaming_or_perf: bool) {
         let target_str = target_hz.to_string();
 
         // 1. Direct SurfaceFlinger HWC mode switch (instant zero-latency mode change)
@@ -365,7 +407,7 @@ impl DisplayController {
 
         // 2. Kernel / Vendor Panel Sysfs Nodes & CFS/HWC alignment
         Self::write_panel_fps_nodes(&target_str);
-        Self::sync_cfs_and_hwc_for_hz(target_hz);
+        Self::sync_cfs_and_hwc_for_hz(target_hz, is_gaming_or_perf);
 
         // 3. Keep Android settings in genuine Auto range (min = low_hz, peak = high_hz, user = 0)
         // so DisplayManager & LynxCompanion always reflect Auto rather than a fixed lock.
@@ -378,30 +420,35 @@ impl DisplayController {
     }
 
     fn sync_android_auto_refresh_settings(min_hz_str: &str, peak_hz_str: &str) {
-        let _ = Self::run_cmd("settings", &["put", "system", "min_refresh_rate", min_hz_str]);
-        let _ = Self::run_cmd("settings", &["put", "system", "peak_refresh_rate", peak_hz_str]);
-        let _ = Self::run_cmd("settings", &["put", "system", "user_refresh_rate", "0"]);
-        let _ = Self::run_cmd("settings", &["put", "secure", "user_refresh_rate", "0"]);
-        let _ = Self::run_cmd("settings", &["put", "global", "min_refresh_rate", min_hz_str]);
-        let _ = Self::run_cmd("settings", &["put", "global", "peak_refresh_rate", peak_hz_str]);
-        let _ = Self::run_cmd("settings", &["put", "global", "user_refresh_rate", "0"]);
+        let cmd = format!(
+            "settings put system min_refresh_rate {min} 2>/dev/null; \
+             settings put system peak_refresh_rate {peak} 2>/dev/null; \
+             settings put system user_refresh_rate 0 2>/dev/null; \
+             settings put secure user_refresh_rate 0 2>/dev/null; \
+             settings put global min_refresh_rate {min} 2>/dev/null; \
+             settings put global peak_refresh_rate {peak} 2>/dev/null; \
+             settings put global user_refresh_rate 0 2>/dev/null",
+            min = min_hz_str,
+            peak = peak_hz_str,
+        );
+        let _ = Self::run_cmd("sh", &["-c", &cmd]);
     }
 
     fn sync_android_refresh_settings(hz_str: &str, target_str: &str) {
-        let _ = Self::run_cmd("settings", &["put", "system", "min_refresh_rate", hz_str]);
-        let _ = Self::run_cmd("settings", &["put", "system", "peak_refresh_rate", hz_str]);
-        let _ = Self::run_cmd("settings", &["put", "system", "user_refresh_rate", target_str]);
-        let _ = Self::run_cmd("settings", &["put", "secure", "user_refresh_rate", target_str]);
-        let _ = Self::run_cmd("settings", &["put", "global", "min_refresh_rate", hz_str]);
-        let _ = Self::run_cmd("settings", &["put", "global", "peak_refresh_rate", hz_str]);
-        let _ = Self::run_cmd("settings", &["put", "global", "user_refresh_rate", target_str]);
-        if let Ok(out) = Self::run_cmd("settings", &["get", "system", "tran_refresh_mode"]) {
-            let cur = String::from_utf8_lossy(&out.stdout);
-            let cur_t = cur.trim();
-            if !cur_t.is_empty() && cur_t != "null" {
-                let _ = Self::run_cmd("settings", &["put", "system", "tran_refresh_mode", target_str]);
-            }
-        }
+        let cmd = format!(
+            "settings put system min_refresh_rate {hz} 2>/dev/null; \
+             settings put system peak_refresh_rate {hz} 2>/dev/null; \
+             settings put system user_refresh_rate {t} 2>/dev/null; \
+             settings put secure user_refresh_rate {t} 2>/dev/null; \
+             settings put global min_refresh_rate {hz} 2>/dev/null; \
+             settings put global peak_refresh_rate {hz} 2>/dev/null; \
+             settings put global user_refresh_rate {t} 2>/dev/null; \
+             tr=$(settings get system tran_refresh_mode 2>/dev/null); \
+             [ -n \"$tr\" ] && [ \"$tr\" != \"null\" ] && settings put system tran_refresh_mode {t} 2>/dev/null",
+            hz = hz_str,
+            t = target_str,
+        );
+        let _ = Self::run_cmd("sh", &["-c", &cmd]);
     }
 
     /// Immediate sub-1ms hardware touch boost notification triggered by TouchDetector thread.
@@ -571,6 +618,8 @@ impl DisplayController {
             low_hz
         };
 
+        Self::sync_nvt_game_mode(is_game);
+
         let current_hz = CURRENT_DISPLAY_HZ.load(Ordering::Relaxed);
         if target_hz != current_hz {
             let last_change = LAST_HZ_CHANGE_MS.load(Ordering::Relaxed);
@@ -579,7 +628,7 @@ impl DisplayController {
             // Dwell time (1500ms, or 2500ms in multitask) when stepping down to prevent visual flapping.
             if target_hz > current_hz || now_ms.saturating_sub(last_change) >= dwell_ms {
                 let sf_id = modes.sf_modes.iter().find(|(h, _)| *h == target_hz).map(|(_, id)| *id);
-                Self::apply_hz_auto(target_hz, sf_id);
+                Self::apply_hz_auto_state(target_hz, sf_id, is_game);
                 CURRENT_DISPLAY_HZ.store(target_hz, Ordering::Relaxed);
                 LAST_HZ_CHANGE_MS.store(now_ms, Ordering::Relaxed);
                 LAST_GAME_HZ_VERIFY_MS.store(now_ms, Ordering::Relaxed);
@@ -600,7 +649,7 @@ impl DisplayController {
                 if let Some(live_hz) = Self::probe_live_active_hz() {
                     if live_hz + 5 < target_hz {
                         let sf_id = modes.sf_modes.iter().find(|(h, _)| *h == target_hz).map(|(_, id)| *id);
-                        Self::apply_hz_auto(target_hz, sf_id);
+                        Self::apply_hz_auto_state(target_hz, sf_id, true);
                         LAST_HZ_CHANGE_MS.store(now_ms, Ordering::Relaxed);
                         Logger::info(format!(
                             "[DISPLAY] Anti-drift healed activeMode: {} Hz -> {} Hz (App: {:?})",

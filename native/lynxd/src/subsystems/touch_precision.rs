@@ -130,7 +130,7 @@ impl TouchPrecisionController {
         let micro_gain = Self::read_i64("display_touch.nvt_micro_gain", Self::DEFAULT_MICRO_GAIN, 0, 12);
         let edge_guard = Self::read_i64("display_touch.nvt_edge_guard_px", Self::DEFAULT_EDGE_GUARD_PX, 0, 240);
         let spi_hz = Self::read_i64("display_touch.nvt_spi_speed_hz", Self::DEFAULT_SPI_SPEED_HZ, 4_800_000, 24_000_000);
-        let game_mode = Self::read_bool("display_touch.nvt_game_mode", true);
+        let game_mode = Self::read_bool("display_touch.nvt_game_mode", false);
         let hop_fix = Self::read_bool("display_touch.nvt_hop_fix", true);
         let jitter_lvl = Self::read_i64("display_touch.nvt_jitter_level", 0, 0, 3);
         let smooth_lvl = Self::read_i64("display_touch.nvt_smooth_level", 0, 0, 3);
@@ -301,7 +301,7 @@ impl TouchPrecisionController {
             .unwrap_or_else(|| Self::read_bool("display_touch.touch_irq_big_cores", true));
         let game_mode = Self::read_node_i64(Self::NVT_GAME_MODE_NODE)
             .map(|v| v != 0)
-            .unwrap_or_else(|| Self::read_bool("display_touch.nvt_game_mode", true));
+            .unwrap_or_else(|| Self::read_bool("display_touch.nvt_game_mode", false));
         let spi_raw = fs::read_to_string(Self::NVT_SPI_SPEED_NODE).unwrap_or_default();
         let spi_hz = spi_raw
             .split_whitespace()

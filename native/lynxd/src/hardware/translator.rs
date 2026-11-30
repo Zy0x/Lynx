@@ -1875,8 +1875,40 @@ impl HardwareTranslator {
             false,
         );
 
-        // ── 7. Display & Touch Game Mode ────────────────────────────────────
-        let touch_val = if is_perf_or_ext { "1" } else { "0" };
+        // ── 7. Display, Touch Game Mode & Driver Perf Flags ─────────────────
+        let perf_flag = if is_perf_or_ext { "1" } else { "0" };
+        Self::push_op(
+            &mut ops,
+            "Display",
+            "QCOM DRM core performance mode",
+            "/d/dri/0/debug/core_perf/perf_mode",
+            perf_flag,
+            false,
+        );
+        Self::push_op(
+            &mut ops,
+            "CPU",
+            "MediaTek syslimiter force disable",
+            "/proc/perfmgr/syslimiter/syslimiter_force_disable",
+            perf_flag,
+            false,
+        );
+        for pmu_node in &[
+            "/sys/devices/system/cpu/perf/gpu_pmu_enable",
+            "/sys/devices/system/cpu/perf/fuel_gauge_enable",
+            "/sys/devices/system/cpu/perf/enable",
+            "/sys/devices/system/cpu/perf/charger_enable",
+        ] {
+            Self::push_op(
+                &mut ops,
+                "CPU",
+                "MediaTek Perf PMU hardware counter",
+                *pmu_node,
+                perf_flag,
+                false,
+            );
+        }
+        let touch_val = perf_flag;
         for tnode in &[
             "/proc/nvt_game_mode",
             "/sys/class/touch/touch_dev/touch_game_mode",

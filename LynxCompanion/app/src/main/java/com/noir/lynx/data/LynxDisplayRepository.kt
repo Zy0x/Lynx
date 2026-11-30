@@ -126,7 +126,10 @@ internal object LynxDisplayRepository {
                 "# Ephemeral session override: baseline config.json refresh_rate_lock preserved"
             }
             val script = """
+                # Sync daemon & session lock FIRST so Dynamic Display Scaler never rolls SurfaceFlinger
+                # back to the previous refresh rate mid-transition (eliminates 60 -> 90 -> 60 -> 90 glitch).
                 $sessionCmd
+                $persistCmd
 
                 # 1. Standard Android Settings Provider
                 settings put system min_refresh_rate $minVal 2>/dev/null
@@ -151,17 +154,10 @@ internal object LynxDisplayRepository {
                     # Release backdoor lock to allow adaptive / dynamic switching
                     service call SurfaceFlinger 1035 i32 -1 2>/dev/null
                 else
-                    # Query exact SurfaceFlinger mode index matching target Hz
-                    sf_mode=${'$'}(dumpsys SurfaceFlinger 2>/dev/null | grep -E "id=[0-9]+.*refreshRate=$hz\." | grep -oE 'id=[0-9]+' | cut -d= -f2 | head -n 1)
+                    # Query exact SurfaceFlinger mode index matching target Hz (integer or decimal refreshRate/fps)
+                    sf_mode=${'$'}(dumpsys SurfaceFlinger 2>/dev/null | grep -E "id=[0-9]+.*(refreshRate|fps)=${hz}(\.[0-9]+|[^0-9]|$)" | grep -oE 'id=[0-9]+' | cut -d= -f2 | head -n 1)
                     if [ -n "${'$'}sf_mode" ]; then
                         service call SurfaceFlinger 1035 i32 "${'$'}sf_mode" 2>/dev/null
-                    else
-                        # Fallback: query dumpsys display supported modes (1-based index)
-                        disp_mode=${'$'}(dumpsys display 2>/dev/null | grep -E "id=[0-9]+.*fps=$hz\." | grep -oE 'id=[0-9]+' | cut -d= -f2 | head -n 1)
-                        if [ -n "${'$'}disp_mode" ]; then
-                            sf_idx=${'$'}((disp_mode - 1))
-                            service call SurfaceFlinger 1035 i32 "${'$'}sf_idx" 2>/dev/null
-                        fi
                     fi
                 fi
 
@@ -174,8 +170,6 @@ internal object LynxDisplayRepository {
                         echo "$hz" > "${'$'}node" 2>/dev/null
                     fi
                 done
-
-                $persistCmd
 
                 echo ok
             """.trimIndent()

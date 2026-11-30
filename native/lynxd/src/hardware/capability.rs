@@ -1096,9 +1096,9 @@ impl HardwareCapability {
             }
         }
 
-        let core_ctl_available = Path::new("/sys/devices/system/cpu/cpu0/core_ctl").exists()
-            || Path::new("/sys/devices/system/cpu/cpu4/core_ctl").exists()
-            || Path::new("/sys/devices/system/cpu/cpu6/core_ctl").exists();
+        let core_ctl_available = (0..32usize).any(|idx| {
+            Path::new(&format!("/sys/devices/system/cpu/cpu{}/core_ctl", idx)).exists()
+        });
 
         SchedulerCapability {
             uclamp_min_node,

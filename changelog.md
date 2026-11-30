@@ -1,3 +1,22 @@
+# Lynx Universal [Zero-Glitch Hz Sync, Touch Game Mode & Driver PMU Leak Closure, Non-Hardcoded Topology] 7.0.0-RC512
+Released on: 2026-11-30
+> Lynx Kernel Manager v3.4.127
+
+### Penutupan Glitch Transisi Hz & Kebocoran Handle/Counter Putaran ke-2 (`display.rs`, `touch_precision.rs`, `system.rs`, `translator.rs`, `LynxDisplayRepository.kt`, `LynxThermalGuardService.kt`)
+- **Sinkronisasi Atomik Anti-Glitch Pengalihan Refresh Rate (`LynxDisplayRepository.kt`, `display.rs`, `LynxStateParser.kt`)**:
+  - Menyinkronkan pembaruan `display_touch.refresh_rate_lock` & `/dev/lynx_session_hz_override` **terlebih dahulu** sebelum eksekusi `settings`/`DisplayManager`/`SurfaceFlinger 1035`, serta mengganti cache `1500 ms` di `effective_refresh_lock_hz()` dengan invalidasi berbasis `mtime`+ukuran berkas `config.json` (zero rollback 60 -> 90 -> 60 -> 90 saat daemon aktif).
+  - Mengubah fallback default kunci yang hilang pada `LynxStateParser` dari `120` menjadi `0` (Auto).
+- **Penutupan Kebocoran Novatek Touch Game Mode & Penskalaan CFS Dinamis (`display.rs`, `touch_precision.rs`)**:
+  - Memisahkan status `/proc/nvt_game_mode` agar hanya aktif saat bermain game (`Game`) atau profil `Performance`/`Extreme`, serta langsung dipulihkan ke `0` saat kembali ke desktop/`Balance`/`Powersave` (tidak lagi menyala permanen hanya karena sentuhan `90/120Hz`).
+  - Menskalakan `sched_latency_ns`, `min_granularity_ns`, dan `wakeup_granularity_ns` secara proporsional terhadap periode frame panel aktif (`>= 90Hz`).
+- **Pembersihan Kebocoran Boot Counter PMU, Syslimiter, DRM Perf & Watchdog Layar Mati (`system.rs`, `translator.rs`, `LynxThermalGuardService.kt`)**:
+  - Menghentikan pengaktifan tanpa syarat `syslimiter_force_disable = 1`, penghitung hardware `/sys/devices/system/cpu/perf/*_enable = 1`, dan `/d/dri/0/debug/core_perf/perf_mode = 1` saat boot, serta memindahkannya agar dikelola sesuai profil di `HardwareTranslator` (`0` di `Balance`/`Powersave`, `1` di `Performance`/`Extreme`).
+  - Memindahkan `LynxRepository.readState()` di `LynxThermalGuardService` ke dalam cabang layar menyala dengan interval tidur layar mati `15 detik`.
+
+### Penghapusan Hardcode Multi-Perangkat (`platforms/mtk/system.prop`, `service.sh`, `capability.rs`, `system.rs`)
+- **Standarisasi `Zero-Default-Risk` untuk `platforms/mtk/system.prop`**: Menghapus fase VSync statis khusus 120Hz (`debug.sf.high_fps_*`), flag kompositor berisiko (`latch_unsignaled`, `disable_backpressure`), pembatas blobcache tetap, dan paksaan global `aaudio.mmap_policy=1` agar panel 60/90/120/144Hz serta perangkat MediaTek Dimensity modern menggunakan kalibrasi OEM masing-masing, sementara perbaikan audio MT67xx legacy tetap diterapkan secara adaptif oleh `lynxd`.
+- **Topologi Dinamis `service.sh` & `capability.rs`**: Menghitung bitmask `RPS/XPS` non-Peak CPU langsung dari klaster `cpufreq/policy*` (menghapus patokan `CPU_MASK == 255 -> 3e`) dan memindai `core_ctl` secara dinamis di semua core.
+
 # Lynx Universal [Restorasi Mutlak Wi-Fi Power Save & CAM 0 pada Balance/Game-Off] 7.0.0-RC511
 Released on: 2026-11-30
 > Lynx Kernel Manager v3.4.126

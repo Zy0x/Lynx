@@ -28,7 +28,7 @@ impl SystemController {
         let sched_tunables = [
             ("/proc/sys/kernel/sched_tunable_scaling", "0"),
             ("/proc/sys/kernel/sched_child_runs_first", "0"),
-            ("/proc/sys/kernel/timer_migration", "0"),
+            ("/proc/sys/kernel/timer_migration", "1"),
             ("/proc/sys/kernel/sched_autogroup_enabled", "1"),
             ("/proc/sys/kernel/sched_min_task_util_for_boost", "15"),
             ("/proc/sys/kernel/sched_min_task_util_for_colocation", "0"),
@@ -110,16 +110,14 @@ impl SystemController {
                 Self::write_opt("/sys/module/ged/parameters/ged_monitor_3D_fence_debug", "0");
                 Self::write_opt("/sys/module/ged/parameters/ged_monitor_3D_fence_systrace", "0");
                 Self::write_opt("/proc/ged/hal/ged_kpi", "0");
-                Self::write_opt("/proc/perfmgr/syslimiter/syslimiter_force_disable", "1");
-                Self::write_opt("/proc/perfmgr/syslimiter/syslimiter_fps_60", "0");
-                Self::write_opt("/proc/perfmgr/syslimiter/syslimiter_fps_90", "0");
-                Self::write_opt("/proc/perfmgr/syslimiter/syslimiter_fps_120", "0");
-                Self::write_opt("/proc/perfmgr/syslimiter/syslimiter_fps_144", "0");
-                Self::write_opt("/sys/devices/system/cpu/perf/gpu_pmu_enable", "1");
-                Self::write_opt("/sys/devices/system/cpu/perf/fuel_gauge_enable", "1");
-                Self::write_opt("/sys/devices/system/cpu/perf/enable", "1");
-                Self::write_opt("/sys/devices/system/cpu/perf/charger_enable", "1");
-                count += 15;
+                // Keep syslimiter & kernel Perf PMU hardware counters disabled at baseline;
+                // HardwareTranslator enables them selectively in Performance / Extreme profiles.
+                Self::write_opt("/proc/perfmgr/syslimiter/syslimiter_force_disable", "0");
+                Self::write_opt("/sys/devices/system/cpu/perf/gpu_pmu_enable", "0");
+                Self::write_opt("/sys/devices/system/cpu/perf/fuel_gauge_enable", "0");
+                Self::write_opt("/sys/devices/system/cpu/perf/enable", "0");
+                Self::write_opt("/sys/devices/system/cpu/perf/charger_enable", "0");
+                count += 11;
             }
             crate::hardware::detector::Vendor::Qualcomm => {
                 let kgsl = "/sys/class/kgsl/kgsl-3d0";
@@ -134,15 +132,15 @@ impl SystemController {
                     Self::write_opt(format!("{}/log_level_pwr", dbg), "0");
                 }
                 Self::write_opt("/sys/module/cpu_boost/parameters/sched_boost_on_input", "0");
-                Self::write_opt("/sys/module/cpu_boost/parameters/input_boost_ms", "40");
-                Self::write_opt("/proc/sys/kernel/sched_walt_io_is_busy", "1");
+                Self::write_opt("/proc/sys/kernel/sched_walt_io_is_busy", "0");
                 Self::write_opt("/proc/sys/kernel/sched_walt_cross_window_migration", "1");
-                Self::write_opt("/d/dri/0/debug/core_perf/perf_mode", "1");
+                // Keep MDP/DPU core_perf baseline dynamic; HardwareTranslator boosts only in Perf/Extreme.
+                Self::write_opt("/d/dri/0/debug/core_perf/perf_mode", "0");
                 Self::write_opt("/sys/module/subsystem_restart/parameters/enable_ramdumps", "0");
                 Self::write_opt("/sys/module/subsystem_restart/parameters/enable_mini_ramdumps", "0");
                 let _ = Command::new("stop").arg("cnss_diag").output();
                 let _ = Command::new("stop").arg("vendor.cnss_diag").output();
-                count += 20;
+                count += 19;
             }
             crate::hardware::detector::Vendor::Generic => {}
         }
@@ -325,6 +323,25 @@ impl SystemController {
         if supports_skip_dmg {
             prop_cmds.push("setprop debug.hwui.skip_empty_damage true".to_string());
             applied += 1;
+        }
+        // Apply AAudio MMAP crackle workaround ONLY on legacy MediaTek Helio MT676x/MT677x/MT678x chips
+        // unless user explicitly requested MMAP via audio settings (never hardcode globally onto Dimensity).
+        let board_plat = Command::new("getprop")
+            .arg("ro.board.platform")
+            .output()
+            .ok()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_ascii_lowercase())
+            .unwrap_or_default();
+        let is_legacy_mtk_helio = board_plat.starts_with("mt676")
+            || board_plat.starts_with("mt677")
+            || board_plat.starts_with("mt678");
+        let user_wants_mmap = crate::state::ConfigStore::get("audio.low_latency_mmap")
+            .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "true" | "1"))
+            .unwrap_or(false);
+        if is_legacy_mtk_helio && !user_wants_mmap {
+            prop_cmds.push("setprop aaudio.mmap_policy 1".to_string());
+            prop_cmds.push("setprop aaudio.mmap_exclusive_policy 1".to_string());
+            applied += 2;
         }
         if !prop_cmds.is_empty() {
             let _ = Command::new("/system/bin/sh")

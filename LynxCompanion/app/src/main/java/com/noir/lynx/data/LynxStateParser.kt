@@ -83,7 +83,7 @@ internal object LynxStateParser {
 
         private fun parseDisplayTouch(j: JSONObject?) = DisplayTouchConfig(
             touchboost = j?.optBoolean("touchboost", true) ?: true,
-            refreshRateLock = j?.optInt("refresh_rate_lock", 120) ?: 120,
+            refreshRateLock = j?.optInt("refresh_rate_lock", 0) ?: 0,
             surfaceFlingerOffsetNs = j?.optInt("surfaceflinger_offset_ns", 2000000) ?: 2000000,
             skiaVulkanEnabled = j?.optBoolean("skia_vulkan_enabled", false) ?: false,
         )

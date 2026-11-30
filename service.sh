@@ -89,6 +89,30 @@ fi
     [ "$CPU_MASK" -le 0 ] && CPU_MASK=255
     CPU_HEX=$(printf "%x" "$CPU_MASK")
 
+    # Dynamically compute non-Peak CPU bitmask from actual cpufreq cluster topology (handles 4/6/8/10/12 cores)
+    PEAK_FREQ=0
+    for pol in /sys/devices/system/cpu/cpufreq/policy*; do
+        [ -d "$pol" ] || continue
+        PF=$(cat "$pol/cpuinfo_max_freq" 2>/dev/null)
+        [ -n "$PF" ] && [ "$PF" -gt "$PEAK_FREQ" ] 2>/dev/null && PEAK_FREQ=$PF
+    done
+    NON_BIG_MASK=0
+    for pol in /sys/devices/system/cpu/cpufreq/policy*; do
+        [ -d "$pol" ] || continue
+        PF=$(cat "$pol/cpuinfo_max_freq" 2>/dev/null)
+        if [ -n "$PF" ] && [ "$PEAK_FREQ" -gt 0 ] && [ "$PF" -lt "$PEAK_FREQ" ]; then
+            for cid in $(cat "$pol/related_cpus" 2>/dev/null); do
+                [ "$cid" -gt 0 ] 2>/dev/null && [ "$cid" -lt 31 ] && NON_BIG_MASK=$(( NON_BIG_MASK | (1 << cid) ))
+            done
+        fi
+    done
+    if [ "$NON_BIG_MASK" -le 0 ]; then
+        # Homogeneous / single-cluster SoC: use all cores except CPU0 to keep hardware IRQ latency clean
+        NON_BIG_MASK=$(( CPU_MASK & ~1 ))
+        [ "$NON_BIG_MASK" -le 0 ] && NON_BIG_MASK=$CPU_MASK
+    fi
+    NON_BIG_HEX=$(printf "%x" "$NON_BIG_MASK")
+
     MEM_KB=$(grep MemTotal /proc/meminfo 2>/dev/null | awk '{print $2}')
     [ -z "$MEM_KB" ] && MEM_KB=4000000
     if [ "$MEM_KB" -ge 8000000 ]; then
@@ -120,9 +144,8 @@ fi
         [ "$RX_CNT" -le 0 ] && RX_CNT=1
         FLOW_PER_Q=$(( RPS_ENTRIES / RX_CNT ))
         [ "$FLOW_PER_Q" -lt 1024 ] && FLOW_PER_Q=1024
-        # Steer SoftIRQ RPS/XPS onto non-Big Little cores (e.g. 0x3e on 8-core) so Wi-Fi IRQs never preempt CPU 6-7
-        RPS_HEX="$CPU_HEX"
-        [ "$CPU_MASK" -eq 255 ] && RPS_HEX="3e"
+        # Steer SoftIRQ RPS/XPS onto non-Big Little/Mid cores computed dynamically from cpufreq topology
+        RPS_HEX="$NON_BIG_HEX"
         for rx in "$if_path"/queues/rx-*; do
             [ -f "$rx/rps_cpus" ] && echo "$RPS_HEX" > "$rx/rps_cpus" 2>/dev/null
             [ -f "$rx/rps_flow_cnt" ] && echo "$FLOW_PER_Q" > "$rx/rps_flow_cnt" 2>/dev/null
