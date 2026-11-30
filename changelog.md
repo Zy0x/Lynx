@@ -1,3 +1,16 @@
+# Lynx Universal [Eliminasi Glitch/Transient Fallback Saat Beralih Refresh Rate Layar] 7.0.0-RC507
+Released on: 2026-11-30
+> Lynx Kernel Manager v3.4.122
+
+### Penghapusan Glitch & Transient Fallback Perpindahan Frekuensi Layar (`DisplayRefreshRateTouchCard.kt`, `LynxViewModelSystemTools.kt`)
+- **Eliminasi Re-initialization Loop pada `DisposableEffect`**:
+  - Menghapus ketergantungan `currentHz` dari key `DisposableEffect` sehingga listener display tidak lagi di-dispose dan di-daftarkan ulang secara berulang setiap kali chip refresh rate ditekan.
+  - Mencegah pembacaan nilai usang hardware (`defaultDisplay.refreshRate` yang masih 60Hz saat perintah ganti mode baru saja dikirim) yang sebelumnya memicu transient fallback sekejap ke 60Hz.
+- **Kunci Transisi Niat Pengguna (`targetHzLock` & Intent Transition Guard)**:
+  - Mengimplementasikan guard transisi 2,5 detik (`targetHzLock` dan `targetHzTime`) pada level kartu Compose dan menyelaraskannya dengan `mergeRefreshRateWithIntent(hz)` di `LynxViewModel`.
+  - Event polling hardware atau display listener sementara yang belum selesai berpindah diabaikan secara cerdas hingga SurfaceFlinger selesai mengunci mode fisik target (contoh 90Hz atau 120Hz).
+  - Memberikan transisi instan mulus tanpa kedip/glitch (langsung mengunci ke target frekuensi tanpa jeda mundur).
+
 # Lynx Universal [Deteksi Refresh Rate Sub-Milidetik, Sinkronisasi Monitor Hero Card & Mode Fisik Lengkap 60/90/120Hz] 7.0.0-RC506
 Released on: 2026-11-30
 > Lynx Kernel Manager v3.4.121

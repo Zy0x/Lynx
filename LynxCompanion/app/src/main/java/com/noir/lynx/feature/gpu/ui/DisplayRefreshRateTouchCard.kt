@@ -68,12 +68,17 @@ fun DisplayRefreshRateTouchCard(
     val context = LocalContext.current
     val displayManager = remember { context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager }
     var liveHz by remember { mutableIntStateOf(if (currentHz > 0) currentHz else 60) }
+    var targetHzLock by remember { mutableIntStateOf(0) }
+    var targetHzTime by remember { mutableLongStateOf(0L) }
 
-    LaunchedEffect(currentHz, isAuto) {
-        if (!isAuto && currentHz > 0) {
+    LaunchedEffect(currentHz) {
+        val isLockActive = (System.currentTimeMillis() - targetHzTime) < 2500L
+        if (!isLockActive && currentHz > 0 && currentHz != liveHz) {
             liveHz = currentHz
-            onLiveRateChanged?.invoke(currentHz)
         }
+    }
+
+    LaunchedEffect(Unit) {
         while (isActive) {
             val defaultDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 try { context.display } catch (_: Exception) { null }
@@ -82,7 +87,18 @@ fun DisplayRefreshRateTouchCard(
                 (context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager)?.defaultDisplay
             } ?: (displayManager?.getDisplay(android.view.Display.DEFAULT_DISPLAY))
             val dynamicRate = defaultDisplay?.refreshRate?.roundToInt() ?: 0
-            if (dynamicRate > 0 && dynamicRate != liveHz) {
+
+            val isLockActive = (System.currentTimeMillis() - targetHzTime) < 2500L
+            if (isLockActive) {
+                if (dynamicRate == targetHzLock && dynamicRate > 0) {
+                    targetHzLock = 0
+                    targetHzTime = 0L
+                    if (dynamicRate != liveHz) {
+                        liveHz = dynamicRate
+                        onLiveRateChanged?.invoke(dynamicRate)
+                    }
+                }
+            } else if (dynamicRate > 0 && dynamicRate != liveHz) {
                 liveHz = dynamicRate
                 onLiveRateChanged?.invoke(dynamicRate)
             }
@@ -90,16 +106,28 @@ fun DisplayRefreshRateTouchCard(
         }
     }
 
-    DisposableEffect(displayManager, currentHz) {
+    DisposableEffect(displayManager) {
         val listener = object : DisplayManager.DisplayListener {
             override fun onDisplayAdded(displayId: Int) {}
             override fun onDisplayRemoved(displayId: Int) {}
             override fun onDisplayChanged(displayId: Int) {
                 val display = displayManager?.getDisplay(displayId)
                 val hz = display?.refreshRate?.roundToInt() ?: 0
-                if (hz > 0 && hz != liveHz) {
-                    liveHz = hz
-                    onLiveRateChanged?.invoke(hz)
+                if (hz > 0) {
+                    val isLockActive = (System.currentTimeMillis() - targetHzTime) < 2500L
+                    if (isLockActive) {
+                        if (hz == targetHzLock) {
+                            targetHzLock = 0
+                            targetHzTime = 0L
+                            if (hz != liveHz) {
+                                liveHz = hz
+                                onLiveRateChanged?.invoke(hz)
+                            }
+                        }
+                    } else if (hz != liveHz) {
+                        liveHz = hz
+                        onLiveRateChanged?.invoke(hz)
+                    }
                 }
             }
         }
@@ -110,7 +138,7 @@ fun DisplayRefreshRateTouchCard(
             (context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager)?.defaultDisplay
         } ?: (displayManager?.getDisplay(android.view.Display.DEFAULT_DISPLAY))
         val initialHz = defaultDisplay?.refreshRate?.roundToInt() ?: currentHz
-        if (initialHz > 0) {
+        if (initialHz > 0 && liveHz == 60 && initialHz != 60) {
             liveHz = initialHz
             onLiveRateChanged?.invoke(initialHz)
         }
@@ -197,9 +225,15 @@ fun DisplayRefreshRateTouchCard(
                         Surface(
                             onClick = {
                                 if (isAutoChip) {
+                                    targetHzLock = maxHz
+                                    targetHzTime = System.currentTimeMillis()
+                                    liveHz = maxHz
+                                    onLiveRateChanged?.invoke(maxHz)
                                     onSetRefreshRate(maxHz, true)
                                 } else {
                                     hzOpt?.let { targetHz ->
+                                        targetHzLock = targetHz
+                                        targetHzTime = System.currentTimeMillis()
                                         liveHz = targetHz
                                         onLiveRateChanged?.invoke(targetHz)
                                         onSetRefreshRate(targetHz, false)

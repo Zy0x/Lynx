@@ -54,9 +54,10 @@ fun LynxViewModel.refreshDisplayRefreshRate() {
 
 fun LynxViewModel.updateLiveRefreshRate(hz: Int) {
     if (hz <= 0) return
+    val effectiveHz = mergeRefreshRateWithIntent(hz)
     val current = _uiState.value.displayRefreshRate
-    if (current != hz) {
-        _uiState.update { it.copy(displayRefreshRate = hz) }
+    if (current != effectiveHz) {
+        _uiState.update { it.copy(displayRefreshRate = effectiveHz) }
     }
 }
 
@@ -67,7 +68,9 @@ fun LynxViewModel.setDisplayRefreshRate(hz: Int, isAuto: Boolean = false) {
     viewModelScope.launch(Dispatchers.IO) {
         val ok = LynxRepository.setDisplayRefreshRate(hz, isAuto)
         if (ok) {
-            val freshHz = LynxRepository.readDisplayRefreshRate()
+            kotlinx.coroutines.delay(120L)
+            val rawFreshHz = LynxRepository.readDisplayRefreshRate()
+            val freshHz = mergeRefreshRateWithIntent(rawFreshHz)
             val freshAuto = LynxRepository.readIsAutoRefreshRate()
             val supported = LynxRepository.readSupportedRefreshRates()
             _uiState.update {
@@ -79,6 +82,7 @@ fun LynxViewModel.setDisplayRefreshRate(hz: Int, isAuto: Boolean = false) {
                 )
             }
         } else {
+            activeRefreshRateIntent = null
             _uiState.update { it.copy(errorMessage = "Gagal mengatur refresh rate layar") }
         }
     }
