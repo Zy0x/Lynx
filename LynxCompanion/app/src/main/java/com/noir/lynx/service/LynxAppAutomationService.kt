@@ -38,6 +38,7 @@ class LynxAppAutomationService : Service() {
     @Volatile
     private var sessionOverrideProfile: String? = null
     private var autoStartedHud = false
+    private var autoHudAttemptedPkg: String? = null
     private var previousHudMode: Int? = null
 
     private suspend fun captureDisplayBaseline() {
@@ -71,6 +72,7 @@ class LynxAppAutomationService : Service() {
     }
 
     private fun restoreOrStopAutoHud() {
+        autoHudAttemptedPkg = null
         if (autoStartedHud) {
             try {
                 val hudIntent = Intent(this@LynxAppAutomationService, LynxFloatingHudService::class.java).apply {
@@ -441,6 +443,7 @@ class LynxAppAutomationService : Service() {
         serviceScope.launch(Dispatchers.IO) {
             rulesCache = LynxRepository.readAppProfileRules()
             graphicsRulesCache = LynxRepository.readPerAppGraphicsRules(this@LynxAppAutomationService)
+            autoHudAttemptedPkg = null
             Log.i(TAG, "Rules reloaded live: ${rulesCache.size} app rules, ${graphicsRulesCache.size} gfx rules")
         }
     }
@@ -742,6 +745,7 @@ class LynxAppAutomationService : Service() {
                 Log.i(TAG, "App match detected: $pkg -> activating [$target]")
 
                 if (matchingRule.autoFloatingHud) {
+                    autoHudAttemptedPkg = pkg
                     try {
                         if (!android.provider.Settings.canDrawOverlays(this@LynxAppAutomationService)) {
                             LynxRepository.grantOverlayPermission()
@@ -790,6 +794,27 @@ class LynxAppAutomationService : Service() {
                     "${matchingRule.appName}$hzInfo • Kembali ke $baseName$tele",
                     target
                 )
+            } else if (matchingRule.autoFloatingHud && autoHudAttemptedPkg != pkg) {
+                autoHudAttemptedPkg = pkg
+                try {
+                    if (!android.provider.Settings.canDrawOverlays(this@LynxAppAutomationService)) {
+                        LynxRepository.grantOverlayPermission()
+                    }
+                    if (!LynxFloatingHudService.isHudProcessAlive(this@LynxAppAutomationService)) {
+                        autoStartedHud = true
+                        previousHudMode = null
+                        val hudIntent = Intent(this@LynxAppAutomationService, LynxFloatingHudService::class.java).apply {
+                            action = LynxFloatingHudService.ACTION_START
+                        }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            startForegroundService(hudIntent)
+                        } else {
+                            startService(hudIntent)
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to late-activate HUD after rule reload: ${e.message}")
+                }
             }
         } else {
             val targetPkg = activeCustomPkg
