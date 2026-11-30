@@ -257,6 +257,11 @@ impl ProfileExecutor {
         // Enforce Scheduler & EAS Permission Shield against notification / OomAdjuster resets
         crate::subsystems::SchedulerGuardian::enforce_permission_shield(is_perf_or_ext);
 
+        // Disengage Wi-Fi CAM / high-perf radio locks immediately when entering Balance / Powersave
+        if !is_perf_or_ext {
+            crate::subsystems::NetworkController::on_screen_state_changed(false, plan.base_profile);
+        }
+
         let _ = fs::create_dir_all("/data/adb/lynx");
         crate::state::ConfigStore::sync_profile_markers(&plan.profile_name, true);
 

@@ -425,11 +425,8 @@ impl GameController {
         Self::write_opt(QcomHardware::SCHED_WALT_ROTATE_BIG_TASKS, "1");
         Self::write_opt(QcomHardware::SCHED_MIN_TASK_UTIL_FOR_BOOST, "10");
 
-        // Qualcomm Core Control Active Core Unparking (Gold cores 4-6 & Prime core 7)
-        Self::write_opt(format!("{}/min_cpus", QcomHardware::CORE_CTL_DIR_CPU4), "3");
-        Self::write_opt(format!("{}/busy_up_thres", QcomHardware::CORE_CTL_DIR_CPU4), "40 40 40");
-        Self::write_opt(format!("{}/min_cpus", QcomHardware::CORE_CTL_DIR_CPU7), "1");
-        Self::write_opt(format!("{}/busy_up_thres", QcomHardware::CORE_CTL_DIR_CPU7), "40");
+        // Dynamic Core Control Active Core Unparking across any cluster topology (cpu3/cpu4/cpu6/cpu7)
+        Self::tune_dynamic_core_ctl(true);
 
         // Qualcomm CPU Boost
         Self::write_opt(QcomHardware::CPU_BOOST_INPUT_MS, "80");
@@ -685,11 +682,8 @@ impl GameController {
         Self::write_opt(QcomHardware::SCHED_BOOST, "0");
         Self::write_opt(QcomHardware::SCHED_MIN_TASK_UTIL_FOR_BOOST, "15");
 
-        // Qualcomm Core Control Reset
-        Self::write_opt(format!("{}/min_cpus", QcomHardware::CORE_CTL_DIR_CPU4), "1");
-        Self::write_opt(format!("{}/busy_up_thres", QcomHardware::CORE_CTL_DIR_CPU4), "60 60 60");
-        Self::write_opt(format!("{}/min_cpus", QcomHardware::CORE_CTL_DIR_CPU7), "1");
-        Self::write_opt(format!("{}/busy_up_thres", QcomHardware::CORE_CTL_DIR_CPU7), "60");
+        // Dynamic Core Control Reset across any cluster topology
+        Self::tune_dynamic_core_ctl(false);
 
         // Qualcomm CPU Boost Reset
         Self::write_opt(QcomHardware::CPU_BOOST_INPUT_MS, "40");
@@ -799,6 +793,45 @@ impl GameController {
             }
         }
         Self::write_opt(&pm_ctrl, "on");
+    }
+
+    fn tune_dynamic_core_ctl(gaming: bool) {
+        let cpu = HardwareCapability::resolve_cpu();
+        let total_pols = cpu.policies.len();
+        let mut touched = false;
+        for pol in &cpu.policies {
+            let is_little = pol.role.contains("Little")
+                || pol.role.contains("Efisiensi")
+                || (total_pols > 1 && pol.index == 0);
+            if is_little {
+                continue;
+            }
+            let cpu_ids: Vec<usize> = pol
+                .related_cpus
+                .split_whitespace()
+                .filter_map(|t| t.parse::<usize>().ok())
+                .collect();
+            let first_cpu = cpu_ids.first().copied().unwrap_or(pol.index);
+            let n_cores = cpu_ids.len().max(1);
+            let dir = format!("/sys/devices/system/cpu/cpu{}/core_ctl", first_cpu);
+            if Path::new(&dir).is_dir() {
+                touched = true;
+                let min_cpus = if gaming { n_cores } else { 1.min(n_cores) };
+                let up_val = if gaming { "40" } else { "60" };
+                Self::write_opt(format!("{}/min_cpus", dir), min_cpus.to_string());
+                Self::write_opt(format!("{}/busy_up_thres", dir), vec![up_val; n_cores].join(" "));
+            }
+        }
+        if !touched {
+            for (dir, n_cores) in [(QcomHardware::CORE_CTL_DIR_CPU4, 3usize), (QcomHardware::CORE_CTL_DIR_CPU7, 1usize)] {
+                if Path::new(dir).is_dir() {
+                    let min_cpus = if gaming { n_cores } else { 1 };
+                    let up_val = if gaming { "40" } else { "60" };
+                    Self::write_opt(format!("{}/min_cpus", dir), min_cpus.to_string());
+                    Self::write_opt(format!("{}/busy_up_thres", dir), vec![up_val; n_cores].join(" "));
+                }
+            }
+        }
     }
 
     pub fn restore_block_runtime_pm() {

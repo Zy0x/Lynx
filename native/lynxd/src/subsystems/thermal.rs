@@ -608,16 +608,50 @@ impl ThermalController {
         }
     }
 
-    /// Freezes aggressive OEM thermal daemons with SIGSTOP.
+    /// Dynamically toggles MTK PPM thermal/power-budget policies by name (supports Helio & Dimensity layouts).
+    fn set_ppm_thermal_policies(enable: bool) {
+        let p_path = Path::new("/proc/ppm/policy_status");
+        if !p_path.exists() {
+            return;
+        }
+        let val = if enable { "1" } else { "0" };
+        if let Ok(content) = std::fs::read_to_string(p_path) {
+            let mut wrote = false;
+            for name in ["PPM_POLICY_PWR_THRO", "PPM_POLICY_THERMAL", "PPM_POLICY_DLPT"] {
+                if let Some(idx) = Self::parse_ppm_policy_index(&content, name) {
+                    Self::write_opt(p_path, format!("{} {}", idx, val));
+                    wrote = true;
+                }
+            }
+            if wrote {
+                return;
+            }
+        }
+        for idx in [3, 4, 5] {
+            Self::write_opt(p_path, format!("{} {}", idx, val));
+        }
+    }
+
+    /// Freezes aggressive OEM user-space thermal/game throttlers with SIGSTOP (HAL daemons are NEVER touched).
     pub fn freeze_oem_throttlers() {
         let (vendor, _) = crate::hardware::detector::ScoreBoard::evaluate();
-        // NEVER freeze thermal-engine on Qualcomm! Freezing it breaks Thermal HAL IPC and freezes system_server / SystemUI.
+        // NEVER freeze thermal-engine / thermal-hal! Freezing Thermal HAL IPC freezes system_server / SystemUI.
         let targets: &[&str] = &[
             "mi_thermald",
             "ituxd",
             "thermalloadalgod",
+            "horae",
+            "tr_thermal",
             "com.samsung.android.game.gos",
             "com.xiaomi.joyose",
+            "com.oplus.battery",
+            "com.coloros.oppoguardelf",
+            "com.oplus.athena",
+            "com.vivo.pem",
+            "com.iqoo.powersaving",
+            "com.transsion.powercenter",
+            "com.transsion.thermal",
+            "com.transsion.gameassistant",
             "iomanager",
         ];
         crate::hardware::ChargingRegulator::signal_processes(targets, true);
@@ -636,8 +670,18 @@ impl ThermalController {
             "thermal-engine-v2",
             "ituxd",
             "thermalloadalgod",
+            "horae",
+            "tr_thermal",
             "com.samsung.android.game.gos",
             "com.xiaomi.joyose",
+            "com.oplus.battery",
+            "com.coloros.oppoguardelf",
+            "com.oplus.athena",
+            "com.vivo.pem",
+            "com.iqoo.powersaving",
+            "com.transsion.powercenter",
+            "com.transsion.thermal",
+            "com.transsion.gameassistant",
             "iomanager",
         ];
         crate::hardware::ChargingRegulator::signal_processes(TARGETS, false);
@@ -667,10 +711,8 @@ impl ThermalController {
             Self::unfreeze_oem_throttlers();
         }
 
-        // Restore PPM (MTK)
-        Self::write_opt("/proc/ppm/policy_status", "3 1");
-        Self::write_opt("/proc/ppm/policy_status", "4 1");
-        Self::write_opt("/proc/ppm/policy_status", "5 1");
+        // Restore PPM (MTK dynamic index lookup)
+        Self::set_ppm_thermal_policies(true);
         Self::write_opt("/proc/ppm/cpi/cpi_enabled", "1");
         Self::write_opt(crate::hardware::mtk::MtkHardware::CPUFREQ_IMAX_THERMAL_PROTECT, "1");
         crate::hardware::mtk::MtkHardware::restore_orig_imax();
@@ -776,9 +818,7 @@ impl ThermalController {
                         Self::write_opt(crate::hardware::mtk::MtkHardware::LYNX_GPU_MAX_KHZ, opp.freq_khz.max(base_khz).to_string());
                     }
                 }
-                Self::write_opt("/proc/ppm/policy_status", "3 0");
-                Self::write_opt("/proc/ppm/policy_status", "4 0");
-                Self::write_opt("/proc/ppm/policy_status", "5 0");
+                Self::set_ppm_thermal_policies(false);
                 Self::write_opt("/proc/ppm/cpi/cpi_enabled", "0");
 
                 if Path::new("/proc/gpufreq/gpufreq_limit_table").exists() {
@@ -820,9 +860,7 @@ impl ThermalController {
                         Self::write_opt(crate::hardware::mtk::MtkHardware::LYNX_GPU_MAX_KHZ, opp.freq_khz.max(base_khz).to_string());
                     }
                 }
-                Self::write_opt("/proc/ppm/policy_status", "3 0");
-                Self::write_opt("/proc/ppm/policy_status", "4 0");
-                Self::write_opt("/proc/ppm/policy_status", "5 0");
+                Self::set_ppm_thermal_policies(false);
                 Self::write_opt("/proc/ppm/cpi/cpi_enabled", "0");
 
                 // Unthrottle MediaTek GPU & FPSGO limits

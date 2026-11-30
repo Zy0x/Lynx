@@ -276,6 +276,8 @@ impl DaemonRunner {
                 match current_screen {
                     ScreenState::Off => {
                         Logger::info(ui("[DAEMON] Layar MATI terdeteksi. Perlindungan tidur dalam aktif (interval loop 20 dtk).", "[DAEMON] Screen OFF detected. Activating Deep Sleep Shield (loop throttled to 20s)."));
+                        crate::daemon::TouchDetector::set_screen_suspended(true);
+                        let _ = std::fs::write("/dev/lynx_screen_state", "off");
                         ChargingRegulator::apply_from_config();
                         std::thread::spawn(move || {
                             crate::subsystems::NetworkController::on_screen_state_changed(false, &prof_for_screen);
@@ -287,15 +289,14 @@ impl DaemonRunner {
                     }
                     ScreenState::On => {
                         Logger::info(ui("[DAEMON] Layar MENYALA terdeteksi. Pemantauan aktif dilanjutkan (interval: 5 dtk).", "[DAEMON] Screen ON detected. Resuming active monitoring (interval: 5s)."));
+                        crate::daemon::TouchDetector::set_screen_suspended(false);
+                        let _ = std::fs::write("/dev/lynx_screen_state", "on");
                         ChargingRegulator::apply_from_config();
                         std::thread::spawn(move || {
-                            crate::subsystems::SystemController::wakeup_boost(3000);
-                            crate::subsystems::NetworkController::on_screen_state_changed(true, &prof_for_screen);
-                            let ufs_cg = std::path::Path::new("/sys/devices/platform/bootdevice/clkgate_enable");
-                            if ufs_cg.exists() {
-                                let is_high = matches!(prof_for_screen.as_str(), "performance" | "extreme");
-                                let _ = std::fs::write(ufs_cg, if is_high { "0\n" } else { "1\n" });
+                            if !matches!(prof_for_screen.as_str(), "powersave" | "dormant") {
+                                crate::subsystems::SystemController::wakeup_boost(3000);
                             }
+                            crate::subsystems::NetworkController::on_screen_state_changed(true, &prof_for_screen);
                         });
                     }
                     ScreenState::Unknown => {}

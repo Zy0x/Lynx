@@ -1,3 +1,36 @@
+# Lynx Universal [Restorasi Mutlak Wi-Fi Power Save & CAM 0 pada Balance/Game-Off] 7.0.0-RC511
+Released on: 2026-11-30
+> Lynx Kernel Manager v3.4.126
+
+### Penutupan Kebocoran Radio Jaringan Pasca-Game (`network.rs`)
+- **Pemulihan Penuh Wi-Fi Power Save pada `apply_preset("balance")` (`game_off()` & `network balance`)**:
+  - Menutup kebocoran kritis di mana `NetworkController::apply_balance()` (yang dipanggil otomatis oleh `GameController::game_off()`) sebelumnya mengaktifkan `apply_hal_low_latency(true)` (`force-hi-perf-mode`, `iw power_save off`, `busy_poll=50`) dan `apply_vendor_wifi_hooks(true, true)` (`MTK CAM 1`, QCOM/Broadcom/Exynos/Unisoc Wi-Fi sleep disable).
+  - Mode `Balance` kini tetap mempertahankan throughput penuh (BBR + `fq_codel` AQM + autotuning buffer TCP + multi-core RPS/XPS + `netdev_budget=600`) tanpa penurunan kecepatan download/upload, sambil memulihkan Wi-Fi Power Save (`CAM 0`, `busy_poll=0`) begitu keluar dari mode Gaming/Performance/Extreme.
+
+# Lynx Universal [Eliminasi Kebocoran Radio/Touch/Wakeup Standby & Deteksi Dinamis Multi-SoC/OEM] 7.0.0-RC510
+Released on: 2026-11-30
+> Lynx Kernel Manager v3.4.125
+
+### Penutupan Kebocoran Baterai Lanjutan (`network.rs`, `touch.rs`, `wakeup.rs`, `adb.rs`, `runner.rs`, `executor.rs`)
+- **Wi-Fi Power Save pada Mode `Balance` (`network.rs`, `executor.rs`)**:
+  - Menghentikan pengaktifan paksa Wi-Fi `CAM 1` (*Constantly Awake Mode*), `iw power_save off`, `force-hi-perf-mode`, dan `busy_poll=50` saat layar menyala di mode `Balance`. Mode aktif performa radio kini hanya bekerja pada `Performance` dan `Extreme`, serta langsung dilepas seketika saat kembali ke `Balance` atau `Powersave`.
+- **Anti-Spurious Wakeup Sensor pada `TouchDetector` (`touch.rs`)**:
+  - Membatasi fallback pemindaian `EV_ABS` agar tidak mengaitkan sensor non-layar (akselerometer, giroskop, proximity, hall, sidik jari, tombol fisik) sebagai pemicu touch boost CPU/GPU/120Hz.
+  - Menambahkan sinkronisasi status `SCREEN_SUSPENDED` dari daemon sehingga thread pembaca input tidak terus-menerus membangunkan sistem saat layar mati.
+- **Pembersihan Sisa Wakeup, UFS & Watchdog Deep Sleep (`wakeup.rs`, `runner.rs`, `adb.rs`)**:
+  - Menonaktifkan `wakeup_boost` pada mode `Powersave`/`Dormant` dan memastikan `syslimiter_force_disable` MediaTek dipulihkan kembali ke `0` seusai durasi wakeup selesai.
+  - Mengembalikan pengelolaan clock gating UFS (`clkgate_enable`) murni ke siklus Game Mode aktif alih-alih saat layar baru menyala.
+  - Menambahkan backoff cerdas 15 detik pada `adb watchdog` saat layar mati untuk memangkas frekuensi *wakeup* hingga 6x di mode *Deep Sleep*.
+
+### Penghapusan Hardcode & Kecerdasan Adaptif Multi-SoC / Brand / OEM (`translator.rs`, `game.rs`, `thermal.rs`, `ThermalProfileManager.kt`)
+- **Penemuan Dinamis `core_ctl`, Devfreq Bus DDR & WALT Multi-Klaster (`translator.rs`, `game.rs`)**:
+  - Menghapus patokan statis `cpu4/core_ctl` (3 token) & `cpu7/core_ctl` (1 token) dan menggantinya dengan penemuan klaster dinamis dari `related_cpus` untuk arsitektur 2-klaster, Tri-Cluster, maupun Quad-Cluster modern, serta pemindaian dinamis devfreq `*gpubw*`, `*llcc-ddr-bw*`, dan `coloc_fmin` proporsional.
+- **Dukungan Multi-OEM Throttler & Dynamic PPM Policy (`thermal.rs`)**:
+  - Memperluas dukungan kontrol termal aman non-HAL untuk **OPPO/OnePlus/Realme (`horae`, `oplus.athena`, `coloros.oppoguardelf`)**, **Vivo/iQOO (`vivo.pem`, `iqoo.powersaving`)**, dan **Transsion Infinix/Tecno (`tr_thermal`, `transsion.powercenter`)**.
+  - Mengganti indeks statis PPM `"3/4/5"` dengan pembacaan nama policy dinamis (`PPM_POLICY_PWR_THRO`, `PPM_POLICY_THERMAL`, `PPM_POLICY_DLPT`) untuk kompatibilitas penuh Helio maupun Dimensity.
+- **Peningkatan Fallback `GenericDevfreq` & Profil Multi-Platform (`translator.rs`, `ThermalProfileManager.kt`)**:
+  - Melengkapi `GenericDevfreq` dengan penskalaan unit otomatis (Hz/kHz/MHz), batas ceiling 65% untuk `Powersave`, dan pemilihan governor dinamis untuk GPU Exynos, Google Tensor, dan Unisoc, serta memperkaya profil termal bawaan pada `ThermalProfileManager.kt`.
+
 # Lynx Universal [Zero-Leak Teardown: Eliminasi Total Kebocoran Handle Baterai Saat Transisi Extreme/Performance -> Balance/Powersave] 7.0.0-RC509
 Released on: 2026-11-30
 > Lynx Kernel Manager v3.4.124

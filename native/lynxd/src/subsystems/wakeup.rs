@@ -255,6 +255,9 @@ pub fn run_wakeup_boost(duration_ms: u64) -> String {
             }
             crate::hardware::detector::Vendor::MediaTek => {
                 write_opt("/proc/perfmgr/boost_ta/req_boost", "0");
+                if !matches!(latest_profile.as_str(), "performance" | "extreme") {
+                    write_opt("/proc/perfmgr/syslimiter/syslimiter_force_disable", "0");
+                }
             }
             crate::hardware::detector::Vendor::Generic => {}
         }

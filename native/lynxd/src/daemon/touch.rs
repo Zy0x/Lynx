@@ -8,6 +8,7 @@ static LAST_TOUCH_MS: AtomicU64 = AtomicU64::new(0);
 static LAST_MOTION_MS: AtomicU64 = AtomicU64::new(0);
 static TOUCH_ACTIVE: AtomicBool = AtomicBool::new(false);
 static IS_FINGER_DOWN: AtomicBool = AtomicBool::new(false);
+static SCREEN_SUSPENDED: AtomicBool = AtomicBool::new(false);
 
 // Ring buffer of last 16 touch event timestamps (in ms) for rapid gesture / velocity detection
 const TOUCH_HISTORY_LEN: usize = 16;
@@ -62,22 +63,37 @@ impl TouchDetector {
             }
         }
 
-        // Priority 2: Check input devices with non-zero absolute axis (EV_ABS / multi-touch capabilities)
-        if let Ok(entries) = fs::read_dir("/sys/class/input") {
-            for entry in entries.flatten() {
-                let file_name = entry.file_name();
-                let file_name_str = file_name.to_string_lossy();
-                if !file_name_str.starts_with("event") {
-                    continue;
-                }
+        // Priority 2 (Fallback ONLY if Priority 1 found nothing): check EV_ABS input devices while
+        // strictly excluding accelerometers, hall/proximity sensors, fingerprint, side keys, and audio jacks.
+        if devices.is_empty() {
+            const NON_TOUCH_BLACKLIST: &[&str] = &[
+                "sensor", "accel", "gyro", "mag", "prox", "light", "hall",
+                "fingerprint", "fp_", "uinput", "gpio", "headset", "jack",
+                "pwrkey", "qpnp_pon", "vibrator",
+            ];
+            if let Ok(entries) = fs::read_dir("/sys/class/input") {
+                for entry in entries.flatten() {
+                    let file_name = entry.file_name();
+                    let file_name_str = file_name.to_string_lossy();
+                    if !file_name_str.starts_with("event") {
+                        continue;
+                    }
+                    let dev_name = fs::read_to_string(entry.path().join("device/name"))
+                        .unwrap_or_default()
+                        .trim()
+                        .to_lowercase();
+                    if NON_TOUCH_BLACKLIST.iter().any(|&kw| dev_name.contains(kw)) {
+                        continue;
+                    }
 
-                let abs_path = entry.path().join("device/capabilities/abs");
-                if let Ok(abs_str) = fs::read_to_string(&abs_path) {
-                    let trimmed = abs_str.trim();
-                    if !trimmed.is_empty() && trimmed != "0" {
-                        let dev_node = PathBuf::from("/dev/input").join(&file_name);
-                        if dev_node.exists() && !devices.contains(&dev_node) {
-                            devices.push(dev_node);
+                    let abs_path = entry.path().join("device/capabilities/abs");
+                    if let Ok(abs_str) = fs::read_to_string(&abs_path) {
+                        let trimmed = abs_str.trim();
+                        if !trimmed.is_empty() && trimmed != "0" {
+                            let dev_node = PathBuf::from("/dev/input").join(&file_name);
+                            if dev_node.exists() && !devices.contains(&dev_node) {
+                                devices.push(dev_node);
+                            }
                         }
                     }
                 }
@@ -134,8 +150,8 @@ impl TouchDetector {
                                             let ev_code = u16::from_ne_bytes([buf[18], buf[19]]);
                                             let ev_value = i32::from_ne_bytes([buf[20], buf[21], buf[22], buf[23]]);
 
-                                            // EV_KEY (1) or EV_ABS (3)
-                                            if ev_type == 1 || ev_type == 3 {
+                                            // EV_KEY (1) or EV_ABS (3); ignore pocket/suspend events when display is OFF
+                                            if !SCREEN_SUSPENDED.load(Ordering::Relaxed) && (ev_type == 1 || ev_type == 3) {
                                                 let now_ms = std::time::SystemTime::now()
                                                     .duration_since(std::time::UNIX_EPOCH)
                                                     .unwrap_or_default()
@@ -165,15 +181,17 @@ impl TouchDetector {
                                             }
                                         }
                                         Err(_) => {
-                                            // Input device suspended / display off
-                                            std::thread::sleep(Duration::from_millis(500));
+                                            // Input device suspended / display off: back off deeply to preserve C-states
+                                            let backoff_ms = if SCREEN_SUSPENDED.load(Ordering::Relaxed) { 3000 } else { 750 };
+                                            std::thread::sleep(Duration::from_millis(backoff_ms));
                                             break;
                                         }
                                     }
                                 }
                             }
                             Err(_) => {
-                                std::thread::sleep(Duration::from_millis(1000));
+                                let backoff_ms = if SCREEN_SUSPENDED.load(Ordering::Relaxed) { 3000 } else { 1500 };
+                                std::thread::sleep(Duration::from_millis(backoff_ms));
                             }
                         }
                     }
@@ -241,6 +259,14 @@ impl TouchDetector {
 
     pub fn total_events() -> u64 {
         TOUCH_TOTAL_EVENTS.load(Ordering::Relaxed)
+    }
+
+    pub fn set_screen_suspended(suspended: bool) {
+        SCREEN_SUSPENDED.store(suspended, Ordering::Relaxed);
+        if suspended {
+            IS_FINGER_DOWN.store(false, Ordering::Relaxed);
+            TOUCH_ACTIVE.store(false, Ordering::Relaxed);
+        }
     }
 
     pub fn stop(&self) {

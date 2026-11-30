@@ -317,8 +317,12 @@ impl AdbController {
         Logger::info(if is_english() { format!("[ADB-WATCHDOG] Dedicated cgroup-detached ADB Keep-Alive watchdog started [PID: {}]", my_pid) } else { format!("[ADB-WATCHDOG] Watchdog Keep-Alive ADB terpisah dari cgroup dimulai [PID: {}]", my_pid) });
 
         loop {
-            // Adaptive sleep: 2500ms when healthy: battery-friendly, zero wake-lock overhead (<0.001% CPU)
-            std::thread::sleep(std::time::Duration::from_millis(2500));
+            // Adaptive sleep: 15s when screen is OFF (deep sleep shield), 4s when screen is ON
+            let screen_off = fs::read_to_string("/dev/lynx_screen_state")
+                .map(|s| s.trim() == "off")
+                .unwrap_or(false);
+            let sleep_ms = if screen_off { 15000 } else { 4000 };
+            std::thread::sleep(std::time::Duration::from_millis(sleep_ms));
 
             let port = if let Ok(p_str) = fs::read_to_string("/dev/lynx_adb_port") {
                 p_str.trim().parse::<u16>().unwrap_or(0)

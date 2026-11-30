@@ -102,6 +102,74 @@ object ThermalProfileManager {
             schedulerDownRateUs = 10000
         ),
 
+        // MediaTek Dimensity High-Performance Platform
+        ThermalDeviceProfile(
+            profileId = "generic_mediatek_dimensity",
+            deviceName = "MediaTek Dimensity Flagship / Midrange",
+            platform = "mtk",
+            limits = ThermalHardwareLimits(
+                batteryWarningC = 44.0f,
+                batteryCriticalC = 47.5f,
+                socWarningC = 85.0f,
+                socEmergencyC = 92.0f
+            ),
+            sustainableTripC = 58,
+            cpuOppFloorRatio = 0.72f,
+            gpuOppFloorRatio = 0.68f,
+            schedulerDownRateUs = 10000
+        ),
+
+        // Samsung Exynos Platform
+        ThermalDeviceProfile(
+            profileId = "generic_samsung_exynos",
+            deviceName = "Samsung Exynos SoC",
+            platform = "exynos",
+            limits = ThermalHardwareLimits(
+                batteryWarningC = 43.5f,
+                batteryCriticalC = 47.0f,
+                socWarningC = 82.0f,
+                socEmergencyC = 90.0f
+            ),
+            sustainableTripC = 54,
+            cpuOppFloorRatio = 0.68f,
+            gpuOppFloorRatio = 0.65f,
+            schedulerDownRateUs = 8000
+        ),
+
+        // Google Tensor Platform
+        ThermalDeviceProfile(
+            profileId = "generic_google_tensor",
+            deviceName = "Google Tensor SoC",
+            platform = "tensor",
+            limits = ThermalHardwareLimits(
+                batteryWarningC = 43.5f,
+                batteryCriticalC = 47.0f,
+                socWarningC = 83.0f,
+                socEmergencyC = 90.0f
+            ),
+            sustainableTripC = 54,
+            cpuOppFloorRatio = 0.68f,
+            gpuOppFloorRatio = 0.65f,
+            schedulerDownRateUs = 8000
+        ),
+
+        // Unisoc / Spreadtrum Platform
+        ThermalDeviceProfile(
+            profileId = "generic_unisoc",
+            deviceName = "Unisoc / Spreadtrum Tiger SoC",
+            platform = "unisoc",
+            limits = ThermalHardwareLimits(
+                batteryWarningC = 43.0f,
+                batteryCriticalC = 46.5f,
+                socWarningC = 80.0f,
+                socEmergencyC = 86.0f
+            ),
+            sustainableTripC = 52,
+            cpuOppFloorRatio = 0.65f,
+            gpuOppFloorRatio = 0.60f,
+            schedulerDownRateUs = 6000
+        ),
+
         // Generic Linux / Universal Fallback
         ThermalDeviceProfile(
             profileId = "generic_linux",
@@ -129,6 +197,10 @@ object ThermalProfileManager {
         val model = Build.MODEL.lowercase()
         val board = Build.BOARD.lowercase()
         val hardware = Build.HARDWARE.lowercase()
+        val dtCompat = runCatching {
+            java.io.File("/sys/firmware/devicetree/base/compatible").takeIf { it.exists() }?.readText()?.lowercase().orEmpty()
+        }.getOrDefault("")
+        val signals = "$board $hardware $dtCompat"
 
         Log.d(TAG, "Resolving profile: device=$device, model=$model, board=$board, hardware=$hardware")
 
@@ -137,7 +209,7 @@ object ThermalProfileManager {
             board.contains("mt6781") || hardware.contains("mt6781")
         ) {
             Log.i(TAG, "Resolved profile: Infinix Note 11S MT6781")
-            return PROFILES[0]
+            return PROFILES.first { it.profileId == "infinix_x698_mt6781" }
         }
 
         // 2. Redmi Note 7 lavender Check
@@ -145,26 +217,54 @@ object ThermalProfileManager {
             hardware.contains("qcom") && (model.contains("redmi note 7"))
         ) {
             Log.i(TAG, "Resolved profile: Xiaomi Redmi Note 7 SDM660")
-            return PROFILES[1]
+            return PROFILES.first { it.profileId == "xiaomi_lavender_sdm660" }
         }
 
-        // 3. MediaTek generic verification
-        if (hardware.contains("mt") || board.contains("mt") ||
+        // 3. Google Tensor verification (prioritize over generic ARM Mali)
+        if (signals.contains("tensor") || signals.contains("google,gs") || signals.contains("zuma") ||
+            signals.contains("cloudripper") || java.io.File("/sys/devices/platform/google,battery").exists()
+        ) {
+            Log.i(TAG, "Resolved profile: Google Tensor")
+            return PROFILES.first { it.profileId == "generic_google_tensor" }
+        }
+
+        // 4. Samsung Exynos verification
+        if (signals.contains("exynos") || signals.contains("universal") || signals.contains("samsung") ||
+            java.io.File("/sys/class/power_supply/sec-battery").exists() && !signals.contains("qcom")
+        ) {
+            Log.i(TAG, "Resolved profile: Samsung Exynos")
+            return PROFILES.first { it.profileId == "generic_samsung_exynos" }
+        }
+
+        // 5. Unisoc / Spreadtrum verification
+        if (signals.contains("sprd") || signals.contains("unisoc") || signals.contains("ums") ||
+            java.io.File("/proc/sprdwlan").exists()
+        ) {
+            Log.i(TAG, "Resolved profile: Unisoc / Spreadtrum")
+            return PROFILES.first { it.profileId == "generic_unisoc" }
+        }
+
+        // 6. MediaTek Dimensity vs Helio / Generic MTK verification
+        if (signals.contains("mt68") || signals.contains("mt69") || signals.contains("mt8") || signals.contains("dimensity")) {
+            Log.i(TAG, "Resolved profile: MediaTek Dimensity")
+            return PROFILES.first { it.profileId == "generic_mediatek_dimensity" }
+        }
+        if (hardware.contains("mt") || board.contains("mt") || dtCompat.contains("mediatek") ||
             java.io.File("/proc/ppm").exists() || java.io.File("/proc/ged").exists()
         ) {
             Log.i(TAG, "Resolved profile: Generic MediaTek")
-            return PROFILES[2]
+            return PROFILES.first { it.profileId == "generic_mediatek" }
         }
 
-        // 4. Qualcomm generic verification
-        if (hardware.contains("qcom") || board.contains("msm") || board.contains("sm") ||
+        // 7. Qualcomm generic verification
+        if (hardware.contains("qcom") || board.contains("msm") || board.contains("sm") || dtCompat.contains("qcom") ||
             java.io.File("/dev/kgsl-3d0").exists() || java.io.File("/sys/class/kgsl").exists()
         ) {
             Log.i(TAG, "Resolved profile: Generic Qualcomm")
-            return PROFILES[3]
+            return PROFILES.first { it.profileId == "generic_qualcomm" }
         }
 
         Log.i(TAG, "Resolved profile: Generic Linux")
-        return PROFILES[4]
+        return PROFILES.last()
     }
 }

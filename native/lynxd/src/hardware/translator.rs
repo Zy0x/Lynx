@@ -776,58 +776,108 @@ impl HardwareTranslator {
                 Self::push_op(&mut ops, "Qualcomm", "Qualcomm WALT min task util for boost", QcomHardware::SCHED_MIN_TASK_UTIL_FOR_BOOST, min_task_util, false);
                 Self::push_op(&mut ops, "Qualcomm", "Qualcomm WALT rotate big tasks", QcomHardware::SCHED_WALT_ROTATE_BIG_TASKS, "1", false);
 
-                let coloc_fmin = if is_perf_or_ext { "1000000" } else if is_powersave { "0" } else { "800000" };
+                let little_max_freq = cap.cpu.policies.first().map(|p| p.max_freq).unwrap_or(1_800_000);
+                let coloc_fmin = if is_perf_or_ext {
+                    ((little_max_freq * 55) / 100).max(800_000).to_string()
+                } else if is_powersave {
+                    "0".to_string()
+                } else {
+                    ((little_max_freq * 40) / 100).max(600_000).to_string()
+                };
                 Self::push_op(&mut ops, "Qualcomm", "Qualcomm little cluster colocation fmin", QcomHardware::SCHED_LITTLE_CLUSTER_COLOC_FMIN_KHZ, coloc_fmin, false);
 
                 let cstate_aware = if is_extreme { "0" } else { "1" };
                 Self::push_op(&mut ops, "Qualcomm", "Qualcomm WALT C-state power awareness", QcomHardware::SCHED_CSTATE_AWARE, cstate_aware, false);
 
-                // ── C. Qualcomm Core Control (Big & Prime Cluster Unparking) ─
-                let (c4_min, c4_up, c4_down) = match profile.name {
-                    "extreme" => ("3", "40 40 40", "20 20 20"),
-                    "performance" => ("2", "50 50 50", "30 30 30"),
-                    "powersave" => ("0", "80 80 80", "40 40 40"),
-                    _ => ("1", "60 60 60", "30 30 30"),
-                };
-                let (c7_min, c7_up, c7_down) = match profile.name {
-                    "extreme" => ("1", "40", "20"),
-                    "performance" => ("1", "50", "30"),
-                    "powersave" => ("0", "80", "40"),
-                    _ => ("1", "60", "30"),
-                };
-
-                Self::push_op(&mut ops, "Qualcomm", "Qualcomm CPU4-6 Gold core_ctl min_cpus", format!("{}/min_cpus", QcomHardware::CORE_CTL_DIR_CPU4), c4_min, false);
-                Self::push_op(&mut ops, "Qualcomm", "Qualcomm CPU4-6 Gold core_ctl busy_up_thres", format!("{}/busy_up_thres", QcomHardware::CORE_CTL_DIR_CPU4), c4_up, false);
-                Self::push_op(&mut ops, "Qualcomm", "Qualcomm CPU4-6 Gold core_ctl busy_down_thres", format!("{}/busy_down_thres", QcomHardware::CORE_CTL_DIR_CPU4), c4_down, false);
-
-                Self::push_op(&mut ops, "Qualcomm", "Qualcomm CPU7 Prime core_ctl min_cpus", format!("{}/min_cpus", QcomHardware::CORE_CTL_DIR_CPU7), c7_min, false);
-                Self::push_op(&mut ops, "Qualcomm", "Qualcomm CPU7 Prime core_ctl busy_up_thres", format!("{}/busy_up_thres", QcomHardware::CORE_CTL_DIR_CPU7), c7_up, false);
-                Self::push_op(&mut ops, "Qualcomm", "Qualcomm CPU7 Prime core_ctl busy_down_thres", format!("{}/busy_down_thres", QcomHardware::CORE_CTL_DIR_CPU7), c7_down, false);
-
-                // ── D. Qualcomm GPU Bandwidth & Memlat DDR Scaling ──────────
-                // Pinning DDR/GPUBW permanently to "performance" overheats 14nm low-end SoCs; reserve lock for Extreme.
-                if is_extreme || (profile.name == "performance" && !tier.is_low_end_ram && !tier.is_emmc_primary) {
-                    Self::push_op(&mut ops, "GPUBW", "Qualcomm GPU bus bandwidth governor", QcomHardware::QCOM_GPUBW_GOV, "performance", false);
-                    Self::push_op(&mut ops, "MEMLAT", "Qualcomm LPDDR bus bandwidth boost", format!("{}/governor", QcomHardware::QCOM_LLCC_DDR_BW), "performance", false);
-                } else {
-                    let bw_gov_candidates: &[&str] = if is_powersave {
-                        &["powersave", "simple_ondemand", "bw_hwmon", "mem_latency", "gpubw_hwmon", "ondemand"]
-                    } else {
-                        &["bw_hwmon", "mem_latency", "gpubw_hwmon", "simple_ondemand", "ondemand", "powersave"]
+                // ── C. Dynamic Cluster-Aware Core Control (Tri/Quad/Dual Clusters: cpu3/cpu4/cpu6/cpu7) ─
+                let total_pols = cap.cpu.policies.len();
+                let mut pushed_core_ctl = false;
+                for pol in &cap.cpu.policies {
+                    let is_little = pol.role.contains("Little")
+                        || pol.role.contains("Efisiensi")
+                        || (total_pols > 1 && pol.index == 0);
+                    if is_little {
+                        continue;
+                    }
+                    let cpu_ids: Vec<usize> = pol
+                        .related_cpus
+                        .split_whitespace()
+                        .filter_map(|t| t.parse::<usize>().ok())
+                        .collect();
+                    let first_cpu = cpu_ids.first().copied().unwrap_or(pol.index);
+                    let core_count = cpu_ids.len().max(1);
+                    let cctl_dir = format!("/sys/devices/system/cpu/cpu{}/core_ctl", first_cpu);
+                    if !Path::new(&cctl_dir).is_dir() {
+                        continue;
+                    }
+                    pushed_core_ctl = true;
+                    let is_prime = pol.role.contains("Prime") || (total_pols >= 3 && pol.index + 1 == total_pols) || core_count == 1;
+                    let (min_cpus, up_pct, down_pct) = match profile.name {
+                        "extreme" => (core_count, 40, 20),
+                        "performance" => (if is_prime { 1 } else { (core_count * 2 + 2) / 3 }.min(core_count), 50, 30),
+                        "powersave" => (0, 80, 40),
+                        _ => (if is_prime { 1 } else { 1 }.min(core_count), 60, 30),
                     };
-                    for (subsys, desc, base_dir) in [
-                        ("GPUBW", "Qualcomm GPU bus bandwidth dynamic governor restore", "/sys/class/devfreq/soc:qcom,gpubw"),
-                        ("MEMLAT", "Qualcomm LPDDR bus bandwidth dynamic governor restore", QcomHardware::QCOM_LLCC_DDR_BW),
-                    ] {
-                        let gov_path = format!("{}/governor", base_dir);
-                        let avail_path = format!("{}/available_governors", base_dir);
-                        let avail_list = SysfsReader::read_trimmed(&avail_path).unwrap_or_default();
+                    let up_str = vec![up_pct.to_string(); core_count].join(" ");
+                    let down_str = vec![down_pct.to_string(); core_count].join(" ");
+                    Self::push_op(&mut ops, "Qualcomm", format!("Dynamic core_ctl {} min_cpus", pol.role), format!("{}/min_cpus", cctl_dir), min_cpus.to_string(), false);
+                    Self::push_op(&mut ops, "Qualcomm", format!("Dynamic core_ctl {} busy_up_thres", pol.role), format!("{}/busy_up_thres", cctl_dir), up_str, false);
+                    Self::push_op(&mut ops, "Qualcomm", format!("Dynamic core_ctl {} busy_down_thres", pol.role), format!("{}/busy_down_thres", cctl_dir), down_str, false);
+                }
+                if !pushed_core_ctl {
+                    // Legacy fallback if policy discovery couldn't match cpu*/core_ctl
+                    for (dir, n_cores) in [(QcomHardware::CORE_CTL_DIR_CPU4, 3usize), (QcomHardware::CORE_CTL_DIR_CPU7, 1usize)] {
+                        if Path::new(dir).is_dir() {
+                            let (min_c, up_p, dn_p) = match profile.name {
+                                "extreme" => (n_cores, 40, 20),
+                                "performance" => ((n_cores.min(2)).max(1), 50, 30),
+                                "powersave" => (0, 80, 40),
+                                _ => (1, 60, 30),
+                            };
+                            Self::push_op(&mut ops, "Qualcomm", "Legacy core_ctl min_cpus", format!("{}/min_cpus", dir), min_c.to_string(), false);
+                            Self::push_op(&mut ops, "Qualcomm", "Legacy core_ctl busy_up_thres", format!("{}/busy_up_thres", dir), vec![up_p.to_string(); n_cores].join(" "), false);
+                            Self::push_op(&mut ops, "Qualcomm", "Legacy core_ctl busy_down_thres", format!("{}/busy_down_thres", dir), vec![dn_p.to_string(); n_cores].join(" "), false);
+                        }
+                    }
+                }
+
+                // ── D. Dynamic Qualcomm GPU Bandwidth & Memlat/LLCC DDR Scaling ──────────
+                // Scans /sys/class/devfreq cleanly across SD660/7s/8Gen1-Elite layouts; never leaves DDR pinned in Balance!
+                let mut bus_dirs: Vec<PathBuf> = Vec::new();
+                if let Ok(entries) = std::fs::read_dir("/sys/class/devfreq") {
+                    for entry in entries.flatten() {
+                        let name = entry.file_name().to_string_lossy().to_lowercase();
+                        if name.contains("gpubw") || name.contains("llcc-ddr-bw") || name.contains("ddr-bw") {
+                            bus_dirs.push(entry.path());
+                        }
+                    }
+                }
+                for fallback in [QcomHardware::QCOM_GPUBW_DIR, QcomHardware::QCOM_LLCC_DDR_BW] {
+                    let p = PathBuf::from(fallback);
+                    if p.is_dir() && !bus_dirs.contains(&p) {
+                        bus_dirs.push(p);
+                    }
+                }
+                for bdir in bus_dirs {
+                    let gov_path = bdir.join("governor");
+                    if !gov_path.exists() {
+                        continue;
+                    }
+                    if is_extreme || (profile.name == "performance" && !tier.is_low_end_ram && !tier.is_emmc_primary) {
+                        Self::push_op(&mut ops, "MEMLAT", "Qualcomm bus/DDR performance governor", gov_path, "performance", false);
+                    } else {
+                        let bw_gov_candidates: &[&str] = if is_powersave {
+                            &["powersave", "simple_ondemand", "bw_hwmon", "mem_latency", "gpubw_hwmon", "ondemand"]
+                        } else {
+                            &["bw_hwmon", "mem_latency", "gpubw_hwmon", "simple_ondemand", "ondemand", "powersave"]
+                        };
+                        let avail_list = SysfsReader::read_trimmed(bdir.join("available_governors")).unwrap_or_default();
                         let picked = bw_gov_candidates
                             .iter()
                             .copied()
                             .find(|c| avail_list.split_whitespace().any(|a| a == *c))
                             .unwrap_or(if is_powersave { "powersave" } else { "bw_hwmon" });
-                        Self::push_op(&mut ops, subsys, desc, gov_path, picked, false);
+                        Self::push_op(&mut ops, "MEMLAT", "Qualcomm bus/DDR dynamic governor restore", gov_path, picked, false);
                     }
                 }
 
@@ -1095,13 +1145,26 @@ impl HardwareTranslator {
             }
         }
 
-        // Generic Devfreq GPU Fallback
+        // Generic Devfreq GPU Fallback (Exynos / Google Tensor / Unisoc / Mali-Devfreq)
         if cap.gpu.driver == GpuDriver::GenericDevfreq {
             if let (Some(ref devpath), Some(&min_mhz), Some(&max_mhz)) = (
                 &cap.gpu.devfreq_path,
                 cap.gpu.available_freqs_mhz.first(),
                 cap.gpu.available_freqs_mhz.last(),
             ) {
+                let unit_mult: u64 = SysfsReader::read_trimmed(devpath.join("available_frequencies"))
+                    .ok()
+                    .map(|raw| {
+                        if raw.split_whitespace().any(|t| t.parse::<u64>().unwrap_or(0) > 10_000_000) {
+                            1_000_000
+                        } else if raw.split_whitespace().any(|t| t.parse::<u64>().unwrap_or(0) > 10_000) {
+                            1_000
+                        } else {
+                            1
+                        }
+                    })
+                    .unwrap_or(1_000_000);
+
                 let target_min_mhz = match profile.name {
                     "extreme" => max_mhz,
                     "performance" => {
@@ -1110,12 +1173,18 @@ impl HardwareTranslator {
                     }
                     _ => min_mhz,
                 };
+                let target_max_mhz = if is_powersave {
+                    let cap_idx = (cap.gpu.available_freqs_mhz.len() * 2 / 3).max(1).min(cap.gpu.available_freqs_mhz.len().saturating_sub(1));
+                    cap.gpu.available_freqs_mhz.get(cap_idx).copied().unwrap_or(max_mhz)
+                } else {
+                    max_mhz
+                };
                 Self::push_op(
                     &mut ops,
                     "GPU",
                     "Devfreq GPU min_freq",
                     devpath.join("min_freq"),
-                    (target_min_mhz * 1_000_000).to_string(),
+                    (target_min_mhz * unit_mult).to_string(),
                     false,
                 );
                 Self::push_op(
@@ -1123,9 +1192,23 @@ impl HardwareTranslator {
                     "GPU",
                     "Devfreq GPU max_freq",
                     devpath.join("max_freq"),
-                    (max_mhz * 1_000_000).to_string(),
+                    (target_max_mhz * unit_mult).to_string(),
                     false,
                 );
+                let gov_path = devpath.join("governor");
+                if gov_path.exists() {
+                    let avail = SysfsReader::read_trimmed(devpath.join("available_governors")).unwrap_or_default();
+                    let candidates: &[&str] = if is_extreme {
+                        &["performance", "simple_ondemand", "ondemand"]
+                    } else if is_powersave {
+                        &["powersave", "simple_ondemand", "ondemand", "conservative"]
+                    } else {
+                        &["simple_ondemand", "ondemand", "interactive", "powersave"]
+                    };
+                    if let Some(gov) = candidates.iter().copied().find(|c| avail.split_whitespace().any(|a| a == *c)) {
+                        Self::push_op(&mut ops, "GPU", "Devfreq GPU governor", gov_path, gov, false);
+                    }
+                }
             }
         }
 
