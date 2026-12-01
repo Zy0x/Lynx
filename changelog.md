@@ -1,3 +1,18 @@
+# Lynx Universal [Anti-Spam Scheduler Guardian, Zero-Interference MicroSD Recovery & Auto ZRAM Zstd Recompress] 7.0.0-RC516
+Released on: 2026-12-01
+> Lynx Kernel Manager v3.4.131
+
+### Penyempurnaan Stabilitas Gim Open-World, ZRAM & Higienitas Log (`game.rs`, `scheduler_guardian.rs`, `zram.rs`, `translator.rs`)
+- **Zero-Interference MicroSD Reprobe Saat Gim Masuk (`game.rs`)**:
+  - Menghapus pemanggilan `ensure_sd_uhs_96mhz_if_cool()` dari jalur `game_on()` sehingga bus MicroSD tidak pernah mengalami *power-cycle* di tengah pembacaan/mmap aset gim, memindahkannya eksklusif ke `game_off()` dengan jeda pendinginan (*cooldown*) 300 detik.
+- **Anti-Spam `PERFMGR_TA_BOOST` (`scheduler_guardian.rs`)**:
+  - Mendeteksi bila proteksi `cpu.uclamp.min` tingkat kernel (`>= 30%`, kernel `R1.127+`) aktif pada `top-app`, sehingga menghentikan eksekusi `chmod` dan log berulang `[SCHED-GUARDIAN]` pada node legacy `perfserv_ta_boost`.
+- **Otomatisasi ZRAM `zstd` Huge-Page Recompress (`zram.rs`, `maintenance.rs`, `memory.rs`)**:
+  - Menambahkan `ZramController::recompress_huge()` (menyetel `/sys/block/zram0/recomp_algorithm` ke `zstd` bila belum aktif dan memicu `type=huge` dengan cooldown 300 detik) pada siklus pemeliharaan idle / non-gim untuk menekan penggunaan RAM fisik dari halaman tidak terkompresi.
+- **Pembersihan Peringatan Invalid `nr_requests` pada Device-Mapper (`translator.rs`, `game.rs`)**:
+  - Melewati penulisan `nr_requests` pada perangkat virtual `dm-*` sehingga perpindahan profil `performance`/`balance` bebas dari galat `EINVAL`.
+- **Sinkronisasi Biner**: Biner native `lynxd` (`7.0.0-RC516`) dibundel langsung di `system/bin/lynxd` dan `LynxCompanion v3.4.131` (`SHA256: 08a2b8d494e627702a3fb33d082620acbc62e7fea55be6150c920cd454c6f44a`).
+
 # Lynx Universal [Proteksi Tegangan Sel Anti-Bounce Late-CV Direct Charge Pump] 7.0.0-RC515
 Released on: 2026-11-30
 > Lynx Kernel Manager v3.4.130
