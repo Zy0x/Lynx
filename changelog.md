@@ -1,3 +1,16 @@
+# Lynx Universal [Anti-Contention `mali-compiler` 6+2 SoC, Boost `UnityChoreograp` & MicroSD `128 KB` Max Sectors] 7.0.0-RC517
+Released on: 2026-12-01
+> Lynx Kernel Manager v3.4.132
+
+### Optimalisasi Stutter Area Baru Open-World (`game.rs`)
+- **Spill Cerdas `mali-compiler` (`resolve_shader_compiler_policy()`)**:
+  - Pada topologi `6+2` (seperti Helio G96) di mana seluruh core Big/Prime (`Core 6–7`) telah dikunci eksklusif untuk `UnityMain` dan `UnityGfxDeviceW`, `mali-compiler` tidak lagi dikurung beradu di dua core yang sama; beralih otomatis ke `all_mask` pada `nice -8` agar kompilasi shader area baru dapat memakai core `2,0 GHz` yang kosong tanpa menginterupsi frame render utama (`nice -20`).
+- **Boost Frame-Pacing `UnityChoreograp`**:
+  - Memasukkan thread *choreographer* (`choreograph`) ke pengelompokan `is_engine_worker_pool` (`nice -10` pada `worker_mask`) agar penjadwalan VSync Android tetap responsif selama transisi scene.
+- **Pembatasan DMA Burst MicroSD Gaming (`max_sectors_kb = 128`)**:
+  - Menurunkan `max_sectors_kb` perangkat SD terlindung MountX selama sesi gim dari `256 KB` menjadi **`128 KB`** untuk memotong *head-of-line blocking* pembacaan acak `.blk` terutama saat kecepatan turun ke `48 MHz`.
+- **Sinkronisasi & Verifikasi Biner**: Biner native `lynxd` (`7.0.0-RC517`, `SHA256: 5b8365cb6784b172db86ce345be190dae2acfa6e49c691635a195e26cd4c0418`) dibundel ke `system/bin/lynxd` & `LynxCompanion v3.4.132` dan terverifikasi lulus `4/4` unit test `subsystems::game::tests` langsung pada perangkat ARM64.
+
 # Lynx Universal [Anti-Spam Scheduler Guardian, Zero-Interference MicroSD Recovery & Auto ZRAM Zstd Recompress] 7.0.0-RC516
 Released on: 2026-12-01
 > Lynx Kernel Manager v3.4.131

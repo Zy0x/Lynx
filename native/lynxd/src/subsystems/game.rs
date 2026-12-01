@@ -295,10 +295,10 @@ impl GameController {
                     if let Some(params) = crate::hardware::storage::StoragePolicy::profile_targets(dev, "performance") {
                         Self::apply_game_block_params(&dev.queue_path, &params);
                         Self::write_opt(dev.queue_path.join("iosched/front_merges"), "1");
-                        // Cap active-gaming SD DMA bursts to 256KB (restored to 1024KB in game_off) so
-                        // 1MB coalesced transfers never head-of-line block random 32-45KB .blk asset slices
-                        // (cuts live MicroSD avg_q from 4.6ms -> <1.0ms while keeping 85 MB/s outside games).
-                        Self::write_opt(dev.queue_path.join("max_sectors_kb"), "256");
+                        // Cap active-gaming SD DMA bursts to 128KB (restored to 1024KB in game_off) so
+                        // large coalesced transfers never head-of-line block random 32-45KB .blk asset slices
+                        // when stepping into new open-world areas (especially at 48MHz 22MB/s fallback).
+                        Self::write_opt(dev.queue_path.join("max_sectors_kb"), "128");
                     }
                 }
                 continue;
@@ -1031,7 +1031,6 @@ impl GameController {
         // Dynamic topology discovery (Zero hardcoding of core counts or SoC IDs)
         let cap = HardwareCapability::resolve();
         let topo = TopologyMasks::from_policies(&cap.cpu.policies, cap.cpu.total_cores);
-        let shader_compiler_mask = topo.big_plus_prime_mask();
 
         // Read process short binary name for unknown-engine fallback matching
         let proc_comm = fs::read_to_string(format!("/proc/{}/comm", pid))
@@ -1055,7 +1054,8 @@ impl GameController {
                     .map(|s| Self::parse_stat_ticks(&s))
                     .unwrap_or(0);
                 let role = classify_thread_role(&comm, ticks, &proc_comm);
-                let is_engine_worker_pool = comm.eq_ignore_ascii_case("Worker Thread");
+                let is_engine_worker_pool = comm.eq_ignore_ascii_case("Worker Thread")
+                    || comm.to_ascii_lowercase().contains("choreograph");
                 threads.push(ThreadInfo { tid, ticks, role, is_engine_worker_pool });
             }
         }
@@ -1094,6 +1094,7 @@ impl GameController {
         } else {
             topo.all_mask
         };
+        let (shader_compiler_mask, shader_compiler_nice) = resolve_shader_compiler_policy(&topo, reserved_mask);
 
         let mut next_isolated_idx = 0usize;
         let mut assigned_primary_render = false;
@@ -1135,7 +1136,7 @@ impl GameController {
                     // e.g. CPU 6-7 on 6+2 or CPU 4-7 on 1+3+4) at nice -12 + RT I/O prio 0 prevents CFS/EAS
                     // from ever demoting shader IR compilation onto slow Little cores, while nice -20
                     // RenderBackend/MainGameLoop strictly preempts whenever runnable.
-                    ThreadRole::GpuShaderCompiler => (shader_compiler_mask, -12, true),
+                    ThreadRole::GpuShaderCompiler => (shader_compiler_mask, shader_compiler_nice, true),
                     // Burst asset/bundle streaming & decompression loaders (AsyncReadManage, MHYLoadThreadWo,
                     // AssetBundle, Loading.Preload, FileIO, etc.) directly stall scene/character transitions
                     // while primary render/main threads wait on I/O + LZ4/ZSTD decode. Allowing all_mask at
@@ -1685,6 +1686,18 @@ impl TopologyMasks {
     }
 }
 
+pub(crate) fn resolve_shader_compiler_policy(topo: &TopologyMasks, reserved_mask: u64) -> (u64, i32) {
+    let high_non_reserved = topo.big_plus_prime_mask() & !reserved_mask;
+    if high_non_reserved != 0 {
+        (topo.big_plus_prime_mask(), -12)
+    } else {
+        // 6+2 / symmetric topologies where every Big core is reserved for Render+Main:
+        // Allow shader compilation to spill across all cores at nice -8 instead of
+        // contending exclusively inside the 2 reserved Render/Main cores (`reserved_mask`).
+        (topo.all_mask, -8)
+    }
+}
+
 pub(crate) fn mask_to_cpuset_list(mask: u64) -> String {
     if mask == 0 {
         return String::new();
@@ -1875,6 +1888,7 @@ mod tests {
         assert_eq!(topo_6_2.little_mask, 0b0011_1111);
         assert_eq!(topo_6_2.big_plus_prime_mask(), 0b1100_0000);
         assert!(topo_6_2.has_asymmetric_worker_pool());
+        assert_eq!(resolve_shader_compiler_policy(&topo_6_2, 0b1100_0000), (0b1111_1111, -8));
 
         // 1+3+4 SoC (e.g. Snapdragon flagship)
         let topo_1_3_4 = TopologyMasks::from_policies(
