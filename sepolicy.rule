@@ -14,3 +14,12 @@ allow * proc_thermal filesystem { associate }
 dontaudit surfaceflinger untrusted_app process { getattr }
 dontaudit surfaceflinger system_server process { getattr }
 dontaudit mnld sysfs_backlight_file file { read open getattr }
+dontaudit untrusted_app proc_stat file { read open getattr }
+dontaudit untrusted_app proc_loadavg file { read open getattr }
+dontaudit untrusted_app sysfs_mm dir { search read open getattr }
+dontaudit untrusted_app rootfs dir { read open getattr }
+dontaudit surfaceflinger platform_app process { getattr }
+dontaudit surfaceflinger unlabeled filesystem { getattr }
+dontaudit vold system_server process { getattr }
+dontaudit hal_vibrator_default sysfs file { read write open getattr }
+dontaudit system_suspend sysfs dir { read open getattr }

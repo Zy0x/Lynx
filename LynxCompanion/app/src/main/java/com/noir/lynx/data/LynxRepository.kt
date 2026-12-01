@@ -509,6 +509,15 @@ object LynxRepository {
 
                     if (!syncModuleBin && modExists) {
                         Log.i(TAG, "Preserving existing lynxd (diskRev=$diskRev, pendingRev=$pendingUpdateRev, bundledRev=$bundledRev)")
+                        if (diskRev > bundledRev && (!tmpExists || tmpRev < diskRev)) {
+                            Shell.cmd("""
+                                cp -f "$MODULE_DIR/system/bin/lynxd" /data/local/tmp/lynxd.tmp 2>/dev/null && \
+                                    chmod 755 /data/local/tmp/lynxd.tmp 2>/dev/null && \
+                                    chcon u:object_r:system_file:s0 /data/local/tmp/lynxd.tmp 2>/dev/null && \
+                                    mv -f /data/local/tmp/lynxd.tmp /data/local/tmp/lynxd 2>/dev/null
+                            """.trimIndent()).exec()
+                            resolvedLynxdPath = null
+                        }
                     }
 
                     if (syncModuleBin || syncTmpBin) {

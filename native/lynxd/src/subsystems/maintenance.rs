@@ -210,7 +210,7 @@ impl MaintenanceController {
         if modified_nodes.is_empty() {
             return false;
         }
-        for _ in 0..6 {
+        for _ in 0..16 {
             std::thread::sleep(std::time::Duration::from_millis(500));
             if Self::is_device_busy() {
                 break;

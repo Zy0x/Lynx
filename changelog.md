@@ -1,3 +1,15 @@
+# Lynx Universal [Perbaikan `read_ahead` UFS/eMMC, Anti-Fragmentasi F2FS, Peredaman Badai AVC & Sinkronisasi `v3.4.138`] 7.0.0-RC524
+Released on: 2026-12-01
+> Lynx Kernel Manager v3.4.138
+
+### Perbaikan Menyeluruh Storage UFS/eMMC, F2FS, SELinux Audit & Daemon (`executor.rs`, `translator.rs`, `game.rs`, `maintenance.rs`, `runner.rs`, `sepolicy.rule`, `LynxRepository.kt`)
+- **Perbaikan Skip Diam-Diam `read_ahead_kb` UFS/eMMC (`executor.rs`)**: Membatasi guard `StorageState::remember_read_ahead()` khusus untuk kartu SD eksternal (`BlockDeviceType::Sd`), sehingga perangkat internal UFS (`sdc` yang sebelumnya tertinggal di `512 KB`), eMMC, NVMe, dan `dm-*` tidak lagi ter-skip dan langsung menerapkan target `128 KB` di semua profil (termasuk **Performance** & **Extreme**).
+- **Anti-Fragmentasi F2FS Adaptif (`translator.rs`, `game.rs`, `maintenance.rs`)**: Menetapkan `discard_granularity=16` pada mode harian (`balance`/`powersave`, serta dipulihkan oleh `game_off()`) guna mencegah akumulasi segmen terfragmentasi (`dirty_segments`), tetap mengunci **`512`** saat mode **Performance / Extreme / `game_on()`** agar zero discard-stall saat bermain game, serta memperpanjang jendela idle `gc_urgent` di `MaintenanceController::defrag_f2fs_segments()` hingga maks `8 detik` (otomatis batal seketika bila layar menyala / game aktif).
+- **Guardian Thread `sysbta` (`runner.rs`)**: Menambahkan `shield_sysbta()` pada startup & guardian periodik untuk memastikan thread baru pada `android.hardware.bluetooth.audio-service-system` tetap berada di `nice <= -10` (tanpa mengganggu `writer` di `-19`).
+- **Peredaman Badai Log Audit SELinux GSI (`sepolicy.rule`)**: Menambahkan aturan `dontaudit` terarah untuk `untrusted_app` (`proc_stat`, `proc_loadavg`, `sysfs_mm`, `rootfs`), `surfaceflinger` (`platform_app`, `unlabeled`), `vold`, `hal_vibrator_default`, dan `system_suspend` — memangkas spam `avc: denied` di `dmesg` pasca-boot dari `877` menjadi `112` baris (`-87.2%`).
+- **Sinkronisasi Biner `LynxRepository.kt` (`v3.4.138`)**: Memastikan `/data/local/tmp/lynxd` otomatis diperbarui dari `$MODULE_DIR/system/bin/lynxd` apabila biner modul di disk lebih baru (`diskRev > bundledRev`).
+- **Verifikasi Build, Tes & Uji Live X698**: `125/125` JVM unit tests (`30` suites, `0` failed/errors/skipped), `19/19` ARM64 unit tests pada 7 modul terdampak di device (`0` gagal), APK `LynxKernelManager v3.4.138` (`versionCode=20261584`, `SHA256: 0B859945307D2FA4176A50FAA937CF4C520C46244D53DE58A1529C1CA59AFC4D`), biner ARM64 `lynxd` (`7.0.0-RC524 rev=1216`, `SHA256: 99B8754DFA4CB56BF6660ECEF16220C67EA01228487A96D4DD2DA49EE6D41AB8`) bit-identical di modul, assets APK, & `/data/local/tmp/lynxd`. Pasca-reboot di X698: `sdc read_ahead_kb=128` (sebelumnya `512`), `dm-2 discard_granularity=16`, `free_segments` meningkat `479 -> 924`, serta `OOPS=0 DISP_ERR=0 F2FS_ERR=0`.
+
 # Lynx Universal [Mesin Anti-Lag Pasca-Boot, Classic-LRU VM & Akselerasi Boot eMMC/Low-RAM] 7.0.0-RC523
 Released on: 2026-12-01
 > Lynx Kernel Manager v3.4.137

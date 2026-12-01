@@ -1751,6 +1751,17 @@ impl HardwareTranslator {
                                 false,
                             );
                         }
+                        let discard_gran_node = p.join("discard_granularity");
+                        if discard_gran_node.exists() {
+                            Self::push_op(
+                                &mut ops,
+                                "Storage",
+                                format!("F2FS {} discard granularity (512 gaming / 16 daily anti-fragmentation)", entry_name),
+                                discard_gran_node,
+                                if is_perf_or_ext { "512" } else { "16" },
+                                false,
+                            );
+                        }
                         let ram_thresh_node = p.join("ram_thresh");
                         if ram_thresh_node.exists() {
                             Self::push_op(

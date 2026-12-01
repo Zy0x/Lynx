@@ -119,6 +119,7 @@ impl DaemonRunner {
         // & disable expensive window blurs on boot
         Self::shield_systemui();
         Self::shield_launcher();
+        Self::shield_sysbta();
         crate::subsystems::GameController::prioritize_surfaceflinger(-10);
         crate::subsystems::GameController::offload_kswapd_kcompactd(boot_topo.little_mask);
         crate::subsystems::thermal::ThermalController::un_isolate_all_cpus();
@@ -649,10 +650,11 @@ impl DaemonRunner {
                 crate::subsystems::MemoryController::check_vma_health(fg_app.as_ref());
             }
 
-            // Autonomous Companion App Shield & SystemUI Priority Guardian tick (every ~30 cycles)
+            // Autonomous Companion App Shield & SystemUI/SysBTA Priority Guardian tick (every ~30 cycles)
             if daemon_state.cycle_count % 30 == 0 {
                 Self::shield_companion_app();
                 Self::shield_systemui();
+                Self::shield_sysbta();
             }
 
             // Native Daily Maintenance Scheduler (replaces legacy crond & core/cron/root)
@@ -1472,6 +1474,56 @@ impl DaemonRunner {
                                     setpriority(0, tid, -10);
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Ensures all GSI system Bluetooth Audio HAL (`sysbta`) threads maintain `nice <= -10`
+    /// (preserving higher-priority threads like `writer` at `-19`) against late binder spawns.
+    pub fn shield_sysbta() {
+        let Ok(entries) = std::fs::read_dir("/proc") else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Some(pid_str) = path.file_name().and_then(|n| n.to_str()) else {
+                continue;
+            };
+            let Ok(pid) = pid_str.parse::<u32>() else {
+                continue;
+            };
+            if pid <= 500 {
+                continue;
+            }
+            let Ok(cmd) = std::fs::read_to_string(path.join("cmdline")) else {
+                continue;
+            };
+            let clean = cmd.replace('\0', " ");
+            if !clean.contains("android.hardware.bluetooth.audio-service-system") {
+                continue;
+            }
+            let Ok(tids) = std::fs::read_dir(path.join("task")) else {
+                continue;
+            };
+            for t_entry in tids.flatten() {
+                let t_path = t_entry.path();
+                #[cfg_attr(not(unix), allow(unused_variables))]
+                if let Some(tid) = t_path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .and_then(|s| s.parse::<u32>().ok())
+                {
+                    let cur_nice = std::fs::read_to_string(t_path.join("stat"))
+                        .ok()
+                        .and_then(|s| Self::parse_proc_stat_nice(&s))
+                        .unwrap_or(0);
+                    if cur_nice > -10 {
+                        #[cfg(unix)]
+                        unsafe {
+                            setpriority(0, tid, -10);
                         }
                     }
                 }

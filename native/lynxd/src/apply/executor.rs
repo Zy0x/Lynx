@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use crate::apply::lock::ModeLock;
@@ -141,15 +141,19 @@ impl ProfileExecutor {
         let mut commit_failed_at = None;
 
         for (idx, op) in plan.operations.iter().enumerate() {
-            let is_storage_prefetch = op.subsystem == "Storage"
-                && op.path.file_name().and_then(|n| n.to_str()) == Some("read_ahead_kb");
-            if is_storage_prefetch {
+            let dev_type = op
+                .path
+                .parent()
+                .and_then(|q| q.parent())
+                .map(crate::hardware::storage::StoragePolicy::classify);
+            let is_sd_prefetch = Self::requires_sd_read_ahead_backup(&op.subsystem, &op.path, dev_type);
+            if is_sd_prefetch {
                 if crate::state::storage_state::StorageState::remember_read_ahead(&op.path, &op.target_value).is_err() {
                     Logger::warn(ui("I/O dilewati: cadangan nilai awal tidak tersedia.", "I/O skipped: the original value could not be saved."));
                     continue;
                 }
             }
-            let mode = if is_storage_prefetch { WriteMode::Direct } else { WriteMode::ForcePermission };
+            let mode = if is_sd_prefetch { WriteMode::Direct } else { WriteMode::ForcePermission };
             let write_res = match SysfsWriter::write(&op.path, &op.target_value, mode) {
                 Ok(_) => Ok(()),
                 Err(_)
@@ -328,5 +332,35 @@ impl ProfileExecutor {
             operations_committed: committed_count,
             elapsed_micros: elapsed,
         })
+    }
+
+    /// Only removable SD cards use `StorageState::remember_read_ahead`; UFS/eMMC/NVMe/dm-*
+    /// write `read_ahead_kb` directly via `ForcePermission` without getting skipped.
+    pub(crate) fn requires_sd_read_ahead_backup(
+        subsystem: &str,
+        path: &Path,
+        dev_type: Option<crate::hardware::capability::BlockDeviceType>,
+    ) -> bool {
+        subsystem == "Storage"
+            && path.file_name().and_then(|n| n.to_str()) == Some("read_ahead_kb")
+            && dev_type == Some(crate::hardware::capability::BlockDeviceType::Sd)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hardware::capability::BlockDeviceType;
+
+    #[test]
+    fn read_ahead_backup_guard_scopes_to_sd_only_and_allows_ufs_emmc() {
+        let sdc_ra = Path::new("/sys/block/sdc/queue/read_ahead_kb");
+        let mmc_ra = Path::new("/sys/block/mmcblk0/queue/read_ahead_kb");
+        let sd_ra = Path::new("/sys/block/mmcblk1/queue/read_ahead_kb");
+
+        assert!(ProfileExecutor::requires_sd_read_ahead_backup("Storage", sd_ra, Some(BlockDeviceType::Sd)));
+        assert!(!ProfileExecutor::requires_sd_read_ahead_backup("Storage", sdc_ra, Some(BlockDeviceType::Ufs)));
+        assert!(!ProfileExecutor::requires_sd_read_ahead_backup("Storage", mmc_ra, Some(BlockDeviceType::Emmc)));
+        assert!(!ProfileExecutor::requires_sd_read_ahead_backup("Storage", sdc_ra, Some(BlockDeviceType::Virtual)));
     }
 }

@@ -687,6 +687,14 @@ impl GameController {
                 }
             }
         }
+        if let Ok(entries) = fs::read_dir("/sys/fs/f2fs") {
+            for entry in entries.flatten() {
+                let p = entry.path();
+                if p.is_dir() && entry.file_name() != "features" {
+                    Self::write_opt(p.join("discard_granularity"), "16");
+                }
+            }
+        }
 
         // Restore Virtual Memory & VFS Cache according to device hardware tier
         let tier = crate::hardware::DeviceTier::detect_live();
