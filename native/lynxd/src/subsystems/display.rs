@@ -21,6 +21,7 @@ static LAST_CFG_SIZE: AtomicU64 = AtomicU64::new(0);
 static CACHED_REFRESH_LOCK_HZ: AtomicU32 = AtomicU32::new(0);
 static WAS_HZ_LOCKED: AtomicBool = AtomicBool::new(false);
 static LAST_NVT_GAMING_STATE: AtomicU32 = AtomicU32::new(0); // 0=unset, 1=off, 2=on
+static NVT_WRITE_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
 
 #[derive(Debug, Clone, Default)]
 pub struct DisplayModeTable {
@@ -270,14 +271,45 @@ impl DisplayController {
             .unwrap_or(60)
     }
 
+    pub(crate) fn parse_nvt_game_mode_state(raw: &str) -> Option<bool> {
+        let trimmed = raw.trim();
+        if trimmed == "1" || trimmed.contains("game_mode=1") {
+            Some(true)
+        } else if trimmed == "0" || trimmed.contains("game_mode=0") {
+            Some(false)
+        } else {
+            None
+        }
+    }
+
     fn sync_nvt_game_mode(is_gaming_or_perf: bool) {
+        let path = Path::new("/proc/nvt_game_mode");
+        if !path.exists() {
+            return;
+        }
         let user_forced = ConfigStore::get("display_touch.nvt_game_mode")
             .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "true" | "1"))
             .unwrap_or(false);
         let enable = is_gaming_or_perf || user_forced;
         let state_code = if enable { 2u32 } else { 1u32 };
-        if LAST_NVT_GAMING_STATE.swap(state_code, Ordering::Relaxed) != state_code {
-            Self::write_opt("/proc/nvt_game_mode", if enable { "1" } else { "0" });
+        if LAST_NVT_GAMING_STATE.load(Ordering::Relaxed) == state_code {
+            return;
+        }
+        if let Ok(raw) = fs::read_to_string(path) {
+            if Self::parse_nvt_game_mode_state(&raw) == Some(enable) {
+                LAST_NVT_GAMING_STATE.store(state_code, Ordering::Relaxed);
+                return;
+            }
+        }
+        if NVT_WRITE_IN_FLIGHT
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Relaxed)
+            .is_ok()
+        {
+            std::thread::spawn(move || {
+                Self::write_opt("/proc/nvt_game_mode", if enable { "1" } else { "0" });
+                LAST_NVT_GAMING_STATE.store(state_code, Ordering::Relaxed);
+                NVT_WRITE_IN_FLIGHT.store(false, Ordering::Release);
+            });
         }
     }
 
@@ -769,5 +801,19 @@ mod tests {
         assert_eq!(DisplayController::parse_resolution_token("resolution=1080x2460"), Some((1080, 2460)));
         assert_eq!(DisplayController::parse_resolution_token("resolution=1440x3200"), Some((1440, 3200)));
         assert_eq!(DisplayController::parse_resolution_token("resolution=bad"), None);
+    }
+
+    #[test]
+    fn parses_nvt_game_mode_proc_status_without_spurious_writes() {
+        assert_eq!(
+            DisplayController::parse_nvt_game_mode_state("game_mode=0 pid=0x6243 fw_ver=0x06"),
+            Some(false)
+        );
+        assert_eq!(
+            DisplayController::parse_nvt_game_mode_state("game_mode=1 pid=0x6243 fw_ver=0x06"),
+            Some(true)
+        );
+        assert_eq!(DisplayController::parse_nvt_game_mode_state("1\n"), Some(true));
+        assert_eq!(DisplayController::parse_nvt_game_mode_state(""), None);
     }
 }

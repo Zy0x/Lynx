@@ -7,6 +7,7 @@ use crate::hardware::{MtkHardware, QcomHardware};
 use crate::state::ConfigStore;
 use crate::subsystems::thermal::ThermalController;
 use crate::sysfs::{SysfsReader, SysfsWriter, WriteMode};
+use crate::utils::Logger;
 
 pub struct GameController;
 
@@ -473,37 +474,55 @@ impl GameController {
         format!("Game Mode successfully engaged (UClamp: {}%, SchedLib, Audio MMAP, TouchBoost).{}", min_ratio, pid_msg)
     }
 
+    /// Pure policy decision for whether to reprobe external MicroSD back to 96MHz SDR104.
+    pub(crate) fn should_reprobe_sd_uhs(
+        state_str: &str,
+        bat_temp_decideg: i32,
+        max_batt_decideg: i32,
+        attempts: u32,
+        elapsed_since_last: u64,
+    ) -> bool {
+        state_str.contains("sdr104=0")
+            && attempts < 2
+            && bat_temp_decideg <= max_batt_decideg
+            && elapsed_since_last >= 300
+    }
+
     /// Safely restores external MicroSD from half-speed 48MHz fallback back to 96MHz SDR104 (~44 MB/s)
-    /// ONLY on game exit (`game_off`) with a 300s cooldown so active gameplay never endures a mid-asset-load POR cycle.
-    fn ensure_sd_uhs_96mhz_if_cool() {
+    /// when not actively gaming, with a 300s cooldown, max 2 attempts per boot, and thermal ceiling guard.
+    pub fn ensure_sd_uhs_96mhz_if_cool(max_batt_decideg: i32) -> bool {
         static LAST_SD_REPROBE_SECS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        static SD_REPROBE_ATTEMPTS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         let reprobe_path = Path::new("/sys/devices/platform/externdevice/sd_reprobe");
         if !reprobe_path.exists() {
-            return;
+            return false;
         }
         let state = match fs::read_to_string(reprobe_path) {
             Ok(s) => s,
-            Err(_) => return,
+            Err(_) => return false,
         };
-        if !state.contains("sdr104=0") {
-            return;
-        }
         let now_secs = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
             .unwrap_or(0);
         let last = LAST_SD_REPROBE_SECS.load(std::sync::atomic::Ordering::Relaxed);
-        if last != 0 && now_secs.saturating_sub(last) < 300 {
-            return;
-        }
+        let elapsed = if last == 0 { u64::MAX } else { now_secs.saturating_sub(last) };
+        let attempts = SD_REPROBE_ATTEMPTS.load(std::sync::atomic::Ordering::Relaxed);
         let bat_temp = fs::read_to_string("/sys/class/power_supply/battery/temp")
             .ok()
             .and_then(|s| s.trim().parse::<i32>().ok())
             .unwrap_or(350);
-        if bat_temp > 450 {
-            return;
+        if !Self::should_reprobe_sd_uhs(&state, bat_temp, max_batt_decideg, attempts, elapsed) {
+            return false;
         }
         LAST_SD_REPROBE_SECS.store(now_secs, std::sync::atomic::Ordering::Relaxed);
+        let attempt_num = SD_REPROBE_ATTEMPTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+        Logger::info(format!(
+            "[SD-UHS] MicroSD in 48MHz fallback (batt {:.1}°C <= {:.1}°C, attempt {}/2) -> reprobing 96MHz SDR104 in background.",
+            bat_temp as f32 / 10.0,
+            max_batt_decideg as f32 / 10.0,
+            attempt_num
+        ));
         std::thread::spawn(move || {
             let _ = SysfsWriter::write(
                 Path::new("/sys/devices/platform/externdevice/sd_reprobe"),
@@ -511,13 +530,14 @@ impl GameController {
                 WriteMode::ForcePermission,
             );
         });
+        true
     }
 
     /// Disengages game mode, restoring standard system responsiveness and scheduler balance.
     pub fn game_off() -> String {
         // 1. Unfreeze OEM Throttlers
         ThermalController::unfreeze_oem_throttlers();
-        Self::ensure_sd_uhs_96mhz_if_cool();
+        Self::ensure_sd_uhs_96mhz_if_cool(450);
 
         // 2. Reset UCLAMP (restore cpuctl, cgroup2, legacy cpuset, and global sysctl)
         let orig_uclamp_min = fs::read_to_string("/dev/lynx_orig_cpuctl_uclamp_min")
@@ -2004,5 +2024,18 @@ mod tests {
             let parsed = u64::from_str_radix(mask.trim_start_matches('0'), 16).unwrap_or(1);
             assert_eq!(parsed, 1);
         }
+    }
+
+    #[test]
+    fn sd_uhs_reprobe_policy_enforces_temp_cooldown_and_attempt_caps() {
+        let fallback = "sclk=47999984 mclk=50000000 timing=2 f_max=200000000 sdr104=0\n";
+        let healthy = "sclk=96000000 mclk=96000000 timing=6 f_max=97000000 sdr104=1\n";
+
+        assert!(GameController::should_reprobe_sd_uhs(fallback, 410, 430, 0, u64::MAX));
+        assert!(GameController::should_reprobe_sd_uhs(fallback, 430, 430, 1, 300));
+        assert!(!GameController::should_reprobe_sd_uhs(healthy, 380, 430, 0, u64::MAX));
+        assert!(!GameController::should_reprobe_sd_uhs(fallback, 440, 430, 0, u64::MAX));
+        assert!(!GameController::should_reprobe_sd_uhs(fallback, 400, 430, 2, u64::MAX));
+        assert!(!GameController::should_reprobe_sd_uhs(fallback, 400, 430, 0, 299));
     }
 }

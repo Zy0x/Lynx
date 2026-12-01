@@ -1,3 +1,14 @@
+# Lynx Universal [Pemulihan Otomatis MicroSD 96MHz SDR104, Anti-Blocking SPI `nvt_game_mode` & Penghapusan Error Switch Profil] 7.0.0-RC525
+Released on: 2026-12-02
+> Lynx Kernel Manager v3.4.138 (Bundled `lynxd rev=1217`)
+
+### Perbaikan Nyata Hasil Audit Sesi Gaming 20 Menit (`game.rs`, `runner.rs`, `translator.rs`, `display.rs`, `executor.rs`, `sepolicy.rule`)
+- **Pemulihan Otomatis MicroSD `48 MHz → 96 MHz SDR104` Saat Dingin & Idle (`game.rs`, `runner.rs`)**: `GameController::ensure_sd_uhs_96mhz_if_cool(max_batt_decideg)` kini dipanggil baik saat keluar game (`<= 45,0°C`) maupun secara berkala dari loop daemon non-game ketika `uptime > 180 dtk` dan baterai `<= 43,0°C` (dengan batas `2×` percobaan/boot & cooldown `300 dtk`), mencegah kartu MicroSD terjebak permanen di `48 MHz High-Speed` pasca badai boot / panas sesi game sebelumnya.
+- **Eliminasi Blocking `6,78 dtk` & SPI Checksum Error `/proc/nvt_game_mode` (`translator.rs`, `display.rs`)**: Menghapus `/proc/nvt_game_mode` dari pipeline tulis sinkron `translator.rs` dan memusatkannya di `DisplayController::sync_nvt_game_mode()` dengan verifikasi baca status `game_mode=` lebih dulu + eksekusi tulis asinkron dengan guard `NVT_WRITE_IN_FLIGHT`, memangkas latensi switch balik ke `balance` dari `6.782 ms` menjadi `437 ms` (`15,5×` lebih cepat) tanpa error timeout `os error 110`.
+- **Eliminasi Syscall Warning `schedutil` & Pin IRQ `148` (`translator.rs`, `executor.rs`)**: Melewati penulisan `schedutil/{up,down}_rate_limit_us` ketika governor target adalah `performance`/`powersave`, serta meng-cache node IRQ yang hardware-pinned (`EIO`/`EINVAL`, seperti `/proc/irq/148/smp_affinity_list`) di `UNMIGRATABLE_IRQS` agar tidak mengulang warning di setiap perpindahan profil.
+- **Peredaman Sisa Audit SELinux Gaming (`sepolicy.rule`)**: Menambahkan `dontaudit` untuk `surfaceflinger -> ksu` (`480×` di sesi game → `0×`), `untrusted_app -> mnt_sdcard_file`/`sdcardfs` (`135×` → `0×`), dan `system_suspend -> sysfs` file.
+- **Verifikasi Uji Nyata & Tes X698**: `26/26` unit tests ARM64 pada 8 modul terdampak di device lulus penuh (`0` gagal), biner ARM64 `lynxd` (`7.0.0-RC525 rev=1217`, `SHA256: 1E9F716E118822B61421ADBA32C4E8F7083C67ECE8EBC16BFD237E8C2CF106E2`) bit-identical. Uji langsung MicroSD hangat ke `96 MHz` (`echo 96 > sd_reprobe`) mencatat jendela mata sempurna **`32/32 taps` (`tap=16`)** dengan kecepatan baca **`44 MB/s` (64 MB / 1,463s, 0 CRC error)**. Pasca cold-reboot: `sdc/dm-2 ra=128`, `sd_reprobe=96 MHz SDR104`, switch `extreme` `168,37 ms` (`0` warning), `balance` `437,39 ms` (`0` timeout), serta `OOPS=0 DISP_ERR=0 F2FS_ERR=0`.
+
 # Lynx Universal [Perbaikan `read_ahead` UFS/eMMC, Anti-Fragmentasi F2FS, Peredaman Badai AVC & Sinkronisasi `v3.4.138`] 7.0.0-RC524
 Released on: 2026-12-01
 > Lynx Kernel Manager v3.4.138

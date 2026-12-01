@@ -1,6 +1,14 @@
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
+
+static UNMIGRATABLE_IRQS: OnceLock<Mutex<HashSet<PathBuf>>> = OnceLock::new();
+
+fn unmigratable_irqs() -> &'static Mutex<HashSet<PathBuf>> {
+    UNMIGRATABLE_IRQS.get_or_init(|| Mutex::new(HashSet::new()))
+}
 
 use crate::apply::lock::ModeLock;
 use crate::apply::planner::ExecutionPlan;
@@ -141,6 +149,14 @@ impl ProfileExecutor {
         let mut commit_failed_at = None;
 
         for (idx, op) in plan.operations.iter().enumerate() {
+            if op.subsystem == "IRQ"
+                && unmigratable_irqs()
+                    .lock()
+                    .map(|set| set.contains(&op.path))
+                    .unwrap_or(false)
+            {
+                continue;
+            }
             let dev_type = op
                 .path
                 .parent()
@@ -173,6 +189,16 @@ impl ProfileExecutor {
                         Logger::error(if is_english() { format!("Critical write failed on '{}': {}", op.path.display(), e) } else { format!("Penulisan kritis gagal pada '{}': {}", op.path.display(), e) });
                         commit_failed_at = Some((idx, e));
                         break;
+                    } else if op.subsystem == "IRQ"
+                        && matches!(e, SysfsError::IoError { ref source, .. } if matches!(source.raw_os_error(), Some(5) | Some(22)))
+                    {
+                        if let Ok(mut set) = unmigratable_irqs().lock() {
+                            set.insert(op.path.clone());
+                        }
+                        Logger::info(format!(
+                            "[IRQ] Node '{}' is hardware-pinned by kernel (cached skip).",
+                            op.path.display()
+                        ));
                     } else {
                         Logger::warn(if is_english() {
                             format!("Optional subsystem node '{}' rejected value '{}': {}", op.path.display(), op.target_value, e)

@@ -307,23 +307,27 @@ impl HardwareTranslator {
                 }
             };
 
-            for gdir in &pol.gov_tunable_dirs {
-                Self::push_op(
-                    &mut ops,
-                    "CPU",
-                    format!("Policy {} governor up_rate_limit_us", pol.index),
-                    gdir.join("up_rate_limit_us"),
-                    up_rate,
-                    false,
-                );
-                Self::push_op(
-                    &mut ops,
-                    "CPU",
-                    format!("Policy {} governor down_rate_limit_us", pol.index),
-                    gdir.join("down_rate_limit_us"),
-                    down_rate,
-                    false,
-                );
+            // Skip schedutil rate-limit nodes when switching into performance/powersave
+            // because kernels remove `schedutil/` sysfs once governor changes away from schedutil.
+            if target_gov != "performance" && target_gov != "powersave" {
+                for gdir in &pol.gov_tunable_dirs {
+                    Self::push_op(
+                        &mut ops,
+                        "CPU",
+                        format!("Policy {} governor up_rate_limit_us", pol.index),
+                        gdir.join("up_rate_limit_us"),
+                        up_rate,
+                        false,
+                    );
+                    Self::push_op(
+                        &mut ops,
+                        "CPU",
+                        format!("Policy {} governor down_rate_limit_us", pol.index),
+                        gdir.join("down_rate_limit_us"),
+                        down_rate,
+                        false,
+                    );
+                }
             }
 
             // D. MediaTek PPM Per-Cluster Frequency Sync (raise max->min or lower min->max)
@@ -1922,8 +1926,9 @@ impl HardwareTranslator {
             );
         }
         let touch_val = perf_flag;
+        // (`/proc/nvt_game_mode` is handled asynchronously by DisplayController::sync_nvt_game_mode
+        //  to prevent SPI contention timeouts blocking profile transitions for 6+ seconds.)
         for tnode in &[
-            "/proc/nvt_game_mode",
             "/sys/class/touch/touch_dev/touch_game_mode",
             "/sys/devices/virtual/touch/touch_dev/bump_sample_rate",
             "/proc/touchscreen/game_mode",

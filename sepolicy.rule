@@ -23,3 +23,9 @@ dontaudit surfaceflinger unlabeled filesystem { getattr }
 dontaudit vold system_server process { getattr }
 dontaudit hal_vibrator_default sysfs file { read write open getattr }
 dontaudit system_suspend sysfs dir { read open getattr }
+dontaudit system_suspend sysfs file { read open getattr }
+dontaudit surfaceflinger ksu file { read open getattr }
+dontaudit surfaceflinger ksu dir { search read open getattr }
+dontaudit surfaceflinger ksu process { getattr }
+dontaudit untrusted_app mnt_sdcard_file lnk_file { read getattr }
+dontaudit untrusted_app sdcardfs file { read open getattr }
