@@ -199,6 +199,16 @@ impl ProfileExecutor {
                             "[IRQ] Node '{}' is hardware-pinned by kernel (cached skip).",
                             op.path.display()
                         ));
+                    } else if op.path.to_str() == Some("/proc/gpufreq/gpufreq_opp_freq")
+                        && op.target_value == "0"
+                        && matches!(e, SysfsError::IoError { ref source, .. } if source.raw_os_error() == Some(14))
+                        && fs::read_to_string(&op.path)
+                            .map(|s| s.to_ascii_lowercase().contains("disabled"))
+                            .unwrap_or(false)
+                    {
+                        Logger::info(
+                            "[GPU] /proc/gpufreq/gpufreq_opp_freq already unlocked (fixed OPP disabled).",
+                        );
                     } else {
                         Logger::warn(if is_english() {
                             format!("Optional subsystem node '{}' rejected value '{}': {}", op.path.display(), op.target_value, e)

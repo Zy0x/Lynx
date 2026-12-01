@@ -548,20 +548,29 @@ impl HardwareTranslator {
                     );
 
                     let mtk_opp_val = if is_gpu_locked && locked_freq > 0 {
-                        resolved_locked_khz.to_string()
+                        Some(resolved_locked_khz.to_string())
                     } else if is_extreme {
-                        target_max_opp.freq_khz.to_string()
+                        Some(target_max_opp.freq_khz.to_string())
                     } else {
-                        "0".to_string()
+                        let already_disabled = std::fs::read_to_string("/proc/gpufreq/gpufreq_opp_freq")
+                            .map(|s| s.to_ascii_lowercase().contains("disabled"))
+                            .unwrap_or(false);
+                        if already_disabled {
+                            None
+                        } else {
+                            Some("0".to_string())
+                        }
                     };
-                    Self::push_op(
-                        &mut ops,
-                        "GPU",
-                        "MediaTek GPUFreq Fixed OPP Lock/Release",
-                        "/proc/gpufreq/gpufreq_opp_freq",
-                        mtk_opp_val,
-                        false,
-                    );
+                    if let Some(opp_val) = mtk_opp_val {
+                        Self::push_op(
+                            &mut ops,
+                            "GPU",
+                            "MediaTek GPUFreq Fixed OPP Lock/Release",
+                            "/proc/gpufreq/gpufreq_opp_freq",
+                            opp_val,
+                            false,
+                        );
+                    }
                 }
 
                 // Frame Pacing & Smart Boost: Active in Balanced, Performance, and Extreme to eliminate scroll/video jitter

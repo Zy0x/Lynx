@@ -151,6 +151,14 @@ impl DecisionEngine {
         }
 
         // ── 2. Screen ON Evaluation ─────────────────────────────────────────
+        if let Some(app) = fg_app {
+            if crate::daemon::foreground::detector::ForegroundDetector::is_transient_system_overlay(
+                &app.package,
+            ) {
+                return DecisionAction::MaintainCurrent;
+            }
+        }
+
         let fg_pkg_opt = fg_app.map(|a| a.package.as_str());
         let active_override_prof: Option<&'static str> = match (&self.session_override, fg_pkg_opt) {
             (Some((ov_pkg, ov_prof)), Some(fg_pkg)) if ov_pkg.eq_ignore_ascii_case(fg_pkg) => {
@@ -736,5 +744,53 @@ mod tests {
             }
         ));
         assert!(engine.session_override().is_none());
+    }
+
+    #[test]
+    fn test_decision_status_bar_overlay_maintains_game_profile() {
+        let mut engine = DecisionEngine::new("balance", 5);
+        let telemetry = make_test_telemetry();
+
+        let genshin = ForegroundApp {
+            package: "com.miHoYo.GenshinImpact".to_string(),
+            category: AppCategory::Game,
+            confidence: Confidence::High,
+            target_profile: Some("extreme".to_string()),
+        };
+        let statusbar = ForegroundApp {
+            package: "com.android.systemui".to_string(),
+            category: AppCategory::System,
+            confidence: Confidence::High,
+            target_profile: None,
+        };
+
+        // Enter Genshin -> extreme
+        let enter = engine.evaluate(Some(&genshin), ScreenState::On, &telemetry, 100);
+        assert!(matches!(
+            enter,
+            DecisionAction::ApplyProfile {
+                target_profile: "extreme",
+                ..
+            }
+        ));
+        engine.notify_applied("extreme");
+
+        // User pulls down status bar / notification shade for 12s (>5s exit cooldown)
+        for t in [101, 105, 110, 113] {
+            assert_eq!(
+                engine.evaluate(Some(&statusbar), ScreenState::On, &telemetry, t),
+                DecisionAction::MaintainCurrent
+            );
+        }
+        assert_eq!(engine.current_profile(), "extreme");
+
+        // Even with an active HUD override, status bar pull-down preserves profile and override
+        engine.set_session_override("com.miHoYo.GenshinImpact", "performance");
+        engine.notify_applied("performance");
+        assert_eq!(
+            engine.evaluate(Some(&statusbar), ScreenState::On, &telemetry, 120),
+            DecisionAction::MaintainCurrent
+        );
+        assert!(engine.session_override().is_some());
     }
 }

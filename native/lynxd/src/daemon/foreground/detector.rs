@@ -2,7 +2,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use crate::daemon::foreground::cache::ForegroundCache;
-use crate::daemon::foreground::rules::{ForegroundApp, RulesEngine};
+use crate::daemon::foreground::rules::{AppCategory, ForegroundApp, RulesEngine};
 use crate::sysfs::SysfsReader;
 
 pub struct ForegroundDetector {
@@ -49,55 +49,173 @@ impl ForegroundDetector {
         detector
     }
 
-    /// Detects the raw package name of the top-most foreground application.
-    /// Priority 1 & 2: Direct kernel cpuset procfs & cgroup v2 inspection (Sub-1ms, Zero Fork).
-    pub fn detect_top_package(&self) -> Option<String> {
-        // ── Priority 1 & 2: Kernel Cpuset & Cgroup v2 Procfs Inspection ─────
-        let mut best_candidate: Option<(i32, String)> = None;
+    /// Returns true if a package is a transient Android system UI overlay
+    /// (status bar / notification shade, permission dialog, package installer)
+    /// that must never break foreground app focus or cause profile switching.
+    pub fn is_transient_system_overlay(pkg: &str) -> bool {
+        let base = pkg.split(':').next().unwrap_or(pkg).trim().to_ascii_lowercase();
+        matches!(
+            base.as_str(),
+            "com.android.systemui"
+                | "com.android.permissioncontroller"
+                | "com.google.android.permissioncontroller"
+                | "com.android.packageinstaller"
+                | "com.google.android.packageinstaller"
+        ) || base.starts_with("com.android.systemui.")
+    }
 
-        for node_path in &self.cgroup_nodes {
-            if let Ok(content) = fs::read_to_string(node_path) {
-                for line in content.lines() {
-                    let pid_str = line.trim();
-                    if pid_str.is_empty() {
-                        continue;
-                    }
+    fn push_unique_candidate(list: &mut Vec<String>, pkg: &str) {
+        if !list.iter().any(|existing| existing.eq_ignore_ascii_case(pkg)) {
+            list.push(pkg.to_string());
+        }
+    }
 
-                    let cmdline_path = format!("/proc/{}/cmdline", pid_str);
-                    if let Ok(cmd_bytes) = fs::read(&cmdline_path) {
-                        if cmd_bytes.is_empty() {
-                            continue;
-                        }
+    fn scan_cgroup_node(
+        node_path: &PathBuf,
+        candidates_oom0: &mut Vec<String>,
+        best_fallback: &mut Option<(i32, String)>,
+    ) {
+        let Ok(content) = fs::read_to_string(node_path) else {
+            return;
+        };
+        for line in content.lines() {
+            let pid_str = line.trim();
+            if pid_str.is_empty() {
+                continue;
+            }
 
-                        // Parse null-terminated cmdline
-                        let cmd_str = String::from_utf8_lossy(&cmd_bytes);
-                        let first_token = cmd_str.split('\0').next().unwrap_or("").trim();
+            let cmdline_path = format!("/proc/{}/cmdline", pid_str);
+            let Ok(cmd_bytes) = fs::read(&cmdline_path) else {
+                continue;
+            };
+            if cmd_bytes.is_empty() {
+                continue;
+            }
 
-                        if Self::is_valid_user_package(first_token) {
-                            // Check /proc/{pid}/oom_score_adj (Android sets TOP_APP_ADJ = 0 for focused activity; root boosts can be <= 0)
-                            let oom_adj_path = format!("/proc/{}/oom_score_adj", pid_str);
-                            let oom_adj = fs::read_to_string(&oom_adj_path)
-                                .ok()
-                                .and_then(|s| s.trim().parse::<i32>().ok())
-                                .unwrap_or(999);
+            let cmd_str = String::from_utf8_lossy(&cmd_bytes);
+            let first_token = cmd_str.split('\0').next().unwrap_or("").trim();
 
-                            let clean_pkg = first_token.split(':').next().unwrap_or(first_token).to_string();
+            if Self::is_valid_user_package(first_token) {
+                // Check /proc/{pid}/oom_score_adj (TOP_APP_ADJ = 0; root boosts <= 0)
+                let oom_adj_path = format!("/proc/{}/oom_score_adj", pid_str);
+                let oom_adj = fs::read_to_string(&oom_adj_path)
+                    .ok()
+                    .and_then(|s| s.trim().parse::<i32>().ok())
+                    .unwrap_or(999);
 
-                            if oom_adj <= 0 {
-                                // Direct match for active top-app foreground activity (including negative oom_score_adj)
-                                return Some(clean_pkg);
-                            } else if oom_adj < 200 {
-                                if best_candidate.as_ref().map_or(true, |(score, _)| oom_adj < *score) {
-                                    best_candidate = Some((oom_adj, clean_pkg));
-                                }
-                            }
-                        }
-                    }
+                let clean_pkg = first_token.split(':').next().unwrap_or(first_token);
+
+                if oom_adj <= 0 {
+                    Self::push_unique_candidate(candidates_oom0, clean_pkg);
+                } else if oom_adj < 200
+                    && best_fallback
+                        .as_ref()
+                        .map_or(true, |(score, _)| oom_adj < *score)
+                {
+                    *best_fallback = Some((oom_adj, clean_pkg.to_string()));
                 }
             }
         }
+    }
 
-        if let Some((_, candidate_pkg)) = best_candidate {
+    /// Selects the active foreground package when one or more valid user packages
+    /// are co-located in `top-app`/`foreground` with `oom_score_adj <= 0`.
+    pub(crate) fn select_top_package_from_candidates(
+        &self,
+        candidates: &[String],
+        dumpsys_pkg: Option<String>,
+    ) -> Option<String> {
+        if candidates.is_empty() {
+            return None;
+        }
+        if candidates.len() == 1 {
+            return Some(candidates[0].clone());
+        }
+
+        if let Some(ref d_pkg) = dumpsys_pkg {
+            if !Self::is_transient_system_overlay(d_pkg) && Self::is_valid_user_package(d_pkg) {
+                return Some(d_pkg.clone());
+            }
+        }
+
+        // Disambiguation fallback if dumpsys is unavailable/rate-limited:
+        // prefer configured Game / Benchmark / per-app target profile (higher PID first).
+        for pkg in candidates.iter().rev() {
+            let cat = self.rules.categorize(pkg);
+            if cat.category == AppCategory::Game
+                || cat.category == AppCategory::Benchmark
+                || cat.target_profile.is_some()
+            {
+                return Some(pkg.clone());
+            }
+        }
+
+        // Next prefer the newest (highest-PID) non-Lynx user app.
+        if let Some(non_lynx) = candidates
+            .iter()
+            .rev()
+            .find(|pkg| !pkg.eq_ignore_ascii_case("com.noir.lynx"))
+        {
+            return Some(non_lynx.clone());
+        }
+
+        candidates.last().cloned()
+    }
+
+    /// Detects the raw package name of the top-most foreground application.
+    /// Priority 1 & 2: Direct kernel cpuset procfs & cgroup v2 inspection (Sub-1ms, Zero Fork).
+    pub fn detect_top_package(&self) -> Option<String> {
+        // ── Priority 1: Kernel Cpuset top-app Inspection ─────────────────────
+        let mut top_candidates: Vec<String> = Vec::new();
+        let mut fg_candidates: Vec<String> = Vec::new();
+        let mut best_fallback: Option<(i32, String)> = None;
+
+        for node_path in &self.cgroup_nodes {
+            if node_path.to_string_lossy().contains("top-app") {
+                Self::scan_cgroup_node(node_path, &mut top_candidates, &mut best_fallback);
+            }
+        }
+
+        if !top_candidates.is_empty() {
+            let dumpsys_pkg = if top_candidates.len() >= 2 {
+                #[cfg(target_os = "android")]
+                {
+                    Self::query_dumpsys_top_app()
+                }
+                #[cfg(not(target_os = "android"))]
+                {
+                    None
+                }
+            } else {
+                None
+            };
+            return self.select_top_package_from_candidates(&top_candidates, dumpsys_pkg);
+        }
+
+        // Scan foreground / fallback cgroups only when top-app has no valid user candidates.
+        for node_path in &self.cgroup_nodes {
+            if !node_path.to_string_lossy().contains("top-app") {
+                Self::scan_cgroup_node(node_path, &mut fg_candidates, &mut best_fallback);
+            }
+        }
+
+        if !fg_candidates.is_empty() {
+            let dumpsys_pkg = if fg_candidates.len() >= 2 {
+                #[cfg(target_os = "android")]
+                {
+                    Self::query_dumpsys_top_app()
+                }
+                #[cfg(not(target_os = "android"))]
+                {
+                    None
+                }
+            } else {
+                None
+            };
+            return self.select_top_package_from_candidates(&fg_candidates, dumpsys_pkg);
+        }
+
+        if let Some((_, candidate_pkg)) = best_fallback {
             return Some(candidate_pkg);
         }
 
@@ -230,20 +348,32 @@ impl ForegroundDetector {
         Some(categorized)
     }
 
-    /// Validates whether a process cmdline represents an application package.
-    fn is_valid_user_package(cmd: &str) -> bool {
-        // Must contain at least one dot (e.g. com.something)
-        if !cmd.contains('.') {
+    /// Validates whether a process cmdline represents an Android application package.
+    pub fn is_valid_user_package(cmd: &str) -> bool {
+        let trimmed = cmd.trim();
+        // Reject empty strings, filesystem paths (e.g. /data/app/.../librvx_daemon.so), and whitespace
+        if trimmed.is_empty()
+            || trimmed.contains('/')
+            || trimmed.chars().any(char::is_whitespace)
+        {
             return false;
         }
 
-        // Ignore background provider/service processes and common system daemons
-        let lower = cmd.to_lowercase();
+        let lower = trimmed.to_ascii_lowercase();
+        // Reject native binaries, libraries, and script executables that may live in top-app
+        if lower.ends_with(".so")
+            || lower.ends_with(".sh")
+            || lower.ends_with(".bin")
+            || lower.ends_with(".dex")
+            || lower.ends_with(".oat")
+        {
+            return false;
+        }
+
+        // Ignore background provider/service processes, IMEs, and common system daemons
         if lower.starts_with("surfaceflinger")
             || lower.starts_with("android.hardware")
             || lower.starts_with("vendor.")
-            || lower.starts_with("/vendor/")
-            || lower.starts_with("/system/")
             || lower.starts_with("composer-service")
             || lower.contains("inputmethod")
             || lower.contains("keyboard")
@@ -252,63 +382,136 @@ impl ForegroundDetector {
             || lower.ends_with(":provider")
             || lower.ends_with(":push")
             || lower.ends_with(":channel")
-            || lower.ends_with(":sandboxed_process")
-            || lower.ends_with(":isolated_process")
+            || lower.contains(":sandboxed_process")
+            || lower.contains(":isolated_process")
+            || lower.contains(":privileged_process")
             || lower == "system_server"
         {
+            return false;
+        }
+
+        // Strict Android package syntax validation on base package (before any `:subprocess` tag)
+        let base_pkg = trimmed.split(':').next().unwrap_or("");
+        let mut segment_count = 0usize;
+        for seg in base_pkg.split('.') {
+            let bytes = seg.as_bytes();
+            if bytes.is_empty() {
+                return false;
+            }
+            if !(bytes[0].is_ascii_alphabetic() || bytes[0] == b'_') {
+                return false;
+            }
+            if !bytes.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'_') {
+                return false;
+            }
+            segment_count += 1;
+        }
+        if segment_count < 2 {
+            return false;
+        }
+
+        // Exclude transient system overlays (SystemUI / PermissionController / PackageInstaller)
+        if Self::is_transient_system_overlay(base_pkg) {
             return false;
         }
 
         true
     }
 
-    #[cfg(target_os = "android")]
-    fn query_dumpsys_top_app() -> Option<String> {
-        use std::process::Command;
-        use std::sync::atomic::{AtomicU64, Ordering};
-        use std::time::{SystemTime, UNIX_EPOCH};
-
-        // Anti-Throttling Rate Limiter: Never execute dumpsys window faster than once every 3 seconds
-        static LAST_DUMPSYS_TS: AtomicU64 = AtomicU64::new(0);
-
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs();
-
-        let last = LAST_DUMPSYS_TS.load(Ordering::Relaxed);
-        if now.saturating_sub(last) < 3 {
-            return None;
+    fn extract_pkg_from_dumpsys_line(line: &str) -> Option<String> {
+        for part in line.split_whitespace() {
+            if part.contains('/') && part.contains('.') {
+                let token = part.trim_matches(|c: char| {
+                    c == '{' || c == '}' || c == ',' || c == ';'
+                });
+                let before_slash = token.split('/').next()?;
+                let pkg = before_slash
+                    .split('{')
+                    .last()
+                    .unwrap_or(before_slash)
+                    .split(':')
+                    .next()
+                    .unwrap_or("")
+                    .trim();
+                if Self::is_valid_user_package(pkg) {
+                    return Some(pkg.to_string());
+                }
+            }
         }
-        LAST_DUMPSYS_TS.store(now, Ordering::Relaxed);
+        None
+    }
 
-        let output = Command::new("dumpsys")
-            .args(&["window"])
-            .output()
-            .ok()?;
+    /// Parses `dumpsys activity activities` or `dumpsys window` output in strict
+    /// priority order so pulling down the NotificationShade (`mCurrentFocus`)
+    /// never overrides the underlying `topResumedActivity` / `mFocusedApp`.
+    pub(crate) fn parse_dumpsys_top_package(output: &str) -> Option<String> {
+        let passes: &[fn(&str) -> bool] = &[
+            |l| l.contains("topResumedActivity"),
+            |l| l.contains("mResumedActivity") || l.contains("ResumedActivity:"),
+            |l| l.contains("mFocusedApp"),
+            |l| l.contains("mCurrentFocus"),
+        ];
 
-        if !output.status.success() {
-            return None;
-        }
-
-        let out_str = String::from_utf8_lossy(&output.stdout);
-        for line in out_str.lines() {
-            if line.contains("mCurrentFocus") || line.contains("mFocusedApp") {
-                // Example format: mCurrentFocus=Window{... u0 com.tencent.ig/...}
-                for part in line.split_whitespace() {
-                    if part.contains('/') && part.contains('.') {
-                        let token = part.trim_end_matches('}');
-                        let pkg = token.split('/').next()?;
-                        let clean_pkg = pkg.split(':').last()?.trim();
-                        if Self::is_valid_user_package(clean_pkg) {
-                            return Some(clean_pkg.to_string());
-                        }
+        for pred in passes {
+            for line in output.lines() {
+                if pred(line) {
+                    if let Some(pkg) = Self::extract_pkg_from_dumpsys_line(line) {
+                        return Some(pkg);
                     }
                 }
             }
         }
 
         None
+    }
+
+    #[cfg(target_os = "android")]
+    fn query_dumpsys_top_app() -> Option<String> {
+        use std::process::Command;
+        use std::sync::{Mutex, OnceLock};
+        use std::time::{SystemTime, UNIX_EPOCH};
+
+        // Anti-throttling cache: avoid invoking dumpsys faster than once per second,
+        // returning the last valid package during sub-second bursts.
+        static LAST_DUMPSYS_CACHE: OnceLock<Mutex<(u64, Option<String>)>> = OnceLock::new();
+        let cache = LAST_DUMPSYS_CACHE.get_or_init(|| Mutex::new((0, None)));
+
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+
+        if let Ok(guard) = cache.lock() {
+            if now.saturating_sub(guard.0) < 1 && guard.0 > 0 {
+                return guard.1.clone();
+            }
+        }
+
+        // Priority A: dumpsys activity activities (topResumedActivity stays accurate
+        // even when NotificationShade / Quick Settings / Volume HUD has window focus).
+        let mut resolved = None;
+        if let Ok(output) = Command::new("dumpsys").args(&["activity", "activities"]).output() {
+            if output.status.success() {
+                let out_str = String::from_utf8_lossy(&output.stdout);
+                resolved = Self::parse_dumpsys_top_package(&out_str);
+            }
+        }
+
+        // Priority B: dumpsys window (mFocusedApp preferred over mCurrentFocus).
+        if resolved.is_none() {
+            if let Ok(output) = Command::new("dumpsys").args(&["window"]).output() {
+                if output.status.success() {
+                    let out_str = String::from_utf8_lossy(&output.stdout);
+                    resolved = Self::parse_dumpsys_top_package(&out_str);
+                }
+            }
+        }
+
+        if let Ok(mut guard) = cache.lock() {
+            *guard = (now, resolved.clone());
+        }
+
+        resolved
     }
 }
 
@@ -320,10 +523,88 @@ mod tests {
     fn test_valid_user_package_filter() {
         assert!(ForegroundDetector::is_valid_user_package("com.tencent.ig"));
         assert!(ForegroundDetector::is_valid_user_package("com.mobile.legends"));
+        assert!(ForegroundDetector::is_valid_user_package("com.miHoYo.GenshinImpact"));
+        assert!(ForegroundDetector::is_valid_user_package("com.android.chrome"));
         assert!(!ForegroundDetector::is_valid_user_package("surfaceflinger"));
         assert!(!ForegroundDetector::is_valid_user_package("vendor.qti.hardware.display"));
         assert!(!ForegroundDetector::is_valid_user_package("system_server"));
         assert!(!ForegroundDetector::is_valid_user_package("com.google.android.inputmethod.latin"));
         assert!(!ForegroundDetector::is_valid_user_package("com.google.android.tts"));
+        // Reject native binaries & shared objects in top-app (live X698 regression fix)
+        assert!(!ForegroundDetector::is_valid_user_package(
+            "/data/app/~~qfBjGV1q5XC6zAfu7kJvqg==/com.rvext.patcher-xyz==/lib/arm64/librvx_daemon.so"
+        ));
+        assert!(!ForegroundDetector::is_valid_user_package("librvx_daemon.so"));
+        // Reject Chrome sandboxed/privileged helper subprocesses
+        assert!(!ForegroundDetector::is_valid_user_package(
+            "com.android.chrome:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:5"
+        ));
+        assert!(!ForegroundDetector::is_valid_user_package("com.android.chrome:privileged_process0"));
+        // Reject transient system overlays (status bar / notification shade / permission dialogs)
+        assert!(!ForegroundDetector::is_valid_user_package("com.android.systemui"));
+        assert!(!ForegroundDetector::is_valid_user_package("com.android.permissioncontroller"));
+        assert!(!ForegroundDetector::is_valid_user_package("com.google.android.permissioncontroller"));
+        assert!(ForegroundDetector::is_transient_system_overlay("com.android.systemui"));
+        assert!(ForegroundDetector::is_transient_system_overlay("com.android.systemui:screenshot"));
+    }
+
+    #[test]
+    fn test_parse_dumpsys_top_package_ignores_notification_shade() {
+        let live_shade_window = "\
+  mCurrentFocus=Window{b38e71b u0 NotificationShade}
+  mFocusedApp=ActivityRecord{fce9c51 u0 com.miHoYo.GenshinImpact/com.miHoYo.GetMobileInfo.MainActivity t25}
+";
+        assert_eq!(
+            ForegroundDetector::parse_dumpsys_top_package(live_shade_window),
+            Some("com.miHoYo.GenshinImpact".to_string())
+        );
+
+        let activities_out = "\
+    topResumedActivity=ActivityRecord{fce9c51 u0 com.android.chrome/com.google.android.apps.chrome.Main t25}
+  ResumedActivity: ActivityRecord{fce9c51 u0 com.android.chrome/com.google.android.apps.chrome.Main t25}
+  mCurrentFocus=Window{b38e71b u0 com.android.systemui/com.android.systemui.shade}
+";
+        assert_eq!(
+            ForegroundDetector::parse_dumpsys_top_package(activities_out),
+            Some("com.android.chrome".to_string())
+        );
+
+        let shade_only = "  mCurrentFocus=Window{b38e71b u0 NotificationShade}\n";
+        assert_eq!(ForegroundDetector::parse_dumpsys_top_package(shade_only), None);
+    }
+
+    #[test]
+    fn test_select_top_package_from_candidates_disambiguation() {
+        let detector = ForegroundDetector::new();
+
+        // Single valid package fast path
+        assert_eq!(
+            detector.select_top_package_from_candidates(&["com.miHoYo.GenshinImpact".to_string()], None),
+            Some("com.miHoYo.GenshinImpact".to_string())
+        );
+
+        // Multiple candidates disambiguated via dumpsys
+        assert_eq!(
+            detector.select_top_package_from_candidates(
+                &[
+                    "com.rvext.patcher".to_string(),
+                    "com.miHoYo.GenshinImpact".to_string()
+                ],
+                Some("com.miHoYo.GenshinImpact".to_string())
+            ),
+            Some("com.miHoYo.GenshinImpact".to_string())
+        );
+
+        // Rate-limited dumpsys fallback: prefers configured Game over patcher/launcher
+        assert_eq!(
+            detector.select_top_package_from_candidates(
+                &[
+                    "com.miHoYo.GenshinImpact".to_string(),
+                    "com.rvext.patcher".to_string()
+                ],
+                None
+            ),
+            Some("com.miHoYo.GenshinImpact".to_string())
+        );
     }
 }

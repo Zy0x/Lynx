@@ -439,6 +439,14 @@ impl DaemonRunner {
             }
 
             let active_prof = decision_engine.current_profile();
+            let fg_is_transient_overlay = fg_app
+                .as_ref()
+                .map(|a| {
+                    crate::daemon::foreground::detector::ForegroundDetector::is_transient_system_overlay(
+                        &a.package,
+                    )
+                })
+                .unwrap_or(false);
             let fg_is_game = current_screen == ScreenState::On
                 && fg_app
                     .as_ref()
@@ -496,7 +504,7 @@ impl DaemonRunner {
                     // Use 45s cooldown after cleanup to prevent Binder IPC mid-fight; 25s poll when healthy.
                     game_mem_guard_at = Some(now + if triggered { 45 } else { 25 });
                 }
-            } else if !in_exit_cooldown && game_boost_active {
+            } else if !in_exit_cooldown && !fg_is_transient_overlay && game_boost_active {
                 crate::subsystems::GameController::game_off();
                 game_boost_active = false;
                 game_boost_pkg = None;
