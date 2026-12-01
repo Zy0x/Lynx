@@ -354,7 +354,17 @@ impl DeviceTier {
                 allow_drop_caches_full: !self.is_emmc_primary && !self.is_low_end_ram && !self.has_mountx_sd,
             },
             "powersave" | "battery" => VmProfileTargets {
-                swappiness: if self.is_low_end_ram {
+                swappiness: if !self.has_mglru {
+                    if self.is_low_end_ram {
+                        80
+                    } else if self.is_emmc_primary {
+                        65
+                    } else if is_high_ram_zram {
+                        50
+                    } else {
+                        55
+                    }
+                } else if self.is_low_end_ram {
                     70
                 } else if is_high_ram_zram {
                     25
@@ -362,7 +372,7 @@ impl DeviceTier {
                     40
                 },
                 vfs_cache_pressure: if self.is_emmc_primary {
-                    40
+                    35
                 } else if self.has_mountx_sd {
                     50
                 } else {
@@ -379,23 +389,35 @@ impl DeviceTier {
                 allow_drop_caches_full: !self.is_emmc_primary,
             },
             "balance" | "balanced" | _ => VmProfileTargets {
-                // Keep high-RAM ZRAM devices at low-moderate swappiness (20) and balanced vfs_cache_pressure (50)
-                // so cold-boot / daily DEX/APK read bursts recycle throwaway file caches smoothly instead of
-                // thrashing ZRAM (400MB+ swap storms) and stalling kswapd/direct reclaim, while preserving
-                // higher swappiness (60) for <=4.5GB RAM devices that rely on ZRAM compression.
-                swappiness: if self.is_low_end_ram {
-                    60
+                // On classic 2-list LRU kernels without MGLRU (e.g. Linux 4.19), low swappiness forces
+                // kswapd to cannibalize hot .odex/.so/.apk file cache instead of compressing cold anon into ZRAM.
+                swappiness: if !self.has_mglru {
+                    if self.is_low_end_ram {
+                        80
+                    } else if self.is_emmc_primary {
+                        70
+                    } else if self.is_mid_ram {
+                        65
+                    } else if is_high_ram_zram {
+                        60
+                    } else {
+                        50
+                    }
+                } else if self.is_low_end_ram {
+                    70
+                } else if self.is_emmc_primary {
+                    50
+                } else if self.is_mid_ram {
+                    40
                 } else if is_high_ram_zram {
                     20
-                } else if self.is_mid_ram || self.is_emmc_primary {
-                    35
                 } else {
                     25
                 },
                 vfs_cache_pressure: if self.is_emmc_primary {
-                    40
+                    35
                 } else if self.is_low_end_ram {
-                    75
+                    60
                 } else {
                     50
                 },
@@ -515,8 +537,23 @@ mod tests {
         assert_eq!(rn7_bal.min_free_kbytes, 16384);
         assert_eq!(rn7_bal.watermark_scale_factor, 30);
         assert_eq!(rn7_bal.extra_free_kbytes, 12288);
-        assert_eq!(rn7_bal.swappiness, 60);
-        assert_eq!(rn7_bal.vfs_cache_pressure, 40);
+        assert_eq!(rn7_bal.swappiness, 80);
+        assert_eq!(rn7_bal.vfs_cache_pressure, 35);
+
+        let rn7_mglru = DeviceTier::classify_with_vm_caps(3663, Some(BlockDeviceType::Emmc), false, false, true, true);
+        let rn7_mglru_bal = rn7_mglru.vm_profile_targets("balance");
+        assert_eq!(rn7_mglru_bal.swappiness, 70);
+        assert_eq!(rn7_mglru_bal.vfs_cache_pressure, 35);
+
+        let emmc_mid_classic = DeviceTier::classify_with_vm_caps(6000, Some(BlockDeviceType::Emmc), false, false, false, true);
+        let emmc_mid_classic_bal = emmc_mid_classic.vm_profile_targets("balance");
+        assert_eq!(emmc_mid_classic_bal.swappiness, 70);
+        assert_eq!(emmc_mid_classic_bal.vfs_cache_pressure, 35);
+
+        let ufs8g_classic = DeviceTier::classify_with_vm_caps(7812, Some(BlockDeviceType::Ufs), false, false, false, true);
+        let ufs8g_classic_bal = ufs8g_classic.vm_profile_targets("balance");
+        assert_eq!(ufs8g_classic_bal.swappiness, 60);
+        assert_eq!(ufs8g_classic_bal.vfs_cache_pressure, 50);
 
         let no_zram_bal = rn7.with_zram(false).vm_profile_targets("balance");
         assert_eq!(no_zram_bal.swappiness, 10);

@@ -126,7 +126,26 @@ impl ThermalController {
         max_c
     }
 
+    pub(crate) fn cold_boot_swappiness_target(tier: &crate::hardware::DeviceTier) -> u32 {
+        let base = tier.vm_profile_targets("balance").swappiness;
+        if !tier.has_zram {
+            return base;
+        }
+        // During the initial 60s boot storm, proactively push cold background anon into LZ4 ZRAM
+        // so .odex/.so/.apk page cache never thrashes or triggers direct-reclaim allocstalls.
+        (base + 20).min(100)
+    }
+
     fn apply_boot_burst_unthrottle() {
+        // 0. Pause KSM & elevate ZRAM swappiness temporarily during 60s cold-boot storm
+        if Path::new("/sys/kernel/mm/ksm/run").exists() {
+            Self::write_opt("/sys/kernel/mm/ksm/run", "0");
+        }
+        let tier = crate::hardware::DeviceTier::cached_live();
+        if tier.has_zram {
+            let boot_swap = Self::cold_boot_swappiness_target(&tier);
+            crate::subsystems::MemoryController::sync_swappiness_controls(boot_swap);
+        }
         // 1. Kernel custom thermal silencer hook (when present; keeps hardware critical sysrst 100% intact)
         if Path::new(crate::hardware::mtk::MtkHardware::LYNX_THERMAL_SILENCER).exists() {
             Self::write_opt(crate::hardware::mtk::MtkHardware::LYNX_THERMAL_SILENCER, "1");
@@ -220,6 +239,13 @@ impl ThermalController {
             if Path::new(&shares).exists() {
                 Self::write_opt(&shares, "128");
             }
+        }
+        let tier = crate::hardware::DeviceTier::cached_live();
+        crate::subsystems::MemoryController::sync_swappiness_controls(
+            tier.vm_profile_targets("balance").swappiness,
+        );
+        if tier.is_low_end_ram && Path::new("/sys/kernel/mm/ksm/run").exists() {
+            Self::write_opt("/sys/kernel/mm/ksm/run", "1");
         }
         let _ = crate::subsystems::cpuset::CpusetController::apply_preset("balanced");
     }
@@ -1082,5 +1108,20 @@ mod tests {
         assert!(ThermalController::should_skip_restore_during_hyper("charger-chg", true));
         assert!(!ThermalController::should_skip_restore_during_hyper("cpu-1-0-step", true));
         assert!(!ThermalController::should_skip_restore_during_hyper("battery", false));
+    }
+
+    #[test]
+    fn cold_boot_swappiness_target_shields_classic_lru_and_low_ram_without_harming_no_zram() {
+        use crate::hardware::{capability::BlockDeviceType, DeviceTier};
+
+        let ufs8g_classic = DeviceTier::classify_with_vm_caps(7812, Some(BlockDeviceType::Ufs), false, false, false, true);
+        let rn7_classic = DeviceTier::classify_with_vm_caps(3663, Some(BlockDeviceType::Emmc), false, false, false, true);
+        let ufs8g_mglru = DeviceTier::classify_with_vm_caps(7812, Some(BlockDeviceType::Ufs), false, false, true, true);
+        let no_zram = rn7_classic.with_zram(false);
+
+        assert_eq!(ThermalController::cold_boot_swappiness_target(&ufs8g_classic), 80);
+        assert_eq!(ThermalController::cold_boot_swappiness_target(&rn7_classic), 100);
+        assert_eq!(ThermalController::cold_boot_swappiness_target(&ufs8g_mglru), 40);
+        assert_eq!(ThermalController::cold_boot_swappiness_target(&no_zram), 10);
     }
 }

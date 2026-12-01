@@ -18,6 +18,16 @@ extern "C" {
     fn setpriority(which: i32, who: u32, prio: i32) -> i32;
 }
 
+#[cfg(all(target_os = "android", target_arch = "aarch64"))]
+extern "C" {
+    fn syscall(number: i64, ...) -> i64;
+}
+
+const IOPRIO_WHO_PROCESS: i64 = 1;
+const IOPRIO_BE_LOWEST: i64 = (2 << 13) | 7;
+#[cfg(all(target_os = "android", target_arch = "aarch64"))]
+const SYS_IOPRIO_SET: i64 = 30;
+
 pub struct DaemonRunner;
 
 
@@ -105,14 +115,26 @@ impl DaemonRunner {
             ));
         }
 
-        // Optimize SystemUI priority, HWC VSyncThread_0 SCHED_FIFO, kswapd0/kcompactd0 -10 on Little cores,
+        // Optimize SystemUI priority, active Launcher, HWC VSyncThread_0 SCHED_FIFO, kswapd0/kcompactd0 -10 on Little cores,
         // & disable expensive window blurs on boot
         Self::shield_systemui();
+        Self::shield_launcher();
         crate::subsystems::GameController::prioritize_surfaceflinger(-10);
         crate::subsystems::GameController::offload_kswapd_kcompactd(boot_topo.little_mask);
         crate::subsystems::thermal::ThermalController::un_isolate_all_cpus();
         let _ = std::process::Command::new("settings").args(&["put", "global", "disable_window_blurs", "1"]).output();
         let _ = std::process::Command::new("setprop").args(&["persist.sys.sf.disable_blurs", "1"]).output();
+
+        let mut boot_window_done = Self::read_uptime_secs().map(|u| u > 180.0).unwrap_or(false);
+        if !boot_window_done && !matches!(initial_profile.as_str(), "performance" | "extreme") {
+            let (reniced, moved) = Self::sanitize_background_priorities(true, None);
+            if reniced > 0 || moved > 0 {
+                Logger::info(format!(
+                    "[DAEMON] Initial boot-storm quarantine: normalized {} procs/threads, moved {} to cpuctl/background.",
+                    reniced, moved
+                ));
+            }
+        }
 
         crate::state::ConfigStore::sync_profile_markers(&initial_profile, true);
 
@@ -131,6 +153,8 @@ impl DaemonRunner {
         let mut game_boost_pid: Option<u32> = None;
         let mut game_boost_recheck_at: Option<u64> = None;
         let mut game_mem_guard_at: Option<u64> = None;
+        let mut last_bg_sanitize_ts = 0u64;
+        let mut last_boot_relief_ts = 0u64;
         let mut last_maintenance_ts = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
@@ -492,6 +516,46 @@ impl DaemonRunner {
                     "[DAEMON] Cold-boot Big-Core thermal burst ended cleanly (reason: {}, batt: {:.1}°C).",
                     reason, state.derived.temp_celsius_float
                 ));
+            }
+
+            // Universal Post-Boot Calm & Background Nice/Cgroup/IOPrio Sanitizer:
+            // Strictly skips active gaming / Performance / Extreme modes and never touches oom < 700 or audio/UI/launcher.
+            if current_screen == ScreenState::On && !game_boost_active && !is_high_perf_prof {
+                let in_boot_window = if boot_window_done {
+                    false
+                } else if Self::read_uptime_secs().map(|u| u > 180.0).unwrap_or(true) {
+                    boot_window_done = true;
+                    false
+                } else {
+                    true
+                };
+                let interval_secs = if in_boot_window { 10 } else { 60 };
+                if now.saturating_sub(last_bg_sanitize_ts) >= interval_secs {
+                    last_bg_sanitize_ts = now;
+                    let fg_pkg_ref = fg_app.as_ref().map(|a| a.package.as_str());
+                    let (reniced, moved) = Self::sanitize_background_priorities(in_boot_window, fg_pkg_ref);
+                    if in_boot_window {
+                        if daemon_state.cycle_count % 3 == 0 {
+                            Self::shield_launcher();
+                        }
+                        let tier = crate::hardware::DeviceTier::cached_live();
+                        let evicted = Self::maybe_low_ram_boot_relief(&tier, fg_pkg_ref, now, &mut last_boot_relief_ts);
+                        if evicted > 0 {
+                            Logger::info(format!(
+                                "[DAEMON] Boot-storm low-RAM/eMMC relief evicted {} idle cached apps cleanly.",
+                                evicted
+                            ));
+                        }
+                    }
+                    if reniced > 0 || moved > 0 {
+                        Logger::info(format!(
+                            "[DAEMON] Background quarantine ({}): normalized {} procs/threads, moved {} to cpuctl/background.",
+                            if in_boot_window { "boot-storm" } else { "steady" },
+                            reniced,
+                            moved
+                        ));
+                    }
+                }
             }
             let current_mod = decision_engine.current_modifier();
             let profile_desc = if current_mod == ModifierLevel::None {
@@ -1135,6 +1199,319 @@ impl DaemonRunner {
             let _ = std::fs::write(&oom_path, "-1000");
         }
     }
+
+    fn read_uptime_secs() -> Option<f64> {
+        std::fs::read_to_string("/proc/uptime")
+            .ok()?
+            .split_whitespace()
+            .next()?
+            .parse::<f64>()
+            .ok()
+    }
+
+    /// Parses Linux `/proc/<pid>/stat` field 19 (`nice`, 0-based index 16 after the closing `)`)
+    /// safely even when `comm` contains spaces or nested parentheses.
+    pub(crate) fn parse_proc_stat_nice(stat_content: &str) -> Option<i32> {
+        let close_paren = stat_content.rfind(')')?;
+        let tail = stat_content.get(close_paren + 1..)?;
+        tail.split_whitespace().nth(16)?.parse::<i32>().ok()
+    }
+
+    /// Returns true if a process is critical infrastructure, audio/BT, launcher, IME, or active foreground app.
+    pub(crate) fn is_bg_sanitizer_exempt(cmdline_lower: &str, active_fg_pkg: Option<&str>) -> bool {
+        let trimmed = cmdline_lower.trim();
+        if trimmed.is_empty() {
+            return true;
+        }
+        if let Some(fg) = active_fg_pkg {
+            let fg_low = fg.trim().to_ascii_lowercase();
+            if !fg_low.is_empty() && trimmed.contains(&fg_low) {
+                return true;
+            }
+        }
+        const EXEMPT_TOKENS: &[&str] = &[
+            "lynxd",
+            "com.noir.lynx",
+            "system_server",
+            "surfaceflinger",
+            "systemui",
+            "audioserver",
+            "bluetooth",
+            "sysbta",
+            "media.",
+            "mediaserver",
+            "mediaextractor",
+            "inputmethod",
+            "latinime",
+            "gboard",
+            "launcher",
+            "nexuslauncher",
+            "trebuchet",
+            "quickstep",
+            "miui.home",
+            "webview",
+        ];
+        EXEMPT_TOKENS.iter().any(|tok| trimmed.contains(tok))
+    }
+
+    /// Evaluates whether a background cached process (`oom_score_adj >= 700` inside `cpuset:/background`)
+    /// should have its nice value normalized, moved out of root `2:cpu:/` into `/dev/cpuctl/background`,
+    /// or have its I/O priority lowered to `IOPRIO_CLASS_BE | 7`.
+    pub(crate) fn evaluate_bg_quarantine(
+        oom_adj: i32,
+        cgroup_content: &str,
+        nice: i32,
+        cmdline: &str,
+        active_fg_pkg: Option<&str>,
+        boot_window: bool,
+    ) -> (Option<i32>, bool, bool) {
+        if oom_adj < 700 {
+            return (None, false, false);
+        }
+        let mut in_bg_cpuset = false;
+        let mut in_root_cpu_cg = false;
+        for line in cgroup_content.lines() {
+            let mut parts = line.splitn(3, ':');
+            let _id = parts.next();
+            let subs = parts.next().unwrap_or("");
+            let path = parts.next().unwrap_or("").trim();
+            if subs.split(',').any(|s| s == "cpuset") && path.contains("/background") {
+                in_bg_cpuset = true;
+            }
+            if subs.split(',').any(|s| s == "cpu") && path == "/" {
+                in_root_cpu_cg = true;
+            }
+        }
+        if !in_bg_cpuset {
+            return (None, false, false);
+        }
+        let lower_cmd = cmdline.replace('\0', " ").to_ascii_lowercase();
+        if Self::is_bg_sanitizer_exempt(&lower_cmd, active_fg_pkg) {
+            return (None, false, false);
+        }
+
+        let target_nice = if boot_window { 10 } else { 5 };
+        let nice_override = if nice < 0 || (boot_window && nice < 5) {
+            Some(target_nice)
+        } else {
+            None
+        };
+        let needs_ioprio = boot_window || nice < 0;
+        (nice_override, in_root_cpu_cg, needs_ioprio)
+    }
+
+    #[inline]
+    fn set_be_lowest_ioprio(who_id: i64) {
+        #[cfg(all(target_os = "android", target_arch = "aarch64"))]
+        unsafe {
+            let _ = syscall(SYS_IOPRIO_SET, IOPRIO_WHO_PROCESS, who_id, IOPRIO_BE_LOWEST);
+        }
+        #[cfg(not(all(target_os = "android", target_arch = "aarch64")))]
+        let _ = (who_id, IOPRIO_WHO_PROCESS, IOPRIO_BE_LOWEST);
+    }
+
+    /// Quarantines cached `BOOT_COMPLETED` / background apps (`oom_score_adj >= 700`, `cpuset:/background`)
+    /// that escaped into `NI < 0` or root `cpu:/` cgroup, preventing starvation of SystemUI & SurfaceFlinger.
+    pub fn sanitize_background_priorities(
+        boot_window: bool,
+        active_fg_pkg: Option<&str>,
+    ) -> (usize, usize) {
+        #[cfg_attr(not(unix), allow(unused_mut))]
+        let mut reniced_count = 0usize;
+        let mut cgroup_moved_count = 0usize;
+        let cpuctl_bg_procs = std::path::Path::new("/dev/cpuctl/background/cgroup.procs");
+        let cpuctl_bg_exists = cpuctl_bg_procs.exists();
+
+        let Ok(entries) = std::fs::read_dir("/proc") else {
+            return (0, 0);
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Some(pid_str) = path.file_name().and_then(|n| n.to_str()) else {
+                continue;
+            };
+            let Ok(pid) = pid_str.parse::<u32>() else {
+                continue;
+            };
+            if pid <= 1000 {
+                continue;
+            }
+
+            let Ok(oom_raw) = std::fs::read_to_string(path.join("oom_score_adj")) else {
+                continue;
+            };
+            let Ok(oom_adj) = oom_raw.trim().parse::<i32>() else {
+                continue;
+            };
+            if oom_adj < 700 {
+                continue;
+            }
+
+            let Ok(cgroup_raw) = std::fs::read_to_string(path.join("cgroup")) else {
+                continue;
+            };
+            let Ok(cmdline_raw) = std::fs::read_to_string(path.join("cmdline")) else {
+                continue;
+            };
+            let Ok(stat_raw) = std::fs::read_to_string(path.join("stat")) else {
+                continue;
+            };
+            let nice = Self::parse_proc_stat_nice(&stat_raw).unwrap_or(0);
+
+            let (nice_target, move_cpuctl, demote_io) = Self::evaluate_bg_quarantine(
+                oom_adj,
+                &cgroup_raw,
+                nice,
+                &cmdline_raw,
+                active_fg_pkg,
+                boot_window,
+            );
+            if nice_target.is_none() && !move_cpuctl && !demote_io {
+                continue;
+            }
+
+            #[cfg_attr(not(unix), allow(unused_variables))]
+            if let Some(target_prio) = nice_target {
+                #[cfg(unix)]
+                unsafe {
+                    if setpriority(0, pid, target_prio) == 0 {
+                        reniced_count += 1;
+                    }
+                }
+                if demote_io {
+                    Self::set_be_lowest_ioprio(pid as i64);
+                }
+                if let Ok(tids) = std::fs::read_dir(path.join("task")) {
+                    for t_entry in tids.flatten() {
+                        let t_path = t_entry.path();
+                        let Some(tid_str) = t_path.file_name().and_then(|n| n.to_str()) else {
+                            continue;
+                        };
+                        let Ok(tid) = tid_str.parse::<u32>() else {
+                            continue;
+                        };
+                        let t_nice = std::fs::read_to_string(t_path.join("stat"))
+                            .ok()
+                            .and_then(|s| Self::parse_proc_stat_nice(&s))
+                            .unwrap_or(0);
+                        if t_nice < 0 || (boot_window && t_nice < 5) {
+                            #[cfg(unix)]
+                            unsafe {
+                                if setpriority(0, tid, target_prio) == 0 && tid != pid {
+                                    reniced_count += 1;
+                                }
+                            }
+                            if demote_io {
+                                Self::set_be_lowest_ioprio(tid as i64);
+                            }
+                        }
+                    }
+                }
+            } else if demote_io {
+                Self::set_be_lowest_ioprio(pid as i64);
+            }
+
+            if move_cpuctl && cpuctl_bg_exists && std::fs::write(cpuctl_bg_procs, format!("{}\n", pid)).is_ok() {
+                cgroup_moved_count += 1;
+            }
+        }
+        (reniced_count, cgroup_moved_count)
+    }
+
+    /// Elevates the active Home Launcher (`nexuslauncher`/`launcher3`/`XOSLauncher`/etc.) and its RenderThread
+    /// in a single `/proc` pass so home gestures stay smooth during post-boot storms.
+    pub fn shield_launcher() {
+        const LAUNCHER_MARKERS: &[&str] = &[
+            "com.google.android.apps.nexuslauncher",
+            "com.android.launcher3",
+            "com.transsion.xoslauncher",
+            "com.miui.home",
+            "com.sec.android.app.launcher",
+            "com.oppo.launcher",
+            "com.bbk.launcher2",
+        ];
+        let Ok(entries) = std::fs::read_dir("/proc") else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Some(pid_str) = path.file_name().and_then(|n| n.to_str()) else {
+                continue;
+            };
+            let Ok(pid) = pid_str.parse::<u32>() else {
+                continue;
+            };
+            if pid <= 1000 {
+                continue;
+            }
+            let Ok(cmd) = std::fs::read_to_string(path.join("cmdline")) else {
+                continue;
+            };
+            let clean = cmd.replace('\0', " ").trim().to_ascii_lowercase();
+            let base_proc = clean.split_whitespace().next().unwrap_or("");
+            if !LAUNCHER_MARKERS.iter().any(|&m| base_proc == m) {
+                continue;
+            }
+            #[cfg(unix)]
+            unsafe {
+                setpriority(0, pid, -4);
+            }
+            if let Ok(tids) = std::fs::read_dir(path.join("task")) {
+                for t_entry in tids.flatten() {
+                    let t_path = t_entry.path();
+                    if let Ok(comm) = std::fs::read_to_string(t_path.join("comm")) {
+                        if comm.trim() == "RenderThread" {
+                            #[cfg_attr(not(unix), allow(unused_variables))]
+                            if let Some(tid) = t_path
+                                .file_name()
+                                .and_then(|n| n.to_str())
+                                .and_then(|s| s.parse::<u32>().ok())
+                            {
+                                #[cfg(unix)]
+                                unsafe {
+                                    setpriority(0, tid, -10);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// On Low-RAM (<=4.5GB) or eMMC devices during the cold-boot storm, proactively trims dead cached apps
+    /// (`oom_score_adj >= 900`) only when MemAvailable falls below 18% of RAM (30s cooldown).
+    pub(crate) fn maybe_low_ram_boot_relief(
+        tier: &crate::hardware::DeviceTier,
+        active_fg_pkg: Option<&str>,
+        now: u64,
+        last_relief_ts: &mut u64,
+    ) -> usize {
+        if !(tier.is_low_end_ram || tier.is_emmc_primary) || now.saturating_sub(*last_relief_ts) < 30 {
+            return 0;
+        }
+        let Ok(meminfo) = std::fs::read_to_string("/proc/meminfo") else {
+            return 0;
+        };
+        let mut total_kb = 0u64;
+        let mut avail_kb = 0u64;
+        for line in meminfo.lines() {
+            let mut parts = line.split_whitespace();
+            let Some(key) = parts.next() else { continue };
+            let val = parts.next().and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+            match key {
+                "MemTotal:" => total_kb = val,
+                "MemAvailable:" => avail_kb = val,
+                _ => {}
+            }
+        }
+        if total_kb > 0 && avail_kb > 0 && avail_kb.saturating_mul(100) < total_kb.saturating_mul(18) {
+            *last_relief_ts = now;
+            crate::subsystems::MemoryController::evict_cached_processes_filtered(active_fg_pkg)
+        } else {
+            0
+        }
+    }
 }
 
 #[cfg(test)]
@@ -1190,6 +1567,54 @@ mod tests {
         assert_eq!(
             DaemonRunner::should_guard_game_memory(8_003_720, 48_000, 1_100_000, 4_384_368, 900_000),
             (true, true)
+        );
+    }
+
+    #[test]
+    fn test_parse_proc_stat_nice_handles_spaces_and_negative_values() {
+        let sample_neg = "21853 (AsyncTask #1 (B)) S 1252 1252 0 0 -1 4194624 1200 0 12 0 45 12 0 0 1 -19 24 0 5123 1024000 5000";
+        assert_eq!(DaemonRunner::parse_proc_stat_nice(sample_neg), Some(-19));
+
+        let sample_pos = "9001 (kswapd0) S 2 0 0 0 -1 2129984 0 0 0 0 0 11600 0 0 30 10 1 0 98";
+        assert_eq!(DaemonRunner::parse_proc_stat_nice(sample_pos), Some(10));
+    }
+
+    #[test]
+    fn test_evaluate_bg_quarantine_catches_rogue_cached_apps_and_protects_fg_audio_launcher() {
+        let rogue_cg = "4:cpuset:/background\n2:cpu:/\n1:blkio:/background\n";
+        let already_moved_cg = "4:cpuset:/background\n2:cpu:/background\n";
+        let top_cg = "4:cpuset:/top-app\n2:cpu:/top-app\n";
+
+        // Rogue Shopee background process at NI=-19 in root cpu:/
+        assert_eq!(
+            DaemonRunner::evaluate_bg_quarantine(975, rogue_cg, -19, "com.shopee.id\0", None, true),
+            (Some(10), true, true)
+        );
+        assert_eq!(
+            DaemonRunner::evaluate_bg_quarantine(975, rogue_cg, -19, "com.shopee.id\0", None, false),
+            (Some(5), true, true)
+        );
+        // Already in cpu:/background and nice=10 -> no redundant cgroup or renice churn
+        assert_eq!(
+            DaemonRunner::evaluate_bg_quarantine(975, already_moved_cg, 10, "com.shopee.id\0", None, false),
+            (None, false, false)
+        );
+        // Foreground game or audio/perceptible or home/launcher must NEVER be touched
+        assert_eq!(
+            DaemonRunner::evaluate_bg_quarantine(0, top_cg, -10, "com.miHoYo.GenshinImpact\0", None, true),
+            (None, false, false)
+        );
+        assert_eq!(
+            DaemonRunner::evaluate_bg_quarantine(200, rogue_cg, -10, "com.spotify.music\0", None, true),
+            (None, false, false)
+        );
+        assert_eq!(
+            DaemonRunner::evaluate_bg_quarantine(900, rogue_cg, -10, "com.google.android.apps.nexuslauncher\0", None, true),
+            (None, false, false)
+        );
+        assert_eq!(
+            DaemonRunner::evaluate_bg_quarantine(900, rogue_cg, -10, "com.example.chat\0", Some("com.example.chat"), true),
+            (None, false, false)
         );
     }
 }

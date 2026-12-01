@@ -209,7 +209,7 @@ impl StoragePolicy {
                     "extreme" => (128, 64, 50, 2, 0, 1, 100, 35000),
                     "performance" => (128, 64, 50, 2, 0, 1, 100, 30000),
                     "powersave" => (64, 32, 200, 2, 0, 0, 80, 100000),
-                    _ => (128, 64, 100, 3, 0, 1, 120, 50000), // Balance
+                    _ => (128, 64, 50, 2, 0, 1, 80, 30000), // Balance
                 };
                 Some(StorageTuneParams {
                     read_ahead_kb: ra,

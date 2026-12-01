@@ -197,6 +197,16 @@ impl LifecycleHooks {
         // Pre-arm 60s cold-boot Big-Core thermal burst window immediately so early boot storm
         // does not choke Big cores at premature 56°C skin/adaptive thermal trip points.
         let _ = ThermalController::start_cold_boot_burst(&active_profile);
+        if !matches!(active_profile.as_str(), "performance" | "extreme") {
+            let (reniced, moved) =
+                crate::daemon::DaemonRunner::sanitize_background_priorities(true, None);
+            if reniced > 0 || moved > 0 {
+                Self::log_msg(&format!(
+                    "[+] Early boot-storm quarantine: normalized {} procs/threads, moved {} to cpuctl/background",
+                    reniced, moved
+                ));
+            }
+        }
         let _ = SystemController::apply();
         let _ = crate::subsystems::NetworkController::apply_balance();
         Self::log_msg("[+] Core, network, and platform subsystems optimized natively via lynxd");

@@ -388,7 +388,7 @@ impl MemoryController {
         let memcg = if vm_swappiness == 0 {
             0
         } else {
-            vm_swappiness.clamp(1, 60)
+            vm_swappiness.clamp(1, 100)
         };
         (direct, memcg)
     }
@@ -666,6 +666,8 @@ mod tests {
         assert_eq!(MemoryController::derived_swappiness_targets(15), (5, 15));
         assert_eq!(MemoryController::derived_swappiness_targets(40), (13, 40));
         assert_eq!(MemoryController::derived_swappiness_targets(60), (20, 60));
+        assert_eq!(MemoryController::derived_swappiness_targets(80), (26, 80));
+        assert_eq!(MemoryController::derived_swappiness_targets(100), (30, 100));
         assert_eq!(MemoryController::derived_swappiness_targets(0), (0, 0));
     }
 
