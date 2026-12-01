@@ -14,9 +14,10 @@
 persist.vendor.ged.boost_enable=1
 persist.vendor.ged.smart_boost=1
 
-# ── 2. MediaTek Power HAL Log Flood Suppression (Android 14 GSI EXPENSIVE_RENDERING)
+# ── 2. MediaTek Power HAL Log Flood Suppression (Android 14 GSI EXPENSIVE_RENDERING & pnpmgr)
 persist.log.tag.mtkpower@impl=S
 persist.log.tag.libPowerHal=S
+persist.log.tag.mtkpower_client=S
 
 # ── 3. Hardware Display Compositor Safety Guard ─────────────────────────────────
 persist.sys.sf.disable_hwc_overlays=0

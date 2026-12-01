@@ -1,3 +1,13 @@
+# Lynx Universal [Perbaikan Audio Policy Bluetooth GSI, Anti-Binder-Storm & Prioritas `sysbta`] 7.0.0-RC522
+Released on: 2026-12-01
+> Lynx Kernel Manager v3.4.137
+
+### Proteksi Konfigurasi Audio Bluetooth GSI (`core/audio_policy_guard.sh`, `post-fs-data.sh`, `service.sh`, `customize.sh`)
+- **Self-Heal `channelMasks` Port Input Audio Policy (`audio_policy_guard.sh`)**: Mendeteksi secara dinamis di tahap `post-fs-data` (sebelum `audioserver` aktif, plus verifikasi idempoten di `service.sh`) apabila `/vendor/etc/audio_policy_configuration.xml` perangkat mendeklarasikan `AUDIO_CHANNEL_OUT_STEREO`/`MONO` pada port input `AUDIO_DEVICE_IN_*` (seperti port `BT SCO Headset Mic` / `AUDIO_DEVICE_IN_BLUETOOTH_SCO_HEADSET`), lalu menambal salinan aman pada `tmpfs` (`u:object_r:vendor_configs_file:s0`) menjadi `AUDIO_CHANNEL_IN_MONO,AUDIO_CHANNEL_IN_STEREO` dengan `mount -o bind`. Mencegah kegagalan konversi `legacy2aidl` `-22 BAD_VALUE` pada Android 13/14+ yang sebelumnya memicu badai retry Binder `listAudioPorts()` 100 ms lintas aplikasi (`audioserver`/`system_server`/`servicemanager` freeze, dropout A2DP, `TimeCheck`/`std::bad_alloc` crash, dan soft-reboot OOM).
+- **Eliminasi Include HAL `a2dp_in` Mati & Prioritas Thread `sysbta`**: Melewati `<xi:include href="a2dp_in_audio_policy_configuration.xml"/>` secara kondisional saat pustaka `audio.a2dp.*.so` absen dan menaikkan prioritas thread `android.hardware.bluetooth.audio-service-system` (`renice -n -10`) untuk menjaga stabilitas streaming Bluetooth A2DP di bawah beban UI tinggi.
+- **Penekanan Spam Log `mtkpower_client` (`platforms/mtk/system.prop`)**: Menambahkan `persist.log.tag.mtkpower_client=S` guna meredam log berulang 500 ms dari daemon `pnpmgr` pada perangkat MediaTek.
+- **Verifikasi Build & Pengujian**: `LynxKernelManager.apk` (`v3.4.137`, `SHA256: C24FE22818FE6B70CBF921A8D29698C3C8A16B3199E770A8D1033D2`), biner ARM64 `lynxd` (`7.0.0-RC522 rev=1214`, `SHA256: EDD02B0FFC5E1543997F53C16CAB2036C5D18CA8B136865236CAB5E3AEE90492`) bit-identical di `system/bin/lynxd`, `assets/bin/lynxd`, & `assets/lynxd`, `125/125` JVM unit tests (`30` suites, `0` failed/errors/skipped), serta kompilasi ARM64 `cargo test --no-run` lulus penuh.
+
 # Lynx Universal [Preservasi Penuh Profil/Rules Pengguna & Sinkronisasi Installer APK] 7.0.0-RC521
 Released on: 2026-12-01
 > Lynx Kernel Manager v3.4.136

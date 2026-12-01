@@ -24,4 +24,9 @@ if [ -f "$MODPATH/platforms/qcom/system/vendor/etc/thermal-engine.conf" ] && [ -
     fi
 fi
 
+# Early GSI / vendor Audio Policy AIDL compliance guard (before audioserver spins up)
+if [ -f "$MODPATH/core/audio_policy_guard.sh" ]; then
+    sh "$MODPATH/core/audio_policy_guard.sh" --early >/dev/null 2>&1 || true
+fi
+
 exit 0

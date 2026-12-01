@@ -27,6 +27,22 @@ fi
         fi
     fi
 
+    # Ensure GSI/vendor audio_policy_configuration.xml survived late-boot overlays
+    if [ -f "$MODPATH/core/audio_policy_guard.sh" ]; then
+        sh "$MODPATH/core/audio_policy_guard.sh" --late >/dev/null 2>&1 || true
+    fi
+
+    # Prioritize GSI system Bluetooth Audio HAL (sysbta) threads to prevent A2DP frame drops under UI load
+    for sysbta_pid in $(pidof android.hardware.bluetooth.audio-service-system 2>/dev/null); do
+        for tid_path in /proc/"$sysbta_pid"/task/*; do
+            tid=${tid_path##*/}
+            case "$tid" in
+                *[!0-9]*|"") ;;
+                *) renice -n -10 -p "$tid" 2>/dev/null || true ;;
+            esac
+        done
+    done
+
     # Disable heavy window blurs only if not already disabled (avoids spawning Java `settings` on every boot)
     [ "$(settings get global disable_window_blurs 2>/dev/null)" != "1" ] && settings put global disable_window_blurs 1 2>/dev/null
     setprop persist.sys.sf.disable_blurs 1 2>/dev/null
