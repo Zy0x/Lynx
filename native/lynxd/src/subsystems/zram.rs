@@ -353,4 +353,34 @@ impl ZramController {
             false
         }
     }
+
+    /// Compresses incompressible ZRAM huge pages in-place using Linux 6.2 ZRAM Dual-Comp (`zstd`)
+    /// when idle (protected by a 300s cooldown to avoid CPU burn).
+    pub fn recompress_huge() -> bool {
+        static LAST_RECOMP_SECS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let recomp = Path::new("/sys/block/zram0/recompress");
+        let recomp_algo = Path::new("/sys/block/zram0/recomp_algorithm");
+        if !recomp.exists() || !recomp_algo.exists() {
+            return false;
+        }
+        let now_secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let last = LAST_RECOMP_SECS.load(std::sync::atomic::Ordering::Relaxed);
+        if last != 0 && now_secs.saturating_sub(last) < 300 {
+            return false;
+        }
+        if let Ok(algos) = std::fs::read_to_string(recomp_algo) {
+            if !algos.contains("zstd") {
+                let _ = SysfsWriter::write(recomp_algo, "zstd", WriteMode::ForcePermission);
+            }
+        }
+        if SysfsWriter::write(recomp, "type=huge", WriteMode::ForcePermission).is_ok() {
+            LAST_RECOMP_SECS.store(now_secs, std::sync::atomic::Ordering::Relaxed);
+            true
+        } else {
+            false
+        }
+    }
 }

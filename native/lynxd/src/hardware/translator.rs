@@ -1513,15 +1513,17 @@ impl HardwareTranslator {
                     false,
                 );
 
-                if let Some(nr) = params.nr_requests {
-                    Self::push_op(
-                        &mut ops,
-                        "Storage",
-                        format!("Block {} ({}): nr_requests queue depth", dev.name, effective_type.as_str()),
-                        q_dir.join("nr_requests"),
-                        nr.to_string(),
-                        false,
-                    );
+                if !dev.name.starts_with("dm-") {
+                    if let Some(nr) = params.nr_requests {
+                        Self::push_op(
+                            &mut ops,
+                            "Storage",
+                            format!("Block {} ({}): nr_requests queue depth", dev.name, effective_type.as_str()),
+                            q_dir.join("nr_requests"),
+                            nr.to_string(),
+                            false,
+                        );
+                    }
                 }
 
                 if is_perf_or_ext {

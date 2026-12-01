@@ -562,6 +562,9 @@ impl MemoryController {
 
                     // Hardware ZRAM compaction is non-blocking and merges fragmented zsmalloc pages safely
                     let _ = super::zram::ZramController::compact();
+                    if !is_game {
+                        let _ = super::zram::ZramController::recompress_huge();
+                    }
 
                     // Never trigger synchronous compact_memory or drop_caches on eMMC/low-end RAM or during gameplay,
                     // as flushing slab dentries/inodes triggers severe FBE cold-read stalls on half-duplex flash.

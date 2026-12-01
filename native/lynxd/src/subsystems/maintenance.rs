@@ -89,7 +89,12 @@ impl MaintenanceController {
             false
         };
         let r2 = super::zram::ZramController::compact();
-        r1 || r2
+        let r3 = if !Self::is_device_busy() {
+            super::zram::ZramController::recompress_huge()
+        } else {
+            false
+        };
+        r1 || r2 || r3
     }
 
     fn find_db_files(root: &Path, max_depth: usize, current_depth: usize, acc: &mut Vec<PathBuf>) {

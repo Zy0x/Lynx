@@ -203,16 +203,27 @@ impl SchedulerGuardian {
         if Path::new(Self::PERFMGR_TA_BOOST).exists() {
             let cur_ta = SysfsReader::read_int::<i64>(Self::PERFMGR_TA_BOOST).unwrap_or(0);
             let cur_fg = SysfsReader::read_int::<i64>(Self::PERFMGR_FG_BOOST).unwrap_or(0);
+            // Modern R1.127+ kernels enforce top-app EAS protection via kernel-side uclamp floor
+            // (/dev/cpuctl/top-app/cpu.uclamp.min >= 30%) while leaving legacy perfserv_ta_boost at 0.
+            let kernel_uclamp_active = SysfsReader::read_trimmed("/dev/cpuctl/top-app/cpu.uclamp.min")
+                .ok()
+                .and_then(|s| s.parse::<f64>().ok())
+                .map(|v| v >= 30.0)
+                .unwrap_or(false);
 
-            // Priority inversion condition: ta_boost wiped to 0 or fg_boost > ta_boost
-            if cur_ta < (target_ta_boost - 15) as i64 || (cur_fg > cur_ta && cur_fg > 30) {
-                Self::set_node_mode(Self::PERFMGR_TA_BOOST, 0o664);
-                let _ = SysfsWriter::write(
-                    Path::new(Self::PERFMGR_TA_BOOST),
-                    &target_ta_boost.to_string(),
-                    WriteMode::ForcePermission,
-                );
-                Self::set_node_mode(Self::PERFMGR_TA_BOOST, 0o444);
+            // Priority inversion condition: ta_boost wiped to 0 (when no uclamp floor) or fg_boost > ta_boost
+            if (!kernel_uclamp_active && cur_ta < (target_ta_boost - 15) as i64)
+                || (cur_fg > cur_ta && cur_fg > target_fg_boost.max(30) as i64)
+            {
+                if !kernel_uclamp_active {
+                    Self::set_node_mode(Self::PERFMGR_TA_BOOST, 0o664);
+                    let _ = SysfsWriter::write(
+                        Path::new(Self::PERFMGR_TA_BOOST),
+                        &target_ta_boost.to_string(),
+                        WriteMode::ForcePermission,
+                    );
+                    Self::set_node_mode(Self::PERFMGR_TA_BOOST, 0o444);
+                }
 
                 if cur_fg > target_fg_boost as i64 {
                     Self::set_node_mode(Self::PERFMGR_FG_BOOST, 0o664);

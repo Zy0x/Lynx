@@ -462,7 +462,6 @@ impl GameController {
             }
         }
         Self::prioritize_surfaceflinger(-10);
-        Self::ensure_sd_uhs_96mhz_if_cool();
 
         let pid_msg = if let Some(pid) = top_pid {
             Self::optimize_pid(pid);
@@ -475,9 +474,9 @@ impl GameController {
     }
 
     /// Safely restores external MicroSD from half-speed 48MHz fallback back to 96MHz SDR104 (~44 MB/s)
-    /// when the Sol-Kernel `sd_reprobe` sysfs node is present, currently degraded (`sdr104=0`), and
-    /// battery temperature is within safe UHS thermal envelope (<= 45.0C). Runs asynchronously so game transitions never block.
+    /// ONLY on game exit (`game_off`) with a 300s cooldown so active gameplay never endures a mid-asset-load POR cycle.
     fn ensure_sd_uhs_96mhz_if_cool() {
+        static LAST_SD_REPROBE_SECS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let reprobe_path = Path::new("/sys/devices/platform/externdevice/sd_reprobe");
         if !reprobe_path.exists() {
             return;
@@ -489,6 +488,14 @@ impl GameController {
         if !state.contains("sdr104=0") {
             return;
         }
+        let now_secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let last = LAST_SD_REPROBE_SECS.load(std::sync::atomic::Ordering::Relaxed);
+        if last != 0 && now_secs.saturating_sub(last) < 300 {
+            return;
+        }
         let bat_temp = fs::read_to_string("/sys/class/power_supply/battery/temp")
             .ok()
             .and_then(|s| s.trim().parse::<i32>().ok())
@@ -496,6 +503,7 @@ impl GameController {
         if bat_temp > 450 {
             return;
         }
+        LAST_SD_REPROBE_SECS.store(now_secs, std::sync::atomic::Ordering::Relaxed);
         std::thread::spawn(move || {
             let _ = SysfsWriter::write(
                 Path::new("/sys/devices/platform/externdevice/sd_reprobe"),
@@ -672,8 +680,10 @@ impl GameController {
             }
             if let Some(params) = crate::hardware::storage::StoragePolicy::profile_targets(dev, "balance") {
                 Self::write_opt(dev.queue_path.join("read_ahead_kb"), params.read_ahead_kb.to_string());
-                if let Some(nr) = params.nr_requests {
-                    Self::write_opt(dev.queue_path.join("nr_requests"), nr.to_string());
+                if !dev.name.starts_with("dm-") {
+                    if let Some(nr) = params.nr_requests {
+                        Self::write_opt(dev.queue_path.join("nr_requests"), nr.to_string());
+                    }
                 }
             }
         }
@@ -888,8 +898,10 @@ impl GameController {
         params: &crate::hardware::storage::StorageTuneParams,
     ) {
         Self::write_opt(q_dir.join("read_ahead_kb"), params.read_ahead_kb.to_string());
-        if let Some(nr) = params.nr_requests {
-            Self::write_opt(q_dir.join("nr_requests"), nr.to_string());
+        if !q_dir.to_string_lossy().contains("/dm-") {
+            if let Some(nr) = params.nr_requests {
+                Self::write_opt(q_dir.join("nr_requests"), nr.to_string());
+            }
         }
         Self::write_opt(q_dir.join("rq_affinity"), params.rq_affinity.to_string());
         Self::write_opt(q_dir.join("add_random"), "0");
