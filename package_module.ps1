@@ -35,6 +35,24 @@ if (Test-Path $ZipFilePath) {
     Remove-Item -Force $ZipFilePath
 }
 
+# Sync & verify native lynxd binary parity across module and APK assets before packaging
+$BuiltLynxd = Join-Path $ScriptDir "native\lynxd\target\aarch64-linux-android\release\lynxd"
+$SysLynxd = Join-Path $ScriptDir "system\bin\lynxd"
+$AssetBinLynxd = Join-Path $ScriptDir "LynxCompanion\app\src\main\assets\bin\lynxd"
+$AssetRootLynxd = Join-Path $ScriptDir "LynxCompanion\app\src\main\assets\lynxd"
+if (Test-Path $BuiltLynxd) {
+    $builtHash = (Get-FileHash -Path $BuiltLynxd -Algorithm SHA256).Hash
+    if (-not (Test-Path $SysLynxd) -or ((Get-FileHash -Path $SysLynxd -Algorithm SHA256).Hash -ne $builtHash)) {
+        Copy-Item -Force $BuiltLynxd $SysLynxd
+        Write-Host "  [*] Synced release lynxd -> system/bin/lynxd ($($builtHash.Substring(0, 12)))" -ForegroundColor Green
+    }
+    foreach ($assetCopy in @($AssetBinLynxd, $AssetRootLynxd)) {
+        if ((Test-Path $assetCopy) -and ((Get-FileHash -Path $assetCopy -Algorithm SHA256).Hash -ne $builtHash)) {
+            throw "Asset mismatch detected at $assetCopy! Rebuild LynxCompanion APK before packaging module ZIP."
+        }
+    }
+}
+
 # Stage Companion APK if built
 $ReleaseApk = Join-Path $ScriptDir "LynxCompanion\app\build\outputs\apk\release\app-release.apk"
 $DebugApk = Join-Path $ScriptDir "LynxCompanion\app\build\outputs\apk\debug\app-debug.apk"
@@ -66,6 +84,7 @@ $IncludeItems = @(
     "customize.sh",
     "LICENSE",
     "module.prop",
+    "post-fs-data.sh",
     "README.md",
     "sepolicy.rule",
     "service.sh",

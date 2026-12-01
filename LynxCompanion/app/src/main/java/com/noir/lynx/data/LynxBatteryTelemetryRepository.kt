@@ -354,9 +354,14 @@ internal object LynxBatteryTelemetryRepository {
                         (curMa.toFloat() * voltMv.toFloat()) / 1_000_000f
                     } else 0f
 
+                    val isRt9759Active = (pmicSig == "rt9759" || rfcAuth || chgTyp == "9") &&
+                            !isBypassActive && !isOvernightLatched &&
+                            (adpMv >= 6500 || curMa >= 2500)
+
                     val activeIC = when {
                         !isPlugged -> "Standby / Baterai"
-                        rfcAuth || chgTyp == "9" || pmicSig == "rt9759" -> "Direct Charge Pump (RT9759 2:1)"
+                        isRt9759Active -> "Direct Charge Pump (RT9759 2:1)"
+                        pmicSig == "rt9759" -> "Switching Buck Converter (RT9471)"
                         pmicSig == "smb1390" || (qcSig.contains("QC", ignoreCase = true) && adpMv > 7000) -> "Qualcomm SMB1390 Dual-Pump"
                         pmicSig == "smb1355" -> "Qualcomm SMB1355 Companion PMIC"
                         pmicSig == "qcom_pmic" -> "Qualcomm PMIC (PM8150/PM6150 Buck)"

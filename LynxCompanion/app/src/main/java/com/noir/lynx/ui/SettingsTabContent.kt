@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.noir.lynx.BuildConfig
 import com.noir.lynx.core.locale.AppLocale
 import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.data.LynxUiState
@@ -55,14 +56,19 @@ fun SettingsTabContent(
     var restoreFeedback by remember { mutableStateOf<String?>(null) }
     var selinuxStatus by remember { mutableStateOf("Memeriksa...") }
     var socPlatform by remember { mutableStateOf("Memeriksa...") }
+    var moduleVersion by remember { mutableStateOf("${BuildConfig.MODULE_VERSION_NAME} (Deity Hybrid)") }
 
-    // Fetch SoC platform & SELinux asynchronously
+    // Fetch SoC platform, SELinux, & live module version asynchronously
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
             val se = Shell.cmd("getenforce").exec().out.firstOrNull() ?: "Enforcing"
             val mtkCheck = Shell.cmd("[ -d /proc/ppm ] || [ -d /proc/ged ] && echo mtk || echo qcom").exec().out.firstOrNull() ?: "qcom"
+            val liveModVer = Shell.cmd("grep '^version=' /data/adb/modules/Lynx/module.prop 2>/dev/null | head -n 1 | cut -d= -f2-").exec().out.firstOrNull()?.trim()
             selinuxStatus = se
             socPlatform = if (mtkCheck == "mtk") "MediaTek Dimensity/Helio" else "Qualcomm Snapdragon"
+            if (!liveModVer.isNullOrBlank()) {
+                moduleVersion = "$liveModVer (Deity Hybrid)"
+            }
         }
     }
 
@@ -316,9 +322,9 @@ fun SettingsTabContent(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    InfoRow(label = "Versi Mesin Kernel", value = "7.0.0-RC503 (Deity Hybrid)")
+                    InfoRow(label = "Versi Mesin Kernel", value = moduleVersion)
                     HorizontalDivider(color = BorderGlass.copy(alpha = 0.5f))
-                    InfoRow(label = "Versi Lynx Companion", value = "v3.4.120 (Build 20261557)")
+                    InfoRow(label = "Versi Lynx Companion", value = "v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})")
                     HorizontalDivider(color = BorderGlass.copy(alpha = 0.5f))
                     InfoRow(label = "Pustaka Akses Root", value = "libsu (KernelSU / APatch / Magisk)", valueColor = AccentGreen)
                     HorizontalDivider(color = BorderGlass.copy(alpha = 0.5f))

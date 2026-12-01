@@ -333,18 +333,27 @@ if pm path bellavita.toast >/dev/null 2>&1; then
 fi
 
 # ── 6.5 Lynx Kernel Manager Companion App Staging ──────────────────
+APK_INSTALL_DONE=0
 if [ -f "$MODPATH/LynxKernelManager.apk" ]; then
     ui_print "$(lynx_t install_companion)"
     cp -af "$MODPATH/LynxKernelManager.apk" /data/local/tmp/LynxKernelManager.apk 2>/dev/null
     chmod 644 /data/local/tmp/LynxKernelManager.apk 2>/dev/null
-    # Run install in background subshell to prevent PackageInstaller IPC hangs
-    (
-        pm install -r /data/local/tmp/LynxKernelManager.apk >/dev/null 2>&1
-        rm -f /data/local/tmp/LynxKernelManager.apk 2>/dev/null
-    ) &
-    sleep 2
-    if pm path com.noir.lynx >/dev/null 2>&1; then
-        ui_print "$(lynx_t companion_installed)"
+    if [ -n "$BOOTMODE" ] && command -v pm >/dev/null 2>&1; then
+        # Keep MODPATH APK intact until pm install -r strictly returns success,
+        # so service.sh can self-heal on first boot if IPC times out or recovery flashed.
+        (
+            if pm install -r /data/local/tmp/LynxKernelManager.apk >/dev/null 2>&1; then
+                rm -f "$MODPATH/LynxKernelManager.apk" 2>/dev/null
+            fi
+            rm -f /data/local/tmp/LynxKernelManager.apk 2>/dev/null
+        ) &
+        sleep 2
+        if [ ! -f "$MODPATH/LynxKernelManager.apk" ]; then
+            APK_INSTALL_DONE=1
+            ui_print "$(lynx_t companion_installed)"
+        else
+            ui_print "$(lynx_t companion_staged)"
+        fi
     else
         ui_print "$(lynx_t companion_staged)"
     fi
@@ -431,8 +440,9 @@ rm -rf "$MODPATH/archive" "$MODPATH/docs" "$MODPATH/references" "$MODPATH/tests"
 rm -rf "$MODPATH/addon" 2>/dev/null
 rm -f "$MODPATH/core/locale.sh" "$MODPATH/core/Charging-Controller.sh" 2>/dev/null
 rm -f "$MODPATH/changelog.md" "$MODPATH/UserGuide-EN.html" "$MODPATH/UserGuide-ID.html" "$MODPATH/README.md" 2>/dev/null
-# Keep the bundled APK only when installation did not complete (user can sideload it manually).
-if pm path com.noir.lynx >/dev/null 2>&1; then
+# Keep the bundled APK unless pm install -r strictly succeeded during flash
+# (service.sh will finish installing & pruning any leftover APK cleanly on first boot).
+if [ "$APK_INSTALL_DONE" = "1" ]; then
     rm -f "$MODPATH/LynxKernelManager.apk" 2>/dev/null
 fi
 

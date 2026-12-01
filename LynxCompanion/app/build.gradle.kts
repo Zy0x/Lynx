@@ -3,11 +3,20 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val modulePropFile = rootProject.projectDir.resolve("../module.prop")
+val moduleVersionName = if (modulePropFile.exists()) {
+    modulePropFile.readLines().firstOrNull { it.startsWith("version=") }?.substringAfter("=")?.trim() ?: "7.0.0"
+} else "7.0.0"
+val bundledLynxdRev = if (modulePropFile.exists()) {
+    modulePropFile.readLines().firstOrNull { it.startsWith("versionCode=") }?.substringAfter("=")?.trim()?.toIntOrNull() ?: 0
+} else 0
+
 val buildHudCollector by tasks.registering(Exec::class) {
     val nativeRoot = rootProject.projectDir.resolve("../native/lynxd")
     workingDir(nativeRoot)
     inputs.dir(nativeRoot.resolve("src"))
     inputs.file(nativeRoot.resolve("Cargo.toml"))
+    inputs.file(modulePropFile)
     val packaged = layout.buildDirectory.file("generated/hudJni/arm64-v8a/liblynxhud.so")
     outputs.file(packaged)
     commandLine("cargo", "build", "--release", "--target", "aarch64-linux-android")
@@ -39,8 +48,10 @@ android {
         applicationId = "com.noir.lynx"
         minSdk = 26
         targetSdk = 34
-        versionCode = 20261570
-        versionName = "3.4.133"
+        versionCode = 20261580
+        versionName = "3.4.134"
+        buildConfigField("String", "MODULE_VERSION_NAME", "\"$moduleVersionName\"")
+        buildConfigField("int", "BUNDLED_LYNXD_REV", bundledLynxdRev.toString())
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

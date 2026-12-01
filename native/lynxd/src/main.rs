@@ -1870,7 +1870,25 @@ fn main() {
             }
         }
         "version" | "-v" | "--version" => {
-            println!("lynxd v{}", env!("CARGO_PKG_VERSION"));
+            const MODULE_PROP: &str = include_str!("../../../module.prop");
+            let mod_ver = MODULE_PROP
+                .lines()
+                .find_map(|l| l.strip_prefix("version="))
+                .map(str::trim)
+                .filter(|v| !v.is_empty())
+                .unwrap_or("7.0.0");
+            let mod_rev = MODULE_PROP
+                .lines()
+                .find_map(|l| l.strip_prefix("versionCode="))
+                .map(str::trim)
+                .filter(|r| !r.is_empty() && r.chars().all(|c| c.is_ascii_digit()))
+                .unwrap_or("0");
+            println!(
+                "lynxd v{} ({} rev={})",
+                env!("CARGO_PKG_VERSION"),
+                mod_ver,
+                mod_rev
+            );
         }
         "help" | "-h" | "--help" => print_usage(),
         unknown => {

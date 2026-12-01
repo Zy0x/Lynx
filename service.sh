@@ -20,6 +20,13 @@ fi
     done
     sleep 3
 
+    # Self-heal companion APK upgrade on first boot if recovery/installer skipped pm install -r
+    if [ -f "$MODPATH/LynxKernelManager.apk" ] && command -v pm >/dev/null 2>&1; then
+        if pm install -r "$MODPATH/LynxKernelManager.apk" >/dev/null 2>&1; then
+            rm -f "$MODPATH/LynxKernelManager.apk" 2>/dev/null
+        fi
+    fi
+
     # Disable heavy window blurs only if not already disabled (avoids spawning Java `settings` on every boot)
     [ "$(settings get global disable_window_blurs 2>/dev/null)" != "1" ] && settings put global disable_window_blurs 1 2>/dev/null
     setprop persist.sys.sf.disable_blurs 1 2>/dev/null

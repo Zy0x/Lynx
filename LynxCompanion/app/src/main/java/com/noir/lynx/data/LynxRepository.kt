@@ -423,6 +423,26 @@ object LynxRepository {
     @Volatile
     private var lynxdBinarySyncedThisSession: Boolean = false
 
+    internal fun parseLynxdRev(versionOutput: String): Int {
+        return Regex("""rev=(\d+)""").find(versionOutput)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+    }
+
+    /**
+     * Prevents an older LynxCompanion APK from silently downgrading or clobbering
+     * a newer `lynxd` binary installed on disk (e.g., after flashing an updated module ZIP
+     * or pushing an updated daemon binary directly).
+     */
+    internal fun shouldAllowBundledLynxdSync(
+        diskExists: Boolean,
+        diskRev: Int,
+        pendingUpdateRev: Int,
+        bundledRev: Int
+    ): Boolean {
+        if (pendingUpdateRev > bundledRev) return false
+        if (!diskExists) return true
+        return diskRev < bundledRev
+    }
+
     suspend fun ensureDaemonRunning(): Boolean = withContext(Dispatchers.IO) {
         if (!isRootAvailable()) return@withContext false
         try {
@@ -447,35 +467,84 @@ object LynxRepository {
                 lynxdBinarySyncedThisSession = true
             }
 
-            // Sync embedded asset to storage if no binary exists or once per session on fresh launch
+            // Sync embedded asset to storage only if missing or strictly upgrading an older binary
             if (!lynxdBinarySyncedThisSession) {
                 lynxdBinarySyncedThisSession = true
                 try {
-                    val ctx = appContext ?: com.noir.lynx.LynxApp.instance
-                    ctx.assets.open("bin/lynxd").use { input ->
-                        val tmpAppFile = File(ctx.cacheDir, "lynxd_tmp")
-                        tmpAppFile.outputStream().use { out -> input.copyTo(out) }
-                        tmpAppFile.setReadable(true, false)
-                        tmpAppFile.setExecutable(true, false)
-                        Shell.cmd("""
-                            if [ -d "$MODULE_DIR/system/bin" ]; then
-                                if ! cmp -s '${tmpAppFile.absolutePath}' '$MODULE_DIR/system/bin/lynxd' 2>/dev/null; then
-                                    pkill -9 -f "[l]ynxd daemon" 2>/dev/null
-                                    pkill -9 lynxd 2>/dev/null
-                                    cp -f '${tmpAppFile.absolutePath}' '$MODULE_DIR/system/bin/lynxd.tmp' 2>/dev/null && \
-                                        chmod 755 '$MODULE_DIR/system/bin/lynxd.tmp' 2>/dev/null && \
-                                        mv -f '$MODULE_DIR/system/bin/lynxd.tmp' '$MODULE_DIR/system/bin/lynxd' 2>/dev/null
+                    val probeRes = Shell.cmd("""
+                        MOD_BIN="$MODULE_DIR/system/bin/lynxd"
+                        UPD_BIN="/data/adb/modules_update/Lynx/system/bin/lynxd"
+                        TMP_BIN="/data/local/tmp/lynxd"
+                        if [ -x "${'$'}MOD_BIN" ]; then
+                            echo "MOD_EXISTS=1"
+                            echo "MOD_VER=${'$'}("${'$'}MOD_BIN" --version 2>/dev/null || true)"
+                        else
+                            echo "MOD_EXISTS=0"
+                        fi
+                        if [ -x "${'$'}UPD_BIN" ]; then
+                            echo "UPD_VER=${'$'}("${'$'}UPD_BIN" --version 2>/dev/null || true)"
+                        fi
+                        if [ -x "${'$'}TMP_BIN" ]; then
+                            echo "TMP_EXISTS=1"
+                            echo "TMP_VER=${'$'}("${'$'}TMP_BIN" --version 2>/dev/null || true)"
+                        else
+                            echo "TMP_EXISTS=0"
+                        fi
+                    """.trimIndent()).exec().out
+
+                    val modExists = probeRes.any { it.trim() == "MOD_EXISTS=1" }
+                    val modVerLine = probeRes.firstOrNull { it.startsWith("MOD_VER=") }?.substringAfter("MOD_VER=") ?: ""
+                    val updVerLine = probeRes.firstOrNull { it.startsWith("UPD_VER=") }?.substringAfter("UPD_VER=") ?: ""
+                    val tmpExists = probeRes.any { it.trim() == "TMP_EXISTS=1" }
+                    val tmpVerLine = probeRes.firstOrNull { it.startsWith("TMP_VER=") }?.substringAfter("TMP_VER=") ?: ""
+
+                    val diskRev = parseLynxdRev(modVerLine)
+                    val pendingUpdateRev = parseLynxdRev(updVerLine)
+                    val tmpRev = parseLynxdRev(tmpVerLine)
+                    val bundledRev = com.noir.lynx.BuildConfig.BUNDLED_LYNXD_REV
+
+                    val syncModuleBin = shouldAllowBundledLynxdSync(modExists, diskRev, pendingUpdateRev, bundledRev)
+                    val syncTmpBin = shouldAllowBundledLynxdSync(tmpExists, tmpRev, pendingUpdateRev, bundledRev) &&
+                        (!modExists || diskRev <= bundledRev)
+
+                    if (!syncModuleBin && modExists) {
+                        Log.i(TAG, "Preserving existing lynxd (diskRev=$diskRev, pendingRev=$pendingUpdateRev, bundledRev=$bundledRev)")
+                    }
+
+                    if (syncModuleBin || syncTmpBin) {
+                        val ctx = appContext ?: com.noir.lynx.LynxApp.instance
+                        ctx.assets.open("bin/lynxd").use { input ->
+                            val tmpAppFile = File(ctx.cacheDir, "lynxd_tmp")
+                            tmpAppFile.outputStream().use { out -> input.copyTo(out) }
+                            tmpAppFile.setReadable(true, false)
+                            tmpAppFile.setExecutable(true, false)
+                            val modUpdateCmd = if (syncModuleBin) {
+                                """
+                                if [ -d "$MODULE_DIR/system/bin" ]; then
+                                    if ! cmp -s '${tmpAppFile.absolutePath}' '$MODULE_DIR/system/bin/lynxd' 2>/dev/null; then
+                                        pkill -9 -f "[l]ynxd daemon" 2>/dev/null
+                                        pkill -9 lynxd 2>/dev/null
+                                        cp -f '${tmpAppFile.absolutePath}' '$MODULE_DIR/system/bin/lynxd.tmp' 2>/dev/null && \
+                                            chmod 755 '$MODULE_DIR/system/bin/lynxd.tmp' 2>/dev/null && \
+                                            mv -f '$MODULE_DIR/system/bin/lynxd.tmp' '$MODULE_DIR/system/bin/lynxd' 2>/dev/null
+                                    fi
                                 fi
-                            fi
-                            if ! cmp -s '${tmpAppFile.absolutePath}' /data/local/tmp/lynxd 2>/dev/null; then
-                                cp -f '${tmpAppFile.absolutePath}' /data/local/tmp/lynxd.tmp 2>/dev/null && \
-                                    chmod 755 /data/local/tmp/lynxd.tmp 2>/dev/null && \
-                                    chcon u:object_r:system_file:s0 /data/local/tmp/lynxd.tmp 2>/dev/null
-                                mv -f /data/local/tmp/lynxd.tmp /data/local/tmp/lynxd 2>/dev/null
-                            fi
-                        """.trimIndent()).exec()
-                        tmpAppFile.delete()
-                        resolvedLynxdPath = null
+                                """.trimIndent()
+                            } else ""
+                            val tmpUpdateCmd = if (syncTmpBin) {
+                                """
+                                if ! cmp -s '${tmpAppFile.absolutePath}' /data/local/tmp/lynxd 2>/dev/null; then
+                                    cp -f '${tmpAppFile.absolutePath}' /data/local/tmp/lynxd.tmp 2>/dev/null && \
+                                        chmod 755 /data/local/tmp/lynxd.tmp 2>/dev/null && \
+                                        chcon u:object_r:system_file:s0 /data/local/tmp/lynxd.tmp 2>/dev/null
+                                    mv -f /data/local/tmp/lynxd.tmp /data/local/tmp/lynxd 2>/dev/null
+                                fi
+                                """.trimIndent()
+                            } else ""
+                            Shell.cmd("$modUpdateCmd\n$tmpUpdateCmd".trim()).exec()
+                            tmpAppFile.delete()
+                            resolvedLynxdPath = null
+                        }
                     }
                 } catch (e: Exception) {
                     Log.w(TAG, "Failed extracting embedded lynxd asset", e)

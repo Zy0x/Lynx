@@ -460,6 +460,77 @@ impl ChargingRegulator {
             scanned_nodes_count: 0,
         }
     }
+
+    pub(crate) fn resolve_active_ic(
+        is_chg: bool,
+        adpv_mv: i64,
+        cur_ma: i64,
+        is_bypass_or_full: bool,
+        is_transsion: bool,
+        rfc_auth: bool,
+        chgtyp: &str,
+        topology: &DiscoveredChargerTopology,
+        is_xiaomi: bool,
+        is_samsung: bool,
+        is_pd_active: bool,
+        has_transsion_pump_node: bool,
+        has_smb1390: bool,
+        has_xiaomi_pump_node: bool,
+        is_qcom: bool,
+    ) -> String {
+        if !is_chg {
+            return "Unknown / Standby".to_string();
+        }
+
+        let pump_active = !is_bypass_or_full
+            && (adpv_mv >= 6500
+                || (cur_ma >= 2500 && (rfc_auth || chgtyp == "9" || is_pd_active)));
+
+        match (topology.charge_pumps.first(), topology.primary_buck.as_ref()) {
+            (Some(pump), Some(buck)) => {
+                if pump_active {
+                    pump.clone()
+                } else {
+                    buck.clone()
+                }
+            }
+            (Some(pump), None) => {
+                if pump_active || !is_transsion {
+                    pump.clone()
+                } else {
+                    "Switching Buck Converter (RT9471)".to_string()
+                }
+            }
+            (None, Some(buck))
+                if !buck.is_empty()
+                    && buck != "Unknown"
+                    && !buck.starts_with("Switching Buck Converter (Universal") =>
+            {
+                buck.clone()
+            }
+            _ => {
+                if is_transsion && (rfc_auth || chgtyp == "9" || has_transsion_pump_node) {
+                    if pump_active {
+                        "Direct Charge Pump (RT9759 2:1)".to_string()
+                    } else {
+                        "Switching Buck Converter (RT9471)".to_string()
+                    }
+                } else if has_smb1390 {
+                    "Qualcomm SMB1390 Dual-Pump".to_string()
+                } else if is_xiaomi && has_xiaomi_pump_node {
+                    "Xiaomi HyperCharge Dual-Pump (LN8000/SC8551)".to_string()
+                } else if is_xiaomi && is_qcom {
+                    "Xiaomi Quick Charge PMIC".to_string()
+                } else if is_qcom {
+                    "Qualcomm PMIC (PM660/PM8150/PM6150 Buck)".to_string()
+                } else if is_samsung {
+                    "Samsung PMIC Buck (Shannon/Maxim)".to_string()
+                } else {
+                    topology.summary.clone()
+                }
+            }
+        }
+    }
     #[inline]
     fn set_perm(path: &str, mode: u32) -> bool {
         #[cfg(unix)]
@@ -5969,26 +6040,48 @@ impl ChargingRegulator {
             || Self::read_node("/sys/class/typec/port0-partner/supports_usb_power_delivery").map(|v| v.trim() == "yes").unwrap_or(false)
             || chgtyp.to_uppercase().contains("PD");
 
-        let (active_ic, protocol) = if is_chg {
-            let ic = if !topology.summary.is_empty() && topology.summary != "Unknown" && !topology.summary.starts_with("Switching Buck Converter (Universal") {
-                topology.summary.clone()
-            } else if is_transsion && (rfc_auth || chgtyp == "9" || Path::new("/sys/bus/i2c/drivers/rt9759").exists() || Path::new("/sys/devices/platform/odm/odm:tran_battery").exists()) {
-                "Direct Charge Pump (RT9759 2:1)".to_string()
-            } else if Path::new("/sys/class/power_supply/smb1390").exists() || Path::new("/sys/class/power_supply/charge_pump").exists() {
-                "Qualcomm SMB1390 Dual-Pump".to_string()
-            } else if is_xiaomi && (Path::new("/sys/bus/i2c/drivers/ln8000").exists() || Path::new("/sys/bus/i2c/drivers/sc8551").exists()) {
-                "Xiaomi HyperCharge Dual-Pump (LN8000/SC8551)".to_string()
-            } else if is_xiaomi && (Path::new("/sys/class/qcom-battery").exists() || Self::is_qualcomm_soc()) {
-                "Xiaomi Quick Charge PMIC".to_string()
-            } else if Path::new("/sys/class/qcom-battery").exists() || Self::is_qualcomm_soc() {
-                "Qualcomm PMIC (PM660/PM8150/PM6150 Buck)".to_string()
-            } else if is_samsung {
-                "Samsung PMIC Buck (Shannon/Maxim)".to_string()
-            } else {
-                topology.summary.clone()
-            };
+        let guard_state = Path::new("/dev/lynx_charging_guard").exists();
+        let chg_state = Self::read_node("/dev/lynx_charging_state").unwrap_or_default();
+        let kernel_manual_bypass = Self::is_flag_enabled(Self::read_node(LYNX_KERNEL_BYPASS_NODE).as_deref());
+        let kernel_bypass_active = Self::is_flag_enabled(Self::read_node(LYNX_KERNEL_BYPASS_ACTIVE_NODE).as_deref());
+        let kernel_full_bypass_latched = Self::is_lynx_kernel_full_bypass_latched();
+        let bypass_requested = Path::new("/dev/lynx_bypass_active").exists() || kernel_manual_bypass || kernel_bypass_active;
+        let is_overnight_latch = kernel_full_bypass_latched || chg_state.contains("bypass_100") || (cap >= 100 && bypass_requested) || stat == "Full";
+        let is_limit_latched = chg_state.contains("bypass_limit")
+            && cfg.max_battery_percent > 0
+            && cfg.max_battery_percent < 100
+            && cap >= cfg.max_battery_percent as i64;
+        let is_bypass_active = bypass_requested || is_overnight_latch || is_limit_latched;
+        let is_tapering = chg_state.contains("tapering");
 
-            let proto = if is_transsion && (rfc_auth || (chgtyp == "9" && adpv > 8000)) {
+        let has_transsion_pump_node = Path::new("/sys/bus/i2c/drivers/rt9759").exists()
+            || Path::new("/sys/devices/platform/odm/odm:tran_battery").exists();
+        let has_smb1390 = Path::new("/sys/class/power_supply/smb1390").exists()
+            || Path::new("/sys/class/power_supply/charge_pump").exists();
+        let has_xiaomi_pump_node = Path::new("/sys/bus/i2c/drivers/ln8000").exists()
+            || Path::new("/sys/bus/i2c/drivers/sc8551").exists();
+        let is_qcom = Path::new("/sys/class/qcom-battery").exists() || Self::is_qualcomm_soc();
+
+        let active_ic = Self::resolve_active_ic(
+            is_chg,
+            adpv,
+            c_clean,
+            is_bypass_active || stat == "Full",
+            is_transsion,
+            rfc_auth,
+            &chgtyp,
+            &topology,
+            is_xiaomi,
+            is_samsung,
+            is_pd_active,
+            has_transsion_pump_node,
+            has_smb1390,
+            has_xiaomi_pump_node,
+            is_qcom,
+        );
+
+        let protocol = if is_chg {
+            if is_transsion && (rfc_auth || (chgtyp == "9" && adpv > 8000)) {
                 if adpv > 9500 && c_clean >= 4000 {
                     "Transsion 45W / 68W Super Charge (PE+)"
                 } else if adpv > 8500 && c_clean >= 2000 {
@@ -6038,25 +6131,10 @@ impl ChargingRegulator {
                 "Standard USB Fast Charge (5V)"
             } else {
                 "Standard Charging"
-            };
-            (ic, proto)
+            }
         } else {
-            ("Unknown / Standby".to_string(), "Battery Power")
+            "Battery Power"
         };
-
-        let guard_state = Path::new("/dev/lynx_charging_guard").exists();
-        let chg_state = Self::read_node("/dev/lynx_charging_state").unwrap_or_default();
-        let kernel_manual_bypass = Self::is_flag_enabled(Self::read_node(LYNX_KERNEL_BYPASS_NODE).as_deref());
-        let kernel_bypass_active = Self::is_flag_enabled(Self::read_node(LYNX_KERNEL_BYPASS_ACTIVE_NODE).as_deref());
-        let kernel_full_bypass_latched = Self::is_lynx_kernel_full_bypass_latched();
-        let bypass_requested = Path::new("/dev/lynx_bypass_active").exists() || kernel_manual_bypass || kernel_bypass_active;
-        let is_overnight_latch = kernel_full_bypass_latched || chg_state.contains("bypass_100") || (cap >= 100 && bypass_requested) || stat == "Full";
-        let is_limit_latched = chg_state.contains("bypass_limit")
-            && cfg.max_battery_percent > 0
-            && cfg.max_battery_percent < 100
-            && cap >= cfg.max_battery_percent as i64;
-        let is_bypass_active = bypass_requested || is_overnight_latch || is_limit_latched;
-        let is_tapering = chg_state.contains("tapering");
 
         let _now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
         let effective_temp_dc = if temp_raw > 0 { temp_raw } else { real_dc };
@@ -6707,6 +6785,49 @@ mod tests {
         assert!(ChargingRegulator::classify_is_laptop_port("", "USB", "USB_SDP", 500_000, 5000, false, false, false, 1));
         assert!(ChargingRegulator::classify_is_laptop_port("", "USB_CDP", "USB_CDP", 1_500_000, 5000, false, false, false, 1));
         assert!(ChargingRegulator::classify_is_laptop_port("", "USB", "USB_FLOAT", 500_000, 4860, false, false, false, 3));
+    }
+
+    #[test]
+    fn test_resolve_active_ic_pump_vs_buck_and_bypass() {
+        let dual_tran_topo = super::DiscoveredChargerTopology {
+            primary_buck: Some("Switching Buck Converter (RT9471)".to_string()),
+            charge_pumps: vec!["Direct Charge Pump (RT9759 2:1)".to_string()],
+            vendor_controllers: vec!["Transsion Dual-Engine Controller".to_string()],
+            summary: "Direct Charge Pump (RT9759 2:1) + Switching Buck Converter (RT9471)".to_string(),
+            scanned_nodes_count: 2,
+        };
+
+        assert_eq!(
+            ChargingRegulator::resolve_active_ic(
+                true, 9540, 5200, false, true, true, "9", &dual_tran_topo,
+                false, false, false, true, false, false, false,
+            ),
+            "Direct Charge Pump (RT9759 2:1)"
+        );
+
+        assert_eq!(
+            ChargingRegulator::resolve_active_ic(
+                true, 4702, 850, false, true, true, "9", &dual_tran_topo,
+                false, false, false, true, false, false, false,
+            ),
+            "Switching Buck Converter (RT9471)"
+        );
+
+        assert_eq!(
+            ChargingRegulator::resolve_active_ic(
+                true, 4980, 0, true, true, true, "9", &dual_tran_topo,
+                false, false, false, true, false, false, false,
+            ),
+            "Switching Buck Converter (RT9471)"
+        );
+
+        assert_eq!(
+            ChargingRegulator::resolve_active_ic(
+                false, 0, -450, false, true, false, "0", &dual_tran_topo,
+                false, false, false, true, false, false, false,
+            ),
+            "Unknown / Standby"
+        );
     }
 }
 

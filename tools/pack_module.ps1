@@ -22,6 +22,28 @@ if (-not (Test-Path $distDir)) {
     New-Item -ItemType Directory -Path $distDir | Out-Null
 }
 
+$builtLynxd = Join-Path $rootDir "native\lynxd\target\aarch64-linux-android\release\lynxd"
+$sysLynxd = Join-Path $rootDir "system\bin\lynxd"
+if (Test-Path $builtLynxd) {
+    $builtHash = (Get-FileHash -Path $builtLynxd -Algorithm SHA256).Hash
+    if (-not (Test-Path $sysLynxd) -or ((Get-FileHash -Path $sysLynxd -Algorithm SHA256).Hash -ne $builtHash)) {
+        Copy-Item -Force $builtLynxd $sysLynxd
+    }
+    foreach ($assetCopy in @(
+        (Join-Path $rootDir "LynxCompanion\app\src\main\assets\bin\lynxd"),
+        (Join-Path $rootDir "LynxCompanion\app\src\main\assets\lynxd")
+    )) {
+        if ((Test-Path $assetCopy) -and ((Get-FileHash -Path $assetCopy -Algorithm SHA256).Hash -ne $builtHash)) {
+            throw "Asset mismatch detected at $assetCopy! Rebuild LynxCompanion APK before packaging module ZIP."
+        }
+    }
+}
+
+$releaseApk = Join-Path $rootDir "LynxCompanion\app\build\outputs\apk\release\app-release.apk"
+if (Test-Path $releaseApk) {
+    Copy-Item -Force $releaseApk (Join-Path $rootDir "LynxKernelManager.apk")
+}
+
 $zipPath = Join-Path $distDir "Lynx-v$Version.zip"
 if (Test-Path $zipPath) {
     Remove-Item $zipPath -Force

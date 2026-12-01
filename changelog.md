@@ -1,3 +1,17 @@
+# Lynx Universal [Akurasi `active_ic` Charging & Proteksi Anti-Downgrade Pembaruan APK/Modul] 7.0.0-RC519
+Released on: 2026-12-01
+> Lynx Kernel Manager v3.4.134
+
+### Perbaikan Telemetri `active_ic` (`charging.rs`, `LynxBatteryTelemetryRepository.kt`)
+- **Deteksi Aktif `resolve_active_ic()` Real-Time**: Memisahkan pelaporan IC pengisi daya yang benar-benar mengalirkan arus (`active_ic`) dari inventaris perangkat keras statis (`detected_hardware_chips`). Pada arsitektur pompa ganda seperti `RT9759 + RT9471` (Transsion/MediaTek), `active_ic` kini hanya menampilkan `Direct Charge Pump (RT9759 2:1)` ketika fase HV / *direct pump* aktif (`adpv >= 6.500 mV` atau arus tinggi `>= 2.500 mA` non-bypass), dan otomatis beralih melaporkan `Switching Buck Converter (RT9471)` saat fase `5V` buck, `CV fallback`, atau `Bypass / Full` aktif.
+
+### Perlindungan Anti-Timpa & Keamanan Update Ekosistem Lynx (`main.rs`, `build.gradle.kts`, `LynxRepository.kt`, `customize.sh`, `service.sh`, `SettingsTabContent.kt`, `package_module.ps1`)
+- **Identitas Revisi Native di `lynxd --version` (`main.rs`)**: Menyematkan versi modul & `versionCode` langsung dari `module.prop` pada waktu kompilasi (`lynxd v0.5.0 (7.0.0-RC519 rev=1211)`) tanpa ketergantungan host linker eksternal.
+- **Anti-Downgrade Binary Sync Guard (`LynxRepository.kt`, `build.gradle.kts`)**: `ensureDaemonRunning()` kini memeriksa revisi `lynxd` yang terpasang di modul (`/data/adb/modules/Lynx/system/bin/lynxd`) maupun `/data/adb/modules_update/Lynx/` sebelum menyalin aset dari APK (`shouldAllowBundledLynxdSync`), mencegah APK lama atau peluncuran ulang aplikasi menimpa/me-*downgrade* biner `lynxd` yang lebih baru di disk.
+- **Self-Heal Upgrade APK Lintas Recovery (`customize.sh`, `service.sh`)**: `customize.sh` kini hanya menghapus `LynxKernelManager.apk` paket apabila `pm install -r` benar-benar sukses (bukan sekadar mengecek `pm path` milik APK lama), dan `service.sh` otomatis menyelesaikan `pm install -r` pada boot pertama jika pemasangan di *recovery* tertunda.
+- **Perbaikan Skrip Paket ZIP & Versi Dinamis (`package_module.ps1`, `tools/pack_module.ps1`, `SettingsTabContent.kt`)**: Menambahkan kembali `post-fs-data.sh` yang sebelumnya terlewat di `package_module.ps1`, menerapkan penjaga paritas SHA256 biner `lynxd` lintas modul & aset APK, serta mengganti teks versi statis lama (`RC503`/`v3.4.120`) pada tab Setelan dengan versi dinamis `BuildConfig` & `module.prop`.
+- **Verifikasi Build & Pengujian**: Biner ARM64 `lynxd` (`7.0.0-RC519 rev=1211`, `SHA256: dda8a5e87e684a10926d8d3a43ce0ee9f5b8b66cfa6a52febcd74e02e7d521d1`) identik di `system/bin/lynxd`, `assets/bin/lynxd`, & `assets/lynxd`; APK R8 `LynxKernelManager.apk` (`v3.4.134`, `SHA256: 58ed12cfa924d8f710e351c6b43acd9b69a24d21ed1c39e08186d2611992db7f`), kompilasi test binary ARM64 `cargo test --no-run`, serta `:app:testReleaseUnitTest` (termasuk `LynxBinarySyncPolicyTest`) lulus penuh dengan 0 kegagalan.
+
 # Lynx Universal [Restorasi Otomatis Top-App `cpu.uclamp.min` & Eliminasi Spam Guardian EAS 4.19] 7.0.0-RC518
 Released on: 2026-12-01
 > Lynx Kernel Manager v3.4.133
