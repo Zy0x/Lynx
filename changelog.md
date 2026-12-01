@@ -1,3 +1,14 @@
+# Lynx Universal [Restorasi Otomatis Top-App `cpu.uclamp.min` & Eliminasi Spam Guardian EAS 4.19] 7.0.0-RC518
+Released on: 2026-12-01
+> Lynx Kernel Manager v3.4.133
+
+### Penutupan Penurunan `uclamp.min` oleh PowerHAL (`scheduler_guardian.rs`)
+- **Proteksi Aktif `cpu.uclamp.min` (`resolve_uclamp_floor_pct()`)**:
+  - Mendeteksi ketika Android PowerHAL (`libpowerhal`) menimpa `/dev/cpuctl/top-app/cpu.uclamp.min` turun ke `25%` saat bermain gim (`game_active`) maupun di profil `Performance`/`Extreme`, lalu seketika memulihkan nilai floor (`game_min_ratio` / `80%` / target klaster) beserta `cgroup2` & `sched_util_clamp_min` serta mengunci ulang izin node (`0444`) di setiap siklus `SchedulerGuardian::tick()`.
+- **Eliminasi Log Palsu `(TA: 0, FG: 0)` pada Kernel UCLAMP**:
+  - Ketika `cpu.uclamp.min` aktif menjadi kontroler utama EAS kernel (`>= 20%`), `SchedulerGuardian` tidak lagi berulang kali menulis stub `perfserv_ta_boost` (`-r--r--r--` `0`) maupun mengeluarkan log `[SCHED-GUARDIAN] ... (TA: 0, FG: 0)`.
+- **Sinkronisasi & Verifikasi Biner**: Biner native `lynxd` (`7.0.0-RC518`, `SHA256: addac31a72fe307933496ba19999a5984d858c41fc556e1447e151df8a0f5af8`) dibundel ke `system/bin/lynxd` & `LynxCompanion v3.4.133` dan terverifikasi lulus `2/2` unit test `subsystems::scheduler_guardian::tests` pada perangkat ARM64.
+
 # Lynx Universal [Anti-Contention `mali-compiler` 6+2 SoC, Boost `UnityChoreograp` & MicroSD `128 KB` Max Sectors] 7.0.0-RC517
 Released on: 2026-12-01
 > Lynx Kernel Manager v3.4.132

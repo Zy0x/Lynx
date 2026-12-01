@@ -118,6 +118,28 @@ impl SchedulerGuardian {
         Some((top_boost, target_ta_boost, fg_boost, enforce_high_cap, threshold))
     }
 
+    pub(crate) fn resolve_uclamp_floor_pct(
+        active_profile: &str,
+        game_active: bool,
+        configured_game_min: Option<u32>,
+        tier: &crate::hardware::DeviceTier,
+    ) -> Option<u32> {
+        if game_active && matches!(active_profile, "performance" | "extreme") {
+            return Some(configured_game_min.unwrap_or(70).min(100));
+        }
+        match active_profile {
+            "extreme" => Some(80),
+            "performance" => Some(tier.performance_uclamp_min_percent(50) as u32),
+            _ => None,
+        }
+    }
+
+    fn read_uclamp_pct(path: &str) -> Option<f64> {
+        SysfsReader::read_trimmed(path)
+            .ok()
+            .and_then(|s| s.parse::<f64>().ok())
+    }
+
     pub fn tick(active_profile: &str, screen_on: bool) {
         if !screen_on {
             return;
@@ -137,6 +159,63 @@ impl SchedulerGuardian {
         } else {
             target_stune_boost
         };
+
+        // 0. Check & Restore Top-App cgroup uclamp.min when PowerHAL / libpowerhal drops it (e.g. 80% -> 25%)
+        let game_active = Path::new("/dev/lynx_active_game").exists();
+        let cfg_game_min = if game_active {
+            crate::state::ConfigStore::get("game_min_ratio")
+                .and_then(|v| v.parse::<u32>().ok())
+        } else {
+            None
+        };
+        if let Some(target_uclamp) =
+            Self::resolve_uclamp_floor_pct(active_profile, game_active, cfg_game_min, &tier)
+        {
+            if let Some(cur_pct) = Self::read_uclamp_pct(Self::CPUCTL_TOP_UCLAMP_MIN) {
+                if cur_pct + 1.0 < (target_uclamp as f64) {
+                    let max_raw = SysfsReader::read_trimmed("/dev/cpuctl/top-app/cpu.uclamp.max").ok();
+                    let val = crate::subsystems::game::format_uclamp_min_for_max(
+                        target_uclamp,
+                        max_raw.as_deref(),
+                    );
+                    if is_locked_mode {
+                        Self::set_node_mode(Self::CPUCTL_TOP_UCLAMP_MIN, 0o644);
+                        Self::set_node_mode(Self::CG2_TOP_UCLAMP_MIN, 0o644);
+                    }
+                    let _ = SysfsWriter::write(
+                        Path::new(Self::CPUCTL_TOP_UCLAMP_MIN),
+                        &val,
+                        WriteMode::ForcePermission,
+                    );
+                    if Path::new(Self::CG2_TOP_UCLAMP_MIN).exists() {
+                        let _ = SysfsWriter::write(
+                            Path::new(Self::CG2_TOP_UCLAMP_MIN),
+                            &val,
+                            WriteMode::ForcePermission,
+                        );
+                    }
+                    let _ = SysfsWriter::write(
+                        Path::new("/proc/sys/kernel/sched_util_clamp_min"),
+                        &((target_uclamp * 1024) / 100).to_string(),
+                        WriteMode::ForcePermission,
+                    );
+                    if is_locked_mode {
+                        Self::set_node_mode(Self::CPUCTL_TOP_UCLAMP_MIN, 0o444);
+                        Self::set_node_mode(Self::CG2_TOP_UCLAMP_MIN, 0o444);
+                    }
+                    Logger::info(ui(
+                        &format!(
+                            "[SCHED-GUARDIAN] Terdeteksi penurunan top-app uclamp.min ({:.1}% -> {}%). Memulihkan EAS floor!",
+                            cur_pct, target_uclamp
+                        ),
+                        &format!(
+                            "[SCHED-GUARDIAN] Detected top-app uclamp.min drop ({:.1}% -> {}%). Restored EAS floor!",
+                            cur_pct, target_uclamp
+                        ),
+                    ));
+                }
+            }
+        }
 
         // 1. Check & Protect Schedtune Top-App Boost & High-Cap
         if Path::new(Self::STUNE_TOP_BOOST).exists() {
@@ -199,31 +278,25 @@ impl SchedulerGuardian {
             }
         }
 
-        // 2. Check & Protect MediaTek Perfmgr EAS Priority
+        // 2. Check & Protect MediaTek Perfmgr EAS Priority (legacy kernels without cpuctl uclamp floor)
         if Path::new(Self::PERFMGR_TA_BOOST).exists() {
             let cur_ta = SysfsReader::read_int::<i64>(Self::PERFMGR_TA_BOOST).unwrap_or(0);
             let cur_fg = SysfsReader::read_int::<i64>(Self::PERFMGR_FG_BOOST).unwrap_or(0);
-            // Modern R1.127+ kernels enforce top-app EAS protection via kernel-side uclamp floor
-            // (/dev/cpuctl/top-app/cpu.uclamp.min >= 30%) while leaving legacy perfserv_ta_boost at 0.
-            let kernel_uclamp_active = SysfsReader::read_trimmed("/dev/cpuctl/top-app/cpu.uclamp.min")
-                .ok()
-                .and_then(|s| s.parse::<f64>().ok())
-                .map(|v| v >= 30.0)
+            // Modern R1.127+ / 4.19+ kernels enforce top-app EAS protection via kernel-side uclamp floor
+            // (/dev/cpuctl/top-app/cpu.uclamp.min >= 20%) while leaving legacy perfserv_ta_boost read-only at 0.
+            let kernel_uclamp_active = Self::read_uclamp_pct(Self::CPUCTL_TOP_UCLAMP_MIN)
+                .map(|v| v >= 20.0)
                 .unwrap_or(false);
 
-            // Priority inversion condition: ta_boost wiped to 0 (when no uclamp floor) or fg_boost > ta_boost
-            if (!kernel_uclamp_active && cur_ta < (target_ta_boost - 15) as i64)
-                || (cur_fg > cur_ta && cur_fg > target_fg_boost.max(30) as i64)
-            {
-                if !kernel_uclamp_active {
-                    Self::set_node_mode(Self::PERFMGR_TA_BOOST, 0o664);
-                    let _ = SysfsWriter::write(
-                        Path::new(Self::PERFMGR_TA_BOOST),
-                        &target_ta_boost.to_string(),
-                        WriteMode::ForcePermission,
-                    );
-                    Self::set_node_mode(Self::PERFMGR_TA_BOOST, 0o444);
-                }
+            // Priority inversion condition: ta_boost wiped to 0 (only on non-uclamp kernels) or fg_boost > ta_boost
+            if !kernel_uclamp_active && cur_ta < (target_ta_boost - 15) as i64 {
+                Self::set_node_mode(Self::PERFMGR_TA_BOOST, 0o664);
+                let _ = SysfsWriter::write(
+                    Path::new(Self::PERFMGR_TA_BOOST),
+                    &target_ta_boost.to_string(),
+                    WriteMode::ForcePermission,
+                );
+                Self::set_node_mode(Self::PERFMGR_TA_BOOST, 0o444);
 
                 if cur_fg > target_fg_boost as i64 {
                     Self::set_node_mode(Self::PERFMGR_FG_BOOST, 0o664);
@@ -244,6 +317,23 @@ impl SchedulerGuardian {
                         cur_ta, cur_fg, target_ta_boost
                     ),
                 ));
+            } else if cur_fg > cur_ta && cur_fg > target_fg_boost.max(30) as i64 && !(kernel_uclamp_active && cur_ta == 0) {
+                Self::set_node_mode(Self::PERFMGR_FG_BOOST, 0o664);
+                let _ = SysfsWriter::write(
+                    Path::new(Self::PERFMGR_FG_BOOST),
+                    &target_fg_boost.to_string(),
+                    WriteMode::ForcePermission,
+                );
+                Logger::info(ui(
+                    &format!(
+                        "[SCHED-GUARDIAN] Terdeteksi lonjakan FG boost ({} -> {}). Menyelaraskan prioritas EAS!",
+                        cur_fg, target_fg_boost
+                    ),
+                    &format!(
+                        "[SCHED-GUARDIAN] Detected FG boost spike ({} -> {}). Re-aligning EAS priority!",
+                        cur_fg, target_fg_boost
+                    ),
+                ));
             }
         }
     }
@@ -253,6 +343,20 @@ impl SchedulerGuardian {
 mod tests {
     use super::*;
     use crate::hardware::{BlockDeviceType, DeviceTier};
+
+    #[test]
+    fn guardian_uclamp_floor_matches_profile_and_game_state() {
+        let low_end = DeviceTier::classify(3663, Some(BlockDeviceType::Emmc), false, false);
+        let flagship = DeviceTier::classify(8192, Some(BlockDeviceType::Ufs), false, false);
+
+        assert_eq!(SchedulerGuardian::resolve_uclamp_floor_pct("extreme", true, Some(80), &flagship), Some(80));
+        assert_eq!(SchedulerGuardian::resolve_uclamp_floor_pct("extreme", true, None, &flagship), Some(70));
+        assert_eq!(SchedulerGuardian::resolve_uclamp_floor_pct("extreme", false, None, &flagship), Some(80));
+        assert_eq!(SchedulerGuardian::resolve_uclamp_floor_pct("performance", false, None, &flagship), Some(40));
+        assert_eq!(SchedulerGuardian::resolve_uclamp_floor_pct("performance", false, None, &low_end), Some(25));
+        assert_eq!(SchedulerGuardian::resolve_uclamp_floor_pct("balance", false, None, &flagship), None);
+        assert_eq!(SchedulerGuardian::resolve_uclamp_floor_pct("powersave", false, None, &flagship), None);
+    }
 
     #[test]
     fn guardian_policy_aligns_with_device_tier_without_tug_of_war() {
