@@ -1745,7 +1745,7 @@ impl ChargingRegulator {
             && !is_laptop
             && !is_pd
             && cur_cap < 90
-            && batt_temp_c < 45.5
+            && batt_temp_c < 47.0
             && (vbat_mv <= 0 || vbat_mv < 4360)
             && adpv_mv >= 4000
             && adpv_mv < 6500
@@ -6325,12 +6325,12 @@ mod tests {
 
     #[test]
     fn test_mtk_hyper_dv2_rearm_guards() {
-        // Active 5V fallback on RT9759 (even at 2550mA 5V buck!) below 45.5C & 4360mV -> re-arm!
+        // Active 5V fallback on RT9759 (even at 2550mA 5V buck!) below 47.0C (under 48C ceiling) & 4360mV -> re-arm!
         assert!(ChargingRegulator::should_mtk_hyper_rearm_dv2(
             true, false, false, 30, 36.5, 4120, 4570, 1200, 120, 60
         ));
         assert!(ChargingRegulator::should_mtk_hyper_rearm_dv2(
-            true, false, false, 38, 42.5, 4250, 4598, 2550, 120, 60
+            true, false, false, 38, 46.5, 4250, 4598, 2550, 120, 60
         ));
         // Late-CV cell already >= 4360mV (even if UI cap lagged < 90%) -> NEVER re-arm (anti-bounce)!
         assert!(!ChargingRegulator::should_mtk_hyper_rearm_dv2(
@@ -6344,9 +6344,9 @@ mod tests {
         assert!(!ChargingRegulator::should_mtk_hyper_rearm_dv2(
             true, false, false, 30, 40.0, 4200, 8950, 5400, 120, 60
         ));
-        // Still warm (>= 45.5C) -> wait for hysteresis cooldown!
+        // Still hot (>= 47.0C) -> wait for hysteresis cooldown under 48C kernel limit!
         assert!(!ChargingRegulator::should_mtk_hyper_rearm_dv2(
-            true, false, false, 30, 45.5, 4200, 4570, 1200, 120, 60
+            true, false, false, 30, 47.0, 4200, 4570, 1200, 120, 60
         ));
         // High SoC (>= 90%) or laptop/PD or within 60s cooldown -> do not re-arm!
         assert!(!ChargingRegulator::should_mtk_hyper_rearm_dv2(

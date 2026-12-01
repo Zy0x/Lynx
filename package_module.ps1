@@ -98,22 +98,26 @@ $IncludeItems = @(
     "UserGuide-ID.md"
 )
 
+# Filter existing root items cleanly so 7z does not emit exit code 1 on optional docs
+$ExistingItems = @()
+foreach ($item in $IncludeItems) {
+    $p = Join-Path $ScriptDir $item
+    if (Test-Path $p) {
+        $ExistingItems += $item
+    }
+}
+
 # Use 7z if available
 $7zCmd = Get-Command "7z.exe" -ErrorAction SilentlyContinue
 
 if ($7zCmd) {
     Write-Host "  [+] Using 7-Zip for high-efficiency deflate packaging..." -ForegroundColor Green
-    $ArgList = @("a", "-tzip", "-mx=9", $ZipFilePath) + $IncludeItems
+    $ArgList = @("a", "-tzip", "-mx=9", $ZipFilePath) + $ExistingItems
     & $7zCmd.Source $ArgList | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "7-Zip exited with code $LASTEXITCODE" }
 } else {
     Write-Host "  [+] Using PowerShell Compress-Archive..." -ForegroundColor Green
-    $SourceFiles = @()
-    foreach ($item in $IncludeItems) {
-        $p = Join-Path $ScriptDir $item
-        if (Test-Path $p) {
-            $SourceFiles += $p
-        }
-    }
+    $SourceFiles = $ExistingItems | ForEach-Object { Join-Path $ScriptDir $_ }
     Compress-Archive -Path $SourceFiles -DestinationPath $ZipFilePath -CompressionLevel Optimal
 }
 

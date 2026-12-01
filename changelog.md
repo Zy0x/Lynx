@@ -1,3 +1,11 @@
+# Lynx Universal [Sinkronisasi Re-Arm DV2 `<47.0°C` untuk Plafon `<48°C` Kernel `Virtues R1.134`] 7.0.0-RC520
+Released on: 2026-12-01
+> Lynx Kernel Manager v3.4.135
+
+### Sinkronisasi Re-Arm Pump MediaTek (`charging.rs`)
+- **Ambang Histeresis `should_mtk_hyper_rearm_dv2()` (`<45.5°C` → `<47.0°C`)**: Menyesuaikan batas suhu re-arm 33W Direct Charge (`RT9759` / `pca_dv2_algo`) di `lynxd` agar selaras dengan plafon termal baru `<48°C` `3000 mA ITA` pada kernel `Sol-Kernel-Virtues-R1.134+` (`1°C` histeresis cooldown di bawah `48°C`), mencegah tertahannya perangkat di mode `5V buck` bila terjadi fallback transien pada `45,5–46,9°C`.
+- **Pembaruan Unit Test & Artefak Rilis**: Menyelaraskan kasus uji `test_mtk_hyper_dv2_rearm_guards`, menyematkan revisi rilis `7.0.0-RC520 rev=1212` di `lynxd --version`, kompilasi `Release` (`LynxKernelManager.apk` v3.4.135 `SHA256: 44096B0AB84BCC1896447540C7D40F933D766E903D855712290803D3C827448B`, `system/bin/lynxd` & assets bit-identical `SHA256: 6FEADAA884837BEBB5291D9361F54C1EE415D12CAFF8B2F1128CC837684D5E60`), kompilasi test binary ARM64 `cargo test --no-run --target aarch64-linux-android`, serta lulus penuh `125/125` JVM unit tests (`30` suites, `0` failed/skipped).
+
 # Lynx Universal [Akurasi `active_ic` Charging & Proteksi Anti-Downgrade Pembaruan APK/Modul] 7.0.0-RC519
 Released on: 2026-12-01
 > Lynx Kernel Manager v3.4.134
