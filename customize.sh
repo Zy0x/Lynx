@@ -339,21 +339,27 @@ if [ -f "$MODPATH/LynxKernelManager.apk" ]; then
     cp -af "$MODPATH/LynxKernelManager.apk" /data/local/tmp/LynxKernelManager.apk 2>/dev/null
     chmod 644 /data/local/tmp/LynxKernelManager.apk 2>/dev/null
     if [ -n "$BOOTMODE" ] && command -v pm >/dev/null 2>&1; then
-        # Keep MODPATH APK intact until pm install -r strictly returns success,
-        # so service.sh can self-heal on first boot if IPC times out or recovery flashed.
+        # Wait up to 15s for pm install -r so BOOTMODE upgrades finish & report accurately without hanging
+        pm_rc_file="/data/local/tmp/.lynx_pm_rc.$$"
+        rm -f "$pm_rc_file"
         (
-            if pm install -r /data/local/tmp/LynxKernelManager.apk >/dev/null 2>&1; then
-                rm -f "$MODPATH/LynxKernelManager.apk" 2>/dev/null
-            fi
+            pm install -r /data/local/tmp/LynxKernelManager.apk >/dev/null 2>&1
+            echo $? > "$pm_rc_file"
             rm -f /data/local/tmp/LynxKernelManager.apk 2>/dev/null
         ) &
-        sleep 2
-        if [ ! -f "$MODPATH/LynxKernelManager.apk" ]; then
+        waited=0
+        while [ ! -f "$pm_rc_file" ] && [ "$waited" -lt 15 ]; do
+            sleep 1
+            waited=$((waited + 1))
+        done
+        if [ -f "$pm_rc_file" ] && [ "$(cat "$pm_rc_file" 2>/dev/null)" = "0" ]; then
             APK_INSTALL_DONE=1
+            rm -f "$MODPATH/LynxKernelManager.apk" 2>/dev/null
             ui_print "$(lynx_t companion_installed)"
         else
             ui_print "$(lynx_t companion_staged)"
         fi
+        rm -f "$pm_rc_file" 2>/dev/null
     else
         ui_print "$(lynx_t companion_staged)"
     fi
@@ -375,13 +381,30 @@ if [ ! -f /storage/emulated/0/Lynx/applist_perf.txt ]; then
     cp -af "$MODPATH/core/applist_perf.txt" /storage/emulated/0/Lynx/ 2>/dev/null
 fi
 
-# ── 7. State Engine (Preserve User Config Across Upgrades) ─────────
+# ── 7. State Engine (Preserve User Config, Profiles & Rules Across Upgrades) ──
 ui_print "$(lynx_t initialize_engine)"
-mkdir -p "$MODPATH/logs" 2>/dev/null
+mkdir -p "$MODPATH/logs" "$MODPATH/state" 2>/dev/null
 
 LIVE_MODDIR="/data/adb/modules/Lynx"
-if [ -s "$LIVE_MODDIR/config.json" ] && [ ! -f /data/adb/lynx/reset_config ]; then
+LYNX_DATA_DIR="/data/adb/lynx"
+HAS_EXISTING_CONFIG=0
+if [ -s "$LIVE_MODDIR/config.json" ] && [ ! -f "$LYNX_DATA_DIR/reset_config" ]; then
     cp -af "$LIVE_MODDIR/config.json" "$MODPATH/config.json" 2>/dev/null
+    HAS_EXISTING_CONFIG=1
+fi
+if [ ! -f "$LYNX_DATA_DIR/reset_config" ]; then
+    # Preserve user custom kernel profiles, haptic boot config, runtime state, logs & per-app rules
+    [ -s "$LIVE_MODDIR/kernel_profiles.json" ] && cp -af "$LIVE_MODDIR/kernel_profiles.json" "$MODPATH/kernel_profiles.json" 2>/dev/null
+    [ -s "$LIVE_MODDIR/haptic_boot.conf" ] && cp -af "$LIVE_MODDIR/haptic_boot.conf" "$MODPATH/haptic_boot.conf" 2>/dev/null
+    [ -d "$LIVE_MODDIR/state" ] && cp -af "$LIVE_MODDIR/state/." "$MODPATH/state/" 2>/dev/null
+    [ -d "$LIVE_MODDIR/logs" ] && cp -af "$LIVE_MODDIR/logs/." "$MODPATH/logs/" 2>/dev/null
+    for rule_file in app_rules.json app_rules.tsv applist_perf.txt; do
+        if [ -s "$LIVE_MODDIR/core/$rule_file" ]; then
+            cp -af "$LIVE_MODDIR/core/$rule_file" "$MODPATH/core/$rule_file" 2>/dev/null
+        elif [ -s "$LYNX_DATA_DIR/$rule_file" ]; then
+            cp -af "$LYNX_DATA_DIR/$rule_file" "$MODPATH/core/$rule_file" 2>/dev/null
+        fi
+    done
 fi
 if [ -f "$LIVE_MODDIR/system.prop" ] && grep -q '^persist\.device_config\.runtime_native\.usap_pool_enabled=true' "$LIVE_MODDIR/system.prop" 2>/dev/null; then
     touch "$MODPATH/.migrate_clear_legacy_usap" 2>/dev/null
@@ -390,7 +413,9 @@ fi
 if [ -f "$MODPATH/config.json" ]; then
     sed -i "s/\"target_soc\": \".*\"/\"target_soc\": \"$TARGET_SOC\"/" "$MODPATH/config.json" 2>/dev/null
     sed -i "s/\"soc_type\": \".*\"/\"soc_type\": \"$TARGET_SOC\"/" "$MODPATH/config.json" 2>/dev/null
-    sed -i "s/\"soc_name\": \".*\"/\"soc_name\": \"$TARGET_SOC\"/" "$MODPATH/config.json" 2>/dev/null
+    if [ "$HAS_EXISTING_CONFIG" = "0" ] || grep -qE '"soc_name": "(generic|mtk|qcom|unknown)?"' "$MODPATH/config.json" 2>/dev/null; then
+        sed -i "s/\"soc_name\": \".*\"/\"soc_name\": \"$TARGET_SOC\"/" "$MODPATH/config.json" 2>/dev/null
+    fi
     sed -i "s/\"is_spoofed\": .*/\"is_spoofed\": $IS_SPOOFED,/" "$MODPATH/config.json" 2>/dev/null
     chmod 644 "$MODPATH/config.json"
 fi
@@ -398,13 +423,11 @@ fi
 # ── 7.5 Create Stock Baseline Restore Point ────────────────────────
 ui_print "$(lynx_t baseline_restore)"
 mkdir -p "$MODPATH/stock_state" 2>/dev/null
-if [ -f "$LIVE_MODDIR/stock_state/usap_pool_enabled" ]; then
-    cp -af "$LIVE_MODDIR/stock_state/usap_pool_enabled" "$MODPATH/stock_state/usap_pool_enabled" 2>/dev/null
-fi
+[ -d "$LIVE_MODDIR/stock_state" ] && cp -af "$LIVE_MODDIR/stock_state/." "$MODPATH/stock_state/" 2>/dev/null
 for n in /proc/sys/vm/dirty_ratio /proc/sys/vm/dirty_background_ratio /proc/sys/vm/vfs_cache_pressure /proc/sys/vm/swappiness /proc/sys/kernel/sched_util_clamp_min /proc/sys/kernel/sched_util_clamp_max; do
     if [ -f "$n" ]; then
         bname=$(basename "$n")
-        cat "$n" > "$MODPATH/stock_state/$bname" 2>/dev/null
+        [ ! -s "$MODPATH/stock_state/$bname" ] && cat "$n" > "$MODPATH/stock_state/$bname" 2>/dev/null
     fi
 done
 

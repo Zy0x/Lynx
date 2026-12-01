@@ -1,3 +1,13 @@
+# Lynx Universal [Preservasi Penuh Profil/Rules Pengguna & Sinkronisasi Installer APK] 7.0.0-RC521
+Released on: 2026-12-01
+> Lynx Kernel Manager v3.4.136
+
+### Pencegahan Timpa Data Pengguna Saat Update Modul (`customize.sh`)
+- **Preservasi Profil, Aturan Per-Aplikasi, State & Log Lintas Update**: `customize.sh` kini menyalin utuh `kernel_profiles.json`, `haptic_boot.conf`, direktori `state/`, `logs/`, `stock_state/`, serta file aturan pengguna `core/app_rules.json`, `core/app_rules.tsv`, dan `core/applist_perf.txt` (dengan fallback ke `/data/adb/lynx/`) ke `$MODPATH` sebelum reboot, mencegah KernelSU menimpa data kustomisasi pengguna saat menukar `modules_update/Lynx` ke `modules/Lynx`.
+- **Proteksi `soc_name` pada `config.json`**: Pada pembaruan atas modul aktif (`HAS_EXISTING_CONFIG=1`), `customize.sh` tidak lagi menimpa nama chipset deskriptif (mis. `MediaTek Helio G96 (MT6781)`) menjadi tag mentah (`mtk`), dan hanya mengisi `soc_name` bila masih kosong/generik.
+- **Sinkronisasi Tunggu `pm install -r` (Anti-Race `sleep 2`)**: Installer menunggu hasil keluar `pm install -r` hingga `15 detik` sebelum menentukan `APK_INSTALL_DONE=1` sehingga pesan status instalasi APK & pembersihan payload `$MODPATH/LynxKernelManager.apk` akurat tanpa risiko menggantung permanen di *recovery*.
+- **Verifikasi Build & Pengujian**: `LynxKernelManager.apk` (`v3.4.136`, `SHA256: 1D0D8120FBA4049952F72CFA9D398B6A7C26AE725A36F0C6DDB7BBF403D1CAF4`), biner ARM64 `lynxd` (`7.0.0-RC521 rev=1213`, `SHA256: 0A799F8400B6CE443014CB5DFECBDA11F0F049724980A7DE32F0461DA4AD7DCB`) bit-identical di `system/bin/lynxd`, `assets/bin/lynxd`, & `assets/lynxd`, serta `125/125` JVM unit tests (`30` suites, `0` failed/errors/skipped) lulus penuh.
+
 # Lynx Universal [Sinkronisasi Re-Arm DV2 `<47.0°C` untuk Plafon `<48°C` Kernel `Virtues R1.134`] 7.0.0-RC520
 Released on: 2026-12-01
 > Lynx Kernel Manager v3.4.135
