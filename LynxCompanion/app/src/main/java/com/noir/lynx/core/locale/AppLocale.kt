@@ -50,6 +50,7 @@ object AppLocale {
         Locale.setDefault(locale)
         val configuration = Configuration(context.resources.configuration).apply {
             setLocale(locale)
+            setLocales(LocaleList(locale))
             setLayoutDirection(locale)
         }
         return context.createConfigurationContext(configuration)

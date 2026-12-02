@@ -121,7 +121,7 @@ fun ProfilesFeedbackBottomSheet(
                                 }
                                 "system_toast" -> {
                                     viewModel.dismissModeFeedback()
-                                    android.widget.Toast.makeText(context, "Lynx: Mode Seimbang", android.widget.Toast.LENGTH_SHORT).show()
+                                    android.widget.Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Lynx: Mode Seimbang"), android.widget.Toast.LENGTH_SHORT).show()
                                 }
                                 "status_bar" -> {
                                     viewModel.dismissModeFeedback()
@@ -279,7 +279,7 @@ fun ProfilesFeedbackBottomSheet(
                             viewModel.triggerModeFeedback(randomSample.first, randomSample.second, randomSample.third)
                         }
                         "system_toast" -> {
-                            android.widget.Toast.makeText(context, "Lynx: Mode ${randomSample.second}", android.widget.Toast.LENGTH_SHORT).show()
+                            android.widget.Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Lynx: Mode ${randomSample.second}"), android.widget.Toast.LENGTH_SHORT).show()
                         }
                         "status_bar" -> {
                             viewModel.triggerUniversalToast("Status Bar Saja (Hening)", statusTag = "HENING", type = com.noir.lynx.data.ToastType.INFO, accentColorHex = 0xFF00E5FF, durationMs = 1500L)

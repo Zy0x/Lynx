@@ -224,7 +224,7 @@ fun DmesgViewerCard(
                                 activeFilterChip = "Semua"
                                 onLoadLogs("")
                             }) {
-                                Icon(Icons.Default.Close, "Bersihkan", tint = TextSecondary, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Close, com.noir.lynx.core.locale.localizedUiText("Bersihkan"), tint = TextSecondary, modifier = Modifier.size(16.dp))
                             }
                         }
                     },
@@ -245,7 +245,7 @@ fun DmesgViewerCard(
                     if (dmesgState.isLoading) {
                         CircularProgressIndicator(color = AccentBlue, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
                     } else {
-                        Icon(Icons.Default.Refresh, contentDescription = "Segarkan", tint = AccentBlue, modifier = Modifier.size(22.dp))
+                        Icon(Icons.Default.Refresh, contentDescription = com.noir.lynx.core.locale.localizedUiText("Segarkan"), tint = AccentBlue, modifier = Modifier.size(22.dp))
                     }
                 }
 
@@ -255,12 +255,12 @@ fun DmesgViewerCard(
                         if (dmesgState.logs.isNotEmpty()) {
                             val allText = dmesgState.logs.joinToString("\n")
                             clipboardManager.setText(AnnotatedString(allText))
-                            Toast.makeText(context, "${dmesgState.logs.size} baris log disalin ke papan klip", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "${dmesgState.logs.size} baris log disalin ke papan klip"), Toast.LENGTH_SHORT).show()
                         }
                     },
                     modifier = Modifier.size(48.dp)
                 ) {
-                    Icon(Icons.Default.ContentCopy, contentDescription = "Salin Log", tint = TextSecondary, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.ContentCopy, contentDescription = com.noir.lynx.core.locale.localizedUiText("Salin Log"), tint = TextSecondary, modifier = Modifier.size(20.dp))
                 }
             }
 

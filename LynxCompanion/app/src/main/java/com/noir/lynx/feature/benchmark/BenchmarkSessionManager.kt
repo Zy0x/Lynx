@@ -221,13 +221,13 @@ object BenchmarkSessionManager {
             list.filterNot { it.id == sessionId }
         }
         persistSessions(context)
-        Toast.makeText(context, "Sesi benchmark berhasil dihapus", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Sesi benchmark berhasil dihapus"), Toast.LENGTH_SHORT).show()
     }
 
     fun clearAllSessions(context: Context) {
         _savedSessions.value = emptyList()
         runCatching { File(context.filesDir, SESSIONS_FILE_NAME).delete() }
-        Toast.makeText(context, "Seluruh riwayat sesi benchmark dibersihkan", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Seluruh riwayat sesi benchmark dibersihkan"), Toast.LENGTH_SHORT).show()
     }
 
     fun exportSavedSessionReport(context: Context, session: SavedBenchmarkSession): Boolean {
@@ -263,7 +263,7 @@ object BenchmarkSessionManager {
         return if (clipboard != null) {
             val clip = ClipData.newPlainText("Laporan Benchmark Sesi #${session.sessionNumber}", reportText)
             clipboard.setPrimaryClip(clip)
-            Toast.makeText(context, "Laporan Benchmark Sesi #${session.sessionNumber} disalin!", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Laporan Benchmark Sesi #${session.sessionNumber} disalin!"), Toast.LENGTH_SHORT).show()
             true
         } else {
             false

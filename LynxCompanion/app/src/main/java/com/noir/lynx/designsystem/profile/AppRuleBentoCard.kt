@@ -205,7 +205,7 @@ fun AppRuleBentoCard(
                         )
                         Icon(
                             imageVector = Icons.Default.Sync,
-                            contentDescription = "Ganti Profil",
+                            contentDescription = com.noir.lynx.core.locale.localizedUiText("Ganti Profil"),
                             tint = profDotColor.copy(alpha = 0.7f),
                             modifier = Modifier.size(10.dp)
                         )
@@ -270,7 +270,7 @@ fun AppRuleBentoCard(
                             )
                             Icon(
                                 imageVector = Icons.Default.ChevronRight,
-                                contentDescription = "Ubah",
+                                contentDescription = com.noir.lynx.core.locale.localizedUiText("Ubah"),
                                 tint = TextSecondary.copy(alpha = 0.5f),
                                 modifier = Modifier.size(13.dp)
                             )

@@ -158,10 +158,9 @@ fun SubsystemCategoryCard(
                 )
 
                 // Clean status row (Option A: no badge clutter, clean inline specs)
-                val statusItems = listOfNotNull(
-                    detailText1.takeIf { it.isNotBlank() },
-                    detailText2.takeIf { it.isNotBlank() }
-                )
+                val localizedDetail1 = detailText1.takeIf { it.isNotBlank() }?.let { com.noir.lynx.core.locale.localizedUiText(it) }
+                val localizedDetail2 = detailText2.takeIf { it.isNotBlank() }?.let { com.noir.lynx.core.locale.localizedUiText(it) }
+                val statusItems = listOfNotNull(localizedDetail1, localizedDetail2)
                 if (statusItems.isNotEmpty()) {
                     Spacer(Modifier.height(5.dp))
                     Text(
@@ -298,10 +297,9 @@ fun ToolCategoryCard(
                     maxLines = 1
                 )
 
-                val statusItems = listOfNotNull(
-                    detailText1.takeIf { it.isNotBlank() },
-                    detailText2.takeIf { it.isNotBlank() }
-                )
+                val localizedDetail1 = detailText1.takeIf { it.isNotBlank() }?.let { com.noir.lynx.core.locale.localizedUiText(it) }
+                val localizedDetail2 = detailText2.takeIf { it.isNotBlank() }?.let { com.noir.lynx.core.locale.localizedUiText(it) }
+                val statusItems = listOfNotNull(localizedDetail1, localizedDetail2)
                 if (statusItems.isNotEmpty()) {
                     Spacer(Modifier.height(5.dp))
                     Text(

@@ -157,7 +157,7 @@ internal fun PrivateDnsCatalogBottomSheet(
                     )
                 }
                 IconButton(onClick = onDismiss, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = "Tutup", tint = TextSecondary)
+                    Icon(Icons.Default.Close, contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup"), tint = TextSecondary)
                 }
             }
 
@@ -242,7 +242,7 @@ internal fun PrivateDnsCatalogBottomSheet(
                     trailingIcon = if (searchQuery.isNotEmpty()) {
                         {
                             IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Default.Clear, contentDescription = "Hapus", tint = TextSecondary, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Clear, contentDescription = com.noir.lynx.core.locale.localizedUiText("Hapus"), tint = TextSecondary, modifier = Modifier.size(16.dp))
                             }
                         }
                     } else null,
@@ -363,7 +363,7 @@ internal fun PrivateDnsCatalogBottomSheet(
                                             LynxCapabilityBadge(rttText, rttColor)
                                         }
                                         if (isSelected) {
-                                            Icon(Icons.Default.Check, contentDescription = "Aktif", tint = entry.accent, modifier = Modifier.size(18.dp))
+                                            Icon(Icons.Default.Check, contentDescription = com.noir.lynx.core.locale.localizedUiText("Aktif"), tint = entry.accent, modifier = Modifier.size(18.dp))
                                         }
                                     }
                                 }

@@ -204,7 +204,7 @@ fun EngineHeroMasterCard(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Warning,
-                            contentDescription = "Peringatan Izin",
+                            contentDescription = com.noir.lynx.core.locale.localizedUiText("Peringatan Izin"),
                             tint = AccentRed,
                             modifier = Modifier.size(20.dp)
                         )
@@ -410,7 +410,7 @@ private fun ModeSelectTile(
                 if (isSelected) {
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
-                        contentDescription = "Dipilih",
+                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Dipilih"),
                         tint = AccentCyan,
                         modifier = Modifier.size(16.dp)
                     )

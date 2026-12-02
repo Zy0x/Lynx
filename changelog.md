@@ -1,3 +1,19 @@
+# Lynx Universal [Paritas Penuh Lokalisasi Bahasa Indonesia & Inggris + Penjaga Otomatis Parity Test] 7.0.0-RC529
+Released on: 2026-12-02
+> Lynx Kernel Manager v3.4.141 (Bundled `lynxd rev=1221`)
+
+### Penyempurnaan Infrastruktur Lokalisasi & Multi-Locale Android (`AppLocale.kt`, `LynxText.kt`, `LegacyUiTextResources.kt`)
+- **Sinkronisasi Multi-Locale (`AppLocale.kt`)**: Menambahkan `setLocales(LocaleList(locale))` di samping `setLocale(locale)` pada `AppLocale.wrap()` agar perangkat Android 13/14+ dengan daftar multi-bahasa menghormati perubahan bahasa Indonesia/Inggris secara konsisten.
+- **Helper Runtime Non-Composable (`LynxText.kt`)**: Mengekstrak `resolveMatchResolution(source)` serta menyediakan `localizeUiText(context, source)` agar pesan di luar `@Composable` (`Toast`, layanan *overlay* mengambang, notifikasi, dan dialog *session manager*) ikut diterjemahkan mengikuti bahasa Companion.
+- **Pengisian Celah Navigasi & Komponen (`LynxNavigationCards.kt`, `HudSpeedometerGauges.kt`, `RealDischargeStepHistoryCard.kt`)**: Mengarahkan teks detail kartu Hub (`SubsystemCategoryCard` & `ToolCategoryCard`) melalui `localizedUiText(...)` sebelum penggabungan `"  •  "`, serta membersihkan penggunaan `Text` Compose mentah dan menyempurnakan label tombol *Restart Daemon* (`settings_daemon_restart`) di `SettingsTabContent.kt`.
+
+### Paritas 100% Resource String (`values`, `values-id`, `values-en`) & Cakupan Lapisan Dalam
+- **Paritas Sumber Daya XML & Katalog Dinamis**: Menyetarakan seluruh `5.465` `<string>` dan `4` `<plurals>` di ketiga konfigurasi (`values`, `values-id`, `values-en`) dengan pengisian terjemahan statis, templat dinamis (`dynamicUiTextResources` termasuk pesan respons `lynxd devopts`/`network`, `"Maks {0}°C"`, dan snapshot), teks multi-baris, `TuningCategory`, serta deskripsi aksesibilitas (`contentDescription` bernama maupun posisional).
+- **Cakupan Layanan Overlay, Toast & Diagnostik**: Membungkus pemanggilan `Toast.makeText` pada `LynxModeToastHud.kt`, `LynxToastOverlayService.kt`, `LynxFloatingHudService.kt`, `HudLayoutStyles.kt`, `FlasherSubscreen.kt`, `BatteryLabSessionManager.kt`, `BenchmarkSessionManager.kt`, `BatteryProtectionCard.kt`, `DmesgViewerCard.kt`, `CustomScriptManagerCard.kt`, `DeepTunableItemCard.kt`, dan `ProfilesFeedbackBottomSheet.kt`.
+
+### Penjaga Otomatis Permanen (`LocalizationParityTest.kt`)
+- Menambahkan unit test `LocalizationParityTest` untuk memastikan kesetaraan 100% kunci `<string>` & `<plurals>` antar `values`/`values-id`/`values-en`, kesesuaian *format specifier*, ketiadaan kebocoran kosakata Indonesia pada `values-en`, serta validitas pola `Regex` dan referensi `R.string.*` di `LegacyUiTextResources.kt` dan `LynxText.kt` (`131/131` tes JVM lulus).
+
 # Lynx Universal [Perombakan Pengaturan, Sistem Opsi Pengembang Dinamis Universal & Release Ledger] 7.0.0-RC528
 Released on: 2026-12-02
 > Lynx Kernel Manager v3.4.140 (Bundled `lynxd rev=1220`)

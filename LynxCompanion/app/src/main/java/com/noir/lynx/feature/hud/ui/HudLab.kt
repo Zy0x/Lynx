@@ -268,7 +268,7 @@ private fun BoostEngineCard(
             }
             Icon(
                 imageVector = Icons.Default.ChevronRight,
-                contentDescription = "Buka",
+                contentDescription = com.noir.lynx.core.locale.localizedUiText("Buka"),
                 tint = HudMuted.copy(alpha = 0.7f),
                 modifier = Modifier.size(16.dp)
             )

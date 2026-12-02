@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-02` (`7.0.0-RC528`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-02` (`7.0.0-RC529`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -18,7 +18,26 @@
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
 
-### `7.0.0-RC528` (`versionCode: 1220`) — *2026-12-02*
+### `7.0.0-RC529` (`versionCode: 1221`) — *2026-12-02*
+- **APK**: `LynxCompanion v3.4.141` (`versionCode: 20261587`)
+- **Commit Induk**: Branch `main` (pendahulu `350e8fa7`, rilis `7.0.0-RC528`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `CAA8C30FC21C31FF16FCF37E115EC93CE5D4B993822E59C4E9BB3D87F9B1243B` (pada `system/bin/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `liblynxhud.so`)
+- **Perubahan Nyata**:
+  1. **Infrastruktur Multi-Locale & Runtime (`AppLocale.kt`, `LynxText.kt`, `LegacyUiTextResources.kt`)**:
+     - Sinkronisasi `setLocales(LocaleList(locale))` pada `AppLocale.wrap()`, penambahan helper non-Composable `localizeUiText(context, source)`, serta lokalisasi detail status terpisah di `SubsystemCategoryCard` & `ToolCategoryCard` (`LynxNavigationCards.kt`) dan pembersihan penggunaan `Text` Compose mentah (`HudSpeedometerGauges.kt`, `RealDischargeStepHistoryCard.kt`).
+     - Pemisahan resource tombol *Restart Daemon* (`settings_daemon_restart`: `"Mulai Ulang"` / `"Restart"`) di `SettingsTabContent.kt` agar tidak bentrok dengan konfirmasi `"Reboot"` pada Flasher.
+  2. **Paritas 100% ID/EN & Lapisan Dalam UI (`values`, `values-id`, `values-en`)**:
+     - Penyetaraan penuh `5.465` `<string>` dan `4` `<plurals>` beserta aturan dinamis `dynamicUiTextResources` (termasuk pesan respons `lynxd devopts`/`network`, `"Maks {0}°C"`, string multi-baris, dan `TuningCategory`).
+     - Pelokalisasian seluruh `Toast.makeText` non-Composable, layanan *floating HUD/overlay* (`LynxModeToastHud.kt`, `LynxToastOverlayService.kt`, `LynxFloatingHudService.kt`, `HudLayoutStyles.kt`), serta `78` label aksesibilitas `Icon` (`contentDescription` bernama maupun posisional).
+  3. **Pengujian Paritas Permanen (`LocalizationParityTest.kt`)**:
+     - Gerbang uji otomatis untuk kesetaraan kunci XML, *format specifier*, bebas kosakata Indonesia di `values-en`, dan validitas seluruh `Regex`/`R.string.*`.
+- **Verifikasi Uji Nyata**:
+  - Kotlin JVM `./gradlew.bat testDebugUnitTest`: `131/131` lulus pada `32` berkas uji (`0` gagal, `0` skipped, `0` error).
+  - Build Release `./gradlew.bat assembleRelease`: selesai bersih (`BUILD SUCCESSFUL`).
+  - Uji live pada `Infinix X698` (`192.168.1.7:5555`, Android 14 SDK 34): `LynxCompanion v3.4.141` (`versionCode 20261587`) terpasang, antarmuka bahasa Inggris diverifikasi langsung lewat tangkapan layar pada **Settings**, **Tools & Lab Hub**, **Tuning Center**, dan **Subsystem & Deep Tunables**, serta 5 penyempurnaan minor yang ditemukan dari inspeksi layar (*Restart* button, label warna aksen, `ToolCategoryCard`, `0.25x (Flash)`, `Maks °C`, dan `Icon` posisional) langsung diperbaiki dan di-build ulang (`131/131` lulus + APK terpasang).
+
+### `7.0.0-RC528` (`versionCode: 1220`) — *2026-12-02* — `350e8fa7`
 - **APK**: `LynxCompanion v3.4.140` (`versionCode: 20261586`)
 - **Commit Induk**: Branch `main` (pendahulu `41592203`, rilis `7.0.0-RC528`)
 - **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:

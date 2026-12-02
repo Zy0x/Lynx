@@ -891,7 +891,10 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                                 host.visibility = View.VISIBLE
                                 android.widget.Toast.makeText(
                                     this@LynxFloatingHudService,
-                                    "📸 Snapshot diagnosa tersimpan di $dir",
+                                    com.noir.lynx.core.locale.localizeUiText(
+                                        this@LynxFloatingHudService,
+                                        "📸 Snapshot diagnosa tersimpan di $dir"
+                                    ),
                                     android.widget.Toast.LENGTH_SHORT
                                 ).show()
                             }

@@ -128,7 +128,7 @@ internal fun HudInfoModal(
                     ) {
                         Icon(
                             Icons.Default.Close,
-                            contentDescription = "Tutup",
+                            contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup"),
                             tint = HudMuted,
                             modifier = Modifier.size(17.dp)
                         )

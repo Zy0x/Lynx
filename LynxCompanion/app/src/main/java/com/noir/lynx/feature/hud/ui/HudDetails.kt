@@ -144,7 +144,7 @@ private fun HudCockpitFpsCard(
                 HudDetailDrilldownButton(
                     onClick = onOpenDetails,
                     accentColor = HudCyan,
-                    contentDescription = "Detail FPS"
+                    contentDescription = com.noir.lynx.core.locale.localizedUiText("Detail FPS")
                 )
             }
 
@@ -269,7 +269,7 @@ private fun HudCockpitTwinEngineCard(
                 HudDetailDrilldownButton(
                     onClick = onOpenDetails,
                     accentColor = Color(0xFF90CAF9),
-                    contentDescription = "Detail CPU & GPU"
+                    contentDescription = com.noir.lynx.core.locale.localizedUiText("Detail CPU & GPU")
                 )
             }
 
@@ -499,7 +499,7 @@ private fun HudCockpitPowerCard(
                 HudDetailDrilldownButton(
                     onClick = onOpenDetails,
                     accentColor = Color(0xFF00E676),
-                    contentDescription = "Detail Daya & Baterai"
+                    contentDescription = com.noir.lynx.core.locale.localizedUiText("Detail Daya & Baterai")
                 )
             }
 
@@ -602,7 +602,7 @@ private fun HudCockpitMemoryThermalCard(
                 HudDetailDrilldownButton(
                     onClick = onOpenDetails,
                     accentColor = Color(0xFFC084FC),
-                    contentDescription = "Detail Memori & Termal"
+                    contentDescription = com.noir.lynx.core.locale.localizedUiText("Detail Memori & Termal")
                 )
             }
 

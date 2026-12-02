@@ -88,7 +88,7 @@ fun LogDiagnosticsSubscreen(
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Kembali",
+                                contentDescription = com.noir.lynx.core.locale.localizedUiText("Kembali"),
                                 tint = TextPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -119,7 +119,7 @@ fun LogDiagnosticsSubscreen(
                         ) {
                             Icon(
                                 Icons.Default.ContentCopy,
-                                contentDescription = "Salin Ringkasan",
+                                contentDescription = com.noir.lynx.core.locale.localizedUiText("Salin Ringkasan"),
                                 tint = AccentCyan,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -282,7 +282,7 @@ fun LogDiagnosticsSubscreen(
                                 },
                                 modifier = Modifier.size(48.dp)
                             ) {
-                                Icon(Icons.Default.ContentCopy, "Salin Stack Trace", tint = AccentCyan, modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.ContentCopy, com.noir.lynx.core.locale.localizedUiText("Salin Stack Trace"), tint = AccentCyan, modifier = Modifier.size(20.dp))
                             }
                         }
 
@@ -359,7 +359,7 @@ private fun KernelPanicTabContent(
                             }
                         }
                         IconButton(onClick = onRefresh, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Default.Refresh, "Segarkan", tint = Color(0xFFFF5252), modifier = Modifier.size(20.dp))
+                            Icon(Icons.Default.Refresh, com.noir.lynx.core.locale.localizedUiText("Segarkan"), tint = Color(0xFFFF5252), modifier = Modifier.size(20.dp))
                         }
                     }
 
@@ -414,7 +414,7 @@ private fun KernelPanicTabContent(
                         }
                     }
                     IconButton(onClick = onRefresh, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Default.Refresh, "Segarkan", tint = AccentGreen, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Refresh, com.noir.lynx.core.locale.localizedUiText("Segarkan"), tint = AccentGreen, modifier = Modifier.size(20.dp))
                     }
                 }
             }
@@ -492,7 +492,7 @@ private fun KernelPanicTabContent(
                     ) {
                         Text("REKAMAN BUFFER MENTAH (RAW KMSG)", color = TextSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         IconButton(onClick = onCopy, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Default.ContentCopy, "Salin Log", tint = AccentCyan, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.ContentCopy, com.noir.lynx.core.locale.localizedUiText("Salin Log"), tint = AccentCyan, modifier = Modifier.size(18.dp))
                         }
                     }
 
@@ -576,7 +576,7 @@ private fun AndroidCrashTabContent(
                     }
                 }
                 IconButton(onClick = onRefresh, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.Refresh, "Segarkan", tint = if (crashState.incidents.isEmpty()) AccentGreen else AccentCyan, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.Refresh, com.noir.lynx.core.locale.localizedUiText("Segarkan"), tint = if (crashState.incidents.isEmpty()) AccentGreen else AccentCyan, modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -788,10 +788,10 @@ private fun LynxDaemonTabContent(
 
             Row {
                 IconButton(onClick = onCopy, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.ContentCopy, "Salin Log", tint = AccentCyan, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.ContentCopy, com.noir.lynx.core.locale.localizedUiText("Salin Log"), tint = AccentCyan, modifier = Modifier.size(18.dp))
                 }
                 IconButton(onClick = onRefresh, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.Refresh, "Segarkan", tint = AccentCyan, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.Refresh, com.noir.lynx.core.locale.localizedUiText("Segarkan"), tint = AccentCyan, modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -862,7 +862,7 @@ private fun LiveDmesgTabContent(
                             searchFilter = ""
                             onLoadLogs("")
                         }, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Default.Close, "Hapus", tint = TextSecondary, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Close, com.noir.lynx.core.locale.localizedUiText("Hapus"), tint = TextSecondary, modifier = Modifier.size(16.dp))
                         }
                     }
                 },
@@ -879,10 +879,10 @@ private fun LiveDmesgTabContent(
                 )
             )
             IconButton(onClick = onCopy, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Default.ContentCopy, "Salin", tint = AccentCyan, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.ContentCopy, com.noir.lynx.core.locale.localizedUiText("Salin"), tint = AccentCyan, modifier = Modifier.size(18.dp))
             }
             IconButton(onClick = { onLoadLogs(searchFilter) }, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Default.Refresh, "Segarkan", tint = AccentCyan, modifier = Modifier.size(20.dp))
+                Icon(Icons.Default.Refresh, com.noir.lynx.core.locale.localizedUiText("Segarkan"), tint = AccentCyan, modifier = Modifier.size(20.dp))
             }
         }
 

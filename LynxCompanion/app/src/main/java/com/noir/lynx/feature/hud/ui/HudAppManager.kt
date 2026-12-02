@@ -163,7 +163,7 @@ internal fun HudAppManager(
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Default.Search,
-                            contentDescription = "Cari",
+                            contentDescription = com.noir.lynx.core.locale.localizedUiText("Cari"),
                             tint = if (searchQuery.isNotEmpty()) AccentCyan else TextSecondary,
                             modifier = Modifier.size(18.dp)
                         )
@@ -176,7 +176,7 @@ internal fun HudAppManager(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Clear,
-                                    contentDescription = "Hapus pencarian",
+                                    contentDescription = com.noir.lynx.core.locale.localizedUiText("Hapus pencarian"),
                                     tint = TextSecondary,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -497,7 +497,7 @@ private fun AppItemBentoTile(
                 ) {
                     Icon(
                         imageVector = if (isEditing) Icons.Default.Close else Icons.Default.Tune,
-                        contentDescription = "Pengaturan ukuran aplikasi",
+                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Pengaturan ukuran aplikasi"),
                         tint = if (isEditing) AccentCyan else TextSecondary,
                         modifier = Modifier.size(18.dp)
                     )
@@ -545,7 +545,7 @@ private fun AppItemBentoTile(
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                     modifier = Modifier.heightIn(min = 36.dp)
                                 ) {
-                                    Icon(Icons.Default.ArrowUpward, contentDescription = "Naik", modifier = Modifier.size(14.dp))
+                                    Icon(Icons.Default.ArrowUpward, contentDescription = com.noir.lynx.core.locale.localizedUiText("Naik"), modifier = Modifier.size(14.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text("Naik", fontSize = 10.sp)
                                 }
@@ -563,7 +563,7 @@ private fun AppItemBentoTile(
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                     modifier = Modifier.heightIn(min = 36.dp)
                                 ) {
-                                    Icon(Icons.Default.ArrowDownward, contentDescription = "Turun", modifier = Modifier.size(14.dp))
+                                    Icon(Icons.Default.ArrowDownward, contentDescription = com.noir.lynx.core.locale.localizedUiText("Turun"), modifier = Modifier.size(14.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text("Turun", fontSize = 10.sp)
                                 }

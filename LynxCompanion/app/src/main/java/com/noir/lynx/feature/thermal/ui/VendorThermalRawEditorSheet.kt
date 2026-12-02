@@ -91,7 +91,7 @@ fun VendorThermalRawEditorSheet(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Tutup",
+                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup"),
                         tint = TextSecondary,
                         modifier = Modifier.size(18.dp)
                     )

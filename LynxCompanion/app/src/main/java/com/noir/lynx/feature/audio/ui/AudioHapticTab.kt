@@ -75,7 +75,7 @@ fun AudioHapticTab(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Refresh,
-                        contentDescription = "Segarkan status haptic",
+                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Segarkan status haptic"),
                         tint = AccentCyan,
                         modifier = Modifier.size(20.dp)
                     )

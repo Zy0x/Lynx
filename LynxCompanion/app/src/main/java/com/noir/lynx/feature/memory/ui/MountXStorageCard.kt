@@ -368,7 +368,7 @@ private fun BlockGroupDirectoryRow(
 
             Icon(
                 imageVector = Icons.Default.ChevronRight,
-                contentDescription = "Buka panel ${grp.title}",
+                contentDescription = com.noir.lynx.core.locale.localizedUiText("Buka panel ${grp.title}"),
                 tint = TextSecondary,
                 modifier = Modifier.size(20.dp)
             )
@@ -477,7 +477,7 @@ private fun StorageBlockGroupBottomSheet(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Tutup panel",
+                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup panel"),
                         tint = TextSecondary,
                         modifier = Modifier.size(20.dp)
                     )

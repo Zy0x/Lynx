@@ -957,7 +957,7 @@ private fun BatteryDeepSleepStandbyCard(
                     onClick = { viewModel.refreshWakelocks() },
                     modifier = Modifier.size(48.dp)
                 ) {
-                    Icon(Icons.Default.Refresh, "Segarkan", tint = AccentPurple, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.Refresh, com.noir.lynx.core.locale.localizedUiText("Segarkan"), tint = AccentPurple, modifier = Modifier.size(20.dp))
                 }
             }
 
@@ -1605,7 +1605,7 @@ private fun SavedSessionItemRow(
                 ) {
                     Icon(
                         imageVector = Icons.Default.DeleteOutline,
-                        contentDescription = "Hapus Sesi",
+                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Hapus Sesi"),
                         tint = AccentRed.copy(alpha = 0.85f),
                         modifier = Modifier.size(18.dp)
                     )

@@ -610,7 +610,7 @@ private fun NetworkInterfacesBottomSheet(
                     )
                 }
                 IconButton(onClick = onDismiss, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = "Tutup", tint = TextSecondary)
+                    Icon(Icons.Default.Close, contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup"), tint = TextSecondary)
                 }
             }
 

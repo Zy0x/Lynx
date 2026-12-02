@@ -183,13 +183,13 @@ object BatteryLabSessionManager {
             list.filterNot { it.id == sessionId }
         }
         persistSessions(context)
-        Toast.makeText(context, "Sesi pengujian berhasil dihapus", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Sesi pengujian berhasil dihapus"), Toast.LENGTH_SHORT).show()
     }
 
     fun clearAllSessions(context: Context) {
         _savedSessions.value = emptyList()
         runCatching { File(context.filesDir, SESSIONS_FILE_NAME).delete() }
-        Toast.makeText(context, "Seluruh riwayat sesi pengujian dibersihkan", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Seluruh riwayat sesi pengujian dibersihkan"), Toast.LENGTH_SHORT).show()
     }
 
     fun startSession(details: BatteryDetails?, health: BatteryHealthStats) {
@@ -505,7 +505,7 @@ object BatteryLabSessionManager {
         return if (clipboard != null) {
             val clip = ClipData.newPlainText("Laporan Pengujian Lynx", reportText)
             clipboard.setPrimaryClip(clip)
-            Toast.makeText(context, "Laporan pengujian disalin ke clipboard!", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Laporan pengujian disalin ke clipboard!"), Toast.LENGTH_SHORT).show()
             true
         } else {
             false
@@ -562,7 +562,7 @@ object BatteryLabSessionManager {
         return if (clipboard != null) {
             val clip = ClipData.newPlainText("Laporan Sesi #${session.sessionNumber}", reportText)
             clipboard.setPrimaryClip(clip)
-            Toast.makeText(context, "Laporan Sesi #${session.sessionNumber} disalin ke clipboard!", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Laporan Sesi #${session.sessionNumber} disalin ke clipboard!"), Toast.LENGTH_SHORT).show()
             true
         } else {
             false

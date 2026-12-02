@@ -190,7 +190,7 @@ fun AddAppRuleDialog(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "Tutup",
+                                contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup"),
                                 tint = TextSecondary,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -253,7 +253,7 @@ fun AddAppRuleDialog(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
-                                    contentDescription = "Hapus pencarian",
+                                    contentDescription = com.noir.lynx.core.locale.localizedUiText("Hapus pencarian"),
                                     tint = TextSecondary,
                                     modifier = Modifier.size(14.dp)
                                 )
@@ -514,7 +514,7 @@ fun AddAppRuleDialog(
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
                                                 imageVector = Icons.Default.Add,
-                                                contentDescription = "Pilih",
+                                                contentDescription = com.noir.lynx.core.locale.localizedUiText("Pilih"),
                                                 tint = AccentCyan.copy(alpha = 0.8f),
                                                 modifier = Modifier.size(13.dp)
                                             )

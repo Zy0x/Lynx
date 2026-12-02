@@ -260,7 +260,7 @@ fun SettingsTabContent(
                                 onClick = { feedbackBanner = null },
                                 modifier = Modifier.size(32.dp)
                             ) {
-                                Icon(Icons.Default.Close, contentDescription = "Tutup", tint = bannerColor, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Close, contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup"), tint = bannerColor, modifier = Modifier.size(16.dp))
                             }
                         }
                     }
@@ -358,7 +358,7 @@ fun SettingsTabContent(
                                 } else {
                                     Icon(Icons.Default.Refresh, contentDescription = null, tint = currentAccent, modifier = Modifier.size(15.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Mulai Ulang", color = currentAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text(androidx.compose.ui.res.stringResource(com.noir.lynx.R.string.settings_daemon_restart), color = currentAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -477,7 +477,7 @@ fun SettingsTabContent(
 
                 SettingsSectionCard(
                     title = "Warna Aksen Antarmuka",
-                    subtitle = "Aktif: ${activeItem.label} • Tersimpan permanen lintas sesi",
+                    subtitle = "${com.noir.lynx.core.locale.localizedUiText("Aktif: ${activeItem.label}")} • ${com.noir.lynx.core.locale.localizedUiText("Tersimpan permanen lintas sesi")}",
                     icon = Icons.Default.Palette,
                     accent = currentAccent
                 ) {

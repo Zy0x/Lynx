@@ -336,7 +336,7 @@ fun showReliableSystemToast(context: Context, profile: String, reason: String = 
     }
     val cleanReason = sanitizeReason(reason, cleanName, rawName)
     val reasonSuffix = if (cleanReason.isNotBlank()) " • $cleanReason" else ""
-    val text = "$emoji Mode $cleanName Aktif$reasonSuffix"
+    val text = com.noir.lynx.core.locale.localizeUiText(context, "$emoji Mode $cleanName Aktif$reasonSuffix")
 
     try {
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {

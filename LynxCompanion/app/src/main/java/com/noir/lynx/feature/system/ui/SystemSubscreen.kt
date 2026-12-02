@@ -352,7 +352,7 @@ fun SystemFrameworkHeroCard(
                         CircularProgressIndicator(color = AccentPurple, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
                     } else {
                         IconButton(onClick = onRefresh, modifier = Modifier.size(24.dp)) {
-                            Icon(Icons.Default.Refresh, "Segarkan", tint = AccentPurple, modifier = Modifier.size(15.dp))
+                            Icon(Icons.Default.Refresh, com.noir.lynx.core.locale.localizedUiText("Segarkan"), tint = AccentPurple, modifier = Modifier.size(15.dp))
                         }
                     }
                 }
@@ -798,7 +798,7 @@ fun GsiTrebleFrameworkCard(
                             Text("OUTPUT LOG DEXOPT", color = AccentBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
                         IconButton(onClick = onClearDexoptOutput, modifier = Modifier.size(22.dp)) {
-                            Icon(Icons.Default.Close, "Tutup Log", tint = TextTertiary, modifier = Modifier.size(14.dp))
+                            Icon(Icons.Default.Close, com.noir.lynx.core.locale.localizedUiText("Tutup Log"), tint = TextTertiary, modifier = Modifier.size(14.dp))
                         }
                     }
                     Spacer(Modifier.height(6.dp))
@@ -1708,7 +1708,7 @@ fun KernelIdentityHeroCard(
                             onClick = onRefresh,
                             modifier = Modifier.size(36.dp)
                         ) {
-                            Icon(Icons.Default.Refresh, "Segarkan Ringkasan", tint = AccentCyan, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Default.Refresh, com.noir.lynx.core.locale.localizedUiText("Segarkan Ringkasan"), tint = AccentCyan, modifier = Modifier.size(20.dp))
                         }
                     }
                 }

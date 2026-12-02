@@ -205,7 +205,7 @@ fun CustomScriptManagerCard(
                             formScript = ""
                             formRunOnBoot = false
                             showAddDialog = false
-                            Toast.makeText(context, "Skrip berhasil ditambahkan", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Skrip berhasil ditambahkan"), Toast.LENGTH_SHORT).show()
                         }
                     },
                     shape = RoundedCornerShape(8.dp),
@@ -354,7 +354,7 @@ fun CustomScriptManagerCard(
                                 )
                             )
                             editingScript = null
-                            Toast.makeText(context, "Perubahan skrip disimpan", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Perubahan skrip disimpan"), Toast.LENGTH_SHORT).show()
                         }
                     },
                     shape = RoundedCornerShape(8.dp),
@@ -390,7 +390,7 @@ fun CustomScriptManagerCard(
                     onClick = {
                         onDelete(target.id)
                         scriptToDelete = null
-                        Toast.makeText(context, "Skrip dihapus", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Skrip dihapus"), Toast.LENGTH_SHORT).show()
                     },
                     shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = AccentRed, contentColor = TextPrimary)
@@ -535,7 +535,7 @@ fun CustomScriptManagerCard(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.PlayArrow,
-                                        contentDescription = "Jalankan Skrip",
+                                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Jalankan Skrip"),
                                         tint = AccentCyan,
                                         modifier = Modifier.size(22.dp)
                                     )
@@ -553,7 +553,7 @@ fun CustomScriptManagerCard(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Edit,
-                                        contentDescription = "Edit Skrip",
+                                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Edit Skrip"),
                                         tint = AccentBlue,
                                         modifier = Modifier.size(19.dp)
                                     )
@@ -566,7 +566,7 @@ fun CustomScriptManagerCard(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Delete,
-                                        contentDescription = "Hapus Skrip",
+                                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Hapus Skrip"),
                                         tint = AccentRed.copy(alpha = 0.85f),
                                         modifier = Modifier.size(19.dp)
                                     )
@@ -646,7 +646,7 @@ fun CustomScriptManagerCard(
                                                     if (item.lastErrorOutput.isNotBlank()) append("\n[STDERR]\n").append(item.lastErrorOutput)
                                                 }
                                                 clipboardManager.setText(AnnotatedString(combined))
-                                                Toast.makeText(context, "Output skrip disalin ke papan klip", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Output skrip disalin ke papan klip"), Toast.LENGTH_SHORT).show()
                                             }
                                         ) {
                                             Row(

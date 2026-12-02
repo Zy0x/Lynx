@@ -181,7 +181,7 @@ fun AutomationSectionHeader(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,
-                            contentDescription = "Opsi Lainnya",
+                            contentDescription = com.noir.lynx.core.locale.localizedUiText("Opsi Lainnya"),
                             tint = TextSecondary.copy(alpha = 0.85f),
                             modifier = Modifier.size(16.dp)
                         )
@@ -358,7 +358,7 @@ fun AutomationSearchFilterBar(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Hapus pencarian",
+                            contentDescription = com.noir.lynx.core.locale.localizedUiText("Hapus pencarian"),
                             tint = TextSecondary,
                             modifier = Modifier.size(14.dp)
                         )

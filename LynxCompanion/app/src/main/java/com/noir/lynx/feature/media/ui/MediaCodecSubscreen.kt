@@ -158,7 +158,7 @@ fun MediaCodecSubscreen(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Kembali ke Pusat Alat",
+                                    contentDescription = com.noir.lynx.core.locale.localizedUiText("Kembali ke Pusat Alat"),
                                     tint = TextPrimary,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -193,7 +193,7 @@ fun MediaCodecSubscreen(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Default.Refresh,
-                                    contentDescription = "Segarkan Status",
+                                    contentDescription = com.noir.lynx.core.locale.localizedUiText("Segarkan Status"),
                                     tint = AccentCyan,
                                     modifier = Modifier.size(19.dp)
                                 )
@@ -238,7 +238,7 @@ fun MediaCodecSubscreen(
                                 } else {
                                     Icon(
                                         imageVector = Icons.Default.Healing,
-                                        contentDescription = "Pulihkan Layanan Media",
+                                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Pulihkan Layanan Media"),
                                         tint = AccentGreen,
                                         modifier = Modifier.size(19.dp)
                                     )
@@ -947,7 +947,7 @@ private fun CodecExplorerSheet(
                 }
 
                 IconButton(onClick = onDismiss, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = "Tutup", tint = TextSecondary)
+                    Icon(Icons.Default.Close, contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup"), tint = TextSecondary)
                 }
             }
 
@@ -963,7 +963,7 @@ private fun CodecExplorerSheet(
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
                         IconButton(onClick = { searchQuery = "" }, modifier = Modifier.size(44.dp)) {
-                            Icon(Icons.Default.Clear, contentDescription = "Hapus", tint = TextSecondary, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Clear, contentDescription = com.noir.lynx.core.locale.localizedUiText("Hapus"), tint = TextSecondary, modifier = Modifier.size(16.dp))
                         }
                     }
                 },

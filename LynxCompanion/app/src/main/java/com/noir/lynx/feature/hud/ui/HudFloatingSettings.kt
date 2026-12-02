@@ -443,7 +443,7 @@ private fun EngineSelectBentoCard(
                 if (isSelected) {
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
-                        contentDescription = "Dipilih",
+                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Dipilih"),
                         tint = AccentCyan,
                         modifier = Modifier.size(18.dp)
                     )

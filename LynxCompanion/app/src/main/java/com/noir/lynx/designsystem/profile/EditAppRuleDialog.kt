@@ -166,7 +166,7 @@ fun EditAppRuleDialog(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "Tutup",
+                                contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup"),
                                 tint = TextSecondary,
                                 modifier = Modifier.size(16.dp)
                             )

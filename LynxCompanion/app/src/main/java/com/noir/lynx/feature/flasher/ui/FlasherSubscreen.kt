@@ -181,7 +181,7 @@ fun FlasherSubscreen(
                     selectedFile = picked
                     selectedTargetPartition = PartitionTarget.fromFileName(cacheFile.name)
                 } catch (e: Exception) {
-                    Toast.makeText(context, "Gagal memuat berkas: ${e.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Gagal memuat berkas: ${e.message}"), Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -250,7 +250,7 @@ fun FlasherSubscreen(
                     }
                     context.startActivity(Intent.createChooser(intent, "Bagikan Cadangan Partisi"))
                 } catch (e: Exception) {
-                    Toast.makeText(context, "Gagal membagikan berkas: ${e.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Gagal membagikan berkas: ${e.message}"), Toast.LENGTH_SHORT).show()
                 }
             }
         )
@@ -259,7 +259,7 @@ fun FlasherSubscreen(
         FlasherSafetyToolsCard(
             onReboot = { mode ->
                 val ok = FlasherManager.rebootDevice(mode)
-                if (!ok) Toast.makeText(context, "Gagal memulai ulang ke $mode", Toast.LENGTH_SHORT).show()
+                if (!ok) Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Gagal memulai ulang ke $mode"), Toast.LENGTH_SHORT).show()
             },
             onRequestResetStock = { showResetStockConfirm = true }
         )
@@ -338,7 +338,7 @@ fun FlasherSubscreen(
                             if (success) {
                                 showPostFlashDialog = true
                             } else {
-                                Toast.makeText(context, "Flashing gagal: $message", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Flashing gagal: $message"), Toast.LENGTH_LONG).show()
                             }
                         }
                     },
@@ -471,7 +471,7 @@ fun FlasherSubscreen(
                             isBackingUpNow = false
                             showBackupDialog = false
                             refreshDataInternal()
-                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, msg), Toast.LENGTH_SHORT).show()
                         }
                     },
                     enabled = !isBackingUpNow,
@@ -544,7 +544,7 @@ fun FlasherSubscreen(
                             if (success) {
                                 showPostFlashDialog = true
                             } else {
-                                Toast.makeText(context, "Gagal memulihkan: $msg", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Gagal memulihkan: $msg"), Toast.LENGTH_LONG).show()
                             }
                         }
                     },
@@ -592,7 +592,7 @@ fun FlasherSubscreen(
                             val ok = FlasherManager.deleteBackup(path)
                             refreshDataInternal()
                             if (ok) {
-                                Toast.makeText(context, "Cadangan dihapus.", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Cadangan dihapus."), Toast.LENGTH_SHORT).show()
                             }
                         }
                     },
@@ -728,7 +728,7 @@ private fun ActiveKernelSlotHeroCard(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
-                            contentDescription = "Pindai Ulang",
+                            contentDescription = com.noir.lynx.core.locale.localizedUiText("Pindai Ulang"),
                             tint = AccentCyan,
                             modifier = Modifier.size(18.dp)
                         )
@@ -1023,7 +1023,7 @@ private fun UniversalFlasherStudioCard(
                                 Text("${"%.2f".format(f.sizeMb)} MB  •  ${if (f.isZip) "Paket AnyKernel3 ZIP" else "Citra Mentah Partisi IMG"}", color = TextSecondary, fontSize = 10.5.sp)
                             }
                             IconButton(onClick = onClearSelectedFile, modifier = Modifier.size(48.dp)) {
-                                Icon(Icons.Default.Close, "Batal Pilih", tint = TextTertiary, modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.Close, com.noir.lynx.core.locale.localizedUiText("Batal Pilih"), tint = TextTertiary, modifier = Modifier.size(20.dp))
                             }
                         }
 
@@ -1391,7 +1391,7 @@ private fun BootBackupVaultCard(
                                         },
                                         modifier = Modifier.size(48.dp)
                                     ) {
-                                        Icon(Icons.Default.DeleteOutline, "Hapus", tint = AccentRed, modifier = Modifier.size(20.dp))
+                                        Icon(Icons.Default.DeleteOutline, com.noir.lynx.core.locale.localizedUiText("Hapus"), tint = AccentRed, modifier = Modifier.size(20.dp))
                                     }
                                 }
 

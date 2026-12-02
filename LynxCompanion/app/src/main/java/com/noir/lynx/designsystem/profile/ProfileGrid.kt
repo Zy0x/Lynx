@@ -249,7 +249,7 @@ fun ProfileGrid(
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Default.MoreVert,
-                                        contentDescription = "Opsi",
+                                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Opsi"),
                                         tint = if (cardMenuExpanded) AccentCyan else TextSecondary,
                                         modifier = Modifier.size(20.dp)
                                     )
@@ -1248,7 +1248,7 @@ private fun ProfileEditorDialog(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "Tutup",
+                                contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup"),
                                 tint = TextSecondary,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -2327,7 +2327,7 @@ private fun ProfileEditorDialog(
                             modifier = Modifier.size(30.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.Close, "Tutup", tint = TextSecondary, modifier = Modifier.size(15.dp))
+                                Icon(Icons.Default.Close, com.noir.lynx.core.locale.localizedUiText("Tutup"), tint = TextSecondary, modifier = Modifier.size(15.dp))
                             }
                         }
                     }
@@ -2391,7 +2391,7 @@ private fun ProfileEditorDialog(
                                     if (isSelected) {
                                         Icon(
                                             imageVector = Icons.Default.CheckCircle,
-                                            contentDescription = "Terpilih",
+                                            contentDescription = com.noir.lynx.core.locale.localizedUiText("Terpilih"),
                                             tint = opt.color,
                                             modifier = Modifier.size(18.dp)
                                         )

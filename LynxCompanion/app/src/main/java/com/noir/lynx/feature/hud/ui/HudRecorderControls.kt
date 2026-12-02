@@ -384,7 +384,7 @@ private fun RecorderHeroStudioCard(
                         }
                         Icon(
                             imageVector = Icons.Default.PlayArrow,
-                            contentDescription = "Putar",
+                            contentDescription = com.noir.lynx.core.locale.localizedUiText("Putar"),
                             tint = AccentCyan,
                             modifier = Modifier.size(20.dp)
                         )

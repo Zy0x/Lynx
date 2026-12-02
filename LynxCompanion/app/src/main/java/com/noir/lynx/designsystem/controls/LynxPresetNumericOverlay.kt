@@ -132,7 +132,7 @@ fun LynxNumericPresetRow(
                     )
                     Icon(
                         imageVector = Icons.Default.Edit,
-                        contentDescription = "Ubah $label",
+                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Ubah $label"),
                         tint = accentColor.copy(alpha = 0.85f),
                         modifier = Modifier.size(12.dp)
                     )

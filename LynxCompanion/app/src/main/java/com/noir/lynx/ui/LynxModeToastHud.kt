@@ -50,7 +50,7 @@ fun LynxModeToastHud(
     // ── Dispatch System Toast reliably when feedbackStyle is "system_toast" ──
     LaunchedEffect(toastData?.timestamp) {
         if (toastData != null && feedbackStyle == "system_toast") {
-            val cleanText = formatCleanSystemToast(toastData)
+            val cleanText = com.noir.lynx.core.locale.localizeUiText(context, formatCleanSystemToast(toastData))
             android.widget.Toast.makeText(context, cleanText, android.widget.Toast.LENGTH_SHORT).show()
         }
     }
@@ -219,7 +219,7 @@ internal fun JewelToastPill(
                         // Dismiss cross
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Tutup",
+                            contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup"),
                             tint = TextSecondary.copy(alpha = 0.6f),
                             modifier = Modifier
                                 .size(13.dp)

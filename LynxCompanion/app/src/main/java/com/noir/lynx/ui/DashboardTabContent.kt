@@ -360,7 +360,7 @@ private fun SmartCrashAlertCard(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Tutup Peringatan",
+                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup Peringatan"),
                         tint = TextSecondary.copy(alpha = 0.8f),
                         modifier = Modifier.size(18.dp)
                     )

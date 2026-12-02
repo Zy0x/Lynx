@@ -958,7 +958,7 @@ private fun SavedBenchmarkItemRow(
                 ) {
                     Icon(
                         imageVector = Icons.Default.DeleteOutline,
-                        contentDescription = "Hapus Sesi",
+                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Hapus Sesi"),
                         tint = AccentRed.copy(alpha = 0.85f),
                         modifier = Modifier.size(20.dp)
                     )
@@ -1064,7 +1064,7 @@ private fun BenchmarkSessionDetailDialog(
                     }
 
                     IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Default.Close, "Tutup", tint = TextSecondary, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Close, com.noir.lynx.core.locale.localizedUiText("Tutup"), tint = TextSecondary, modifier = Modifier.size(20.dp))
                     }
                 }
 

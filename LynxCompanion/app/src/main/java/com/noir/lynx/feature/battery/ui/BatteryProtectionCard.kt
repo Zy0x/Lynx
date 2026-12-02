@@ -108,7 +108,7 @@ fun BatteryProtectionCard(
                     if (!isPlugged) {
                         android.widget.Toast.makeText(
                             context,
-                            context.getString(R.string.battery_bypass_plug_required_toast),
+                            com.noir.lynx.core.locale.AppLocale.getString(context, R.string.battery_bypass_plug_required_toast),
                             android.widget.Toast.LENGTH_LONG
                         ).show()
                         showBypassRequiresChargerDialog = true

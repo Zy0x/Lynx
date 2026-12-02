@@ -714,7 +714,7 @@ fun DeepTunableItemCard(
                             .clickable {
                                 clipboardManager.setText(AnnotatedString(tunable.path))
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                Toast.makeText(context, "Path disalin ke clipboard", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Path disalin ke clipboard"), Toast.LENGTH_SHORT).show()
                             }
                     ) {
                         Row(
@@ -732,7 +732,7 @@ fun DeepTunableItemCard(
                             Spacer(Modifier.width(6.dp))
                             Icon(
                                 imageVector = Icons.Default.ContentCopy,
-                                contentDescription = "Salin Path",
+                                contentDescription = com.noir.lynx.core.locale.localizedUiText("Salin Path"),
                                 tint = AccentCyan,
                                 modifier = Modifier.size(13.dp)
                             )

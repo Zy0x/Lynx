@@ -319,7 +319,7 @@ fun MemoryVmZramCard(
                                     )
                                     Icon(
                                         imageVector = Icons.Default.Edit,
-                                        contentDescription = "Ubah Kapasitas Target ZRAM",
+                                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Ubah Kapasitas Target ZRAM"),
                                         tint = AccentCyan.copy(alpha = 0.85f),
                                         modifier = Modifier.size(12.dp)
                                     )

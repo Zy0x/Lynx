@@ -68,7 +68,7 @@ fun HudVerticalPillar(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Icon(Icons.Default.DragHandle, "Geser", tint = Color(0x99FFFFFF), modifier = Modifier.size(14.dp))
+                    Icon(Icons.Default.DragHandle, com.noir.lynx.core.locale.localizedUiText("Geser"), tint = Color(0x99FFFFFF), modifier = Modifier.size(14.dp))
                     Text(
                         text = "LYNX TELEMETRY",
                         color = NeonCyan,
@@ -102,7 +102,7 @@ fun HudVerticalPillar(
                             .clickable { onClose() }
                             .padding(2.dp)
                     ) {
-                        Icon(Icons.Default.Close, "Tutup", tint = NeonRed, modifier = Modifier.size(10.dp))
+                        Icon(Icons.Default.Close, com.noir.lynx.core.locale.localizedUiText("Tutup"), tint = NeonRed, modifier = Modifier.size(10.dp))
                     }
                 }
             }
