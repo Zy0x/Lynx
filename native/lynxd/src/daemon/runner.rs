@@ -116,15 +116,14 @@ impl DaemonRunner {
         }
 
         // Optimize SystemUI priority, active Launcher, HWC VSyncThread_0 SCHED_FIFO, kswapd0/kcompactd0 -10 on Little cores,
-        // & disable expensive window blurs on boot
+        // & respect user's Window Blurs preference on boot (off/auto/oem)
         Self::shield_systemui();
         Self::shield_launcher();
         Self::shield_sysbta();
         crate::subsystems::GameController::prioritize_surfaceflinger(-10);
         crate::subsystems::GameController::offload_kswapd_kcompactd(boot_topo.little_mask);
         crate::subsystems::thermal::ThermalController::un_isolate_all_cpus();
-        let _ = std::process::Command::new("settings").args(&["put", "global", "disable_window_blurs", "1"]).output();
-        let _ = std::process::Command::new("setprop").args(&["persist.sys.sf.disable_blurs", "1"]).output();
+        crate::subsystems::DevOptsController::apply_boot_blurs_policy();
 
         let mut boot_window_done = Self::read_uptime_secs().map(|u| u > 180.0).unwrap_or(false);
         if !boot_window_done && !matches!(initial_profile.as_str(), "performance" | "extreme") {

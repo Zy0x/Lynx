@@ -104,6 +104,7 @@ data class NetworkConfig(
     val qdisc: String = "fq_codel",
     val ipv6Disabled: Boolean = false,
     val cellularHotStandby: Boolean = false,
+    val tetherHardwareOffload: Boolean = true,
 )
 
 @Immutable
@@ -194,7 +195,40 @@ data class NetworkEngineInfo(
     val hwRadioActive: Boolean = false,
     val ipv6Disabled: Boolean = false,
     val mobileStandbyActive: Boolean = false,
+    val tetherOffloadEnabled: Boolean = true,
+    val supportsTetherOffload: Boolean = false,
     val interfaces: List<NetworkIfaceInfo> = emptyList(),
+)
+
+data class DevOptsCapabilities(
+    val sdkVersion: Int = android.os.Build.VERSION.SDK_INT,
+    val supportsCachedAppsFreezer: Boolean = false,
+    val supportsWindowBlurs: Boolean = android.os.Build.VERSION.SDK_INT >= 31,
+    val supportsPhantomGuard: Boolean = android.os.Build.VERSION.SDK_INT >= 31,
+    val supportsTetherOffload: Boolean = android.os.Build.VERSION.SDK_INT >= 28,
+    val supportsGameDriver: Boolean = false,
+    val supportsAngle: Boolean = false,
+    val supportsBtAbsVol: Boolean = true,
+    val driverPackages: List<String> = emptyList(),
+)
+
+data class DevOptsState(
+    val isLoaded: Boolean = false,
+    val capabilities: DevOptsCapabilities = DevOptsCapabilities(),
+    val windowAnimationScale: Float = 1.0f,
+    val transitionAnimationScale: Float = 1.0f,
+    val animatorDurationScale: Float = 1.0f,
+    val disableWindowBlurs: Boolean = false,
+    val blursMode: String = "oem", // "off" | "auto" | "oem"
+    val cachedAppsFreezer: String = "device_default", // "device_default" | "enabled" | "disabled"
+    val gameBgProcessLimit: Int = -1, // -1 (OEM), 1..4 (Game-only)
+    val disablePhantomProcs: Boolean = false,
+    val logdSize: String = "default", // "default" | "64K" | "256K" | "1M" | "4M" | "OFF"
+    val stayAwake: Boolean = false,
+    val adbVerifierDisabled: Boolean = false,
+    val baselineCaptured: Boolean = false,
+    val baselineKeysCount: Int = 0,
+    val baselineTimestamp: Long = 0L,
 )
 
 data class AudioConfig(

@@ -110,4 +110,29 @@ class GraphicsPipelineProbeTest {
         assertEquals("com.app.two,com.game.one", pkgsOut)
         assertEquals("native,angle", valsOut)
     }
+
+    @Test
+    fun parseProbeOutputParsesInstalledDriverPackagesAndGameDriverFlag() {
+        val angleOnly = GraphicsPipelineProbe.parseProbeOutput(
+            lines = listOf("CAP_VULKAN=1", "CAP_ANGLE=1", "DRIVER_PKGS=com.android.angle,"),
+            sdkInt = 34
+        )
+        assertFalse(angleOnly.isGameDriverSupported)
+        assertTrue(angleOnly.isAngleSupported)
+        assertEquals(listOf("com.android.angle"), angleOnly.installedDriverPackages)
+
+        val withGameDriver = GraphicsPipelineProbe.parseProbeOutput(
+            lines = listOf(
+                "CAP_VULKAN=1",
+                "CAP_GAME_DRIVER=1",
+                "DRIVER_PKGS=com.qualcomm.qti.gamedriver.lahaina,com.android.angle"
+            ),
+            sdkInt = 33
+        )
+        assertTrue(withGameDriver.isGameDriverSupported)
+        assertEquals(
+            listOf("com.qualcomm.qti.gamedriver.lahaina", "com.android.angle"),
+            withGameDriver.installedDriverPackages
+        )
+    }
 }

@@ -1,0 +1,95 @@
+# 📜 RELEASE_LEDGER.md — Buku Besar Rilis & Evolusi Nyata Lynx Universal
+
+> **Otoritas**: Catatan tunggal perubahan yang **benar-benar terverifikasi** berdasarkan riwayat Git nyata, metadata `module.prop` & `LynxCompanion/app/build.gradle.kts`, keluaran *test runner* (Cargo ARM64 & Gradle JVM), dan inspeksi langsung perangkat uji fisik.  
+> **Larangan Keras**: Dilarang mencantumkan fitur, angka metrik, hash commit, atau status lulus uji yang tidak diamati secara langsung.
+
+---
+
+## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
+
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-02` (`7.0.0-RC528`)
+- **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
+  - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
+  - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
+  - **2025**: `21` commit (Automasi CI rilis & pembaruan halaman web/pendukung)
+  - **2026 (pra-`RC528`)**: `857` commit (Unifikasi Hybrid Qualcomm + MediaTek/Chimera, lahirnya `LynxCompanion` Jetpack Compose, migrasi 100% ke daemon native Rust `lynxd v0.5.0`, serta siklus Rilis Generasi V7 `RC1`–`RC527`)
+
+---
+
+## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC528` (`versionCode: 1220`) — *2026-12-02*
+- **APK**: `LynxCompanion v3.4.140` (`versionCode: 20261586`)
+- **Commit Induk**: Branch `main` (pendahulu `41592203`, rilis `7.0.0-RC528`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `16A985C9A988CFF98F28FC71CCE62864587B94DD32F4AEE875766342070DBA7A` (pada `system/bin/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `liblynxhud.so`)
+- **Perubahan Nyata**:
+  1. **Perombakan Halaman Pengaturan & Preferensi (`SettingsTabContent.kt`, `LynxViewModel.kt`, `LynxViewModelMemoryNetwork.kt`)**:
+     - Persistensi `selected_accent` via `SharedPreferences("lynx_app_preferences")` saat startup (`restorePersistedAccent()`) & saat pemilihan swatch warna (tahan terhadap `Activity.recreate()` / ganti bahasa & restart).
+     - Kartu status mesin faktual (status & PID daemon `lynxd` + tombol *Restart Daemon*, manajer root dari `RootCapabilityChecker`, SoC asli + deteksi spoofer, SELinux, dan kecocokan revisi modul vs `BUNDLED_LYNXD_REV`).
+     - Grid swatch berlabel (`AccentSwatchGrid`, target sentuh `>= 48.dp`), kontrol gaya feedback profil (`modeFeedbackStyle` + `DualMorph`), utilitas ekspor paket diagnostik ZIP, serta backup/restore/reset konfigurasi dengan dialog konfirmasi.
+  2. **Relokasi Pemulihan Media Stok (`MediaCodecSubscreen.kt`)**:
+     - Memindahkan aksi pemulihan properti media stok & restart *media server* dari Pengaturan ke **Tools → Akselerasi Video & Codec** lengkap dengan dialog konfirmasi.
+  3. **Sistem Opsi Pengembang Dinamis — Universal QC & MTK (`devopts.rs`, `runner.rs`, `game.rs`, `lifecycle_hooks.rs`, `service.sh`, `SystemDevOptsTab.kt`, `SystemSubscreen.kt`, `LynxDevOptsRepository.kt`, `LynxViewModelDevOpts.kt`)**:
+     - Probing kemampuan perangkat nyata (`cgroup.freeze`/`/proc/cgroups` untuk `cached_apps_freezer`, API level untuk blur & phantom guard, paket driver `pm list packages`, dan fitur hardware Bluetooth) sebelum menampilkan atau menulis tuning.
+     - Mekanisme **Snapshot Baseline OEM** (`/data/adb/lynx/devopts_baseline.json`) dengan sentinel `"__NULL__"` untuk kunci yang aslinya `null` agar terhapus bersih (`settings delete` / `resetprop --delete`) saat restore manual maupun `uninstall`.
+     - Tab ke-4 **`Opsi Dev`** di `SystemSwipeableSubscreen` (*Animasi & Blur Adaptif*, *Freezer & Dynamic Game BG Limit*, *Debugging logd 3×2 / Stay Awake OLED Warning / ADB Verifier*, dan *Pemulihan OEM*), sinkron dengan `AndroidFrameworkUiCard`.
+     - Penghapusan paksaan `disable_window_blurs 1` di `service.sh` & `runner.rs` (diganti `apply_boot_blurs_policy()`).
+  4. **Integrasi Lintas-Domain Tanpa Duplikasi**:
+     - *Jaringan (`network.rs`, `NetworkTuningCards.kt`, `LynxSystemControlRepository.kt`)*: Penambahan sakelar *Akselerasi Hardware Tethering* (`tether_offload_disabled`) dan manajemen `mobile_data_always_on` (`0` pada *Balance* Wi-Fi, `1` siaga saat *Game*).
+     - *GPU & Display (`GraphicsPipelineProbe.kt`, `GraphicsDriverHwuiCard.kt`, `LynxGpuDisplayComponents.kt`)*: Validasi nyata paket *Game Driver / ANGLE* yang benar-benar terpasang.
+     - *Audio (`AudioSubscreen.kt`)*: Pengecekan hardware Bluetooth untuk kontrol *Bluetooth Absolute Volume*.
+  5. **Tata Kelola Ledger (`RELEASE_LEDGER.md`, `AGENTS.md`)**: Menjadikan pembaruan buku besar ini kewajiban default pada setiap rilis.
+- **Verifikasi Uji Nyata**:
+  - Rust ARM64 di `Infinix X698` (`192.168.1.7:5555`): `devopts` (`4/4` lulus), `network` (`5/5` lulus).
+  - Kotlin JVM `./gradlew.bat testDebugUnitTest`: `128/128` lulus (`0` gagal).
+  - Build Release `./gradlew.bat assembleRelease`: selesai bersih (`BUILD SUCCESSFUL`).
+  - Uji live & visual pada `Infinix X698` (`192.168.1.7:5555`, Android 14 SDK 34): UI Pengaturan (`v3.4.140`, `7.0.0-RC528`, `KernelSU`, `MT6781`), tab `Opsi Dev` (`64K` normalized, grid 3×2, snapshot `19` kunci OEM + restore ke nilai awal), dan relokasi **Pemulihan Media Stok & Default** di **Akselerasi Video & Codec** terverifikasi langsung lewat tangkapan layar.
+
+---
+
+### `7.0.0-RC527` (`versionCode: 1219`) — *2026-12-02* — `41592203`
+- **APK**: `LynxCompanion v3.4.139`
+- **Biner `lynxd`**: `SHA256: 2655FEDF5ED0944B3A4C1674B0CFF2DF6E7FFE0E1F62073FE30DD150EFC5E8AE`
+- **Perubahan Terverifikasi**:
+  - Desain ulang kartu pemulihan & reboot Flasher (`FlasherSafetyToolsCard`, `RebootTargetTile`, `RebootTargetRow`) menjadi grid responsif 3 target dengan dialog konfirmasi dan kartu baris **Reset Tuning ke Bawaan**.
+  - Penghapusan blokir UI *main-thread* pada `MediaCodecSubscreen.kt` (`LazyColumn`, `declared_codecs` XML native via `lynxd media status`, caching streaming 256 KiB di `media_catalog.rs`).
+  - Migrasi navigasi tab `LogDiagnosticsSubscreen.kt` ke `LynxTabPager`.
+
+### `7.0.0-RC526` (`versionCode: 1218`) — *2026-12-02* — `0a4bd978`
+- **APK**: `LynxCompanion v3.4.138`
+- **Biner `lynxd`**: `SHA256: BC373415DD34DBC8AE766B2E4ED7FB3C07BCBD77E481F5679C2199FF03933495`
+- **Perubahan Terverifikasi**:
+  - Perisai fokus *StatusBar / NotificationShade* (`ForegroundDetector::is_transient_system_overlay()`) agar menarik panel notifikasi tidak memutus mode game atau memicu *cooldown*.
+  - Sanitasi kandidat `top-app` (`detector.rs`) dan eliminasi warning `EFAULT (os error 14)` pada `/proc/gpufreq/gpufreq_opp_freq`.
+
+### `7.0.0-RC525` (`versionCode: 1217`) — *2026-12-02* — `975f36cf`
+- **Perubahan Terverifikasi**: Pemulihan otomatis MicroSD `48 MHz → 96 MHz SDR104` saat suhu baterai dingin & idle, eksekusi asinkron `nvt_game_mode`, perbaikan switch IRQ/schedutil, dan `dontaudit` sepolicy tambahan.
+
+### `7.0.0-RC524` — *2026-12-01* — `db7e205e` (`v3.4.138`)
+- **Perubahan Terverifikasi**: Koreksi `read_ahead` UFS/eMMC, penyesuaian anti-fragmentasi F2FS, `dontaudit` AVC, dan penjaga BT/audio `sysbta`.
+
+### `7.0.0-RC523` — *2026-12-01* — `2dcc1bac`
+- **Perubahan Terverifikasi**: Mesin anti-lag pasca-boot, konfigurasi VM *classic-LRU*, dan akselerasi boot eMMC/low-RAM.
+
+### `7.0.0-RC522` — *2026-12-01* — `289132d8` (`v3.4.137`)
+- **Perubahan Terverifikasi**: *Self-heal* kebijakan Bluetooth/audio GSI, prioritas `sysbta`, dan peredaman log `pnpmgr`.
+
+### `7.0.0-RC521` — *2026-12-01* — `badb8b87` (`v3.4.136`)
+- **Perubahan Terverifikasi**: Perlindungan menyeluruh profil & aturan per-aplikasi pengguna saat update modul serta pembaruan *installer* APK anti-*race*.
+
+### `7.0.0-RC518` – `7.0.0-RC520` — *2026-12-01* — `84fd6676`..`7712a9a5` (`v3.4.133`–`v3.4.135`)
+- **Perubahan Terverifikasi**: Pemulihan aktif `uclamp.min` EAS, penghilangan spam log guardian, akurasi pembacaan `active_ic` charger, penyelarasan `<47.0C` DV2 re-arm, dan perapian kemasan arsip 7z.
+
+---
+
+## 🏛️ Tonggak Arsitektur Historis (2023 — Nov 2026)
+
+| Periode / Versi | Hash Commit | Tonggak Nyata |
+| :--- | :--- | :--- |
+| **Agu 2023** | `1ddb2bba` | Commit perdana repositori Lynx (*Initial commit*, modul root Qualcomm Snapdragon berbasis skrip shell). |
+| **Jan–Feb 2024** | `46792496`..`10efd6bc` | Penambahan dokumentasi pengguna multibahasa (`UserGuide-ID.md`, `UserGuide-EN.md`), pelacakan `changelog.md`, dan sistem OTA `update.json`. |
+| **Mar–Okt 2025** | `a25ad898`..`a8aaa567` | Otomatisasi GitHub Actions (`auto_update.yml`), penambahan `LICENSE`, dan pembaruan aset web awal. |
+| **Sep 2026 (`v3.0.1`–`v3.0.5`)** | `c68ac619`, `4c05c600`, `88d3b364` | Ekspansi *Deep Hardware Scanner v2* (450+ node sysfs), audit 18 sub-sistem `LynxCompanion`, serta perbaikan OPP KHz vs indeks frekuensi. |
+| **Okt 2026 (`7.0.0-RC1`–`RC200`)** | `0b5bbecb`, `245c1b16`, `7108c790` | **Migrasi 100% mesin inti ke daemon native Rust `lynxd v0.5.0`** (`0b5bbecb`), arsitektur Zero-Shell Compose (`RC143`), dukungan penuh Adreno KGSL & MTK GED (`RC161`–`RC164`), serta HUD melayang ringkas (`RC200`). |
+| **Nov 2026 (`RC300`–`RC500`)** | `48105a06`, `9769a589`, `193f800b`, `f2e77393` | Kokpit monitor HUD (`RC300`), proteksi QC 3.0 & penjinakan `rerun_apsd` (`RC400`), Unified Network Engine `lynxd` (`RC442`), optimasi CPU daemon 8× lebih hemat (`d914d631`), dan perombakan diagnostik & forensik log (`RC500`). |

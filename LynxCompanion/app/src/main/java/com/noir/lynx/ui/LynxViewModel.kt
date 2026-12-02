@@ -61,7 +61,23 @@ class LynxViewModel : ViewModel() {
     @Volatile private var lastRootRetryMs: Long = 0L
 
     init {
+        restorePersistedAccent()
         initializeApp()
+    }
+
+    private fun restorePersistedAccent() {
+        val ctx = runCatching { LynxRepository.appContext ?: com.noir.lynx.LynxApp.instance }.getOrNull() ?: return
+        val saved = runCatching {
+            ctx.getSharedPreferences("lynx_app_preferences", Context.MODE_PRIVATE)
+                .getString("selected_accent", "cyan")
+        }.getOrNull()
+        if (!saved.isNullOrBlank() && saved in ALLOWED_ACCENTS) {
+            _uiState.update { it.copy(selectedAccent = saved) }
+        }
+    }
+
+    private companion object {
+        val ALLOWED_ACCENTS = setOf("cyan", "blue", "purple", "orange", "red", "green")
     }
 
     // ----------------------------------------------------------------
@@ -286,6 +302,7 @@ class LynxViewModel : ViewModel() {
                         val adbStatusJson = LynxRepository.getAdbStatus()
                         val isAdbListening = adbStatusJson.contains("\"is_listening\":true")
                         val panicDetails = com.noir.lynx.feature.system.data.LogDiagnosticsRepository.readKernelPanicDetails()
+                        val devOpts = com.noir.lynx.data.LynxDevOptsRepository.readStatus()
 
                         _uiState.update {
                             it.copy(
@@ -303,6 +320,10 @@ class LynxViewModel : ViewModel() {
                                     hasUnreadCrashAlert = panicDetails.isAbnormalReboot
                                 ),
                                 adbStatus = adbStatusJson,
+                                devOptsState = devOpts,
+                                animationScale = devOpts.animatorDurationScale,
+                                disableWindowBlurs = devOpts.disableWindowBlurs,
+                                disablePhantomProcesses = devOpts.disablePhantomProcs,
                             )
                         }
 

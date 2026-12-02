@@ -85,10 +85,27 @@ internal fun RadioEngineCard(
 
             LynxSwitch(
                 label = "Siaga Data Seluler Cepat",
-                subLabel = "Peralihan ke data seluler lebih mulus saat sinyal Wi-Fi melemah",
+                subLabel = "Otomatis nonaktif saat Balance Wi-Fi agar hemat baterai; aktif siaga failover saat Game",
                 checked = state.network.cellularHotStandby,
                 onCheckedChange = { viewModel.setCellularHotStandby(it) }
             )
+
+            HorizontalDivider(color = BorderGlass.copy(alpha = 0.6f), thickness = 0.7.dp)
+
+            if (!engine.isLoaded || engine.supportsTetherOffload) {
+                LynxSwitch(
+                    label = "Akselerasi Hardware Tethering",
+                    subLabel = "Offload paket hotspot/USB tethering langsung ke hardware modem untuk mengurangi beban CPU",
+                    checked = state.network.tetherHardwareOffload,
+                    onCheckedChange = { viewModel.setTetherHardwareOffload(it) }
+                )
+            } else {
+                Text(
+                    text = "Akselerasi Hardware Tethering tidak didukung pada level SDK perangkat ini.",
+                    color = TextSecondary,
+                    fontSize = 10.5.sp
+                )
+            }
 
             HorizontalDivider(color = BorderGlass.copy(alpha = 0.6f), thickness = 0.7.dp)
 

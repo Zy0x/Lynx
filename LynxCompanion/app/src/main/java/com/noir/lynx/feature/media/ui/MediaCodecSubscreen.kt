@@ -81,8 +81,11 @@ fun MediaCodecSubscreen(
     val isSafeguardActive by LynxMediaSafeguardManager.isSafeguardEngaged.collectAsState()
     val protectedApp by LynxMediaSafeguardManager.activeProtectedPackage.collectAsState()
 
-    // Codec Explorer Sheet
+    // Codec Explorer Sheet & Stock Restore Confirmation
     var showCodecExplorer by rememberSaveable { mutableStateOf(false) }
+    var showMediaRestoreConfirm by remember { mutableStateOf(false) }
+    var isRestoringStockMedia by remember { mutableStateOf(false) }
+    var mediaRestoreFeedback by remember { mutableStateOf<String?>(null) }
 
     val state by mediaViewModel.state.collectAsState()
     val stateCcodec = state.status.properties["debug.stagefright.ccodec"]
@@ -762,12 +765,131 @@ fun MediaCodecSubscreen(
                     }
                 }
 
+                // 7.5 Pemulihan Media Stok & Default OEM (Dipindahkan dari Settings agar terpusat & berkonfirmasi)
+                item(key = "media_stock_restore") {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = BgCard,
+                        border = BorderStroke(1.dp, BorderSubtle),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(AccentRed.copy(alpha = 0.14f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.Restore, contentDescription = null, tint = AccentRed, modifier = Modifier.size(18.dp))
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Text("Pemulihan Media Stok & Default", color = TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                                    Text("Kembalikan properti Stagefright, rank codec & swapinterval ke stok pabrik", color = TextSecondary, fontSize = 11.sp, lineHeight = 14.sp)
+                                }
+                            }
+
+                            mediaRestoreFeedback?.let { msg ->
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = AccentGreen.copy(alpha = 0.14f),
+                                    border = BorderStroke(0.8.dp, AccentGreen.copy(alpha = 0.5f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = msg,
+                                        color = AccentGreen,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(10.dp)
+                                    )
+                                }
+                            }
+
+                            Button(
+                                onClick = { if (!isRestoringStockMedia) showMediaRestoreConfirm = true },
+                                enabled = !isRestoringStockMedia,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = AccentRed.copy(alpha = 0.12f)),
+                                border = BorderStroke(0.8.dp, AccentRed.copy(alpha = 0.45f)),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            ) {
+                                if (isRestoringStockMedia) {
+                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = AccentRed)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Mengembalikan...", color = AccentRed, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                } else {
+                                    Icon(Icons.Default.Restore, contentDescription = null, tint = AccentRed, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Kembalikan Setelan Media ke Stok", color = AccentRed, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // 8. Bottom Clearance Spacer (135dp for floating navigation dock)
                 item(key = "bottom_spacer") {
                     Spacer(modifier = Modifier.height(135.dp).navigationBarsPadding())
                 }
             }
         }
+    }
+
+    if (showMediaRestoreConfirm) {
+        AlertDialog(
+            onDismissRequest = { showMediaRestoreConfirm = false },
+            icon = { Icon(Icons.Default.Restore, contentDescription = null, tint = AccentRed) },
+            title = { Text("Kembalikan Setelan Media?", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+            text = {
+                Text(
+                    "Properti debug.stagefright.ccodec, media.stagefright.omx-codec, dan debug.egl.swapinterval akan dihapus serta layanan mediaserver akan dimulai ulang.",
+                    color = TextSecondary, fontSize = 12.5.sp, lineHeight = 17.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showMediaRestoreConfirm = false
+                        isRestoringStockMedia = true
+                        coroutineScope.launch {
+                            withContext(Dispatchers.IO) {
+                                Shell.cmd(
+                                    "resetprop -p --delete debug.stagefright.ccodec 2>/dev/null",
+                                    "resetprop -p --delete debug.egl.swapinterval 2>/dev/null",
+                                    "resetprop -p --delete media.stagefright.omx-codec 2>/dev/null",
+                                    "killall -9 mediaserver media.swcodec 2>/dev/null"
+                                ).exec()
+                                Thread.sleep(700)
+                            }
+                            mediaRestoreFeedback = "Setelan media berhasil dikembalikan ke bawaan stok!"
+                            isRestoringStockMedia = false
+                            refreshAll(forceViewModel = true)
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = AccentRed)
+                ) {
+                    Text("Kembalikan", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                OutlinedButton(
+                    onClick = { showMediaRestoreConfirm = false },
+                    border = BorderStroke(0.8.dp, BorderSubtle)
+                ) {
+                    Text("Batal", color = TextSecondary)
+                }
+            },
+            containerColor = BgCard,
+            shape = RoundedCornerShape(16.dp)
+        )
     }
 
     // ── CODEC EXPLORER MODAL BOTTOM SHEET ─────────────────────────────

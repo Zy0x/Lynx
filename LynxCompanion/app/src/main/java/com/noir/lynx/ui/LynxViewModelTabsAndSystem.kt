@@ -126,16 +126,15 @@ fun LynxViewModel.selectCpuTab(tab: Int) = setSelectedCpuTab(tab)
         viewModelScope.launch(Dispatchers.IO) {
             _uiState.update { it.copy(systemFramework = it.systemFramework.copy(isLoading = true)) }
             val summary = LynxRepository.readSystemFrameworkSummary()
-            val animScale = LynxRepository.readAnimationScale()
-            val blurs = LynxRepository.readDisableWindowBlurs()
-            val phantoms = LynxRepository.readDisablePhantomProcesses()
+            val devOpts = com.noir.lynx.data.LynxDevOptsRepository.readStatus()
             val navbar = LynxRepository.readQemuMainkeys()
             _uiState.update {
                 it.copy(
                     systemFramework = summary,
-                    animationScale = animScale,
-                    disableWindowBlurs = blurs,
-                    disablePhantomProcesses = phantoms,
+                    devOptsState = devOpts,
+                    animationScale = devOpts.animatorDurationScale,
+                    disableWindowBlurs = devOpts.disableWindowBlurs,
+                    disablePhantomProcesses = devOpts.disablePhantomProcs,
                     forceShowNavbar = navbar
                 )
             }
@@ -143,37 +142,15 @@ fun LynxViewModel.selectCpuTab(tab: Int) = setSelectedCpuTab(tab)
     }
 
     fun LynxViewModel.setAnimationScale(scale: Float) {
-        _uiState.update { it.copy(animationScale = scale) }
-        viewModelScope.launch(Dispatchers.IO) {
-            val ok = LynxRepository.applyAnimationScale(scale)
-            if (ok) {
-                _uiState.update { it.copy(successMessage = "Skala animasi diatur ke ${scale}x") }
-            }
-        }
+        setDevOpt("all_animation_scales", scale.toString())
     }
 
     fun LynxViewModel.setDisableWindowBlurs(disabled: Boolean) {
-        _uiState.update { it.copy(disableWindowBlurs = disabled) }
-        viewModelScope.launch(Dispatchers.IO) {
-            val ok = LynxRepository.applyDisableWindowBlurs(disabled)
-            if (ok) {
-                _uiState.update {
-                    it.copy(successMessage = if (disabled) "Window blurs sistem dinonaktifkan (GPU Hemat)" else "Window blurs sistem diaktifkan")
-                }
-            }
-        }
+        setDevOpt("blurs_mode", if (disabled) "off" else "oem")
     }
 
     fun LynxViewModel.setDisablePhantomProcesses(disabled: Boolean) {
-        _uiState.update { it.copy(disablePhantomProcesses = disabled) }
-        viewModelScope.launch(Dispatchers.IO) {
-            val ok = LynxRepository.applyDisablePhantomProcesses(disabled)
-            if (ok) {
-                _uiState.update {
-                    it.copy(successMessage = if (disabled) "Phantom Process Killer dinonaktifkan (Termux/Root Aman)" else "Phantom Process Killer diaktifkan")
-                }
-            }
-        }
+        setDevOpt("disable_phantom_procs", if (disabled) "1" else "0")
     }
 
     fun LynxViewModel.setForceShowNavbar(showNavbar: Boolean) {

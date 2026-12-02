@@ -1,0 +1,811 @@
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use crate::state::ConfigStore;
+
+const BASELINE_PATH: &str = "/data/adb/lynx/devopts_baseline.json";
+const BLURS_MODE_MARKER: &str = "/data/adb/lynx/devopts_blurs_mode";
+const GAME_BG_LIMIT_ORIG_PATH: &str = "/dev/lynx_orig_bg_limit";
+const GAME_BLURS_ACTIVE_PATH: &str = "/dev/lynx_auto_blurs_game";
+const NULL_SENTINEL: &str = "__NULL__";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DevOptsCapabilities {
+    pub sdk_version: u32,
+    pub supports_cached_apps_freezer: bool,
+    pub supports_window_blurs: bool,
+    pub supports_phantom_guard: bool,
+    pub supports_tether_offload: bool,
+    pub supports_game_driver: bool,
+    pub supports_angle: bool,
+    pub supports_bt_abs_vol: bool,
+    pub driver_packages: Vec<String>,
+}
+
+pub struct DevOptsController;
+
+impl DevOptsController {
+    fn run_stdout(bin: &str, args: &[&str]) -> Option<String> {
+        let direct = format!("/system/bin/{}", bin);
+        let cmd = if Path::new(&direct).exists() { &direct } else { bin };
+        Command::new(cmd)
+            .args(args)
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+    }
+
+    fn run_shell_stdout(script: &str) -> String {
+        Command::new("/system/bin/sh")
+            .args(["-c", script])
+            .output()
+            .ok()
+            .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
+            .unwrap_or_default()
+    }
+
+    fn run_shell_ok(script: &str) -> bool {
+        Command::new("/system/bin/sh")
+            .args(["-c", script])
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false)
+    }
+
+    fn json_escape(s: &str) -> String {
+        let mut out = String::with_capacity(s.len() + 2);
+        out.push('"');
+        for ch in s.chars() {
+            match ch {
+                '"' => out.push_str("\\\""),
+                '\\' => out.push_str("\\\\"),
+                '\n' => out.push_str("\\n"),
+                '\r' => out.push_str("\\r"),
+                '\t' => out.push_str("\\t"),
+                c if c.is_control() => out.push(' '),
+                c => out.push(c),
+            }
+        }
+        out.push('"');
+        out
+    }
+
+    pub(crate) fn has_cgroup_freezer(cgroups_txt: Option<&str>, paths_exist: bool) -> bool {
+        if paths_exist {
+            return true;
+        }
+        cgroups_txt
+            .map(|raw| {
+                raw.lines().any(|line| {
+                    let cols: Vec<&str> = line.split_whitespace().collect();
+                    cols.len() >= 4 && cols[0] == "freezer" && cols[2] != "0" && cols[3] == "1"
+                })
+            })
+            .unwrap_or(false)
+    }
+
+    pub(crate) fn parse_driver_packages(pm_list_out: &str) -> (Vec<String>, bool, bool) {
+        let mut drivers = Vec::new();
+        let mut has_angle = Path::new("/apex/com.android.angle").exists()
+            || Path::new("/system/lib64/libEGL_angle.so").exists();
+        let mut has_game_driver = false;
+        for line in pm_list_out.lines() {
+            let pkg = line.trim().strip_prefix("package:").unwrap_or(line.trim());
+            if pkg.is_empty() {
+                continue;
+            }
+            let lower = pkg.to_ascii_lowercase();
+            if lower.contains("angle") {
+                has_angle = true;
+                if !drivers.contains(&pkg.to_string()) {
+                    drivers.push(pkg.to_string());
+                }
+            } else if lower.contains("gamedriver") || lower.contains("updatable_driver") {
+                has_game_driver = true;
+                if !drivers.contains(&pkg.to_string()) {
+                    drivers.push(pkg.to_string());
+                }
+            }
+        }
+        (drivers, has_game_driver, has_angle)
+    }
+
+    pub fn probe_capabilities() -> DevOptsCapabilities {
+        let sdk_version = Self::run_stdout("getprop", &["ro.build.version.sdk"])
+            .and_then(|s| s.parse::<u32>().ok())
+            .unwrap_or(30);
+
+        let freezer_paths = Path::new("/sys/fs/cgroup/freezer/cgroup.freeze").exists()
+            || Path::new("/sys/fs/cgroup/uid_0/cgroup.freeze").exists()
+            || Path::new("/dev/freezer").exists();
+        let cgroups_raw = fs::read_to_string("/proc/cgroups").ok();
+        let supports_cached_apps_freezer =
+            sdk_version >= 30 && Self::has_cgroup_freezer(cgroups_raw.as_deref(), freezer_paths);
+
+        let pkg_out = Self::run_shell_stdout(
+            "pm list packages 2>/dev/null | grep -iE 'angle|gamedriver|updatable_driver'; \
+             pm has-feature android.hardware.bluetooth 2>/dev/null && echo __HAS_BT=1 || echo __HAS_BT=0",
+        );
+        let supports_bt_abs_vol = pkg_out.contains("__HAS_BT=1") || Path::new("/sys/class/bluetooth").exists();
+        let (driver_packages, supports_game_driver, supports_angle) = Self::parse_driver_packages(&pkg_out);
+
+        DevOptsCapabilities {
+            sdk_version,
+            supports_cached_apps_freezer,
+            supports_window_blurs: sdk_version >= 31,
+            supports_phantom_guard: sdk_version >= 31,
+            supports_tether_offload: sdk_version >= 28,
+            supports_game_driver,
+            supports_angle,
+            supports_bt_abs_vol,
+            driver_packages,
+        }
+    }
+
+    pub(crate) fn normalize_setting_read(raw: &str) -> String {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("null") {
+            NULL_SENTINEL.to_string()
+        } else {
+            trimmed.to_string()
+        }
+    }
+
+    pub(crate) fn serialize_baseline_json(timestamp: u64, entries: &BTreeMap<String, String>) -> String {
+        let mut out = String::new();
+        out.push_str("{\n");
+        out.push_str(&format!("  \"captured_at\": {},\n", timestamp));
+        out.push_str("  \"entries\": {\n");
+        let len = entries.len();
+        for (idx, (k, v)) in entries.iter().enumerate() {
+            let comma = if idx + 1 < len { "," } else { "" };
+            out.push_str(&format!(
+                "    {}: {}{}\n",
+                Self::json_escape(k),
+                Self::json_escape(v),
+                comma
+            ));
+        }
+        out.push_str("  }\n}\n");
+        out
+    }
+
+    pub(crate) fn parse_baseline_json(raw: &str) -> (u64, BTreeMap<String, String>) {
+        let mut ts = 0u64;
+        let mut map = BTreeMap::new();
+        let mut in_entries = false;
+        for line in raw.lines() {
+            let t = line.trim().trim_end_matches(',');
+            if let Some(rest) = t.strip_prefix("\"captured_at\":") {
+                ts = rest.trim().parse::<u64>().unwrap_or(0);
+                continue;
+            }
+            if t.starts_with("\"entries\"") {
+                in_entries = true;
+                continue;
+            }
+            if !in_entries {
+                continue;
+            }
+            if t == "}" {
+                break;
+            }
+            if let Some((k_raw, v_raw)) = t.split_once(':') {
+                let k = k_raw.trim().trim_matches('"').to_string();
+                let v = v_raw.trim().trim_matches('"').replace("\\\"", "\"");
+                if !k.is_empty() {
+                    map.insert(k, v);
+                }
+            }
+        }
+        (ts, map)
+    }
+
+    fn tracked_keys() -> &'static [&'static str] {
+        &[
+            "global.window_animation_scale",
+            "global.transition_animation_scale",
+            "global.animator_duration_scale",
+            "global.disable_window_blurs",
+            "global.cached_apps_freezer",
+            "global.tether_offload_disabled",
+            "global.wifi_scan_throttle_enabled",
+            "global.mobile_data_always_on",
+            "global.stay_on_while_plugged_in",
+            "global.verifier_verify_adb_installs",
+            "global.updatable_driver_all_apps",
+            "global.updatable_driver_production_all_apps",
+            "global.settings_enable_monitor_phantom_procs",
+            "secure.usb_audio_automatic_routing_disabled",
+            "device_config.activity_manager.max_phantom_processes",
+            "device_config.activity_manager.max_cached_processes",
+            "prop.persist.logd.size",
+            "prop.persist.sys.sf.disable_blurs",
+            "prop.persist.bluetooth.disableabsvol",
+        ]
+    }
+
+    pub fn capture_baseline_if_missing() {
+        if Path::new(BASELINE_PATH).is_file() {
+            return;
+        }
+        let mut script = String::new();
+        for key in Self::tracked_keys() {
+            if let Some(rest) = key.strip_prefix("global.") {
+                script.push_str(&format!(
+                    "echo \"{}=$(settings get global {} 2>/dev/null)\"\n",
+                    key, rest
+                ));
+            } else if let Some(rest) = key.strip_prefix("secure.") {
+                script.push_str(&format!(
+                    "echo \"{}=$(settings get secure {} 2>/dev/null)\"\n",
+                    key, rest
+                ));
+            } else if let Some(rest) = key.strip_prefix("device_config.activity_manager.") {
+                script.push_str(&format!(
+                    "echo \"{}=$(device_config get activity_manager {} 2>/dev/null)\"\n",
+                    key, rest
+                ));
+            } else if let Some(rest) = key.strip_prefix("prop.") {
+                script.push_str(&format!(
+                    "echo \"{}=$(getprop {} 2>/dev/null)\"\n",
+                    key, rest
+                ));
+            }
+        }
+
+        let raw_out = Self::run_shell_stdout(&script);
+        let mut map = BTreeMap::new();
+        for line in raw_out.lines() {
+            if let Some((k, v)) = line.split_once('=') {
+                map.insert(k.trim().to_string(), Self::normalize_setting_read(v));
+            }
+        }
+        if map.is_empty() {
+            return;
+        }
+        let ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let _ = fs::create_dir_all("/data/adb/lynx");
+        let _ = fs::write(BASELINE_PATH, Self::serialize_baseline_json(ts, &map));
+    }
+
+    pub(crate) fn build_restore_command(entries: &BTreeMap<String, String>) -> String {
+        let mut cmds = Vec::new();
+        for (k, v) in entries {
+            let is_null = v == NULL_SENTINEL || v.trim().is_empty();
+            if let Some(name) = k.strip_prefix("global.") {
+                if is_null {
+                    cmds.push(format!("settings delete global {} 2>/dev/null", name));
+                } else {
+                    cmds.push(format!("settings put global {} '{}' 2>/dev/null", name, v));
+                }
+            } else if let Some(name) = k.strip_prefix("secure.") {
+                if is_null {
+                    cmds.push(format!("settings delete secure {} 2>/dev/null", name));
+                } else {
+                    cmds.push(format!("settings put secure {} '{}' 2>/dev/null", name, v));
+                }
+            } else if let Some(name) = k.strip_prefix("device_config.activity_manager.") {
+                if is_null {
+                    cmds.push(format!("device_config delete activity_manager {} 2>/dev/null", name));
+                } else {
+                    cmds.push(format!(
+                        "device_config put activity_manager {} '{}' 2>/dev/null",
+                        name, v
+                    ));
+                }
+            } else if let Some(prop) = k.strip_prefix("prop.") {
+                if is_null {
+                    cmds.push(format!(
+                        "(resetprop --delete {p} 2>/dev/null || resetprop -d {p} 2>/dev/null || setprop {p} '')",
+                        p = prop
+                    ));
+                } else {
+                    cmds.push(format!("setprop {} '{}' 2>/dev/null", prop, v));
+                }
+            }
+        }
+        cmds.join("; ")
+    }
+
+    pub fn restore_baseline() -> String {
+        let _ = fs::remove_file(BLURS_MODE_MARKER);
+        let _ = fs::remove_file(GAME_BG_LIMIT_ORIG_PATH);
+        let _ = fs::remove_file(GAME_BLURS_ACTIVE_PATH);
+        let _ = ConfigStore::set_batch(&[
+            ("devopts.blurs_mode".to_string(), "oem".to_string(), Some("str".to_string())),
+            ("devopts.game_bg_process_limit".to_string(), "-1".to_string(), Some("int".to_string())),
+        ]);
+
+        let Ok(raw) = fs::read_to_string(BASELINE_PATH) else {
+            return "{\"ok\":true,\"restored\":0,\"message\":\"Tidak ada snapshot baseline OEM yang tersimpan.\"}".to_string();
+        };
+        let (_, entries) = Self::parse_baseline_json(&raw);
+        let count = entries.len();
+        if count > 0 {
+            let cmd = Self::build_restore_command(&entries);
+            if !cmd.is_empty() {
+                let _ = Self::run_shell_ok(&cmd);
+            }
+        }
+        format!(
+            "{{\"ok\":true,\"restored\":{},\"message\":{}}}",
+            count,
+            Self::json_escape(&format!(
+                "Baseline OEM berhasil dipulihkan ({} parameter, termasuk key unset -> delete).",
+                count
+            ))
+        )
+    }
+
+    pub fn restore_baseline_on_uninstall() {
+        if Path::new(BASELINE_PATH).is_file() {
+            let _ = Self::restore_baseline();
+            let _ = fs::remove_file(BASELINE_PATH);
+        } else {
+            for scale in &[
+                "window_animation_scale",
+                "transition_animation_scale",
+                "animator_duration_scale",
+            ] {
+                let _ = Self::run_stdout("settings", &["put", "global", scale, "1.0"]);
+            }
+        }
+    }
+
+    pub fn read_blurs_mode() -> String {
+        if let Ok(m) = fs::read_to_string(BLURS_MODE_MARKER) {
+            let t = m.trim().to_ascii_lowercase();
+            if matches!(t.as_str(), "off" | "auto" | "oem") {
+                return t;
+            }
+        }
+        ConfigStore::get("devopts.blurs_mode")
+            .map(|s| s.trim().to_ascii_lowercase())
+            .filter(|s| matches!(s.as_str(), "off" | "auto" | "oem"))
+            .unwrap_or_else(|| "off".to_string())
+    }
+
+    pub(crate) fn should_disable_blurs_on_boot(mode: &str) -> bool {
+        mode == "off"
+    }
+
+    pub fn apply_boot_blurs_policy() {
+        let mode = Self::read_blurs_mode();
+        if Self::should_disable_blurs_on_boot(&mode) {
+            let _ = Self::run_shell_ok(
+                "[ \"$(settings get global disable_window_blurs 2>/dev/null)\" != \"1\" ] && settings put global disable_window_blurs 1 2>/dev/null; \
+                 setprop persist.sys.sf.disable_blurs 1 2>/dev/null",
+            );
+        }
+    }
+
+    pub fn apply_game_entry() {
+        let mode = Self::read_blurs_mode();
+        if mode == "auto" {
+            let orig = Self::run_stdout("settings", &["get", "global", "disable_window_blurs"])
+                .unwrap_or_else(|| "0".to_string());
+            let _ = fs::write(GAME_BLURS_ACTIVE_PATH, Self::normalize_setting_read(&orig));
+            let _ = Self::run_shell_ok(
+                "settings put global disable_window_blurs 1 2>/dev/null; setprop persist.sys.sf.disable_blurs 1 2>/dev/null",
+            );
+        }
+
+        let limit = ConfigStore::get("devopts.game_bg_process_limit")
+            .and_then(|s| s.trim().parse::<i32>().ok())
+            .unwrap_or(-1);
+        if (1..=8).contains(&limit) {
+            Self::capture_baseline_if_missing();
+            if !Path::new(GAME_BG_LIMIT_ORIG_PATH).exists() {
+                let cur = Self::run_stdout("device_config", &["get", "activity_manager", "max_cached_processes"])
+                    .unwrap_or_default();
+                let _ = fs::write(GAME_BG_LIMIT_ORIG_PATH, Self::normalize_setting_read(&cur));
+            }
+            let _ = Self::run_shell_ok(&format!(
+                "device_config put activity_manager max_cached_processes {} 2>/dev/null",
+                limit
+            ));
+        }
+    }
+
+    pub fn restore_game_exit() {
+        if let Ok(orig_blurs) = fs::read_to_string(GAME_BLURS_ACTIVE_PATH) {
+            let val = orig_blurs.trim();
+            if val == NULL_SENTINEL || val.is_empty() {
+                let _ = Self::run_shell_ok(
+                    "settings delete global disable_window_blurs 2>/dev/null; setprop persist.sys.sf.disable_blurs 0 2>/dev/null",
+                );
+            } else {
+                let _ = Self::run_shell_ok(&format!(
+                    "settings put global disable_window_blurs '{}' 2>/dev/null; setprop persist.sys.sf.disable_blurs '{}' 2>/dev/null",
+                    val, val
+                ));
+            }
+            let _ = fs::remove_file(GAME_BLURS_ACTIVE_PATH);
+        }
+
+        if let Ok(orig_limit) = fs::read_to_string(GAME_BG_LIMIT_ORIG_PATH) {
+            let val = orig_limit.trim();
+            if val == NULL_SENTINEL || val.is_empty() {
+                let _ = Self::run_shell_ok("device_config delete activity_manager max_cached_processes 2>/dev/null");
+            } else {
+                let _ = Self::run_shell_ok(&format!(
+                    "device_config put activity_manager max_cached_processes '{}' 2>/dev/null",
+                    val
+                ));
+            }
+            let _ = fs::remove_file(GAME_BG_LIMIT_ORIG_PATH);
+        }
+    }
+
+    pub fn set_option(key: &str, value: &str) -> String {
+        Self::capture_baseline_if_missing();
+        let caps = Self::probe_capabilities();
+        let norm_key = key.trim().to_ascii_lowercase();
+        let val = value.trim();
+
+        let (ok, msg) = match norm_key.as_str() {
+            "window_animation_scale" | "transition_animation_scale" | "animator_duration_scale" => {
+                let parsed = val.parse::<f32>().ok().map(|f| f.clamp(0.0, 2.0));
+                if let Some(scale) = parsed {
+                    let s_val = format!("{:.2}", scale)
+                        .trim_end_matches('0')
+                        .trim_end_matches('.')
+                        .to_string();
+                    let final_s = if s_val.contains('.') { s_val } else { format!("{}.0", s_val) };
+                    let success = Self::run_shell_ok(&format!(
+                        "settings put global {} {} 2>/dev/null",
+                        norm_key, final_s
+                    ));
+                    (success, format!("{} diatur ke {}x.", norm_key, final_s))
+                } else {
+                    (false, "Nilai skala animasi tidak valid.".to_string())
+                }
+            }
+            "all_animation_scales" => {
+                let parsed = val.parse::<f32>().ok().map(|f| f.clamp(0.0, 2.0));
+                if let Some(scale) = parsed {
+                    let s_val = if (scale - 0.25).abs() < 0.02 { "0.25".to_string() } else { format!("{}", scale) };
+                    let success = Self::run_shell_ok(&format!(
+                        "settings put global window_animation_scale {s} 2>/dev/null; \
+                         settings put global transition_animation_scale {s} 2>/dev/null; \
+                         settings put global animator_duration_scale {s} 2>/dev/null",
+                        s = s_val
+                    ));
+                    (success, format!("Semua skala animasi diatur ke {}x.", s_val))
+                } else {
+                    (false, "Nilai skala animasi tidak valid.".to_string())
+                }
+            }
+            "blurs_mode" | "disable_window_blurs" => {
+                if !caps.supports_window_blurs {
+                    return "{\"ok\":false,\"message\":\"Window blurs tidak didukung pada Android < 12.\"}".to_string();
+                }
+                let mode = match val.to_ascii_lowercase().as_str() {
+                    "off" | "1" | "true" | "disable" => "off",
+                    "auto" | "adaptive" => "auto",
+                    _ => "oem",
+                };
+                let _ = fs::create_dir_all("/data/adb/lynx");
+                let _ = fs::write(BLURS_MODE_MARKER, mode);
+                let _ = ConfigStore::set("devopts.blurs_mode", mode, "str");
+                let success = match mode {
+                    "off" => Self::run_shell_ok(
+                        "settings put global disable_window_blurs 1 2>/dev/null; setprop persist.sys.sf.disable_blurs 1 2>/dev/null",
+                    ),
+                    _ => Self::run_shell_ok(
+                        "settings put global disable_window_blurs 0 2>/dev/null; setprop persist.sys.sf.disable_blurs 0 2>/dev/null",
+                    ),
+                };
+                (success, format!("Mode Window Blurs diatur ke '{}'.", mode))
+            }
+            "cached_apps_freezer" => {
+                if !caps.supports_cached_apps_freezer {
+                    return "{\"ok\":false,\"message\":\"Cgroup freezer tidak didukung kernel/OS ini.\"}".to_string();
+                }
+                let target = match val.to_ascii_lowercase().as_str() {
+                    "enabled" | "1" | "true" => "enabled",
+                    "disabled" | "0" | "false" => "disabled",
+                    _ => "device_default",
+                };
+                let success = Self::run_shell_ok(&format!(
+                    "settings put global cached_apps_freezer {} 2>/dev/null",
+                    target
+                ));
+                (success, format!("Cached Apps Freezer diatur ke '{}'.", target))
+            }
+            "game_bg_process_limit" => {
+                let parsed = val.parse::<i32>().unwrap_or(-1);
+                let sanitized = if (1..=8).contains(&parsed) { parsed } else { -1 };
+                let ok = ConfigStore::set("devopts.game_bg_process_limit", &sanitized.to_string(), "int").is_ok();
+                if sanitized < 0 {
+                    Self::restore_game_exit();
+                }
+                (
+                    ok,
+                    if sanitized < 0 {
+                        "Batas proses latar game diatur ke Standar OEM.".to_string()
+                    } else {
+                        format!("Batas proses latar khusus saat bermain game diatur ke maks {} proses.", sanitized)
+                    },
+                )
+            }
+            "logd_size" | "persist.logd.size" => {
+                let target = match val.to_ascii_lowercase().as_str() {
+                    "off" | "0" => "off",
+                    "64k" | "65536" => "65536",
+                    "256k" | "262144" => "262144",
+                    "1m" | "1048576" => "1048576",
+                    "4m" | "4194304" => "4194304",
+                    "8m" | "8388608" => "8388608",
+                    _ => "262144",
+                };
+                let success = Self::run_shell_ok(&format!("setprop persist.logd.size {} 2>/dev/null", target));
+                (success, format!("Logger buffer size diatur ke {}.", target))
+            }
+            "stay_awake" | "stay_on_while_plugged_in" => {
+                let enable = matches!(val.to_ascii_lowercase().as_str(), "1" | "true" | "on");
+                let raw = if enable { "7" } else { "0" };
+                let success = Self::run_shell_ok(&format!(
+                    "settings put global stay_on_while_plugged_in {} 2>/dev/null",
+                    raw
+                ));
+                (
+                    success,
+                    if enable {
+                        "Stay Awake While Charging diaktifkan (AC/USB/Wireless)."
+                    } else {
+                        "Stay Awake While Charging dimatikan (aman untuk layar OLED)."
+                    }
+                    .to_string(),
+                )
+            }
+            "adb_verifier_disabled" | "verifier_verify_adb_installs" => {
+                let disable_verify = matches!(val.to_ascii_lowercase().as_str(), "1" | "true" | "disable" | "off");
+                let raw = if disable_verify { "0" } else { "1" };
+                let success = Self::run_shell_ok(&format!(
+                    "settings put global verifier_verify_adb_installs {} 2>/dev/null",
+                    raw
+                ));
+                (
+                    success,
+                    if disable_verify {
+                        "Verifikasi paket ADB dinonaktifkan (instalasi cepat)."
+                    } else {
+                        "Verifikasi paket ADB diaktifkan."
+                    }
+                    .to_string(),
+                )
+            }
+            "disable_phantom_procs" => {
+                if !caps.supports_phantom_guard {
+                    return "{\"ok\":false,\"message\":\"Phantom Process Killer hanya relevan pada Android 12+.\"}".to_string();
+                }
+                let disable = matches!(val.to_ascii_lowercase().as_str(), "1" | "true" | "on");
+                let success = if disable {
+                    Self::run_shell_ok(
+                        "settings put global settings_enable_monitor_phantom_procs false 2>/dev/null; \
+                         device_config put activity_manager max_phantom_processes 2147483647 2>/dev/null; \
+                         device_config set_sync_disabled_for_tests persistent 2>/dev/null",
+                    )
+                } else {
+                    Self::run_shell_ok(
+                        "device_config set_sync_disabled_for_tests none 2>/dev/null; \
+                         settings put global settings_enable_monitor_phantom_procs true 2>/dev/null; \
+                         device_config put activity_manager max_phantom_processes 32 2>/dev/null",
+                    )
+                };
+                (
+                    success,
+                    if disable {
+                        "Phantom Process Guard aktif (batas tak terbatas)."
+                    } else {
+                        "Phantom Process Killer dipulihkan ke standar Android (32)."
+                    }
+                    .to_string(),
+                )
+            }
+            _ => (false, format!("Opsi pengembang tidak dikenal: {}", key)),
+        };
+
+        format!(
+            "{{\"ok\":{},\"message\":{}}}",
+            ok,
+            Self::json_escape(&msg)
+        )
+    }
+
+    pub fn status_json() -> String {
+        let caps = Self::probe_capabilities();
+        let out = Self::run_shell_stdout(
+            "echo \"W=$(settings get global window_animation_scale 2>/dev/null)\"; \
+             echo \"T=$(settings get global transition_animation_scale 2>/dev/null)\"; \
+             echo \"A=$(settings get global animator_duration_scale 2>/dev/null)\"; \
+             echo \"B=$(settings get global disable_window_blurs 2>/dev/null)\"; \
+             echo \"F=$(settings get global cached_apps_freezer 2>/dev/null)\"; \
+             echo \"S=$(settings get global stay_on_while_plugged_in 2>/dev/null)\"; \
+             echo \"V=$(settings get global verifier_verify_adb_installs 2>/dev/null)\"; \
+             echo \"P1=$(settings get global settings_enable_monitor_phantom_procs 2>/dev/null)\"; \
+             echo \"P2=$(device_config get activity_manager max_phantom_processes 2>/dev/null)\"; \
+             echo \"L=$(getprop persist.logd.size 2>/dev/null)\"",
+        );
+
+        let mut w = 1.0f32;
+        let mut t = 1.0f32;
+        let mut a = 1.0f32;
+        let mut blurs_disabled = false;
+        let mut freezer = "device_default".to_string();
+        let mut stay_awake = false;
+        let mut adb_verifier_disabled = false;
+        let mut phantom_mon = "";
+        let mut phantom_max = "";
+        let mut logd_size = "262144".to_string();
+
+        for line in out.lines() {
+            let trimmed = line.trim();
+            if let Some(v) = trimmed.strip_prefix("W=") {
+                if let Ok(f) = v.trim().parse::<f32>() { w = f; }
+            } else if let Some(v) = trimmed.strip_prefix("T=") {
+                if let Ok(f) = v.trim().parse::<f32>() { t = f; }
+            } else if let Some(v) = trimmed.strip_prefix("A=") {
+                if let Ok(f) = v.trim().parse::<f32>() { a = f; }
+            } else if let Some(v) = trimmed.strip_prefix("B=") {
+                blurs_disabled = v.trim() == "1";
+            } else if let Some(v) = trimmed.strip_prefix("F=") {
+                let vt = v.trim();
+                if matches!(vt, "enabled" | "disabled" | "device_default") {
+                    freezer = vt.to_string();
+                }
+            } else if let Some(v) = trimmed.strip_prefix("S=") {
+                stay_awake = v.trim().parse::<i32>().unwrap_or(0) > 0;
+            } else if let Some(v) = trimmed.strip_prefix("V=") {
+                adb_verifier_disabled = v.trim() == "0";
+            } else if let Some(v) = trimmed.strip_prefix("P1=") {
+                if v.trim() == "false" || v.trim() == "0" { phantom_mon = "off"; }
+            } else if let Some(v) = trimmed.strip_prefix("P2=") {
+                if v.trim().parse::<u64>().unwrap_or(32) >= 2_000_000_000 { phantom_max = "inf"; }
+            } else if let Some(v) = trimmed.strip_prefix("L=") {
+                let vt = v.trim();
+                if !vt.is_empty() {
+                    logd_size = match vt.to_ascii_uppercase().as_str() {
+                        "65536" | "64K" => "64K".to_string(),
+                        "262144" | "256K" => "256K".to_string(),
+                        "1048576" | "1M" => "1M".to_string(),
+                        "4194304" | "4M" => "4M".to_string(),
+                        "OFF" | "-1" | "0" => "OFF".to_string(),
+                        _ => vt.to_string(),
+                    };
+                }
+            }
+        }
+
+        let disable_phantom_procs = phantom_mon == "off" || phantom_max == "inf";
+        let blurs_mode = Self::read_blurs_mode();
+        let game_bg_limit = ConfigStore::get("devopts.game_bg_process_limit")
+            .and_then(|s| s.trim().parse::<i32>().ok())
+            .unwrap_or(-1);
+
+        let (baseline_captured, baseline_keys_count, baseline_timestamp) =
+            match fs::read_to_string(BASELINE_PATH) {
+                Ok(raw) => {
+                    let (ts, map) = Self::parse_baseline_json(&raw);
+                    (!map.is_empty(), map.len(), ts)
+                }
+                Err(_) => (false, 0, 0),
+            };
+
+        let driver_pkgs_json: Vec<String> = caps.driver_packages.iter().map(|p| Self::json_escape(p)).collect();
+
+        format!(
+            concat!(
+                "{{",
+                "\"sdk_version\":{},",
+                "\"supports_cached_apps_freezer\":{},",
+                "\"supports_window_blurs\":{},",
+                "\"supports_phantom_guard\":{},",
+                "\"supports_tether_offload\":{},",
+                "\"supports_game_driver\":{},",
+                "\"supports_angle\":{},",
+                "\"supports_bt_abs_vol\":{},",
+                "\"driver_packages\":[{}],",
+                "\"window_animation_scale\":{:.2},",
+                "\"transition_animation_scale\":{:.2},",
+                "\"animator_duration_scale\":{:.2},",
+                "\"disable_window_blurs\":{},",
+                "\"blurs_mode\":{},",
+                "\"cached_apps_freezer\":{},",
+                "\"game_bg_process_limit\":{},",
+                "\"disable_phantom_procs\":{},",
+                "\"logd_size\":{},",
+                "\"stay_awake\":{},",
+                "\"adb_verifier_disabled\":{},",
+                "\"baseline_captured\":{},",
+                "\"baseline_keys_count\":{},",
+                "\"baseline_timestamp\":{}",
+                "}}"
+            ),
+            caps.sdk_version,
+            caps.supports_cached_apps_freezer,
+            caps.supports_window_blurs,
+            caps.supports_phantom_guard,
+            caps.supports_tether_offload,
+            caps.supports_game_driver,
+            caps.supports_angle,
+            caps.supports_bt_abs_vol,
+            driver_pkgs_json.join(","),
+            w,
+            t,
+            a,
+            blurs_disabled,
+            Self::json_escape(&blurs_mode),
+            Self::json_escape(&freezer),
+            game_bg_limit,
+            disable_phantom_procs,
+            Self::json_escape(&logd_size),
+            stay_awake,
+            adb_verifier_disabled,
+            baseline_captured,
+            baseline_keys_count,
+            baseline_timestamp
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{DevOptsController, NULL_SENTINEL};
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn freezer_detection_requires_active_hierarchy_or_node() {
+        let no_freezer = "cpuset\t0\t12\t1\nmemory\t0\t90\t1\n";
+        let disabled_freezer = "freezer\t0\t0\t1\n";
+        let live_freezer = "cpuset\t0\t12\t1\nfreezer\t0\t344\t1\n";
+        assert!(!DevOptsController::has_cgroup_freezer(Some(no_freezer), false));
+        assert!(!DevOptsController::has_cgroup_freezer(Some(disabled_freezer), false));
+        assert!(DevOptsController::has_cgroup_freezer(Some(live_freezer), false));
+        assert!(DevOptsController::has_cgroup_freezer(None, true));
+    }
+
+    #[test]
+    fn baseline_json_roundtrip_and_null_delete_restore() {
+        let mut entries = BTreeMap::new();
+        entries.insert("global.cached_apps_freezer".to_string(), NULL_SENTINEL.to_string());
+        entries.insert("global.window_animation_scale".to_string(), "1.0".to_string());
+        entries.insert("prop.persist.logd.size".to_string(), NULL_SENTINEL.to_string());
+
+        let json = DevOptsController::serialize_baseline_json(1796214000, &entries);
+        let (ts, parsed) = DevOptsController::parse_baseline_json(&json);
+        assert_eq!(ts, 1796214000);
+        assert_eq!(parsed.get("global.cached_apps_freezer").map(String::as_str), Some(NULL_SENTINEL));
+        assert_eq!(parsed.get("global.window_animation_scale").map(String::as_str), Some("1.0"));
+
+        let restore_cmd = DevOptsController::build_restore_command(&parsed);
+        assert!(restore_cmd.contains("settings delete global cached_apps_freezer"));
+        assert!(restore_cmd.contains("settings put global window_animation_scale '1.0'"));
+        assert!(restore_cmd.contains("resetprop --delete persist.logd.size"));
+    }
+
+    #[test]
+    fn parse_driver_packages_discovers_angle_and_gamedriver() {
+        let raw = "package:com.android.angle\npackage:com.qualcomm.qti.gamedriver.kalama\npackage:com.other.app\n";
+        let (pkgs, has_gd, has_angle) = DevOptsController::parse_driver_packages(raw);
+        assert!(has_angle);
+        assert!(has_gd);
+        assert_eq!(pkgs.len(), 2);
+    }
+
+    #[test]
+    fn blurs_boot_policy_respects_oem_and_auto_modes() {
+        assert!(DevOptsController::should_disable_blurs_on_boot("off"));
+        assert!(!DevOptsController::should_disable_blurs_on_boot("auto"));
+        assert!(!DevOptsController::should_disable_blurs_on_boot("oem"));
+    }
+}

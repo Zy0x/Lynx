@@ -23,7 +23,7 @@ use crate::profile::user_catalog;
 use crate::state::{ConfigStore, DeviceState, ProfileStateManager, RecoveryReport};
 use crate::subsystems::{
     AdbController, ApplistController, ClusterController, CpuIdleController, CpusetController,
-    DisplayController, FlasherController, GameController, GpuController, IoController,
+    DevOptsController, DisplayController, FlasherController, GameController, GpuController, IoController,
     LifecycleHooks, MaintenanceController, MemoryController, NetworkController, SwapController,
     SystemController, ThermalController, TuiController,
 };
@@ -99,6 +99,7 @@ fn print_usage() {
         println!("  media status|set <mode> <true|false> [--restart-player]|restore  Preferensi decoder dan penerapan boot");
         println!("  zygote-guard status|reconcile|reset|enable|disable|restore    Penjaga integritas Zygote & USAP anti-POLLHUP");
         println!("  network apply|game|balance|set-algo|info");
+        println!("  devopts status|set <k> <v>|restore|boot-apply");
         println!("  adb status|enable|disable|set-port Kelola keep-alive ADB nirkabel dan port tetap");
         println!("  inspect scan|node <path>          Periksa parameter hardware sysfs/procfs");
         println!("  tunable set|apply|list|reset      Kelola pengaturan kernel dengan pemulihan otomatis");
@@ -1666,6 +1667,20 @@ fn main() {
                     }
                 }
                 _ => println!("{}", NetworkController::apply_universal()),
+            }
+        }
+        "devopts" => {
+            let sub = args.get(2).map(|s| s.as_str()).unwrap_or("status");
+            match sub {
+                "status" | "probe" => println!("{}", DevOptsController::status_json()),
+                "set" => {
+                    let k = args.get(3).map(|s| s.as_str()).unwrap_or("");
+                    let v = args.get(4).map(|s| s.as_str()).unwrap_or("");
+                    println!("{}", DevOptsController::set_option(k, v));
+                }
+                "restore" => println!("{}", DevOptsController::restore_baseline()),
+                "boot-apply" => DevOptsController::apply_boot_blurs_policy(),
+                _ => println!("{}", DevOptsController::status_json()),
             }
         }
         "adb" => {

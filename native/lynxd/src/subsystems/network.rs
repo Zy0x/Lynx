@@ -289,6 +289,7 @@ fn baseline_setting_keys() -> &'static [&'static str] {
         "wifi_framework_scan_interval_ms",
         "wifi_sleep_policy",
         "mobile_data_always_on",
+        "tether_offload_disabled",
         "wifi_watchdog_poor_network_test_enabled",
         "network_avoid_bad_wifi",
     ]
@@ -1593,6 +1594,10 @@ impl NetworkController {
             run_cmd_stdout("settings", &["get", "global", "mobile_data_always_on"])
                 .map(|v| v.trim() == "1")
                 .unwrap_or(false);
+        let tether_offload_enabled =
+            run_cmd_stdout("settings", &["get", "global", "tether_offload_disabled"])
+                .map(|v| v.trim() != "1")
+                .unwrap_or(true);
 
         let hw_radio_active = match radio.vendor {
             RadioVendor::MediaTekProc => SysfsReader::read_trimmed("/proc/net/wlan/cfg")
@@ -1684,7 +1689,7 @@ impl NetworkController {
                 "\"has_baseline\":{},\"active_preset\":{},",
                 "\"low_latency_active\":{},\"scan_guard_active\":{},\"qdisc_guard_active\":{},",
                 "\"tcp_buffers_scaled\":{},\"tcp_fastopen_active\":{},\"hw_radio_active\":{},",
-                "\"ipv6_disabled\":{},\"mobile_standby_active\":{},",
+                "\"ipv6_disabled\":{},\"mobile_standby_active\":{},\"tether_offload_enabled\":{},\"supports_tether_offload\":{},",
                 "\"interfaces\":[{}]",
                 "}}"
             ),
@@ -1724,6 +1729,8 @@ impl NetworkController {
             hw_radio_active,
             ipv6_disabled,
             mobile_standby_active,
+            tether_offload_enabled,
+            android_sdk >= 28,
             ifaces_json.join(",")
         )
     }
@@ -1856,6 +1863,18 @@ impl NetworkController {
                     },
                 )
             }
+            "tether_offload" | "tether_offload_disabled" => {
+                let mut o = ApplyOutcome::default();
+                o.record_setting("global", "tether_offload_disabled", if enabled { "0" } else { "1" });
+                (
+                    o,
+                    if enabled {
+                        "Akselerasi hardware tethering diaktifkan"
+                    } else {
+                        "Akselerasi hardware tethering dinonaktifkan"
+                    },
+                )
+            }
             _ => {
                 return format!(
                     "{{\"ok\":false,\"status\":\"UNSUPPORTED\",\"attempted\":0,\"verified\":0,\"unsupported\":1,\"message\":{}}}",
@@ -1916,6 +1935,14 @@ impl NetworkController {
                 outcome.merge(Self::apply_vendor_wifi_hooks(false, false));
                 outcome.record_write("/proc/sys/net/core/netdev_budget", "600");
                 outcome.record_write("/proc/sys/net/core/netdev_budget_usecs", "4000");
+                // Balance Wi-Fi power efficiency: disable mobile_data_always_on when Wi-Fi is primary
+                // unless the user explicitly enabled cellular_hot_standby in config.json.
+                let user_hot_standby = crate::state::ConfigStore::get("network.cellular_hot_standby")
+                    .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "true" | "1"))
+                    .unwrap_or(false);
+                if updated_cap.current_tcp_algo != "" && !user_hot_standby {
+                    outcome.record_setting("global", "mobile_data_always_on", "0");
+                }
                 let _ = fs::write(RADIO_OVERRIDE_LOCK_MARKER, "balance");
                 outcome.to_json("Profil Balance diterapkan (Kecepatan BBR + RPS penuh, Wi-Fi Power Save & CAM 0 terjaga).")
             }
@@ -1931,6 +1958,7 @@ impl NetworkController {
                 outcome.merge(Self::apply_tcp_buffers(true));
                 outcome.merge(Self::apply_tcp_fastopen(true, true));
                 outcome.merge(Self::apply_vendor_wifi_hooks(true, true));
+                outcome.record_setting("global", "mobile_data_always_on", "1");
                 outcome.record_write("/proc/sys/net/core/netdev_budget", "600");
                 outcome.record_write("/proc/sys/net/core/netdev_budget_usecs", "4000");
                 let _ = fs::write(RADIO_OVERRIDE_LOCK_MARKER, "gaming");

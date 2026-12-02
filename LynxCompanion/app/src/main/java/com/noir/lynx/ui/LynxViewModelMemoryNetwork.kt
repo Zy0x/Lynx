@@ -1340,6 +1340,16 @@ fun LynxViewModel.toggleAggressiveDoze(enabled: Boolean) {
 // ----------------------------------------------------------------
 
 fun LynxViewModel.setAccentColor(accent: String) {
-    _uiState.update { it.copy(selectedAccent = accent) }
+    val sanitized = accent.lowercase().takeIf {
+        it in setOf("cyan", "blue", "purple", "orange", "red", "green")
+    } ?: "cyan"
+    runCatching {
+        val ctx = LynxRepository.appContext ?: com.noir.lynx.LynxApp.instance
+        ctx.getSharedPreferences("lynx_app_preferences", android.content.Context.MODE_PRIVATE)
+            .edit()
+            .putString("selected_accent", sanitized)
+            .apply()
+    }
+    _uiState.update { it.copy(selectedAccent = sanitized) }
 }
 

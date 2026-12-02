@@ -654,6 +654,15 @@ private fun AudioBluetoothDevTab(
     viewModel: LynxViewModel
 ) {
     val audio = uiState.state.audio
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val hasBluetoothHw = remember(context) {
+        try {
+            context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_BLUETOOTH) ||
+                java.io.File("/sys/class/bluetooth").exists()
+        } catch (_: Exception) {
+            true
+        }
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // ── 1. Bluetooth A2DP & Volume Card ─────────────────────
@@ -705,12 +714,20 @@ private fun AudioBluetoothDevTab(
                 modifier = Modifier.padding(vertical = 10.dp)
             )
 
-            LynxSwitch(
-                label = "Disable Bluetooth Absolute Volume",
-                subLabel = "Memisahkan pengatur volume ponsel dan volume internal TWS/speaker Bluetooth (persist.bluetooth.disableabsvol) agar kenaikan volume lebih halus dan tidak terlalu keras di level rendah.",
-                checked = audio.disableAbsoluteVolume,
-                onCheckedChange = { viewModel.setAudioDisableAbsoluteVolume(it) }
-            )
+            if (hasBluetoothHw) {
+                LynxSwitch(
+                    label = "Disable Bluetooth Absolute Volume",
+                    subLabel = "Memisahkan pengatur volume ponsel dan volume internal TWS/speaker Bluetooth (persist.bluetooth.disableabsvol) agar kenaikan volume lebih halus dan tidak terlalu keras di level rendah.",
+                    checked = audio.disableAbsoluteVolume,
+                    onCheckedChange = { viewModel.setAudioDisableAbsoluteVolume(it) }
+                )
+            } else {
+                Text(
+                    text = "Bluetooth Absolute Volume tidak tersedia — hardware Bluetooth tidak terdeteksi pada perangkat ini.",
+                    color = AccentOrange,
+                    fontSize = 10.5.sp
+                )
+            }
         }
 
         // ── 2. Codec Bluetooth, LDAC & AVRCP Card ───────────────

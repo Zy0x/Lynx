@@ -211,7 +211,9 @@ internal object LynxGraphicsEngineRepository {
                 hwuiHintManagerEnabled = hwuiHintOn,
                 isHwuiHintManagerSupported = caps.isHwuiHintManagerSupported,
                 hwuiSkipEmptyDamageEnabled = hwuiSkipDmgOn,
-                isHwuiSkipEmptyDamageSupported = caps.isHwuiSkipEmptyDamageSupported
+                isHwuiSkipEmptyDamageSupported = caps.isHwuiSkipEmptyDamageSupported,
+                isGameDriverSupported = caps.isGameDriverSupported,
+                installedDriverPackages = caps.installedDriverPackages
             )
         } catch (e: Exception) {
             Log.e("LynxGraphicsEngine", "readGraphicsHwuiInfo failed", e)
@@ -246,6 +248,9 @@ internal object LynxGraphicsEngineRepository {
     suspend fun setUpdatableGameDriver(mode: String): Boolean = withContext(Dispatchers.IO) {
         try {
             val isAll = mode == "all_apps"
+            if (isAll && !com.noir.lynx.hardware.GraphicsPipelineProbe.detect().isGameDriverSupported) {
+                return@withContext false
+            }
             val script = """
                 settings put global updatable_driver_all_apps ${if (isAll) 1 else 0}
                 settings put global updatable_driver_production_all_apps ${if (isAll) 1 else 0}

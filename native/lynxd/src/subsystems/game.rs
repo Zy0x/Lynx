@@ -29,8 +29,9 @@ impl GameController {
 
     /// Engages aggressive low-latency game optimizations across scheduler, touch, render pipeline, and thermal guards.
     pub fn game_on(top_pid: Option<u32>) -> String {
-        // 1. Freeze OEM background throttlers
+        // 1. Freeze OEM background throttlers & engage optional game-only DevOpts (auto blurs / bg process limit)
         ThermalController::freeze_oem_throttlers();
+        crate::subsystems::DevOptsController::apply_game_entry();
 
         // 2. UCLAMP Min & Latency-Sensitive Allocation (Android 12+ cpuctl + legacy cpuset + global sysctl)
         let min_ratio = ConfigStore::get("game_min_ratio")
@@ -535,8 +536,9 @@ impl GameController {
 
     /// Disengages game mode, restoring standard system responsiveness and scheduler balance.
     pub fn game_off() -> String {
-        // 1. Unfreeze OEM Throttlers
+        // 1. Unfreeze OEM Throttlers & restore game-only DevOpts cleanly to baseline
         ThermalController::unfreeze_oem_throttlers();
+        crate::subsystems::DevOptsController::restore_game_exit();
         Self::ensure_sd_uhs_96mhz_if_cool(450);
 
         // 2. Reset UCLAMP (restore cpuctl, cgroup2, legacy cpuset, and global sysctl)

@@ -201,6 +201,8 @@ fun LazyListScope.tuningGpuCategoryItems(
                         installedApps = uiState.installedAppList,
                         supportedRates = uiState.supportedRefreshRates.ifEmpty { listOf(uiState.displayRefreshRate.takeIf { it > 0 } ?: 60) },
                         isAngleSupported = graphics.isAngleSupported,
+                        isGameDriverSupported = graphics.isGameDriverSupported,
+                        installedDriverPackages = graphics.installedDriverPackages,
                         onSaveRule = { rule -> viewModel.savePerAppGraphicsRule(rule, context) },
                         onDeleteRule = { pkg -> viewModel.deletePerAppGraphicsRule(pkg, context) }
                     )

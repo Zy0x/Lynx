@@ -100,6 +100,7 @@ internal object LynxStateParser {
             privateDnsMode = j?.optString("private_dns_mode", "off") ?: "off",
             privateDnsSpecifier = j?.optString("private_dns_specifier", "") ?: "",
             wifiGameAutoTrigger = j?.optBoolean("wifi_game_auto_trigger", true) ?: true,
+            tetherHardwareOffload = j?.optBoolean("tether_hardware_offload", true) ?: true,
         )
 
         private fun parseAudio(j: JSONObject?) = AudioConfig(

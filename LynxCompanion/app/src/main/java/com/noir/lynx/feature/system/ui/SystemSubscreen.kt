@@ -62,15 +62,16 @@ fun SystemTabRow(
 ) {
     val haptic = LocalHapticFeedback.current
     val tabs = listOf(
-        Triple(0, "Sistem & GSI", Icons.Default.Security),
-        Triple(1, "Deep Sysfs", Icons.Default.Tune),
-        Triple(2, "Alat Kernel", Icons.Default.Terminal)
+        Triple(0, "Sistem", Icons.Default.Security),
+        Triple(1, "Sysfs", Icons.Default.Tune),
+        Triple(2, "Kernel", Icons.Default.Terminal),
+        Triple(3, "Opsi Dev", Icons.Default.DeveloperMode)
     )
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .height(46.dp),
+            .height(48.dp),
         shape = RoundedCornerShape(12.dp),
         color = Color(0xFF10141E),
         border = BorderStroke(0.6.dp, Color(0x1AFFFFFF))
@@ -115,15 +116,16 @@ fun SystemTabRow(
                             imageVector = icon,
                             contentDescription = null,
                             tint = contentColor,
-                            modifier = Modifier.size(15.dp)
+                            modifier = Modifier.size(14.dp)
                         )
-                        Spacer(Modifier.width(5.dp))
+                        Spacer(Modifier.width(3.dp))
                         Text(
                             text = title,
                             color = contentColor,
-                            fontSize = 11.sp,
+                            fontSize = 10.5.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1,
+                            softWrap = false,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -150,7 +152,8 @@ fun SystemSubscreen(
         when (targetTab) {
             0 -> SystemGsiTabContent(uiState = uiState, viewModel = viewModel)
             1 -> DeepSysfsTabContent(uiState = uiState, viewModel = viewModel)
-            else -> KernelToolsTabContent(uiState = uiState, viewModel = viewModel)
+            2 -> KernelToolsTabContent(uiState = uiState, viewModel = viewModel)
+            else -> SystemDevOptsTabContent(uiState = uiState, viewModel = viewModel)
         }
     }
 }
@@ -2168,10 +2171,11 @@ fun SystemSwipeableSubscreen(
     val page0State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val page1State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val page2State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    val page3State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
 
     LynxTabPager(
-        pageCount = 3,
-        selectedPage = selectedSystemTab.coerceIn(0, 2),
+        pageCount = 4,
+        selectedPage = selectedSystemTab.coerceIn(0, 3),
         onPageSelected = { selectedSystemTab = it },
         tabRow = { curPage, onSelect ->
             SystemTabRow(
@@ -2187,7 +2191,8 @@ fun SystemSwipeableSubscreen(
         val listState = when (page) {
             0 -> page0State
             1 -> page1State
-            else -> page2State
+            2 -> page2State
+            else -> page3State
         }
         LazyColumn(
             state = listState,

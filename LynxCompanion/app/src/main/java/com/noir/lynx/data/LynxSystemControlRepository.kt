@@ -170,6 +170,8 @@ object LynxSystemControlRepository {
                         hwRadioActive = obj.optBoolean("hw_radio_active", false),
                         ipv6Disabled = obj.optBoolean("ipv6_disabled", false),
                         mobileStandbyActive = obj.optBoolean("mobile_standby_active", false),
+                        tetherOffloadEnabled = obj.optBoolean("tether_offload_enabled", true),
+                        supportsTetherOffload = obj.optBoolean("supports_tether_offload", false),
                         interfaces = ifaces
                     )
                 }

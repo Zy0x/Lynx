@@ -188,7 +188,8 @@ private fun LynxViewModel.syncStateFromEngine(info: NetworkEngineInfo) {
             tcpFastOpen = info.tcpFastopenActive,
             mtkHardwareAggregation = if (info.supportsHwRadio) info.hwRadioActive else false,
             ipv6Disabled = info.ipv6Disabled,
-            cellularHotStandby = info.mobileStandbyActive
+            cellularHotStandby = info.mobileStandbyActive,
+            tetherHardwareOffload = info.tetherOffloadEnabled
         )
         current.copy(
             networkEngineInfo = info,
@@ -269,6 +270,12 @@ fun LynxViewModel.setIpv6Disabled(enabled: Boolean) {
 fun LynxViewModel.setCellularHotStandby(enabled: Boolean) {
     launchNetworkFeatureUpdate("mobile_standby", "network.cellular_hot_standby", enabled) {
         it.copy(cellularHotStandby = enabled)
+    }
+}
+
+fun LynxViewModel.setTetherHardwareOffload(enabled: Boolean) {
+    launchNetworkFeatureUpdate("tether_offload", "network.tether_hardware_offload", enabled) {
+        it.copy(tetherHardwareOffload = enabled)
     }
 }
 

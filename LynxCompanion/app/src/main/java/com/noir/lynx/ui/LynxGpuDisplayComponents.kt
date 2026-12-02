@@ -84,6 +84,8 @@ fun PerAppGraphicsHubCard(
     installedApps: List<AppInfo>,
     supportedRates: List<Int> = listOf(60),
     isAngleSupported: Boolean = true,
+    isGameDriverSupported: Boolean = false,
+    installedDriverPackages: List<String> = emptyList(),
     onSaveRule: (PerAppGraphicsRule) -> Unit,
     onDeleteRule: (String) -> Unit,
     wrapInCard: Boolean = false,
@@ -498,31 +500,75 @@ fun PerAppGraphicsHubCard(
                     modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // 1. Driver Type
+                    // 1. Driver Type (Gated by genuine installed Game Driver package check)
                     Column {
                         Text("Tipe Driver GPU (AOSP)", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                        Text("Pilih varian driver GPU yang dialokasikan Android untuk game ini", fontSize = 10.sp, color = TextSecondary, modifier = Modifier.padding(bottom = 6.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(
-                                Pair("default", "Bawaan"),
-                                Pair("game", "Game Driver"),
-                                Pair("prerelease", "Prerelease")
-                            ).forEach { (type, label) ->
-                                val isSel = selectedDriver == type
-                                Surface(
-                                    onClick = { selectedDriver = type },
-                                    modifier = Modifier.weight(1f).heightIn(min = 40.dp),
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (isSel) cardAccent.copy(alpha = 0.2f) else BgElevated,
-                                    border = BorderStroke(1.dp, if (isSel) cardAccent else BorderGlass)
+                        val driverSubtitle = if (isGameDriverSupported) {
+                            "Pilih varian driver GPU terdeteksi (${installedDriverPackages.joinToString(", ").ifBlank { "AOSP Driver" }})"
+                        } else {
+                            "Paket Game/Prerelease Driver tidak terpasang pada ROM ini — tetap menggunakan driver bawaan sistem."
+                        }
+                        Text(driverSubtitle, fontSize = 10.sp, color = if (isGameDriverSupported) TextSecondary else AccentOrange, modifier = Modifier.padding(bottom = 6.dp))
+                        if (isGameDriverSupported) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf(
+                                    Pair("default", "Bawaan"),
+                                    Pair("game", "Game Driver"),
+                                    Pair("prerelease", "Prerelease")
+                                ).forEach { (type, label) ->
+                                    val isSel = selectedDriver == type
+                                    Surface(
+                                        onClick = { selectedDriver = type },
+                                        modifier = Modifier.weight(1f).heightIn(min = 40.dp),
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = if (isSel) cardAccent.copy(alpha = 0.2f) else BgElevated,
+                                        border = BorderStroke(1.dp, if (isSel) cardAccent else BorderGlass)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 6.dp)) {
+                                            Text(
+                                                text = label,
+                                                fontSize = 10.sp,
+                                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
+                                                color = if (isSel) cardAccent else TextSecondary,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = BgElevated.copy(alpha = 0.45f),
+                                border = BorderStroke(0.8.dp, BorderGlass),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 6.dp)) {
+                                    Text(
+                                        text = if (installedDriverPackages.isNotEmpty()) {
+                                            "Driver tersedia: ${installedDriverPackages.joinToString(", ")}"
+                                        } else {
+                                            "Tidak ada APK Game Driver eksternal"
+                                        },
+                                        color = TextSecondary,
+                                        fontSize = 10.sp,
+                                        modifier = Modifier.weight(1f).padding(end = 6.dp)
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(4.dp),
+                                        color = BgSurfaceLowest,
+                                        border = BorderStroke(0.6.dp, BorderGlass)
+                                    ) {
                                         Text(
-                                            text = label,
-                                            fontSize = 10.sp,
-                                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (isSel) cardAccent else TextSecondary,
-                                            textAlign = TextAlign.Center
+                                            text = "Bawaan Terkunci",
+                                            color = AccentOrange,
+                                            fontSize = 8.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                         )
                                     }
                                 }

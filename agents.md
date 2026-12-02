@@ -333,6 +333,10 @@ Setiap AI Agent yang bekerja pada repositori ini **WAJIB** mematuhi pedoman oper
      4. Jalankan pengujian fungsionalitas, rendering UI Compose, dan respon hardware langsung pada perangkat fisik.
 2. **Mandat Commit & Push Otomatis Pasca-Perubahan (Rule 16 Compliant)**:
    - Setelah setiap siklus perubahan, perbaikan, atau pengujian selesai divalidasi pada *local working tree*, agen **WAJIB** secara langsung melakukan `git commit` dan `git push` ke repositori GitHub tanpa menunggu perintah tambahan, dengan pesan commit yang deskriptif dan mencantumkan konteks perubahan (mematuhi Global Rule 16).
+   - **Mandat Ledger Rilis Faktual (`RELEASE_LEDGER.md` — Pekerjaan Default Wajib)**:
+     - Pada setiap rilis atau perubahan fitur/bugfix sebelum `git commit`, agen **WAJIB** memperbarui berkas [`RELEASE_LEDGER.md`](./RELEASE_LEDGER.md) secara faktual berdasarkan jejak nyata (`git log`, `module.prop`, `LynxCompanion/app/build.gradle.kts`, keluaran *test runner*, dan verifikasi perangkat fisik).
+     - Setiap entri ledger wajib mencatat: **Versi Modul & Revisi (`version` / `versionCode`)**, **Versi APK (`versionName` / `versionCode`)**, **Tanggal & Hash Commit** (`HEAD` / pendahulu), **SHA-256 Biner `lynxd`** (bila diubah), **Ringkasan Perubahan Terverifikasi per Sub-Sistem**, serta **Hasil Uji & Build Nyata** (jumlah lulus/gagal *unit test*, build `assembleRelease`, dan perangkat uji).
+     - **Dilarang Keras** mencatat fitur, angka performa, atau status lulus pengujian ke dalam `RELEASE_LEDGER.md` maupun `changelog.md` apabila tidak benar-benar dieksekusi dan diamati secara langsung pada sesi terkait.
 3. **Pengujian Nyata via ADB & Dynamic Connection Protocol (Dual-Device Laboratory Matrix)**:
    - Laboratorium pengembangan memiliki **2 perangkat fisik** dengan otoritas yang **berbeda secara mutlak**:
      1. **Perangkat Uji Utama (Active Read-Write Test Device)**: **Infinix Note 11S (`X698`, MediaTek Helio G96 / `mt6781`, Android 14, Magisk Root)** pada port tetap **`5555`**. Satu-satunya perangkat yang diizinkan menerima instalasi APK uji, penulisan sysfs live, dan penyimpanan berkas di `/storage/emulated/0/Debug/`.

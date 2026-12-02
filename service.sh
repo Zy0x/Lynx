@@ -43,9 +43,12 @@ fi
         done
     done
 
-    # Disable heavy window blurs only if not already disabled (avoids spawning Java `settings` on every boot)
-    [ "$(settings get global disable_window_blurs 2>/dev/null)" != "1" ] && settings put global disable_window_blurs 1 2>/dev/null
-    setprop persist.sys.sf.disable_blurs 1 2>/dev/null
+    # Respect user DevOpts Window Blurs preference (off | auto | oem) — never clobber 'oem'/'auto'
+    BLURS_MODE=$(cat /data/adb/lynx/devopts_blurs_mode 2>/dev/null | tr -d '\r\n ')
+    if [ -z "$BLURS_MODE" ] || [ "$BLURS_MODE" = "off" ]; then
+        [ "$(settings get global disable_window_blurs 2>/dev/null)" != "1" ] && settings put global disable_window_blurs 1 2>/dev/null
+        setprop persist.sys.sf.disable_blurs 1 2>/dev/null
+    fi
 
     # Universal Haptic & Vibrator strength restore (opt-in via Lynx Companion)
     HAPTIC_CONF="$MODPATH/haptic_boot.conf"

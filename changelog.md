@@ -1,3 +1,32 @@
+# Lynx Universal [Perombakan Pengaturan, Sistem Opsi Pengembang Dinamis Universal & Release Ledger] 7.0.0-RC528
+Released on: 2026-12-02
+> Lynx Kernel Manager v3.4.140 (Bundled `lynxd rev=1220`)
+
+### Perombakan Halaman Pengaturan & Preferensi (`SettingsTabContent.kt`, `LynxViewModel.kt`, `LynxViewModelMemoryNetwork.kt`)
+- **Persistensi Warna Aksen (`selected_accent`)**: Menyimpan pilihan aksen (`cyan`, `blue`, `purple`, `orange`, `red`, `green`) ke `SharedPreferences` (`lynx_app_preferences`) dan memulihkannya langsung saat `LynxViewModel` diinisialisasi sehingga tema tidak lagi kembali ke `cyan` saat ganti bahasa atau memulai ulang aplikasi.
+- **Kartu Ekosistem & Status Mesin Lynx Faktual**: Menampilkan status runtime *daemon* `lynxd` (PID, profil aktif, tombol **Mulai Ulang**), manajer root aktif dari `RootCapabilityChecker` (`KernelSU`/`APatch`/`Magisk`), chipset terdeteksi + status *anti-spoof*, status SELinux, dan versi modul beserta *rev* biner.
+- **Grid Swatch Tema Responsif (`AccentSwatchGrid`)**: Mengganti baris lingkaran tanpa label dengan grid responsif 3 kolom (`2` kolom di layar `< 300.dp`) berlabel nama warna + *contentDescription* aksesibel dan target sentuh `min = 48.dp`.
+- **Notifikasi & Gaya Feedback Profil**: Mengintegrasikan pengaturan `modeFeedbackStyle` (`jewel_top`, `jewel_bottom`, `system_toast`, `status_bar`, `disabled`) dan sakelar `Animasi Dual-Morph Kapsul` langsung dari Pengaturan.
+- **Utilitas Konfigurasi & Diagnostik**: Menambahkan tombol cepat **Ekspor Paket Diagnostik (.zip)**, **Salin Ringkasan Diagnostik**, **Cadangkan / Pulihkan `config.json`**, dan **Reset Konfigurasi Lynx ke Default** dengan dialog konfirmasi.
+
+### Relokasi Pemulihan Media Stok (`MediaCodecSubscreen.kt`)
+- Memindahkan **Pemulihan Media Stok & Default** dari tab Pengaturan Utama ke halaman **Akselerasi Video & Codec**, dilengkapi dialog konfirmasi sebelum menjalankan `resetprop -p --delete` dan me-restart `mediaserver` / `media.swcodec`.
+
+### Sistem Opsi Pengembang Dinamis — Universal Qualcomm & MediaTek (`devopts.rs`, `SystemDevOptsTab.kt`, `SystemSubscreen.kt`)
+- **Mesin Native & Snapshot OEM (`native/lynxd/src/subsystems/devopts.rs`, `runner.rs`, `game.rs`, `lifecycle_hooks.rs`, `service.sh`)**:
+  - Menambahkan sub-sistem `lynxd devopts` (`status | probe | set | restore | boot-apply`) dengan *capability probing* nyata (`/proc/cgroups` & `cgroup.freeze`, level SDK, `pm list packages` driver grafis, dan fitur hardware Bluetooth) tanpa penulisan buta.
+  - Menyimpan **Snapshot Baseline OEM** ke `/data/adb/lynx/devopts_baseline.json` sebelum modifikasi pertama dengan membedakan nilai `null` (`__NULL__` sentinel → `settings delete` / `resetprop --delete`) agar pemulihan manual maupun *uninstall* mengembalikan perangkat bersih ke kondisi pabrik.
+  - Mengganti penimpaan paksa `disable_window_blurs 1` saat boot (`service.sh` & `runner.rs`) menjadi kebijakan adaptif (`off` / `auto` / `oem`) yang menghormati pilihan pengguna.
+- **Tab Baru `Opsi Dev` (`SystemSubscreen.kt`, `SystemDevOptsTab.kt`, `LynxDevOptsRepository.kt`, `LynxViewModelDevOpts.kt`)**:
+  - Menambahkan tab ke-4 (`Opsi Dev`) di **Tuning → Sistem** tanpa menambah *bottom tab*, berisi: (1) *Animasi & Komposisi UI* (kontrol terpisah `window_animation_scale`, `transition_animation_scale`, `animator_duration_scale`, preset cepat, serta mode blur adaptif), (2) *Manajemen Proses & Memori* (`cached_apps_freezer` yang hanya aktif jika kernel cgroup freezer & SDK mendukung, *Dynamic Background Process Limit* khusus saat game yang otomatis pulih ke OEM saat keluar game, serta *Phantom Process Guard*), (3) *Debugging & Efisiensi* (`persist.logd.size`, `verifier_verify_adb_installs`, `stay_on_while_plugged_in` dengan dialog peringatan OLED), dan (4) kartu status & pemulihan *Snapshot OEM*.
+- **Integrasi Domain Terkait Tanpa Duplikasi (`network.rs`, `GraphicsPipelineProbe.kt`, `GraphicsDriverHwuiCard.kt`, `LynxGpuDisplayComponents.kt`, `AudioSubscreen.kt`)**:
+  - *GPU & Display*: Probing paket driver nyata (`DRIVER_PKGS` & `CAP_GAME_DRIVER=1`) agar pemilih *Updatable/Game Driver* hanya interaktif bila paket driver benar-benar terpasang.
+  - *Jaringan*: Menambahkan sakelar `Akselerasi Hardware Tethering` (`tether_offload_disabled`) dan menyelaraskan `mobile_data_always_on` (`0` saat *Balance* Wi-Fi untuk hemat baterai, `1` siaga saat *Game*).
+  - *Audio*: Memvalidasi hardware Bluetooth (`PackageManager.FEATURE_BLUETOOTH` & `/sys/class/bluetooth`) untuk *Disable Bluetooth Absolute Volume* di `AudioBluetoothDevTab`.
+
+### Pelacakan Perubahan & Tata Kelola Rilis (`RELEASE_LEDGER.md`, `AGENTS.md`)
+- Menambahkan `RELEASE_LEDGER.md` sebagai catatan kronologis terverifikasi dari commit awal repositori (`1ddb2bba`, 2023-08-05) hingga generasi V7 terkini (`7.0.0-RC528`), serta menetapkan pembaruannya sebagai pekerjaan default wajib di `AGENTS.md`.
+
 # Lynx Universal [Perbaikan UI Pemulihan Flasher & Eliminasi Lag/Force Close Halaman Akselerasi Video & Codec] 7.0.0-RC527
 Released on: 2026-12-02
 > Lynx Kernel Manager v3.4.139 (Bundled `lynxd rev=1219`)

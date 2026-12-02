@@ -56,8 +56,41 @@ fun GraphicsDriverHwuiCard(
         Column(Modifier.fillMaxWidth()) {
         // ── 1. UPDATABLE GAME DRIVER ──
         Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
-            Text("Driver Game Khusus", color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-            Text("Aktifkan driver GPU terpisah untuk performa gaming yang lebih optimal", color = TextSecondary, fontSize = 10.sp, modifier = Modifier.padding(bottom = 6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Driver Game Khusus", color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = if (graphics.isGameDriverSupported) BgElevated else BgSurfaceLowest,
+                    border = BorderStroke(0.6.dp, if (graphics.isGameDriverSupported) cardAccent.copy(alpha = 0.45f) else BorderGlass)
+                ) {
+                    Text(
+                        text = if (graphics.isGameDriverSupported) "Paket Terdeteksi" else "Tidak Terpasang",
+                        color = if (graphics.isGameDriverSupported) cardAccent else AccentOrange,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
+            Text(
+                text = if (graphics.isGameDriverSupported) {
+                    "Aktifkan paket Updatable/Game Driver (${graphics.installedDriverPackages.joinToString(", ").ifBlank { "terdeteksi" }})"
+                } else {
+                    val pkgHint = if (graphics.installedDriverPackages.isNotEmpty()) {
+                        "Terdeteksi: ${graphics.installedDriverPackages.joinToString(", ")}. Paket Game Driver eksternal tidak terpasang di ROM ini."
+                    } else {
+                        "Paket Game Driver / Updatable Driver tidak terpasang di ROM ini."
+                    }
+                    pkgHint
+                },
+                color = TextSecondary,
+                fontSize = 10.sp,
+                modifier = Modifier.padding(bottom = 6.dp)
+            )
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
@@ -65,14 +98,16 @@ fun GraphicsDriverHwuiCard(
                     Pair("all_apps", "Driver Game (Semua App)")
                 ).forEach { (mode, label) ->
                     val isSel = graphics.updatableGameDriver == mode
+                    val canSelect = mode == "default" || graphics.isGameDriverSupported
                     Surface(
-                        onClick = { onSetGameDriver(mode) },
-                        modifier = Modifier.weight(1f),
+                        onClick = { if (canSelect) onSetGameDriver(mode) },
+                        enabled = canSelect,
+                        modifier = Modifier.weight(1f).alpha(if (canSelect) 1f else 0.45f),
                         shape = RoundedCornerShape(10.dp),
                         color = if (isSel) cardAccent.copy(alpha = 0.22f) else BgElevated,
                         border = BorderStroke(1.2.dp, if (isSel) cardAccent else BorderGlass)
                     ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 10.dp)) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp)) {
                             Text(label, color = if (isSel) cardAccent else TextSecondary, fontSize = 11.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal)
                         }
                     }

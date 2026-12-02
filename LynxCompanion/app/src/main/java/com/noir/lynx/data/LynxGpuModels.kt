@@ -167,7 +167,9 @@ data class GraphicsHwuiInfo(
     val hwuiHintManagerEnabled: Boolean = false,
     val isHwuiHintManagerSupported: Boolean = false,
     val hwuiSkipEmptyDamageEnabled: Boolean = true,
-    val isHwuiSkipEmptyDamageSupported: Boolean = false
+    val isHwuiSkipEmptyDamageSupported: Boolean = false,
+    val isGameDriverSupported: Boolean = false,
+    val installedDriverPackages: List<String> = emptyList(),
 ) {
     fun isBackendSupported(backend: String): Boolean = when (backend.lowercase()) {
         "auto", "skiagl" -> true
@@ -739,6 +741,8 @@ data class LynxUiState(
     val mountXStorageInfo: MountXStorageInfo = MountXStorageInfo(),
     val storageVolumes: List<StorageVolumeInfo> = emptyList(),
     val diagnosticHubState: com.noir.lynx.feature.system.model.DiagnosticHubState = com.noir.lynx.feature.system.model.DiagnosticHubState(),
+    val devOptsState: DevOptsState = DevOptsState(),
+    val isDevOptsLoading: Boolean = false,
 ) {
     fun resolveCpuTempC(): Int {
         val validZones = thermalZones.filter { it.tempC in 20f..115f }

@@ -28,7 +28,9 @@ data class GraphicsPipelineCapabilities(
     val hasResetprop: Boolean = false,
     val isEglMultifileCacheSupported: Boolean = false,
     val isHwuiHintManagerSupported: Boolean = false,
-    val isHwuiSkipEmptyDamageSupported: Boolean = false
+    val isHwuiSkipEmptyDamageSupported: Boolean = false,
+    val isGameDriverSupported: Boolean = false,
+    val installedDriverPackages: List<String> = emptyList()
 )
 
 object GraphicsPipelineProbe {
@@ -38,6 +40,13 @@ object GraphicsPipelineProbe {
 
     fun parseProbeOutput(lines: List<String>, sdkInt: Int): GraphicsPipelineCapabilities {
         val tokens = lines.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        val driverPkgs = lines
+            .firstOrNull { it.startsWith("DRIVER_PKGS=") }
+            ?.removePrefix("DRIVER_PKGS=")
+            ?.split(",")
+            ?.map { it.trim() }
+            ?.filter { it.isNotBlank() }
+            ?: emptyList()
         return GraphicsPipelineCapabilities(
             isVulkanSupported = "CAP_VULKAN=1" in tokens,
             isGraphiteSupported = ("CAP_GRAPHITE=1" in tokens) || sdkInt >= 35,
@@ -54,7 +63,9 @@ object GraphicsPipelineProbe {
             hasResetprop = "CAP_RESETPROP=1" in tokens,
             isEglMultifileCacheSupported = "CAP_EGL_MULTIFILE=1" in tokens,
             isHwuiHintManagerSupported = "CAP_HWUI_HINT_MGR=1" in tokens,
-            isHwuiSkipEmptyDamageSupported = "CAP_HWUI_SKIP_DAMAGE=1" in tokens
+            isHwuiSkipEmptyDamageSupported = "CAP_HWUI_SKIP_DAMAGE=1" in tokens,
+            isGameDriverSupported = "CAP_GAME_DRIVER=1" in tokens,
+            installedDriverPackages = driverPkgs
         )
     }
 
@@ -118,10 +129,16 @@ object GraphicsPipelineProbe {
             if has_str "graphite" ${'$'}HWUI_LIBS || has_str "skiagraphite" ${'$'}HWUI_LIBS; then
                 echo "CAP_GRAPHITE=1"
             fi
+            DRV_RAW=${'$'}(pm list packages 2>/dev/null | grep -iE 'angle|gamedriver|updatable_driver' | sed 's/^package://' | tr '\n' ',')
+            if [ -n "${'$'}DRV_RAW" ]; then
+                echo "DRIVER_PKGS=${'$'}DRV_RAW"
+            fi
+            if echo "${'$'}DRV_RAW" | grep -qiE 'gamedriver|updatable_driver'; then
+                echo "CAP_GAME_DRIVER=1"
+            fi
             if [ -d /apex/com.android.angle ] || ls /apex/com.android.angle* >/dev/null 2>&1 || \
                ls /vendor/lib64/egl/*ANGLE*.so /system/lib64/libEGL_angle.so >/dev/null 2>&1 || \
-               pm list packages 2>/dev/null | grep -q "com.android.angle" || \
-               settings list global 2>/dev/null | grep -q "angle_gl_driver"; then
+               echo "${'$'}DRV_RAW" | grep -qi "angle"; then
                 echo "CAP_ANGLE=1"
             fi
             if has_str "ro.hwui.texture_cache_size" ${'$'}HWUI_LIBS; then

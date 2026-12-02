@@ -374,17 +374,7 @@ impl LifecycleHooks {
         let _ = fs::remove_file(format!("{}/thermal_boot_mode.json", MODPATH));
         let _ = fs::remove_file(format!("{}/thermal_baseline.json", MODPATH));
 
-        for scale in &[
-            "window_animation_scale",
-            "transition_animation_scale",
-            "animator_duration_scale",
-        ] {
-            let _ = Command::new("settings")
-                .args(["put", "global", scale, "1.0"])
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .status();
-        }
+        crate::subsystems::DevOptsController::restore_baseline_on_uninstall();
 
         // 7. Restore Core Kernel & VM Tunables to Baseline Snapshot / Stock Defaults
         let _ = ProfileStateManager::revert();
