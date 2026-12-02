@@ -95,19 +95,21 @@ impl MediaController {
         Ok(values)
     }
 
-    fn supported(mode: &str) -> bool {
+    fn supported_with(
+        mode: &str,
+        codecs: &[catalog::CodecDeclaration],
+        prop_supported: bool,
+        rank_supported: bool,
+    ) -> bool {
         if mode == "system" {
             return true;
         }
-        if !MODES.contains(&mode) || !catalog::property_supported() {
+        if !MODES.contains(&mode) || !prop_supported {
             return false;
         }
-        if matches!(mode, "prefer_hardware" | "prefer_software")
-            && !catalog::rank_properties_supported()
-        {
+        if matches!(mode, "prefer_hardware" | "prefer_software") && !rank_supported {
             return false;
         }
-        let codecs = catalog::declared_codecs();
         codecs.iter().any(|c| {
             c.name.starts_with("OMX.")
                 && c.mime == "video/avc"
@@ -117,6 +119,16 @@ impl MediaController {
                     _ => true,
                 }
         })
+    }
+
+    fn supported(mode: &str) -> bool {
+        if mode == "system" {
+            return true;
+        }
+        let prop_supported = catalog::property_supported();
+        let rank_supported = catalog::rank_properties_supported();
+        let codecs = catalog::declared_codecs();
+        Self::supported_with(mode, &codecs, prop_supported, rank_supported)
     }
 
     fn apply(mode: &str) -> Result<bool, String> {
@@ -217,9 +229,12 @@ impl MediaController {
                     .all(|(key, target)| getprop(key).ok().as_ref() == Some(&target))
             })
             .unwrap_or(false);
+        let declared = catalog::declared_codecs();
+        let prop_supported = catalog::property_supported();
+        let rank_supported = catalog::rank_properties_supported();
         let supported: Vec<_> = MODES
             .iter()
-            .filter(|mode| Self::supported(mode))
+            .filter(|mode| Self::supported_with(mode, &declared, prop_supported, rank_supported))
             .map(|mode| quote(mode))
             .collect();
         let props: Vec<_> = KEYS
@@ -232,7 +247,6 @@ impl MediaController {
                 )
             })
             .collect();
-        let declared = catalog::declared_codecs();
         let has_hw_omx = declared.iter().any(|c| c.name.starts_with("OMX.") && !c.software);
         let has_hw_c2 = declared.iter().any(|c| c.name.starts_with("c2.") && !c.software);
         let codec2_hw_missing = has_hw_omx && !has_hw_c2;

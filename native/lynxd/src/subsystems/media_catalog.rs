@@ -2,6 +2,9 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 use std::process::Command;
+use std::sync::OnceLock;
+
+use crate::subsystems::SystemController;
 
 #[derive(Clone)]
 pub struct CodecDeclaration {
@@ -81,11 +84,13 @@ pub fn declared_codecs() -> Vec<CodecDeclaration> {
                     continue;
                 }
                 let software = name.starts_with("OMX.google.") || name.starts_with("c2.android.");
-                codecs.entry(name.clone()).or_insert(CodecDeclaration {
-                    name,
-                    mime,
-                    software,
-                });
+                codecs
+                    .entry((name.clone(), mime.clone()))
+                    .or_insert(CodecDeclaration {
+                        name,
+                        mime,
+                        software,
+                    });
             }
         }
     }
@@ -162,41 +167,37 @@ pub fn player_pids() -> Vec<u32> {
 }
 
 pub fn property_supported() -> bool {
-    // Inspect the implementation, rather than assuming every Android build supports the knob.
-    [
-        "/system/lib64/libsfplugin_ccodec.so",
-        "/system/lib/libsfplugin_ccodec.so",
-    ]
-    .iter()
-    .filter(|p| Path::new(p).is_file())
-    .any(|p| {
-        fs::read(p)
-            .map(|bytes| {
-                bytes
-                    .windows(b"debug.stagefright.ccodec".len())
-                    .any(|s| s == b"debug.stagefright.ccodec")
-            })
-            .unwrap_or(false)
+    static CACHED: OnceLock<bool> = OnceLock::new();
+    *CACHED.get_or_init(|| {
+        // Inspect the implementation via bounded streaming scan (avoids multi-MB heap allocations).
+        [
+            "/system/lib64/libsfplugin_ccodec.so",
+            "/system/lib/libsfplugin_ccodec.so",
+        ]
+        .iter()
+        .map(Path::new)
+        .filter(|p| p.is_file())
+        .any(|p| SystemController::binary_contains_bytes(p, b"debug.stagefright.ccodec"))
     })
 }
 
 pub fn rank_properties_supported() -> bool {
-    [
-        "/system/lib64/libstagefright.so",
-        "/system/lib/libstagefright.so",
-    ]
-    .iter()
-    .any(|path| {
-        fs::read(path)
-            .map(|bytes| {
-                [
-                    b"debug.stagefright.omx_default_rank".as_slice(),
-                    b"debug.stagefright.omx_default_rank.sw-other".as_slice(),
-                ]
-                .iter()
-                .all(|key| bytes.windows(key.len()).any(|window| window == *key))
-            })
-            .unwrap_or(false)
+    static CACHED: OnceLock<bool> = OnceLock::new();
+    *CACHED.get_or_init(|| {
+        [
+            "/system/lib64/libstagefright.so",
+            "/system/lib/libstagefright.so",
+        ]
+        .iter()
+        .map(Path::new)
+        .filter(|p| p.is_file())
+        .any(|p| {
+            SystemController::binary_contains_bytes(p, b"debug.stagefright.omx_default_rank")
+                && SystemController::binary_contains_bytes(
+                    p,
+                    b"debug.stagefright.omx_default_rank.sw-other",
+                )
+        })
     })
 }
 

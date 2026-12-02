@@ -1439,12 +1439,55 @@ private fun BootBackupVaultCard(
 // ============================================================================
 // 4. Emergency & Disaster Recovery Tools Card
 // ============================================================================
+private data class RebootTarget(
+    val mode: String,
+    val label: String,
+    val hint: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val accent: Color,
+    val confirmTitle: String,
+    val confirmBody: String
+)
+
 @Composable
 private fun FlasherSafetyToolsCard(
     onReboot: (String) -> Unit,
     onRequestResetStock: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
+    var pendingTarget by remember { mutableStateOf<RebootTarget?>(null) }
+
+    val targets = remember {
+        listOf(
+            RebootTarget(
+                mode = "system",
+                label = "Sistem",
+                hint = "Mulai ulang",
+                icon = Icons.Default.Refresh,
+                accent = AccentGreen,
+                confirmTitle = "Mulai Ulang Perangkat?",
+                confirmBody = "Perangkat akan dimulai ulang ke sistem Android. Simpan pekerjaan yang belum tersimpan terlebih dahulu."
+            ),
+            RebootTarget(
+                mode = "recovery",
+                label = "Recovery",
+                hint = "TWRP / OrangeFox",
+                icon = Icons.Default.Build,
+                accent = AccentOrange,
+                confirmTitle = "Masuk ke Recovery?",
+                confirmBody = "Perangkat akan dimulai ulang ke mode recovery. Gunakan tombol volume dan daya untuk navigasi jika layar sentuh tidak aktif."
+            ),
+            RebootTarget(
+                mode = "bootloader",
+                label = "Fastboot",
+                hint = "Bootloader",
+                icon = Icons.Default.Usb,
+                accent = AccentCyan,
+                confirmTitle = "Masuk ke Fastboot?",
+                confirmBody = "Perangkat akan dimulai ulang ke bootloader (fastboot). Hubungkan kabel USB ke komputer untuk perintah fastboot, atau tekan tombol daya untuk kembali."
+            )
+        )
+    }
 
     Surface(
         shape = RoundedCornerShape(20.dp),
@@ -1456,104 +1499,231 @@ private fun FlasherSafetyToolsCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Header
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(AccentGreen.copy(alpha = 0.15f))
-                        .border(BorderStroke(0.8.dp, AccentGreen.copy(alpha = 0.4f)), RoundedCornerShape(10.dp)),
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(AccentGreen.copy(alpha = 0.14f))
+                        .border(BorderStroke(0.8.dp, AccentGreen.copy(alpha = 0.35f)), RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(Icons.Default.Security, null, tint = AccentGreen, modifier = Modifier.size(20.dp))
                 }
-                Column {
-                    Text("ALAT PEMULIHAN & REBOOT", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = AccentGreen, letterSpacing = 0.5.sp)
-                    Text("Reboot Cepat & Restorasi Kernel OEM", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Pemulihan & Reboot",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        "Mulai ulang ke mode tertentu atau kembalikan tuning bawaan",
+                        fontSize = 11.5.sp,
+                        color = TextSecondary,
+                        lineHeight = 15.sp
+                    )
                 }
             }
 
+            // Section label
             Text(
-                text = "Pintasan cepat untuk me-reboot perangkat ke sistem, recovery mode (TWRP/OrangeFox), atau bootloader/fastboot, serta mengembalikan seluruh tuning sysfs kernel ke standar bawaan pabrik OEM.",
-                fontSize = 11.sp,
+                "MULAI ULANG KE",
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.SemiBold,
                 color = TextSecondary,
-                lineHeight = 15.sp
+                letterSpacing = 0.8.sp
             )
 
-            // Grid Tombol Reboot
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onReboot("system")
-                    },
-                    modifier = Modifier.weight(1f).height(48.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = BgElevated),
-                    border = BorderStroke(0.8.dp, BorderSubtle)
-                ) {
-                    Icon(Icons.Default.Refresh, null, tint = TextPrimary, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Reboot", fontSize = 11.sp, color = TextPrimary, fontWeight = FontWeight.Bold)
-                }
-
-                Button(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onReboot("recovery")
-                    },
-                    modifier = Modifier.weight(1f).height(48.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = BgElevated),
-                    border = BorderStroke(0.8.dp, AccentOrange.copy(alpha = 0.4f))
-                ) {
-                    Icon(Icons.Default.Build, null, tint = AccentOrange, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Recovery", fontSize = 11.sp, color = AccentOrange, fontWeight = FontWeight.Bold)
-                }
-
-                Button(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onReboot("bootloader")
-                    },
-                    modifier = Modifier.weight(1f).height(48.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = BgElevated),
-                    border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.4f))
-                ) {
-                    Icon(Icons.Default.Usb, null, tint = AccentCyan, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Fastboot", fontSize = 11.sp, color = AccentCyan, fontWeight = FontWeight.Bold)
+            // Responsive reboot targets: 3 tiles on normal widths, stacked rows on very narrow screens
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val compact = maxWidth < 300.dp
+                if (compact) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        targets.forEach { t ->
+                            RebootTargetRow(t) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                pendingTarget = t
+                            }
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        targets.forEach { t ->
+                            RebootTargetTile(t, Modifier.weight(1f).fillMaxHeight()) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                pendingTarget = t
+                            }
+                        }
+                    }
                 }
             }
 
-            // Tombol Reset Kernel Stock Safe
-            Button(
+            HorizontalDivider(color = BorderSubtle, thickness = 0.8.dp)
+
+            // Reset tuning (list-style row; text wraps naturally, never clipped)
+            Surface(
                 onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onRequestResetStock()
                 },
+                shape = RoundedCornerShape(14.dp),
+                color = AccentGreen.copy(alpha = 0.08f),
+                border = BorderStroke(0.8.dp, AccentGreen.copy(alpha = 0.3f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = AccentGreen.copy(alpha = 0.2f)),
-                border = BorderStroke(1.dp, AccentGreen.copy(alpha = 0.5f))
+                    .heightIn(min = 60.dp)
             ) {
-                Icon(Icons.Default.RestartAlt, null, tint = AccentGreen, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Reset Aman Tuning Kernel ke Bawaan (Stock Safe)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AccentGreen)
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(AccentGreen.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.RestartAlt, null, tint = AccentGreen, modifier = Modifier.size(18.dp))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Reset Tuning ke Bawaan",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary
+                        )
+                        Text(
+                            "Kembalikan CPU, GPU, thermal & I/O ke standar OEM. Tanpa mengubah partisi.",
+                            fontSize = 11.sp,
+                            color = TextSecondary,
+                            lineHeight = 14.sp
+                        )
+                    }
+                    Icon(Icons.Default.ChevronRight, null, tint = AccentGreen.copy(alpha = 0.8f), modifier = Modifier.size(20.dp))
+                }
             }
+        }
+    }
+
+    // Confirmation before any reboot (prevents accidental taps from restarting the device)
+    pendingTarget?.let { t ->
+        AlertDialog(
+            onDismissRequest = { pendingTarget = null },
+            icon = { Icon(t.icon, contentDescription = null, tint = t.accent) },
+            title = {
+                Text(t.confirmTitle, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp, textAlign = TextAlign.Center)
+            },
+            text = {
+                Text(t.confirmBody, color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        pendingTarget = null
+                        onReboot(t.mode)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = t.accent),
+                    modifier = Modifier.heightIn(min = 44.dp)
+                ) {
+                    Text("Mulai Ulang", color = Color.Black, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                OutlinedButton(
+                    onClick = { pendingTarget = null },
+                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    modifier = Modifier.heightIn(min = 44.dp)
+                ) {
+                    Text("Batal", color = TextSecondary)
+                }
+            },
+            containerColor = BgCard,
+            shape = RoundedCornerShape(16.dp)
+        )
+    }
+}
+
+@Composable
+private fun RebootTargetTile(target: RebootTarget, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = BgElevated,
+        border = BorderStroke(0.8.dp, target.accent.copy(alpha = 0.3f)),
+        modifier = modifier.heightIn(min = 92.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(target.accent.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(target.icon, contentDescription = null, tint = target.accent, modifier = Modifier.size(18.dp))
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                target.label,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                target.hint,
+                fontSize = 10.sp,
+                color = TextSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                lineHeight = 12.sp,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+@Composable
+private fun RebootTargetRow(target: RebootTarget, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = BgElevated,
+        border = BorderStroke(0.8.dp, target.accent.copy(alpha = 0.3f)),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(target.icon, contentDescription = null, tint = target.accent, modifier = Modifier.size(18.dp))
+            Column(Modifier.weight(1f)) {
+                Text(target.label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                Text(target.hint, fontSize = 10.5.sp, color = TextSecondary)
+            }
+            Icon(Icons.Default.ChevronRight, null, tint = TextSecondary, modifier = Modifier.size(18.dp))
         }
     }
 }

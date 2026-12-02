@@ -21,8 +21,9 @@ data class MediaDecoderState(
 class MediaDecoderViewModel : ViewModel() {
     private val mutable = MutableStateFlow(MediaDecoderState())
     val state = mutable.asStateFlow()
+    private var lastLoadedAtMs: Long = 0L
 
-    init { refresh() }
+    init { refresh(force = true) }
 
     fun select(mode: String) {
         if (mutable.value.busy || mode !in mutable.value.status.supportedModes) return
@@ -33,13 +34,15 @@ class MediaDecoderViewModel : ViewModel() {
         if (!mutable.value.busy) mutable.update { it.copy(applyOnBoot = enabled && it.selectedMode != "system", applied = false) }
     }
 
-    fun refresh() {
+    fun refresh(force: Boolean = true) {
         if (mutable.value.busy) return
+        if (!force && lastLoadedAtMs > 0L && (System.currentTimeMillis() - lastLoadedAtMs) < 3000L) return
         mutable.update { it.copy(busy = true) }
         viewModelScope.launch {
             runCatching { MediaDecoderRepository.read() }.onSuccess { status ->
+                lastLoadedAtMs = System.currentTimeMillis()
                 mutable.update { it.copy(status = status, selectedMode = status.configuredMode,
-                    applyOnBoot = status.applyOnBoot, busy = false) }
+                    applyOnBoot = status.applyOnBoot, busy = false, error = null) }
             }.onFailure { mutable.update { it.copy(busy = false, error = "status_unavailable") } }
         }
     }

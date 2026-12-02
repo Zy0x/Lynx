@@ -1,3 +1,27 @@
+# Lynx Universal [Perbaikan UI Pemulihan Flasher & Eliminasi Lag/Force Close Halaman Akselerasi Video & Codec] 7.0.0-RC527
+Released on: 2026-12-02
+> Lynx Kernel Manager v3.4.139 (Bundled `lynxd rev=1219`)
+
+### Peningkatan UI/UX Halaman Flasher & Partisi Boot (`FlasherSubscreen.kt`)
+- **Desain Ulang Kartu Pemulihan & Reboot (`FlasherSafetyToolsCard`, `RebootTargetTile`, `RebootTargetRow`)**:
+  - Mengganti baris tombol sempit dengan *grid* responsif 3 target (`Sistem`, `Recovery`, `Fastboot`) bertinggi seragam (`IntrinsicSize.Min`, target sentuh `min = 92.dp`) yang otomatis beralih menjadi daftar vertikal (`RebootTargetRow`, `min = 52.dp`) pada layar sempit (`< 300.dp`) agar label maupun keterangan tidak terpotong.
+  - Menambahkan dialog konfirmasi sebelum mengeksekusi aksi *reboot* untuk mencegah ketukan tidak disengaja.
+  - Mengubah tombol **Reset Tuning ke Bawaan** menjadi kartu baris bergaya daftar (`min = 60.dp`) dengan deskripsi lengkap yang membungkus teks secara alami serta ikon navigasi kanan.
+
+### Optimasi Dekoder Media, Tab Diagnostik Log & Sinkronisasi Biner (`media.rs`, `media_catalog.rs`, `MediaCodecSubscreen.kt`, `LogDiagnosticsSubscreen.kt`, `system/bin/lynxd`)
+- **Katalog Codec XML Native Instan & Pembaruan UI Media (`media.rs`, `media_catalog.rs`, `MediaDecoderRepository.kt`, `MediaDecoderViewModel.kt`, `MediaCodecSubscreen.kt`)**: Memprioritaskan katalog XML native `lynxd media status` (`declared_codecs` berindeks `(name, mime)`) agar halaman dekoder terbuka cepat (`< 20 ms`) tanpa bergantung pada panggilan Binder sinkron, disertai debouncing refresh 3 detik, deteksi VPU non-blocking berbasis `Build`, dan daftar codec terstruktur.
+- **Navigasi Tab Diagnostik Log (`LogDiagnosticsSubscreen.kt`)**: Menggunakan `LynxTabPager` untuk perpindahan antar kategori log yang konsisten dan responsif.
+- **Sinkronisasi Biner `lynxd`**: Memastikan `system/bin/lynxd` bit-identik (`SHA256: 2655FEDF5ED0944B3A4C1674B0CFF2DF6E7FFE0E1F62073FE30DD150EFC5E8AE`) dengan aset `lynxd` yang dibundel di APK (`v3.4.139`).
+
+### Perbaikan Performa & Anti-Force Close Halaman Akselerasi Video & Codec (`MediaCodecSubscreen.kt`, `MediaDecoderViewModel.kt`, `MediaDecoderRepository.kt`, `media.rs`, `media_catalog.rs`)
+- **Penghapusan Pemblokiran Main Thread & Komposisi Malas `LazyColumn` (`MediaCodecSubscreen.kt`, `MediaDecoderViewModel.kt`)**:
+  - Menghapus pemanggilan sinkron `Shell.cmd("getprop ...").exec()` dari dalam `remember {}` saat masuk layar (kini membaca `Build.*` secara instan dan menyegarkan properti lewat satu batch asinkron `Dispatchers.IO`).
+  - Mengonversi seluruh tata letak halaman dari `Column(verticalScroll)` menjadi `LazyColumn` dengan *stable item keys* serta menghilangkan panggilan ganda `refresh()` saat navigasi masuk.
+  - Memperbaiki batas tinggi `CodecExplorerSheet` (`height(380.dp)` eksplisit, kunci unik bebas tabrakan, filter chips dapat digulir, dan `OutlinedTextField` dengan tinggi min `52.dp`) untuk mencegah galat pengukuran *layout* di dalam `ModalBottomSheet`.
+- **Akselerasi Pembacaan Codec & Pencegahan Hang Binder (`MediaDecoderRepository.kt`, `media.rs`, `media_catalog.rs`)**:
+  - Memprioritaskan katalog `declared_codecs` dari `lynxd media status` terlebih dahulu sehingga pembukaan halaman tidak macet/ANR pada `MediaCodecList(ALL_CODECS)` ketika *mediaserver* atau `media.swcodec` sedang bermasalah.
+  - Mengoptimalkan `lynxd media status` dengan pemindaian *streaming* 256 KiB bercache (`OnceLock`) serta memanggil `declared_codecs()` cukup satu kali alih-alih empat kali berulang.
+
 # Lynx Universal [Perisai Fokus Statusbar/Shade, Sanitasi Native Daemon Foreground & Eliminasi `gpufreq_opp_freq` EFAULT] 7.0.0-RC526
 Released on: 2026-12-02
 > Lynx Kernel Manager v3.4.138 (Bundled `lynxd rev=1218`)

@@ -27,9 +27,8 @@ object MediaDecoderRepository {
     private val ENGINE get() = com.noir.lynx.data.LynxRepository.getLynxdPath()
     val modes = listOf("system", "omx_compat", "prefer_hardware", "prefer_software")
 
-    suspend fun read(): MediaDecoderStatus = withContext(Dispatchers.IO) {
-        // Android's registry is authoritative for advertised codecs, not a decode benchmark.
-        val registered = runCatching {
+    private fun queryAndroidRegisteredDecoders(): List<RegisteredDecoder> {
+        return runCatching {
             MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos.filterNot { it.isEncoder }.flatMap { info ->
                 info.supportedTypes.filter { it.startsWith("video/") }.map { mime ->
                     val kind = if (Build.VERSION.SDK_INT >= 29) {
@@ -39,11 +38,34 @@ object MediaDecoderRepository {
                 }
             }.distinctBy { it.name to it.mime }
         }.getOrDefault(emptyList())
+    }
+
+    suspend fun read(): MediaDecoderStatus = withContext(Dispatchers.IO) {
+        // Query native XML declaration catalog FIRST so opening MediaCodecSubscreen stays fast (<20ms)
+        // and never stalls on a deadlocked/wedged mediaserver or media.swcodec Binder service.
+        val result = Shell.cmd("[ -x '$ENGINE' ] && '$ENGINE' media status").exec()
+        val json = runCatching { JSONObject(result.out.joinToString("\n")) }.getOrNull()
+
+        val nativeDeclared = buildList {
+            val arr = json?.optJSONArray("declared_codecs")
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    val name = obj.optString("name")
+                    val mime = obj.optString("mime")
+                    if (name.isNotBlank() && mime.isNotBlank()) {
+                        val sw = obj.optBoolean("software", false)
+                        val kind = if (sw) "software" else "hardware"
+                        add(RegisteredDecoder(name, mime, kind))
+                    }
+                }
+            }
+        }.distinctBy { it.name to it.mime }
+
+        val registered = if (nativeDeclared.isNotEmpty()) nativeDeclared else queryAndroidRegisteredDecoders()
         val hasHwOmx = registered.any { it.name.startsWith("OMX.") && (it.kind == "hardware" || it.kind == "vendor") }
         val hasHwC2 = registered.any { it.name.startsWith("c2.") && (it.kind == "hardware" || it.kind == "vendor") }
         val defaultAsymmetry = hasHwOmx && !hasHwC2
-        val result = Shell.cmd("[ -x '$ENGINE' ] && '$ENGINE' media status").exec()
-        val json = runCatching { JSONObject(result.out.joinToString("\n")) }.getOrNull()
         val isAsymmetric = json?.optBoolean("codec2_hardware_missing") ?: defaultAsymmetry
         if (!result.isSuccess || json?.optBoolean("ok") != true) {
             return@withContext MediaDecoderStatus(registeredDecoders = registered, isCodecAsymmetric = isAsymmetric)

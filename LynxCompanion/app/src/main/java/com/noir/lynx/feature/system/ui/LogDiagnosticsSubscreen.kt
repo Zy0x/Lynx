@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.data.LynxUiState
+import com.noir.lynx.designsystem.controls.LynxTabPager
 import com.noir.lynx.designsystem.theme.*
 import com.noir.lynx.feature.system.model.AndroidCrashIncident
 import com.noir.lynx.feature.system.model.LogCategoryTab
@@ -53,6 +54,7 @@ fun LogDiagnosticsSubscreen(
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
     val diagState = uiState.diagnosticHubState
+    val tabs = remember { LogCategoryTab.values().toList() }
 
     LaunchedEffect(Unit) {
         viewModel.selectDiagnosticTab(diagState.selectedTab)
@@ -141,26 +143,48 @@ fun LogDiagnosticsSubscreen(
                             }
                         }
                     }
-
-                    // ── CATEGORY TAB BAR (ScrollableTabRow) ───────────────────
+                }
+            }
+        }
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            LynxTabPager(
+                pageCount = tabs.size,
+                selectedPage = diagState.selectedTab.ordinal,
+                onPageSelected = { page ->
+                    val targetTab = tabs.getOrNull(page) ?: return@LynxTabPager
+                    if (targetTab != diagState.selectedTab) {
+                        viewModel.selectDiagnosticTab(targetTab)
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+                tabRow = { activePage, onSelectPage ->
+                    val safePage = activePage.coerceIn(0, tabs.lastIndex)
+                    // ── CATEGORY TAB BAR (Swipe-synced ScrollableTabRow) ───
                     ScrollableTabRow(
-                        selectedTabIndex = diagState.selectedTab.ordinal,
+                        selectedTabIndex = safePage,
                         containerColor = BgCard,
                         contentColor = TextPrimary,
                         edgePadding = 12.dp,
                         indicator = { tabPositions ->
-                            TabRowDefaults.SecondaryIndicator(
-                                modifier = Modifier.tabIndicatorOffset(tabPositions[diagState.selectedTab.ordinal]),
-                                color = AccentCyan
-                            )
+                            if (safePage < tabPositions.size) {
+                                TabRowDefaults.SecondaryIndicator(
+                                    modifier = Modifier.tabIndicatorOffset(tabPositions[safePage]),
+                                    color = AccentCyan
+                                )
+                            }
                         },
                         divider = { HorizontalDivider(color = BorderGlass) }
                     ) {
-                        LogCategoryTab.values().forEach { tab ->
-                            val isSelected = diagState.selectedTab == tab
+                        tabs.forEachIndexed { index, tab ->
+                            val isSelected = safePage == index
                             Tab(
                                 selected = isSelected,
-                                onClick = { viewModel.selectDiagnosticTab(tab) },
+                                onClick = { onSelectPage(index) },
                                 modifier = Modifier.height(48.dp),
                                 text = {
                                     Row(
@@ -191,44 +215,43 @@ fun LogDiagnosticsSubscreen(
                         }
                     }
                 }
-            }
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp, vertical = 10.dp)
-        ) {
-            when (diagState.selectedTab) {
-                LogCategoryTab.KERNEL_PANIC -> KernelPanicTabContent(
-                    panic = diagState.kernelPanic,
-                    onRefresh = { viewModel.loadKernelPanicDetails() },
-                    onCopy = {
-                        clipboardManager.setText(AnnotatedString(diagState.kernelPanic.fullLog))
+            ) { page ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    when (tabs.getOrElse(page) { LogCategoryTab.KERNEL_PANIC }) {
+                        LogCategoryTab.KERNEL_PANIC -> KernelPanicTabContent(
+                            panic = diagState.kernelPanic,
+                            onRefresh = { viewModel.loadKernelPanicDetails() },
+                            onCopy = {
+                                clipboardManager.setText(AnnotatedString(diagState.kernelPanic.fullLog))
+                            }
+                        )
+                        LogCategoryTab.ANDROID_CRASH -> AndroidCrashTabContent(
+                            crashState = diagState.androidCrashes,
+                            onRefresh = { viewModel.loadAndroidCrashes() },
+                            onSelectIncident = { viewModel.selectAndroidCrashIncident(it) }
+                        )
+                        LogCategoryTab.LYNX_DAEMON -> LynxDaemonTabContent(
+                            daemonState = diagState.lynxDaemon,
+                            nativeStatus = uiState.nativeStatus,
+                            onFilterChange = { viewModel.loadLynxDaemonLogs(it) },
+                            onRefresh = { viewModel.loadLynxDaemonLogs(diagState.lynxDaemon.filter) },
+                            onCopy = {
+                                clipboardManager.setText(AnnotatedString(diagState.lynxDaemon.logs.joinToString("\n")))
+                            }
+                        )
+                        LogCategoryTab.LIVE_DMESG -> LiveDmesgTabContent(
+                            dmesgState = uiState.dmesgState,
+                            onLoadLogs = { viewModel.loadDmesgLog(it) },
+                            onCopy = {
+                                clipboardManager.setText(AnnotatedString(uiState.dmesgState.logs.joinToString("\n")))
+                            }
+                        )
                     }
-                )
-                LogCategoryTab.ANDROID_CRASH -> AndroidCrashTabContent(
-                    crashState = diagState.androidCrashes,
-                    onRefresh = { viewModel.loadAndroidCrashes() },
-                    onSelectIncident = { viewModel.selectAndroidCrashIncident(it) }
-                )
-                LogCategoryTab.LYNX_DAEMON -> LynxDaemonTabContent(
-                    daemonState = diagState.lynxDaemon,
-                    nativeStatus = uiState.nativeStatus,
-                    onFilterChange = { viewModel.loadLynxDaemonLogs(it) },
-                    onRefresh = { viewModel.loadLynxDaemonLogs(diagState.lynxDaemon.filter) },
-                    onCopy = {
-                        clipboardManager.setText(AnnotatedString(diagState.lynxDaemon.logs.joinToString("\n")))
-                    }
-                )
-                LogCategoryTab.LIVE_DMESG -> LiveDmesgTabContent(
-                    dmesgState = uiState.dmesgState,
-                    onLoadLogs = { viewModel.loadDmesgLog(it) },
-                    onCopy = {
-                        clipboardManager.setText(AnnotatedString(uiState.dmesgState.logs.joinToString("\n")))
-                    }
-                )
+                }
             }
 
             // ── MODAL SHEET FOR CRASH DETAIL INCIDENT ────────────────────────
