@@ -20,6 +20,7 @@ static LAST_CFG_MTIME_MS: AtomicU64 = AtomicU64::new(0);
 static LAST_CFG_SIZE: AtomicU64 = AtomicU64::new(0);
 static CACHED_REFRESH_LOCK_HZ: AtomicU32 = AtomicU32::new(0);
 static WAS_HZ_LOCKED: AtomicBool = AtomicBool::new(false);
+static WAS_GAME_HZ_LOCKED: AtomicBool = AtomicBool::new(false);
 static LAST_NVT_GAMING_STATE: AtomicU32 = AtomicU32::new(0); // 0=unset, 1=off, 2=on
 static NVT_WRITE_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
 
@@ -429,6 +430,10 @@ impl DisplayController {
         Self::apply_hz_auto_state(target_hz, sf_id, false);
     }
 
+    pub(crate) fn should_lock_android_refresh_bounds(is_gaming_or_perf: bool, active_game_marker: bool) -> bool {
+        is_gaming_or_perf || active_game_marker
+    }
+
     fn apply_hz_auto_state(target_hz: u32, sf_id: Option<i32>, is_gaming_or_perf: bool) {
         let target_str = target_hz.to_string();
 
@@ -441,14 +446,38 @@ impl DisplayController {
         Self::write_panel_fps_nodes(&target_str);
         Self::sync_cfs_and_hwc_for_hz(target_hz, is_gaming_or_perf);
 
-        // 3. Keep Android settings in genuine Auto range (min = low_hz, peak = high_hz, user = 0)
-        // so DisplayManager & LynxCompanion always reflect Auto rather than a fixed lock.
+        // 3. Keep Android settings locked to target_hz during gaming/perf to block 120<->60Hz VFP
+        // notification/overlay transitions; outside games keep genuine Auto range (min < peak, user = 0).
+        let game_locked = Self::should_lock_android_refresh_bounds(
+            is_gaming_or_perf,
+            Path::new("/dev/lynx_active_game").exists(),
+        );
         let modes = Self::get_display_modes();
         let low_str = format!("{}.0", modes.supported_rates.first().copied().unwrap_or(60));
         let high_str = format!("{}.0", modes.supported_rates.last().copied().unwrap_or(target_hz));
+        let lock_hz_str = format!("{}.0", target_hz);
         std::thread::spawn(move || {
-            Self::sync_android_auto_refresh_settings(&low_str, &high_str);
+            if game_locked {
+                Self::sync_android_game_lock_refresh_settings(&lock_hz_str, &target_str);
+            } else {
+                Self::sync_android_auto_refresh_settings(&low_str, &high_str);
+            }
         });
+    }
+
+    fn sync_android_game_lock_refresh_settings(hz_str: &str, target_str: &str) {
+        let cmd = format!(
+            "settings put system min_refresh_rate {hz} 2>/dev/null; \
+             settings put system peak_refresh_rate {hz} 2>/dev/null; \
+             settings put system user_refresh_rate {t} 2>/dev/null; \
+             settings put secure user_refresh_rate {t} 2>/dev/null; \
+             settings put global min_refresh_rate {hz} 2>/dev/null; \
+             settings put global peak_refresh_rate {hz} 2>/dev/null; \
+             settings put global user_refresh_rate {t} 2>/dev/null",
+            hz = hz_str,
+            t = target_str,
+        );
+        let _ = Self::run_cmd("sh", &["-c", &cmd]);
     }
 
     fn sync_android_auto_refresh_settings(min_hz_str: &str, peak_hz_str: &str) {
@@ -522,11 +551,17 @@ impl DisplayController {
                 Self::write_opt(node, &high_hz.to_string());
             }
 
-            // 3. Asynchronously keep Android settings in genuine Auto range (min < peak, user=0)
+            // 3. Preserve active-game refresh lock if in game, else keep genuine Auto range (min < peak, user=0)
+            let is_active_game = Path::new("/dev/lynx_active_game").exists();
             let low_str = format!("{}.0", modes.supported_rates.first().copied().unwrap_or(60));
             let high_str = format!("{}.0", high_hz);
+            let high_int_str = high_hz.to_string();
             std::thread::spawn(move || {
-                Self::sync_android_auto_refresh_settings(&low_str, &high_str);
+                if is_active_game {
+                    Self::sync_android_game_lock_refresh_settings(&high_str, &high_int_str);
+                } else {
+                    Self::sync_android_auto_refresh_settings(&low_str, &high_str);
+                }
             });
         }
     }
@@ -652,6 +687,10 @@ impl DisplayController {
 
         Self::sync_nvt_game_mode(is_game);
 
+        let was_game_locked = WAS_GAME_HZ_LOCKED.swap(is_game, Ordering::Relaxed);
+        let entered_game_lock = is_game && !was_game_locked;
+        let exited_game_lock = !is_game && was_game_locked;
+
         let current_hz = CURRENT_DISPLAY_HZ.load(Ordering::Relaxed);
         if target_hz != current_hz {
             let last_change = LAST_HZ_CHANGE_MS.load(Ordering::Relaxed);
@@ -672,6 +711,10 @@ impl DisplayController {
                     is_multitask
                 ));
             }
+        } else if entered_game_lock || exited_game_lock {
+            let sf_id = modes.sf_modes.iter().find(|(h, _)| *h == target_hz).map(|(_, id)| *id);
+            Self::apply_hz_auto_state(target_hz, sf_id, is_game);
+            LAST_GAME_HZ_VERIFY_MS.store(now_ms, Ordering::Relaxed);
         } else if is_game && target_hz >= 90 {
             // Anti-drift guard: every 10s during active gaming, verify SurfaceFlinger's real activeMode
             // was not silently downgraded to 60Hz by Android/DisplayManager (which causes 30fps VSync quantization).
@@ -815,5 +858,13 @@ mod tests {
         );
         assert_eq!(DisplayController::parse_nvt_game_mode_state("1\n"), Some(true));
         assert_eq!(DisplayController::parse_nvt_game_mode_state(""), None);
+    }
+
+    #[test]
+    fn android_refresh_bounds_lock_while_gaming_or_perf() {
+        assert!(!DisplayController::should_lock_android_refresh_bounds(false, false));
+        assert!(DisplayController::should_lock_android_refresh_bounds(true, false));
+        assert!(DisplayController::should_lock_android_refresh_bounds(false, true));
+        assert!(DisplayController::should_lock_android_refresh_bounds(true, true));
     }
 }

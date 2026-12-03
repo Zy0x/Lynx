@@ -10,6 +10,7 @@ const BASELINE_PATH: &str = "/data/adb/lynx/devopts_baseline.json";
 const BLURS_MODE_MARKER: &str = "/data/adb/lynx/devopts_blurs_mode";
 const GAME_BG_LIMIT_ORIG_PATH: &str = "/dev/lynx_orig_bg_limit";
 const GAME_BLURS_ACTIVE_PATH: &str = "/dev/lynx_auto_blurs_game";
+const GAME_HEADS_UP_ORIG_PATH: &str = "/data/adb/lynx/game_orig_heads_up";
 const NULL_SENTINEL: &str = "__NULL__";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -220,6 +221,7 @@ impl DevOptsController {
             "global.updatable_driver_all_apps",
             "global.updatable_driver_production_all_apps",
             "global.settings_enable_monitor_phantom_procs",
+            "global.heads_up_notifications_enabled",
             "secure.usb_audio_automatic_routing_disabled",
             "device_config.activity_manager.max_phantom_processes",
             "device_config.activity_manager.max_cached_processes",
@@ -319,6 +321,7 @@ impl DevOptsController {
         let _ = fs::remove_file(BLURS_MODE_MARKER);
         let _ = fs::remove_file(GAME_BG_LIMIT_ORIG_PATH);
         let _ = fs::remove_file(GAME_BLURS_ACTIVE_PATH);
+        let _ = fs::remove_file(GAME_HEADS_UP_ORIG_PATH);
         let _ = ConfigStore::set_batch(&[
             ("devopts.blurs_mode".to_string(), "oem".to_string(), Some("str".to_string())),
             ("devopts.game_bg_process_limit".to_string(), "-1".to_string(), Some("int".to_string())),
@@ -387,6 +390,46 @@ impl DevOptsController {
         }
     }
 
+    pub(crate) fn should_suppress_heads_up_in_game(cfg_val: Option<&str>) -> bool {
+        !matches!(
+            cfg_val.map(|v| v.trim().to_ascii_lowercase()).as_deref(),
+            Some("0" | "false" | "off" | "no")
+        )
+    }
+
+    pub(crate) fn build_heads_up_restore_command(saved: &str) -> String {
+        let trimmed = saved.trim();
+        if trimmed == NULL_SENTINEL || trimmed.is_empty() {
+            "settings delete global heads_up_notifications_enabled 2>/dev/null".to_string()
+        } else {
+            let clean = trimmed.replace('\'', "");
+            format!(
+                "settings put global heads_up_notifications_enabled '{}' 2>/dev/null",
+                clean
+            )
+        }
+    }
+
+    fn restore_game_heads_up_if_saved() -> bool {
+        let Ok(orig_hu) = fs::read_to_string(GAME_HEADS_UP_ORIG_PATH) else {
+            return false;
+        };
+        let cmd = Self::build_heads_up_restore_command(&orig_hu);
+        let _ = Self::run_shell_ok(&cmd);
+        let _ = fs::remove_file(GAME_HEADS_UP_ORIG_PATH);
+        true
+    }
+
+    pub fn recover_stale_game_overrides_on_boot() {
+        if !Path::new("/dev/lynx_active_game").exists() && Path::new(GAME_HEADS_UP_ORIG_PATH).exists() {
+            if Self::restore_game_heads_up_if_saved() {
+                crate::utils::Logger::info(
+                    "[DEVOPTS] Recovered stale heads-up notification setting from previous unexpected exit.",
+                );
+            }
+        }
+    }
+
     pub fn apply_game_entry() {
         let mode = Self::read_blurs_mode();
         if mode == "auto" {
@@ -396,6 +439,16 @@ impl DevOptsController {
             let _ = Self::run_shell_ok(
                 "settings put global disable_window_blurs 1 2>/dev/null; setprop persist.sys.sf.disable_blurs 1 2>/dev/null",
             );
+        }
+
+        if Self::should_suppress_heads_up_in_game(ConfigStore::get("game.suppress_heads_up").as_deref()) {
+            if !Path::new(GAME_HEADS_UP_ORIG_PATH).exists() {
+                let cur = Self::run_stdout("settings", &["get", "global", "heads_up_notifications_enabled"])
+                    .unwrap_or_default();
+                let _ = fs::create_dir_all("/data/adb/lynx");
+                let _ = fs::write(GAME_HEADS_UP_ORIG_PATH, Self::normalize_setting_read(&cur));
+            }
+            let _ = Self::run_shell_ok("settings put global heads_up_notifications_enabled 0 2>/dev/null");
         }
 
         let limit = ConfigStore::get("devopts.game_bg_process_limit")
@@ -416,6 +469,8 @@ impl DevOptsController {
     }
 
     pub fn restore_game_exit() {
+        let _ = Self::restore_game_heads_up_if_saved();
+
         if let Ok(orig_blurs) = fs::read_to_string(GAME_BLURS_ACTIVE_PATH) {
             let val = orig_blurs.trim();
             if val == NULL_SENTINEL || val.is_empty() {
@@ -807,5 +862,22 @@ mod tests {
         assert!(DevOptsController::should_disable_blurs_on_boot("off"));
         assert!(!DevOptsController::should_disable_blurs_on_boot("auto"));
         assert!(!DevOptsController::should_disable_blurs_on_boot("oem"));
+    }
+
+    #[test]
+    fn heads_up_game_suppression_policy_and_restore_command() {
+        assert!(DevOptsController::should_suppress_heads_up_in_game(None));
+        assert!(DevOptsController::should_suppress_heads_up_in_game(Some("true")));
+        assert!(!DevOptsController::should_suppress_heads_up_in_game(Some("false")));
+        assert!(!DevOptsController::should_suppress_heads_up_in_game(Some("0")));
+
+        assert_eq!(
+            DevOptsController::build_heads_up_restore_command("1\n"),
+            "settings put global heads_up_notifications_enabled '1' 2>/dev/null"
+        );
+        assert_eq!(
+            DevOptsController::build_heads_up_restore_command(NULL_SENTINEL),
+            "settings delete global heads_up_notifications_enabled 2>/dev/null"
+        );
     }
 }

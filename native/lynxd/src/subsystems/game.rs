@@ -29,8 +29,10 @@ impl GameController {
 
     /// Engages aggressive low-latency game optimizations across scheduler, touch, render pipeline, and thermal guards.
     pub fn game_on(top_pid: Option<u32>) -> String {
-        // 1. Freeze OEM background throttlers & engage optional game-only DevOpts (auto blurs / bg process limit)
+        // 1. Freeze OEM background throttlers, mark active game early for display touch guard,
+        //    & engage optional game-only DevOpts (auto blurs / bg process limit / heads-up suppress)
         ThermalController::freeze_oem_throttlers();
+        let _ = fs::write("/dev/lynx_active_game", "1\n");
         crate::subsystems::DevOptsController::apply_game_entry();
 
         // 2. UCLAMP Min & Latency-Sensitive Allocation (Android 12+ cpuctl + legacy cpuset + global sysctl)
@@ -98,7 +100,21 @@ impl GameController {
         if let Ok(output) = Command::new("settings").args(&["get", "system", "peak_refresh_rate"]).output() {
             let peak = String::from_utf8_lossy(&output.stdout).trim().to_string();
             if !peak.is_empty() && peak != "null" {
-                let _ = Command::new("settings").args(&["put", "system", "min_refresh_rate", &peak]).output();
+                let target_int = peak
+                    .parse::<f32>()
+                    .map(|v| (v.round() as u32).to_string())
+                    .unwrap_or_else(|_| peak.clone());
+                let cmd = format!(
+                    "settings put system min_refresh_rate {p} 2>/dev/null; \
+                     settings put system user_refresh_rate {t} 2>/dev/null; \
+                     settings put secure user_refresh_rate {t} 2>/dev/null; \
+                     settings put global min_refresh_rate {p} 2>/dev/null; \
+                     settings put global peak_refresh_rate {p} 2>/dev/null; \
+                     settings put global user_refresh_rate {t} 2>/dev/null",
+                    p = peak,
+                    t = target_int,
+                );
+                let _ = Command::new("sh").args(&["-c", &cmd]).output();
             }
         }
 
@@ -297,10 +313,10 @@ impl GameController {
                     if let Some(params) = crate::hardware::storage::StoragePolicy::profile_targets(dev, "performance") {
                         Self::apply_game_block_params(&dev.queue_path, &params);
                         Self::write_opt(dev.queue_path.join("iosched/front_merges"), "1");
-                        // Cap active-gaming SD DMA bursts to 128KB (restored to 1024KB in game_off) so
-                        // large coalesced transfers never head-of-line block random 32-45KB .blk asset slices
-                        // when stepping into new open-world areas (especially at 48MHz 22MB/s fallback).
-                        Self::write_opt(dev.queue_path.join("max_sectors_kb"), "128");
+                        // Allow up to 256KB DMA bursts during active gaming (matching read_ahead_kb=256 and
+                        // restored to 1024KB in game_off) so multi-MB .blk open-world area transitions pipeline
+                        // cleanly without stalling at 48MHz 22MB/s SD_HS fallback.
+                        Self::write_opt(dev.queue_path.join("max_sectors_kb"), "256");
                     }
                 }
                 continue;
@@ -592,7 +608,8 @@ impl GameController {
         // 4. Reset Audio Multiplier
         let _ = Command::new("setprop").args(&["af.fast_track_multiplier", "2"]).output();
 
-        // 5. Restore Refresh Rate (via DisplayController so Auto bounds & SurfaceFlinger locks restore cleanly)
+        // 5. Remove active game flag first so TouchDetector cannot race with Refresh Rate restoration
+        let _ = fs::remove_file("/dev/lynx_active_game");
         let _ = crate::subsystems::DisplayController::restore_refresh_rate();
 
         // Touch Game Mode Nodes Reset

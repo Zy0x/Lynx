@@ -124,6 +124,7 @@ impl DaemonRunner {
         crate::subsystems::GameController::offload_kswapd_kcompactd(boot_topo.little_mask);
         crate::subsystems::thermal::ThermalController::un_isolate_all_cpus();
         crate::subsystems::DevOptsController::apply_boot_blurs_policy();
+        crate::subsystems::DevOptsController::recover_stale_game_overrides_on_boot();
 
         let mut boot_window_done = Self::read_uptime_secs().map(|u| u > 180.0).unwrap_or(false);
         if !boot_window_done && !matches!(initial_profile.as_str(), "performance" | "extreme") {
