@@ -877,15 +877,58 @@ impl ChargingRegulator {
         false
     }
 
+    pub(crate) fn needs_udc_probe(
+        chg_type: &str,
+        usb_type: &str,
+        real_type: &str,
+        usb_cmax: i64,
+        adpv_mv: i64,
+        pd_active: bool,
+        typec_pd: bool,
+    ) -> bool {
+        if chg_type == "4" || chg_type == "9" || chg_type == "5" || chg_type == "7" {
+            return false;
+        }
+        if pd_active || typec_pd {
+            return false;
+        }
+        let usb_u = usb_type.trim().to_ascii_uppercase();
+        let real_u = real_type.trim().to_ascii_uppercase();
+        if real_u.contains("PD")
+            || real_u.contains("DCP")
+            || real_u.contains("HVDCP")
+            || usb_u.contains("PD")
+            || usb_u.contains("DCP")
+            || usb_u.contains("HVDCP")
+            || real_u.contains("SDP")
+            || real_u.contains("CDP")
+            || real_u.contains("PC")
+            || usb_u.contains("SDP")
+            || usb_u.contains("CDP")
+            || usb_u.contains("PC")
+        {
+            return false;
+        }
+        let bare_usb = real_u == "USB"
+            || real_u == "USB_FLOAT"
+            || (real_u.is_empty() && usb_u == "USB");
+        bare_usb && usb_cmax <= 900_000 && adpv_mv < 6500
+    }
+
     fn is_udc_host_configured() -> bool {
+        let mut saw_udc_state = false;
         if let Ok(entries) = fs::read_dir("/sys/class/udc") {
             for entry in entries.flatten() {
                 if let Some(st) = Self::read_node(&entry.path().join("state").to_string_lossy()) {
+                    saw_udc_state = true;
                     if st.trim().eq_ignore_ascii_case("configured") {
                         return true;
                     }
                 }
             }
+        }
+        if saw_udc_state {
+            return false;
         }
         Self::read_node("/sys/class/android_usb/android0/state")
             .or_else(|| Self::read_node("/sys/devices/virtual/android_usb/android0/state"))
@@ -909,7 +952,19 @@ impl ChargingRegulator {
         let typec_pd = Self::read_node("/sys/class/typec/port0-partner/supports_usb_power_delivery")
             .map(|v| v.trim().eq_ignore_ascii_case("yes"))
             .unwrap_or(false);
-        let udc_configured = Self::is_udc_host_configured();
+        let udc_configured = if Self::needs_udc_probe(
+            &chg_type,
+            &usb_type,
+            &real_type,
+            usb_cmax,
+            adpv_mv,
+            pd_active,
+            typec_pd,
+        ) {
+            Self::is_udc_host_configured()
+        } else {
+            false
+        };
         let now_sec = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
         let plugged_at = PLUGGED_AT_EPOCH.load(Ordering::Relaxed);
         let plugged_elapsed = if plugged_at > 0 { now_sec.saturating_sub(plugged_at) } else { 999 };
@@ -6785,6 +6840,18 @@ mod tests {
         assert!(ChargingRegulator::classify_is_laptop_port("", "USB", "USB_SDP", 500_000, 5000, false, false, false, 1));
         assert!(ChargingRegulator::classify_is_laptop_port("", "USB_CDP", "USB_CDP", 1_500_000, 5000, false, false, false, 1));
         assert!(ChargingRegulator::classify_is_laptop_port("", "USB", "USB_FLOAT", 500_000, 4860, false, false, false, 3));
+    }
+
+    #[test]
+    fn test_needs_udc_probe_skips_wall_chargers_and_avoids_spam() {
+        assert!(!ChargingRegulator::needs_udc_probe("4", "USB", "", 500_000, 5000, false, false));
+        assert!(!ChargingRegulator::needs_udc_probe("9", "USB", "", 500_000, 9500, false, false));
+        assert!(!ChargingRegulator::needs_udc_probe("", "USB", "USB_DCP", 500_000, 5000, false, false));
+        assert!(!ChargingRegulator::needs_udc_probe("", "USB", "USB_PD", 500_000, 9000, true, true));
+        assert!(!ChargingRegulator::needs_udc_probe("", "USB", "USB_HVDCP", 500_000, 9000, false, false));
+        assert!(!ChargingRegulator::needs_udc_probe("", "USB", "USB", 500_000, 9500, false, false));
+        assert!(ChargingRegulator::needs_udc_probe("", "USB", "USB", 500_000, 5000, false, false));
+        assert!(ChargingRegulator::needs_udc_probe("", "USB", "USB_FLOAT", 500_000, 4860, false, false));
     }
 
     #[test]
