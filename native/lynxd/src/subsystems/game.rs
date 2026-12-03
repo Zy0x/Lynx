@@ -349,7 +349,7 @@ impl GameController {
             for entry in entries.flatten() {
                 let p = entry.path();
                 if p.is_dir() && entry.file_name() != "features" {
-                    Self::write_opt(p.join("ram_thresh"), "10");
+                    Self::write_opt(p.join("ram_thresh"), "20");
                     Self::write_opt(p.join("readdir_ra"), "1");
                     Self::write_opt(p.join("ipu_policy"), "3");
                     Self::write_opt(p.join("discard_granularity"), "512");
@@ -730,6 +730,7 @@ impl GameController {
             for entry in entries.flatten() {
                 let p = entry.path();
                 if p.is_dir() && entry.file_name() != "features" {
+                    Self::write_opt(p.join("ram_thresh"), "10");
                     Self::write_opt(p.join("discard_granularity"), "16");
                 }
             }
@@ -1190,11 +1191,11 @@ impl GameController {
                     // nice -11 + RT I/O prio 0 lets them jump ahead of background writes on SD/UFS and burst
                     // onto idle Big/Prime cores without ever preempting nice -20 RenderBackend/MainGameLoop.
                     ThreadRole::AssetStreamLoader => (topo.all_mask, -11, true),
-                    // Continuous per-frame workers (UnityMultiRende, NativeThread, Job.Worker) stay on
-                    // non-prime worker pool so steady-state frame prep never thrashes L1/L2 on Big/Prime cores,
-                    // elevated to nice -12 + RT I/O so NativeThread asset/shader-cache reads jump ahead of
-                    // background Android writes when entering new open-world areas/buildings.
-                    ThreadRole::EngineHeavyWorker => (worker_mask, -12, true),
+                    // Continuous per-frame workers (UnityMultiRende, NativeThread, Job.Worker) get
+                    // topo.all_mask at nice -12 + RT I/O so they can borrow the ~35% idle headroom on
+                    // Big/Prime cores during frame submission & .blk asset decompression while nice -20
+                    // MainGameLoop/RenderBackend strictly preempt whenever runnable.
+                    ThreadRole::EngineHeavyWorker => (topo.all_mask, -12, true),
                     // GPU command/shader backend workers (e.g. Mali r32p1 mali-cmar-backe) handle synchronous
                     // pipeline/shader backend submission on new areas; allowing all_mask at nice -12 lets them
                     // burst onto idle Big/Prime cores while nice -20 RenderBackend/MainGameLoop strictly preempts.
