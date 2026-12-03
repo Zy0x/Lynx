@@ -166,6 +166,7 @@ impl DaemonRunner {
                 .duration_since(UNIX_EPOCH)
                 .unwrap_or_default()
                 .as_secs();
+            let current_screen = screen.detect();
 
             // Dynamic cooldown duration reload from Companion App / WebUI config
             if now.saturating_sub(last_cooldown_check) >= 2 {
@@ -237,7 +238,11 @@ impl DaemonRunner {
                 } else {
                     raw_active
                 };
-                if !active_str.is_empty() && active_str != decision_engine.current_profile() {
+                if !active_str.is_empty()
+                    && active_str != decision_engine.current_profile()
+                    && !(current_screen == ScreenState::Off
+                        && matches!(active_str, "performance" | "extreme"))
+                {
                     if matches!(active_str, "powersave" | "balance" | "performance" | "extreme" | "dormant") {
                         decision_engine.notify_applied(active_str);
                         crate::state::ConfigStore::sync_profile_markers(active_str, true);
@@ -292,8 +297,6 @@ impl DaemonRunner {
                     .output();
                 let _ = std::fs::remove_file("/data/local/tmp/lynx_cmd.sh");
             }
-
-            let current_screen = screen.detect();
 
             // Screen transition tracking
             if daemon_state.update_screen(current_screen, now) {
@@ -827,6 +830,9 @@ impl DaemonRunner {
                             break;
                         }
                         sleep(Duration::from_millis(250));
+                        if screen.active_node.is_some() && screen.detect() == ScreenState::Off {
+                            break;
+                        }
 
                         crate::subsystems::DisplayController::tick_dynamic_display_scaler(
                             fg_app.as_ref(),
@@ -844,12 +850,15 @@ impl DaemonRunner {
                         );
                     }
                 } else {
-                    let secs = (sleep_duration.as_secs()).max(1);
-                    for _ in 0..secs {
+                    let half_secs = (sleep_duration.as_millis() / 500).max(1);
+                    for _ in 0..half_secs {
                         if !DaemonLifecycle::is_running() || ChargingRegulator::is_hardware_plugged() {
                             break;
                         }
-                        sleep(Duration::from_secs(1));
+                        sleep(Duration::from_millis(500));
+                        if screen.active_node.is_some() && screen.detect() == ScreenState::Off {
+                            break;
+                        }
                         if active_prof != "extreme"
                             && (crate::daemon::TouchDetector::is_touch_recent(1000)
                                 || crate::daemon::TouchDetector::is_finger_down())

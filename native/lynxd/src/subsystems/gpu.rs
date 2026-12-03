@@ -32,6 +32,7 @@ static ACTIVE_PROFILE_IS_EXTREME: AtomicBool = AtomicBool::new(false);
 static ACTIVE_WORKLOAD_IS_HEAVY: AtomicBool = AtomicBool::new(false);
 static ACTIVE_GAME_PEAK_LOCK: AtomicBool = AtomicBool::new(false);
 static SCREEN_IS_ON: AtomicBool = AtomicBool::new(true);
+static SCREEN_OFF_IDLE_APPLIED: AtomicBool = AtomicBool::new(false);
 // 0 = powersave, 1 = balance, 2 = performance, 3 = extreme
 static ACTIVE_GPU_PROFILE_TIER: AtomicU8 = AtomicU8::new(1);
 
@@ -613,14 +614,18 @@ impl GpuController {
             return;
         }
 
-        // When screen is OFF, immediately drop to Idle (0 ms latency) for maximum deep sleep savings
+        // When screen is OFF, immediately drop to Idle (0 ms latency) on every transition
+        // (even if CURRENT_SCALER_STATE was still 0 after an external/static profile apply).
         if !is_screen_on {
-            if CURRENT_SCALER_STATE.load(Ordering::Relaxed) != 0 {
+            if !SCREEN_OFF_IDLE_APPLIED.swap(true, Ordering::Relaxed)
+                || CURRENT_SCALER_STATE.load(Ordering::Relaxed) != 0
+            {
                 CURRENT_SCALER_STATE.store(0, Ordering::Relaxed);
                 Self::apply_state_hardware(&gpu, DynamicGpuState::Idle);
             }
             return;
         }
+        SCREEN_OFF_IDLE_APPLIED.store(false, Ordering::Relaxed);
 
         let tier = DeviceTier::cached_live();
         let normalized_pct = normalized_gpu_compute_pct(gpu.cur_freq_mhz, gpu.max_freq_mhz, gpu.load_pct);

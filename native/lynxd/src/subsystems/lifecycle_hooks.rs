@@ -194,10 +194,25 @@ impl LifecycleHooks {
         }
 
         // 6. Universal & Platform-Specific Subsystem Optimization
+        // Resolve effective boot baseline preferring persistent `baseline_profile` over stale `active_profile`
+        // (e.g. if a reboot/crash occurred mid-game while `config.json` held `extreme`).
+        let existing_baseline = crate::daemon::DaemonRunner::read_baseline_profile();
+        let normalized_string: String = match existing_baseline.as_deref() {
+            Some("balanced") => "balance".to_string(),
+            Some(base) if matches!(base, "powersave" | "balance" | "performance" | "extreme") => {
+                base.to_string()
+            }
+            _ => match active_profile.as_str() {
+                "balanced" | "auto" => "balance".to_string(),
+                other => other.to_string(),
+            },
+        };
+        let normalized = normalized_string.as_str();
+
         // Pre-arm 60s cold-boot Big-Core thermal burst window immediately so early boot storm
         // does not choke Big cores at premature 56°C skin/adaptive thermal trip points.
-        let _ = ThermalController::start_cold_boot_burst(&active_profile);
-        if !matches!(active_profile.as_str(), "performance" | "extreme") {
+        let _ = ThermalController::start_cold_boot_burst(normalized);
+        if !matches!(normalized, "performance" | "extreme") {
             let (reniced, moved) =
                 crate::daemon::DaemonRunner::sanitize_background_priorities(true, None);
             if reniced > 0 || moved > 0 {
@@ -222,11 +237,6 @@ impl LifecycleHooks {
         // 8. Profile Action Execution (in-process, avoiding duplicate binary spawn & double network apply)
         // & Autonomous Daemon Spawning
         let lynxd_bin = format!("{}/system/bin/lynxd", MODPATH);
-        let normalized = if active_profile == "balanced" || active_profile == "auto" {
-            "balance"
-        } else {
-            active_profile.as_str()
-        };
 
         // Apply baseline profile directly in-process via transactional executor
         if let Some(profile) = crate::profile::get_profile_by_name(normalized) {
@@ -238,7 +248,9 @@ impl LifecycleHooks {
                 };
                 let plan = crate::apply::ExecutionPlan::build_named(&profile, display_name);
                 if crate::apply::ProfileExecutor::execute(&plan, false).is_ok() {
-                    ConfigStore::sync_baseline_marker(&plan.profile_name);
+                    if existing_baseline.is_none() {
+                        ConfigStore::sync_baseline_marker(&plan.profile_name);
+                    }
                     if plan.profile_name == "performance" || plan.profile_name == "extreme" {
                         crate::subsystems::NetworkController::apply_game();
                     }

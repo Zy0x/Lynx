@@ -132,10 +132,9 @@ impl DecisionEngine {
             self.adaptive.reset();
             self.cooldown.on_game_active();
             self.last_target_app = None;
-            // If screen turned off while in performance or extreme, cleanly revert to balance (or powersave) to save battery
-            // BUT if the device is plugged into power and baseline_profile is high performance, keep performance active!
-            let is_plugged = crate::hardware::ChargingRegulator::is_hardware_plugged();
-            if !is_plugged && (self.current_profile == "performance" || self.current_profile == "extreme") {
+            // Whenever screen turns OFF while in performance or extreme, ALWAYS revert to balance (or powersave)
+            // even if plugged into charger/USB, preventing pocket heat, idle drain, and stuck high-OPP clocks.
+            if self.current_profile == "performance" || self.current_profile == "extreme" {
                 self.session_override = None;
                 let fallback = match self.baseline_profile.as_str() {
                     "powersave" => "powersave",
@@ -143,7 +142,7 @@ impl DecisionEngine {
                 };
                 return DecisionAction::ApplyProfile {
                     target_profile: fallback,
-                    reason: "Screen turned OFF (Reverting to baseline to prevent pocket battery drain)"
+                    reason: "Screen turned OFF (Reverting high-performance profile to prevent idle/charging heat & battery drain)"
                         .to_string(),
                 };
             }
@@ -446,6 +445,20 @@ mod tests {
                 assert_eq!(target_profile, "balance");
             }
             _ => panic!("Expected ApplyProfile balance on Screen OFF"),
+        }
+    }
+
+    #[test]
+    fn test_decision_screen_off_reverts_extreme_baseline() {
+        let mut engine = DecisionEngine::new("extreme", 5);
+        let telemetry = make_test_telemetry();
+
+        let action = engine.evaluate(None, ScreenState::Off, &telemetry, 100);
+        match action {
+            DecisionAction::ApplyProfile { target_profile, .. } => {
+                assert_eq!(target_profile, "balance");
+            }
+            _ => panic!("Expected ApplyProfile balance on Screen OFF even with extreme baseline"),
         }
     }
 
