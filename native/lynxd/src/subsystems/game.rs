@@ -313,10 +313,10 @@ impl GameController {
                     if let Some(params) = crate::hardware::storage::StoragePolicy::profile_targets(dev, "performance") {
                         Self::apply_game_block_params(&dev.queue_path, &params);
                         Self::write_opt(dev.queue_path.join("iosched/front_merges"), "1");
-                        // Allow up to 256KB DMA bursts during active gaming (matching read_ahead_kb=256 and
-                        // restored to 1024KB in game_off) so multi-MB .blk open-world area transitions pipeline
-                        // cleanly without stalling at 48MHz 22MB/s SD_HS fallback.
-                        Self::write_opt(dev.queue_path.join("max_sectors_kb"), "256");
+                        // Cap active-gaming SD DMA bursts to 128KB (restored to 1024KB in game_off) so
+                        // large coalesced transfers never head-of-line block random 32-45KB .blk asset slices
+                        // when stepping into new open-world areas (especially at 48MHz 22MB/s fallback).
+                        Self::write_opt(dev.queue_path.join("max_sectors_kb"), "128");
                     }
                 }
                 continue;

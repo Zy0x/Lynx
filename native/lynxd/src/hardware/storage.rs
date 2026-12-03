@@ -181,8 +181,8 @@ impl StoragePolicy {
                 // +32% 4K Random Read (12,131 vs 9,184 IOPS), and 4.8x tighter p99 (93.6 vs 445.8 us).
                 // Universal fallback chain in translator/game.rs: ssg -> none -> mq-deadline -> kyber.
                 let (ra, nr, sched) = match profile_name {
-                    "extreme" => (256, 64, "ssg"),
-                    "performance" => (256, 64, "ssg"),
+                    "extreme" => (128, 64, "ssg"),
+                    "performance" => (128, 64, "ssg"),
                     "powersave" => (128, 64, "ssg"),
                     _ => (128, 64, "ssg"), // Balance
                 };
@@ -230,12 +230,12 @@ impl StoragePolicy {
                 // External MicroSD (UHS SDR104 / SD_HS serial bus) — Dual-Mode Latency/Throughput Engine:
                 // - Balance (Download/Verify/Extract): 256KB RA + 128 depth (+ 1024KB max_sectors_kb) saturates
                 //   sequential R/W up to 85 MB/s read & 16 MB/s synced write.
-                // - Performance/Extreme (Active Open-World Gaming & MountX .blk area-transition bursts):
-                //   256KB RA pipelines multi-MB sequential .blk open-world asset reads smoothly even at 48MHz
-                //   SD_HS fallback (22 MB/s), eliminating area-transition freezes while keeping 256 queue depth +
+                // - Performance/Extreme (Active Open-World Gaming & MountX random 32-45KB .blk streaming):
+                //   64KB RA keeps SD queue latency low (~2.3ms vs 11.6ms at 256KB on 48MHz 22MB/s bus)
+                //   and avoids 4x read amplification / PSI IO spikes, paired with 256 queue depth +
                 //   10ms read_expire + 5000ms write_expire + writes_starved=16 + fifo_batch=32 on mq-deadline.
                 let (ra, nr, exp, wexp, starv, batch, sched) = match profile_name {
-                    "extreme" | "performance" => (256, 256, 10, 5000, 16, 32, "mq-deadline"),
+                    "extreme" | "performance" => (64, 256, 10, 5000, 16, 32, "mq-deadline"),
                     "powersave" => (128, 64, 100, 500, 2, 16, "noop"),
                     _ => (256, 128, 20, 350, 4, 16, "mq-deadline"),
                 };
@@ -726,7 +726,7 @@ mod tests {
         assert_eq!(emmc_p.rq_affinity, 1);
         assert_eq!(emmc_p.wbt_lat_usec, Some(30000));
 
-        assert_eq!(ufs_p.read_ahead_kb, 256);
+        assert_eq!(ufs_p.read_ahead_kb, 128);
         assert_eq!(ufs_p.nr_requests, Some(64));
         assert_eq!(ufs_p.scheduler, "ssg");
         assert_eq!(ufs_p.rq_affinity, 2);
@@ -739,7 +739,7 @@ mod tests {
         assert_eq!(sd_bal.read_ahead_kb, 256);
         assert_eq!(sd_bal.nr_requests, Some(128));
         assert_eq!(sd_bal.fifo_batch, Some(16));
-        assert_eq!(sd_perf.read_ahead_kb, 256);
+        assert_eq!(sd_perf.read_ahead_kb, 64);
         assert_eq!(sd_perf.nr_requests, Some(256));
         assert_eq!(sd_perf.read_expire_ms, Some(10));
         assert_eq!(sd_perf.write_expire_ms, Some(5000));

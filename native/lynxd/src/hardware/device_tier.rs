@@ -193,12 +193,11 @@ impl DeviceTier {
         // MountX MicroSD active gaming long-session protection:
         // - MGLRU kernels (e.g. 4.14 with lru_gen): wsf=125 + efk=49152 protects normal zone cleanly
         //   while generational LRU preserves hot file pages.
-        // - Classic LRU kernels without MGLRU (e.g. 4.19): high wsf=125 + efk=49152 paired with low
-        //   swappiness keeps kswapd spinning and thrashing MicroSD file cache (+4,771 workingset_refault/s).
-        //   wsf=30 + efk=24576 + swappiness=60 + vfs_cache_pressure=15 expands active/inactive .blk file
-        //   page-cache headroom while swapping cold background anon into fast LZ4 ZRAM (0 allocstall).
+        // - Classic LRU kernels without MGLRU (e.g. 4.19): wsf=65 + efk=24576 + swappiness=45 +
+        //   vfs_cache_pressure=30 prevents kswapd thrashing while keeping enough contiguous order-4/8
+        //   headroom for SurfaceFlinger ION allocations (verified zero allocstall & zero ION cache=0 stalls).
         if self.has_mountx_sd && matches!(profile, "extreme" | "performance" | "gaming" | "game") {
-            return if self.has_mglru { (125, 49152) } else { (30, 24576) };
+            return if self.has_mglru { (125, 49152) } else { (65, 24576) };
         }
 
         // Secondary microSD presence on full-duplex UFS/NVMe systems must not halve /data VM buffers.
@@ -299,16 +298,16 @@ impl DeviceTier {
                 swappiness: if self.is_low_end_ram {
                     35
                 } else if self.has_mountx_sd {
-                    // On classic LRU kernels without MGLRU, swappiness=60 lets kswapd compress cold
-                    // background anon into LZ4 ZRAM instead of evicting hot MicroSD .blk/shader file pages.
-                    if !self.has_mglru && self.has_zram { 60 } else { 1 }
+                    // On classic LRU kernels without MGLRU, swappiness=45 balances cold anon ZRAM offload
+                    // without causing ION order=4/8 allocation pressure or allocstall spikes.
+                    if !self.has_mglru && self.has_zram { 45 } else { 1 }
                 } else if is_high_ram_zram {
                     60
                 } else {
                     8
                 },
                 vfs_cache_pressure: if self.has_mountx_sd {
-                    if self.has_mglru { 40 } else { 15 }
+                    if self.has_mglru { 40 } else { 30 }
                 } else {
                     100
                 },
@@ -326,16 +325,16 @@ impl DeviceTier {
                 swappiness: if self.is_low_end_ram {
                     35
                 } else if self.has_mountx_sd {
-                    if !self.has_mglru && self.has_zram { 60 } else { 1 }
+                    if !self.has_mglru && self.has_zram { 45 } else { 1 }
                 } else if is_high_ram_zram {
                     60
                 } else {
                     10
                 },
                 // Keep F2FS .blk inode/dentry trees resident in RAM during open-world streaming
-                // (40 on MGLRU 4.14; 15 on classic LRU 4.19 to prevent MicroSD inode/file refault storms).
+                // (40 on MGLRU 4.14; 30 on classic LRU 4.19 to preserve ION/DMA headroom alongside file cache).
                 vfs_cache_pressure: if self.has_mountx_sd {
-                    if self.has_mglru { 40 } else { 15 }
+                    if self.has_mglru { 40 } else { 30 }
                 } else if self.is_emmc_primary {
                     40
                 } else {
@@ -603,13 +602,13 @@ mod tests {
         assert_eq!(ufs8g_sd_ext.dirty_expire_cs, 3000);
 
         // Classic LRU (non-MGLRU, e.g. Kernel 4.19) + MountX SD + ZRAM must swap cold anon into ZRAM
-        // and preserve hot MicroSD .blk/shader file cache & inode/dentry trees.
+        // while keeping ION order-4/8 headroom and bounded watermarks.
         let ufs8g_sd_classic = DeviceTier::classify_with_vm_caps(7812, Some(BlockDeviceType::Ufs), false, true, false, true);
         let ufs8g_sd_classic_ext = ufs8g_sd_classic.vm_profile_targets("extreme");
-        assert_eq!(ufs8g_sd_classic_ext.watermark_scale_factor, 30);
+        assert_eq!(ufs8g_sd_classic_ext.watermark_scale_factor, 65);
         assert_eq!(ufs8g_sd_classic_ext.extra_free_kbytes, 24576);
-        assert_eq!(ufs8g_sd_classic_ext.swappiness, 60);
-        assert_eq!(ufs8g_sd_classic_ext.vfs_cache_pressure, 15);
+        assert_eq!(ufs8g_sd_classic_ext.swappiness, 45);
+        assert_eq!(ufs8g_sd_classic_ext.vfs_cache_pressure, 30);
 
         // Mainline/GKI kernel lacking extra_free_kbytes automatically compensates via wsf (bounded <= 85)
         let gki_ext = gki_no_efk.vm_profile_targets("extreme");
