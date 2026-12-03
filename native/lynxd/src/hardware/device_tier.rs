@@ -511,6 +511,66 @@ impl DeviceTier {
             _ => ("0", "0", "0"),
         }
     }
+
+    /// Universal tier-aware `schedutil` rate limits `(up_rate_limit_us, down_rate_limit_us)`
+    /// for `balance` mode: protects Low-RAM/eMMC/single-cluster devices with instant 1ms ramp
+    /// and 4ms hold while filtering tiny <4.5ms Big-core idle wakes on UFS devices.
+    pub fn balance_schedutil_rates(&self, is_little: bool, is_single_cluster: bool) -> (&'static str, &'static str) {
+        if self.is_low_end_ram || self.is_emmc_primary || is_single_cluster {
+            if is_little || is_single_cluster {
+                ("1000", "4000")
+            } else {
+                ("2000", "2500")
+            }
+        } else if is_little {
+            ("1500", "2500")
+        } else {
+            ("4500", "1500")
+        }
+    }
+
+    /// Universal background `cpu.uclamp.max` ceilings `(background_pct, system_background_pct)`.
+    /// Keeps `top-app` and `foreground` uncapped (`max`) so multitasking & app launches never lag,
+    /// while giving Low-RAM/eMMC background workers slightly more breathing room so FBE/swap I/O never stalls.
+    pub fn background_uclamp_max_pct(&self, profile_name: &str) -> Option<(u32, u32)> {
+        match profile_name {
+            "balance" | "balanced" => {
+                if self.is_low_end_ram || self.is_emmc_primary {
+                    Some((45, 70))
+                } else {
+                    Some((35, 60))
+                }
+            }
+            "powersave" | "battery" => {
+                if self.is_low_end_ram || self.is_emmc_primary {
+                    Some((40, 60))
+                } else {
+                    Some((30, 50))
+                }
+            }
+            _ => None,
+        }
+    }
+
+    /// Universal Auto-Hz `(kinetic_window_ms, step_down_dwell_ms)` for `balance` mode.
+    /// `TouchDetector::on_hardware_touch()` always ramps back to peak Hz in <1ms on touch contact.
+    pub fn balance_display_idle_windows_ms(&self, is_multitask: bool, is_social_feed: bool) -> (u64, u64) {
+        let low_tier = self.is_low_end_ram || self.is_emmc_primary;
+        if is_social_feed {
+            if low_tier { (5500, 1200) } else { (4500, 1200) }
+        } else if is_multitask {
+            (5500, 1500)
+        } else if low_tier {
+            (4500, 1200)
+        } else {
+            (3500, 1000)
+        }
+    }
+
+    /// Daemon idle loop sleep seconds in stationary `balance`/`powersave` mode.
+    pub fn balance_daemon_idle_sleep_secs(&self) -> u64 {
+        if self.is_low_end_ram || self.is_emmc_primary { 5 } else { 4 }
+    }
 }
 
 #[cfg(test)]
@@ -650,5 +710,38 @@ mod tests {
         assert_eq!(normalized_gpu_compute_pct(450, 450, 50), 50);
         assert_eq!(normalized_gpu_compute_pct(500, 1000, 50), 25);
         assert_eq!(normalized_gpu_compute_pct(375, 750, 80), 40);
+    }
+
+    #[test]
+    fn universal_balance_power_saving_respects_low_ram_emmc_vs_ufs_tiers() {
+        let low_emmc = DeviceTier::classify(3663, Some(BlockDeviceType::Emmc), false, false);
+        let ufs_8g = DeviceTier::classify(7812, Some(BlockDeviceType::Ufs), false, false);
+
+        // Low-RAM/eMMC keeps fast 1ms Little ramp & 4ms hold to avoid lag on weak CPUs
+        assert_eq!(low_emmc.balance_schedutil_rates(true, false), ("1000", "4000"));
+        assert_eq!(low_emmc.balance_schedutil_rates(false, false), ("2000", "2500"));
+        assert_eq!(low_emmc.balance_schedutil_rates(true, true), ("1000", "4000"));
+
+        // High-RAM UFS filters short <4.5ms Big-core idle wakes while launching apps instantly
+        assert_eq!(ufs_8g.balance_schedutil_rates(true, false), ("1500", "2500"));
+        assert_eq!(ufs_8g.balance_schedutil_rates(false, false), ("4500", "1500"));
+
+        // Background uclamp caps protect Low-RAM/eMMC breathing room (45/70%) vs UFS (35/60%)
+        assert_eq!(low_emmc.background_uclamp_max_pct("balance"), Some((45, 70)));
+        assert_eq!(ufs_8g.background_uclamp_max_pct("balance"), Some((35, 60)));
+        assert_eq!(low_emmc.background_uclamp_max_pct("powersave"), Some((40, 60)));
+        assert_eq!(ufs_8g.background_uclamp_max_pct("powersave"), Some((30, 50)));
+        assert_eq!(ufs_8g.background_uclamp_max_pct("extreme"), None);
+
+        // Display idle step-down gives Low-RAM/eMMC extra touch headroom
+        assert_eq!(low_emmc.balance_display_idle_windows_ms(false, false), (4500, 1200));
+        assert_eq!(ufs_8g.balance_display_idle_windows_ms(false, false), (3500, 1000));
+        assert_eq!(low_emmc.balance_display_idle_windows_ms(false, true), (5500, 1200));
+        assert_eq!(ufs_8g.balance_display_idle_windows_ms(false, true), (4500, 1200));
+        assert_eq!(ufs_8g.balance_display_idle_windows_ms(true, false), (5500, 1500));
+
+        // Daemon sleep cadence
+        assert_eq!(low_emmc.balance_daemon_idle_sleep_secs(), 5);
+        assert_eq!(ufs_8g.balance_daemon_idle_sleep_secs(), 4);
     }
 }

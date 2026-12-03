@@ -142,6 +142,7 @@ impl DaemonRunner {
         let monotonic_boot = std::time::Instant::now();
         let mut last_detect_instant = std::time::Instant::now();
         let mut last_cooldown_check = 0u64;
+        let mut last_dev_tele_sync = 0u64;
         let mut last_tmp_telemetry_sync = 0u64;
         let mut last_tmp_status_sync = 0u64;
         let mut last_tmp_status_sig = String::new();
@@ -692,8 +693,10 @@ impl DaemonRunner {
             let tier = crate::hardware::DeviceTier::cached_live();
             let is_plugged_now = ChargingRegulator::is_hardware_plugged();
             let tele_mirror_interval = if !is_plugged_now
-                && (active_prof == "balance" || active_prof == "powersave" || (active_prof == "extreme" && game_boost_active))
+                && (active_prof == "balance" || active_prof == "powersave")
             {
+                if tier.is_emmc_primary || tier.is_low_end_ram { 6u64 } else { 5u64 }
+            } else if !is_plugged_now && active_prof == "extreme" && game_boost_active {
                 5u64
             } else if tier.is_emmc_primary {
                 3u64
@@ -727,15 +730,24 @@ impl DaemonRunner {
                 mirror_status_tmp,
             );
 
-            // Unified hardware telemetry snapshot to RAM tmpfs (/dev/) every active cycle,
-            // mirroring to /data/local/tmp/ dynamically based on storage controller (3s eMMC / 2s UFS).
-            let unified_json = state.to_unified_json(
-                Some(active_prof),
-                Some(mod_name),
-                Some(mod_desc),
-                Some(std::process::id()),
-            );
-            Self::write_telemetry_snapshot(&unified_json, mirror_tele_tmp);
+            // Unified hardware telemetry snapshot to RAM tmpfs (/dev/):
+            // throttle JSON serialization in unplugged Balance/Powersave to >=3s (or on state change)
+            // to eliminate unnecessary CPU wake churn when idle or reading.
+            let refresh_dev_tele = status_changed
+                || is_plugged_now
+                || !matches!(active_prof, "balance" | "powersave")
+                || now.saturating_sub(last_dev_tele_sync) >= 3
+                || mirror_tele_tmp;
+            if refresh_dev_tele {
+                last_dev_tele_sync = now;
+                let unified_json = state.to_unified_json(
+                    Some(active_prof),
+                    Some(mod_name),
+                    Some(mod_desc),
+                    Some(std::process::id()),
+                );
+                Self::write_telemetry_snapshot(&unified_json, mirror_tele_tmp);
+            }
 
             // Dynamic Polling Interval per PROJECT.md interface contract:
             // - If ChargingRegulator::is_hardware_plugged() is true: loop interval <= 1 second (regardless of screen state).
@@ -756,7 +768,7 @@ impl DaemonRunner {
                             && !crate::daemon::TouchDetector::is_touch_recent(2500)
                             && !crate::daemon::TouchDetector::is_finger_down()
                         {
-                            Duration::from_secs(3) // Stationary daily idle: cut daemon wakeups 3x while breaking immediately on touch/plug-in
+                            Duration::from_secs(tier.balance_daemon_idle_sleep_secs())
                         } else if active_prof == "extreme" && game_boost_active {
                             Duration::from_secs(2) // Extreme locked-clock gaming: clocks are pinned, avoid 1Hz daemon CPU churn while keeping <=1s plug-in detection
                         } else {
@@ -813,15 +825,17 @@ impl DaemonRunner {
                 }
             } else {
                 // Active screen (unplugged):
-                // - In Extreme mode clocks are locked at peak OPP/Hz, so 250ms dynamic scaling sub-cycles are redundant CPU waste.
-                // - During active touch or Performance profile: 250ms sub-cycle ticks for instant 60<->120Hz & GPU scaling.
-                // - During stationary reading/idle in Balance/Powersave or locked Extreme: clean 1s sleep chunks with instant plug-in check.
+                // - In Extreme mode clocks are locked at peak OPP/Hz, so sub-cycle scaling is redundant CPU waste.
+                // - In Performance mode: 250ms sub-cycle ticks (4 Hz) for aggressive 60<->120Hz & GPU scaling.
+                // - In Balance/Powersave during active touch: 500ms sub-cycle ticks (2 Hz), relying on sub-1ms
+                //   TouchDetector::on_hardware_touch() for instant ramp-up while cutting daemon CPU wakeups in half.
                 let needs_subcycle = active_prof != "extreme"
                     && (active_prof == "performance"
                         || crate::daemon::TouchDetector::is_touch_recent(1500)
                         || crate::daemon::TouchDetector::is_finger_down());
                 if needs_subcycle {
-                    let chunks = (sleep_duration.as_millis() / 250).max(1);
+                    let tick_ms: u128 = if active_prof == "performance" { 250 } else { 500 };
+                    let chunks = (sleep_duration.as_millis() / tick_ms).max(1);
                     for _ in 0..chunks {
                         if !DaemonLifecycle::is_running() {
                             break;
@@ -829,7 +843,7 @@ impl DaemonRunner {
                         if ChargingRegulator::is_hardware_plugged() {
                             break;
                         }
-                        sleep(Duration::from_millis(250));
+                        sleep(Duration::from_millis(tick_ms as u64));
                         if screen.active_node.is_some() && screen.detect() == ScreenState::Off {
                             break;
                         }

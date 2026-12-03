@@ -29,4 +29,9 @@ if [ -f "$MODPATH/core/audio_policy_guard.sh" ]; then
     sh "$MODPATH/core/audio_policy_guard.sh" --early >/dev/null 2>&1 || true
 fi
 
+# Early cgroup v2 Freezer task_profiles.json guard (before system_server CachedAppOptimizer boots)
+if [ -f "$MODPATH/core/freezer_profile_guard.sh" ]; then
+    sh "$MODPATH/core/freezer_profile_guard.sh" --early >/dev/null 2>&1 || true
+fi
+
 exit 0

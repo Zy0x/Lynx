@@ -595,10 +595,17 @@ impl GameController {
         let _ = fs::remove_file("/dev/lynx_orig_bg_uclamp_max");
         let _ = fs::remove_file("/dev/lynx_orig_sysbg_uclamp_max");
 
-        // Balanced Schedutil Rate Limits (2ms snappy ramp-up, 3ms rapid drop to idle floor)
-        // Restore per-cluster Balance schedutil rate limits (Little 1500/3000us, Big 2500/2000us)
+        // Restore tier-aware Balanced schedutil rate limits
+        let tier = crate::hardware::DeviceTier::cached_live();
+        let is_single_cluster = HardwareCapability::resolve_cpu().policies.len() <= 1;
+        let (little_up, little_dn) = tier.balance_schedutil_rates(true, is_single_cluster);
+        let (big_up, big_dn) = tier.balance_schedutil_rates(false, is_single_cluster);
         for id in 0..16 {
-            let (up_us, down_us) = if id == 0 { ("1500", "3000") } else { ("2500", "2000") };
+            let (up_us, down_us) = if is_single_cluster || id == 0 {
+                (little_up, little_dn)
+            } else {
+                (big_up, big_dn)
+            };
             Self::write_opt(
                 format!("/sys/devices/system/cpu/cpufreq/policy{}/schedutil/up_rate_limit_us", id),
                 up_us,
@@ -608,8 +615,8 @@ impl GameController {
                 down_us,
             );
         }
-        Self::write_opt("/sys/devices/system/cpu/cpufreq/schedutil/up_rate_limit_us", "1500");
-        Self::write_opt("/sys/devices/system/cpu/cpufreq/schedutil/down_rate_limit_us", "3000");
+        Self::write_opt("/sys/devices/system/cpu/cpufreq/schedutil/up_rate_limit_us", little_up);
+        Self::write_opt("/sys/devices/system/cpu/cpufreq/schedutil/down_rate_limit_us", little_dn);
 
         // 3. Clear Sched Lib only on kernels exposing Qualcomm/WALT sched_lib_name
         if Path::new("/proc/sys/kernel/sched_lib_name").exists() {

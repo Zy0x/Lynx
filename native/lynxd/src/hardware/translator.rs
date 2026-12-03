@@ -288,23 +288,16 @@ impl HardwareTranslator {
             }
 
             // C. Governor Sub-Directory Rate Limits (schedutil / walt / sugov_ext)
-            // Balance: Little ramps in 1.5ms (instant UI/touch/notifications) and decays in 3ms;
-            // Big filters tiny <2.5ms background wakes while bursting in 2.5ms (<1/6th of a 60Hz frame)
-            // for app launch/multitasking/heavy loads and decaying promptly in 2ms afterward.
-            // Performance & Extreme stay 100% full-throttle (0us up / 15-20ms sustained hold).
+            // Tier-aware Balance: Low-RAM/eMMC/single-cluster keeps instant 1ms ramp + 4ms hold;
+            // UFS devices use Little 1.5/2.5ms & Big 4.5/1.5ms to filter idle wakes without slowing app launch.
             let is_little_pol = cap.cpu.policies.len() > 1
                 && (pol.role.contains("Little") || pol.role.contains("Efficiency") || pol.index == 0);
+            let is_single_cluster = cap.cpu.policies.len() <= 1;
             let (up_rate, down_rate) = match profile.name {
                 "extreme" => ("0", "20000"),
                 "performance" => ("0", "15000"),
                 "powersave" => ("5000", "1000"),
-                _ => {
-                    if is_little_pol {
-                        ("1500", "3000")
-                    } else {
-                        ("2500", "2000")
-                    }
-                }
+                _ => tier.balance_schedutil_rates(is_little_pol, is_single_cluster),
             };
 
             // Skip schedutil rate-limit nodes when switching into performance/powersave
@@ -1434,7 +1427,9 @@ impl HardwareTranslator {
             Self::push_op(&mut ops, "Scheduler", "Schedtune background prefer_high_cap clamp", stune_bg.join("schedtune.prefer_high_cap"), "0", false);
         }
 
-        // B. CFS CPU Controller Shares (/dev/cpuctl) — Prevent background apps from starving top-app & media workers
+        // B. CFS CPU Controller Shares & Background UClamp Caps (/dev/cpuctl)
+        // Always keep `top-app` & `foreground` uncapped (`max`) so multitasking & app launches stay instant,
+        // while limiting background daemons proportionally to hardware tier in Balance/Powersave.
         let cpuctl = Path::new("/dev/cpuctl");
         if cpuctl.is_dir() {
             let top_shares = if is_perf_or_ext { "4096" } else if is_powersave { "1024" } else { "2048" };
@@ -1446,6 +1441,49 @@ impl HardwareTranslator {
             Self::push_op(&mut ops, "Scheduler", "CFS system-background cpu.shares clamp", cpuctl.join("system-background/cpu.shares"), "256", false);
             Self::push_op(&mut ops, "Scheduler", "CFS background cpu.shares clamp", cpuctl.join("background/cpu.shares"), bg_shares, false);
             Self::push_op(&mut ops, "Scheduler", "CFS dex2oat cpu.shares clamp", cpuctl.join("dex2oat/cpu.shares"), "128", false);
+
+            for fg_group in ["top-app", "foreground"] {
+                for base_dir in ["/dev/cpuctl", "/sys/fs/cgroup"] {
+                    let p = Path::new(base_dir).join(fg_group).join("cpu.uclamp.max");
+                    if p.exists() {
+                        Self::push_op(&mut ops, "Scheduler", format!("Uncap {} cpu.uclamp.max", fg_group), p, "max", false);
+                    }
+                }
+            }
+
+            if let Some((bg_pct, sysbg_pct)) = tier.background_uclamp_max_pct(profile.name) {
+                let top_max_ref = SysfsReader::read_trimmed("/dev/cpuctl/top-app/cpu.uclamp.max")
+                    .or_else(|_| SysfsReader::read_trimmed("/sys/fs/cgroup/top-app/cpu.uclamp.max"))
+                    .ok();
+                for (grp, pct) in [("background", bg_pct), ("system-background", sysbg_pct)] {
+                    for base_dir in ["/dev/cpuctl", "/sys/fs/cgroup"] {
+                        let p = Path::new(base_dir).join(grp).join("cpu.uclamp.max");
+                        if p.exists() {
+                            let val = crate::subsystems::game::format_uclamp_min_for_max(
+                                pct,
+                                top_max_ref.as_deref(),
+                            );
+                            Self::push_op(
+                                &mut ops,
+                                "Scheduler",
+                                format!("Tiered {} cpu.uclamp.max ({}%)", grp, pct),
+                                p,
+                                val,
+                                false,
+                            );
+                        }
+                    }
+                }
+            } else if !Path::new("/dev/lynx_active_game").exists() {
+                for grp in ["background", "system-background"] {
+                    for base_dir in ["/dev/cpuctl", "/sys/fs/cgroup"] {
+                        let p = Path::new(base_dir).join(grp).join("cpu.uclamp.max");
+                        if p.exists() {
+                            Self::push_op(&mut ops, "Scheduler", format!("Restore {} cpu.uclamp.max", grp), p, "max", false);
+                        }
+                    }
+                }
+            }
         }
 
         // C. Universal Tri-Tier Block Queue & Storage Engine (Module 15 / AGENTS.md)
@@ -1672,39 +1710,6 @@ impl HardwareTranslator {
                         "0",
                         false,
                     );
-                    let ufs_cg = std::path::Path::new("/sys/devices/platform/bootdevice/clkgate_enable");
-                    if ufs_cg.exists() {
-                        if is_perf_or_ext {
-                            Self::push_op(
-                                &mut ops,
-                                "Storage",
-                                "UFS Controller: disable clkgate wakeup penalty (keep Hibern8 SLC flush)",
-                                ufs_cg.to_path_buf(),
-                                "0",
-                                false,
-                            );
-                        } else {
-                            Self::push_op(
-                                &mut ops,
-                                "Storage",
-                                "UFS Controller: enable balanced clkgate (200ms burst hold)",
-                                ufs_cg.to_path_buf(),
-                                "1",
-                                false,
-                            );
-                            let ufs_cgd = std::path::Path::new("/sys/devices/platform/bootdevice/clkgate_delay_ms");
-                            if ufs_cgd.exists() {
-                                Self::push_op(
-                                    &mut ops,
-                                    "Storage",
-                                    "UFS Controller: clkgate_delay_ms 200ms",
-                                    ufs_cgd.to_path_buf(),
-                                    "200",
-                                    false,
-                                );
-                            }
-                        }
-                    }
                 }
 
                 // Write-back throttling (WBT) latency target
@@ -1807,15 +1812,48 @@ impl HardwareTranslator {
         for fsync_node in &["/sys/kernel/dyn_fsync/Dyn_fsync_active", "/sys/class/misc/fsynccontrol/fsync_enabled"] {
             Self::push_op(&mut ops, "Storage", "Dynamic Fsync storage barrier suspend", *fsync_node, dyn_fsync, false);
         }
-        if !is_perf_or_ext {
-            Self::push_op(
-                &mut ops,
-                "Storage",
-                "Restore UFS controller clock gating",
-                "/sys/devices/platform/bootdevice/clkgate_enable",
-                "1",
-                false,
-            );
+        // UFS Controller Link Power Management (UFS-only; never executes on eMMC)
+        let mut ufs_dirs: Vec<PathBuf> = Vec::new();
+        let bootdev = Path::new("/sys/devices/platform/bootdevice");
+        if bootdev.join("clkgate_enable").exists() || bootdev.join("auto_hibern8").exists() {
+            ufs_dirs.push(bootdev.to_path_buf());
+        }
+        if let Ok(entries) = std::fs::read_dir("/sys/devices/platform/soc") {
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().to_lowercase();
+                if name.ends_with(".ufshc") {
+                    let p = entry.path();
+                    if p.join("clkgate_enable").exists() || p.join("auto_hibern8").exists() {
+                        ufs_dirs.push(p);
+                    }
+                }
+            }
+        }
+        if tier.is_ufs_primary || !ufs_dirs.is_empty() {
+            for ufs_dir in &ufs_dirs {
+                let cg = ufs_dir.join("clkgate_enable");
+                let cgd = ufs_dir.join("clkgate_delay_ms");
+                let hib = ufs_dir.join("auto_hibern8");
+                if is_perf_or_ext {
+                    if cg.exists() {
+                        Self::push_op(&mut ops, "Storage", "UFS Controller: disable clkgate wakeup penalty", cg, "0", false);
+                    }
+                    if hib.exists() {
+                        Self::push_op(&mut ops, "Storage", "UFS Controller: gaming auto_hibern8 50ms", hib, "50000", false);
+                    }
+                } else {
+                    if cg.exists() {
+                        Self::push_op(&mut ops, "Storage", "UFS Controller: enable clkgate link power saving", cg, "1", false);
+                    }
+                    if cgd.exists() {
+                        Self::push_op(&mut ops, "Storage", "UFS Controller: clkgate_delay_ms 100ms", cgd, "100", false);
+                    }
+                    if hib.exists() {
+                        let hib_us = if is_powersave { "5000" } else { "10000" };
+                        Self::push_op(&mut ops, "Storage", format!("UFS Controller: auto_hibern8 {}us", hib_us), hib, hib_us, false);
+                    }
+                }
+            }
         }
 
         // ── 6. Network & Low-Latency TCP Stack ──────────────────────────────

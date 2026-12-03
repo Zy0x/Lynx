@@ -626,12 +626,26 @@ impl DisplayController {
             || fg_app.map(|a| a.category == AppCategory::Game).unwrap_or(false);
 
         let is_media = fg_app.map(|a| a.category == AppCategory::Media).unwrap_or(false);
+        let is_social_feed = is_media
+            && fg_app
+                .map(|a| {
+                    let p = a.package.to_lowercase();
+                    p.contains("instagram")
+                        || p.contains("trill")
+                        || p.contains("aweme")
+                        || p.contains("tiktok")
+                        || p.contains("musically")
+                        || p.contains("twitter")
+                        || p.contains("facebook")
+                        || p.contains("snapchat")
+                })
+                .unwrap_or(false);
 
-        // Kinetic interaction window:
-        // Set to 8,000ms for active browsing/reading and 10,000ms for multitasking.
-        // Prevents rapid 60Hz <-> 120Hz mode-switching flap during natural reading pauses (3-6s),
-        // completely eliminating the touch-down modeset stutter while preserving idle power savings!
-        let kinetic_window_ms: u64 = if is_multitask { 10000 } else { 8000 };
+        // Tier-aware kinetic interaction window: keeps touch scrolling & multitasking locked at
+        // peak Hz (`on_hardware_touch()` always recovers peak Hz in <1ms) while stepping down cleanly
+        // to low_hz on idle reading or hands-off social clips to save display + SoC power.
+        let tier = crate::hardware::DeviceTier::cached_live();
+        let (kinetic_window_ms, dwell_ms) = tier.balance_display_idle_windows_ms(is_multitask, is_social_feed);
 
         let is_kinetic_active = TouchDetector::is_touch_recent(kinetic_window_ms)
             || TouchDetector::is_touch_moving(kinetic_window_ms)
@@ -648,25 +662,14 @@ impl DisplayController {
             // during active window interaction to guarantee zero compositor jank
             high_hz
         } else if is_media {
-            // Distinguish short-form social feed media (Instagram, TikTok, Twitter, Facebook, Snapchat)
-            // vs dedicated full-screen long-form movie/video player (YouTube, Netflix, VLC, MX Player, etc.)
-            let is_social_feed = fg_app.map(|a| {
-                let p = a.package.to_lowercase();
-                p.contains("instagram")
-                    || p.contains("trill")
-                    || p.contains("aweme")
-                    || p.contains("tiktok")
-                    || p.contains("musically")
-                    || p.contains("twitter")
-                    || p.contains("facebook")
-                    || p.contains("snapchat")
-            }).unwrap_or(false);
-
             if is_social_feed {
-                // Short-form social video feeds (TikTok, Instagram, Reels, Twitter, Facebook):
-                // Keep continuously at high_hz so rapid swipe transitions after watching a clip
-                // never suffer 60Hz <-> 120Hz SurfaceFlinger modeset hitching.
-                high_hz
+                // Short-form social video feeds: stay at peak Hz while scrolling/swiping,
+                // then step down cleanly to low_hz after the kinetic window during hands-off clips.
+                if is_kinetic_active {
+                    high_hz
+                } else {
+                    low_hz
+                }
             } else {
                 // Long-form video streaming (YouTube, Netflix, VLC, MX Player):
                 // If actively touching / scrubbing timeline: High Tier (120Hz)
@@ -681,7 +684,7 @@ impl DisplayController {
             // Active touch / scrolling / initial screen wake: Zero Latency (0 ms) High Tier
             high_hz
         } else {
-            // Stationary reading / deep idle (>8s): Drop to Low Tier (60Hz) for maximum panel power savings
+            // Stationary reading / deep idle: Drop to Low Tier (60Hz) for maximum panel power savings
             low_hz
         };
 
@@ -694,9 +697,8 @@ impl DisplayController {
         let current_hz = CURRENT_DISPLAY_HZ.load(Ordering::Relaxed);
         if target_hz != current_hz {
             let last_change = LAST_HZ_CHANGE_MS.load(Ordering::Relaxed);
-            let dwell_ms: u64 = if is_multitask { 2500 } else { 1500 };
             // Instant Ramp-Up (0 ms) when target > current.
-            // Dwell time (1500ms, or 2500ms in multitask) when stepping down to prevent visual flapping.
+            // Tier-aware dwell time when stepping down to prevent visual flapping.
             if target_hz > current_hz || now_ms.saturating_sub(last_change) >= dwell_ms {
                 let sf_id = modes.sf_modes.iter().find(|(h, _)| *h == target_hz).map(|(_, id)| *id);
                 Self::apply_hz_auto_state(target_hz, sf_id, is_game);
