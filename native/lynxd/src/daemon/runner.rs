@@ -555,7 +555,7 @@ impl DaemonRunner {
                             ));
                         }
                     } else {
-                        let _ = crate::subsystems::GameController::ensure_sd_uhs_96mhz_if_cool(430);
+                        let _ = crate::subsystems::GameController::ensure_sd_uhs_96mhz_if_cool(390);
                     }
                     if reniced > 0 || moved > 0 {
                         Logger::info(format!(

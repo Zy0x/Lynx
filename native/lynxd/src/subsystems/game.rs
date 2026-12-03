@@ -539,7 +539,7 @@ impl GameController {
         // 1. Unfreeze OEM Throttlers & restore game-only DevOpts cleanly to baseline
         ThermalController::unfreeze_oem_throttlers();
         crate::subsystems::DevOptsController::restore_game_exit();
-        Self::ensure_sd_uhs_96mhz_if_cool(450);
+        Self::ensure_sd_uhs_96mhz_if_cool(390);
 
         // 2. Reset UCLAMP (restore cpuctl, cgroup2, legacy cpuset, and global sysctl)
         let orig_uclamp_min = fs::read_to_string("/dev/lynx_orig_cpuctl_uclamp_min")
@@ -2035,6 +2035,8 @@ mod tests {
 
         assert!(GameController::should_reprobe_sd_uhs(fallback, 410, 430, 0, u64::MAX));
         assert!(GameController::should_reprobe_sd_uhs(fallback, 430, 430, 1, 300));
+        assert!(GameController::should_reprobe_sd_uhs(fallback, 390, 390, 0, u64::MAX));
+        assert!(!GameController::should_reprobe_sd_uhs(fallback, 391, 390, 0, u64::MAX));
         assert!(!GameController::should_reprobe_sd_uhs(healthy, 380, 430, 0, u64::MAX));
         assert!(!GameController::should_reprobe_sd_uhs(fallback, 440, 430, 0, u64::MAX));
         assert!(!GameController::should_reprobe_sd_uhs(fallback, 400, 430, 2, u64::MAX));
