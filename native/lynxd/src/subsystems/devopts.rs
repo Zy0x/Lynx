@@ -225,6 +225,7 @@ impl DevOptsController {
             "secure.usb_audio_automatic_routing_disabled",
             "device_config.activity_manager.max_phantom_processes",
             "device_config.activity_manager.max_cached_processes",
+            "device_config.activity_manager_native_boot.use_freezer",
             "prop.persist.logd.size",
             "prop.persist.sys.sf.disable_blurs",
             "prop.persist.bluetooth.disableabsvol",
@@ -250,6 +251,11 @@ impl DevOptsController {
             } else if let Some(rest) = key.strip_prefix("device_config.activity_manager.") {
                 script.push_str(&format!(
                     "echo \"{}=$(device_config get activity_manager {} 2>/dev/null)\"\n",
+                    key, rest
+                ));
+            } else if let Some(rest) = key.strip_prefix("device_config.activity_manager_native_boot.") {
+                script.push_str(&format!(
+                    "echo \"{}=$(device_config get activity_manager_native_boot {} 2>/dev/null)\"\n",
                     key, rest
                 ));
             } else if let Some(rest) = key.strip_prefix("prop.") {
@@ -300,6 +306,18 @@ impl DevOptsController {
                 } else {
                     cmds.push(format!(
                         "device_config put activity_manager {} '{}' 2>/dev/null",
+                        name, v
+                    ));
+                }
+            } else if let Some(name) = k.strip_prefix("device_config.activity_manager_native_boot.") {
+                if is_null {
+                    cmds.push(format!(
+                        "device_config delete activity_manager_native_boot {} 2>/dev/null",
+                        name
+                    ));
+                } else {
+                    cmds.push(format!(
+                        "device_config put activity_manager_native_boot {} '{}' 2>/dev/null",
                         name, v
                     ));
                 }
@@ -387,6 +405,20 @@ impl DevOptsController {
                 "[ \"$(settings get global disable_window_blurs 2>/dev/null)\" != \"1\" ] && settings put global disable_window_blurs 1 2>/dev/null; \
                  setprop persist.sys.sf.disable_blurs 1 2>/dev/null",
             );
+        }
+    }
+
+    pub(crate) fn build_cached_apps_freezer_command(target: &str) -> String {
+        match target {
+            "enabled" => "settings put global cached_apps_freezer enabled 2>/dev/null; \
+                          device_config put activity_manager_native_boot use_freezer true 2>/dev/null"
+                .to_string(),
+            "disabled" => "settings put global cached_apps_freezer disabled 2>/dev/null; \
+                           device_config put activity_manager_native_boot use_freezer false 2>/dev/null"
+                .to_string(),
+            _ => "settings put global cached_apps_freezer device_default 2>/dev/null; \
+                  device_config delete activity_manager_native_boot use_freezer 2>/dev/null"
+                .to_string(),
         }
     }
 
@@ -570,10 +602,8 @@ impl DevOptsController {
                     "disabled" | "0" | "false" => "disabled",
                     _ => "device_default",
                 };
-                let success = Self::run_shell_ok(&format!(
-                    "settings put global cached_apps_freezer {} 2>/dev/null",
-                    target
-                ));
+                let cmd = Self::build_cached_apps_freezer_command(target);
+                let success = Self::run_shell_ok(&cmd);
                 (success, format!("Cached Apps Freezer diatur ke '{}'.", target))
             }
             "game_bg_process_limit" => {
@@ -879,5 +909,24 @@ mod tests {
             DevOptsController::build_heads_up_restore_command(NULL_SENTINEL),
             "settings delete global heads_up_notifications_enabled 2>/dev/null"
         );
+    }
+
+    #[test]
+    fn cached_apps_freezer_syncs_native_boot_flag_and_baseline_restore() {
+        let en = DevOptsController::build_cached_apps_freezer_command("enabled");
+        assert!(en.contains("settings put global cached_apps_freezer enabled"));
+        assert!(en.contains("device_config put activity_manager_native_boot use_freezer true"));
+
+        let def = DevOptsController::build_cached_apps_freezer_command("device_default");
+        assert!(def.contains("settings put global cached_apps_freezer device_default"));
+        assert!(def.contains("device_config delete activity_manager_native_boot use_freezer"));
+
+        let mut entries = BTreeMap::new();
+        entries.insert(
+            "device_config.activity_manager_native_boot.use_freezer".to_string(),
+            NULL_SENTINEL.to_string(),
+        );
+        let cmd = DevOptsController::build_restore_command(&entries);
+        assert!(cmd.contains("device_config delete activity_manager_native_boot use_freezer"));
     }
 }

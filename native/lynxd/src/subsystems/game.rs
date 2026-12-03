@@ -577,6 +577,24 @@ impl GameController {
         let _ = fs::remove_file("/dev/lynx_orig_cpuctl_uclamp_min");
         let _ = fs::remove_file("/dev/lynx_orig_cpuctl_uclamp_lat");
 
+        // Restore background / system-background UCLAMP max ceilings cleanly
+        let orig_bg_max = fs::read_to_string("/dev/lynx_orig_bg_uclamp_max")
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "max".to_string());
+        let orig_sysbg_max = fs::read_to_string("/dev/lynx_orig_sysbg_uclamp_max")
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "max".to_string());
+        Self::write_opt("/dev/cpuctl/background/cpu.uclamp.max", &orig_bg_max);
+        Self::write_opt("/dev/cpuctl/system-background/cpu.uclamp.max", &orig_sysbg_max);
+        Self::write_opt("/sys/fs/cgroup/background/cpu.uclamp.max", "max");
+        Self::write_opt("/sys/fs/cgroup/system-background/cpu.uclamp.max", "max");
+        let _ = fs::remove_file("/dev/lynx_orig_bg_uclamp_max");
+        let _ = fs::remove_file("/dev/lynx_orig_sysbg_uclamp_max");
+
         // Balanced Schedutil Rate Limits (2ms snappy ramp-up, 3ms rapid drop to idle floor)
         // Restore per-cluster Balance schedutil rate limits (Little 1500/3000us, Big 2500/2000us)
         for id in 0..16 {
@@ -858,6 +876,40 @@ impl GameController {
         }
         let sysctl_uclamp = ((min_ratio * 1024) / 100).to_string();
         Self::write_opt("/proc/sys/kernel/sched_util_clamp_min", &sysctl_uclamp);
+
+        // Cap background / system-background cgroups during gameplay so social/sync services
+        // cannot boost onto max capacity and steal thermal/CPU headroom from top-app.
+        for (cpuctl_path, cg2_path, save_path, cap_pct) in [
+            (
+                "/dev/cpuctl/background/cpu.uclamp.max",
+                "/sys/fs/cgroup/background/cpu.uclamp.max",
+                "/dev/lynx_orig_bg_uclamp_max",
+                30u32,
+            ),
+            (
+                "/dev/cpuctl/system-background/cpu.uclamp.max",
+                "/sys/fs/cgroup/system-background/cpu.uclamp.max",
+                "/dev/lynx_orig_sysbg_uclamp_max",
+                50u32,
+            ),
+        ] {
+            if Path::new(cpuctl_path).exists() {
+                let orig = Self::read_trimmed(cpuctl_path);
+                if save_orig && !Path::new(save_path).exists() {
+                    if let Some(ref o) = orig {
+                        let _ = fs::write(save_path, o);
+                    }
+                }
+                let val = format_uclamp_min_for_max(cap_pct, orig.as_deref());
+                Self::write_opt(cpuctl_path, &val);
+            }
+            if Path::new(cg2_path).exists() {
+                let cur = Self::read_trimmed(cg2_path);
+                let val = format_uclamp_min_for_max(cap_pct, cur.as_deref());
+                Self::write_opt(cg2_path, &val);
+            }
+        }
+
         // Re-apply permission shield after writing so PowerHAL/mtkpower (UID system) cannot drop
         // top-app uclamp.min back to 25% or GED gpu_bottom_freq back to 300 MHz mid-gameplay.
         crate::subsystems::SchedulerGuardian::enforce_permission_shield(true);
