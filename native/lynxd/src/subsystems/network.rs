@@ -3,6 +3,7 @@ use std::fmt::Write as FmtWrite;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicU8, Ordering};
 
 use crate::hardware::capability::HardwareCapability;
 use crate::sysfs::{SysfsReader, SysfsWriter, WriteMode};
@@ -11,6 +12,15 @@ const PERSISTENT_BASELINE_PATH: &str = "/data/adb/lynx/network_baseline.conf";
 const VOLATILE_BASELINE_PATH: &str = "/dev/.lynx_net_baseline.conf";
 const QDISC_CACHE_PATH: &str = "/dev/.lynx_qdisc_caps";
 const RADIO_OVERRIDE_LOCK_MARKER: &str = "/dev/.lynx_net_active_preset";
+
+/// Cached last low-latency state applied by screen transitions or manual network calls:
+/// 0 = disabled, 1 = enabled, 2 = unset (first run must apply).
+static LAST_SCREEN_LL_ENGAGED: AtomicU8 = AtomicU8::new(2);
+
+fn should_apply_screen_ll_transition(prev: u8, engage: bool) -> (bool, u8) {
+    let next = if engage { 1 } else { 0 };
+    (prev != next, next)
+}
 
 pub struct NetworkController;
 
@@ -1156,6 +1166,7 @@ impl NetworkController {
     }
 
     fn apply_hal_low_latency(enabled: bool) -> ApplyOutcome {
+        LAST_SCREEN_LL_ENGAGED.store(if enabled { 1 } else { 0 }, Ordering::Release);
         let mut outcome = ApplyOutcome::default();
         let sdk = get_android_sdk();
         let has_iw = which_exists("iw");
@@ -2054,6 +2065,12 @@ impl NetworkController {
     pub fn on_screen_state_changed(screen_on: bool, active_profile: &str) {
         let high_perf_prof = matches!(active_profile, "performance" | "extreme");
         let engage = screen_on && high_perf_prof;
+        let prev = LAST_SCREEN_LL_ENGAGED.load(Ordering::Acquire);
+        let (changed, next) = should_apply_screen_ll_transition(prev, engage);
+        if !changed {
+            return;
+        }
+        LAST_SCREEN_LL_ENGAGED.store(next, Ordering::Release);
         let _ = Self::apply_hal_low_latency(engage);
         let cam_path = Path::new("/proc/net/wlan/setCAM");
         if cam_path.exists() {
@@ -2166,5 +2183,14 @@ mod tests {
         assert!(probe_qca.vendor.supports_vendor_sysfs());
 
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn screen_state_transition_skips_redundant_hal_calls() {
+        assert_eq!(should_apply_screen_ll_transition(2, false), (true, 0));
+        assert_eq!(should_apply_screen_ll_transition(0, false), (false, 0));
+        assert_eq!(should_apply_screen_ll_transition(0, true), (true, 1));
+        assert_eq!(should_apply_screen_ll_transition(1, true), (false, 1));
+        assert_eq!(should_apply_screen_ll_transition(1, false), (true, 0));
     }
 }

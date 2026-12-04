@@ -8,9 +8,15 @@ use crate::subsystems::tui::ui;
 use crate::sysfs::{SysfsWriter, WriteMode};
 use crate::Logger;
 
+const WAKEUP_COOLDOWN_MS: u64 = 700;
+
 static LAST_WAKEUP_MS: AtomicU64 = AtomicU64::new(0);
 static WAKEUP_GENERATION: AtomicU64 = AtomicU64::new(0);
 static ELEVATED_PIDS: OnceLock<Mutex<HashMap<&'static str, i32>>> = OnceLock::new();
+
+pub(crate) fn is_wakeup_cooldown_active(now_ms: u64, last_ms: u64) -> bool {
+    last_ms > 0 && now_ms.saturating_sub(last_ms) < WAKEUP_COOLDOWN_MS
+}
 
 fn write_opt(path: impl AsRef<Path>, val: impl AsRef<str>) {
     let p = path.as_ref();
@@ -71,7 +77,7 @@ pub fn run_wakeup_boost(duration_ms: u64) -> String {
         .and_then(|s| s.trim().parse::<u64>().ok())
         .unwrap_or(0);
     let last_ms = LAST_WAKEUP_MS.load(Ordering::Relaxed).max(last_cross_ms);
-    if last_ms > 0 && now_ms.saturating_sub(last_ms) < 3000 {
+    if is_wakeup_cooldown_active(now_ms, last_ms) {
         return "Wakeup boost skipped (cooldown active).".to_string();
     }
 
@@ -370,7 +376,15 @@ pub fn elevate_ui_io_priority() {
 
 #[cfg(test)]
 mod tests {
-    use super::resolve_wakeup_boost_params;
+    use super::{is_wakeup_cooldown_active, resolve_wakeup_boost_params};
+
+    #[test]
+    fn wakeup_cooldown_allows_rapid_toggles_after_700ms() {
+        assert!(!is_wakeup_cooldown_active(10_000, 0));
+        assert!(is_wakeup_cooldown_active(10_699, 10_000));
+        assert!(!is_wakeup_cooldown_active(10_700, 10_000));
+        assert!(!is_wakeup_cooldown_active(12_000, 10_000));
+    }
 
     #[test]
     fn wakeup_boost_scales_down_under_warm_or_low_battery_and_powersave() {
