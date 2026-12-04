@@ -1,3 +1,19 @@
+# Lynx Universal [Dukungan Penuh Mode Terang & Gelap (Light/Dark), 8 Palet Resmi MD3 & Generator Custom Seed] 7.0.0-RC541
+Released on: 2026-12-05
+> Lynx Kernel Manager v3.4.146 (Bundled `lynxd rev=1233`)
+
+### Sistem Tema Ganda Material Design 3 (Light & Dark Mode + 8 Palet + Custom Seed)
+- **Mesin Skema Warna Light & Dark Lengkap (`LynxThemeTokens.kt`, `LynxTheme.kt`, `MainActivity.kt`, `LynxViewModel.kt`, `LynxViewModelMemoryNetwork.kt`)**:
+  - Menghadirkan dukungan penuh **Light Mode** dan **Dark Mode** (`Ikuti Sistem`, `Mode Terang (Light)`, `Mode Gelap (Dark)`) lengkap dengan sinkronisasi bilah status dan bilah navigasi Android (`enableEdgeToEdge` adaptif) serta persistensi preferensi lintas sesi (`theme_mode`, `selected_accent`, `custom_seed_hex`).
+  - Menyertakan **8 Palet Resmi Material Design 3** lengkap dengan nilai kalibrasi Light & Dark masing-masing (*Baseline Purple*, *Ocean Blue*, *Forest Emerald*, *Terracotta Sunset*, *Deep Teal*, *Rose Berry*, *Warm Amber*, *Monochrome Slate*) beserta **Generator Custom Seed** berbasis HSL (`generateCustomM3Palette`) dengan pemeriksaan kontras `onPrimary`.
+  - Memperbarui token permukaan, teks, border, serta warna semantik `LynxSemanticColors` (`SemanticSafe`, `SemanticWarn`, `SemanticDanger`) agar otomatis reaktif mengikuti mode terang maupun gelap di seluruh komponen aplikasi.
+- **Antarmuka Pemilih Palet & Dialog Custom Seed (`DashboardHeaderItem.kt`, `SettingsTabContent.kt`, `LynxDialogsAndSheets.kt`)**:
+  - Menambahkan tombol pintas pengubah mode Terang/Gelap langsung di header Dasbor serta merombak panel pilihan tema di Dasbor (`4×2`) dan **Pengaturan & Preferensi** (`2` kolom) dengan pratinjau strip tonal **4 segmen** (`primary`, `primaryContainer`, `secondary`, `tertiary`) dan bingkai halus.
+  - Menambahkan `CustomSeedColorDialog` interaktif (slider Hue `0–360°`, Saturasi `5–100%`, 10 preset cepat, dan pratinjau strip 4 warna secara langsung) beserta sinkronisasi penuh terjemahan ID/EN di `strings.xml` dan `LegacyUiTextResources.kt`.
+- **Sinkronisasi Komponen Light/Dark (`MainDashboard.kt`, `LynxCard.kt`, `LynxBottomNavigationDock.kt`, `DashboardTabContent.kt`, `ChargingHeroDisplayCard.kt`, `DischargeHistoryGraph.kt`, & subscreen terkait)**:
+  - Mengalihkan `currentAccent` di `MainDashboard.kt` ke `MaterialTheme.colorScheme.primary`, memetakan warna tombol konfirmasi & kartu peringatan crash ke `onPrimary`/`errorContainer`/`onErrorContainer`, serta memperbarui warna garis grafik, ring baterai, pembatas kartu, dan *bottom dock* agar kontras optimal baik di latar terang maupun gelap.
+- **Verifikasi**: `131/131` tes JVM lulus (termasuk `LocalizationParityTest`), build `assembleRelease` sukses, biner `lynxd` (`rev 1233`) sinkron bit-identik, serta verifikasi tangkapan layar langsung pada **Infinix X698** (`v3.4.146`) dalam **Dark Mode** (*Rose Berry*) maupun **Light Mode** (*Baseline Purple* & *Rose Berry*, *Dashboard*, picker header, dialog *Custom Seed*, *Pusat Tuning*, dan *Pengaturan & Preferensi*).
+
 # Lynx Universal [Sistem Tema Material Design 3 Terkurasi, Triad Peran Warna & Perbaikan Poles Antarmuka] 7.0.0-RC540
 Released on: 2026-12-04
 > Lynx Kernel Manager v3.4.145 (Bundled `lynxd rev=1232`)

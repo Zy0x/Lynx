@@ -189,7 +189,7 @@ fun DeepTunableItemCard(
                     )
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = Color(0x15FFFFFF),
+                        color = BgSurfaceLowest,
                         border = BorderStroke(0.6.dp, BorderSubtle)
                     ) {
                         Text(

@@ -137,12 +137,40 @@ class MainActivity : ComponentActivity() {
         setContent {
             val uiState by viewModel.uiState.collectAsState()
             val snackbarHostState = remember { SnackbarHostState() }
+            val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+            val isDark = when (uiState.themeMode) {
+                "light" -> false
+                "dark" -> true
+                else -> systemDark
+            }
+            SideEffect {
+                enableEdgeToEdge(
+                    statusBarStyle = if (isDark) {
+                        androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    } else {
+                        androidx.activity.SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT
+                        )
+                    },
+                    navigationBarStyle = if (isDark) {
+                        androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    } else {
+                        androidx.activity.SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT
+                        )
+                    }
+                )
+            }
             @OptIn(ExperimentalFoundationApi::class)
             CompositionLocalProvider(
                 LocalOverscrollConfiguration provides null
             ) {
                 LynxTheme(
                     accentKey = uiState.selectedAccent,
+                    isDark = isDark,
+                    customSeedHex = uiState.customSeedHex,
                     snackbarHostState = snackbarHostState
                 ) {
                     LynxAppContent(uiState = uiState, viewModel = viewModel)

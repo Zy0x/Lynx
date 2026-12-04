@@ -5767,4 +5767,20 @@
     <string name="dyn_md3_f852bb2e0c27">Daya baterai • %1$s</string>
     <string name="dyn_md3_cc934b7b044e">Skala %1$sx (%2$s)</string>
     <string name="dyn_md3_bb09a6ef5fe0">Patokan: %1$s</string>
+    <string name="theme_toggle_light_dark" formatted="false">Ubah Mode Terang / Gelap</string>
+    <string name="theme_mode_section_title" formatted="false">Mode Tampilan</string>
+    <string name="theme_mode_section_subtitle" formatted="false">Pilih mode terang, gelap, atau ikuti sistem</string>
+    <string name="theme_mode_system_label" formatted="false">Ikuti Sistem</string>
+    <string name="theme_mode_system_desc" formatted="false">Otomatis menyesuaikan tema terang atau gelap perangkat</string>
+    <string name="theme_mode_light_label" formatted="false">Mode Terang (Light)</string>
+    <string name="theme_mode_light_desc" formatted="false">Permukaan cerah lembut dengan kontras MD3</string>
+    <string name="theme_mode_dark_label" formatted="false">Mode Gelap (Dark)</string>
+    <string name="theme_mode_dark_desc" formatted="false">Permukaan gelap bersemu warna tema yang nyaman di mata</string>
+    <string name="theme_custom_seed_label" formatted="false">Custom Seed</string>
+    <string name="theme_custom_seed_title" formatted="false">Warna Seed Kustom</string>
+    <string name="theme_custom_seed_desc" formatted="false">Racik palet Material Design 3 otomatis dari warna pilihan Anda</string>
+    <string name="theme_custom_seed_hue" formatted="false">Rona Warna (Hue)</string>
+    <string name="theme_custom_seed_sat" formatted="false">Saturasi</string>
+    <string name="theme_custom_seed_presets" formatted="false">Preset Cepat</string>
+    <string name="theme_palette_compare_subtitle" formatted="false">Menampilkan Primary, Container, Secondary &amp; Tertiary pada mode aktif</string>
 </resources>

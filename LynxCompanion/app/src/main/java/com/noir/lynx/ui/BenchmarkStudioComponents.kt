@@ -486,6 +486,9 @@ fun FrametimeCanvasChart(
     modifier: Modifier = Modifier
 ) {
     val primary = MaterialTheme.colorScheme.primary
+    val safeColor = SemanticSafe
+    val warnColor = SemanticWarn
+    val dangerColor = SemanticDanger
     Canvas(modifier = modifier) {
         if (frametimes.isEmpty()) return@Canvas
 
@@ -497,14 +500,14 @@ fun FrametimeCanvasChart(
         val y30fps = h - ((33.33f / maxVal) * h).coerceIn(0f, h)
 
         drawLine(
-            color = SemanticSafe.copy(alpha = 0.45f),
+            color = safeColor.copy(alpha = 0.45f),
             start = Offset(0f, y60fps),
             end = Offset(w, y60fps),
             strokeWidth = 1.5f
         )
 
         drawLine(
-            color = SemanticWarn.copy(alpha = 0.45f),
+            color = warnColor.copy(alpha = 0.45f),
             start = Offset(0f, y30fps),
             end = Offset(w, y30fps),
             strokeWidth = 1.5f
@@ -527,7 +530,7 @@ fun FrametimeCanvasChart(
 
             if (ft > 33.33f) {
                 drawCircle(
-                    color = SemanticDanger,
+                    color = dangerColor,
                     radius = 3f,
                     center = Offset(x, y)
                 )

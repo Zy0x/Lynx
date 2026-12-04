@@ -82,8 +82,12 @@ internal fun StorageHeroCard(
         .ifBlank { primaryDev?.deviceType?.uppercase().orEmpty() }
         .ifBlank { "Flash Internal" }
     val fsLabel = storage.internalFsType.uppercase()
-    val wearInfo = remember(storage.emmcLifeTime) {
-        formatEmmcWearLabel(storage.emmcLifeTime)
+    val safeColor = SemanticSafe
+    val warnColor = SemanticWarn
+    val dangerColor = SemanticDanger
+    val normalColor = TextPrimary
+    val wearInfo = remember(storage.emmcLifeTime, safeColor, warnColor, dangerColor, normalColor) {
+        formatEmmcWearLabel(storage.emmcLifeTime, safeColor, normalColor, warnColor, dangerColor)
     }
 
     val externalVolumes = remember(uiState.storageVolumes) {
@@ -871,7 +875,13 @@ internal data class EmmcWearInfo(
     val color: Color
 )
 
-internal fun formatEmmcWearLabel(raw: String): EmmcWearInfo? {
+internal fun formatEmmcWearLabel(
+    raw: String,
+    safeColor: Color = StaticAccentGreen,
+    normalColor: Color = StaticAccentBlue,
+    warnColor: Color = StaticAccentOrange,
+    dangerColor: Color = StaticAccentRed
+): EmmcWearInfo? {
     if (raw.isBlank()) return null
     val tokens = raw.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
     val values = tokens
@@ -889,12 +899,12 @@ internal fun formatEmmcWearLabel(raw: String): EmmcWearInfo? {
         "Usia pakai sel >100% ($sensorRaw)"
     }
     return when {
-        worst == 0x01 -> EmmcWearInfo("Sangat Sehat (Sisa 90–100%)", detail, SemanticSafe)
-        worst in 0x02..0x03 -> EmmcWearInfo("Sehat (Sisa $remLower–$remUpper%)", detail, SemanticSafe)
-        worst in 0x04..0x06 -> EmmcWearInfo("Normal (Sisa $remLower–$remUpper%)", detail, TextPrimary)
-        worst in 0x07..0x09 -> EmmcWearInfo("Mulai Menua (Sisa $remLower–$remUpper%)", detail, SemanticWarn)
-        worst == 0x0A -> EmmcWearInfo("Kritis (Sisa <10%)", detail, SemanticDanger)
-        worst >= 0x0B -> EmmcWearInfo("Melewati Batas Umur", detail, SemanticDanger)
+        worst == 0x01 -> EmmcWearInfo("Sangat Sehat (Sisa 90–100%)", detail, safeColor)
+        worst in 0x02..0x03 -> EmmcWearInfo("Sehat (Sisa $remLower–$remUpper%)", detail, safeColor)
+        worst in 0x04..0x06 -> EmmcWearInfo("Normal (Sisa $remLower–$remUpper%)", detail, normalColor)
+        worst in 0x07..0x09 -> EmmcWearInfo("Mulai Menua (Sisa $remLower–$remUpper%)", detail, warnColor)
+        worst == 0x0A -> EmmcWearInfo("Kritis (Sisa <10%)", detail, dangerColor)
+        worst >= 0x0B -> EmmcWearInfo("Melewati Batas Umur", detail, dangerColor)
         else -> null
     }
 }

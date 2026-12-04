@@ -317,8 +317,8 @@ private fun SmartCrashAlertCard(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp),
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF1E0A0E),
-        border = BorderStroke(1.dp, AccentRed.copy(alpha = 0.65f))
+        color = MaterialTheme.colorScheme.errorContainer,
+        border = BorderStroke(1.dp, AccentRed.copy(alpha = 0.55f))
     ) {
         Column(
             modifier = Modifier
@@ -384,15 +384,15 @@ private fun SmartCrashAlertCard(
                 Spacer(Modifier.height(8.dp))
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFF120507),
-                    border = BorderStroke(0.6.dp, AccentRed.copy(alpha = 0.3f)),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(0.6.dp, AccentRed.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = panic.panicSignature,
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
-                        color = AccentRed.copy(alpha = 0.9f),
+                        color = MaterialTheme.colorScheme.onErrorContainer,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)

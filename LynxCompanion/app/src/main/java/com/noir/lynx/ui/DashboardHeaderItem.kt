@@ -116,6 +116,7 @@ internal fun LazyListScope.dashboardHeaderItem(
     val activeProfile = uiState.state.activeProfile
     val hasProfileOverrides = uiState.state.profileOverrides.isNotEmpty()
     val selectedAccent = uiState.selectedAccent
+    val customSeedHex = uiState.customSeedHex
     val activeModeToast = uiState.activeModeToast
     val modeFeedbackDualMorph = uiState.modeFeedbackDualMorph
     val modeFeedbackStyle = uiState.modeFeedbackStyle
@@ -127,6 +128,7 @@ internal fun LazyListScope.dashboardHeaderItem(
             activeProfile = activeProfile,
             hasProfileOverrides = hasProfileOverrides,
             selectedAccent = selectedAccent,
+            customSeedHex = customSeedHex,
             activeModeToast = activeModeToast,
             modeFeedbackDualMorph = modeFeedbackDualMorph,
             modeFeedbackStyle = modeFeedbackStyle,
@@ -145,6 +147,7 @@ private fun DashboardHeaderCard(
     activeProfile: String,
     hasProfileOverrides: Boolean,
     selectedAccent: String,
+    customSeedHex: String,
     activeModeToast: com.noir.lynx.data.ModeToastData?,
     modeFeedbackDualMorph: Boolean,
     modeFeedbackStyle: String,
@@ -156,8 +159,22 @@ private fun DashboardHeaderCard(
     onNavigateToProfilesCatalog: () -> Unit
 ) {
     val context = LocalContext.current
+    val isDark = LocalLynxThemeDark.current
+    val activePalette = LocalLynxPalette.current
     var showThemePalette by remember { mutableStateOf(false) }
+    var showCustomSeedDialog by remember { mutableStateOf(false) }
     BackHandler(enabled = showThemePalette) { showThemePalette = false }
+
+    if (showCustomSeedDialog) {
+        CustomSeedColorDialog(
+            initialHex = customSeedHex,
+            onApplySeed = { hex ->
+                viewModel.setCustomSeedHex(hex)
+                showCustomSeedDialog = false
+            },
+            onDismiss = { showCustomSeedDialog = false }
+        )
+    }
 
         // ── Clean Compact Unified All-in-One Header Card ────────────
         Surface(
@@ -255,27 +272,48 @@ private fun DashboardHeaderCard(
                         }
                     }
 
-                    // Right-side actions: accessible >= 44-48dp targets
+                    // Right-side actions: accessible >= 44dp targets
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         IconButton(
-                            onClick = { showThemePalette = !showThemePalette },
-                            modifier = Modifier.size(48.dp)
+                            onClick = { viewModel.setThemeMode(if (isDark) "light" else "dark") },
+                            modifier = Modifier.size(44.dp)
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (showThemePalette) currentAccent.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(0.8.dp, BorderSubtle),
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = if (isDark) Icons.Default.LightMode else Icons.Default.DarkMode,
+                                        contentDescription = localizedUiText("Ubah Mode Terang / Gelap"),
+                                        tint = currentAccent,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        IconButton(
+                            onClick = { showThemePalette = !showThemePalette },
+                            modifier = Modifier.size(44.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (showThemePalette) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                                 border = BorderStroke(0.8.dp, if (showThemePalette) currentAccent else BorderSubtle),
-                                modifier = Modifier.size(38.dp)
+                                modifier = Modifier.size(36.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Default.Palette,
                                         contentDescription = localizedUiText("Pilih Tema Antarmuka"),
-                                        tint = currentAccent,
-                                        modifier = Modifier.size(18.dp)
+                                        tint = if (showThemePalette) MaterialTheme.colorScheme.onPrimaryContainer else currentAccent,
+                                        modifier = Modifier.size(17.dp)
                                     )
                                 }
                             }
@@ -289,7 +327,7 @@ private fun DashboardHeaderCard(
                             modifier = Modifier.defaultMinSize(minHeight = 44.dp)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
@@ -299,28 +337,29 @@ private fun DashboardHeaderCard(
                                     fontWeight = FontWeight.Bold,
                                     style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "liga 0, dlig 0, calt 0")
                                 )
-                                Spacer(Modifier.width(4.dp))
+                                Spacer(Modifier.width(3.dp))
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                                     contentDescription = localizedUiText("Buka Profil Kustom"),
                                     tint = currentAccent,
-                                    modifier = Modifier.size(14.dp)
+                                    modifier = Modifier.size(13.dp)
                                 )
                             }
                         }
                     }
                 }
 
-                // ── EXPANDABLE PALETTE: Pilihan 6 Tema Warna MD3 (Smooth Animation) ──
+                // ── EXPANDABLE PALETTE: 8 Palet MD3 + Custom Seed (Light/Dark Reference) ──
                 AnimatedVisibility(
                     visible = showThemePalette,
                     enter = fadeIn() + expandVertically(),
                     exit = fadeOut() + shrinkVertically()
                 ) {
+                    val normKey = normalizePaletteKey(selectedAccent)
                     Column {
                         Spacer(Modifier.height(10.dp))
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             border = BorderStroke(0.8.dp, BorderSubtle),
                             modifier = Modifier.fillMaxWidth()
@@ -336,73 +375,91 @@ private fun DashboardHeaderCard(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        text = "TEMA WARNA MD3",
-                                        color = TextSecondary,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        letterSpacing = 0.5.sp
-                                    )
-                                    Text(
-                                        text = resolveMd3ThemeSpec(selectedAccent).label,
-                                        color = currentAccent,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    LynxMd3Themes.forEach { spec ->
-                                        val isSelected = selectedAccent == spec.key || (selectedAccent.isBlank() && spec.key == "cyan")
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(44.dp)
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .clickable { viewModel.setAccentColor(spec.key) },
-                                            contentAlignment = Alignment.Center
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            text = "TEMA WARNA MD3",
+                                            color = TextSecondary,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            letterSpacing = 0.4.sp
+                                        )
+                                        Text(
+                                            text = activePalette.name,
+                                            color = currentAccent,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Surface(
+                                        onClick = { showCustomSeedDialog = true },
+                                        shape = CircleShape,
+                                        color = if (normKey == "custom") MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                                        border = BorderStroke(0.8.dp, if (normKey == "custom") currentAccent else BorderSubtle),
+                                        modifier = Modifier.heightIn(min = 36.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-                                            Surface(
-                                                shape = RoundedCornerShape(11.dp),
-                                                color = if (isSelected) spec.primary.copy(alpha = 0.16f) else spec.surfaceCard,
-                                                border = BorderStroke(
-                                                    if (isSelected) 1.5.dp else 0.8.dp,
-                                                    if (isSelected) spec.primary else BorderSubtle
-                                                ),
+                                            Box(
                                                 modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .height(34.dp)
-                                            ) {
-                                                Box(contentAlignment = Alignment.Center) {
-                                                    Box(modifier = Modifier.width(24.dp).height(12.dp)) {
-                                                        Box(
+                                                    .size(10.dp)
+                                                    .clip(CircleShape)
+                                                    .background(parseHexColorOrNull(customSeedHex) ?: currentAccent)
+                                            )
+                                            Text(
+                                                text = "Custom Seed",
+                                                color = if (normKey == "custom") MaterialTheme.colorScheme.onPrimaryContainer else TextPrimary,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                    }
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    LynxMd3Palettes.chunked(4).forEach { rowPalettes ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            rowPalettes.forEach { pal ->
+                                                val isSelected = normKey == pal.id
+                                                val scheme = if (isDark) pal.dark else pal.light
+                                                Surface(
+                                                    onClick = { viewModel.setAccentColor(pal.id) },
+                                                    shape = RoundedCornerShape(11.dp),
+                                                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                                                    border = BorderStroke(
+                                                        if (isSelected) 1.5.dp else 0.8.dp,
+                                                        if (isSelected) MaterialTheme.colorScheme.primary else BorderSubtle
+                                                    ),
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .height(44.dp)
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .fillMaxSize()
+                                                            .padding(horizontal = 7.dp, vertical = 10.dp),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Row(
                                                             modifier = Modifier
-                                                                .size(11.dp)
-                                                                .align(Alignment.CenterStart)
-                                                                .clip(CircleShape)
-                                                                .background(spec.primary)
-                                                        )
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .offset(x = 7.dp)
-                                                                .size(9.dp)
-                                                                .align(Alignment.CenterStart)
-                                                                .clip(CircleShape)
-                                                                .background(spec.secondary)
-                                                                .border(BorderStroke(0.6.dp, spec.surfaceCard), CircleShape)
-                                                        )
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .offset(x = 14.dp)
-                                                                .size(8.dp)
-                                                                .align(Alignment.CenterStart)
-                                                                .clip(CircleShape)
-                                                                .background(spec.tertiary)
-                                                                .border(BorderStroke(0.6.dp, spec.surfaceCard), CircleShape)
-                                                        )
+                                                                .fillMaxWidth()
+                                                                .height(16.dp)
+                                                                .clip(RoundedCornerShape(5.dp))
+                                                                .border(0.7.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.30f), RoundedCornerShape(5.dp)),
+                                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                                        ) {
+                                                            Box(Modifier.weight(1.8f).fillMaxHeight().background(scheme.primary))
+                                                            Box(Modifier.weight(1f).fillMaxHeight().background(scheme.primaryContainer))
+                                                            Box(Modifier.weight(1f).fillMaxHeight().background(scheme.secondary))
+                                                            Box(Modifier.weight(1f).fillMaxHeight().background(scheme.tertiary))
+                                                        }
                                                     }
                                                 }
                                             }

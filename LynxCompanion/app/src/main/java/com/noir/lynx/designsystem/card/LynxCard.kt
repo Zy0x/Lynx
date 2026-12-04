@@ -140,7 +140,7 @@ fun LynxCard(
 @Composable
 fun LynxSectionDivider(modifier: Modifier = Modifier) {
     HorizontalDivider(
-        color = Color(0x26FFFFFF),
+        color = MaterialTheme.colorScheme.outlineVariant,
         thickness = 0.8.dp,
         modifier = modifier.padding(vertical = 4.dp)
     )

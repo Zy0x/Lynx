@@ -1197,7 +1197,7 @@ private fun IoQueueTuningSection(
 
         if (rqAffinity != null || iostats != null || addRandom != null) {
             HorizontalDivider(
-                color = Color(0x22FFFFFF),
+                color = BorderSubtle,
                 thickness = 0.7.dp,
                 modifier = Modifier.padding(vertical = 2.dp)
             )

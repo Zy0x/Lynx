@@ -123,16 +123,10 @@ internal fun BoxScope.LynxBottomNavigationDock(
         ) {
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.92f),
+                color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.94f),
                 border = BorderStroke(
                     1.dp,
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(0x40FFFFFF), // Specular light reflection on top edge
-                            Color(0x18FFFFFF), // Mid translucent edge
-                            Color(0x0AFFFFFF)  // Base glass edge
-                        )
-                    )
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)
                 ),
                 shadowElevation = 0.dp
             ) {

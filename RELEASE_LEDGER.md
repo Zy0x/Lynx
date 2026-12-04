@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-04` (`7.0.0-RC540`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC541`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,24 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC541` (`versionCode: 1233`) — *2026-12-05*
+- **APK**: `LynxCompanion v3.4.146` (`versionCode: 20261592`)
+- **Commit Induk**: Branch `main` (pendahulu `7c893069`, rilis `7.0.0-RC540`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `383FCEB30D890BF5FB2EE623AF14470D11EF8BF2F7FA0A2C0CF89F56FF52A55A` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (Mode Terang/Gelap MD3 Penuh, 8 Palet Resmi & Custom Seed)**:
+  1. **Arsitektur Light & Dark Mode MD3 (`LynxThemeTokens.kt`, `LynxTheme.kt`, `MainActivity.kt`, `LynxGpuModels.kt`, `LynxViewModel.kt`, `LynxViewModelMemoryNetwork.kt`)**:
+     - Menghadirkan **8 Palet Resmi MD3** berkalibrasi Light & Dark (*Baseline Purple*, *Ocean Blue*, *Forest Emerald*, *Terracotta Sunset*, *Deep Teal*, *Rose Berry*, *Warm Amber*, *Monochrome Slate*), **Generator Palet Custom Seed** berbasis HSL (`generateCustomM3Palette`), `LynxSemanticColors` (*Safe/Warn/Danger* berketegasan tinggi di latar terang maupun gelap), serta toggle `Mode Tampilan` (*Ikuti Sistem / Light / Dark*) dengan pembaruan `enableEdgeToEdge` bilah sistem otomatis.
+     - Mengubah token permukaan, teks, border, dan semantik menjadi `@Composable @ReadOnlyComposable` reaktif agar seluruh `122+` berkas antarmuka beradaptasi ke mode terang dan gelap secara langsung.
+  2. **UI Picker 4-Segmen & Dialog Custom Seed (`DashboardHeaderItem.kt`, `SettingsTabContent.kt`, `LynxDialogsAndSheets.kt`, `LegacyUiTextResources.kt`, `strings.xml`)**:
+     - Menambahkan pintasan pengubah Light/Dark pada header Dasbor, strip 4 segmen tonal (`primary`, `primaryContainer`, `secondary`, `tertiary`) berbingkai tipis di Header & Pengaturan, serta `CustomSeedColorDialog` (Hue, Saturasi, 10 preset cepat, pratinjau langsung) lengkap dengan paritas ID/EN.
+  3. **Penyelarasan Komponen Lintas Mode (`MainDashboard.kt`, `LynxCard.kt`, `LynxBottomNavigationDock.kt`, `DashboardTabContent.kt`, `ChargingHeroDisplayCard.kt`, `DischargeHistoryGraph.kt`, & modul tuning terkait)**:
+     - Mengikat `currentAccent` ke `MaterialTheme.colorScheme.primary` agar kontrol aktif di Light Mode memakai warna Tone-40 yang tajam, memindahkan warna tombol konfirmasi/kartu crash ke `onPrimary`/`errorContainer`/`onErrorContainer`, serta menyesuaikan ring baterai, garis grafik, dan batas kartu agar nyaman dipandang pada kedua mode.
+- **Verifikasi Uji Nyata**:
+  - Kotlin JVM `./gradlew.bat testDebugUnitTest`: `131/131` lulus (`0` gagal, `0` error, `0` skipped), termasuk `LocalizationParityTest`.
+  - Build Release `./gradlew.bat assembleRelease`: selesai bersih (`BUILD SUCCESSFUL`).
+  - Uji live pada `Infinix X698` (`192.168.1.7:5555`, Android 14 SDK 34): `LynxCompanion v3.4.146` (`versionCode 20261592`) terpasang; verifikasi visual tangkapan layar pada **Dark Mode** (*Rose Berry*) maupun **Light Mode** (*Baseline Purple* & *Rose Berry*, *Dashboard*, picker 8 palet, dialog *Custom Seed*, *Pusat Tuning*, dan *Pengaturan & Preferensi*) terkonfirmasi bersih dan kontras terjaga.
 
 ### `7.0.0-RC540` (`versionCode: 1232`) — *2026-12-04*
 - **APK**: `LynxCompanion v3.4.145` (`versionCode: 20261591`)

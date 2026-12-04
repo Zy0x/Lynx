@@ -50,7 +50,9 @@ fun DischargeHistoryGraph(
 ) {
     val points = series.points
     val primaryAccent = MaterialTheme.colorScheme.primary
-    val screenOffColor = TextSecondary.copy(alpha = 0.45f)
+    val textSecondaryColor = TextSecondary
+    val gridLineColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+    val screenOffColor = textSecondaryColor.copy(alpha = 0.45f)
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = BgElevated,
@@ -148,7 +150,7 @@ fun DischargeHistoryGraph(
             for (gridStep in 0..3) {
                 val y = padTop + (gridStep / 3f) * graphHeight
                 drawLine(
-                    color = Color.White.copy(alpha = 0.05f),
+                    color = gridLineColor,
                     start = Offset(padLeft, y),
                     end = Offset(size.width - padRight, y),
                     strokeWidth = 1.dp.toPx()
@@ -200,7 +202,7 @@ fun DischargeHistoryGraph(
             val activeIndex = (scrubbedIndex ?: pointCount - 1).coerceIn(0, pointCount - 1)
             val activePoint = points[activeIndex]
             val activeCoord = coords[activeIndex]
-            val activeColor = if (activePoint.isScreenOn) primaryAccent else TextSecondary
+            val activeColor = if (activePoint.isScreenOn) primaryAccent else textSecondaryColor
             drawLine(
                 color = activeColor.copy(alpha = 0.5f),
                 start = Offset(activeCoord.x, padTop),

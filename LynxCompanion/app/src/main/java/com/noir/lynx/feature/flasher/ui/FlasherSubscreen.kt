@@ -1513,10 +1513,11 @@ private fun FlasherSafetyToolsCard(
     onRequestResetStock: () -> Unit
 ) {
     val primary = MaterialTheme.colorScheme.primary
+    val warnColor = SemanticWarn
     val haptic = LocalHapticFeedback.current
     var pendingTarget by remember { mutableStateOf<RebootTarget?>(null) }
 
-    val targets = remember(primary) {
+    val targets = remember(primary, warnColor) {
         listOf(
             RebootTarget(
                 mode = "system",
@@ -1532,7 +1533,7 @@ private fun FlasherSafetyToolsCard(
                 label = "Recovery",
                 hint = "TWRP / OrangeFox",
                 icon = Icons.Default.Build,
-                accent = SemanticWarn,
+                accent = warnColor,
                 confirmTitle = "Masuk ke Recovery?",
                 confirmBody = "Perangkat akan dimulai ulang ke mode recovery. Gunakan tombol volume dan daya untuk navigasi jika sentuh tidak aktif."
             ),

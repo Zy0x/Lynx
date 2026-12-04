@@ -210,6 +210,7 @@ fun CpuTelemetryHeroCard(
                 }
             }
 
+            val gridColor = BorderSubtle
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -220,7 +221,6 @@ fun CpuTelemetryHeroCard(
                     val h = size.height
                     if (w <= 0 || h <= 0) return@Canvas
 
-                    val gridColor = Color(0x12FFFFFF)
                     drawLine(gridColor, start = Offset(0f, h * 0.25f), end = Offset(w, h * 0.25f), strokeWidth = 1f)
                     drawLine(gridColor, start = Offset(0f, h * 0.50f), end = Offset(w, h * 0.50f), strokeWidth = 1f)
                     drawLine(gridColor, start = Offset(0f, h * 0.75f), end = Offset(w, h * 0.75f), strokeWidth = 1f)

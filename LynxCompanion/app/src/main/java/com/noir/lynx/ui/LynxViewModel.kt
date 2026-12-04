@@ -67,17 +67,28 @@ class LynxViewModel : ViewModel() {
 
     private fun restorePersistedAccent() {
         val ctx = runCatching { LynxRepository.appContext ?: com.noir.lynx.LynxApp.instance }.getOrNull() ?: return
-        val saved = runCatching {
+        val prefs = runCatching {
             ctx.getSharedPreferences("lynx_app_preferences", Context.MODE_PRIVATE)
-                .getString("selected_accent", "cyan")
-        }.getOrNull()
-        if (!saved.isNullOrBlank() && saved in ALLOWED_ACCENTS) {
-            _uiState.update { it.copy(selectedAccent = saved) }
+        }.getOrNull() ?: return
+        val savedAccent = prefs.getString("selected_accent", null)
+        val savedMode = prefs.getString("theme_mode", "system")?.lowercase()?.takeIf {
+            it in setOf("system", "light", "dark")
+        } ?: "system"
+        val savedSeed = prefs.getString("custom_seed_hex", "#0061A4")
+            ?.let { com.noir.lynx.designsystem.theme.normalizeSeedHex(it) }
+            ?: "#0061A4"
+        val resolvedAccent = if (!savedAccent.isNullOrBlank()) {
+            com.noir.lynx.designsystem.theme.normalizePaletteKey(savedAccent)
+        } else {
+            "baseline-purple"
         }
-    }
-
-    private companion object {
-        val ALLOWED_ACCENTS = setOf("cyan", "blue", "purple", "orange", "red", "green")
+        _uiState.update {
+            it.copy(
+                selectedAccent = resolvedAccent,
+                themeMode = savedMode,
+                customSeedHex = savedSeed
+            )
+        }
     }
 
     // ----------------------------------------------------------------

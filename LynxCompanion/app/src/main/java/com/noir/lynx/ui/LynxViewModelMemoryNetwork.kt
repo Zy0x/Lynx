@@ -1340,9 +1340,7 @@ fun LynxViewModel.toggleAggressiveDoze(enabled: Boolean) {
 // ----------------------------------------------------------------
 
 fun LynxViewModel.setAccentColor(accent: String) {
-    val sanitized = accent.lowercase().takeIf {
-        it in setOf("cyan", "blue", "purple", "orange", "red", "green")
-    } ?: "cyan"
+    val sanitized = com.noir.lynx.designsystem.theme.normalizePaletteKey(accent)
     runCatching {
         val ctx = LynxRepository.appContext ?: com.noir.lynx.LynxApp.instance
         ctx.getSharedPreferences("lynx_app_preferences", android.content.Context.MODE_PRIVATE)
@@ -1351,5 +1349,35 @@ fun LynxViewModel.setAccentColor(accent: String) {
             .apply()
     }
     _uiState.update { it.copy(selectedAccent = sanitized) }
+}
+
+fun LynxViewModel.setThemeMode(mode: String) {
+    val sanitized = mode.trim().lowercase().takeIf { it in setOf("system", "light", "dark") } ?: "system"
+    runCatching {
+        val ctx = LynxRepository.appContext ?: com.noir.lynx.LynxApp.instance
+        ctx.getSharedPreferences("lynx_app_preferences", android.content.Context.MODE_PRIVATE)
+            .edit()
+            .putString("theme_mode", sanitized)
+            .apply()
+    }
+    _uiState.update { it.copy(themeMode = sanitized) }
+}
+
+fun LynxViewModel.setCustomSeedHex(rawHex: String) {
+    val normalized = com.noir.lynx.designsystem.theme.normalizeSeedHex(rawHex)
+    runCatching {
+        val ctx = LynxRepository.appContext ?: com.noir.lynx.LynxApp.instance
+        ctx.getSharedPreferences("lynx_app_preferences", android.content.Context.MODE_PRIVATE)
+            .edit()
+            .putString("custom_seed_hex", normalized)
+            .putString("selected_accent", "custom")
+            .apply()
+    }
+    _uiState.update {
+        it.copy(
+            customSeedHex = normalized,
+            selectedAccent = "custom"
+        )
+    }
 }
 

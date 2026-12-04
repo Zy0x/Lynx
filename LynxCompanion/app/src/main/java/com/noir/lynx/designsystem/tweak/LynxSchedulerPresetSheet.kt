@@ -64,7 +64,7 @@ fun LynxSchedulerPresetSheet(
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = {
             Surface(
-                color = Color(0x33FFFFFF),
+                color = com.noir.lynx.designsystem.theme.BorderGlass,
                 shape = CircleShape,
                 modifier = Modifier
                     .padding(top = 10.dp, bottom = 6.dp)

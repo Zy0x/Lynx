@@ -598,7 +598,9 @@ data class LynxUiState(
     val wakelocks: List<String> = emptyList(),
     val installedApps: List<String> = emptyList(),
     // Modern M3 & Multi-SoC Flexibility
-    val selectedAccent: String = "cyan",
+    val selectedAccent: String = "baseline-purple",
+    val themeMode: String = "system",
+    val customSeedHex: String = "#0061A4",
     val displayRefreshRate: Int = 0,
     val socOverride: String = "auto",
     val capabilityReport: KernelCapabilityReport? = null,

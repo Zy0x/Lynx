@@ -241,7 +241,7 @@ fun GpuCustomNumberDialog(
                     ) {
                         Text(
                             "Terapkan",
-                            color = if (isValid) Color.Black else TextTertiary,
+                            color = if (isValid) MaterialTheme.colorScheme.onPrimary else TextTertiary,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold
                         )

@@ -1171,13 +1171,18 @@ private fun DmesgLogLineText(line: String) {
     )
 }
 
-private fun Modifier.terminalLineContainer(): Modifier = this
-    .background(BgSurfaceLowest)
-    .drawBehind {
-        val stroke = 0.8.dp.toPx()
-        drawLine(BorderSubtle, Offset(0f, 0f), Offset(0f, size.height), stroke)
-        drawLine(BorderSubtle, Offset(size.width, 0f), Offset(size.width, size.height), stroke)
-    }
+@Composable
+private fun Modifier.terminalLineContainer(): Modifier {
+    val bg = BgSurfaceLowest
+    val border = BorderSubtle
+    return this
+        .background(bg)
+        .drawBehind {
+            val stroke = 0.8.dp.toPx()
+            drawLine(border, Offset(0f, 0f), Offset(0f, size.height), stroke)
+            drawLine(border, Offset(size.width, 0f), Offset(size.width, size.height), stroke)
+        }
+}
 
 @Composable
 private fun TerminalTopCap(label: String) {

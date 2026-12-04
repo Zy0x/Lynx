@@ -48,10 +48,10 @@ internal val PRIVATE_DNS_CATALOG: List<DnsResolverSpec> = listOf(
     DnsResolverSpec("opendns", "Cisco OpenDNS", "OpenDNS", "dns.opendns.com", "speed", "Gaming & Cepat", "Resolver cepat Cisco dengan proteksi phishing dasar", AccentCyan),
     DnsResolverSpec("dnssb", "DNS.SB (Anycast)", "DNS.SB", "dns.sb", "speed", "Gaming & Cepat", "Anycast ringan bebas log & ramah koneksi Asia/Eropa", AccentCyan),
     // Anti-Iklan & Tracker
-    DnsResolverSpec("adguard", "AdGuard DNS", "AdGuard", "dns.adguard-dns.com", "adblock", "Anti-Iklan", "Blokir iklan dalam aplikasi, tracker & domain analitik", AccentGreen),
-    DnsResolverSpec("controld_ads", "Control D Free AdBlock", "Control D Ads", "p2.freedns.controld.com", "adblock", "Anti-Iklan", "Filter iklan, tracker & malware tanpa perlu akun", AccentGreen),
-    DnsResolverSpec("mullvad_ads", "Mullvad AdBlock", "Mullvad Ads", "adblock.dns.mullvad.net", "adblock", "Anti-Iklan", "Blokir iklan + tracker ketat berbasis zero-logging", AccentGreen),
-    DnsResolverSpec("mullvad_ext", "Mullvad Extended", "Mullvad Ext", "extended.dns.mullvad.net", "adblock", "Anti-Iklan", "AdBlock + tracker + pemblokiran domain sosial/telemetry", AccentGreen),
+    DnsResolverSpec("adguard", "AdGuard DNS", "AdGuard", "dns.adguard-dns.com", "adblock", "Anti-Iklan", "Blokir iklan dalam aplikasi, tracker & domain analitik", StaticAccentGreen),
+    DnsResolverSpec("controld_ads", "Control D Free AdBlock", "Control D Ads", "p2.freedns.controld.com", "adblock", "Anti-Iklan", "Filter iklan, tracker & malware tanpa perlu akun", StaticAccentGreen),
+    DnsResolverSpec("mullvad_ads", "Mullvad AdBlock", "Mullvad Ads", "adblock.dns.mullvad.net", "adblock", "Anti-Iklan", "Blokir iklan + tracker ketat berbasis zero-logging", StaticAccentGreen),
+    DnsResolverSpec("mullvad_ext", "Mullvad Extended", "Mullvad Ext", "extended.dns.mullvad.net", "adblock", "Anti-Iklan", "AdBlock + tracker + pemblokiran domain sosial/telemetry", StaticAccentGreen),
     // Keamanan & Malware
     DnsResolverSpec("quad9", "Quad9 Security", "Quad9", "dns.quad9.net", "security", "Keamanan", "Proteksi malware & phishing berdasar threat-intel DNSSEC", AccentBlue),
     DnsResolverSpec("cf_sec", "Cloudflare Security", "CF Malware", "security.cloudflare-dns.com", "security", "Keamanan", "Kecepatan Cloudflare + blokir otomatis situs malware", AccentBlue),
@@ -62,9 +62,9 @@ internal val PRIVATE_DNS_CATALOG: List<DnsResolverSpec> = listOf(
     DnsResolverSpec("adguard_raw", "AdGuard Unfiltered", "AdGuard Raw", "unfiltered.adguard-dns.com", "privacy", "Privasi", "Hanya enkripsi DoT AdGuard tanpa penyaringan iklan/konten", AccentPurple),
     DnsResolverSpec("controld_raw", "Control D Unfiltered", "Control D Raw", "p0.freedns.controld.com", "privacy", "Privasi", "Resolver Anycast cepat tanpa blokir untuk bebas akses penuh", AccentPurple),
     // Keluarga / SafeSearch
-    DnsResolverSpec("cf_family", "Cloudflare Family", "CF Family", "family.cloudflare-dns.com", "family", "Keluarga", "Blokir malware + konten dewasa untuk keamanan keluarga", AccentOrange),
-    DnsResolverSpec("adguard_family", "AdGuard Family", "AG Family", "dns-family.adguard-dns.com", "family", "Keluarga", "Blokir iklan, konten dewasa & paksa SafeSearch aktif", AccentOrange),
-    DnsResolverSpec("cb_family", "CleanBrowsing Family", "CB Family", "family-filter-dns.cleanbrowsing.org", "family", "Keluarga", "Filter ketat ramah anak + SafeSearch YouTube/Google", AccentOrange)
+    DnsResolverSpec("cf_family", "Cloudflare Family", "CF Family", "family.cloudflare-dns.com", "family", "Keluarga", "Blokir malware + konten dewasa untuk keamanan keluarga", StaticAccentOrange),
+    DnsResolverSpec("adguard_family", "AdGuard Family", "AG Family", "dns-family.adguard-dns.com", "family", "Keluarga", "Blokir iklan, konten dewasa & paksa SafeSearch aktif", StaticAccentOrange),
+    DnsResolverSpec("cb_family", "CleanBrowsing Family", "CB Family", "family-filter-dns.cleanbrowsing.org", "family", "Keluarga", "Filter ketat ramah anak + SafeSearch YouTube/Google", StaticAccentOrange)
 )
 
 internal fun findDnsCatalogEntry(hostname: String): DnsResolverSpec? =

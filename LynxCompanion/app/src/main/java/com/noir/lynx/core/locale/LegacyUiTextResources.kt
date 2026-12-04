@@ -4022,4 +4022,20 @@ private fun putLegacyUiChunk5(target: MutableMap<String, Int>) {
     target["Frame Pacing (SurfaceFlinger)"] = R.string.legacy_md3_35a6a6bb6d4136
     target["PENYESUAIAN UKURAN (KHUSUS STANDALONE ENGINE)"] = R.string.legacy_md3_e4847d19258922
     target["Semua catatan riwayat benchmark akan dihapus."] = R.string.legacy_md3_e8060da45cb871
+    target["Ubah Mode Terang / Gelap"] = R.string.theme_toggle_light_dark
+    target["Mode Tampilan"] = R.string.theme_mode_section_title
+    target["Pilih mode terang, gelap, atau ikuti sistem"] = R.string.theme_mode_section_subtitle
+    target["Ikuti Sistem"] = R.string.theme_mode_system_label
+    target["Otomatis menyesuaikan tema terang atau gelap perangkat"] = R.string.theme_mode_system_desc
+    target["Mode Terang (Light)"] = R.string.theme_mode_light_label
+    target["Permukaan cerah lembut dengan kontras MD3"] = R.string.theme_mode_light_desc
+    target["Mode Gelap (Dark)"] = R.string.theme_mode_dark_label
+    target["Permukaan gelap bersemu warna tema yang nyaman di mata"] = R.string.theme_mode_dark_desc
+    target["Custom Seed"] = R.string.theme_custom_seed_label
+    target["Warna Seed Kustom"] = R.string.theme_custom_seed_title
+    target["Racik palet Material Design 3 otomatis dari warna pilihan Anda"] = R.string.theme_custom_seed_desc
+    target["Rona Warna (Hue)"] = R.string.theme_custom_seed_hue
+    target["Saturasi"] = R.string.theme_custom_seed_sat
+    target["Preset Cepat"] = R.string.theme_custom_seed_presets
+    target["Menampilkan Primary, Container, Secondary & Tertiary pada mode aktif"] = R.string.theme_palette_compare_subtitle
 }

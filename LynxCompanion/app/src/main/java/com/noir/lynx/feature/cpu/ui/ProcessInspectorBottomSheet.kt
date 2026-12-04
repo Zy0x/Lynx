@@ -482,7 +482,7 @@ fun ProcessInspectorBottomSheet(
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (confirmKill) AccentRed else AccentRed.copy(alpha = 0.14f),
-                            contentColor = if (confirmKill) Color.White else AccentRed
+                            contentColor = if (confirmKill) LocalLynxSemanticColors.current.onDanger else AccentRed
                         ),
                         border = BorderStroke(0.8.dp, AccentRed.copy(alpha = 0.5f))
                     ) {

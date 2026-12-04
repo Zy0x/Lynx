@@ -174,7 +174,7 @@ fun MainDashboard(
     var editingRule by remember { mutableStateOf<AppProfileRule?>(null) }
     var selectedTargetProfile by remember { mutableStateOf("performance") }
 
-    val currentAccent = resolveAccentColor(uiState.selectedAccent)
+    val currentAccent = MaterialTheme.colorScheme.primary
     val showBottomDock = !(uiState.currentTab == 1 && uiState.selectedTuningCategory != null) &&
         !(uiState.currentTab == 2 && selectedToolsCategory != null)
     val snackbarHostState = LocalLynxSnackbar.current

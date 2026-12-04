@@ -91,6 +91,11 @@ fun ChargingHeroDisplayCard(
     val secondaryAccent = MaterialTheme.colorScheme.secondary
     val tertiaryAccent = MaterialTheme.colorScheme.tertiary
     val trackBgColor = MaterialTheme.colorScheme.surfaceContainerLowest
+    val outlineSoft = BorderSubtle
+    val tipCoreColor = TextPrimary
+    val semanticWarn = SemanticWarn
+    val semanticDanger = SemanticDanger
+    val textSecondary = TextSecondary
     val context = LocalContext.current
     var osPlugged by remember { mutableStateOf(false) }
     var osCharging by remember { mutableStateOf(false) }
@@ -727,15 +732,15 @@ fun ChargingHeroDisplayCard(
     }
 
     // Banner & Theme Configuration
-    val modeInfo = remember(isPlugged, isBypass, isCharging, detectedProtocolName, liveWatts, activeChargingMode, isPropsSpoofed, chargingConfig.limitCurrentMa, primaryAccent, secondaryAccent, tertiaryAccent, trackBgColor) {
+    val modeInfo = remember(isPlugged, isBypass, isCharging, detectedProtocolName, liveWatts, activeChargingMode, isPropsSpoofed, chargingConfig.limitCurrentMa, primaryAccent, secondaryAccent, tertiaryAccent, trackBgColor, semanticWarn, semanticDanger, textSecondary) {
         when {
             !isPlugged -> {
                 when (activeChargingMode) {
                     "hyper" -> ChargingDisplayMode(
                         title = "⚡ MODE HYPER SIAGA",
                         description = "Daya penuh aktif saat kabel terhubung",
-                        badgeColor = SemanticWarn,
-                        badgeBg = SemanticWarn.copy(alpha = 0.12f),
+                        badgeColor = semanticWarn,
+                        badgeBg = semanticWarn.copy(alpha = 0.12f),
                         icon = Icons.Default.Bolt
                     )
                     "cool" -> ChargingDisplayMode(
@@ -755,7 +760,7 @@ fun ChargingHeroDisplayCard(
                     else -> ChargingDisplayMode(
                         title = "Discharging",
                         description = "Menggunakan daya baterai",
-                        badgeColor = TextSecondary,
+                        badgeColor = textSecondary,
                         badgeBg = trackBgColor,
                         icon = Icons.Default.BatteryStd
                     )
@@ -764,13 +769,13 @@ fun ChargingHeroDisplayCard(
             isBypass -> ChargingDisplayMode(
                 title = "⚡ BYPASS CHARGING",
                 description = "Daya ke motherboard (0 mA)",
-                badgeColor = SemanticWarn,
-                badgeBg = SemanticWarn.copy(alpha = 0.12f),
+                badgeColor = semanticWarn,
+                badgeBg = semanticWarn.copy(alpha = 0.12f),
                 icon = Icons.Default.Shield
             )
             else -> {
                 val badgeCol = when (activeChargingMode) {
-                    "hyper" -> SemanticDanger
+                    "hyper" -> semanticDanger
                     else -> primaryAccent
                 }
                 val badgeB = badgeCol.copy(alpha = 0.12f)
@@ -902,6 +907,9 @@ fun ChargingHeroDisplayCard(
                                     )
                                 }
                                 val primaryColor = ringAccent
+                                val guideOuterColor = outlineSoft.copy(alpha = 0.70f)
+                                val guideInnerColor = outlineSoft.copy(alpha = 0.45f)
+                                val notchColor = outlineSoft
                                 val orbitRailColor = primaryColor.copy(alpha = 0.12f)
                                 val startColor = primaryColor.copy(alpha = 0.72f)
                                 val arcBrush = Brush.linearGradient(
@@ -920,13 +928,13 @@ fun ChargingHeroDisplayCard(
                                         style = trackStroke
                                     )
                                     drawCircle(
-                                        color = Color(0x18FFFFFF),
+                                        color = guideOuterColor,
                                         radius = outerGuideRadius,
                                         center = centerOffset,
                                         style = guideStroke
                                     )
                                     drawCircle(
-                                        color = Color(0x10FFFFFF),
+                                        color = guideInnerColor,
                                         radius = innerGuideRadius,
                                         center = centerOffset,
                                         style = guideStroke
@@ -939,7 +947,7 @@ fun ChargingHeroDisplayCard(
                                     )
                                     for (notchOffset in notchOffsets) {
                                         drawCircle(
-                                            color = Color(0x33FFFFFF),
+                                            color = notchColor,
                                             radius = notchRadius,
                                             center = notchOffset
                                         )
@@ -968,7 +976,7 @@ fun ChargingHeroDisplayCard(
                                 val glowStroke = Stroke(width = glowW, cap = StrokeCap.Round)
                                 val cometStroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
                                 val primaryColor = ringAccent
-                                val bypassCometBaseColor = SemanticWarn
+                                val bypassCometBaseColor = semanticWarn
                                 val tipAuraBaseRadius = 4.5.dp.toPx()
                                 val tipCoreRadius = 2.2.dp.toPx()
                                 val sparkOuterRadii = FloatArray(3) { t -> (5.5f - t * 0.7f).dp.toPx() }
@@ -1003,7 +1011,7 @@ fun ChargingHeroDisplayCard(
                                                 center = sparkCenter
                                             )
                                             drawCircle(
-                                                color = if (trail == 0) Color.White.copy(alpha = fade) else primaryColor.copy(alpha = fade),
+                                                color = if (trail == 0) tipCoreColor.copy(alpha = fade) else primaryColor.copy(alpha = fade),
                                                 radius = sparkInnerRadii[trail],
                                                 center = sparkCenter
                                             )
@@ -1029,7 +1037,7 @@ fun ChargingHeroDisplayCard(
                                         center = tipOffset
                                     )
                                     drawCircle(
-                                        color = Color.White,
+                                        color = tipCoreColor,
                                         radius = tipCoreRadius,
                                         center = tipOffset
                                     )
@@ -1288,7 +1296,7 @@ private fun RadioIndicator(
             .size(20.dp)
             .border(
                 width = if (selected) 1.8.dp else 1.2.dp,
-                color = if (selected) accentColor else Color(0x38FFFFFF),
+                color = if (selected) accentColor else BorderGlass,
                 shape = CircleShape
             ),
         contentAlignment = Alignment.Center

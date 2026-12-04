@@ -221,6 +221,7 @@ fun GpuMasterTunerCard(
             }
 
             // Smooth Bezier Curve Canvas Waveform
+            val gridColor = BorderSubtle
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -232,7 +233,6 @@ fun GpuMasterTunerCard(
                     if (w <= 0 || h <= 0) return@Canvas
 
                     // Draw subtle horizontal grid lines (25%, 50%, 75%)
-                    val gridColor = BorderSubtle
                     drawLine(gridColor, start = Offset(0f, h * 0.25f), end = Offset(w, h * 0.25f), strokeWidth = 1f)
                     drawLine(gridColor, start = Offset(0f, h * 0.50f), end = Offset(w, h * 0.50f), strokeWidth = 1f)
                     drawLine(gridColor, start = Offset(0f, h * 0.75f), end = Offset(w, h * 0.75f), strokeWidth = 1f)

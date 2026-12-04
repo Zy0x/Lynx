@@ -24,35 +24,35 @@ enum class ToolsCategory(
         title = "Lab Baterai & Daya",
         subtitle = "Bench Pengisian, Stopwatch & Uji Kapasitas Nyata",
         icon = Icons.Default.BatteryChargingFull,
-        accentColor = AccentGreen
+        accentColor = StaticAccentGreen
     ),
     BENCHMARK(
         id = "benchmark",
         title = "Lab Benchmark & Optimasi",
         subtitle = "FPS Profiler, Storage I/O & CCleaner Purge",
         icon = Icons.Default.Assessment,
-        accentColor = AccentPurple
+        accentColor = StaticAccentPurple
     ),
     FLASHER(
         id = "flasher",
         title = "Flasher & Partisi Boot",
         subtitle = "AnyKernel3 Flasher & Backup / Restore Citra Boot",
         icon = Icons.Default.InstallMobile,
-        accentColor = AccentOrange
+        accentColor = StaticAccentOrange
     ),
     LOG_CENTER(
         id = "log_center",
         title = "Pusat Log & Forensik Sistem",
         subtitle = "Kernel Panic, Dropbox Crash, Log Daemon & Ring Buffer Dmesg",
         icon = Icons.Default.Terminal,
-        accentColor = AccentBlue
+        accentColor = StaticAccentBlue
     ),
     MEDIA_CODEC(
         id = "media_codec",
         title = "Akselerasi Video & Codec",
         subtitle = "VPU Hardware Engine, Switch OMX / Codec2 & Codec Explorer",
         icon = Icons.Default.Movie,
-        accentColor = AccentCyan
+        accentColor = StaticAccentCyan
     );
 
     companion object {

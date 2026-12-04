@@ -1,6 +1,9 @@
 package com.noir.lynx.designsystem.controls
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,7 +11,9 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -24,7 +29,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
@@ -38,16 +45,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,14 +73,20 @@ import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.core.locale.localizedUiText
 import com.noir.lynx.designsystem.theme.AccentRed
 import com.noir.lynx.designsystem.theme.BgCard
-import com.noir.lynx.designsystem.theme.BgDeepOled
 import com.noir.lynx.designsystem.theme.BgElevated
 import com.noir.lynx.designsystem.theme.BgHeaderSticky
 import com.noir.lynx.designsystem.theme.BgModalSheet
 import com.noir.lynx.designsystem.theme.BorderGlass
 import com.noir.lynx.designsystem.theme.BorderSubtle
+import com.noir.lynx.designsystem.theme.LocalLynxThemeDark
 import com.noir.lynx.designsystem.theme.TextPrimary
 import com.noir.lynx.designsystem.theme.TextSecondary
+import com.noir.lynx.designsystem.theme.colorToHex
+import com.noir.lynx.designsystem.theme.colorToHsl
+import com.noir.lynx.designsystem.theme.generateCustomM3Palette
+import com.noir.lynx.designsystem.theme.hslToColor
+import com.noir.lynx.designsystem.theme.parseHexColorOrNull
+import kotlin.math.roundToInt
 
 /**
  * Unified Material 3 TopBar across all Tuning & Tools subscreens.
@@ -232,7 +253,7 @@ fun LynxConfirmDialog(
                 onClick = onConfirm,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = accentColor,
-                    contentColor = if (isDestructive) TextPrimary else BgDeepOled
+                    contentColor = if (isDestructive) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary
                 ),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.heightIn(min = 48.dp)
@@ -408,5 +429,295 @@ fun LynxSearchField(
             unfocusedTextColor = TextPrimary,
             cursorColor = accentColor
         )
+    )
+}
+
+/**
+ * Interactive Material Design 3 Custom Seed Color Picker Dialog.
+ * Mirrors the reference MD3 Palette Explorer seed generator across both Light & Dark schemes.
+ */
+@Composable
+fun CustomSeedColorDialog(
+    initialHex: String,
+    onApplySeed: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val startColor = remember(initialHex) { parseHexColorOrNull(initialHex) ?: Color(0xFF0061A4) }
+    val startHsl = remember(startColor) { colorToHsl(startColor) }
+    var hue by remember(initialHex) { mutableFloatStateOf(startHsl[0]) }
+    var saturation by remember(initialHex) { mutableFloatStateOf(startHsl[1].coerceAtLeast(35f)) }
+
+    val seedColor = remember(hue, saturation) { hslToColor(hue, saturation, 42f) }
+    val seedHex = remember(seedColor) { colorToHex(seedColor) }
+    val previewPalette = remember(seedHex) { generateCustomM3Palette(seedHex) }
+    val isDark = LocalLynxThemeDark.current
+    val previewScheme = if (isDark) previewPalette.dark else previewPalette.light
+
+    val quickSeeds = remember {
+        listOf(
+            "#6750A4", "#0061A4", "#006D3B", "#006A6A", "#9C4124",
+            "#984061", "#7D5700", "#4F46E5", "#B3261E", "#2F3133"
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(24.dp),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp),
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = previewScheme.primaryContainer,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.Palette,
+                            contentDescription = null,
+                            tint = previewScheme.onPrimaryContainer,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "Warna Seed Kustom",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Racik palet Material Design 3 otomatis dari warna pilihan Anda",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp
+                    )
+                }
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // 4-Segment Live MD3 Strip Preview + Seed Hex Chip
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = previewScheme.surfaceContainer,
+                    border = BorderStroke(0.8.dp, previewScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = previewScheme.surface,
+                                border = BorderStroke(0.8.dp, previewScheme.outlineVariant)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(10.dp)
+                                            .clip(CircleShape)
+                                            .background(seedColor)
+                                    )
+                                    androidx.compose.material3.Text(
+                                        text = "Seed: $seedHex",
+                                        color = previewScheme.onSurface,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = previewScheme.tertiaryContainer
+                            ) {
+                                Text(
+                                    text = if (isDark) "Dark" else "Light",
+                                    color = previewScheme.onTertiaryContainer,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(26.dp)
+                                .clip(RoundedCornerShape(8.dp)),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Box(Modifier.weight(2f).fillMaxHeight().background(previewScheme.primary))
+                            Box(Modifier.weight(1f).fillMaxHeight().background(previewScheme.primaryContainer))
+                            Box(Modifier.weight(1f).fillMaxHeight().background(previewScheme.secondary))
+                            Box(Modifier.weight(1f).fillMaxHeight().background(previewScheme.tertiary))
+                        }
+                    }
+                }
+
+                // Quick Seed Circles
+                Text(
+                    text = "Preset Cepat",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    quickSeeds.chunked(5).forEach { rowSeeds ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            rowSeeds.forEach { hex ->
+                                val c = parseHexColorOrNull(hex) ?: Color.Gray
+                                val active = seedHex.equals(hex, ignoreCase = true)
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(CircleShape)
+                                        .clickable {
+                                            val hsl = colorToHsl(c)
+                                            hue = hsl[0]
+                                            saturation = hsl[1].coerceAtLeast(10f)
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .clip(CircleShape)
+                                            .background(c)
+                                            .then(
+                                                if (active) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                                else Modifier
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (active) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Hue Slider
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Rona Warna (Hue)",
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        androidx.compose.material3.Text(
+                            text = "${hue.roundToInt()}°",
+                            color = previewScheme.primary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                    Slider(
+                        value = hue,
+                        onValueChange = { hue = it },
+                        valueRange = 0f..360f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = previewScheme.primary,
+                            activeTrackColor = previewScheme.primary,
+                            inactiveTrackColor = previewScheme.surfaceContainerHigh
+                        )
+                    )
+                }
+
+                // Saturation Slider
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Saturasi",
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        androidx.compose.material3.Text(
+                            text = "${saturation.roundToInt()}%",
+                            color = previewScheme.primary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                    Slider(
+                        value = saturation,
+                        onValueChange = { saturation = it },
+                        valueRange = 5f..100f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = previewScheme.primary,
+                            activeTrackColor = previewScheme.primary,
+                            inactiveTrackColor = previewScheme.surfaceContainerHigh
+                        )
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onApplySeed(seedHex) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = previewScheme.primary,
+                    contentColor = previewScheme.onPrimary
+                ),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("Terapkan", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("Batal", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+            }
+        }
     )
 }

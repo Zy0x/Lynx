@@ -1,11 +1,13 @@
 package com.noir.lynx.designsystem.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -15,11 +17,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-val LocalLynxAccent = staticCompositionLocalOf { AccentCyan }
-val LocalLynxThemeSpec = staticCompositionLocalOf { LynxMd3Themes.first() }
+val LocalLynxAccent = staticCompositionLocalOf { StaticAccentPurple }
+val LocalLynxPalette = staticCompositionLocalOf { LynxMd3Palettes.first() }
+val LocalLynxThemeDark = staticCompositionLocalOf { true }
 val LocalLynxSnackbar = staticCompositionLocalOf<SnackbarHostState?> { null }
 
-fun resolveAccentColor(accentKey: String): Color = resolveMd3ThemeSpec(accentKey).primary
+fun resolveAccentColor(
+    accentKey: String,
+    isDark: Boolean = true,
+    customSeedHex: String = "#0061A4"
+): Color {
+    val palette = resolveMd3Palette(accentKey, customSeedHex)
+    return if (isDark) palette.dark.primary else palette.light.primary
+}
 
 private const val NO_LIGATURE_FEATURES = "liga 0, dlig 0, calt 0"
 
@@ -104,51 +114,90 @@ val LynxShapes = Shapes(
 
 @Composable
 fun LynxTheme(
-    accentKey: String = "cyan",
+    accentKey: String = "baseline-purple",
+    isDark: Boolean = isSystemInDarkTheme(),
+    customSeedHex: String = "#0061A4",
     snackbarHostState: SnackbarHostState? = null,
     content: @Composable () -> Unit
 ) {
-    val themeSpec = resolveMd3ThemeSpec(accentKey)
-    val primaryAccent = themeSpec.primary
-    val darkColors = darkColorScheme(
-        primary = themeSpec.primary,
-        onPrimary = themeSpec.background,
-        primaryContainer = themeSpec.primary.copy(alpha = 0.16f),
-        onPrimaryContainer = themeSpec.primary,
-        secondary = themeSpec.secondary,
-        onSecondary = themeSpec.background,
-        secondaryContainer = themeSpec.secondary.copy(alpha = 0.16f),
-        onSecondaryContainer = themeSpec.secondary,
-        tertiary = themeSpec.tertiary,
-        onTertiary = themeSpec.background,
-        tertiaryContainer = themeSpec.tertiary.copy(alpha = 0.16f),
-        onTertiaryContainer = themeSpec.tertiary,
-        background = themeSpec.background,
-        onBackground = TextPrimary,
-        surface = themeSpec.background,
-        onSurface = TextPrimary,
-        surfaceVariant = themeSpec.surfaceElevated,
-        onSurfaceVariant = TextSecondary,
-        surfaceContainerLowest = themeSpec.surfaceLowest,
-        surfaceContainerLow = themeSpec.surfaceLow,
-        surfaceContainer = themeSpec.surfaceCard,
-        surfaceContainerHigh = themeSpec.surfaceElevated,
-        surfaceContainerHighest = themeSpec.surfaceHighest,
-        outline = BorderGlass,
-        outlineVariant = BorderSubtle,
-        error = SemanticDanger,
-        onError = TextPrimary,
-        errorContainer = SemanticDanger.copy(alpha = 0.16f),
-        onErrorContainer = SemanticDanger
-    )
+    val palette = resolveMd3Palette(accentKey, customSeedHex)
+    val scheme = if (isDark) palette.dark else palette.light
+    val semanticColors = if (isDark) LynxDarkSemanticColors else LynxLightSemanticColors
+    val colorScheme = if (isDark) {
+        darkColorScheme(
+            primary = scheme.primary,
+            onPrimary = scheme.onPrimary,
+            primaryContainer = scheme.primaryContainer,
+            onPrimaryContainer = scheme.onPrimaryContainer,
+            secondary = scheme.secondary,
+            onSecondary = scheme.onSecondary,
+            secondaryContainer = scheme.secondaryContainer,
+            onSecondaryContainer = scheme.onSecondaryContainer,
+            tertiary = scheme.tertiary,
+            onTertiary = scheme.onTertiary,
+            tertiaryContainer = scheme.tertiaryContainer,
+            onTertiaryContainer = scheme.onTertiaryContainer,
+            background = scheme.surface,
+            onBackground = scheme.onSurface,
+            surface = scheme.surface,
+            onSurface = scheme.onSurface,
+            surfaceVariant = scheme.surfaceContainerHigh,
+            onSurfaceVariant = scheme.onSurfaceVariant,
+            surfaceContainerLowest = scheme.surfaceContainerLowest,
+            surfaceContainerLow = scheme.surfaceContainerLow,
+            surfaceContainer = scheme.surfaceContainer,
+            surfaceContainerHigh = scheme.surfaceContainerHigh,
+            surfaceContainerHighest = scheme.surfaceContainerHighest,
+            outline = scheme.outline,
+            outlineVariant = scheme.outlineVariant,
+            error = semanticColors.danger,
+            onError = semanticColors.onDanger,
+            errorContainer = semanticColors.dangerContainer,
+            onErrorContainer = semanticColors.onDangerContainer
+        )
+    } else {
+        lightColorScheme(
+            primary = scheme.primary,
+            onPrimary = scheme.onPrimary,
+            primaryContainer = scheme.primaryContainer,
+            onPrimaryContainer = scheme.onPrimaryContainer,
+            secondary = scheme.secondary,
+            onSecondary = scheme.onSecondary,
+            secondaryContainer = scheme.secondaryContainer,
+            onSecondaryContainer = scheme.onSecondaryContainer,
+            tertiary = scheme.tertiary,
+            onTertiary = scheme.onTertiary,
+            tertiaryContainer = scheme.tertiaryContainer,
+            onTertiaryContainer = scheme.onTertiaryContainer,
+            background = scheme.surface,
+            onBackground = scheme.onSurface,
+            surface = scheme.surface,
+            onSurface = scheme.onSurface,
+            surfaceVariant = scheme.surfaceContainerHigh,
+            onSurfaceVariant = scheme.onSurfaceVariant,
+            surfaceContainerLowest = scheme.surfaceContainerLowest,
+            surfaceContainerLow = scheme.surfaceContainerLow,
+            surfaceContainer = scheme.surfaceContainer,
+            surfaceContainerHigh = scheme.surfaceContainerHigh,
+            surfaceContainerHighest = scheme.surfaceContainerHighest,
+            outline = scheme.outline,
+            outlineVariant = scheme.outlineVariant,
+            error = semanticColors.danger,
+            onError = semanticColors.onDanger,
+            errorContainer = semanticColors.dangerContainer,
+            onErrorContainer = semanticColors.onDangerContainer
+        )
+    }
 
     CompositionLocalProvider(
-        LocalLynxAccent provides primaryAccent,
-        LocalLynxThemeSpec provides themeSpec,
+        LocalLynxAccent provides scheme.primary,
+        LocalLynxPalette provides palette,
+        LocalLynxSemanticColors provides semanticColors,
+        LocalLynxThemeDark provides isDark,
         LocalLynxSnackbar provides snackbarHostState
     ) {
         MaterialTheme(
-            colorScheme = darkColors,
+            colorScheme = colorScheme,
             typography = LynxTypography,
             shapes = LynxShapes,
             content = content

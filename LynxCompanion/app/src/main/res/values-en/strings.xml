@@ -5743,4 +5743,20 @@
     <string name="dyn_md3_f852bb2e0c27">Battery power • %1$s</string>
     <string name="dyn_md3_cc934b7b044e">Scale %1$sx (%2$s)</string>
     <string name="dyn_md3_bb09a6ef5fe0">Baseline: %1$s</string>
+    <string name="theme_toggle_light_dark" formatted="false">Toggle Light / Dark Mode</string>
+    <string name="theme_mode_section_title" formatted="false">Appearance Mode</string>
+    <string name="theme_mode_section_subtitle" formatted="false">Choose light, dark, or follow system theme</string>
+    <string name="theme_mode_system_label" formatted="false">Follow System</string>
+    <string name="theme_mode_system_desc" formatted="false">Automatically matches device light or dark theme</string>
+    <string name="theme_mode_light_label" formatted="false">Light Mode</string>
+    <string name="theme_mode_light_desc" formatted="false">Soft bright surfaces with crisp MD3 contrast</string>
+    <string name="theme_mode_dark_label" formatted="false">Dark Mode</string>
+    <string name="theme_mode_dark_desc" formatted="false">Tinted dark surfaces comfortable on the eyes</string>
+    <string name="theme_custom_seed_label" formatted="false">Custom Seed</string>
+    <string name="theme_custom_seed_title" formatted="false">Custom Seed Color</string>
+    <string name="theme_custom_seed_desc" formatted="false">Generate a Material Design 3 palette from your chosen seed</string>
+    <string name="theme_custom_seed_hue" formatted="false">Color Hue</string>
+    <string name="theme_custom_seed_sat" formatted="false">Saturation</string>
+    <string name="theme_custom_seed_presets" formatted="false">Quick Presets</string>
+    <string name="theme_palette_compare_subtitle" formatted="false">Shows Primary, Container, Secondary &amp; Tertiary in active mode</string>
 </resources>

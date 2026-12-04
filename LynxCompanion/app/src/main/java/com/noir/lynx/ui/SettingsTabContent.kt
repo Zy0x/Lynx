@@ -34,6 +34,7 @@ import com.noir.lynx.core.locale.localizedUiText
 import com.noir.lynx.data.LynxRepository
 import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.data.NativeEngineStatus
+import com.noir.lynx.designsystem.controls.CustomSeedColorDialog
 import com.noir.lynx.designsystem.controls.LynxSwitch
 import com.noir.lynx.designsystem.theme.*
 import com.noir.lynx.hardware.RootCapabilityChecker
@@ -138,7 +139,23 @@ fun SettingsTabContent(
         }
     }
 
-    val accents = remember { LynxMd3Themes }
+    val isDark = LocalLynxThemeDark.current
+    val activePalette = LocalLynxPalette.current
+    var showCustomSeedDialog by remember { mutableStateOf(false) }
+
+    if (showCustomSeedDialog) {
+        CustomSeedColorDialog(
+            initialHex = uiState.customSeedHex,
+            onApplySeed = { hex ->
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                viewModel.setCustomSeedHex(hex)
+                showCustomSeedDialog = false
+            },
+            onDismiss = { showCustomSeedDialog = false }
+        )
+    }
+
+    val accents = remember { LynxMd3Palettes }
 
     val feedbackOptions = remember {
         listOf(
@@ -455,25 +472,165 @@ fun SettingsTabContent(
                 }
             }
 
-            // ── C. TEMA ANTARMUKA MD3 (PERSISTEN) ────────────────────────────
+            // ── C. MODE TAMPILAN (SYSTEM / LIGHT / DARK) ─────────────────────
+            item(key = "theme_mode_card") {
+                val activeMode = uiState.themeMode.ifBlank { "system" }
+                val modeOptions = remember {
+                    listOf(
+                        Triple("system", "Ikuti Sistem", "Otomatis menyesuaikan tema terang atau gelap perangkat"),
+                        Triple("light", "Mode Terang (Light)", "Permukaan cerah lembut dengan kontras MD3"),
+                        Triple("dark", "Mode Gelap (Dark)", "Permukaan gelap bersemu warna tema yang nyaman di mata")
+                    )
+                }
+
+                SettingsSectionCard(
+                    title = "Mode Tampilan",
+                    subtitle = "Pilih mode terang, gelap, atau ikuti sistem",
+                    icon = if (isDark) Icons.Default.DarkMode else Icons.Default.LightMode,
+                    accent = currentAccent
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        modeOptions.forEach { (modeKey, modeLabel, modeDesc) ->
+                            val selected = activeMode == modeKey
+                            Surface(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    viewModel.setThemeMode(modeKey)
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(
+                                    if (selected) 1.2.dp else 0.8.dp,
+                                    if (selected) MaterialTheme.colorScheme.primary else BorderSubtle
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 54.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = when (modeKey) {
+                                            "light" -> Icons.Default.LightMode
+                                            "dark" -> Icons.Default.DarkMode
+                                            else -> Icons.Default.BrightnessAuto
+                                        },
+                                        contentDescription = null,
+                                        tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else currentAccent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            text = modeLabel,
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else TextPrimary,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                        )
+                                        Text(
+                                            text = modeDesc,
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f) else TextSecondary,
+                                            fontSize = 11.sp,
+                                            lineHeight = 14.sp
+                                        )
+                                    }
+                                    if (selected) {
+                                        Icon(
+                                            imageVector = Icons.Default.CheckCircle,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ── C2. TEMA ANTARMUKA MD3 (8 PALET + CUSTOM SEED) ───────────────
             item(key = "accent_card") {
-                val activeKey = uiState.selectedAccent.ifBlank { "cyan" }
-                val activeItem = accents.firstOrNull { it.key == activeKey } ?: accents.first()
+                val activeKey = normalizePaletteKey(uiState.selectedAccent)
 
                 SettingsSectionCard(
                     title = "Tema Antarmuka (MD3)",
-                    subtitle = "${com.noir.lynx.core.locale.localizedUiText("Aktif: ${activeItem.label}")} • ${com.noir.lynx.core.locale.localizedUiText("Tersimpan permanen lintas sesi")}",
+                    subtitle = "${com.noir.lynx.core.locale.localizedUiText("Aktif: ${activePalette.name}")} • ${com.noir.lynx.core.locale.localizedUiText("Menampilkan Primary, Container, Secondary & Tertiary pada mode aktif")}",
                     icon = Icons.Default.Palette,
                     accent = currentAccent
                 ) {
-                    AccentSwatchGrid(
-                        accents = accents,
-                        selectedKey = activeKey,
-                        onSelect = { key ->
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            viewModel.setAccentColor(key)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AccentSwatchGrid(
+                            accents = accents,
+                            selectedKey = activeKey,
+                            isDark = isDark,
+                            onSelect = { key ->
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.setAccentColor(key)
+                            }
+                        )
+
+                        val isCustom = activeKey == "custom"
+                        Surface(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                showCustomSeedDialog = true
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isCustom) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(
+                                if (isCustom) 1.5.dp else 0.8.dp,
+                                if (isCustom) MaterialTheme.colorScheme.primary else BorderSubtle
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 54.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(parseHexColorOrNull(uiState.customSeedHex) ?: currentAccent)
+                                        .border(BorderStroke(1.dp, BorderSubtle), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Colorize,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Warna Seed Kustom",
+                                        color = if (isCustom) MaterialTheme.colorScheme.onPrimaryContainer else TextPrimary,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = "Racik palet Material Design 3 otomatis dari warna pilihan Anda (${uiState.customSeedHex})",
+                                        color = if (isCustom) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f) else TextSecondary,
+                                        fontSize = 11.sp,
+                                        lineHeight = 14.sp
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.Default.ChevronRight,
+                                    contentDescription = null,
+                                    tint = if (isCustom) MaterialTheme.colorScheme.onPrimaryContainer else TextSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
-                    )
+                    }
                 }
             }
 
@@ -726,7 +883,12 @@ fun SettingsTabContent(
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text(confirmLabel, color = Color.Black, fontWeight = FontWeight.Bold)
+                    val confirmTextColor = if (action == SettingsConfirmAction.RESET_CONFIG_DEFAULT) {
+                        LocalLynxSemanticColors.current.onDanger
+                    } else {
+                        LocalLynxSemanticColors.current.onWarn
+                    }
+                    Text(confirmLabel, color = confirmTextColor, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -803,8 +965,9 @@ private fun SettingsSectionCard(
 
 @Composable
 private fun AccentSwatchGrid(
-    accents: List<LynxMd3ThemeSpec>,
+    accents: List<LynxMd3Palette>,
     selectedKey: String,
+    isDark: Boolean,
     onSelect: (String) -> Unit
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -817,73 +980,57 @@ private fun AccentSwatchGrid(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     rowItems.forEach { item ->
-                        val isSelected = selectedKey == item.key
-                        val itemDesc = localizedUiText("Pilih tema warna ${item.label}")
+                        val isSelected = selectedKey == item.id
+                        val scheme = if (isDark) item.dark else item.light
+                        val itemDesc = localizedUiText("Pilih tema warna ${item.name}")
                         Surface(
-                            onClick = { onSelect(item.key) },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) item.primary.copy(alpha = 0.16f) else item.surfaceElevated,
+                            onClick = { onSelect(item.id) },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                             border = BorderStroke(
-                                if (isSelected) 1.2.dp else 0.8.dp,
-                                if (isSelected) item.primary else BorderSubtle
+                                if (isSelected) 1.5.dp else 0.8.dp,
+                                if (isSelected) MaterialTheme.colorScheme.primary else BorderSubtle
                             ),
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = 66.dp)
                                 .semantics { contentDescription = itemDesc }
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
-                                Box(modifier = Modifier.width(24.dp).height(14.dp)) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = item.primary,
-                                        modifier = Modifier
-                                            .size(13.dp)
-                                            .align(Alignment.CenterStart)
-                                    ) {
-                                        if (isSelected) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Check,
-                                                    contentDescription = null,
-                                                    tint = Color.Black,
-                                                    modifier = Modifier.size(9.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .offset(x = 8.dp)
-                                            .size(10.dp)
-                                            .align(Alignment.CenterStart)
-                                            .clip(CircleShape)
-                                            .background(item.secondary)
-                                            .border(BorderStroke(0.7.dp, item.surfaceCard), CircleShape)
+                                // 4-Segment Material Design 3 Tonal Swatch Strip (matching reference Explorer)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(16.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .border(0.7.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.30f), RoundedCornerShape(6.dp)),
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Box(Modifier.weight(1.8f).fillMaxHeight().background(scheme.primary))
+                                    Box(Modifier.weight(1f).fillMaxHeight().background(scheme.primaryContainer))
+                                    Box(Modifier.weight(1f).fillMaxHeight().background(scheme.secondary))
+                                    Box(Modifier.weight(1f).fillMaxHeight().background(scheme.tertiary))
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    Text(
+                                        text = item.name,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else TextPrimary,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
-                                    Box(
-                                        modifier = Modifier
-                                            .offset(x = 15.dp)
-                                            .size(9.dp)
-                                            .align(Alignment.CenterStart)
-                                            .clip(CircleShape)
-                                            .background(item.tertiary)
-                                            .border(BorderStroke(0.7.dp, item.surfaceCard), CircleShape)
+                                    Text(
+                                        text = item.category,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.80f) else TextSecondary,
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                Text(
-                                    text = item.label,
-                                    color = if (isSelected) TextPrimary else TextSecondary,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
                             }
                         }
                     }
