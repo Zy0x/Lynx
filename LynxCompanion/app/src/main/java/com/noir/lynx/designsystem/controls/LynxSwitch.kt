@@ -153,7 +153,7 @@ fun LynxSwitch(
             },
             enabled = enabled,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = BgDeepOled,
+                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                 checkedTrackColor = MaterialTheme.colorScheme.primary,
                 uncheckedThumbColor = TextSecondary,
                 uncheckedTrackColor = BgElevated,

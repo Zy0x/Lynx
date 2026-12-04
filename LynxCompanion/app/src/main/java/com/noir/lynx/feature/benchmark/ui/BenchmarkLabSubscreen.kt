@@ -548,16 +548,18 @@ private fun LiveBenchmarkStudioHeroCard(
                     },
                     enabled = !isRunning,
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = primary),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
                     modifier = Modifier
                         .weight(1.3f)
                         .heightIn(min = 50.dp)
                 ) {
-                    Icon(Icons.Default.PlayArrow, null, tint = BgDeepOled, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = if (isRunning) "Menguji..." else "Mulai Benchmark",
-                        color = BgDeepOled,
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -1132,14 +1134,17 @@ private fun BenchmarkSessionDetailDialog(
                             onExport()
                         },
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = primary),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
                         modifier = Modifier
                             .weight(1.4f)
                             .heightIn(min = 50.dp)
                     ) {
-                        Icon(Icons.Default.ContentCopy, null, tint = BgDeepOled, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Salin Laporan", color = BgDeepOled, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                        Text("Salin Laporan", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }

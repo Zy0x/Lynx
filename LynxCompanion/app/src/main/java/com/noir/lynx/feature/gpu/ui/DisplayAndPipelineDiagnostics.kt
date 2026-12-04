@@ -69,7 +69,7 @@ fun DisplayTelemetryCard(
     currentHz: Int = 0,
     modifier: Modifier = Modifier
 ) {
-    val cardAccent = AccentBlue
+    val cardAccent = MaterialTheme.colorScheme.secondary
 
     LynxCard(
         title = "Panel Layar & Engine Visual",
@@ -102,7 +102,7 @@ fun DisplayTelemetryCard(
                     val resText = caps.displayModes.firstOrNull()?.let { "${it.width} × ${it.height} Piksel" } ?: "Tidak Terdeteksi"
                     Text(
                         text = resText,
-                        color = AccentBlue,
+                        color = cardAccent,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         softWrap = true
@@ -207,7 +207,7 @@ fun DisplayTelemetryCard(
                 label = "HARDWARE COMPOSER",
                 value = if (caps.surfaceFlingerHwc.isNotBlank()) caps.surfaceFlingerHwc else "HWC 2.x Direct",
                 sub = "Komposisi Layar Hardware",
-                accentColor = AccentBlue,
+                accentColor = cardAccent,
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
         }

@@ -143,7 +143,7 @@ fun EngineHeroMasterCard(
                     onCheckedChange = onToggle,
                     colors = SwitchDefaults.colors(
                         checkedTrackColor = accent,
-                        checkedThumbColor = BgDeepOled,
+                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                         uncheckedTrackColor = BgElevated,
                         uncheckedThumbColor = TextSecondary,
                         uncheckedBorderColor = BorderSubtle
@@ -499,13 +499,11 @@ fun EngineMetricsCard(
     store: HudPreferencesStore,
     modifier: Modifier = Modifier
 ) {
-    HudTheme {
-        Column(
-            modifier = modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            HudMetricSelection(prefs = prefs, store = store)
-        }
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        HudMetricSelection(prefs = prefs, store = store)
     }
 }
 
@@ -518,13 +516,11 @@ fun EngineFloatingCard(
     store: HudPreferencesStore,
     modifier: Modifier = Modifier
 ) {
-    HudTheme {
-        Column(
-            modifier = modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            HudFloatingSettings(prefs = prefs, store = store)
-        }
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        HudFloatingSettings(prefs = prefs, store = store)
     }
 }
 
@@ -536,12 +532,10 @@ fun EngineRecorderCard(
     context: Context,
     modifier: Modifier = Modifier
 ) {
-    HudTheme {
-        Column(
-            modifier = modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            HudRecorderMasterCard(context = context)
-        }
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        HudRecorderMasterCard(context = context)
     }
 }

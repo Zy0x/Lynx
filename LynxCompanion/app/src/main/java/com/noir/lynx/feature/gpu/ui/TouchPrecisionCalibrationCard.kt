@@ -41,7 +41,6 @@ import com.noir.lynx.data.TouchPrecisionHardwareSupport
 import com.noir.lynx.designsystem.card.LynxCard
 import com.noir.lynx.designsystem.controls.LynxActionButton
 import com.noir.lynx.designsystem.controls.LynxSwitch
-import com.noir.lynx.designsystem.theme.AccentBlue
 import com.noir.lynx.designsystem.theme.AccentGreen
 import com.noir.lynx.designsystem.theme.AccentOrange
 import com.noir.lynx.designsystem.theme.BgElevated
@@ -105,6 +104,7 @@ fun TouchPrecisionCalibrationCard(
     val commitLatest: () -> Unit = { commitLive(latestConfigRef[0]) }
 
     val primaryAccent = MaterialTheme.colorScheme.primary
+    val secondaryAccent = MaterialTheme.colorScheme.secondary
 
     LynxCard(
         title = stringResource(R.string.touch_precision_card_title),
@@ -119,10 +119,10 @@ fun TouchPrecisionCalibrationCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = (if (support.nvtPresent) primaryAccent else AccentBlue).copy(alpha = 0.14f),
+                    color = (if (support.nvtPresent) primaryAccent else secondaryAccent).copy(alpha = 0.14f),
                     border = BorderStroke(
                         0.8.dp,
-                        (if (support.nvtPresent) primaryAccent else AccentBlue).copy(alpha = 0.4f),
+                        (if (support.nvtPresent) primaryAccent else secondaryAccent).copy(alpha = 0.4f),
                     ),
                 ) {
                     Text(
@@ -130,7 +130,7 @@ fun TouchPrecisionCalibrationCard(
                             if (support.nvtPresent) R.string.touch_precision_hw_detected_badge
                             else R.string.touch_precision_hw_generic_badge,
                         ),
-                        color = if (support.nvtPresent) primaryAccent else AccentBlue,
+                        color = if (support.nvtPresent) primaryAccent else secondaryAccent,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),

@@ -1101,7 +1101,7 @@ fun DeepSysfsTabContent(
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = primaryAccent,
-                        contentColor = BgDeepOled,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                         disabledContainerColor = primaryAccent.copy(alpha = 0.3f),
                         disabledContentColor = TextTertiary
                     ),
@@ -1112,7 +1112,7 @@ fun DeepSysfsTabContent(
                 ) {
                     if (uiState.isDeepScanning) {
                         CircularProgressIndicator(
-                            color = BgDeepOled,
+                            color = LocalContentColor.current,
                             strokeWidth = 2.dp,
                             modifier = Modifier.size(18.dp)
                         )
@@ -1551,7 +1551,7 @@ fun DeepSysfsTabContent(
                         }
                     },
                     shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = primaryAccent, contentColor = BgDeepOled),
+                    colors = ButtonDefaults.buttonColors(containerColor = primaryAccent, contentColor = MaterialTheme.colorScheme.onPrimary),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text("Periksa Node", fontWeight = FontWeight.Bold, fontSize = 12.sp)

@@ -235,7 +235,7 @@ private fun DashboardHeaderCard(
                                 label = "HeaderSubtitleMorph"
                             ) { toast ->
                                 if (toast != null) {
-                                    val morphColor = Color(toast.accentColorHex)
+                                    val morphColor = resolveToastAccent(toast)
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Surface(
                                             shape = CircleShape,

@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import com.noir.lynx.core.locale.LynxText as Text
 import androidx.compose.runtime.Composable
@@ -29,13 +30,29 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.data.ModeToastData
 import com.noir.lynx.data.ToastType
+import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
 import com.noir.lynx.designsystem.theme.TextPrimary
 
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import com.noir.lynx.designsystem.theme.TextSecondary
 
-internal val ToastBgObsidian = Color(0xFF090D14)
+@Composable
+internal fun resolveToastAccent(toastData: ModeToastData): Color {
+    val semantic = LocalLynxSemanticColors.current
+    return when (toastData.type) {
+        ToastType.ERROR -> semantic.danger
+        ToastType.WARNING -> semantic.warn
+        ToastType.SUCCESS -> semantic.safe
+        ToastType.PRESET -> MaterialTheme.colorScheme.secondary
+        ToastType.MODE -> if (toastData.modeId.equals("extreme", ignoreCase = true)) {
+            semantic.danger
+        } else {
+            MaterialTheme.colorScheme.primary
+        }
+        ToastType.INFO -> MaterialTheme.colorScheme.primary
+    }
+}
 
 @Composable
 fun LynxModeToastHud(
@@ -125,8 +142,9 @@ internal fun JewelToastPill(
     onDismiss: () -> Unit,
     isCompactMini: Boolean
 ) {
+    val targetAccent = resolveToastAccent(toastData)
     val accentColor by animateColorAsState(
-        targetValue = Color(toastData.accentColorHex),
+        targetValue = targetAccent,
         animationSpec = tween(220),
         label = "ToastAccentColor"
     )
@@ -137,9 +155,9 @@ internal fun JewelToastPill(
 
     Surface(
         shape = pillShape,
-        color = ToastBgObsidian,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f)),
-        shadowElevation = 0.dp,
+        shadowElevation = 4.dp,
         modifier = Modifier
             .animateContentSize(animationSpec = spring(dampingRatio = 0.8f, stiffness = 420f))
             .defaultMinSize(minHeight = if (isCompactMini) 32.dp else 36.dp)
@@ -160,7 +178,7 @@ internal fun JewelToastPill(
             label = "JewelToastContentTransition"
         ) { currentToast ->
             val currentContext = LocalContext.current
-            val currentAccent = Color(currentToast.accentColorHex)
+            val currentAccent = resolveToastAccent(currentToast)
             val currentIcon = resolveToastIcon(currentToast)
             val rawTag = when {
                 currentToast.statusTag.isNotBlank() -> currentToast.statusTag

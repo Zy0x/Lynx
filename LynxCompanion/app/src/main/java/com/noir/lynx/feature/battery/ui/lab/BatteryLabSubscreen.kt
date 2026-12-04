@@ -445,14 +445,17 @@ private fun LiveChargingSessionCard(
                             onStart()
                         },
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = primary),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 50.dp)
                     ) {
-                        Icon(Icons.Default.PlayArrow, null, tint = BgDeepOled, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Mulai Sesi Uji Lab", color = BgDeepOled, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("Mulai Sesi Uji Lab", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
 
                     if (sessionState.elapsedSeconds > 0) {
@@ -478,14 +481,17 @@ private fun LiveChargingSessionCard(
                             onStop()
                         },
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = SemanticDanger),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = SemanticDanger,
+                            contentColor = LocalLynxSemanticColors.current.onDanger
+                        ),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 50.dp)
                     ) {
-                        Icon(Icons.Default.Stop, null, tint = TextPrimary, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Stop, null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Hentikan & Catat Sesi", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("Hentikan & Catat Sesi", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -1145,7 +1151,7 @@ private fun IntelligentChargingPipelineCard(
                                         text = "${stage.step}",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (stage.isCurrent) BgDeepOled else TextSecondary
+                                        color = if (stage.isCurrent) MaterialTheme.colorScheme.onPrimary else TextSecondary
                                     )
                                 }
                                 Column {
@@ -1655,12 +1661,15 @@ private fun ChargingExportReportCard(
                     onExport()
                 },
                 shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = primary),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ),
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Icon(Icons.Default.ContentCopy, null, tint = BgDeepOled, modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Salin", color = BgDeepOled, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Salin", fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -1930,14 +1939,17 @@ private fun BatterySessionDetailDialog(
                             onExport()
                         },
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = primary),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
                         modifier = Modifier
                             .weight(1.4f)
                             .heightIn(min = 48.dp)
                     ) {
-                        Icon(Icons.Default.ContentCopy, null, tint = BgDeepOled, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Salin Laporan", color = BgDeepOled, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                        Text("Salin Laporan", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }

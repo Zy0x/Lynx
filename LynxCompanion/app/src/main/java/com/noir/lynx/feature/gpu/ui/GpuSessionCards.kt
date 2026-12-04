@@ -151,6 +151,7 @@ fun LabRecordCard(
         )
 
         // Action Button
+        val actionContentColor = if (isRecording) LocalLynxSemanticColors.current.onDanger else MaterialTheme.colorScheme.onPrimary
         Button(
             onClick = {
                 if (isRecording) {
@@ -172,7 +173,8 @@ fun LabRecordCard(
                 }
             },
             colors = ButtonDefaults.buttonColors(
-                containerColor = if (isRecording) AccentRed else primaryAccent
+                containerColor = if (isRecording) AccentRed else primaryAccent,
+                contentColor = actionContentColor
             ),
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier
@@ -182,13 +184,13 @@ fun LabRecordCard(
             Icon(
                 imageVector = if (isRecording) Icons.Default.Stop else Icons.Default.PlayArrow,
                 contentDescription = null,
-                tint = BgDeepOled,
+                tint = actionContentColor,
                 modifier = Modifier.size(20.dp)
             )
             Spacer(Modifier.width(8.dp))
             Text(
                 text = if (isRecording) "Hentikan Sesi & Analisis Frame" else "Mulai Perekaman Sesi Baru",
-                color = BgDeepOled,
+                color = actionContentColor,
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.Bold
             )

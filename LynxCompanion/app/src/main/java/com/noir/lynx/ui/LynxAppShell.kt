@@ -387,7 +387,7 @@ fun AppIconImage(packageName: String, modifier: Modifier = Modifier) {
             Icon(
                 Icons.Default.Android,
                 contentDescription = null,
-                tint = AccentCyan.copy(alpha = 0.5f),
+                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
                 modifier = Modifier.fillMaxSize(0.6f)
             )
         }
@@ -419,7 +419,7 @@ fun AppIconImage(packageName: String, modifier: Modifier = Modifier) {
             Icon(
                 Icons.Default.Android,
                 contentDescription = null,
-                tint = AccentCyan.copy(alpha = 0.5f),
+                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
                 modifier = Modifier.fillMaxSize(0.6f)
             )
         }

@@ -200,7 +200,7 @@ private fun FloatingMasterSwitchCard(
                 checked = isEnabled,
                 onCheckedChange = onToggle,
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = BgDeepOled,
+                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                     checkedTrackColor = accent,
                     uncheckedThumbColor = TextSecondary,
                     uncheckedTrackColor = BgElevated,
@@ -449,7 +449,7 @@ private fun FloatingSizeSection(
                         .fillMaxWidth()
                         .height(140.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFF090A0C))
+                        .background(BgSurfaceLowest)
                         .border(BorderStroke(1.dp, BorderSubtle), RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center
                 ) {
@@ -460,7 +460,7 @@ private fun FloatingSizeSection(
                         verticalArrangement = Arrangement.SpaceEvenly
                     ) {
                         repeat(3) {
-                            HorizontalDivider(color = Color(0xFF1A1D24).copy(alpha = 0.5f), thickness = 0.5.dp)
+                            HorizontalDivider(color = BorderSubtle.copy(alpha = 0.5f), thickness = 0.5.dp)
                         }
                     }
 
@@ -472,7 +472,7 @@ private fun FloatingSizeSection(
                             .fillMaxWidth(widthFraction)
                             .fillMaxHeight(heightFraction)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFF141720))
+                            .background(BgElevated)
                             .border(
                                 BorderStroke(1.2.dp, if (isSystemFreeform) TextSecondary.copy(alpha = 0.45f) else accent),
                                 RoundedCornerShape(10.dp)
@@ -494,9 +494,9 @@ private fun FloatingSizeSection(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Box(Modifier.size(5.dp).clip(CircleShape).background(Color(0xFFEF4444)))
-                                    Box(Modifier.size(5.dp).clip(CircleShape).background(Color(0xFFF59E0B)))
-                                    Box(Modifier.size(5.dp).clip(CircleShape).background(Color(0xFF10B981)))
+                                    Box(Modifier.size(5.dp).clip(CircleShape).background(SemanticDanger))
+                                    Box(Modifier.size(5.dp).clip(CircleShape).background(SemanticWarn))
+                                    Box(Modifier.size(5.dp).clip(CircleShape).background(SemanticSafe))
                                 }
                                 Text("App", fontSize = 11.sp, color = TextSecondary)
                             }
@@ -513,7 +513,7 @@ private fun FloatingSizeSection(
                                     fontSize = 11.sp,
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isSystemFreeform) TextSecondary else Color.White
+                                    color = if (isSystemFreeform) TextSecondary else TextPrimary
                                 )
                             }
 

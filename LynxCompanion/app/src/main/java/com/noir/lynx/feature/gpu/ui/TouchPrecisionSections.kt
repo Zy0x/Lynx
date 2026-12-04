@@ -35,7 +35,6 @@ import com.noir.lynx.data.TouchPrecisionConfig
 import com.noir.lynx.designsystem.controls.LynxNumericPresetRow
 import com.noir.lynx.designsystem.controls.LynxSlider
 import com.noir.lynx.designsystem.controls.LynxSwitch
-import com.noir.lynx.designsystem.theme.AccentBlue
 import com.noir.lynx.designsystem.theme.AccentOrange
 import com.noir.lynx.designsystem.theme.BgElevated
 import com.noir.lynx.designsystem.theme.BorderGlass
@@ -243,7 +242,7 @@ fun NovatekMicroSensitivitySection(
     IcLevelSelectorRow(
         title = stringResource(R.string.touch_precision_nvt_smooth_label),
         selectedLevel = config.nvtSmoothLevel,
-        accentColor = AccentBlue,
+        accentColor = MaterialTheme.colorScheme.secondary,
         onSelect = { lvl ->
             val updated = config.copy(nvtSmoothLevel = lvl)
             onConfigChange(updated)
@@ -376,7 +375,7 @@ fun InputPipelineKtchSection(
                     unit = "%",
                     dialogTitle = stringResource(R.string.touch_precision_ktch_eas_label),
                     presets = listOf("40%" to 40, "60%" to 60, "80% (Default)" to 80, "100%" to 100),
-                    accentColor = AccentBlue,
+                    accentColor = MaterialTheme.colorScheme.secondary,
                     onCommitValue = { eas ->
                         val updated = config.copy(ktchEasBoost = eas.coerceIn(0, 100))
                         onConfigChange(updated)
@@ -552,7 +551,7 @@ fun EdgeGestureGuardSection(
                     valueRange = 0.50f..0.99f,
                     displayValue = String.format(Locale.US, "%.2f", config.backGestureMlThreshold),
                     formatDisplay = { String.format(Locale.US, "%.2f", LynxTouchPrecisionRepository.roundThreshold2(it)) },
-                    accentColor = AccentBlue,
+                    accentColor = MaterialTheme.colorScheme.secondary,
                     onValueChange = { raw ->
                         onConfigChange(config.copy(backGestureMlThreshold = LynxTouchPrecisionRepository.roundThreshold2(raw)))
                     },

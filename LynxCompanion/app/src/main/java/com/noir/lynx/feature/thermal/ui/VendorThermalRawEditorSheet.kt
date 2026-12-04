@@ -130,7 +130,7 @@ fun VendorThermalRawEditorSheet(
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = primaryAccent,
-                        contentColor = BgDeepOled
+                        contentColor = MaterialTheme.colorScheme.onPrimary
                     ),
                     modifier = Modifier
                         .weight(1f)

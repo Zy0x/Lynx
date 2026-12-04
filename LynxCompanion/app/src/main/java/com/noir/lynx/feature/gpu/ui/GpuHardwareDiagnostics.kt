@@ -273,7 +273,7 @@ fun GpuSiliconIdentityCard(
                 label = "ARSITEKTUR SOC",
                 value = caps.groundTruthSoc,
                 sub = "Backend ${caps.backend.displayName}",
-                accentColor = AccentBlue,
+                accentColor = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
         }
@@ -298,7 +298,7 @@ fun GpuSiliconIdentityCard(
                 label = "API VULKAN",
                 value = if (hasVk) "Vulkan ${caps.vulkanVersion}" else "Tidak Didukung",
                 sub = if (hasVk) (caps.vulkanDriverId ?: "ARM Mali Driver") else "Perangkat Hanya OpenGL ES",
-                accentColor = if (hasVk) AccentPurple else TextTertiary,
+                accentColor = if (hasVk) MaterialTheme.colorScheme.tertiary else TextTertiary,
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
         }
@@ -481,7 +481,7 @@ fun GpuOppTableCard(
                     Text("LANGKAH OPP", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text(
                         "${freqs.size} Level",
-                        color = AccentBlue,
+                        color = MaterialTheme.colorScheme.secondary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.ExtraBold
                     )

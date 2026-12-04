@@ -3,6 +3,7 @@ package com.noir.lynx.designsystem.card
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import com.noir.lynx.core.locale.LynxText as Text
 import androidx.compose.runtime.Composable
@@ -27,7 +28,7 @@ fun SocChip(soc: String, isSpoofed: Boolean) {
         soc == "mtk"  && isSpoofed  -> R.string.soc_mediatek_spoofed
         else                         -> R.string.soc_universal_linux
     }
-    val color = if (isSpoofed) AccentOrange else AccentCyan
+    val color = if (isSpoofed) AccentOrange else MaterialTheme.colorScheme.primary
 
     Surface(
         shape = RoundedCornerShape(8.dp),

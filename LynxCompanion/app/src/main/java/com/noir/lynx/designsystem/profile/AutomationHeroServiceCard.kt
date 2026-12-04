@@ -123,7 +123,7 @@ fun AutomationHeroServiceCard(
                             },
                             colors = CheckboxDefaults.colors(
                                 checkedColor = accent,
-                                checkmarkColor = BgDeepOled,
+                                checkmarkColor = MaterialTheme.colorScheme.onPrimary,
                                 uncheckedColor = TextSecondary
                             )
                         )
@@ -148,7 +148,7 @@ fun AutomationHeroServiceCard(
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = accent,
-                        contentColor = BgDeepOled
+                        contentColor = MaterialTheme.colorScheme.onPrimary
                     ),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.heightIn(min = 48.dp)

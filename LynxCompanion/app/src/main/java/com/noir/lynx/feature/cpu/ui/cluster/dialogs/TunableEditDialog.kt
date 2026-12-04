@@ -244,7 +244,7 @@ fun TunableEditDialog(
                 },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = clusterAccent,
-                    contentColor = BgDeepOled
+                    contentColor = MaterialTheme.colorScheme.onPrimary
                 ),
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.heightIn(min = 48.dp)

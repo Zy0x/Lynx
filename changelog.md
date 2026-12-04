@@ -1,3 +1,18 @@
+# Lynx Universal [Penyelarasan Penuh Tema MD3 Light/Dark pada Sub-Halaman, Sheet, Tombol, & Notifikasi HUD] 7.0.0-RC542
+Released on: 2026-12-05
+> Lynx Kernel Manager v3.4.147 (Bundled `lynxd rev=1234`)
+
+### Penyelarasan Tema Material Design 3 hingga Lapisan Terdalam (`46` Berkas Kotlin)
+- **Notifikasi Toast HUD, Header Morph, & Banner (`LynxModeToastHud.kt`, `DashboardHeaderItem.kt`, `LynxComponents.kt`, `LynxAppShell.kt`)**:
+  - Mengganti warna tetap `ToastBgObsidian` (`0xFF090D14`) dan `accentColorHex` statis pada `JewelToastPill` maupun `HeaderSubtitleMorph` dengan permukaan adaptif `MaterialTheme.colorScheme.surfaceContainerHigh` serta resolver semantik `resolveToastAccent` (`LocalLynxSemanticColors.current.safe` / `warn` / `danger` & `MaterialTheme.colorScheme.primary` / `secondary`).
+  - Memindahkan latar `StandaloneModuleBanner` dari hex gelap tetap ke `LocalLynxSemanticColors.current.warnContainer` dan menyelaraskan ikon fallback `AppIconImage` serta ikon chip SoC (`SocChip.kt`) ke `MaterialTheme.colorScheme.primary`.
+- **Bottom Sheet Parameter, Switch, & Slider (`LynxTweakSheet.kt`, `LynxSwitchInfoSheet.kt`, `LynxSchedulerPresetSheet.kt`, `LynxTweakTile.kt`, `LynxSwitch.kt`, `LynxDialogsAndSheets.kt`, `SettingsTabContent.kt`)**:
+  - Menghapus seluruh permukaan gelap statis (`0xFF12151F`, `0xFF141722`, `0xFF1C202E`), `AccentCyan`, `AccentBlue`, `AccentPurple`, dan default `0xFFE0E0E0` agar sheet single/dual slider, kartu rekomendasi ON/OFF, preset penjadwal CPU, serta warna ikon checkmark pada seed terang (`luminance()`) tetap kontras baik di **Light Mode** maupun **Dark Mode**.
+- **Tombol Aksi, Sub-Halaman Dalam, & Kartu Engine In-App (`feature/battery`, `benchmark`, `cpu`, `flasher`, `gpu`, `media`, `memory`, `network`, `system`, `telemetry`, `thermal`, `feature/hud/ui`)**:
+  - Memperbarui `contentColor` seluruh tombol aksi terisi (`Button` / `Floating` pill) dan `checkedThumbColor` / `checkmarkColor` dari `BgDeepOled` / `TextPrimary` / `Color.White` ke token resmi MD3 `MaterialTheme.colorScheme.onPrimary` serta `LocalLynxSemanticColors.current.onDanger` / `onWarn` (`BatteryLabSubscreen`, `FlasherSubscreen`, `MediaCodecSubscreen`, `BenchmarkLabSubscreen`, `BenchmarkStudioComponents`, `ProfileGrid`, `AutomationHeroServiceCard`, `CustomScriptManagerCard`, `SystemSubscreen`, `MemoryEntropyCard`, `MemoryTuningControls`, `NetworkSpeedtestSheet`, `VendorThermalRawEditorSheet`, `GpuSessionCards`, `GpuShaderRebuilderCard`, & dialog CPU).
+  - Menghapus pemaksaan `HudTheme { ... }` di `EngineSubscreenCards.kt` (`EngineMetricsCard`, `EngineFloatingCard`, `EngineRecorderCard`) serta mengganti hex tetap pada `HudMiniSettings`, `HudFloatingSettings`, `HudRecorderControls`, `HudAppManager`, `TelemetryCpuTopologyCards`, `ChargingSparklineWaveform`, dan kartu diagnostik GPU agar sub-halaman in-app **Lynx Engine** mengikuti tema Light/Dark secara utuh sambil mempertahankan overlay game gelap di dalam jendela `HudTheme`.
+- **Verifikasi**: `131/131` tes JVM lulus (`testDebugUnitTest`), build `assembleRelease` (`v3.4.147`) sukses, biner `lynxd` (`rev=1234`, `SHA256: E2A192CF...FF1825`) sinkron bit-identik di 4 lokasi, serta verifikasi langsung **Mode Terang (Light Mode)** pada **Infinix X698** (Dasbor portrait & landscape, *Pusat Tuning*, *CPU Performa* tab *Performa* & *Sistem* + *Mikro-Tweak Penjadwal Silikon*, serta kapsul notifikasi `SUKSES` `LynxModeToastHud`).
+
 # Lynx Universal [Dukungan Penuh Mode Terang & Gelap (Light/Dark), 8 Palet Resmi MD3 & Generator Custom Seed] 7.0.0-RC541
 Released on: 2026-12-05
 > Lynx Kernel Manager v3.4.146 (Bundled `lynxd rev=1233`)

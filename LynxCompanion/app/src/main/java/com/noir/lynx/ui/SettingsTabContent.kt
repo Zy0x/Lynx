@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -593,18 +594,20 @@ fun SettingsTabContent(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
+                                val customSeedPreviewColor = parseHexColorOrNull(uiState.customSeedHex) ?: currentAccent
+                                val customSeedIconTint = if (customSeedPreviewColor.luminance() > 0.45f) Color(0xFF1A1C1E) else Color.White
                                 Box(
                                     modifier = Modifier
                                         .size(34.dp)
                                         .clip(CircleShape)
-                                        .background(parseHexColorOrNull(uiState.customSeedHex) ?: currentAccent)
+                                        .background(customSeedPreviewColor)
                                         .border(BorderStroke(1.dp, BorderSubtle), CircleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Colorize,
                                         contentDescription = null,
-                                        tint = Color.White,
+                                        tint = customSeedIconTint,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }

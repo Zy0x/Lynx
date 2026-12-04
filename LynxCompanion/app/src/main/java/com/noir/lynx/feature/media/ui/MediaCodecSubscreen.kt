@@ -455,7 +455,10 @@ fun MediaCodecSubscreen(
                     onClick = { showApplyCodecConfirm = true },
                     enabled = state.status.available && !state.busy,
                     shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = primary),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
@@ -465,14 +468,14 @@ fun MediaCodecSubscreen(
                         CircularProgressIndicator(
                             modifier = Modifier.size(18.dp),
                             strokeWidth = 2.dp,
-                            color = BgDeepOled
+                            color = LocalContentColor.current
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("Memuat Status Media...", color = BgDeepOled, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("Memuat Status Media...", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     } else {
-                        Icon(imageVector = Icons.Default.Check, contentDescription = null, tint = BgDeepOled, modifier = Modifier.size(18.dp))
+                        Icon(imageVector = Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Terapkan & Muat Ulang Mediaserver", color = BgDeepOled, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("Terapkan & Muat Ulang Mediaserver", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -607,16 +610,18 @@ fun MediaCodecSubscreen(
                             onClick = { if (!isHealing) showSelfHealConfirm = true },
                             enabled = !isHealing,
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = primary),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
                         ) {
-                            Icon(imageVector = Icons.Default.Healing, contentDescription = null, tint = BgDeepOled, modifier = Modifier.size(18.dp))
+                            Icon(imageVector = Icons.Default.Healing, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 if (isHealing) "Merestart Layanan Media..." else "Pulihkan Decoder (One-Click Self-Heal)",
-                                color = BgDeepOled,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -686,7 +691,10 @@ fun MediaCodecSubscreen(
                             onClick = { if (!isRestoringStockMedia) showMediaRestoreConfirm = true },
                             enabled = !isRestoringStockMedia,
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = SemanticDanger.copy(alpha = 0.12f)),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = SemanticDanger.copy(alpha = 0.12f),
+                                contentColor = SemanticDanger
+                            ),
                             border = BorderStroke(0.8.dp, SemanticDanger.copy(alpha = 0.45f)),
                             modifier = Modifier
                                 .fillMaxWidth()

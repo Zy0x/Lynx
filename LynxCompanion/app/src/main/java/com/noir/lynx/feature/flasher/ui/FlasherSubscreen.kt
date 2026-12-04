@@ -426,7 +426,7 @@ fun FlasherSubscreen(
                     enabled = canProceed,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (autoBackupEnabled) primary else SemanticDanger,
-                        contentColor = if (autoBackupEnabled) BgDeepOled else TextPrimary
+                        contentColor = if (autoBackupEnabled) MaterialTheme.colorScheme.onPrimary else LocalLynxSemanticColors.current.onDanger
                     ),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.heightIn(min = 48.dp)
@@ -472,13 +472,16 @@ fun FlasherSubscreen(
                                 showPostFlashDialog = false
                                 FlasherManager.rebootDevice("system")
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = primary),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
                         ) {
-                            Text("Reboot ke Sistem", color = BgDeepOled, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text("Reboot ke Sistem", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
                         OutlinedButton(
                             onClick = {
@@ -593,11 +596,14 @@ fun FlasherSubscreen(
                         }
                     },
                     enabled = !isBackingUpNow,
-                    colors = ButtonDefaults.buttonColors(containerColor = primary),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Cadangkan Sekarang", color = BgDeepOled, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Cadangkan Sekarang", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             },
             dismissButton = {
@@ -967,7 +973,10 @@ private fun UniversalFlasherStudioCard(
                     .fillMaxWidth()
                     .heightIn(min = 50.dp),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = primary.copy(alpha = 0.12f)),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = primary.copy(alpha = 0.12f),
+                    contentColor = primary
+                ),
                 border = BorderStroke(0.8.dp, primary.copy(alpha = 0.45f))
             ) {
                 Icon(Icons.Default.FolderOpen, null, tint = primary, modifier = Modifier.size(18.dp))
@@ -1214,18 +1223,20 @@ private fun UniversalFlasherStudioCard(
                                 .fillMaxWidth()
                                 .heightIn(min = 50.dp),
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = primary)
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            )
                         ) {
                             if (isFlashing) {
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = BgDeepOled, strokeWidth = 2.dp)
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = LocalContentColor.current, strokeWidth = 2.dp)
                                 Spacer(Modifier.width(8.dp))
-                                Text("Sedang Menulis Partisi...", color = BgDeepOled, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text("Sedang Menulis Partisi...", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             } else {
-                                Icon(Icons.Default.Bolt, null, tint = BgDeepOled, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.Bolt, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     if (f.isZip) "Flash Kernel AnyKernel3 (.ZIP)" else "Flash Citra Partisi (.IMG)",
-                                    color = BgDeepOled,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp
                                 )
@@ -1465,7 +1476,10 @@ private fun BootBackupVaultCard(
                                             .weight(1f)
                                             .heightIn(min = 48.dp),
                                         shape = RoundedCornerShape(10.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = primary.copy(alpha = 0.12f)),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = primary.copy(alpha = 0.12f),
+                                            contentColor = primary
+                                        ),
                                         border = BorderStroke(0.8.dp, primary.copy(alpha = 0.4f))
                                     ) {
                                         Icon(Icons.Default.Restore, null, tint = primary, modifier = Modifier.size(16.dp))

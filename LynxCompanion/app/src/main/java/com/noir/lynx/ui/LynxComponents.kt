@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.designsystem.controls.LynxActionButton
 import com.noir.lynx.designsystem.theme.AccentOrange
+import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
 import com.noir.lynx.designsystem.theme.TextSecondary
 
 // ============================================================
@@ -29,7 +30,7 @@ import com.noir.lynx.designsystem.theme.TextSecondary
 fun StandaloneModuleBanner(onInstallModule: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = Color(0xFF1B150A),
+        color = LocalLynxSemanticColors.current.warnContainer.copy(alpha = 0.55f),
         border = BorderStroke(
             1.dp,
             Brush.horizontalGradient(

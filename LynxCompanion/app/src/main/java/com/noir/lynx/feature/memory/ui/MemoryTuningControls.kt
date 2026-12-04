@@ -350,7 +350,7 @@ internal fun CustomZramGbDialog(
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = accentColor,
-                    contentColor = BgDeepOled
+                    contentColor = MaterialTheme.colorScheme.onPrimary
                 ),
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {

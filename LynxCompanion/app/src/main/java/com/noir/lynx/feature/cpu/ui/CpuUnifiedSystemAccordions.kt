@@ -57,12 +57,13 @@ fun CpuSchedulerAccordion(
     modifier: Modifier = Modifier
 ) {
     val primaryAccent = MaterialTheme.colorScheme.primary
+    val secondaryAccent = MaterialTheme.colorScheme.secondary
     val schedRot by animateFloatAsState(targetValue = if (expanded) 180f else 0f, label = "schedRot")
     val currentVal = uclampMin.toInt().coerceIn(0, 100)
     val (activeZoneIndex, activeColor, activeDescription) = when {
         currentVal <= 15 -> Triple(0, AccentGreen, "Efisiensi baterai maksimal. Clock naik bertahap sesuai beban.")
         currentVal <= 40 -> Triple(1, primaryAccent, "Respon sentuhan instan dan animasi 90/120Hz mulus tanpa membebani daya.")
-        currentVal <= 75 -> Triple(2, AccentBlue, "Clock langsung melonjak saat frame aktif untuk menekan drop FPS.")
+        currentVal <= 75 -> Triple(2, secondaryAccent, "Clock langsung melonjak saat frame aktif untuk menekan drop FPS.")
         else -> Triple(3, AccentRed, "Kapasitas tugas dipatok puncak sejak awal. Sangat responsif untuk beban berat.")
     }
 
@@ -196,7 +197,7 @@ fun CpuSchedulerAccordion(
                             Spacer(Modifier.width(2.dp))
                             Box(Modifier.weight(25f).fillMaxHeight().background(if (activeZoneIndex == 1) primaryAccent else primaryAccent.copy(alpha = 0.25f)))
                             Spacer(Modifier.width(2.dp))
-                            Box(Modifier.weight(35f).fillMaxHeight().background(if (activeZoneIndex == 2) AccentBlue else AccentBlue.copy(alpha = 0.25f)))
+                            Box(Modifier.weight(35f).fillMaxHeight().background(if (activeZoneIndex == 2) secondaryAccent else secondaryAccent.copy(alpha = 0.25f)))
                             Spacer(Modifier.width(2.dp))
                             Box(Modifier.weight(25f).fillMaxHeight().background(if (activeZoneIndex == 3) AccentRed else AccentRed.copy(alpha = 0.25f)))
                         }
@@ -207,7 +208,7 @@ fun CpuSchedulerAccordion(
                         ) {
                             Text("Hemat", fontSize = 11.sp, color = if (activeZoneIndex == 0) AccentGreen else TextTertiary)
                             Text("Seimbang", fontSize = 11.sp, color = if (activeZoneIndex == 1) primaryAccent else TextTertiary)
-                            Text("Gaming", fontSize = 11.sp, color = if (activeZoneIndex == 2) AccentBlue else TextTertiary)
+                            Text("Gaming", fontSize = 11.sp, color = if (activeZoneIndex == 2) secondaryAccent else TextTertiary)
                             Text("Maksimal", fontSize = 11.sp, color = if (activeZoneIndex == 3) AccentRed else TextTertiary)
                         }
 

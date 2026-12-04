@@ -414,7 +414,7 @@ fun SessionHistoryList(
     onSelectSession: (FrameSessionReport) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val cardAccent = AccentPurple
+    val cardAccent = MaterialTheme.colorScheme.tertiary
     val timeFormat = remember { SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault()) }
 
     LynxCard(
@@ -442,13 +442,13 @@ fun SessionHistoryList(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(AccentPurple.copy(alpha = 0.15f)),
+                            .background(cardAccent.copy(alpha = 0.15f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Analytics,
                             contentDescription = null,
-                            tint = AccentPurple,
+                            tint = cardAccent,
                             modifier = Modifier.size(18.dp)
                         )
                     }

@@ -681,9 +681,12 @@ fun PerAppGraphicsHubCard(
                         editingRule = null
                     },
                     modifier = Modifier.heightIn(min = 48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = cardAccent)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = cardAccent,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    )
                 ) {
-                    Text("Simpan Konfigurasi", color = BgDeepOled, fontWeight = FontWeight.Bold)
+                    Text("Simpan Konfigurasi", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {

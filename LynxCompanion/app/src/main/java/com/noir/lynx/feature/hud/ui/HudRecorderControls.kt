@@ -148,17 +148,19 @@ private fun RecorderHeroStudioCard(
         label = "recorder_dot_alpha"
     )
 
+    val primary = MaterialTheme.colorScheme.primary
+    val semanticColors = LocalLynxSemanticColors.current
     val isRecording = state.phase == HudRecordingPhase.RECORDING
     val isBusy = state.busy
     val isUnsupported = state.phase == HudRecordingPhase.UNSUPPORTED
     val isFailed = state.phase == HudRecordingPhase.FAILED
 
     val statusColor = when {
-        isRecording -> AccentRed
-        isBusy -> AccentOrange
-        isFailed -> AccentRed
-        isUnsupported -> AccentOrange
-        else -> AccentCyan
+        isRecording -> SemanticDanger
+        isBusy -> SemanticWarn
+        isFailed -> SemanticDanger
+        isUnsupported -> SemanticWarn
+        else -> primary
     }
 
     val statusText = when (state.phase) {
@@ -185,7 +187,7 @@ private fun RecorderHeroStudioCard(
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = BgCard,
-        border = BorderStroke(1.dp, if (isRecording) AccentRed.copy(alpha = 0.7f) else if (isBusy) AccentOrange.copy(alpha = 0.5f) else AccentCyan.copy(alpha = 0.4f)),
+        border = BorderStroke(1.dp, if (isRecording) SemanticDanger.copy(alpha = 0.7f) else if (isBusy) SemanticWarn.copy(alpha = 0.5f) else primary.copy(alpha = 0.4f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -258,7 +260,7 @@ private fun RecorderHeroStudioCard(
                         text = if (isRecording && state.segments > 0) "Segmen #${state.segments + 1}" else if (compatibility) "Software" else "Hardware GPU",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (compatibility) AccentOrange else AccentCyan,
+                        color = if (compatibility) SemanticWarn else primary,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
@@ -276,22 +278,22 @@ private fun RecorderHeroStudioCard(
                     label = if (stealth) "Stealth ON" else "Stealth OFF",
                     icon = Icons.Default.Security,
                     modifier = Modifier.weight(1.1f),
-                    activeColor = if (stealth) AccentGreen else TextSecondary
+                    activeColor = if (stealth) SemanticSafe else TextSecondary
                 )
             }
 
             // Hero CTA Button (>= 52dp Touch Target)
             val ctaContainerColor = when {
-                isRecording -> AccentRed
-                isBusy -> AccentOrange
+                isRecording -> SemanticDanger
+                isBusy -> SemanticWarn
                 isUnsupported -> BgElevated
-                else -> AccentCyan
+                else -> primary
             }
             val ctaTextColor = when {
-                isRecording -> Color.White
-                isBusy -> Color.Black
+                isRecording -> semanticColors.onDanger
+                isBusy -> semanticColors.onWarn
                 isUnsupported -> TextSecondary
-                else -> Color.Black
+                else -> MaterialTheme.colorScheme.onPrimary
             }
 
             Surface(
@@ -346,7 +348,7 @@ private fun RecorderHeroStudioCard(
                     onClick = recorder::openLast,
                     shape = RoundedCornerShape(12.dp),
                     color = BgElevated,
-                    border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.35f)),
+                    border = BorderStroke(0.8.dp, primary.copy(alpha = 0.35f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 46.dp)
@@ -365,7 +367,7 @@ private fun RecorderHeroStudioCard(
                             Icon(
                                 imageVector = Icons.Default.Folder,
                                 contentDescription = null,
-                                tint = AccentCyan,
+                                tint = primary,
                                 modifier = Modifier.size(18.dp)
                             )
                             Column {
@@ -385,7 +387,7 @@ private fun RecorderHeroStudioCard(
                         Icon(
                             imageVector = Icons.Default.PlayArrow,
                             contentDescription = com.noir.lynx.core.locale.localizedUiText("Putar"),
-                            tint = AccentCyan,
+                            tint = primary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -400,7 +402,7 @@ private fun RecorderSummaryBadge(
     label: String,
     icon: ImageVector,
     modifier: Modifier = Modifier,
-    activeColor: Color = AccentCyan
+    activeColor: Color = MaterialTheme.colorScheme.primary
 ) {
     Surface(
         shape = RoundedCornerShape(10.dp),
@@ -439,6 +441,7 @@ private fun RecorderSubtabRow(
     selectedIndex: Int,
     onSelect: (Int) -> Unit
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     val tabs = listOf(
         Triple(0, "Studio", Icons.Default.Videocam),
         Triple(1, "Video", Icons.Default.Movie),
@@ -463,10 +466,10 @@ private fun RecorderSubtabRow(
                 Surface(
                     onClick = { onSelect(index) },
                     shape = RoundedCornerShape(10.dp),
-                    color = if (isSelected) AccentCyan.copy(alpha = 0.16f) else Color.Transparent,
+                    color = if (isSelected) primary.copy(alpha = 0.16f) else Color.Transparent,
                     border = BorderStroke(
                         0.8.dp,
-                        if (isSelected) AccentCyan.copy(alpha = 0.5f) else Color.Transparent
+                        if (isSelected) primary.copy(alpha = 0.5f) else Color.Transparent
                     ),
                     modifier = Modifier
                         .weight(1f)
@@ -482,7 +485,7 @@ private fun RecorderSubtabRow(
                         Icon(
                             imageVector = icon,
                             contentDescription = title,
-                            tint = if (isSelected) AccentCyan else TextSecondary,
+                            tint = if (isSelected) primary else TextSecondary,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
@@ -490,7 +493,7 @@ private fun RecorderSubtabRow(
                             text = title,
                             fontSize = 11.5.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) AccentCyan else TextSecondary
+                            color = if (isSelected) primary else TextSecondary
                         )
                     }
                 }
@@ -508,6 +511,8 @@ private fun RecorderStudioSection(
     state: HudRecordingState,
     compatibility: Boolean
 ) {
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.secondary
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -532,14 +537,14 @@ private fun RecorderStudioSection(
                     Icon(
                         imageVector = Icons.Default.Memory,
                         contentDescription = null,
-                        tint = AccentCyan,
+                        tint = primary,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = "AKSELERASI HARDWARE ENCODER",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AccentCyan,
+                        color = primary,
                         letterSpacing = 0.5.sp
                     )
                 }
@@ -575,14 +580,14 @@ private fun RecorderStudioSection(
                     Icon(
                         imageVector = Icons.Default.Folder,
                         contentDescription = null,
-                        tint = AccentBlue,
+                        tint = secondary,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = "LOKASI PENYIMPANAN VIDEO",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AccentBlue,
+                        color = secondary,
                         letterSpacing = 0.5.sp
                     )
                 }
@@ -625,7 +630,7 @@ private fun RecorderStudioSection(
                 Icon(
                     imageVector = Icons.Default.Info,
                     contentDescription = null,
-                    tint = AccentGreen,
+                    tint = SemanticSafe,
                     modifier = Modifier.size(20.dp)
                 )
                 Text(
@@ -650,6 +655,7 @@ private fun RecorderVideoSection(
     isBusy: Boolean,
     compatibility: Boolean
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -660,7 +666,7 @@ private fun RecorderVideoSection(
                 text = "RESOLUSI VIDEO",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                color = AccentCyan,
+                color = primary,
                 letterSpacing = 0.5.sp
             )
 
@@ -676,10 +682,10 @@ private fun RecorderVideoSection(
                     onClick = { if (!isBusy) recorder.setQuality(value) },
                     enabled = !isBusy && !compatibility,
                     shape = RoundedCornerShape(12.dp),
-                    color = if (isSelected) AccentCyan.copy(alpha = 0.12f) else BgCard,
+                    color = if (isSelected) primary.copy(alpha = 0.12f) else BgCard,
                     border = BorderStroke(
                         1.dp,
-                        if (isSelected) AccentCyan.copy(alpha = 0.6f) else BorderSubtle
+                        if (isSelected) primary.copy(alpha = 0.6f) else BorderSubtle
                     ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -695,7 +701,7 @@ private fun RecorderVideoSection(
                             onClick = { if (!isBusy) recorder.setQuality(value) },
                             enabled = !isBusy && !compatibility,
                             colors = RadioButtonDefaults.colors(
-                                selectedColor = AccentCyan,
+                                selectedColor = primary,
                                 unselectedColor = TextSecondary
                             )
                         )
@@ -713,13 +719,13 @@ private fun RecorderVideoSection(
                                 if (value == 1) {
                                     Surface(
                                         shape = RoundedCornerShape(4.dp),
-                                        color = AccentCyan.copy(alpha = 0.2f)
+                                        color = primary.copy(alpha = 0.2f)
                                     ) {
                                         Text(
                                             text = "Rekomendasi",
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = AccentCyan,
+                                            color = primary,
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                         )
                                     }
@@ -749,14 +755,14 @@ private fun RecorderVideoSection(
                     text = "BITRATE VIDEO",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    color = AccentCyan,
+                    color = primary,
                     letterSpacing = 0.5.sp
                 )
                 if (compatibility) {
                     Text(
                         text = "Terkunci di 2 Mbps (Software Mode)",
                         fontSize = 11.sp,
-                        color = AccentOrange
+                        color = SemanticWarn
                     )
                 }
             }
@@ -778,8 +784,8 @@ private fun RecorderVideoSection(
                         onClick = { if (!isBusy && !compatibility) recorder.setBitrate(idx) },
                         enabled = !isBusy && !compatibility,
                         shape = RoundedCornerShape(10.dp),
-                        color = if (isSelected) AccentCyan.copy(alpha = 0.14f) else BgCard,
-                        border = BorderStroke(1.dp, if (isSelected) AccentCyan.copy(alpha = 0.5f) else BorderSubtle),
+                        color = if (isSelected) primary.copy(alpha = 0.14f) else BgCard,
+                        border = BorderStroke(1.dp, if (isSelected) primary.copy(alpha = 0.5f) else BorderSubtle),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 44.dp)
@@ -792,7 +798,7 @@ private fun RecorderVideoSection(
                                 text = label,
                                 fontSize = 11.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) AccentCyan else TextSecondary,
+                                color = if (isSelected) primary else TextSecondary,
                                 textAlign = TextAlign.Center
                             )
                         }
@@ -810,8 +816,8 @@ private fun RecorderVideoSection(
                         onClick = { if (!isBusy && !compatibility) recorder.setBitrate(idx) },
                         enabled = !isBusy && !compatibility,
                         shape = RoundedCornerShape(10.dp),
-                        color = if (isSelected) AccentCyan.copy(alpha = 0.14f) else BgCard,
-                        border = BorderStroke(1.dp, if (isSelected) AccentCyan.copy(alpha = 0.5f) else BorderSubtle),
+                        color = if (isSelected) primary.copy(alpha = 0.14f) else BgCard,
+                        border = BorderStroke(1.dp, if (isSelected) primary.copy(alpha = 0.5f) else BorderSubtle),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 44.dp)
@@ -824,7 +830,7 @@ private fun RecorderVideoSection(
                                 text = label,
                                 fontSize = 11.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) AccentCyan else TextSecondary,
+                                color = if (isSelected) primary else TextSecondary,
                                 textAlign = TextAlign.Center
                             )
                         }
@@ -844,6 +850,7 @@ private fun RecorderAudioSection(
     audio: Int,
     isBusy: Boolean
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -852,7 +859,7 @@ private fun RecorderAudioSection(
             text = "SUMBER SUARA REKAMAN",
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
-            color = AccentCyan,
+            color = primary,
             letterSpacing = 0.5.sp
         )
 
@@ -876,8 +883,8 @@ private fun RecorderAudioSection(
                 onClick = { if (!isBusy) recorder.setAudioSource(value) },
                 enabled = !isBusy,
                 shape = RoundedCornerShape(12.dp),
-                color = if (isSelected) AccentCyan.copy(alpha = 0.12f) else BgCard,
-                border = BorderStroke(1.dp, if (isSelected) AccentCyan.copy(alpha = 0.6f) else BorderSubtle),
+                color = if (isSelected) primary.copy(alpha = 0.12f) else BgCard,
+                border = BorderStroke(1.dp, if (isSelected) primary.copy(alpha = 0.6f) else BorderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -891,13 +898,13 @@ private fun RecorderAudioSection(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (isSelected) AccentCyan.copy(alpha = 0.2f) else BgElevated),
+                            .background(if (isSelected) primary.copy(alpha = 0.2f) else BgElevated),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = audioIcons.getOrElse(index) { Icons.Default.Mic },
                             contentDescription = null,
-                            tint = if (isSelected) AccentCyan else TextSecondary,
+                            tint = if (isSelected) primary else TextSecondary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -916,13 +923,13 @@ private fun RecorderAudioSection(
                             if (value == 2) {
                                 Surface(
                                     shape = RoundedCornerShape(4.dp),
-                                    color = AccentCyan.copy(alpha = 0.2f)
+                                    color = primary.copy(alpha = 0.2f)
                                 ) {
                                     Text(
                                         text = "Fitur Unggulan",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = AccentCyan,
+                                        color = primary,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
                                 }
@@ -942,7 +949,7 @@ private fun RecorderAudioSection(
                         onClick = { if (!isBusy) recorder.setAudioSource(value) },
                         enabled = !isBusy,
                         colors = RadioButtonDefaults.colors(
-                            selectedColor = AccentCyan,
+                            selectedColor = primary,
                             unselectedColor = TextSecondary
                         )
                     )
@@ -967,7 +974,7 @@ private fun RecorderAudioSection(
                 Icon(
                     imageVector = Icons.Default.CheckCircle,
                     contentDescription = null,
-                    tint = AccentCyan,
+                    tint = primary,
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
@@ -992,6 +999,8 @@ private fun RecorderAdvancedSection(
     isBusy: Boolean,
     softwareActive: Boolean
 ) {
+    val primary = MaterialTheme.colorScheme.primary
+    val semanticColors = LocalLynxSemanticColors.current
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1000,7 +1009,7 @@ private fun RecorderAdvancedSection(
             text = "PENGATURAN PRIVASI & ENCODER",
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
-            color = AccentCyan,
+            color = primary,
             letterSpacing = 0.5.sp
         )
 
@@ -1008,7 +1017,7 @@ private fun RecorderAdvancedSection(
         Surface(
             shape = RoundedCornerShape(14.dp),
             color = BgCard,
-            border = BorderStroke(0.8.dp, if (stealth) AccentGreen.copy(alpha = 0.5f) else BorderSubtle),
+            border = BorderStroke(0.8.dp, if (stealth) SemanticSafe.copy(alpha = 0.5f) else BorderSubtle),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -1027,13 +1036,13 @@ private fun RecorderAdvancedSection(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (stealth) AccentGreen.copy(alpha = 0.15f) else BgElevated),
+                            .background(if (stealth) SemanticSafe.copy(alpha = 0.15f) else BgElevated),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Security,
                             contentDescription = null,
-                            tint = if (stealth) AccentGreen else TextSecondary,
+                            tint = if (stealth) SemanticSafe else TextSecondary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -1057,8 +1066,8 @@ private fun RecorderAdvancedSection(
                     checked = stealth,
                     onCheckedChange = recorder::setStealthOverlay,
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = AccentGreen,
+                        checkedThumbColor = semanticColors.onSafe,
+                        checkedTrackColor = SemanticSafe,
                         uncheckedThumbColor = TextSecondary,
                         uncheckedTrackColor = BgElevated,
                         uncheckedBorderColor = BorderSubtle
@@ -1073,7 +1082,7 @@ private fun RecorderAdvancedSection(
         Surface(
             shape = RoundedCornerShape(14.dp),
             color = BgCard,
-            border = BorderStroke(0.8.dp, if (isCompatEffective) AccentOrange.copy(alpha = 0.5f) else BorderSubtle),
+            border = BorderStroke(0.8.dp, if (isCompatEffective) SemanticWarn.copy(alpha = 0.5f) else BorderSubtle),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -1092,13 +1101,13 @@ private fun RecorderAdvancedSection(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (isCompatEffective) AccentOrange.copy(alpha = 0.15f) else BgElevated),
+                            .background(if (isCompatEffective) SemanticWarn.copy(alpha = 0.15f) else BgElevated),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Tune,
                             contentDescription = null,
-                            tint = if (isCompatEffective) AccentOrange else TextSecondary,
+                            tint = if (isCompatEffective) SemanticWarn else TextSecondary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -1123,8 +1132,8 @@ private fun RecorderAdvancedSection(
                     onCheckedChange = { if (!isBusy) recorder.setCompatibility(it) },
                     enabled = !isBusy,
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = AccentOrange,
+                        checkedThumbColor = semanticColors.onWarn,
+                        checkedTrackColor = SemanticWarn,
                         uncheckedThumbColor = TextSecondary,
                         uncheckedTrackColor = BgElevated,
                         uncheckedBorderColor = BorderSubtle
@@ -1154,14 +1163,14 @@ private fun RecorderAdvancedSection(
                     Icon(
                         imageVector = Icons.Default.SdStorage,
                         contentDescription = null,
-                        tint = AccentCyan,
+                        tint = primary,
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
                         text = "MANAJEMEN PENYIMPANAN",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AccentCyan
+                        color = primary
                     )
                 }
                 Text(

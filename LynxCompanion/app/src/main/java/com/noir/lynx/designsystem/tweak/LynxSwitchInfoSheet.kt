@@ -45,10 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.R
 import com.noir.lynx.core.locale.localizedUiText
-import com.noir.lynx.designsystem.theme.AccentCyan
 import com.noir.lynx.designsystem.theme.AccentGreen
 import com.noir.lynx.designsystem.theme.AccentOrange
-import com.noir.lynx.designsystem.theme.BgDeepOled
 import com.noir.lynx.designsystem.theme.BgElevated
 import com.noir.lynx.designsystem.theme.BorderGlass
 import com.noir.lynx.designsystem.theme.BorderSubtle
@@ -108,8 +106,8 @@ fun LynxSwitchInfoSheet(
             ) {
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = AccentCyan.copy(alpha = 0.12f),
-                    border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.3f))
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
                 ) {
                     Text(
                         text = info.category.uppercase(),
@@ -146,10 +144,11 @@ fun LynxSwitchInfoSheet(
             Spacer(Modifier.height(12.dp))
 
             // Interactive Toggle Control Card inside the Sheet
+            val sheetAccent = MaterialTheme.colorScheme.primary
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = Color(0xFF12151F),
-                border = BorderStroke(1.dp, if (checkedState) AccentCyan.copy(alpha = 0.35f) else BorderSubtle),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, if (checkedState) sheetAccent.copy(alpha = 0.35f) else BorderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -162,7 +161,7 @@ fun LynxSwitchInfoSheet(
                             text = if (checkedState) stringResource(R.string.switch_status_active) else stringResource(R.string.switch_status_inactive),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (checkedState) AccentCyan else TextPrimary
+                            color = if (checkedState) sheetAccent else TextPrimary
                         )
                         Text(
                             text = stringResource(R.string.switch_status_hint),
@@ -180,8 +179,8 @@ fun LynxSwitchInfoSheet(
                             info.onCheckedChange(newState)
                         },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = BgDeepOled,
-                            checkedTrackColor = AccentCyan,
+                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                            checkedTrackColor = sheetAccent,
                             uncheckedThumbColor = TextSecondary,
                             uncheckedTrackColor = BgElevated,
                             uncheckedBorderColor = BorderSubtle,
@@ -294,11 +293,14 @@ fun LynxSwitchInfoSheet(
             // Close button
             Button(
                 onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             ) {
-                Text(stringResource(R.string.close_guide), color = BgDeepOled, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                Text(stringResource(R.string.close_guide), fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
             }
         }
     }

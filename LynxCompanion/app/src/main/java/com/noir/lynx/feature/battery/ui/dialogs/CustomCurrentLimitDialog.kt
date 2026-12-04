@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.R
 import com.noir.lynx.designsystem.theme.BgCard
-import com.noir.lynx.designsystem.theme.BgDeepOled
 import com.noir.lynx.designsystem.theme.BgModalSheet
 import com.noir.lynx.designsystem.theme.BorderSubtle
 import com.noir.lynx.designsystem.theme.TextPrimary
@@ -136,7 +135,10 @@ fun CustomCurrentLimitDialog(
                     onConfirm(ma)
                 },
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = primaryAccent, contentColor = BgDeepOled),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = primaryAccent,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ),
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Text(stringResource(R.string.action_apply), fontWeight = FontWeight.Bold, fontSize = 13.sp)

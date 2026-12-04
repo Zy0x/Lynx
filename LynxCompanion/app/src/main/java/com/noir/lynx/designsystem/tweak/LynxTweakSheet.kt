@@ -46,7 +46,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.R
-import com.noir.lynx.designsystem.theme.AccentCyan
 import com.noir.lynx.designsystem.theme.AccentGreen
 import com.noir.lynx.designsystem.theme.AccentOrange
 import com.noir.lynx.designsystem.theme.BorderGlass
@@ -149,11 +148,12 @@ fun LynxTweakSheet(
                 color = TextPrimary
             )
 
-            // Current Value Card (Nothing/iOS High Contrast)
+            // Current Value Card
+            val activeAccent = MaterialTheme.colorScheme.primary
             Spacer(Modifier.height(10.dp))
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = Color(0xFF12151F),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(1.dp, BorderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -168,14 +168,14 @@ fun LynxTweakSheet(
                             Spacer(Modifier.width(8.dp))
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = AccentCyan.copy(alpha = 0.12f),
-                                border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.3f))
+                                color = activeAccent.copy(alpha = 0.12f),
+                                border = BorderStroke(0.8.dp, activeAccent.copy(alpha = 0.3f))
                             ) {
                                 Text(
                                     text = config.statusInfo,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = AccentCyan,
+                                    color = activeAccent,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
@@ -185,7 +185,7 @@ fun LynxTweakSheet(
                         text = config.formatDisplay(sliderValue),
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AccentCyan
+                        color = activeAccent
                     )
                 }
             }
@@ -204,7 +204,7 @@ fun LynxTweakSheet(
                 Spacer(Modifier.height(10.dp))
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFF141722),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
                     border = BorderStroke(0.8.dp, BorderGlass),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -215,7 +215,7 @@ fun LynxTweakSheet(
                         Icon(
                             imageVector = Icons.Default.Info,
                             contentDescription = null,
-                            tint = AccentCyan,
+                            tint = activeAccent,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(8.dp))
@@ -239,14 +239,14 @@ fun LynxTweakSheet(
                 Text(stringResource(R.string.manual_precision_tuning), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = AccentCyan.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.3f))
+                    color = activeAccent.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, activeAccent.copy(alpha = 0.3f))
                 ) {
                     Text(
                         text = config.formatDisplay(sliderValue),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AccentCyan,
+                        color = activeAccent,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                     )
                 }
@@ -268,9 +268,9 @@ fun LynxTweakSheet(
                 valueRange = config.valueRange,
                 steps = config.steps,
                 colors = SliderDefaults.colors(
-                    thumbColor = AccentCyan,
-                    activeTrackColor = AccentCyan,
-                    inactiveTrackColor = Color(0xFF1C202E)
+                    thumbColor = activeAccent,
+                    activeTrackColor = activeAccent,
+                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -430,7 +430,7 @@ fun LynxDualTweakSheet(
             // ── ITEM 1 SLIDER SECTION ──
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = Color(0xFF12151F),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(1.dp, BorderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -450,7 +450,7 @@ fun LynxDualTweakSheet(
                             text = config.item1.formatDisplay(val1),
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AccentCyan
+                            color = activeAccent
                         )
                     }
 
@@ -480,9 +480,9 @@ fun LynxDualTweakSheet(
                         valueRange = config.item1.valueRange,
                         steps = config.item1.steps,
                         colors = SliderDefaults.colors(
-                            thumbColor = AccentCyan,
-                            activeTrackColor = AccentCyan,
-                            inactiveTrackColor = Color(0xFF1C202E)
+                            thumbColor = activeAccent,
+                            activeTrackColor = activeAccent,
+                            inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -494,7 +494,7 @@ fun LynxDualTweakSheet(
             // ── ITEM 2 SLIDER SECTION ──
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = Color(0xFF12151F),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(1.dp, BorderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -514,7 +514,7 @@ fun LynxDualTweakSheet(
                             text = config.item2.formatDisplay(val2),
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AccentCyan
+                            color = activeAccent
                         )
                     }
 
@@ -544,9 +544,9 @@ fun LynxDualTweakSheet(
                         valueRange = config.item2.valueRange,
                         steps = config.item2.steps,
                         colors = SliderDefaults.colors(
-                            thumbColor = AccentCyan,
-                            activeTrackColor = AccentCyan,
-                            inactiveTrackColor = Color(0xFF1C202E)
+                            thumbColor = activeAccent,
+                            activeTrackColor = activeAccent,
+                            inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )

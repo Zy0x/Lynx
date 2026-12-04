@@ -411,7 +411,7 @@ internal fun NetworkSpeedtestBottomSheet(
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (st.isRunning) SemanticDanger else primary,
-                        contentColor = if (st.isRunning) TextPrimary else BgDeepOled
+                        contentColor = if (st.isRunning) LocalLynxSemanticColors.current.onDanger else MaterialTheme.colorScheme.onPrimary
                     ),
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                 ) {

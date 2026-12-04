@@ -272,7 +272,7 @@ fun SchedutilCustomRateDialog(
                 enabled = canApply,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = primaryAccent,
-                    contentColor = BgDeepOled,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                     disabledContainerColor = BgElevated,
                     disabledContentColor = TextTertiary
                 ),

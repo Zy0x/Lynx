@@ -59,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
@@ -619,10 +620,11 @@ fun CustomSeedColorDialog(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         if (active) {
+                                            val checkTint = if (c.luminance() > 0.45f) Color(0xFF1A1C1E) else Color.White
                                             Icon(
                                                 imageVector = Icons.Default.Check,
                                                 contentDescription = null,
-                                                tint = Color.White,
+                                                tint = checkTint,
                                                 modifier = Modifier.size(14.dp)
                                             )
                                         }

@@ -41,7 +41,7 @@ fun LynxTweakTile(
     title: String,
     subtitle: String? = null,
     displayValue: String,
-    accentColor: Color = Color(0xFFE0E0E0),
+    accentColor: Color = Color.Unspecified,
     statusBadge: String? = null,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -105,11 +105,12 @@ fun LynxTweakTile(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         if (!statusBadge.isNullOrBlank()) {
+                            val badgeColor = if (accentColor != Color.Unspecified) accentColor else MaterialTheme.colorScheme.onSurfaceVariant
                             Text(
                                 text = statusBadge,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = accentColor
+                                color = badgeColor
                             )
                         }
                         Text(
@@ -208,11 +209,12 @@ fun LynxDualTweakTile(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         if (!statusBadge.isNullOrBlank()) {
+                            val badgeColor = if (accentColor != Color.Unspecified) accentColor else MaterialTheme.colorScheme.onSurfaceVariant
                             Text(
                                 text = statusBadge,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = accentColor
+                                color = badgeColor
                             )
                         }
                         val displayText = if (val1Label.isNotBlank() && val2Label.isNotBlank()) {

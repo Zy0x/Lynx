@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC541`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC542`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,19 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC542` (`versionCode: 1234`) — *2026-12-05*
+- **APK**: `LynxCompanion v3.4.147` (`versionCode: 20261593`)
+- **Commit Induk**: Branch `main` (pendahulu `7702fbb9`, rilis `7.0.0-RC541`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `E2A192CF704BE3CF8CCB333A04B29E20D1FA38F5F37F94220FC3F272C5FF1825` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (Penyelarasan Tema MD3 hingga Lapisan Terdalam)**:
+  1. **Toast HUD, Sheet Parameter & Token Inti (`LynxModeToastHud.kt`, `DashboardHeaderItem.kt`, `LynxComponents.kt`, `LynxAppShell.kt`, `SocChip.kt`, `LynxTweakSheet.kt`, `LynxSwitchInfoSheet.kt`, `LynxSchedulerPresetSheet.kt`, `LynxTweakTile.kt`, `LynxSwitch.kt`, `LynxDialogsAndSheets.kt`, `SettingsTabContent.kt`)**: Mengganti `ToastBgObsidian`, hex gelap statis (`0xFF12151F`, `0xFF141722`, `0xFF1C202E`, `0xFF1B150A`), `accentColorHex` statis, dan aksen statis dengan token reaktif MD3 (`surfaceContainerHigh`, `surfaceContainerLow`, `LocalLynxSemanticColors`, `MaterialTheme.colorScheme.primary/secondary/tertiary`) serta pemeriksaan luminansi ikon checkmark seed.
+  2. **Kontras Tombol & Sub-Halaman Fitur (`46` berkas Kotlin total)**: Menyelaraskan seluruh tombol terisi (`contentColor`), `Switch`/`Checkbox`, grafik sparkline/topologi, kartu diagnostik CPU/GPU, dan kontrol in-app **Lynx Engine** (`EngineSubscreenCards.kt` bebas paksaan `HudTheme` saat dibuka di tab app, `HudMiniSettings.kt`, `HudFloatingSettings.kt`, `HudRecorderControls.kt`, `HudAppManager.kt`).
+- **Verifikasi Rilis**:
+  - JVM unit test (`testDebugUnitTest`): `131/131` tes lulus (`0` fail, `0` error, `0` skipped) termasuk `LocalizationParityTest`.
+  - Release APK build (`assembleRelease`): Sukses (`v3.4.147`).
+  - Uji langsung pada **Infinix X698** (*Light Mode / Baseline Purple*): Terverifikasi rapi pada Dasbor portrait/landscape, *Pusat Tuning*, sub-halaman *CPU Performa* (*Performa*, *Sistem*, *Mikro-Tweak*), serta kartu notifikasi `SUKSES` `LynxModeToastHud`.
 
 ### `7.0.0-RC541` (`versionCode: 1233`) — *2026-12-05*
 - **APK**: `LynxCompanion v3.4.146` (`versionCode: 20261592`)

@@ -189,8 +189,8 @@ internal fun HudAppManager(
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
+                        focusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary,
                         focusedContainerColor = BgElevated,
                         unfocusedContainerColor = BgElevated,
                         focusedBorderColor = accent,
@@ -437,7 +437,7 @@ private fun AppItemBentoTile(
                         onCheckedChange = null,
                         colors = CheckboxDefaults.colors(
                             checkedColor = accent,
-                            checkmarkColor = BgDeepOled,
+                            checkmarkColor = MaterialTheme.colorScheme.onPrimary,
                             uncheckedColor = TextSecondary.copy(alpha = 0.6f)
                         )
                     )
@@ -462,7 +462,7 @@ private fun AppItemBentoTile(
                                 text = app.label,
                                 fontSize = 12.5.sp,
                                 fontWeight = if (isChosen) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isChosen) Color.White else Color(0xFFCBD5E1),
+                                color = if (isChosen) TextPrimary else TextSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -598,7 +598,7 @@ private fun AppItemBentoTile(
                                 else onClearCustomSize()
                             },
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = BgDeepOled,
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                                 checkedTrackColor = accent,
                                 uncheckedThumbColor = TextSecondary,
                                 uncheckedTrackColor = BgElevated,

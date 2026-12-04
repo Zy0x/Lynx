@@ -64,10 +64,12 @@ import com.noir.lynx.ui.*
 fun TelemetryCpuTopologyCard(telemetry: TelemetryData?) {
     val tel = telemetry ?: TelemetryData()
 
+    val primaryAccent = MaterialTheme.colorScheme.primary
+
     LynxCard(
         title = "Topologi Arsitektur Octa-Core",
         icon = Icons.Default.Memory,
-        accentColor = AccentCyan
+        accentColor = primaryAccent
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -78,7 +80,7 @@ fun TelemetryCpuTopologyCard(telemetry: TelemetryData?) {
                 Icon(
                     imageVector = Icons.Default.Memory,
                     contentDescription = null,
-                    tint = AccentCyan,
+                    tint = primaryAccent,
                     modifier = Modifier
                         .size(16.dp)
                         .padding(end = 4.dp)
@@ -185,7 +187,7 @@ private fun CpuCoreBentoTile(
     val isOnline = mhz > 0
     val maxScale = if (isBigCore) 2400f else 2000f
     val progress = if (isOnline) (mhz / maxScale).coerceIn(0.1f, 1f) else 0f
-    val accent = if (isBigCore) AccentOrange else AccentCyan
+    val accent = if (isBigCore) AccentOrange else MaterialTheme.colorScheme.primary
 
     Surface(
         modifier = modifier,
@@ -239,7 +241,7 @@ private fun CpuCoreBentoTile(
                     .fillMaxWidth()
                     .height(2.dp)
                     .clip(RoundedCornerShape(1.dp))
-                    .background(Color(0xFF0A0D14))
+                    .background(BgSurfaceLowest)
             ) {
                 Box(
                     modifier = Modifier

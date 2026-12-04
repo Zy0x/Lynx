@@ -472,7 +472,7 @@ private fun CustomLmkMinfreeDialog(
                 enabled = allValid,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = primary,
-                    contentColor = BgDeepOled
+                    contentColor = MaterialTheme.colorScheme.onPrimary
                 ),
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.heightIn(min = 48.dp)

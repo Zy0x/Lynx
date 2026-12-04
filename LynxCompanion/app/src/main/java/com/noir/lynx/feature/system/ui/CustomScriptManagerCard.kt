@@ -215,7 +215,7 @@ fun CustomScriptManagerCard(
                         }
                     },
                     shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = primary, contentColor = BgDeepOled),
+                    colors = ButtonDefaults.buttonColors(containerColor = primary, contentColor = MaterialTheme.colorScheme.onPrimary),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text("Simpan Skrip", fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -372,7 +372,7 @@ fun CustomScriptManagerCard(
                         }
                     },
                     shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = primary, contentColor = BgDeepOled),
+                    colors = ButtonDefaults.buttonColors(containerColor = primary, contentColor = MaterialTheme.colorScheme.onPrimary),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text("Perbarui Skrip", fontWeight = FontWeight.Bold, fontSize = 12.sp)

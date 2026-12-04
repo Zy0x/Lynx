@@ -427,7 +427,10 @@ fun BenchmarkStudioDialog(
 
                         Button(
                             onClick = { viewModel.startBenchmark(selectedDuration, uiState.benchmarkTargetPackage) },
-                            colors = ButtonDefaults.buttonColors(containerColor = primary, contentColor = BgDeepOled),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
@@ -439,7 +442,10 @@ fun BenchmarkStudioDialog(
                 } else {
                     Button(
                         onClick = { viewModel.startBenchmark(selectedDuration, uiState.benchmarkTargetPackage) },
-                        colors = ButtonDefaults.buttonColors(containerColor = primary, contentColor = BgDeepOled),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .fillMaxWidth()

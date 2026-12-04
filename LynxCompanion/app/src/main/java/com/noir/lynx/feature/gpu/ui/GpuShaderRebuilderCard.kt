@@ -151,7 +151,7 @@ fun GpuShaderRebuilderCard(
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = primary,
-                    contentColor = BgDeepOled
+                    contentColor = MaterialTheme.colorScheme.onPrimary
                 ),
                 modifier = Modifier
                     .fillMaxWidth()

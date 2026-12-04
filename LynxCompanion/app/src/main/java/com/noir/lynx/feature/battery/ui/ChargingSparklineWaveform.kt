@@ -86,6 +86,7 @@ fun ChargingSparklineWaveform(
                 )
             }
             Spacer(Modifier.height(6.dp))
+            val tipDotColor = MaterialTheme.colorScheme.onSurface
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -150,7 +151,7 @@ fun ChargingSparklineWaveform(
                     center = lastPoint
                 )
                 drawCircle(
-                    color = Color.White,
+                    color = tipDotColor,
                     radius = 1.8.dp.toPx(),
                     center = lastPoint
                 )

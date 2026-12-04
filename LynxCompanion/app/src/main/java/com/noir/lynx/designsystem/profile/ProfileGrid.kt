@@ -600,7 +600,7 @@ fun ProfileGrid(
                             modifier = Modifier.weight(1.3f).heightIn(min = 48.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text("Pertahankan", color = BgDeepOled, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("Pertahankan", color = MaterialTheme.colorScheme.onPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -2202,11 +2202,11 @@ private fun ProfileEditorDialog(
                                 )
                             },
                             shape = RoundedCornerShape(12.dp),
-                            color = AccentOrange,
+                            color = LocalLynxSemanticColors.current.warn,
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text("Timpa Bawaan", color = BgDeepOled, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("Timpa Bawaan", color = LocalLynxSemanticColors.current.onWarn, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }

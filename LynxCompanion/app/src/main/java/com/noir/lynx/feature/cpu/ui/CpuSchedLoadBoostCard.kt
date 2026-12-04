@@ -348,7 +348,7 @@ fun SchedLoadBoostCustomDialog(
                     }
                 },
                 enabled = canApply,
-                colors = ButtonDefaults.buttonColors(containerColor = primaryAccent, contentColor = BgDeepOled),
+                colors = ButtonDefaults.buttonColors(containerColor = primaryAccent, contentColor = MaterialTheme.colorScheme.onPrimary),
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {

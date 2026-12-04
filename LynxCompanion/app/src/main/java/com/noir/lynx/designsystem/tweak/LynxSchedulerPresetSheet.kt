@@ -34,11 +34,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.R
-import com.noir.lynx.designsystem.theme.AccentBlue
-import com.noir.lynx.designsystem.theme.AccentCyan
 import com.noir.lynx.designsystem.theme.AccentGreen
 import com.noir.lynx.designsystem.theme.AccentOrange
-import com.noir.lynx.designsystem.theme.AccentPurple
 import com.noir.lynx.designsystem.theme.AccentRed
 import com.noir.lynx.designsystem.theme.BgElevated
 import com.noir.lynx.designsystem.theme.BgSurfaceLowest
@@ -57,6 +54,8 @@ fun LynxSchedulerPresetSheet(
     onSelectPreset: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val customAccent = MaterialTheme.colorScheme.tertiary
+    val balancedAccent = MaterialTheme.colorScheme.secondary
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = com.noir.lynx.designsystem.theme.BgModalSheet,
@@ -110,7 +109,7 @@ fun LynxSchedulerPresetSheet(
                         text = if (activePreset.equals("custom", true)) stringResource(R.string.scheduler_custom_mode_active) else stringResource(R.string.scheduler_4_tested_profiles),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
-                        color = if (activePreset.equals("custom", true)) AccentPurple else TextSecondary,
+                        color = if (activePreset.equals("custom", true)) customAccent else TextSecondary,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
@@ -135,8 +134,8 @@ fun LynxSchedulerPresetSheet(
             if (activePreset.equals("custom", true)) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = AccentPurple.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, AccentPurple.copy(alpha = 0.35f)),
+                    color = customAccent.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, customAccent.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
                 ) {
                     Row(
@@ -146,14 +145,14 @@ fun LynxSchedulerPresetSheet(
                         Icon(
                             imageVector = Icons.Default.Tune,
                             contentDescription = null,
-                            tint = AccentPurple,
+                            tint = customAccent,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(10.dp))
                         Column {
                             Text(
                                 text = stringResource(R.string.scheduler_custom_alert_title),
-                                color = AccentPurple,
+                                color = customAccent,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -194,7 +193,7 @@ fun LynxSchedulerPresetSheet(
                     Triple(
                         "Transisi frekuensi halus dan dinamis (1000 µs), latensi 10 ms. Sangat stabil, responsif untuk multitasking harian dengan efisiensi daya optimal.",
                         "Ramp-up: 1000 µs • Latensi: 10 ms • Uclamp: 0",
-                        AccentBlue
+                        balancedAccent
                     )
                 ),
                 Triple(

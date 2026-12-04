@@ -200,7 +200,7 @@ internal fun HudMetricSelection(
                         },
                         colors = SwitchDefaults.colors(
                             checkedTrackColor = accent,
-                            checkedThumbColor = BgDeepOled,
+                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                             uncheckedTrackColor = BgElevated,
                             uncheckedThumbColor = TextSecondary,
                             uncheckedBorderColor = BorderSubtle
@@ -227,7 +227,7 @@ internal fun HudMetricSelection(
 
         Surface(
             shape = RoundedCornerShape(18.dp),
-            color = Color(0xFF0C1017),
+            color = BgCard,
             border = BorderStroke(0.8.dp, accent.copy(alpha = 0.35f)),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -277,7 +277,7 @@ internal fun HudMetricSelection(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = Color(0xD4111318),
+                        color = BgElevated,
                         border = BorderStroke(0.8.dp, accent.copy(alpha = 0.45f)),
                         modifier = Modifier.widthIn(min = 128.dp, max = 180.dp)
                     ) {
@@ -304,7 +304,7 @@ internal fun HudMetricSelection(
                                             fontSize = 14.sp,
                                             fontFamily = FontFamily.Monospace,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = if (item.metric == HudMetric.FPS) accent else Color.White,
+                                            color = if (item.metric == HudMetric.FPS) accent else TextPrimary,
                                             maxLines = 1
                                         )
                                     }
@@ -632,6 +632,7 @@ private fun QuickPresetPill(
 
 @Composable
 internal fun HudPreferenceToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val primary = MaterialTheme.colorScheme.primary
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -644,16 +645,17 @@ internal fun HudPreferenceToggle(label: String, checked: Boolean, onCheckedChang
             text = label,
             modifier = Modifier.weight(1f),
             fontSize = 12.5.sp,
-            color = Color(0xFFE8EAED)
+            color = TextPrimary
         )
         Switch(
             checked = checked,
             onCheckedChange = null,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = HudBlueBadge,
-                uncheckedThumbColor = HudMuted,
-                uncheckedTrackColor = HudElevated
+                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                checkedTrackColor = primary,
+                uncheckedThumbColor = TextSecondary,
+                uncheckedTrackColor = BgElevated,
+                uncheckedBorderColor = BorderSubtle
             )
         )
     }
