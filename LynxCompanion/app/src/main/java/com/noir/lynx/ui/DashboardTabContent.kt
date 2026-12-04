@@ -125,6 +125,7 @@ fun DashboardTabContent(
     dashboardFling: FlingBehavior,
     onExtremeConfirmRequired: () -> Unit,
     onNavigateToProfilesCatalog: () -> Unit = {},
+    onNavigateToTuningCategory: (String) -> Unit = {},
     onNavigateToDiagnostics: () -> Unit = {}
 ) {
     val state = uiState.state
@@ -171,20 +172,23 @@ fun DashboardTabContent(
                             telemetry = uiState.telemetry,
                             chargingConfig = state.charging,
                             accentColor = currentAccent,
-                            onSelectChargingMode = onSelectCharging
+                            onSelectChargingMode = onSelectCharging,
+                            onOpenBatterySettings = { onNavigateToTuningCategory("charging") }
                         )
                     }
                     item(key = "telemetry_gauges") {
                         val archLabel = when (uiState.gpuInfo.platform) {
                             "adreno" -> "Adreno"
                             "mali_ged", "mali_kbase" -> "Mali"
-                            else -> if (uiState.gpuInfo.platform.isNotBlank()) uiState.gpuInfo.platform.uppercase() else "GPU"
+                            else -> if (uiState.gpuInfo.platform.isNotBlank()) uiState.gpuInfo.platform.uppercase() else ""
                         }
                         TelemetryGaugesCard(
                             telemetry = uiState.telemetry,
                             cpuLoad = uiState.totalCpuLoadPercent,
                             gpuLoad = if (uiState.gpuInfo.gpuLoadPercent > 0) uiState.gpuInfo.gpuLoadPercent else uiState.telemetry?.gpuBusy ?: 0,
-                            gpuArchLabel = archLabel
+                            gpuArchLabel = archLabel,
+                            onOpenGpu = { onNavigateToTuningCategory("gpu") },
+                            onOpenCpu = { onNavigateToTuningCategory("cpu") }
                         )
                     }
 
@@ -193,7 +197,8 @@ fun DashboardTabContent(
                         TelemetryMemoryCard(
                             telemetry = uiState.telemetry,
                             onCleanRam = onClean,
-                            isCleaningRam = uiState.isCleaningRam
+                            isCleaningRam = uiState.isCleaningRam,
+                            onOpenMemory = { onNavigateToTuningCategory("memory") }
                         )
                     }
 
@@ -203,13 +208,31 @@ fun DashboardTabContent(
                             uiState.thermalZones.filter { it.tempC in 15f..110f }
                         }
                         LynxCard(
-                            title = "Matriks Sensor Termal Hardware",
+                            title = "Sensor Suhu Perangkat",
                             icon = Icons.Default.Thermostat,
-                            accentColor = MaterialTheme.colorScheme.tertiary
+                            accentColor = MaterialTheme.colorScheme.tertiary,
+                            compact = true,
+                            onClick = { onNavigateToTuningCategory("thermal") },
+                            action = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = "Detail",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.tertiary
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Default.ChevronRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.tertiary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
                         ) {
                             if (zones.isEmpty()) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                                     horizontalArrangement = Arrangement.Center,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -217,9 +240,9 @@ fun DashboardTabContent(
                                         imageVector = Icons.Default.Thermostat,
                                         contentDescription = null,
                                         tint = TextSecondary,
-                                        modifier = Modifier.size(16.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
-                                    Spacer(Modifier.width(10.dp))
+                                    Spacer(Modifier.width(8.dp))
                                     Text(
                                         text = "Sinkronisasi sensor termal kernel...",
                                         color = TextSecondary,
@@ -228,7 +251,7 @@ fun DashboardTabContent(
                                 }
                             } else {
                                 val displayZones = remember(zones) {
-                                    zones.sortedWith(compareByDescending<com.noir.lynx.data.ThermalZoneInfo> {
+                                    val picked = zones.sortedWith(compareByDescending<com.noir.lynx.data.ThermalZoneInfo> {
                                         when {
                                             it.type.contains("cpu", ignoreCase = true) -> 4
                                             it.type.contains("gpu", ignoreCase = true) -> 3
@@ -237,17 +260,47 @@ fun DashboardTabContent(
                                             else -> 0
                                         }
                                     }).take(6)
+                                    val categoryCounts = mutableMapOf<String, Int>()
+                                    picked.map { zone ->
+                                        val baseLabel = when {
+                                            zone.type.contains("cpu", ignoreCase = true) -> "CPU"
+                                            zone.type.contains("gpu", ignoreCase = true) -> "GPU"
+                                            zone.type.contains("batt", ignoreCase = true) || zone.type.contains("bms", ignoreCase = true) -> "Baterai"
+                                            zone.type.contains("pm", ignoreCase = true) || zone.type.contains("soc", ignoreCase = true) -> "PMIC / SoC"
+                                            else -> "Bodi / Papan"
+                                        }
+                                        val count = (categoryCounts[baseLabel] ?: 0) + 1
+                                        categoryCounts[baseLabel] = count
+                                        baseLabel to zone
+                                    }.let { pairs ->
+                                        val totals = pairs.groupingBy { it.first }.eachCount()
+                                        val seen = mutableMapOf<String, Int>()
+                                        pairs.map { (base, zone) ->
+                                            val label = if ((totals[base] ?: 0) > 1) {
+                                                val idx = (seen[base] ?: 0) + 1
+                                                seen[base] = idx
+                                                when (base) {
+                                                    "CPU", "GPU" -> "$base $idx"
+                                                    "Bodi / Papan" -> "Bodi $idx"
+                                                    else -> "$base $idx"
+                                                }
+                                            } else {
+                                                base
+                                            }
+                                            label to zone
+                                        }
+                                    }
                                 }
                                 displayZones.chunked(2).forEach { row ->
                                     Row(
-                                        Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                                        Modifier.fillMaxWidth().padding(bottom = 5.dp),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        row.forEach { zone ->
+                                        row.forEach { (friendlyLabel, zone) ->
                                             val tempColor = when {
-                                                zone.tempC >= 60f -> AccentRed
-                                                zone.tempC >= 45f -> AccentOrange
-                                                else -> AccentGreen
+                                                zone.tempC >= 60f -> SemanticDanger
+                                                zone.tempC >= 45f -> SemanticWarn
+                                                else -> SemanticSafe
                                             }
                                             Surface(
                                                 shape = RoundedCornerShape(10.dp),
@@ -256,39 +309,24 @@ fun DashboardTabContent(
                                                 modifier = Modifier.weight(1f)
                                             ) {
                                                 Row(
-                                                    Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                                    Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                                                     horizontalArrangement = Arrangement.SpaceBetween,
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {
-                                                    Column(Modifier.weight(1f)) {
-                                                        val cleanType = when {
-                                                            zone.type.contains("cpu", ignoreCase = true) -> "CPU " + zone.type.replace(DASHBOARD_CPU_PREFIX_REGEX, "").uppercase()
-                                                            zone.type.contains("gpu", ignoreCase = true) -> "GPU " + zone.type.replace(DASHBOARD_GPU_PREFIX_REGEX, "").uppercase()
-                                                            zone.type.contains("battery", ignoreCase = true) || zone.type.contains("bms", ignoreCase = true) -> "BATERAI"
-                                                            zone.type.contains("pm", ignoreCase = true) -> "PMIC / SOC"
-                                                            else -> zone.type.replace("mtkts", "").replace("tsens_tz_sensor", "sensor").uppercase()
-                                                        }
-                                                        Text(
-                                                            cleanType,
-                                                            color = TextSecondary,
-                                                            fontSize = 11.5.sp,
-                                                            fontWeight = FontWeight.SemiBold,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
-                                                        Text(
-                                                            zone.type,
-                                                            color = TextSecondary.copy(alpha = 0.78f),
-                                                            fontSize = 11.sp,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
-                                                    }
                                                     Text(
-                                                        String.format("%.1f°C", zone.tempC),
+                                                        text = friendlyLabel,
+                                                        color = TextSecondary,
+                                                        fontSize = 11.5.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.weight(1f).padding(end = 6.dp)
+                                                    )
+                                                    Text(
+                                                        text = String.format("%.1f°C", zone.tempC),
                                                         color = tempColor,
-                                                        fontSize = 13.sp,
-                                                        fontWeight = FontWeight.ExtraBold
+                                                        fontSize = 12.5.sp,
+                                                        fontWeight = FontWeight.Bold
                                                     )
                                                 }
                                             }
@@ -364,7 +402,7 @@ private fun SmartCrashAlertCard(
                         text = panic.bootReason.ifBlank { "Reboot Abnormal" },
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary
+                        color = MaterialTheme.colorScheme.onErrorContainer
                     )
                 }
                 IconButton(
@@ -374,7 +412,7 @@ private fun SmartCrashAlertCard(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup Peringatan"),
-                        tint = TextSecondary.copy(alpha = 0.8f),
+                        tint = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f),
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -392,7 +430,7 @@ private fun SmartCrashAlertCard(
                         text = panic.panicSignature,
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        color = MaterialTheme.colorScheme.error,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -404,7 +442,7 @@ private fun SmartCrashAlertCard(
             Text(
                 text = "Kernel mencatat kejadian crash/panic sebelum boot ulang. Log forensik telah diarsipkan untuk analisis.",
                 fontSize = 11.sp,
-                color = TextSecondary,
+                color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f),
                 lineHeight = 15.sp
             )
 

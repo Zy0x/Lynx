@@ -1,3 +1,19 @@
+# Lynx Universal [Perombakan Total Halaman Dashboard: Compactness, Psikologi Warna, Bahasa Alami & Pintasan Interaktif] 7.0.0-RC543
+Released on: 2026-12-05
+> Lynx Kernel Manager v3.4.148 (Bundled `lynxd rev=1235`)
+
+### Perombakan Total Dashboard (`MainDashboard`, `DashboardHeaderItem`, `DashboardTabContent`, `ChargingHeroDisplayCard`, `TelemetryDashboardCards`, `LynxCard`)
+- **Psikologi Warna & Kebersihan Visual**:
+  - Memastikan ring baterai pada [ChargingHeroDisplayCard.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/battery/ui/ChargingHeroDisplayCard.kt) mengikuti warna utama tema (`primaryAccent`) saat charger dilepas—tidak lagi memakai warna kuning/oranye peringatan saat baterai normal—dan menghilangkan emoji teks (`⚡`/`❄️`/`⚙️`) yang bertumpuk dengan ikon Material pada banner mode pengisian.
+  - Menyelaraskan teks dan tombol tutup `SmartCrashAlertCard` di [DashboardTabContent.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/DashboardTabContent.kt) ke `MaterialTheme.colorScheme.onErrorContainer` / `error`.
+- **Compactness & Keseragaman Kartu ([LynxCard.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/designsystem/card/LynxCard.kt), [DashboardHeaderItem.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/DashboardHeaderItem.kt))**:
+  - Menambahkan mode `compact` dan dukungan `onClick` pada `LynxCard`, menyeragamkan header kartu *Status Baterai* / *Daya & Pengisian* ke gaya `LynxCard`, merampingkan ukuran dial (`98.dp`), margin kartu (`4.dp`), serta pemisah header agar kartu *Memori & ZRAM* maupun *Sensor Suhu* lebih lapang dan hemat gulir vertikal.
+- **Keterbacaan & Bahasa Ramah Pengguna ([TelemetryDashboardCards.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/telemetry/ui/TelemetryDashboardCards.kt), `values*/strings.xml`, `LegacyUiTextResources.kt`, `LynxText.kt`)**:
+  - Mengubah label menjadi bahasa Indonesia yang bersih dan terjemahan EN paritas penuh (*Grafis (GPU)*, *Prosesor (CPU)*, *Beban*/*Siaga*, *Mode Standar*, *Menggunakan daya baterai*), menampilkan `"—"` sebelum pembacaan clock pertama siap, memangkas label penjelas statis ganda di *RAM Fisik* & *ZRAM Swap*, serta menyederhanakan kartu **Sensor Suhu Perangkat** menjadi 1 label ramah manusia per kotak (tanpa string *sysfs* mentah seperti `mtkts*`).
+- **Aksi & Pintasan Langsung dari Dashboard ([MainDashboard.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/MainDashboard.kt))**:
+  - Menjadikan banner status pengisian di *Status Baterai* dapat diketuk langsung (`Ketuk untuk ubah`) untuk membuka modal **`Mode Pengisian Daya`**, serta menambahkan pintasan `Detail ›` pada kartu **Status Baterai**, **Grafis (GPU)**, **Prosesor (CPU)**, **Alokasi Memori**, dan **Sensor Suhu Perangkat** langsung ke sub-halaman Tuning masing-masing.
+- **Verifikasi**: `131/131` tes JVM lulus (`LocalizationParityTest` 100% lulus), build `assembleRelease` (`v3.4.148`) sukses, biner `lynxd` (`rev=1235`, `SHA256: 49C0A84D...C0A52BA`) sinkron bit-identik di 4 lokasi, serta verifikasi tangkapan layar langsung di **Infinix X698** pada **Dark Mode** & **Light Mode** (*Warm Amber*, mencakup Dashboard atas/bawah, modal *Mode Pengisian Daya*, dan pintasan ketuk ke *GPU & Display*).
+
 # Lynx Universal [Penyelarasan Penuh Tema MD3 Light/Dark pada Sub-Halaman, Sheet, Tombol, & Notifikasi HUD] 7.0.0-RC542
 Released on: 2026-12-05
 > Lynx Kernel Manager v3.4.147 (Bundled `lynxd rev=1234`)

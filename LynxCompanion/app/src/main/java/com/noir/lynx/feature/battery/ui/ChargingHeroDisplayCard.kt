@@ -85,6 +85,7 @@ fun ChargingHeroDisplayCard(
     chargingConfig: ChargingConfig = ChargingConfig(),
     accentColor: Color = MaterialTheme.colorScheme.primary,
     onSelectChargingMode: ((String) -> Unit)? = null,
+    onOpenBatterySettings: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val primaryAccent = if (accentColor != Color.Unspecified) accentColor else MaterialTheme.colorScheme.primary
@@ -737,37 +738,37 @@ fun ChargingHeroDisplayCard(
             !isPlugged -> {
                 when (activeChargingMode) {
                     "hyper" -> ChargingDisplayMode(
-                        title = "⚡ MODE HYPER SIAGA",
+                        title = "Mode Hyper Siaga",
                         description = "Daya penuh aktif saat kabel terhubung",
-                        badgeColor = semanticWarn,
-                        badgeBg = semanticWarn.copy(alpha = 0.12f),
+                        badgeColor = tertiaryAccent,
+                        badgeBg = tertiaryAccent.copy(alpha = 0.12f),
                         icon = Icons.Default.Bolt
                     )
                     "cool" -> ChargingDisplayMode(
-                        title = "❄️ MODE SEJUK SIAGA",
+                        title = "Mode Sejuk Siaga",
                         description = "Regulasi ~1.0A aktif saat terhubung",
                         badgeColor = secondaryAccent,
                         badgeBg = secondaryAccent.copy(alpha = 0.12f),
                         icon = Icons.Default.AcUnit
                     )
                     "custom" -> ChargingDisplayMode(
-                        title = "⚙️ MODE KUSTOM SIAGA",
+                        title = "Mode Kustom Siaga",
                         description = "Limit ${chargingConfig.limitCurrentMa} mA aktif saat terhubung",
                         badgeColor = tertiaryAccent,
                         badgeBg = tertiaryAccent.copy(alpha = 0.12f),
                         icon = Icons.Default.Tune
                     )
                     else -> ChargingDisplayMode(
-                        title = "Discharging",
+                        title = "Mode Standar",
                         description = "Menggunakan daya baterai",
-                        badgeColor = textSecondary,
-                        badgeBg = trackBgColor,
+                        badgeColor = primaryAccent,
+                        badgeBg = primaryAccent.copy(alpha = 0.12f),
                         icon = Icons.Default.BatteryStd
                     )
                 }
             }
             isBypass -> ChargingDisplayMode(
-                title = "⚡ BYPASS CHARGING",
+                title = "Bypass Charging Aktif",
                 description = "Daya ke motherboard (0 mA)",
                 badgeColor = semanticWarn,
                 badgeBg = semanticWarn.copy(alpha = 0.12f),
@@ -793,7 +794,12 @@ fun ChargingHeroDisplayCard(
             }
         }
     }
-    val ringAccent = if (!isPlugged && !isBypass && activeChargingMode != "hyper") primaryAccent else modeInfo.badgeColor
+    val ringAccent = when {
+        isBypass -> semanticWarn
+        isPlugged && activeChargingMode == "hyper" -> semanticDanger
+        isPlugged -> modeInfo.badgeColor
+        else -> primaryAccent
+    }
 
     // Layered charge animation: when plugged in or in bypass, energy sparks smoothly orbit the dial and glow breathes.
     // Dynamic orbit speed tuned per mode: Hyper (1800ms energetic), Standard/Bypass (2400ms balanced), Cool (3000ms calm).
@@ -838,7 +844,7 @@ fun ChargingHeroDisplayCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 5.dp),
+            .padding(horizontal = 16.dp, vertical = 4.dp),
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(0.8.dp, if (isPlugged) modeInfo.badgeColor.copy(alpha = 0.35f) else BorderSubtle)
@@ -846,39 +852,71 @@ fun ChargingHeroDisplayCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(13.dp)
+                .padding(12.dp)
         ) {
-            // Header Row: card title and clean hardware status icon
+            // Header Row: unified LynxCard-style icon + title + direct jump to Battery subscreen
             Row(
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = if (isPlugged) Icons.Default.Bolt else Icons.Default.BatteryFull,
-                    contentDescription = null,
-                    tint = modeInfo.badgeColor,
-                    modifier = Modifier.size(15.dp)
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = if (isPlugged) "TURBO CHARGE DISPLAY" else "STATUS DAYA & BATERAI",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextSecondary,
-                    letterSpacing = 0.8.sp
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(0.8.dp, BorderSubtle),
+                        modifier = Modifier.padding(end = 9.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isPlugged) Icons.Default.Bolt else Icons.Default.BatteryFull,
+                            contentDescription = null,
+                            tint = if (isPlugged || isBypass) modeInfo.badgeColor else primaryAccent,
+                            modifier = Modifier.padding(5.dp).size(16.dp)
+                        )
+                    }
+                    Text(
+                        text = if (isPlugged) "Daya & Pengisian" else "Status Baterai",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (onOpenBatterySettings != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onOpenBatterySettings)
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "Detail",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = primaryAccent
+                        )
+                        Icon(
+                            imageVector = Icons.Default.ChevronRight,
+                            contentDescription = null,
+                            tint = primaryAccent,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
             }
 
             Spacer(Modifier.height(8.dp))
 
-            // Horizontal Split: Ring Gauge on Left, Protocol Banner & Metrics 2x2 on Right
+            // Horizontal Split: Ring Gauge on Left, Clickable Mode Banner & Metrics 2x2 on Right
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Central Ring Gauge: Battery Percentage & Active Lynx Charging Mode
                 Box(
-                    modifier = Modifier.size(106.dp),
+                    modifier = Modifier.size(98.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     // Layer 1: Cached recessed bezel, notches, and energy gradient arc (redraws only on SOC change)
@@ -1050,7 +1088,7 @@ fun ChargingHeroDisplayCard(
                     val dialBottom = MaterialTheme.colorScheme.surfaceContainerLowest
                     Box(
                         modifier = Modifier
-                            .size(86.dp)
+                            .size(80.dp)
                             .clip(CircleShape)
                             .background(
                                 Brush.radialGradient(
@@ -1158,18 +1196,19 @@ fun ChargingHeroDisplayCard(
 
                 Spacer(Modifier.width(12.dp))
 
-                // Right Column: Hardware Protocol Banner + 2x2 Bento Metrics Grid
+                // Right Column: Clickable Mode Banner + 2x2 Bento Metrics Grid
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    // Protocol / Power Source Banner
+                    // Protocol / Mode Selector Banner (clickable to open QuickChargingModeModal)
                     Surface(
+                        onClick = { showChargingModeModal = true },
                         shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         border = BorderStroke(
                             0.8.dp,
-                            if (isPlugged || activeChargingMode == "hyper") modeInfo.badgeColor.copy(alpha = 0.35f) else BorderSubtle
+                            if (isPlugged || isBypass) modeInfo.badgeColor.copy(alpha = 0.35f) else BorderSubtle
                         ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -1202,7 +1241,7 @@ fun ChargingHeroDisplayCard(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = modeInfo.description,
+                                    text = if (!isPlugged && !isBypass) "${modeInfo.description} • Ketuk untuk ubah" else modeInfo.description,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = TextSecondary,
@@ -1211,13 +1250,19 @@ fun ChargingHeroDisplayCard(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
+                            Icon(
+                                imageVector = Icons.Default.Tune,
+                                contentDescription = localizedUiText("Ketuk untuk ubah mode"),
+                                tint = TextTertiary,
+                                modifier = Modifier.size(15.dp)
+                            )
                         }
                     }
 
                     // 2x2 Hardware Telemetry Bento Grid: Direct Battery Cell & Fuel Gauge Telemetry
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),

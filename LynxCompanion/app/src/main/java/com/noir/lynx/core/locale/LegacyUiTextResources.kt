@@ -4038,4 +4038,19 @@ private fun putLegacyUiChunk5(target: MutableMap<String, Int>) {
     target["Saturasi"] = R.string.theme_custom_seed_sat
     target["Preset Cepat"] = R.string.theme_custom_seed_presets
     target["Menampilkan Primary, Container, Secondary & Tertiary pada mode aktif"] = R.string.theme_palette_compare_subtitle
+    target["Status Baterai"] = R.string.dash_status_battery
+    target["Daya & Pengisian"] = R.string.dash_power_charging
+    target["Mode Hyper Siaga"] = R.string.dash_mode_hyper_standby
+    target["Mode Sejuk Siaga"] = R.string.dash_mode_cool_standby
+    target["Mode Kustom Siaga"] = R.string.dash_mode_custom_standby
+    target["Bypass Charging Aktif"] = R.string.dash_mode_bypass_active
+    target["Mode Standar"] = R.string.dash_mode_standard
+    target["Menggunakan daya baterai"] = R.string.dash_on_battery_power
+    target["Ketuk untuk ubah mode"] = R.string.dash_tap_to_change_mode
+    target["Detail"] = R.string.dash_detail
+    target["Grafis (GPU)"] = R.string.dash_gpu_label
+    target["Prosesor (CPU)"] = R.string.dash_cpu_label
+    target["Sensor Suhu Perangkat"] = R.string.dash_thermal_title
+    target["Bodi / Papan"] = R.string.dash_thermal_chassis
+    target["Baterai"] = R.string.dash_thermal_battery
 }

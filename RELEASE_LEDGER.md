@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC542`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC543`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,19 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC543` (`versionCode: 1235`) — *2026-12-05*
+- **APK**: `LynxCompanion v3.4.148` (`versionCode: 20261594`)
+- **Commit Induk**: Branch `main` (pendahulu `27cd7a7a`, rilis `7.0.0-RC542`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `49C0A84DBCDA3D8FFFD5AD3E4A4AC3488D1FC6A679A6C045A326FCC46C0A52BA` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (Perombakan Total Dashboard)**:
+  1. **Compactness & Hierarki Visual (`LynxCard.kt`, `DashboardHeaderItem.kt`, `ChargingHeroDisplayCard.kt`, `TelemetryDashboardCards.kt`, `DashboardTabContent.kt`)**: Menambah varian `compact` + dukungan `onClick` pada `LynxCard`, menyeragamkan header kartu baterai ke gaya `LynxCard`, memangkas ketinggian dial/kartu dan label statis ganda pada kartu Memori, serta menyelaraskan warna ring baterai saat tidak dicas ke `primaryAccent` tanpa emoji teks berlebih.
+  2. **Keterbacaan, Bahasa & Pintasan (`MainDashboard.kt`, `strings.xml`, `LegacyUiTextResources.kt`, `LynxText.kt`)**: Menghapus nama node *sysfs* mentah pada **Sensor Suhu Perangkat**, mengganti fallback palsu `300`/`2050` menjadi `"—"`, menyatukan label GPU/CPU/Beban/Siaga ID-EN secara konsisten, membuka **`Mode Pengisian Daya`** dari banner baterai, serta menghubungkan pintasan `Detail ›` dari kartu Baterai, GPU, CPU, Memori, dan Termal langsung ke `TuningCategory`.
+- **Verifikasi Rilis**:
+  - JVM unit test (`testDebugUnitTest`): `131/131` tes lulus (`0` fail, `0` error, `0` skipped) termasuk `LocalizationParityTest`.
+  - Release APK build (`assembleRelease`): Sukses (`v3.4.148`).
+  - Uji langsung pada **Infinix X698** (*Warm Amber Dark & Light Mode*): Terverifikasi rapi pada Dashboard atas & bawah (*Sensor Suhu Perangkat*), modal *Mode Pengisian Daya*, dan pintasan ketuk ke *GPU & Display*.
 
 ### `7.0.0-RC542` (`versionCode: 1234`) — *2026-12-05*
 - **APK**: `LynxCompanion v3.4.147` (`versionCode: 20261593`)

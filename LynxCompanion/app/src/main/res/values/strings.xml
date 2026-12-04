@@ -5783,4 +5783,24 @@
     <string name="theme_custom_seed_sat" formatted="false">Saturasi</string>
     <string name="theme_custom_seed_presets" formatted="false">Preset Cepat</string>
     <string name="theme_palette_compare_subtitle" formatted="false">Menampilkan Primary, Container, Secondary &amp; Tertiary pada mode aktif</string>
+    <string name="dash_status_battery" formatted="false">Status Baterai</string>
+    <string name="dash_power_charging" formatted="false">Daya &amp; Pengisian</string>
+    <string name="dash_mode_hyper_standby" formatted="false">Mode Hyper Siaga</string>
+    <string name="dash_mode_cool_standby" formatted="false">Mode Sejuk Siaga</string>
+    <string name="dash_mode_custom_standby" formatted="false">Mode Kustom Siaga</string>
+    <string name="dash_mode_bypass_active" formatted="false">Bypass Charging Aktif</string>
+    <string name="dash_mode_standard" formatted="false">Mode Standar</string>
+    <string name="dash_on_battery_power" formatted="false">Menggunakan daya baterai</string>
+    <string name="dash_tap_to_change_mode" formatted="false">Ketuk untuk ubah mode</string>
+    <string name="dash_detail" formatted="false">Detail</string>
+    <string name="dash_gpu_label" formatted="false">Grafis (GPU)</string>
+    <string name="dash_cpu_label" formatted="false">Prosesor (CPU)</string>
+    <string name="dash_thermal_title" formatted="false">Sensor Suhu Perangkat</string>
+    <string name="dash_thermal_chassis" formatted="false">Bodi / Papan</string>
+    <string name="dash_thermal_battery" formatted="false">Baterai</string>
+    <string name="dash_gpu_load_arch" formatted="false">Beban %1$s</string>
+    <string name="dash_gpu_idle_arch" formatted="false">Siaga %1$s</string>
+    <string name="dash_cpu_load_cores" formatted="false">Beban %1$s%% • %2$s Inti</string>
+    <string name="dash_cpu_idle_cores" formatted="false">Siaga • %1$s Inti</string>
+    <string name="dash_sensor_chassis_idx" formatted="false">Bodi %1$s</string>
 </resources>

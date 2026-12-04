@@ -61,25 +61,21 @@ fun LynxCard(
     subtitle: String? = null,
     icon: ImageVector? = null,
     accentColor: Color = MaterialTheme.colorScheme.primary,
+    compact: Boolean = false,
+    onClick: (() -> Unit)? = null,
     action: @Composable (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 5.dp),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(0.8.dp, BorderSubtle),
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+    val cardModifier = modifier
+        .fillMaxWidth()
+        .padding(horizontal = 16.dp, vertical = if (compact) 4.dp else 5.dp)
+    val innerContent: @Composable () -> Unit = {
+        Column(modifier = Modifier.padding(if (compact) 12.dp else 14.dp)) {
             if (title.isNotBlank() || action != null) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 10.dp),
+                        .padding(bottom = if (compact) 8.dp else 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (icon != null) {
@@ -105,7 +101,7 @@ fun LynxCard(
                     ) {
                         Text(
                             text = title,
-                            fontSize = 14.5.sp,
+                            fontSize = if (compact) 14.sp else 14.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = TextPrimary,
                             letterSpacing = 0.sp,
@@ -134,6 +130,28 @@ fun LynxCard(
             }
             content()
         }
+    }
+    if (onClick != null) {
+        Surface(
+            onClick = onClick,
+            modifier = cardModifier,
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(0.8.dp, BorderSubtle),
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
+            content = innerContent
+        )
+    } else {
+        Surface(
+            modifier = cardModifier,
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(0.8.dp, BorderSubtle),
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
+            content = innerContent
+        )
     }
 }
 

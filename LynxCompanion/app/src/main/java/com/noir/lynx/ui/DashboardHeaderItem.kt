@@ -180,7 +180,7 @@ private fun DashboardHeaderCard(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .padding(horizontal = 16.dp, vertical = 4.dp),
             shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
             border = BorderStroke(0.8.dp, BorderSubtle)
@@ -188,7 +188,7 @@ private fun DashboardHeaderCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(14.dp)
+                    .padding(12.dp)
             ) {
                 // ── ROW 1: Brand logo (option 1), Deity codename status, and right-side actions (palette and custom). ──
                 Row(
@@ -472,12 +472,12 @@ private fun DashboardHeaderCard(
                 }
 
                 // ── HAIRLINE GLASS DIVIDER ──
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(9.dp))
                 HorizontalDivider(
                     color = BorderGlass.copy(alpha = 0.6f),
                     thickness = 0.6.dp
                 )
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 // ── SMART AUTOMATION & BASELINE STATUS PILL ──
                 val isAutoRunning = isAppAutomationActive || com.noir.lynx.service.LynxAppAutomationService.isRunning
@@ -602,7 +602,7 @@ private fun DashboardHeaderCard(
                     HeaderModeItem("powersave", "Hemat", "Efisien", currentAccent, Icons.Default.BatteryChargingFull),
                     HeaderModeItem("balance", "Seimbang", if (isAutoProfile) "Auto (AI)" else "Harian", currentAccent, Icons.Default.Tune),
                     HeaderModeItem("performance", "Performa", "Gaming", currentAccent, Icons.Default.Speed),
-                    HeaderModeItem("extreme", "Extreme", "Maksimal", SemanticDanger, Icons.Default.LocalFireDepartment),
+                    HeaderModeItem("extreme", "Ekstrem", "Maksimal", SemanticDanger, Icons.Default.LocalFireDepartment),
                 )
 
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -643,7 +643,7 @@ private fun DashboardHeaderCard(
                                         ),
                                         modifier = Modifier
                                             .weight(1f)
-                                            .heightIn(min = 64.dp)
+                                            .heightIn(min = 58.dp)
                                     ) {
                                         Column(
                                             modifier = Modifier

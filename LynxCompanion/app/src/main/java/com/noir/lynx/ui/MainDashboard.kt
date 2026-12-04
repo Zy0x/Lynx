@@ -236,6 +236,11 @@ fun MainDashboard(
                     viewModel.setSelectedTuningCategory("profiles")
                     viewModel.switchTab(1)
                 },
+                onNavigateToTuningCategory = { categoryId ->
+                    android.util.Log.i("LynxNavigation", "navigating from dashboard to tuning=$categoryId")
+                    viewModel.setSelectedTuningCategory(categoryId)
+                    viewModel.switchTab(1)
+                },
                 onNavigateToDiagnostics = {
                     android.util.Log.i("LynxNavigation", "navigating to diagnostics log hub")
                     selectedToolsCategory = com.noir.lynx.feature.navigation.model.ToolsCategory.LOG_CENTER.id

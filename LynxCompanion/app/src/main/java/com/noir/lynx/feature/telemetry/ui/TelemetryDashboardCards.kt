@@ -68,64 +68,64 @@ fun TelemetryGaugesCard(
     telemetry: TelemetryData?,
     cpuLoad: Int = 0,
     gpuLoad: Int = 0,
-    gpuArchLabel: String = ""
+    gpuArchLabel: String = "",
+    onOpenGpu: (() -> Unit)? = null,
+    onOpenCpu: (() -> Unit)? = null
 ) {
     val tel = telemetry ?: TelemetryData()
 
     LynxCard(
         title = "Telemetri & Clock Hardware",
-        icon = Icons.Default.Speed
+        icon = Icons.Default.Speed,
+        compact = true
     ) {
         // Bento Row: GPU & CPU Dual Hardware Engines
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // GPU Bento Box
+            // GPU Bento Box (clickable shortcut to GPU & Display)
             val effectiveGpuLoad = if (gpuLoad > 0) gpuLoad else tel.gpuBusy
-            Surface(
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                border = BorderStroke(0.8.dp, BorderSubtle)
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
+            val gpuInner: @Composable () -> Unit = {
+                Column(modifier = Modifier.padding(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "GPU (Grafis)",
+                            text = "Grafis (GPU)",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = TextSecondary,
                             letterSpacing = 0.sp
                         )
                         Icon(
-                            imageVector = Icons.Default.Memory,
+                            imageVector = if (onOpenGpu != null) Icons.Default.ChevronRight else Icons.Default.Memory,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(16.dp)
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
 
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
-                            text = if (tel.gpuFreq > 0) "${tel.gpuFreq}" else "300",
-                            fontSize = 26.sp,
+                            text = if (tel.gpuFreq > 0) "${tel.gpuFreq}" else "—",
+                            fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )
-                        Text(
-                            text = " MHz",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = TextSecondary,
-                            modifier = Modifier.padding(bottom = 4.dp, start = 2.dp)
-                        )
+                        if (tel.gpuFreq > 0) {
+                            Text(
+                                text = " MHz",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = TextSecondary,
+                                modifier = Modifier.padding(bottom = 3.dp, start = 2.dp)
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(4.dp))
@@ -136,12 +136,11 @@ fun TelemetryGaugesCard(
                         border = BorderStroke(0.8.dp, BorderSubtle)
                     ) {
                         val archSuffix = if (gpuArchLabel.isNotBlank()) " • $gpuArchLabel" else ""
-                        val scalingTerm = when {
-                            gpuArchLabel.contains("Adreno", ignoreCase = true) -> "Dynamic Devfreq"
-                            gpuArchLabel.contains("Mali", ignoreCase = true) -> "Dynamic DVFS"
-                            else -> "Dynamic Scaling"
+                        val gpuLoadText = if (effectiveGpuLoad > 0) {
+                            "Beban ${effectiveGpuLoad}%$archSuffix"
+                        } else {
+                            "Siaga$archSuffix"
                         }
-                        val gpuLoadText = if (effectiveGpuLoad > 0) "Load ${effectiveGpuLoad}%$archSuffix" else "$scalingTerm$archSuffix"
                         Text(
                             text = gpuLoadText,
                             fontSize = 11.sp,
@@ -154,55 +153,70 @@ fun TelemetryGaugesCard(
                     }
                 }
             }
+            if (onOpenGpu != null) {
+                Surface(
+                    onClick = onOpenGpu,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    content = gpuInner
+                )
+            } else {
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    content = gpuInner
+                )
+            }
 
-            // CPU Bento Box
+            // CPU Bento Box (clickable shortcut to CPU Performa)
             val peakCpuKhz = tel.cpu.maxOrNull() ?: 0L
-            val peakCpuMhz = if (peakCpuKhz > 0) (peakCpuKhz / 1000).toInt() else 2050
+            val peakCpuMhz = (peakCpuKhz / 1000).toInt()
             val activeCoresCount = if (tel.cpu.isNotEmpty()) tel.cpu.count { it > 0 } else 8
 
-            Surface(
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                border = BorderStroke(0.8.dp, BorderSubtle)
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
+            val cpuInner: @Composable () -> Unit = {
+                Column(modifier = Modifier.padding(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "CPU (Prosesor)",
+                            text = "Prosesor (CPU)",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = TextSecondary,
                             letterSpacing = 0.sp
                         )
                         Icon(
-                            imageVector = Icons.Default.Speed,
+                            imageVector = if (onOpenCpu != null) Icons.Default.ChevronRight else Icons.Default.Speed,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.secondary,
                             modifier = Modifier.size(16.dp)
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
 
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
-                            text = "$peakCpuMhz",
-                            fontSize = 26.sp,
+                            text = if (peakCpuMhz > 0) "$peakCpuMhz" else "—",
+                            fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )
-                        Text(
-                            text = " MHz",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = TextSecondary,
-                            modifier = Modifier.padding(bottom = 4.dp, start = 2.dp)
-                        )
+                        if (peakCpuMhz > 0) {
+                            Text(
+                                text = " MHz",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = TextSecondary,
+                                modifier = Modifier.padding(bottom = 3.dp, start = 2.dp)
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(4.dp))
@@ -213,7 +227,11 @@ fun TelemetryGaugesCard(
                         border = BorderStroke(0.8.dp, BorderSubtle)
                     ) {
                         Text(
-                            text = if (cpuLoad > 0) "Load ${cpuLoad}% • ${activeCoresCount} Cores" else "Dynamic EAS • ${activeCoresCount} Cores",
+                            text = if (cpuLoad > 0) {
+                                "Beban ${cpuLoad}% • ${activeCoresCount} Inti"
+                            } else {
+                                "Siaga • ${activeCoresCount} Inti"
+                            },
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
                             color = TextSecondary,
@@ -224,6 +242,24 @@ fun TelemetryGaugesCard(
                     }
                 }
             }
+            if (onOpenCpu != null) {
+                Surface(
+                    onClick = onOpenCpu,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    content = cpuInner
+                )
+            } else {
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    content = cpuInner
+                )
+            }
         }
     }
 }
@@ -232,7 +268,8 @@ fun TelemetryGaugesCard(
 fun TelemetryMemoryCard(
     telemetry: TelemetryData?,
     onCleanRam: (() -> Unit)? = null,
-    isCleaningRam: Boolean = false
+    isCleaningRam: Boolean = false,
+    onOpenMemory: (() -> Unit)? = null
 ) {
     val tel = telemetry ?: TelemetryData()
     var localIsCleaning by remember { mutableStateOf(false) }
@@ -241,7 +278,27 @@ fun TelemetryMemoryCard(
 
     LynxCard(
         title = "Alokasi Memori, ZRAM & Swap",
-        icon = Icons.Default.Storage
+        icon = Icons.Default.Storage,
+        compact = true,
+        onClick = onOpenMemory,
+        action = if (onOpenMemory != null) {
+            {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "Detail",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Icon(
+                        imageVector = Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        } else null
     ) {
         val primaryAccent = MaterialTheme.colorScheme.primary
         val secondaryAccent = MaterialTheme.colorScheme.secondary
@@ -361,21 +418,11 @@ fun TelemetryMemoryCard(
 
         Spacer(modifier = Modifier.height(4.5.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = "Tersedia: $freeRamMb MB",
-                fontSize = 11.sp,
-                color = TextSecondary
-            )
-            Text(
-                text = "Memori Fisik Utama",
-                fontSize = 11.sp,
-                color = TextSecondary
-            )
-        }
+        Text(
+            text = "Tersedia: $freeRamMb MB",
+            fontSize = 11.sp,
+            color = TextSecondary
+        )
 
         // ── 2. ZRAM disk swap bar (dynamic calculation) ────────
         val isZramActive = tel.zramTotalMb > 0
@@ -443,21 +490,11 @@ fun TelemetryMemoryCard(
 
             Spacer(modifier = Modifier.height(5.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "Bebas: $freeZramMb MB",
-                    fontSize = 11.sp,
-                    color = TextSecondary
-                )
-                Text(
-                    text = "Kompresi RAM Kernel",
-                    fontSize = 11.sp,
-                    color = TextSecondary
-                )
-            }
+            Text(
+                text = "Bebas: $freeZramMb MB",
+                fontSize = 11.sp,
+                color = TextSecondary
+            )
         } else if (tel.swapTotalMb == 0) {
             Spacer(modifier = Modifier.height(10.dp))
             HorizontalDivider(
