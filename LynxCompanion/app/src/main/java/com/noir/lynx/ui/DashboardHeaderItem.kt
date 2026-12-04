@@ -163,8 +163,8 @@ private fun DashboardHeaderCard(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            shape = RoundedCornerShape(22.dp),
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            shape = RoundedCornerShape(18.dp),
             color = BgCard,
             border = BorderStroke(0.8.dp, BorderSubtle)
         ) {

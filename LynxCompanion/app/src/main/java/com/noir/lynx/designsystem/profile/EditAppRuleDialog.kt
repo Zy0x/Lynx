@@ -60,7 +60,7 @@ fun EditAppRuleDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(20.dp),
             color = BgModalSheet,
             border = BorderStroke(
                 0.8.dp,
@@ -71,13 +71,13 @@ fun EditAppRuleDialog(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .widthIn(max = 420.dp)
-                .heightIn(max = 680.dp)
+                .heightIn(max = 640.dp)
                 .imePadding()
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(18.dp)
+                    .padding(15.dp)
             ) {
                 // ── 1. Header Row (App identity + 48dp close button) ───
                 Row(
@@ -160,7 +160,7 @@ fun EditAppRuleDialog(
                     }
                 }
 
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
 
                 // ── 2. Scrollable Configuration Sections ───────────────
                 Column(
@@ -168,7 +168,7 @@ fun EditAppRuleDialog(
                         .fillMaxWidth()
                         .weight(1f, fill = false)
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     // Card 1: Master Rule Active Switch
                     Surface(
@@ -180,8 +180,8 @@ fun EditAppRuleDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 52.dp)
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                .heightIn(min = 48.dp)
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -226,7 +226,7 @@ fun EditAppRuleDialog(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(12.dp)
+                                .padding(10.dp)
                         ) {
                             Text(
                                 text = "Profil Performa",
@@ -240,7 +240,7 @@ fun EditAppRuleDialog(
                                 color = TextSecondary,
                                 fontSize = 11.5.sp
                             )
-                            Spacer(Modifier.height(10.dp))
+                            Spacer(Modifier.height(8.dp))
 
                             val profOptions = listOf(
                                 "extreme" to ("Ekstrem" to SemanticDanger),
@@ -303,7 +303,7 @@ fun EditAppRuleDialog(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(12.dp)
+                                .padding(10.dp)
                         ) {
                             Text(
                                 text = "Kunci Refresh Rate Layar",
@@ -317,7 +317,7 @@ fun EditAppRuleDialog(
                                 color = TextSecondary,
                                 fontSize = 11.5.sp
                             )
-                            Spacer(Modifier.height(10.dp))
+                            Spacer(Modifier.height(8.dp))
 
                             val hzOptions: List<Pair<Int?, String>> = listOf(null to "Bawaan") +
                                 resolvedRefreshRates.map { it to "${it}Hz" }
@@ -382,8 +382,8 @@ fun EditAppRuleDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 52.dp)
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                .heightIn(min = 48.dp)
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -419,7 +419,7 @@ fun EditAppRuleDialog(
                     }
                 }
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(12.dp))
 
                 // ── 3. Symmetrical Action Buttons (48dp height) ────────
                 Row(

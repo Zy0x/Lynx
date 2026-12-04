@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-04` (`7.0.0-RC538`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-04` (`7.0.0-RC539`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,23 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC539` (`versionCode: 1231`) — *2026-12-04*
+- **APK**: `LynxCompanion v3.4.144` (`versionCode: 20261590`)
+- **Commit Induk**: Branch `main` (pendahulu `97d3d469`, rilis `7.0.0-RC538`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `A591CFADF92897EFFEE5659B581BDF338886F5C66C17FC11B517F9CE4ECF7066` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (Perampingan Proporsi & Perbaikan Clipping MD3)**:
+  1. **Perampingan Kartu & Hub (`LynxCard.kt`, `LynxNavigationCards.kt`, `SettingsTabContent.kt`)**:
+     - Memadatkan padding `LynxCard` (`18.dp -> 14.dp`), radius `18.dp`, margin `vertical = 5.dp`, serta kartu Hub (`minHeight = 76.dp`, ikon `42.dp`, padding `14.dp × 11.dp`, deskripsi 1 baris) sambil menjaga target sentuh kontrol/slider/switch `>= 44–48.dp`.
+  2. **Dashboard & Hero Baterai (`DashboardHeaderItem.kt`, `ChargingHeroDisplayCard.kt`, `TelemetryDashboardCards.kt`)**:
+     - Merampingkan bingkai kartu header, tile GPU/CPU (`12.dp`), dan *ring gauge* (`106.dp`), serta membolehkan 2 baris pada deskripsi mode pengisian agar tidak terpotong elipsis.
+  3. **Otomasi Aplikasi, Dialog Edit & Flasher (`AutomationRulesHeaderFilter.kt`, `AutomationHeroServiceCard.kt`, `EditAppRuleDialog.kt`, `FlasherSubscreen.kt`)**:
+     - Menghilangkan *right-edge clipping* di `AutomationSectionHeader` pada layar `360dp`, merampingkan dialog `EditAppRuleDialog` (`padding 15.dp`, jarak `8.dp`), dan mencegah judul header `ActiveKernelSlotHeroCard` tertekuk 4 baris di *Flasher*.
+- **Verifikasi Uji Nyata**:
+  - Kotlin JVM `./gradlew.bat testDebugUnitTest`: `131/131` lulus (`0` gagal, `0` error, `0` skipped), termasuk `LocalizationParityTest`.
+  - Build Release `./gradlew.bat assembleRelease`: selesai bersih (`BUILD SUCCESSFUL`).
+  - Uji live pada `Infinix X698` (`192.168.1.7:5555`, Android 14 SDK 34): `LynxCompanion v3.4.144` (`versionCode 20261590`) terpasang; inspeksi screenshot langsung pada **Dashboard** (teks banner terpasang utuh), **Pusat Tuning** (`6+` kartu langsung terlihat), **Otomasi Aplikasi** (bebas clipping tepi kanan), **Dialog Edit Aturan**, dan **Flasher** (judul 1 baris bersih, 4 kartu langsung tampak) terverifikasi rapi.
 
 ### `7.0.0-RC538` (`versionCode: 1230`) — *2026-12-04*
 - **APK**: `LynxCompanion v3.4.143` (`versionCode: 20261589`)

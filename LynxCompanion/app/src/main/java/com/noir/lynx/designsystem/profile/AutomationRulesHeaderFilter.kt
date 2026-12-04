@@ -21,6 +21,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.data.LynxUiState
@@ -56,15 +57,18 @@ fun AutomationSectionHeader(
         // Title & Count
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.weight(1f, fill = false)
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            modifier = Modifier.weight(1f).padding(end = 6.dp)
         ) {
             Text(
                 text = "Aturan Aplikasi",
                 color = TextSecondary,
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.2.sp
+                letterSpacing = 0.2.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
             )
             Surface(
                 shape = RoundedCornerShape(6.dp),
@@ -76,6 +80,7 @@ fun AutomationSectionHeader(
                     color = TextSecondary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                 )
             }
@@ -83,7 +88,7 @@ fun AutomationSectionHeader(
 
         // Action Group
         Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Pindai Button
@@ -99,7 +104,7 @@ fun AutomationSectionHeader(
                 modifier = Modifier.heightIn(min = 44.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (uiState.isScanningInstalledGames) {
@@ -145,7 +150,7 @@ fun AutomationSectionHeader(
                 modifier = Modifier.heightIn(min = 44.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
@@ -154,12 +159,13 @@ fun AutomationSectionHeader(
                         tint = accent,
                         modifier = Modifier.size(15.dp)
                     )
-                    Spacer(Modifier.width(5.dp))
+                    Spacer(Modifier.width(4.dp))
                     Text(
                         text = "Tambah",
                         color = accent,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
                     )
                 }
             }
@@ -172,7 +178,7 @@ fun AutomationSectionHeader(
                         onOpenOverflowMenu()
                     },
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(44.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(BgElevated)
                         .border(0.6.dp, BorderSubtle, RoundedCornerShape(10.dp))

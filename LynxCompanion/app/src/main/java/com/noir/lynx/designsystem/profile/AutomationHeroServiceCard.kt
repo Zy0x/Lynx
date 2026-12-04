@@ -193,7 +193,7 @@ fun AutomationHeroServiceCard(
         ),
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(12.dp)) {
             // Row 1: Status Bar (Status Otomasi & Indicators)
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -268,7 +268,7 @@ fun AutomationHeroServiceCard(
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
 
             // Row 2: Master Switch & Clean Description
             Row(
@@ -339,7 +339,7 @@ fun AutomationHeroServiceCard(
                 )
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
 
             // Row 3: Tranquil Baseline Recovery Strip
             Surface(

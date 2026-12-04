@@ -1,3 +1,17 @@
+# Lynx Universal [Perampingan Proporsi Kartu, Penghapusan Clipping & Optimalisasi Kerapatan Material Design 3] 7.0.0-RC539
+Released on: 2026-12-04
+> Lynx Kernel Manager v3.4.144 (Bundled `lynxd rev=1231`)
+
+### Penyempurnaan Skala & Kerapatan Antarmuka (Tetap Nyaman Disentuh `>= 44.dp–48.dp`)
+- **Perampingan Kartu Global & Hub (`LynxCard.kt`, `LynxNavigationCards.kt`, `SettingsTabContent.kt`)**:
+  - Menyesuaikan `LynxCard` menjadi radius `18.dp`, margin vertikal `5.dp`, padding dalam `14.dp`, serta jarak bawah header `10.dp` untuk mengurangi tumpukan ruang kosong di seluruh sub-halaman tanpa memperkecil area sentuh kontrol.
+  - Merampingkan `SubsystemCategoryCard` & `ToolCategoryCard` (`minHeight = 76.dp`, ikon `42.dp`, padding `14.dp × 11.dp`, deskripsi ringkas 1 baris) sehingga `6–7` kartu langsung terlihat di layar Hub tanpa scroll panjang, serta menyelaraskan `SettingsSectionCard` (`padding 14.dp`, jarak `10.dp`).
+- **Penyempurnaan Kartu Dasbor (`DashboardHeaderItem.kt`, `ChargingHeroDisplayCard.kt`, `TelemetryDashboardCards.kt`)**:
+  - Merampingkan padding kartu header, tile GPU/CPU (`12.dp`), dan *ring gauge* baterai (`106.dp`), serta membuka 2 baris teks deskripsi pada banner mode pengisian agar pesan *"Daya penuh aktif saat kabel terhubung"* tidak terpotong elipsis.
+- **Perbaikan Clipping, Header Flasher & Dialog Edit Aturan (`AutomationRulesHeaderFilter.kt`, `AutomationHeroServiceCard.kt`, `EditAppRuleDialog.kt`, `FlasherSubscreen.kt`)**:
+  - Memperbaiki *right-edge clipping* pada baris `AutomationSectionHeader` (`Pindai`, `+ Tambah`, `⋮` `44.dp`) agar pas pada layar sempit `360dp`, merampingkan dialog `EditAppRuleDialog` (`padding 15.dp`, jarak `8.dp`, tombol tetap `44–48.dp`), serta memisahkan lencana slot pada `ActiveKernelSlotHeroCard` di **Flasher** agar judul header tidak membungkus hingga 4 baris.
+- **Verifikasi**: `131/131` tes JVM lulus, build `assembleRelease` sukses, biner `lynxd` (`rev 1231`) sinkron bit-identik, serta verifikasi screenshot langsung `v3.4.144` di **Infinix X698** (*Dashboard*, *Pusat Tuning*, *Otomasi Aplikasi*, *Dialog Edit Aturan*, dan *Flasher*).
+
 # Lynx Universal [Sistem Warna Tonal Calm Material Design 3 & Harmonisasi Antarmuka Menyeluruh] 7.0.0-RC538
 Released on: 2026-12-04
 > Lynx Kernel Manager v3.4.143 (Bundled `lynxd rev=1230`)

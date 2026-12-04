@@ -85,11 +85,11 @@ fun TelemetryGaugesCard(
             val effectiveGpuLoad = if (gpuLoad > 0) gpuLoad else tel.gpuBusy
             Surface(
                 modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(14.dp),
                 color = BgElevated,
                 border = BorderStroke(0.8.dp, BorderSubtle)
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(modifier = Modifier.padding(12.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -162,11 +162,11 @@ fun TelemetryGaugesCard(
 
             Surface(
                 modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(14.dp),
                 color = BgElevated,
                 border = BorderStroke(0.8.dp, BorderSubtle)
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(modifier = Modifier.padding(12.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,

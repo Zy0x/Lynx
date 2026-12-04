@@ -72,11 +72,11 @@ fun SubsystemCategoryCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val cardShape = RoundedCornerShape(20.dp)
+    val cardShape = RoundedCornerShape(16.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 88.dp)
+            .heightIn(min = 76.dp)
             .clip(cardShape)
             .background(BgCard)
             .border(BorderStroke(0.8.dp, BorderSubtle), cardShape)
@@ -88,29 +88,29 @@ fun SubsystemCategoryCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 14.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             val activePrimary = MaterialTheme.colorScheme.primary
             val isPanicBadge = badgeText.contains("PANIC", ignoreCase = true)
             val iconTint = if (isPanicBadge) SemanticDanger else activePrimary
             val badgeTextColor = if (isPanicBadge) SemanticDanger else TextSecondary
 
-            // Left Icon Tile (min 48x48 touch visual)
+            // Left Icon Tile
             Box(
                 modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .background(BgElevated)
-                    .border(BorderStroke(0.8.dp, BorderSubtle), RoundedCornerShape(14.dp)),
+                    .border(BorderStroke(0.8.dp, BorderSubtle), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = category.icon,
                     contentDescription = com.noir.lynx.core.locale.localizedUiText(category.title),
                     tint = iconTint,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
 
@@ -128,7 +128,7 @@ fun SubsystemCategoryCard(
                     Text(
                         text = category.title,
                         color = TextPrimary,
-                        fontSize = 15.5.sp,
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -138,16 +138,16 @@ fun SubsystemCategoryCard(
                     if (badgeText.isNotBlank()) {
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(7.dp))
                                 .background(BgElevated)
-                                .border(BorderStroke(0.8.dp, BorderSubtle), RoundedCornerShape(8.dp))
+                                .border(BorderStroke(0.8.dp, BorderSubtle), RoundedCornerShape(7.dp))
                         ) {
                             Text(
                                 text = badgeText,
                                 color = badgeTextColor,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp),
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis
@@ -156,14 +156,14 @@ fun SubsystemCategoryCard(
                     }
                 }
 
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(2.dp))
 
                 Text(
                     text = category.subtitle,
                     color = TextSecondary,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    maxLines = 2,
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.sp,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
 
@@ -172,11 +172,11 @@ fun SubsystemCategoryCard(
                 val localizedDetail2 = detailText2.takeIf { it.isNotBlank() }?.let { com.noir.lynx.core.locale.localizedUiText(it) }
                 val statusItems = listOfNotNull(localizedDetail1, localizedDetail2)
                 if (statusItems.isNotEmpty()) {
-                    Spacer(Modifier.height(5.dp))
+                    Spacer(Modifier.height(3.dp))
                     Text(
                         text = statusItems.joinToString("  •  "),
                         color = TextTertiary,
-                        fontSize = 11.5.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -223,11 +223,11 @@ fun ToolCategoryCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val cardShape = RoundedCornerShape(20.dp)
+    val cardShape = RoundedCornerShape(16.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 88.dp)
+            .heightIn(min = 76.dp)
             .clip(cardShape)
             .background(BgCard)
             .border(BorderStroke(0.8.dp, BorderSubtle), cardShape)
@@ -239,29 +239,29 @@ fun ToolCategoryCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 14.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             val activePrimary = MaterialTheme.colorScheme.primary
             val isPanicBadge = badgeText.contains("PANIC", ignoreCase = true)
             val iconTint = if (isPanicBadge) SemanticDanger else activePrimary
             val badgeTextColor = if (isPanicBadge) SemanticDanger else TextSecondary
 
-            // Left Icon Tile (min 48x48 touch visual)
+            // Left Icon Tile
             Box(
                 modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .background(BgElevated)
-                    .border(BorderStroke(0.8.dp, BorderSubtle), RoundedCornerShape(14.dp)),
+                    .border(BorderStroke(0.8.dp, BorderSubtle), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = category.icon,
                     contentDescription = com.noir.lynx.core.locale.localizedUiText(category.title),
                     tint = iconTint,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
 
@@ -279,7 +279,7 @@ fun ToolCategoryCard(
                     Text(
                         text = category.title,
                         color = TextPrimary,
-                        fontSize = 15.5.sp,
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -289,16 +289,16 @@ fun ToolCategoryCard(
                     if (badgeText.isNotBlank()) {
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(7.dp))
                                 .background(BgElevated)
-                                .border(BorderStroke(0.8.dp, BorderSubtle), RoundedCornerShape(8.dp))
+                                .border(BorderStroke(0.8.dp, BorderSubtle), RoundedCornerShape(7.dp))
                         ) {
                             Text(
                                 text = badgeText,
                                 color = badgeTextColor,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp),
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis
@@ -307,14 +307,14 @@ fun ToolCategoryCard(
                     }
                 }
 
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(2.dp))
 
                 Text(
                     text = category.subtitle,
                     color = TextSecondary,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    maxLines = 2,
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.sp,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
 
@@ -322,11 +322,11 @@ fun ToolCategoryCard(
                 val localizedDetail2 = detailText2.takeIf { it.isNotBlank() }?.let { com.noir.lynx.core.locale.localizedUiText(it) }
                 val statusItems = listOfNotNull(localizedDetail1, localizedDetail2)
                 if (statusItems.isNotEmpty()) {
-                    Spacer(Modifier.height(5.dp))
+                    Spacer(Modifier.height(3.dp))
                     Text(
                         text = statusItems.joinToString("  •  "),
                         color = TextTertiary,
-                        fontSize = 11.5.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

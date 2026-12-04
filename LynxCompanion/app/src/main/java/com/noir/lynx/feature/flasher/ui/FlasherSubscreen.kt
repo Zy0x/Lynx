@@ -188,8 +188,8 @@ fun FlasherSubscreen(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // ── 1. Hero Active Slot & Hardware Partition Inspector Card ──────────
         ActiveKernelSlotHeroCard(
@@ -703,7 +703,7 @@ private fun ActiveKernelSlotHeroCard(
 ) {
     val primary = MaterialTheme.colorScheme.primary
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = BgCard,
         border = BorderStroke(0.8.dp, BorderSubtle),
         modifier = Modifier.fillMaxWidth()
@@ -711,8 +711,8 @@ private fun ActiveKernelSlotHeroCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -722,53 +722,70 @@ private fun ActiveKernelSlotHeroCard(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(36.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(BgElevated)
                             .border(BorderStroke(0.8.dp, BorderSubtle), RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.Memory, null, tint = primary, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Memory, null, tint = primary, modifier = Modifier.size(18.dp))
                     }
-                    Column {
-                        Text("INSPEKTOR PARTISI HARDWARE", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = TextSecondary, letterSpacing = 0.5.sp)
-                        Text("Status Slot & Tabel Blok Fisik", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "INSPEKTOR PARTISI HARDWARE",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextSecondary,
+                            letterSpacing = 0.4.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Status Slot & Tabel Blok Fisik",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                IconButton(
+                    onClick = onRefresh,
+                    modifier = Modifier.size(44.dp)
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = BgElevated,
-                        border = BorderStroke(0.8.dp, BorderSubtle)
-                    ) {
-                        Text(
-                            text = if (activeSlot.isNotBlank()) "SLOT ${activeSlot.replace("_", "").uppercase()} (AKTIF)" else "NON-A/B",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextSecondary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = localizedUiText("Pindai Ulang"),
+                        tint = primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
 
-                    IconButton(
-                        onClick = onRefresh,
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = localizedUiText("Pindai Ulang"),
-                            tint = primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = BgElevated,
+                    border = BorderStroke(0.8.dp, BorderSubtle)
+                ) {
+                    Text(
+                        text = if (activeSlot.isNotBlank()) "SLOT ${activeSlot.replace("_", "").uppercase()} (AKTIF)" else "NON-A/B",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextSecondary,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
                 }
             }
 
@@ -903,7 +920,7 @@ private fun UniversalFlasherStudioCard(
     val clipboard = LocalClipboardManager.current
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = BgCard,
         border = BorderStroke(0.8.dp, BorderSubtle),
         modifier = Modifier.fillMaxWidth()
@@ -911,8 +928,8 @@ private fun UniversalFlasherStudioCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -920,13 +937,13 @@ private fun UniversalFlasherStudioCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(36.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(BgElevated)
                         .border(BorderStroke(0.8.dp, BorderSubtle), RoundedCornerShape(10.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.Bolt, null, tint = primary, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.Bolt, null, tint = primary, modifier = Modifier.size(18.dp))
                 }
                 Column {
                     Text("UNIVERSAL KERNEL FLASHER", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = TextSecondary, letterSpacing = 0.5.sp)
@@ -1272,7 +1289,7 @@ private fun BootBackupVaultCard(
     val haptic = LocalHapticFeedback.current
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = BgCard,
         border = BorderStroke(0.8.dp, BorderSubtle),
         modifier = Modifier.fillMaxWidth()
@@ -1280,8 +1297,8 @@ private fun BootBackupVaultCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

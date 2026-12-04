@@ -67,19 +67,19 @@ fun LynxCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(22.dp),
+            .padding(horizontal = 16.dp, vertical = 5.dp),
+        shape = RoundedCornerShape(18.dp),
         color = BgCard,
         border = BorderStroke(0.8.dp, BorderSubtle),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
     ) {
-        Column(modifier = Modifier.padding(18.dp)) {
+        Column(modifier = Modifier.padding(14.dp)) {
             if (title.isNotBlank() || action != null) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 14.dp),
+                        .padding(bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (icon != null) {
@@ -87,14 +87,14 @@ fun LynxCard(
                             shape = RoundedCornerShape(8.dp),
                             color = BgElevated,
                             border = BorderStroke(0.8.dp, BorderSubtle),
-                            modifier = Modifier.padding(end = 10.dp)
+                            modifier = Modifier.padding(end = 9.dp)
                         ) {
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
                                 tint = accentColor,
                                 modifier = Modifier
-                                    .padding(6.dp)
+                                    .padding(5.dp)
                                     .size(16.dp)
                             )
                         }

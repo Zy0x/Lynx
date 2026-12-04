@@ -830,15 +830,15 @@ fun ChargingHeroDisplayCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(22.dp),
+            .padding(horizontal = 16.dp, vertical = 5.dp),
+        shape = RoundedCornerShape(18.dp),
         color = BgCard,
         border = BorderStroke(0.8.dp, if (isPlugged) modeInfo.badgeColor.copy(alpha = 0.35f) else BorderSubtle)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp)
+                .padding(13.dp)
         ) {
             // Header Row: card title and clean hardware status icon
             Row(
@@ -861,7 +861,7 @@ fun ChargingHeroDisplayCard(
                 )
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
 
             // Horizontal Split: Ring Gauge on Left, Protocol Banner & Metrics 2x2 on Right
             Row(
@@ -870,7 +870,7 @@ fun ChargingHeroDisplayCard(
             ) {
                 // Central Ring Gauge: Battery Percentage & Active Lynx Charging Mode
                 Box(
-                    modifier = Modifier.size(116.dp),
+                    modifier = Modifier.size(106.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     // Layer 1: Cached recessed bezel, notches, and energy gradient arc (redraws only on SOC change)
@@ -1037,7 +1037,7 @@ fun ChargingHeroDisplayCard(
                     // Inner Dial Face (Clickable for Quick Mode Selector)
                     Box(
                         modifier = Modifier
-                            .size(94.dp)
+                            .size(86.dp)
                             .clip(CircleShape)
                             .background(
                                 Brush.radialGradient(
@@ -1193,7 +1193,8 @@ fun ChargingHeroDisplayCard(
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = TextSecondary,
-                                    maxLines = 1,
+                                    lineHeight = 14.sp,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
@@ -1535,7 +1536,7 @@ private fun MetricMiniTile(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 7.dp),
+                .padding(horizontal = 6.dp, vertical = 5.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
