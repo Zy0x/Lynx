@@ -86,7 +86,7 @@ fun TelemetryGaugesCard(
             Surface(
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(14.dp),
-                color = BgElevated,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 border = BorderStroke(0.8.dp, BorderSubtle)
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
@@ -132,7 +132,7 @@ fun TelemetryGaugesCard(
 
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = BgSurfaceLowest,
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
                         border = BorderStroke(0.8.dp, BorderSubtle)
                     ) {
                         val archSuffix = if (gpuArchLabel.isNotBlank()) " • $gpuArchLabel" else ""
@@ -163,7 +163,7 @@ fun TelemetryGaugesCard(
             Surface(
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(14.dp),
-                color = BgElevated,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 border = BorderStroke(0.8.dp, BorderSubtle)
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
@@ -182,7 +182,7 @@ fun TelemetryGaugesCard(
                         Icon(
                             imageVector = Icons.Default.Speed,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = MaterialTheme.colorScheme.secondary,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -209,7 +209,7 @@ fun TelemetryGaugesCard(
 
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = BgSurfaceLowest,
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
                         border = BorderStroke(0.8.dp, BorderSubtle)
                     ) {
                         Text(
@@ -244,6 +244,9 @@ fun TelemetryMemoryCard(
         icon = Icons.Default.Storage
     ) {
         val primaryAccent = MaterialTheme.colorScheme.primary
+        val secondaryAccent = MaterialTheme.colorScheme.secondary
+        val surfaceLowest = MaterialTheme.colorScheme.surfaceContainerLowest
+        val surfaceElevated = MaterialTheme.colorScheme.surfaceContainerHigh
         val ramProgress = if (tel.ramTotalMb > 0) {
             (tel.ramUsedMb.toFloat() / tel.ramTotalMb.toFloat()).coerceIn(0f, 1f)
         } else 0f
@@ -294,7 +297,7 @@ fun TelemetryMemoryCard(
                     .weight(1f)
                     .height(8.dp)
                     .clip(RoundedCornerShape(4.dp))
-                    .background(BgSurfaceLowest)
+                    .background(surfaceLowest)
             ) {
                 Box(
                     modifier = Modifier
@@ -326,7 +329,7 @@ fun TelemetryMemoryCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = if (isCleaning) primaryAccent.copy(alpha = 0.20f) else BgElevated,
+                    color = if (isCleaning) primaryAccent.copy(alpha = 0.20f) else surfaceElevated,
                     border = BorderStroke(
                         0.8.dp,
                         if (isCleaning) primaryAccent else BorderSubtle
@@ -398,7 +401,7 @@ fun TelemetryMemoryCard(
                     Icon(
                         imageVector = Icons.Default.Layers,
                         contentDescription = null,
-                        tint = TextSecondary,
+                        tint = secondaryAccent,
                         modifier = Modifier
                             .size(13.dp)
                             .padding(end = 4.dp)
@@ -415,7 +418,7 @@ fun TelemetryMemoryCard(
                     text = "${tel.zramUsedMb} / ${tel.zramTotalMb} MB ($zramPercent%)",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = primaryAccent.copy(alpha = 0.90f)
+                    color = secondaryAccent.copy(alpha = 0.95f)
                 )
             }
 
@@ -427,14 +430,14 @@ fun TelemetryMemoryCard(
                     .fillMaxWidth()
                     .height(4.5.dp)
                     .clip(RoundedCornerShape(2.5.dp))
-                    .background(BgSurfaceLowest)
+                    .background(surfaceLowest)
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(zramProgress)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(2.5.dp))
-                        .background(primaryAccent.copy(alpha = 0.72f))
+                        .background(secondaryAccent.copy(alpha = 0.85f))
                 )
             }
 

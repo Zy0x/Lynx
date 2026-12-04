@@ -44,12 +44,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private data class AccentPaletteItem(
-    val key: String,
-    val label: String,
-    val color: Color
-)
-
 private data class FeedbackOptionItem(
     val key: String,
     val label: String,
@@ -144,16 +138,7 @@ fun SettingsTabContent(
         }
     }
 
-    val accents = remember {
-        listOf(
-            AccentPaletteItem("cyan", "Cyan Cyber", AccentCyan),
-            AccentPaletteItem("blue", "Sapphire Blue", AccentBlue),
-            AccentPaletteItem("purple", "Amethyst", AccentPurple),
-            AccentPaletteItem("orange", "Amber Flame", AccentOrange),
-            AccentPaletteItem("red", "Crimson", AccentRed),
-            AccentPaletteItem("green", "Emerald", AccentGreen)
-        )
-    }
+    val accents = remember { LynxMd3Themes }
 
     val feedbackOptions = remember {
         listOf(
@@ -172,7 +157,7 @@ fun SettingsTabContent(
     ) {
         // ── 1. PINNED HEADER ─────────────────────────────────────────────────
         Surface(
-            color = BgDeepOled.copy(alpha = 0.96f),
+            color = MaterialTheme.colorScheme.background.copy(alpha = 0.96f),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -418,7 +403,7 @@ fun SettingsTabContent(
                                     }
                                 },
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (isSelected) currentAccent.copy(alpha = 0.12f) else BgElevated,
+                                color = if (isSelected) currentAccent.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceContainerHigh,
                                 border = BorderStroke(
                                     if (isSelected) 1.2.dp else 0.8.dp,
                                     if (isSelected) currentAccent else BorderSubtle
@@ -470,13 +455,13 @@ fun SettingsTabContent(
                 }
             }
 
-            // ── C. WARNA AKSEN ANTARMUKA (PERSISTEN) ─────────────────────────
+            // ── C. TEMA ANTARMUKA MD3 (PERSISTEN) ────────────────────────────
             item(key = "accent_card") {
                 val activeKey = uiState.selectedAccent.ifBlank { "cyan" }
                 val activeItem = accents.firstOrNull { it.key == activeKey } ?: accents.first()
 
                 SettingsSectionCard(
-                    title = "Warna Aksen Antarmuka",
+                    title = "Tema Antarmuka (MD3)",
                     subtitle = "${com.noir.lynx.core.locale.localizedUiText("Aktif: ${activeItem.label}")} • ${com.noir.lynx.core.locale.localizedUiText("Tersimpan permanen lintas sesi")}",
                     icon = Icons.Default.Palette,
                     accent = currentAccent
@@ -512,7 +497,7 @@ fun SettingsTabContent(
                                     viewModel.setModeFeedbackStyle(context, opt.key)
                                 },
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (selected) currentAccent.copy(alpha = 0.12f) else BgElevated,
+                                color = if (selected) currentAccent.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceContainerHigh,
                                 border = BorderStroke(
                                     if (selected) 1.2.dp else 0.8.dp,
                                     if (selected) currentAccent else BorderSubtle
@@ -770,7 +755,7 @@ private fun SettingsSectionCard(
 ) {
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = BgCard,
+        color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(0.8.dp, BorderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -818,12 +803,12 @@ private fun SettingsSectionCard(
 
 @Composable
 private fun AccentSwatchGrid(
-    accents: List<AccentPaletteItem>,
+    accents: List<LynxMd3ThemeSpec>,
     selectedKey: String,
     onSelect: (String) -> Unit
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val columns = if (maxWidth < 300.dp) 2 else 3
+        val columns = if (maxWidth < 260.dp) 1 else 2
         val rows = remember(accents, columns) { accents.chunked(columns) }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             rows.forEach { rowItems ->
@@ -837,10 +822,10 @@ private fun AccentSwatchGrid(
                         Surface(
                             onClick = { onSelect(item.key) },
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) item.color.copy(alpha = 0.16f) else BgElevated,
+                            color = if (isSelected) item.primary.copy(alpha = 0.16f) else item.surfaceElevated,
                             border = BorderStroke(
                                 if (isSelected) 1.2.dp else 0.8.dp,
-                                if (isSelected) item.color else BorderSubtle
+                                if (isSelected) item.primary else BorderSubtle
                             ),
                             modifier = Modifier
                                 .weight(1f)
@@ -848,25 +833,47 @@ private fun AccentSwatchGrid(
                                 .semantics { contentDescription = itemDesc }
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = item.color,
-                                    modifier = Modifier.size(14.dp)
-                                ) {
-                                    if (isSelected) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = Icons.Default.Check,
-                                                contentDescription = null,
-                                                tint = Color.Black,
-                                                modifier = Modifier.size(10.dp)
-                                            )
+                                Box(modifier = Modifier.width(24.dp).height(14.dp)) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = item.primary,
+                                        modifier = Modifier
+                                            .size(13.dp)
+                                            .align(Alignment.CenterStart)
+                                    ) {
+                                        if (isSelected) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Check,
+                                                    contentDescription = null,
+                                                    tint = Color.Black,
+                                                    modifier = Modifier.size(9.dp)
+                                                )
+                                            }
                                         }
                                     }
+                                    Box(
+                                        modifier = Modifier
+                                            .offset(x = 8.dp)
+                                            .size(10.dp)
+                                            .align(Alignment.CenterStart)
+                                            .clip(CircleShape)
+                                            .background(item.secondary)
+                                            .border(BorderStroke(0.7.dp, item.surfaceCard), CircleShape)
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .offset(x = 15.dp)
+                                            .size(9.dp)
+                                            .align(Alignment.CenterStart)
+                                            .clip(CircleShape)
+                                            .background(item.tertiary)
+                                            .border(BorderStroke(0.7.dp, item.surfaceCard), CircleShape)
+                                    )
                                 }
                                 Text(
                                     text = item.label,
@@ -903,7 +910,7 @@ private fun ConfigActionRow(
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(14.dp),
-        color = BgElevated,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = BorderStroke(0.8.dp, accent.copy(alpha = 0.3f)),
         modifier = Modifier
             .fillMaxWidth()

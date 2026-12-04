@@ -910,7 +910,7 @@
     <string name="legacy_ui_a828417740961f" formatted="false">Pertahankan Plafon Clock Puncak (Anti-Throttling)</string>
     <string name="legacy_ui_0a25520273d052" formatted="false">Pertahankan Port ADB Saat Layar Mati</string>
     <string name="legacy_ui_86a7a93b9e59cb" formatted="false">Pilih Respon CPU (Governor)</string>
-    <string name="legacy_ui_b7a376dbdf29b1" formatted="false">Pilih Tema Aksen</string>
+    <string name="legacy_ui_b7a376dbdf29b1" formatted="false">Pilih Tema Antarmuka</string>
     <string name="legacy_ui_a53aec4690a725" formatted="false">Pilih gaya umpan balik visual saat profil performa kernel diubah melalui header, katalog, atau otomasi aplikasi.</string>
     <string name="legacy_ui_091b4fd79c6f38" formatted="false">Pilih prioritas kecepatan dan kontrol termal</string>
     <string name="legacy_ui_e8cdf22fd02a82" formatted="false">Pilihan Gaya Tampilan OSD</string>
@@ -968,7 +968,7 @@
     <string name="legacy_ui_572801245e92b3" formatted="false">Swap Virtual Disk</string>
     <string name="legacy_ui_28537e11f1cddd" formatted="false">TASK PRIORITY BOOST (PENJADWAL EAS)</string>
     <string name="legacy_ui_212cd9975ccf94" formatted="false">TCP Congestion Control</string>
-    <string name="legacy_ui_4c448542911326" formatted="false">TEMA AKSEN</string>
+    <string name="legacy_ui_4c448542911326" formatted="false">TEMA WARNA MD3</string>
     <string name="legacy_ui_71ca3fc8ef682d" formatted="false">TOPOLOGI SILIKON &amp; LEVEL FREKUENSI</string>
     <string name="legacy_ui_2f11dfcdec07d9" formatted="false">Tambah Aplikasi / Game</string>
     <string name="legacy_ui_c32167a854dbd5" formatted="false">Tegangan</string>
@@ -4536,7 +4536,7 @@
     <string name="legacy_ext_71dc7b9d0d4f7b">Waktu penahanan clock tinggi (menjaga FPS stabil)</string>
     <string name="legacy_ext_b75dd3ed434609">Waktu tidak diketahui</string>
     <string name="legacy_ext_19e6bc4fa69f43">Waktu tunggu (dalam detik) sebelum perangkat reboot otomatis saat kernel mengalami panic fatal (0 = jangan reboot).</string>
-    <string name="legacy_ext_ee87c57d647a15">Warna Aksen Antarmuka</string>
+    <string name="legacy_ext_ee87c57d647a15">Tema Antarmuka (MD3)</string>
     <string name="legacy_ext_3e25428c6dc9ff">Wi-Fi &amp; Jaringan</string>
     <string name="legacy_ext_31c8b555344411">Wi-Fi &amp; Jaringan Sistem</string>
     <string name="legacy_ext_70a6af897fad97">Wi-Fi Low-Latency HAL dipulihkan</string>

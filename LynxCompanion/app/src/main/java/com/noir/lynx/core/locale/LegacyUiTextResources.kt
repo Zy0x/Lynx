@@ -907,7 +907,7 @@ private fun putLegacyUiChunk1(target: MutableMap<String, Int>) {
     target["Pilih Frekuensi Maksimum GPU"] = R.string.legacy_ui_9d370e0f8a4a12
     target["Pilih Frekuensi Minimum GPU"] = R.string.legacy_ui_83b1a3b54a1032
     target["Pilih Respon CPU (Governor)"] = R.string.legacy_ui_86a7a93b9e59cb
-    target["Pilih Tema Aksen"] = R.string.legacy_ui_b7a376dbdf29b1
+    target["Pilih Tema Antarmuka"] = R.string.legacy_ui_b7a376dbdf29b1
     target["Pilih gaya umpan balik visual saat profil performa kernel diubah melalui header, katalog, atau otomasi aplikasi."] = R.string.legacy_ui_a53aec4690a725
     target["Pilih konfigurasi termal instan sesuai kebutuhan penggunaan:"] = R.string.legacy_ui_a1f467daf2f5f6
     target["Pilih mekanisme tampilan overlay di layar saat game atau aplikasi dibuka:"] = R.string.legacy_ui_238acf483e0341
@@ -1111,7 +1111,7 @@ private fun putLegacyUiChunk1(target: MutableMap<String, Int>) {
     target["TCP Timestamps Verification"] = R.string.legacy_ui_4845f72804a33c
     target["TCP Window Scaling"] = R.string.legacy_ui_962a2ae91dee6e
     target["TELEMETRI HARDWARE SAAT PENGUJIAN"] = R.string.legacy_ui_93ab6819a0985c
-    target["TEMA AKSEN"] = R.string.legacy_ui_4c448542911326
+    target["TEMA WARNA MD3"] = R.string.legacy_ui_4c448542911326
     target["TERBATAS"] = R.string.legacy_ui_5c3121514df7cf
     target["TERKUNCI"] = R.string.legacy_ui_bfc472f52dea2d
     target["THROTTLE"] = R.string.legacy_ui_b7a1382f0204d9
@@ -3255,7 +3255,7 @@ private fun putLegacyUiChunk4(target: MutableMap<String, Int>) {
     target["Waktu penahanan clock tinggi (menjaga FPS stabil)"] = R.string.legacy_ext_71dc7b9d0d4f7b
     target["Waktu tidak diketahui"] = R.string.legacy_ext_b75dd3ed434609
     target["Waktu tunggu (dalam detik) sebelum perangkat reboot otomatis saat kernel mengalami panic fatal (0 = jangan reboot)."] = R.string.legacy_ext_19e6bc4fa69f43
-    target["Warna Aksen Antarmuka"] = R.string.legacy_ext_ee87c57d647a15
+    target["Tema Antarmuka (MD3)"] = R.string.legacy_ext_ee87c57d647a15
     target["Wi-Fi & Jaringan"] = R.string.legacy_ext_3e25428c6dc9ff
     target["Wi-Fi & Jaringan Sistem"] = R.string.legacy_ext_31c8b555344411
     target["Wi-Fi Low-Latency HAL dipulihkan"] = R.string.legacy_ext_70a6af897fad97

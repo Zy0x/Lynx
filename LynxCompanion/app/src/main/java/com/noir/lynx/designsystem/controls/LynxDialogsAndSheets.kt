@@ -90,7 +90,7 @@ fun LynxSubscreenTopBar(
     }
 
     Surface(
-        color = BgHeaderSticky,
+        color = MaterialTheme.colorScheme.background.copy(alpha = 0.96f),
         modifier = barModifier
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -108,7 +108,7 @@ fun LynxSubscreenTopBar(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = BgElevated,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         border = BorderStroke(0.8.dp, BorderSubtle),
                         modifier = Modifier.size(40.dp)
                     ) {
@@ -126,7 +126,7 @@ fun LynxSubscreenTopBar(
                 if (categoryIcon != null) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = BgElevated,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         border = BorderStroke(0.8.dp, BorderSubtle),
                         modifier = Modifier.size(40.dp)
                     ) {
@@ -148,7 +148,8 @@ fun LynxSubscreenTopBar(
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "liga 0, dlig 0, calt 0")
                     )
                     if (!subtitle.isNullOrBlank()) {
                         Text(

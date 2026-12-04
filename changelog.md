@@ -1,3 +1,18 @@
+# Lynx Universal [Sistem Tema Material Design 3 Terkurasi, Triad Peran Warna & Perbaikan Poles Antarmuka] 7.0.0-RC540
+Released on: 2026-12-04
+> Lynx Kernel Manager v3.4.145 (Bundled `lynxd rev=1232`)
+
+### Sistem Tema Material Design 3 (Curated Dark Tonal Themes)
+- **Mesin Palet Tema MD3 Dinamis (`LynxThemeTokens.kt`, `LynxTheme.kt`, `LynxAppShell.kt`, `MainDashboard.kt`)**:
+  - Mengubah sistem pilihan aksen tunggal menjadi **6 Tema Tonal Material Design 3 terkurasi** (`Cyan Cyber`, `Sapphire Blue`, `Amethyst`, `Amber Flame`, `Rose Crimson`, `Emerald`), di mana setiap tema mendefinisikan palet harmonis `primary`, `secondary`, `tertiary`, serta kontainer permukaan gelap bernuansa *seed hue* halus (`background`, `surfaceContainerLowest`..`surfaceContainerHighest`).
+  - Memisahkan warna tema *Rose Crimson* (`#F0A3B2`) agar berbeda tegas dari status peringatan `SemanticDanger` (`#EC7586`), serta menyematkan `NO_LIGATURE_FEATURES` (`"liga 0, dlig 0, calt 0"`) ke `LynxTypography` secara global guna menghilangkan gangguan *kerning* ligatur huruf (*rf/fi/fl*) di seluruh antarmuka.
+- **Pemisahan Peran Triad & Pembaruan Picker (`DashboardHeaderItem.kt`, `SettingsTabContent.kt`, `TelemetryDashboardCards.kt`, `ChargingHeroDisplayCard.kt`, `LynxNavigationCards.kt`)**:
+  - Memperbarui pemilih tema pada header Dasbor dan halaman **Pengaturan & Preferensi** (`Tema Antarmuka (MD3)`, layout `2` kolom agar nama tema tampil utuh) dengan indikator kapsul tri-titik (`primary`, `secondary`, `tertiary`) beserta sinkronisasi terjemahan ID/EN di `LegacyUiTextResources.kt` & `strings.xml`.
+  - Menerapkan pemisahan peran warna yang tenang agar tidak monoton: GPU vs CPU (`primary` vs `secondary`), RAM Fisik vs ZRAM Swap (`primary` vs `secondary`), Matriks Termal (`tertiary`), mode pengisian siaga (*Cool* `secondary`, *Custom* `tertiary`, *Hyper Siaga* tanpa kabel `SemanticWarn`), serta pembagian peran triad pada ikon kartu **Pusat Tuning** & **Pusat Alat & Lab**, sembari memindahkan kartu, tile metrik, dok navigasi, dan topbar ke token permukaan `MaterialTheme.colorScheme`.
+- **Poles Kontrol Flasher & Topbar (`FlasherSubscreen.kt`, `LynxDialogsAndSheets.kt`)**:
+  - Mengubah tombol *"Buat Cadangan Partisi Baru"* di **Flasher** menjadi gaya tonal MD3 yang konsisten (`primary` `14%` dengan bingkai lembut `42%`) serta menambahkan perlindungan anti-ligatur pada `LynxSubscreenTopBar`.
+- **Verifikasi**: `131/131` tes JVM lulus, build `assembleRelease` sukses, biner `lynxd` (`rev 1232`) sinkron bit-identik, serta verifikasi screenshot langsung `v3.4.145` di **Infinix X698** (picker header, *Pusat Tuning*, *Pusat Alat & Lab*, *Profil Performa Kernel*, *Flasher*, dan *Tema Antarmuka MD3* 2 kolom).
+
 # Lynx Universal [Perampingan Proporsi Kartu, Penghapusan Clipping & Optimalisasi Kerapatan Material Design 3] 7.0.0-RC539
 Released on: 2026-12-04
 > Lynx Kernel Manager v3.4.144 (Bundled `lynxd rev=1231`)

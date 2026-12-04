@@ -886,7 +886,7 @@
     <string name="legacy_ui_a828417740961f" formatted="false">Maintain Peak Clock Ceiling (Anti-Throttling)</string>
     <string name="legacy_ui_0a25520273d052" formatted="false">Keep ADB Port Active When the Screen Is Off</string>
     <string name="legacy_ui_86a7a93b9e59cb" formatted="false">Choose CPU Response (Governor)</string>
-    <string name="legacy_ui_b7a376dbdf29b1" formatted="false">Choose Accent Theme</string>
+    <string name="legacy_ui_b7a376dbdf29b1" formatted="false">Choose Interface Theme</string>
     <string name="legacy_ui_a53aec4690a725" formatted="false">Choose the visual feedback shown when the kernel performance profile changes from the header, catalog, or app automation.</string>
     <string name="legacy_ui_091b4fd79c6f38" formatted="false">Choose a speed priority and thermal control level</string>
     <string name="legacy_ui_e8cdf22fd02a82" formatted="false">OSD Display Style Options</string>
@@ -944,7 +944,7 @@
     <string name="legacy_ui_572801245e92b3" formatted="false">Swap Virtual Disk</string>
     <string name="legacy_ui_28537e11f1cddd" formatted="false">TASK PRIORITY BOOST (EAS SCHEDULER)</string>
     <string name="legacy_ui_212cd9975ccf94" formatted="false">TCP Congestion Control</string>
-    <string name="legacy_ui_4c448542911326" formatted="false">ACCENT THEME</string>
+    <string name="legacy_ui_4c448542911326" formatted="false">MD3 COLOR THEME</string>
     <string name="legacy_ui_71ca3fc8ef682d" formatted="false">SILICON TOPOLOGY &amp; FREQUENCY LEVELS</string>
     <string name="legacy_ui_2f11dfcdec07d9" formatted="false">Add App / Game</string>
     <string name="legacy_ui_c32167a854dbd5" formatted="false">Voltage</string>
@@ -4512,7 +4512,7 @@
     <string name="legacy_ext_71dc7b9d0d4f7b">High-clock hold duration (keeps FPS stable)</string>
     <string name="legacy_ext_b75dd3ed434609">Unknown time</string>
     <string name="legacy_ext_19e6bc4fa69f43">Wait time (in seconds) before the device automatically reboots on a fatal kernel panic (0 = do not reboot).</string>
-    <string name="legacy_ext_ee87c57d647a15">Interface Accent Color</string>
+    <string name="legacy_ext_ee87c57d647a15">Interface Theme (MD3)</string>
     <string name="legacy_ext_3e25428c6dc9ff">Wi-Fi &amp; Network</string>
     <string name="legacy_ext_31c8b555344411">Wi-Fi &amp; System Network</string>
     <string name="legacy_ext_70a6af897fad97">Wi-Fi Low-Latency HAL restored</string>

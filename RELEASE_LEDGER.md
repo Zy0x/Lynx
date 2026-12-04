@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-04` (`7.0.0-RC539`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-04` (`7.0.0-RC540`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,25 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC540` (`versionCode: 1232`) — *2026-12-04*
+- **APK**: `LynxCompanion v3.4.145` (`versionCode: 20261591`)
+- **Commit Induk**: Branch `main` (pendahulu `b500381b`, rilis `7.0.0-RC539`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `A5CCA20AE91E08236D800C28809977109F58E56CC12FF1B8417C6BCD47E8CD13` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (Sistem Tema Material Design 3 & Pemisahan Peran Warna)**:
+  1. **6 Tema Tonal MD3 Terkurasi (`LynxThemeTokens.kt`, `LynxTheme.kt`, `LynxAppShell.kt`, `MainDashboard.kt`, `LynxBottomNavigationDock.kt`, `LynxCard.kt`)**:
+     - Mendefinisikan `LynxMd3ThemeSpec` & `LynxMd3Themes` (`Cyan Cyber`, `Sapphire Blue`, `Amethyst`, `Amber Flame`, `Rose Crimson`, `Emerald`) dengan triad aksen `primary`/`secondary`/`tertiary` rendah silau dan kontainer permukaan gelap bernuansa *seed hue* halus.
+     - Memisahkan `Rose Crimson` (`#F0A3B2`) dari `SemanticDanger` (`#EC7586`) serta memasang `fontFeatureSettings = "liga 0, dlig 0, calt 0"` pada seluruh gaya `LynxTypography` guna menuntaskan anomali ligatur huruf (`rf`) di seluruh aplikasi.
+  2. **Triad Role Separation & Picker Tri-Dot (`DashboardHeaderItem.kt`, `SettingsTabContent.kt`, `TelemetryDashboardCards.kt`, `ChargingHeroDisplayCard.kt`, `DashboardTabContent.kt`, `LynxNavigationCards.kt`)**:
+     - Mengubah panel pilihan tema di Header Dasbor dan Pengaturan (`Tema Antarmuka (MD3)` 2 kolom bebas terpotong, paritas ID/EN di `LegacyUiTextResources.kt` & `strings.xml`) menjadi kapsul pratinjau tri-dot `primary`/`secondary`/`tertiary`.
+     - Menerapkan peran warna harmonis antara GPU (`primary`) vs CPU (`secondary`), RAM Fisik (`primary`) vs ZRAM Swap (`secondary`), Matriks Termal (`tertiary`), kartu mode siaga pengisian daya, serta peran ikon kategori di Hub Tuning & Tools tanpa keluar dari palet tema aktif.
+  3. **Poles Subscreen & Flasher (`FlasherSubscreen.kt`, `LynxDialogsAndSheets.kt`)**:
+     - Mengubah tombol *"Buat Cadangan Partisi Baru"* menjadi tombol tonal MD3 lembut serta menonaktifkan ligatur pada `LynxSubscreenTopBar`.
+- **Verifikasi Uji Nyata**:
+  - Kotlin JVM `./gradlew.bat testDebugUnitTest`: `131/131` lulus (`0` gagal, `0` error, `0` skipped), termasuk `LocalizationParityTest`.
+  - Build Release `./gradlew.bat assembleRelease`: selesai bersih (`BUILD SUCCESSFUL`).
+  - Uji live pada `Infinix X698` (`192.168.1.7:5555`, Android 14 SDK 34): `LynxCompanion v3.4.145` (`versionCode 20261591`) terpasang; verifikasi screenshot pada tema **Rose Crimson** dan **Emerald** menunjukkan perubahan menyeluruh latar permukaan + triad peran warna, picker 2 kolom tanpa pemotongan, topbar & katalog *"Performa"* bebas glitch `rf`, serta tombol tonal **Flasher**.
 
 ### `7.0.0-RC539` (`versionCode: 1231`) — *2026-12-04*
 - **APK**: `LynxCompanion v3.4.144` (`versionCode: 20261590`)

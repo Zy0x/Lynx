@@ -123,7 +123,7 @@ internal fun BoxScope.LynxBottomNavigationDock(
         ) {
             Surface(
                 shape = CircleShape,
-                color = Color(0xD90E121E), // Luxury Translucent OLED Glass (~85% opacity)
+                color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.92f),
                 border = BorderStroke(
                     1.dp,
                     Brush.verticalGradient(

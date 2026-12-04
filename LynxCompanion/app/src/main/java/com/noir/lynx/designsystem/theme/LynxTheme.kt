@@ -16,74 +16,81 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 val LocalLynxAccent = staticCompositionLocalOf { AccentCyan }
+val LocalLynxThemeSpec = staticCompositionLocalOf { LynxMd3Themes.first() }
 val LocalLynxSnackbar = staticCompositionLocalOf<SnackbarHostState?> { null }
 
-fun resolveAccentColor(accentKey: String): Color = when (accentKey) {
-    "blue" -> AccentBlue
-    "purple" -> AccentPurple
-    "orange" -> AccentOrange
-    "red" -> AccentRed
-    "green" -> AccentGreen
-    else -> AccentCyan
-}
+fun resolveAccentColor(accentKey: String): Color = resolveMd3ThemeSpec(accentKey).primary
+
+private const val NO_LIGATURE_FEATURES = "liga 0, dlig 0, calt 0"
 
 val LynxTypography = Typography(
     headlineMedium = TextStyle(
         fontSize = 26.sp,
         lineHeight = 32.sp,
         fontWeight = FontWeight.Bold,
-        letterSpacing = (-0.3).sp
+        letterSpacing = (-0.3).sp,
+        fontFeatureSettings = NO_LIGATURE_FEATURES
     ),
     headlineSmall = TextStyle(
         fontSize = 24.sp,
         lineHeight = 30.sp,
         fontWeight = FontWeight.Bold,
-        letterSpacing = (-0.25).sp
+        letterSpacing = (-0.25).sp,
+        fontFeatureSettings = NO_LIGATURE_FEATURES
     ),
     titleLarge = TextStyle(
         fontSize = 20.sp,
         lineHeight = 26.sp,
-        fontWeight = FontWeight.Bold
+        fontWeight = FontWeight.Bold,
+        fontFeatureSettings = NO_LIGATURE_FEATURES
     ),
     titleMedium = TextStyle(
         fontSize = 16.sp,
         lineHeight = 22.sp,
-        fontWeight = FontWeight.SemiBold
+        fontWeight = FontWeight.SemiBold,
+        fontFeatureSettings = NO_LIGATURE_FEATURES
     ),
     titleSmall = TextStyle(
         fontSize = 14.sp,
         lineHeight = 20.sp,
-        fontWeight = FontWeight.SemiBold
+        fontWeight = FontWeight.SemiBold,
+        fontFeatureSettings = NO_LIGATURE_FEATURES
     ),
     bodyLarge = TextStyle(
         fontSize = 15.sp,
         lineHeight = 22.sp,
-        fontWeight = FontWeight.Normal
+        fontWeight = FontWeight.Normal,
+        fontFeatureSettings = NO_LIGATURE_FEATURES
     ),
     bodyMedium = TextStyle(
         fontSize = 13.5.sp,
         lineHeight = 19.sp,
-        fontWeight = FontWeight.Normal
+        fontWeight = FontWeight.Normal,
+        fontFeatureSettings = NO_LIGATURE_FEATURES
     ),
     bodySmall = TextStyle(
         fontSize = 12.sp,
         lineHeight = 16.sp,
-        fontWeight = FontWeight.Normal
+        fontWeight = FontWeight.Normal,
+        fontFeatureSettings = NO_LIGATURE_FEATURES
     ),
     labelLarge = TextStyle(
         fontSize = 13.sp,
         lineHeight = 18.sp,
-        fontWeight = FontWeight.SemiBold
+        fontWeight = FontWeight.SemiBold,
+        fontFeatureSettings = NO_LIGATURE_FEATURES
     ),
     labelMedium = TextStyle(
         fontSize = 12.sp,
         lineHeight = 16.sp,
-        fontWeight = FontWeight.Medium
+        fontWeight = FontWeight.Medium,
+        fontFeatureSettings = NO_LIGATURE_FEATURES
     ),
     labelSmall = TextStyle(
         fontSize = 11.sp,
         lineHeight = 15.sp,
-        fontWeight = FontWeight.Medium
+        fontWeight = FontWeight.Medium,
+        fontFeatureSettings = NO_LIGATURE_FEATURES
     )
 )
 
@@ -101,41 +108,43 @@ fun LynxTheme(
     snackbarHostState: SnackbarHostState? = null,
     content: @Composable () -> Unit
 ) {
-    val primaryAccent = resolveAccentColor(accentKey)
+    val themeSpec = resolveMd3ThemeSpec(accentKey)
+    val primaryAccent = themeSpec.primary
     val darkColors = darkColorScheme(
-        primary = primaryAccent,
-        onPrimary = BgDeepOled,
-        primaryContainer = primaryAccent.copy(alpha = 0.16f),
-        onPrimaryContainer = primaryAccent,
-        secondary = AccentBlue,
-        onSecondary = BgDeepOled,
-        secondaryContainer = AccentBlue.copy(alpha = 0.16f),
-        onSecondaryContainer = AccentBlue,
-        tertiary = AccentPurple,
-        onTertiary = TextPrimary,
-        tertiaryContainer = AccentPurple.copy(alpha = 0.16f),
-        onTertiaryContainer = AccentPurple,
-        background = BgDeepOled,
+        primary = themeSpec.primary,
+        onPrimary = themeSpec.background,
+        primaryContainer = themeSpec.primary.copy(alpha = 0.16f),
+        onPrimaryContainer = themeSpec.primary,
+        secondary = themeSpec.secondary,
+        onSecondary = themeSpec.background,
+        secondaryContainer = themeSpec.secondary.copy(alpha = 0.16f),
+        onSecondaryContainer = themeSpec.secondary,
+        tertiary = themeSpec.tertiary,
+        onTertiary = themeSpec.background,
+        tertiaryContainer = themeSpec.tertiary.copy(alpha = 0.16f),
+        onTertiaryContainer = themeSpec.tertiary,
+        background = themeSpec.background,
         onBackground = TextPrimary,
-        surface = BgDeepOled,
+        surface = themeSpec.background,
         onSurface = TextPrimary,
-        surfaceVariant = BgElevated,
+        surfaceVariant = themeSpec.surfaceElevated,
         onSurfaceVariant = TextSecondary,
-        surfaceContainerLowest = BgSurfaceLowest,
-        surfaceContainerLow = BgSurfaceLow,
-        surfaceContainer = BgCard,
-        surfaceContainerHigh = BgElevated,
-        surfaceContainerHighest = BgSurfaceHighest,
+        surfaceContainerLowest = themeSpec.surfaceLowest,
+        surfaceContainerLow = themeSpec.surfaceLow,
+        surfaceContainer = themeSpec.surfaceCard,
+        surfaceContainerHigh = themeSpec.surfaceElevated,
+        surfaceContainerHighest = themeSpec.surfaceHighest,
         outline = BorderGlass,
         outlineVariant = BorderSubtle,
-        error = AccentRed,
+        error = SemanticDanger,
         onError = TextPrimary,
-        errorContainer = AccentRed.copy(alpha = 0.16f),
-        onErrorContainer = AccentRed
+        errorContainer = SemanticDanger.copy(alpha = 0.16f),
+        onErrorContainer = SemanticDanger
     )
 
     CompositionLocalProvider(
         LocalLynxAccent provides primaryAccent,
+        LocalLynxThemeSpec provides themeSpec,
         LocalLynxSnackbar provides snackbarHostState
     ) {
         MaterialTheme(

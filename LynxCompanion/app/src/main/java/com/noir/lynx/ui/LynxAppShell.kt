@@ -145,7 +145,7 @@ fun LynxAppContent(uiState: LynxUiState, viewModel: LynxViewModel) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(BgDeepOled),
+            .background(MaterialTheme.colorScheme.background),
     ) {
         when {
             uiState.isLoading -> LoadingScreen()

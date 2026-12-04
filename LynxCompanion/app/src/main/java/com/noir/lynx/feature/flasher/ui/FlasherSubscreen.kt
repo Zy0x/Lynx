@@ -1357,11 +1357,16 @@ private fun BootBackupVaultCard(
                     .fillMaxWidth()
                     .heightIn(min = 48.dp),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = primary)
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = primary.copy(alpha = 0.14f),
+                    contentColor = primary
+                ),
+                border = BorderStroke(0.9.dp, primary.copy(alpha = 0.42f)),
+                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp)
             ) {
-                Icon(Icons.Default.Save, null, tint = BgDeepOled, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Save, null, tint = primary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Buat Cadangan Partisi Baru", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = BgDeepOled)
+                Text("Buat Cadangan Partisi Baru", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = primary)
             }
 
             if (isLoading) {

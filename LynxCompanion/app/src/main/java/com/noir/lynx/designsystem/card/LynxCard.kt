@@ -38,7 +38,7 @@ fun ResetHeaderButton(
     ) {
         Surface(
             shape = RoundedCornerShape(10.dp),
-            color = BgElevated,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
             border = BorderStroke(0.8.dp, BorderSubtle),
             modifier = Modifier.size(36.dp)
         ) {
@@ -69,7 +69,7 @@ fun LynxCard(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 5.dp),
         shape = RoundedCornerShape(18.dp),
-        color = BgCard,
+        color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(0.8.dp, BorderSubtle),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
@@ -85,7 +85,7 @@ fun LynxCard(
                     if (icon != null) {
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = BgElevated,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             border = BorderStroke(0.8.dp, BorderSubtle),
                             modifier = Modifier.padding(end = 9.dp)
                         ) {

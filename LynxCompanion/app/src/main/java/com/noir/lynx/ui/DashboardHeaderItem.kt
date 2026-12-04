@@ -165,7 +165,7 @@ private fun DashboardHeaderCard(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 6.dp),
             shape = RoundedCornerShape(18.dp),
-            color = BgCard,
+            color = MaterialTheme.colorScheme.surfaceContainer,
             border = BorderStroke(0.8.dp, BorderSubtle)
         ) {
             Column(
@@ -185,7 +185,7 @@ private fun DashboardHeaderCard(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = BgElevated,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             border = BorderStroke(0.8.dp, BorderSubtle),
                             modifier = Modifier.size(42.dp)
                         ) {
@@ -266,14 +266,14 @@ private fun DashboardHeaderCard(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (showThemePalette) currentAccent.copy(alpha = 0.16f) else BgElevated,
+                                color = if (showThemePalette) currentAccent.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh,
                                 border = BorderStroke(0.8.dp, if (showThemePalette) currentAccent else BorderSubtle),
                                 modifier = Modifier.size(38.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Default.Palette,
-                                        contentDescription = localizedUiText("Pilih Tema Aksen"),
+                                        contentDescription = localizedUiText("Pilih Tema Antarmuka"),
                                         tint = currentAccent,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -284,7 +284,7 @@ private fun DashboardHeaderCard(
                         Surface(
                             onClick = onNavigateToProfilesCatalog,
                             shape = RoundedCornerShape(10.dp),
-                            color = BgElevated,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             border = BorderStroke(0.8.dp, currentAccent.copy(alpha = 0.32f)),
                             modifier = Modifier.defaultMinSize(minHeight = 44.dp)
                         ) {
@@ -311,7 +311,7 @@ private fun DashboardHeaderCard(
                     }
                 }
 
-                // ── EXPANDABLE PALETTE: Pilihan 6 Warna Tema Aksen (Smooth Animation) ──
+                // ── EXPANDABLE PALETTE: Pilihan 6 Tema Warna MD3 (Smooth Animation) ──
                 AnimatedVisibility(
                     visible = showThemePalette,
                     enter = fadeIn() + expandVertically(),
@@ -321,7 +321,7 @@ private fun DashboardHeaderCard(
                         Spacer(Modifier.height(10.dp))
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = BgElevated,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             border = BorderStroke(0.8.dp, BorderSubtle),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -329,42 +329,83 @@ private fun DashboardHeaderCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(
-                                    text = "TEMA AKSEN",
-                                    color = TextSecondary,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = 0.5.sp
-                                )
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    listOf(
-                                        "cyan" to AccentCyan,
-                                        "blue" to AccentBlue,
-                                        "purple" to AccentPurple,
-                                        "orange" to AccentOrange,
-                                        "red" to AccentRed,
-                                        "green" to AccentGreen
-                                    ).forEach { (name, color) ->
-                                        val isSelected = selectedAccent == name
+                                    Text(
+                                        text = "TEMA WARNA MD3",
+                                        color = TextSecondary,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        letterSpacing = 0.5.sp
+                                    )
+                                    Text(
+                                        text = resolveMd3ThemeSpec(selectedAccent).label,
+                                        color = currentAccent,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    LynxMd3Themes.forEach { spec ->
+                                        val isSelected = selectedAccent == spec.key || (selectedAccent.isBlank() && spec.key == "cyan")
                                         Box(
                                             modifier = Modifier
-                                                .size(44.dp)
-                                                .clip(CircleShape)
-                                                .clickable { viewModel.setAccentColor(name) },
+                                                .weight(1f)
+                                                .height(44.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .clickable { viewModel.setAccentColor(spec.key) },
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Surface(
-                                                shape = CircleShape,
-                                                color = color,
-                                                border = if (isSelected) BorderStroke(2.dp, Color.White) else null,
-                                                modifier = Modifier.size(if (isSelected) 22.dp else 18.dp)
-                                            ) {}
+                                                shape = RoundedCornerShape(11.dp),
+                                                color = if (isSelected) spec.primary.copy(alpha = 0.16f) else spec.surfaceCard,
+                                                border = BorderStroke(
+                                                    if (isSelected) 1.5.dp else 0.8.dp,
+                                                    if (isSelected) spec.primary else BorderSubtle
+                                                ),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(34.dp)
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Box(modifier = Modifier.width(24.dp).height(12.dp)) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(11.dp)
+                                                                .align(Alignment.CenterStart)
+                                                                .clip(CircleShape)
+                                                                .background(spec.primary)
+                                                        )
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .offset(x = 7.dp)
+                                                                .size(9.dp)
+                                                                .align(Alignment.CenterStart)
+                                                                .clip(CircleShape)
+                                                                .background(spec.secondary)
+                                                                .border(BorderStroke(0.6.dp, spec.surfaceCard), CircleShape)
+                                                        )
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .offset(x = 14.dp)
+                                                                .size(8.dp)
+                                                                .align(Alignment.CenterStart)
+                                                                .clip(CircleShape)
+                                                                .background(spec.tertiary)
+                                                                .border(BorderStroke(0.6.dp, spec.surfaceCard), CircleShape)
+                                                        )
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -417,7 +458,7 @@ private fun DashboardHeaderCard(
                     Surface(
                         onClick = onNavigateToProfilesCatalog,
                         shape = RoundedCornerShape(12.dp),
-                        color = BgElevated,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         border = BorderStroke(0.8.dp, BorderSubtle),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -520,7 +561,7 @@ private fun DashboardHeaderCard(
                                     val isPhysicallyActive = activeProfile.equals(item.id, ignoreCase = true)
                                     val isSelected = if (isAutoProfile) (item.id == "balance") else isPhysicallyActive
                                     val animatedBgColor by animateColorAsState(
-                                        targetValue = if (isSelected) item.accentColor.copy(alpha = 0.13f) else BgElevated,
+                                        targetValue = if (isSelected) item.accentColor.copy(alpha = 0.13f) else MaterialTheme.colorScheme.surfaceContainerHigh,
                                         animationSpec = tween(durationMillis = 180),
                                         label = "mode_bg_${item.id}"
                                     )

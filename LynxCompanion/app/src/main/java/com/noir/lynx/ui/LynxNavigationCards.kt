@@ -78,7 +78,7 @@ fun SubsystemCategoryCard(
             .fillMaxWidth()
             .heightIn(min = 76.dp)
             .clip(cardShape)
-            .background(BgCard)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .border(BorderStroke(0.8.dp, BorderSubtle), cardShape)
             .clickable {
                 android.util.Log.i("LynxNavigation", "SubsystemCategoryCard clicked: ${category.id}")
@@ -93,8 +93,15 @@ fun SubsystemCategoryCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             val activePrimary = MaterialTheme.colorScheme.primary
+            val activeSecondary = MaterialTheme.colorScheme.secondary
+            val activeTertiary = MaterialTheme.colorScheme.tertiary
+            val roleAccent = when (category) {
+                TuningCategory.PROFILES, TuningCategory.CPU, TuningCategory.CHARGING -> activePrimary
+                TuningCategory.GPU, TuningCategory.HUD, TuningCategory.NETWORK -> activeSecondary
+                TuningCategory.THERMAL, TuningCategory.MEMORY, TuningCategory.AUDIO, TuningCategory.SYSTEM -> activeTertiary
+            }
             val isPanicBadge = badgeText.contains("PANIC", ignoreCase = true)
-            val iconTint = if (isPanicBadge) SemanticDanger else activePrimary
+            val iconTint = if (isPanicBadge) SemanticDanger else roleAccent
             val badgeTextColor = if (isPanicBadge) SemanticDanger else TextSecondary
 
             // Left Icon Tile
@@ -102,8 +109,8 @@ fun SubsystemCategoryCard(
                 modifier = Modifier
                     .size(42.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(BgElevated)
-                    .border(BorderStroke(0.8.dp, BorderSubtle), RoundedCornerShape(12.dp)),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .border(BorderStroke(0.8.dp, iconTint.copy(alpha = 0.24f)), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -139,7 +146,7 @@ fun SubsystemCategoryCard(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(7.dp))
-                                .background(BgElevated)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                 .border(BorderStroke(0.8.dp, BorderSubtle), RoundedCornerShape(7.dp))
                         ) {
                             Text(
@@ -229,7 +236,7 @@ fun ToolCategoryCard(
             .fillMaxWidth()
             .heightIn(min = 76.dp)
             .clip(cardShape)
-            .background(BgCard)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .border(BorderStroke(0.8.dp, BorderSubtle), cardShape)
             .clickable {
                 android.util.Log.i("LynxNavigation", "ToolCategoryCard clicked: ${category.id}")
@@ -244,8 +251,15 @@ fun ToolCategoryCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             val activePrimary = MaterialTheme.colorScheme.primary
+            val activeSecondary = MaterialTheme.colorScheme.secondary
+            val activeTertiary = MaterialTheme.colorScheme.tertiary
+            val roleAccent = when (category) {
+                ToolsCategory.BATTERY_LAB, ToolsCategory.FLASHER -> activePrimary
+                ToolsCategory.LOG_CENTER -> activeSecondary
+                ToolsCategory.BENCHMARK, ToolsCategory.MEDIA_CODEC -> activeTertiary
+            }
             val isPanicBadge = badgeText.contains("PANIC", ignoreCase = true)
-            val iconTint = if (isPanicBadge) SemanticDanger else activePrimary
+            val iconTint = if (isPanicBadge) SemanticDanger else roleAccent
             val badgeTextColor = if (isPanicBadge) SemanticDanger else TextSecondary
 
             // Left Icon Tile
@@ -253,8 +267,8 @@ fun ToolCategoryCard(
                 modifier = Modifier
                     .size(42.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(BgElevated)
-                    .border(BorderStroke(0.8.dp, BorderSubtle), RoundedCornerShape(12.dp)),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .border(BorderStroke(0.8.dp, iconTint.copy(alpha = 0.24f)), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -290,7 +304,7 @@ fun ToolCategoryCard(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(7.dp))
-                                .background(BgElevated)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                 .border(BorderStroke(0.8.dp, BorderSubtle), RoundedCornerShape(7.dp))
                         ) {
                             Text(

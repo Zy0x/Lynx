@@ -289,6 +289,7 @@ fun MainDashboard(
 
         // ── 2. Bottom Vignette & Capsule Dock ONLY on Top-Level Hub Tabs ──────
         if (showBottomDock) {
+            val scrimBg = MaterialTheme.colorScheme.background
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -298,8 +299,8 @@ fun MainDashboard(
                         Brush.verticalGradient(
                             listOf(
                                 Color.Transparent,
-                                BgDeepOled.copy(alpha = 0.55f),
-                                BgDeepOled.copy(alpha = 0.92f)
+                                scrimBg.copy(alpha = 0.55f),
+                                scrimBg.copy(alpha = 0.92f)
                             )
                         )
                     )
@@ -317,7 +318,7 @@ fun MainDashboard(
                     .padding(horizontal = 16.dp, vertical = if (showBottomDock) 88.dp else 16.dp)
             ) { data ->
                 Snackbar(
-                    containerColor = BgElevated,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     contentColor = TextPrimary,
                     shape = RoundedCornerShape(14.dp),
                     action = data.visuals.actionLabel?.let { label ->

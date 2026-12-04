@@ -205,7 +205,7 @@ fun DashboardTabContent(
                         LynxCard(
                             title = "Matriks Sensor Termal Hardware",
                             icon = Icons.Default.Thermostat,
-                            accentColor = MaterialTheme.colorScheme.primary
+                            accentColor = MaterialTheme.colorScheme.tertiary
                         ) {
                             if (zones.isEmpty()) {
                                 Row(
@@ -251,7 +251,7 @@ fun DashboardTabContent(
                                             }
                                             Surface(
                                                 shape = RoundedCornerShape(10.dp),
-                                                color = BgElevated,
+                                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                                 border = BorderStroke(0.8.dp, BorderSubtle),
                                                 modifier = Modifier.weight(1f)
                                             ) {
