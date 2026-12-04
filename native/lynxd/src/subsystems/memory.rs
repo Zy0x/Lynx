@@ -33,6 +33,57 @@ impl MemoryController {
         }
     }
 
+    /// Universal RAM-proportional cached process cap so Android 14+ with `use_freezer=true`
+    /// does not retain 50-100+ frozen processes in swap/ZRAM and thrash `kswapd0`.
+    pub fn cached_process_cap_for_ram(total_ram_mb: u64) -> &'static str {
+        if total_ram_mb <= 4500 {
+            "24"
+        } else if total_ram_mb <= 6500 {
+            "32"
+        } else if total_ram_mb <= 10500 {
+            "36"
+        } else {
+            "48"
+        }
+    }
+
+    pub(crate) fn merge_activity_manager_constants(existing: &str, max_cached: &str) -> String {
+        let trimmed = existing.trim();
+        let mut parts: Vec<String> = if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("null") {
+            Vec::new()
+        } else {
+            trimmed
+                .split(',')
+                .map(|s| s.trim())
+                .filter(|s| !s.is_empty() && !s.starts_with("max_cached_processes="))
+                .map(|s| s.to_string())
+                .collect()
+        };
+        parts.push(format!("max_cached_processes={}", max_cached));
+        parts.join(",")
+    }
+
+    /// Synchronizes `max_cached_processes` across both `device_config` and
+    /// `settings global activity_manager_constants` once `system_server` is live.
+    pub fn sync_cached_process_cap() {
+        let mem = HardwareCapability::resolve_memory();
+        let mc = Self::cached_process_cap_for_ram(mem.total_ram_mb);
+        let cur_constants = Command::new("/system/bin/settings")
+            .args(["get", "global", "activity_manager_constants"])
+            .output()
+            .ok()
+            .and_then(|o| if o.status.success() { Some(String::from_utf8_lossy(&o.stdout).into_owned()) } else { None })
+            .unwrap_or_default();
+        let merged = Self::merge_activity_manager_constants(&cur_constants, mc);
+        let cmd = format!(
+            "command -v device_config >/dev/null 2>&1 && [ \"$(device_config get activity_manager max_cached_processes 2>/dev/null)\" != \"{mc}\" ] && device_config put activity_manager max_cached_processes {mc} 2>/dev/null; \
+             command -v settings >/dev/null 2>&1 && settings put global activity_manager_constants '{merged}' 2>/dev/null || true",
+            mc = mc,
+            merged = merged.replace('\'', ""),
+        );
+        let _ = Command::new("/system/bin/sh").args(["-c", &cmd]).status();
+    }
+
     /// Applies universal MGLRU and RAM-proportional VM parameters.
     pub fn apply_ram() -> String {
         let mem = HardwareCapability::resolve_memory();
@@ -76,15 +127,15 @@ impl MemoryController {
         // Multitasking & ActivityManager / LMKD Tiering
         // Strictly guards <= 4GB and <= 6GB RAM devices from lag & OOM stuttering,
         // while unleashing true seamless multitasking & recent app retention on 8GB+ RAM devices.
-        let (max_cached, bg_limit, phantom, swap_low_pct, kill_heaviest, kill_timeout) =
+        let (bg_limit, phantom, swap_low_pct, kill_heaviest, kill_timeout) =
             if mem.total_ram_mb <= 4500 {
-                ("24", "24", "24", "20", "true", "100")
+                ("24", "24", "20", "true", "100")
             } else if mem.total_ram_mb <= 6500 {
-                ("32", "32", "2147483647", "20", "true", "100")
+                ("32", "2147483647", "20", "true", "100")
             } else if mem.total_ram_mb <= 10500 {
-                ("36", "36", "2147483647", "20", "true", "100")
+                ("36", "2147483647", "20", "true", "100")
             } else {
-                ("48", "48", "2147483647", "20", "true", "100")
+                ("48", "2147483647", "20", "true", "100")
             };
 
         Self::write_opt("/proc/sys/vm/vfs_cache_pressure", vm.vfs_cache_pressure.to_string());
@@ -121,7 +172,6 @@ impl MemoryController {
                 "resetprop dalvik.vm.heaptargetutilization 0.75 2>/dev/null; ",
                 "fi; ",
                 "if command -v device_config >/dev/null 2>&1; then ",
-                "[ \"$(device_config get activity_manager max_cached_processes 2>/dev/null)\" != \"{mc}\" ] && device_config put activity_manager max_cached_processes {mc} 2>/dev/null; ",
                 "[ \"$(device_config get activity_manager max_phantom_processes 2>/dev/null)\" != \"{ph}\" ] && device_config put activity_manager max_phantom_processes {ph} 2>/dev/null; ",
                 "[ \"$(device_config get activity_manager max_empty_time_millis 2>/dev/null)\" != \"7200000\" ] && device_config put activity_manager max_empty_time_millis 7200000 2>/dev/null; ",
                 "fi"
@@ -134,12 +184,12 @@ impl MemoryController {
             hs = heap_size,
             ss = start_size,
             mf = max_free,
-            mc = max_cached,
             ph = phantom,
         );
         let _ = Command::new("/system/bin/sh")
             .args(["-c", &batch_props])
             .status();
+        Self::sync_cached_process_cap();
 
         let default_swap = vm.swappiness.to_string();
         let swap_val = ConfigStore::get("swappiness")
@@ -677,5 +727,33 @@ mod tests {
         assert_eq!(MemoryController::mglru_min_ttl_ms(20), "500");
         assert_eq!(MemoryController::mglru_min_ttl_ms(60), "250");
         assert_eq!(MemoryController::mglru_min_ttl_ms(100), "250");
+    }
+
+    #[test]
+    fn cached_process_cap_and_constants_merge_prevent_freezer_bloat() {
+        assert_eq!(MemoryController::cached_process_cap_for_ram(3800), "24");
+        assert_eq!(MemoryController::cached_process_cap_for_ram(6000), "32");
+        assert_eq!(MemoryController::cached_process_cap_for_ram(7800), "36");
+        assert_eq!(MemoryController::cached_process_cap_for_ram(12000), "48");
+
+        assert_eq!(
+            MemoryController::merge_activity_manager_constants("null", "36"),
+            "max_cached_processes=36"
+        );
+        assert_eq!(
+            MemoryController::merge_activity_manager_constants("", "24"),
+            "max_cached_processes=24"
+        );
+        assert_eq!(
+            MemoryController::merge_activity_manager_constants("max_cached_processes=160", "36"),
+            "max_cached_processes=36"
+        );
+        assert_eq!(
+            MemoryController::merge_activity_manager_constants(
+                "power_check_interval=300000,max_cached_processes=160,cur_max_cached_processes=1024",
+                "36"
+            ),
+            "power_check_interval=300000,cur_max_cached_processes=1024,max_cached_processes=36"
+        );
     }
 }

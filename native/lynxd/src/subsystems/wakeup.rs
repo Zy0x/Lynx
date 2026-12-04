@@ -127,6 +127,9 @@ pub fn run_wakeup_boost(duration_ms: u64) -> String {
     write_opt("/dev/stune/top-app/schedtune.prefer_high_cap", "1");
     write_opt("/dev/stune/foreground/schedtune.boost", fg_boost);
     write_opt("/dev/cpuctl/top-app/cpu.shares", top_shares);
+    // Temporarily uncap system-background so fingerprint/biometric/keyguard HALs run unthrottled on wake
+    write_opt("/dev/cpuctl/system-background/cpu.uclamp.max", "max");
+    write_opt("/sys/fs/cgroup/system-background/cpu.uclamp.max", "max");
 
     // Elevate dynamic OPP floor across non-efficiency clusters without hardcoding frequencies
     let cpu = crate::hardware::capability::HardwareCapability::resolve_cpu();
@@ -245,6 +248,23 @@ pub fn run_wakeup_boost(duration_ms: u64) -> String {
             _ => tier.balance_schedutil_rates(true, is_single).0,
         };
         write_opt("/sys/devices/system/cpu/cpufreq/schedutil/up_rate_limit_us", global_restored_up);
+
+        if !std::path::Path::new("/dev/lynx_active_game").exists() {
+            let sysbg_pct = tier.background_uclamp_max_pct(&latest_profile).map(|(_, s)| s);
+            for dir in ["/dev/cpuctl", "/sys/fs/cgroup"] {
+                let p = format!("{}/system-background/cpu.uclamp.max", dir);
+                if std::path::Path::new(&p).exists() {
+                    let target = match sysbg_pct {
+                        Some(pct) => {
+                            let cur = std::fs::read_to_string(&p).ok();
+                            crate::subsystems::game::format_uclamp_min_for_max(pct, cur.as_deref())
+                        }
+                        None => "max".to_string(),
+                    };
+                    write_opt(&p, &target);
+                }
+            }
+        }
 
         match vendor {
             crate::hardware::detector::Vendor::Qualcomm => {

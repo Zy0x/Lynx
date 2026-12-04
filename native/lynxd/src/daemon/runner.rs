@@ -125,6 +125,7 @@ impl DaemonRunner {
         crate::subsystems::thermal::ThermalController::un_isolate_all_cpus();
         crate::subsystems::DevOptsController::apply_boot_blurs_policy();
         crate::subsystems::DevOptsController::recover_stale_game_overrides_on_boot();
+        crate::subsystems::MemoryController::sync_cached_process_cap();
 
         let mut boot_window_done = Self::read_uptime_secs().map(|u| u > 180.0).unwrap_or(false);
         if !boot_window_done && !matches!(initial_profile.as_str(), "performance" | "extreme") {
@@ -809,10 +810,10 @@ impl DaemonRunner {
                     sleep(Duration::from_millis(500));
                 }
             } else if current_screen == ScreenState::Off {
-                // Deep Sleep Shield: Unplugged & screen OFF sleeps in >= 2500ms intervals (5000ms if using
-                // dumpsys fallback) to avoid waking CPU 5x/sec while still catching screen-ON promptly
-                // and dispatching Wakeup Boost once via `daemon_state.update_screen`.
-                let chunk_ms: u64 = if screen.active_node.is_some() { 2500 } else { 5000 };
+                // Deep Sleep Shield: Unplugged & screen OFF sleeps with CLOCK_MONOTONIC (never triggers
+                // RTC wake alarms during kernel suspend), while catching hardware-triggered Screen ON
+                // within <= 500ms via active sysfs node so `wakeup_boost` fires promptly on unlock.
+                let chunk_ms: u64 = if screen.active_node.is_some() { 500 } else { 2500 };
                 let total_chunks = ((sleep_duration.as_millis() as u64) / chunk_ms).max(1);
                 for _ in 0..total_chunks {
                     if !DaemonLifecycle::is_running() {

@@ -525,27 +525,28 @@ impl DeviceTier {
         } else if is_little {
             ("1500", "2500")
         } else {
-            ("4500", "1500")
+            ("2500", "2000")
         }
     }
 
     /// Universal background `cpu.uclamp.max` ceilings `(background_pct, system_background_pct)`.
     /// Keeps `top-app` and `foreground` uncapped (`max`) so multitasking & app launches never lag,
-    /// while giving Low-RAM/eMMC background workers slightly more breathing room so FBE/swap I/O never stalls.
+    /// preserves generous `system-background` headroom (85-90% balance) so fingerprint/biometric/keyguard HALs
+    /// never choke on wakeup, and protects Low-RAM/eMMC background I/O.
     pub fn background_uclamp_max_pct(&self, profile_name: &str) -> Option<(u32, u32)> {
         match profile_name {
             "balance" | "balanced" => {
                 if self.is_low_end_ram || self.is_emmc_primary {
-                    Some((45, 70))
+                    Some((45, 90))
                 } else {
-                    Some((35, 60))
+                    Some((35, 85))
                 }
             }
             "powersave" | "battery" => {
                 if self.is_low_end_ram || self.is_emmc_primary {
-                    Some((40, 60))
+                    Some((40, 80))
                 } else {
-                    Some((30, 50))
+                    Some((30, 75))
                 }
             }
             _ => None,
@@ -722,15 +723,15 @@ mod tests {
         assert_eq!(low_emmc.balance_schedutil_rates(false, false), ("2000", "2500"));
         assert_eq!(low_emmc.balance_schedutil_rates(true, true), ("1000", "4000"));
 
-        // High-RAM UFS filters short <4.5ms Big-core idle wakes while launching apps instantly
+        // High-RAM UFS balances crisp Big-core wakeup/app-launch response (2.5ms) with clean idle filtering
         assert_eq!(ufs_8g.balance_schedutil_rates(true, false), ("1500", "2500"));
-        assert_eq!(ufs_8g.balance_schedutil_rates(false, false), ("4500", "1500"));
+        assert_eq!(ufs_8g.balance_schedutil_rates(false, false), ("2500", "2000"));
 
-        // Background uclamp caps protect Low-RAM/eMMC breathing room (45/70%) vs UFS (35/60%)
-        assert_eq!(low_emmc.background_uclamp_max_pct("balance"), Some((45, 70)));
-        assert_eq!(ufs_8g.background_uclamp_max_pct("balance"), Some((35, 60)));
-        assert_eq!(low_emmc.background_uclamp_max_pct("powersave"), Some((40, 60)));
-        assert_eq!(ufs_8g.background_uclamp_max_pct("powersave"), Some((30, 50)));
+        // Background uclamp caps protect Low-RAM/eMMC breathing room and system-background HAL headroom
+        assert_eq!(low_emmc.background_uclamp_max_pct("balance"), Some((45, 90)));
+        assert_eq!(ufs_8g.background_uclamp_max_pct("balance"), Some((35, 85)));
+        assert_eq!(low_emmc.background_uclamp_max_pct("powersave"), Some((40, 80)));
+        assert_eq!(ufs_8g.background_uclamp_max_pct("powersave"), Some((30, 75)));
         assert_eq!(ufs_8g.background_uclamp_max_pct("extreme"), None);
 
         // Display idle step-down gives Low-RAM/eMMC extra touch headroom
