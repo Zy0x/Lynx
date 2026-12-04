@@ -8,12 +8,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
@@ -23,19 +20,14 @@ import androidx.compose.material.icons.filled.SdStorage
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Usb
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,6 +41,7 @@ import com.noir.lynx.data.StorageVolumeInfo
 import com.noir.lynx.designsystem.card.LynxCard
 import com.noir.lynx.designsystem.card.UnsupportedBadge
 import com.noir.lynx.designsystem.controls.LynxActionButton
+import com.noir.lynx.designsystem.controls.LynxModalBottomSheet
 import com.noir.lynx.designsystem.controls.LynxNumericPresetRow
 import com.noir.lynx.designsystem.controls.LynxSwitch
 import com.noir.lynx.designsystem.theme.*
@@ -214,7 +207,7 @@ fun MountXStorageCard(
                                     )
                                     Text(
                                         text = "${nonStorageGroups.joinToString(", ") { it.shortTitle }} • Total $nonStorageBlockTotal blok",
-                                        fontSize = 10.sp,
+                                        fontSize = 11.sp,
                                         color = TextSecondary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -343,7 +336,7 @@ private fun BlockGroupDirectoryRow(
                 }
                 Text(
                     text = "$countLabel • $previewNames",
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     color = TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -358,7 +351,7 @@ private fun BlockGroupDirectoryRow(
                 }
                 Text(
                     text = metricLine,
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
                     color = grp.accent.copy(alpha = 0.9f),
                     maxLines = 1,
@@ -381,7 +374,6 @@ private fun BlockGroupDirectoryRow(
  * Presents group-level Induk tuning immediately at top + collapsible individual block inspector
  * with Writable/All filter & 12-item pagination so the sheet stays light and responsive.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun StorageBlockGroupBottomSheet(
     activeGroup: BlockGroupDescriptor,
@@ -391,133 +383,45 @@ private fun StorageBlockGroupBottomSheet(
     onRelockToMountX: () -> Unit,
     viewModel: LynxViewModel
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val maxSheetHeight = (LocalConfiguration.current.screenHeightDp * 0.88f).dp
+    val writableCount = activeGroup.devices.count { !it.isReadOnly }
+    val countSubtitle = if (writableCount < activeGroup.devices.size) {
+        "$writableCount dapat diatur dari ${activeGroup.devices.size} blok"
+    } else {
+        "${activeGroup.devices.size} blok aktif • Pengaturan Serentak"
+    }
+    val sheetSubtitle = if (activeGroup.busSubtitle.isNotBlank()) {
+        "${activeGroup.busSubtitle} • $countSubtitle"
+    } else {
+        countSubtitle
+    }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = BgCard,
-        dragHandle = {
-            Surface(
-                modifier = Modifier
-                    .padding(vertical = 10.dp)
-                    .size(width = 36.dp, height = 4.dp),
-                shape = RoundedCornerShape(2.dp),
-                color = BorderSubtle
-            ) {}
-        }
+    LynxModalBottomSheet(
+        title = activeGroup.title,
+        subtitle = sheetSubtitle,
+        onDismiss = onDismiss
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = maxSheetHeight)
-                .navigationBarsPadding()
-        ) {
-            // ── Sticky Sheet Header ──
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = activeGroup.accent.copy(alpha = 0.14f),
-                    border = BorderStroke(0.6.dp, activeGroup.accent.copy(alpha = 0.35f)),
-                    modifier = Modifier.size(38.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = activeGroup.icon,
-                            contentDescription = null,
-                            tint = activeGroup.accent,
-                            modifier = Modifier.size(19.dp)
-                        )
-                    }
-                }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = activeGroup.title,
-                            fontSize = 15.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        if (activeGroup.busSubtitle.isNotBlank()) {
-                            StorageMetaBadge(activeGroup.busSubtitle, activeGroup.accent)
-                        }
-                    }
-                    val writableCount = activeGroup.devices.count { !it.isReadOnly }
-                    Text(
-                        text = if (writableCount < activeGroup.devices.size) {
-                            "$writableCount dapat diatur dari ${activeGroup.devices.size} blok"
-                        } else {
-                            "${activeGroup.devices.size} blok aktif • Pengaturan Serentak"
-                        },
-                        fontSize = 11.sp,
-                        color = TextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.size(44.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup panel"),
-                        tint = TextSecondary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-
-            HorizontalDivider(color = BorderGlass, thickness = 0.6.dp, modifier = Modifier.padding(top = 6.dp))
-
-            // ── Scrollable Body Inside Sheet ──
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                if (activeGroup.volumes.isNotEmpty()) {
-                    CategoryVolumesSection(activeGroup = activeGroup)
-                    StorageSectionDivider()
-                }
-
-                CategoryMasterTuningSection(
-                    activeGroup = activeGroup,
-                    mountx = mountx,
-                    onRequestOverrideUnlock = onRequestOverrideUnlock,
-                    onRelockToMountX = onRelockToMountX,
-                    viewModel = viewModel
-                )
-
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (activeGroup.volumes.isNotEmpty()) {
+                CategoryVolumesSection(activeGroup = activeGroup)
                 StorageSectionDivider()
-
-                CategoryPerBlockSection(
-                    activeGroup = activeGroup,
-                    mountx = mountx,
-                    onRequestOverrideUnlock = onRequestOverrideUnlock,
-                    viewModel = viewModel
-                )
-
-                Spacer(Modifier.height(8.dp))
             }
+
+            CategoryMasterTuningSection(
+                activeGroup = activeGroup,
+                mountx = mountx,
+                onRequestOverrideUnlock = onRequestOverrideUnlock,
+                onRelockToMountX = onRelockToMountX,
+                viewModel = viewModel
+            )
+
+            StorageSectionDivider()
+
+            CategoryPerBlockSection(
+                activeGroup = activeGroup,
+                mountx = mountx,
+                onRequestOverrideUnlock = onRequestOverrideUnlock,
+                viewModel = viewModel
+            )
         }
     }
 }
@@ -570,7 +474,7 @@ private fun CategoryVolumesSection(activeGroup: BlockGroupDescriptor) {
                         if (total > 0L) {
                             Text(
                                 text = formatStorageGb(total),
-                                fontSize = 10.5.sp,
+                                fontSize = 11.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.SemiBold,
                                 color = TextPrimary
@@ -580,7 +484,7 @@ private fun CategoryVolumesSection(activeGroup: BlockGroupDescriptor) {
                     if (vol.mountPoint.isNotBlank()) {
                         Text(
                             text = vol.mountPoint,
-                            fontSize = 10.sp,
+                            fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
                             color = TextSecondary,
                             maxLines = 1,
@@ -656,15 +560,19 @@ private fun CategoryMasterTuningSection(
                         shape = RoundedCornerShape(8.dp),
                         color = AccentCyan.copy(alpha = 0.14f),
                         border = BorderStroke(0.6.dp, AccentCyan.copy(alpha = 0.4f)),
-                        modifier = Modifier.heightIn(min = 38.dp)
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
-                        Text(
-                            text = "Kunci ke MountX",
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = AccentCyan,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
-                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            Text(
+                                text = "Kunci ke MountX",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = AccentCyan
+                            )
+                        }
                     }
                 }
             }
@@ -705,9 +613,9 @@ private fun CategoryMasterTuningSection(
                         )
                         Text(
                             text = "Parameter blok ini dijaga agar tidak menimpa setting I/O MountX. Buka Override Lanjutan untuk mengaturnya dari Lynx.",
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             color = TextSecondary,
-                            lineHeight = 14.sp
+                            lineHeight = 15.sp
                         )
                     }
                 }
@@ -723,7 +631,7 @@ private fun CategoryMasterTuningSection(
         if (anyProtected) {
             Text(
                 text = "Sebagian blok dikunci MountX; perubahan induk hanya diterapkan ke ${unlockedWritableDevs.size} blok yang bebas.",
-                fontSize = 10.5.sp,
+                fontSize = 11.sp,
                 color = AccentOrange
             )
         }
@@ -873,15 +781,15 @@ private fun CategoryMasterTuningSection(
         ) {
             Text(
                 text = "CATATAN KARAKTERISTIK",
-                fontSize = 9.5.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = activeGroup.accent
             )
             Text(
                 text = categoryNote,
-                fontSize = 10.5.sp,
+                fontSize = 11.sp,
                 color = TextSecondary,
-                lineHeight = 14.5.sp
+                lineHeight = 15.sp
             )
         }
     }
@@ -1054,7 +962,7 @@ private fun IoBlockDevicePanel(
                 color = Color.Transparent,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 44.dp)
+                    .heightIn(min = 48.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1096,7 +1004,7 @@ private fun IoBlockDevicePanel(
                         }
                         Text(
                             text = metaLine,
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             color = TextSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -1125,13 +1033,13 @@ private fun IoBlockDevicePanel(
                     if (dev.isReadOnly) {
                         Text(
                             text = "Node blok ini bersifat Read-Only (ro=1, biasanya sistem/verity) sehingga kernel tidak menerima penulisan I/O.",
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             color = TextSecondary
                         )
                     } else if (isLockedByMountX) {
                         Text(
                             text = "Blok ini dilindungi oleh MountX. Aktifkan Override Lanjutan untuk mengedit langsung.",
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             color = AccentOrange
                         )
                         LynxActionButton(
@@ -1221,7 +1129,7 @@ private fun IoQueueTuningSection(
                 )
                 Text(
                     text = schedulerHeader,
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     color = TextSecondary
                 )
             }
@@ -1298,7 +1206,7 @@ private fun IoQueueTuningSection(
                 )
                 Text(
                     text = "Penempatan inti CPU & pengurangan beban pencatatan latar belakang",
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     color = TextSecondary
                 )
             }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -97,8 +98,10 @@ fun BatteryRuntimeCard(
                                 else -> "Akumulasi Siklus Sejak Reset Penuh"
                             },
                             style = MaterialTheme.typography.labelSmall,
-                            fontSize = 10.sp,
-                            color = TextSecondary
+                            fontSize = 11.sp,
+                            color = TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     Spacer(Modifier.height(4.dp))
@@ -123,7 +126,7 @@ fun BatteryRuntimeCard(
                                 stringResource(R.string.battery_unplug_details, stats.startClockTimeText, stats.dischargedMah)
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        fontSize = 10.5.sp,
+                        fontSize = 11.sp,
                         color = TextSecondary
                     )
                 }
@@ -142,7 +145,7 @@ fun BatteryRuntimeCard(
                         Text(
                             text = "Waktu Baterai",
                             style = MaterialTheme.typography.labelSmall,
-                            fontSize = 9.5.sp,
+                            fontSize = 11.sp,
                             color = TextSecondary
                         )
                         Spacer(Modifier.height(2.dp))
@@ -175,16 +178,20 @@ fun BatteryRuntimeCard(
                     Text(
                         text = "Proporsi Waktu Siklus Berjalan",
                         style = MaterialTheme.typography.labelSmall,
-                        fontSize = 10.5.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = TextPrimary
+                        color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
                     )
                     Text(
                         text = if (stats.deepSleepPercentage > 0) "Efisiensi Idle ${stats.deepSleepPercentage}%" else "Siklus Aktif",
                         style = MaterialTheme.typography.labelSmall,
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = AccentCyan
+                        color = AccentCyan,
+                        maxLines = 1
                     )
                 }
 
@@ -230,98 +237,97 @@ fun BatteryRuntimeCard(
 
                 Spacer(Modifier.height(10.dp))
 
-                // Three breakdown columns: screen on, deep sleep, and awake idle.
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    // 1. Screen on (SOT).
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = BgSurfaceLowest,
-                        border = BorderStroke(0.6.dp, AccentGreen.copy(alpha = 0.35f)),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Column(modifier = Modifier.padding(8.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(AccentGreen))
-                                Spacer(Modifier.width(5.dp))
-                                Text("Layar Aktif", fontSize = 10.sp, color = TextSecondary, maxLines = 1)
-                            }
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                text = stats.screenOnTimeText,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                color = AccentGreen
+                // Responsive breakdown columns: 3-col on wide screens, 2+1 Bento on narrow 360dp screens
+                val sotDetail = "${String.format(java.util.Locale.US, "%.1f", stats.screenOnRatioPercent)}% • -${stats.screenOnDischargedPercent}% (${stats.screenOnDischargedMah}mAh)"
+                val sleepDetail = "${String.format(java.util.Locale.US, "%.1f", stats.deepSleepRatioPercent)}% (${stats.deepSleepPercentage}% idle)"
+                val awakeDetail = "${String.format(java.util.Locale.US, "%.1f", stats.screenOffAwakeRatioPercent)}% • -${stats.screenOffDischargedPercent}% (${stats.screenOffDischargedMah}mAh)"
+
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    if (maxWidth >= 340.dp) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            RuntimeBreakdownTile(
+                                label = "Layar Aktif",
+                                value = stats.screenOnTimeText,
+                                detail = sotDetail,
+                                accent = AccentGreen,
+                                modifier = Modifier.weight(1f)
                             )
-                            Text(
-                                text = "${String.format(java.util.Locale.US, "%.1f", stats.screenOnRatioPercent)}% • -${stats.screenOnDischargedPercent}% (${stats.screenOnDischargedMah}mAh)",
-                                fontSize = 10.sp,
-                                color = TextSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                            RuntimeBreakdownTile(
+                                label = "Deep Sleep",
+                                value = stats.deepSleepTimeText,
+                                detail = sleepDetail,
+                                accent = AccentCyan,
+                                modifier = Modifier.weight(1f)
+                            )
+                            RuntimeBreakdownTile(
+                                label = "Siaga Bangun",
+                                value = stats.screenOffAwakeTimeText,
+                                detail = awakeDetail,
+                                accent = AccentOrange,
+                                modifier = Modifier.weight(1f)
                             )
                         }
-                    }
-
-                    // 2. Tidur Lelap (Deep Sleep)
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = BgSurfaceLowest,
-                        border = BorderStroke(0.6.dp, AccentCyan.copy(alpha = 0.35f)),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Column(modifier = Modifier.padding(8.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(AccentCyan))
-                                Spacer(Modifier.width(5.dp))
-                                Text("Deep Sleep", fontSize = 10.sp, color = TextSecondary, maxLines = 1)
+                    } else {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                RuntimeBreakdownTile(
+                                    label = "Layar Aktif",
+                                    value = stats.screenOnTimeText,
+                                    detail = sotDetail,
+                                    accent = AccentGreen,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                RuntimeBreakdownTile(
+                                    label = "Deep Sleep",
+                                    value = stats.deepSleepTimeText,
+                                    detail = sleepDetail,
+                                    accent = AccentCyan,
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                text = stats.deepSleepTimeText,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                color = AccentCyan
-                            )
-                            Text(
-                                text = "${String.format(java.util.Locale.US, "%.1f", stats.deepSleepRatioPercent)}% (${stats.deepSleepPercentage}% idle)",
-                                fontSize = 10.sp,
-                                color = TextSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    // 3. Siaga Bangun (Screen-Off Awake / Wakelock)
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = BgSurfaceLowest,
-                        border = BorderStroke(0.6.dp, AccentOrange.copy(alpha = 0.35f)),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Column(modifier = Modifier.padding(8.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(AccentOrange))
-                                Spacer(Modifier.width(5.dp))
-                                Text("Siaga Bangun", fontSize = 10.sp, color = TextSecondary, maxLines = 1)
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = BgSurfaceLowest,
+                                border = BorderStroke(0.6.dp, AccentOrange.copy(alpha = 0.35f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(AccentOrange))
+                                            Spacer(Modifier.width(5.dp))
+                                            Text("Siaga Bangun", fontSize = 11.5.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            text = awakeDetail,
+                                            fontSize = 11.sp,
+                                            color = TextSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Text(
+                                        text = stats.screenOffAwakeTimeText,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = AccentOrange
+                                    )
+                                }
                             }
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                text = stats.screenOffAwakeTimeText,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                color = AccentOrange
-                            )
-                            Text(
-                                text = "${String.format(java.util.Locale.US, "%.1f", stats.screenOffAwakeRatioPercent)}% • -${stats.screenOffDischargedPercent}% (${stats.screenOffDischargedMah}mAh)",
-                                fontSize = 10.sp,
-                                color = TextSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
                         }
                     }
                 }
@@ -342,7 +348,7 @@ fun BatteryRuntimeCard(
                 modifier = Modifier.weight(1f)
             ) {
                 Column(modifier = Modifier.padding(11.dp)) {
-                    Text("Laju Drain Layar Aktif", fontSize = 10.sp, color = TextSecondary, maxLines = 1)
+                    Text("Laju Drain Layar Aktif", fontSize = 11.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(3.dp))
                     Text(
                         text = stats.activeDrainRatePerHour,
@@ -361,7 +367,7 @@ fun BatteryRuntimeCard(
                 modifier = Modifier.weight(1f)
             ) {
                 Column(modifier = Modifier.padding(11.dp)) {
-                    Text(stringResource(R.string.battery_idle_drain_rate), fontSize = 10.sp, color = TextSecondary, maxLines = 1)
+                    Text(stringResource(R.string.battery_idle_drain_rate), fontSize = 11.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(3.dp))
                     Text(
                         text = stats.idleDrainRatePerHour,
@@ -388,7 +394,7 @@ fun BatteryRuntimeCard(
                 modifier = Modifier.weight(1f)
             ) {
                 Column(modifier = Modifier.padding(11.dp)) {
-                    Text(stringResource(R.string.battery_estimated_screen_remaining), fontSize = 10.sp, color = TextSecondary, maxLines = 1)
+                    Text(stringResource(R.string.battery_estimated_screen_remaining), fontSize = 11.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(3.dp))
                     Text(
                         text = stats.estimatedScreenRemainingText,
@@ -406,7 +412,7 @@ fun BatteryRuntimeCard(
                 modifier = Modifier.weight(1f)
             ) {
                 Column(modifier = Modifier.padding(11.dp)) {
-                    Text(stringResource(R.string.battery_estimated_standby_remaining), fontSize = 10.sp, color = TextSecondary, maxLines = 1)
+                    Text(stringResource(R.string.battery_estimated_standby_remaining), fontSize = 11.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(3.dp))
                     Text(
                         text = stats.estimatedStandbyRemainingText,
@@ -433,9 +439,61 @@ fun BatteryRuntimeCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Total Waktu Layar Mati (Deep Sleep + Siaga)", fontSize = 10.5.sp, color = TextSecondary)
-                Text(stats.screenOffTimeText, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                Text(
+                    text = "Total Layar Mati (Deep Sleep + Siaga)",
+                    fontSize = 11.sp,
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                )
+                Text(stats.screenOffTimeText, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
             }
+        }
+    }
+}
+
+@Composable
+private fun RuntimeBreakdownTile(
+    label: String,
+    value: String,
+    detail: String,
+    accent: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = BgSurfaceLowest,
+        border = BorderStroke(0.6.dp, accent.copy(alpha = 0.35f)),
+        modifier = modifier
+    ) {
+        Column(modifier = Modifier.padding(9.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(accent))
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = label,
+                    fontSize = 11.5.sp,
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = value,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                color = accent,
+                maxLines = 1
+            )
+            Text(
+                text = detail,
+                fontSize = 11.sp,
+                color = TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

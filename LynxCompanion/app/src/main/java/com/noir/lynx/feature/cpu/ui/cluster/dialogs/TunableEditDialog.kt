@@ -1,10 +1,10 @@
 package com.noir.lynx.feature.cpu.ui.cluster.dialogs
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
@@ -33,7 +33,7 @@ fun TunableEditDialog(
 ) {
     var editValueText by remember { mutableStateOf(tunable.currentValue) }
     val isPerfCluster = policyId > 0
-    val clusterAccent = if (isPerfCluster) AccentOrange else AccentCyan
+    val clusterAccent = if (isPerfCluster) AccentOrange else MaterialTheme.colorScheme.primary
 
     val cleanTitle = when (tunable.key.lowercase()) {
         "up_rate_limit_us", "rate_limit_us" -> stringResource(R.string.tunable_ramp_up_title)
@@ -120,21 +120,27 @@ fun TunableEditDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = BgCard,
+        containerColor = BgModalSheet,
+        shape = RoundedCornerShape(20.dp),
         titleContentColor = TextPrimary,
         title = {
             Text(
                 text = stringResource(R.string.cpu_cluster_edit_param_title, cleanTitle),
-                fontSize = 15.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
             )
         },
         text = {
-            Column(Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .imePadding()
+            ) {
                 Text(
                     text = stringResource(R.string.cpu_cluster_sysfs_node, tunable.key),
                     color = TextSecondary,
-                    fontSize = 11.sp,
+                    fontSize = 11.5.sp,
                     fontFamily = FontFamily.Monospace,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
@@ -151,12 +157,12 @@ fun TunableEditDialog(
                         focusedBorderColor = clusterAccent,
                         unfocusedBorderColor = BorderGlass,
                         focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary
                     )
                 )
 
                 if (conversionPreview != null) {
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -165,11 +171,11 @@ fun TunableEditDialog(
                             imageVector = Icons.Default.Info,
                             contentDescription = null,
                             tint = clusterAccent,
-                            modifier = Modifier.size(13.dp)
+                            modifier = Modifier.size(14.dp)
                         )
                         Text(
                             text = conversionPreview,
-                            fontSize = 11.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Medium,
                             color = clusterAccent
                         )
@@ -180,32 +186,48 @@ fun TunableEditDialog(
                     Spacer(Modifier.height(12.dp))
                     Text(
                         text = stringResource(R.string.cpu_cluster_recommended_quick_options),
-                        fontSize = 11.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = TextSecondary
                     )
                     Spacer(Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        quickSuggestions.forEach { (valStr, labelStr) ->
-                            val isSelected = editValueText.trim() == valStr
-                            Surface(
-                                onClick = { editValueText = valStr },
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (isSelected) clusterAccent.copy(alpha = 0.2f) else BgElevated,
-                                border = BorderStroke(1.dp, if (isSelected) clusterAccent else BorderGlass)
+                        quickSuggestions.chunked(2).forEach { rowChips ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Text(
-                                    text = labelStr,
-                                    fontSize = 10.5.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isSelected) clusterAccent else TextPrimary,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
-                                )
+                                rowChips.forEach { (valStr, labelStr) ->
+                                    val isSelected = editValueText.trim() == valStr
+                                    Surface(
+                                        onClick = { editValueText = valStr },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (isSelected) clusterAccent.copy(alpha = 0.2f) else BgElevated,
+                                        border = BorderStroke(1.dp, if (isSelected) clusterAccent else BorderGlass),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 44.dp)
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+                                        ) {
+                                            Text(
+                                                text = labelStr,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                                color = if (isSelected) clusterAccent else TextPrimary,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                                if (rowChips.size == 1) {
+                                    Spacer(Modifier.weight(1f))
+                                }
                             }
                         }
                     }
@@ -213,17 +235,28 @@ fun TunableEditDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                if (editValueText.isNotBlank()) {
-                    onApply(policyId, gov, tunable.key, editValueText.trim())
-                    onDismiss()
-                }
-            }) {
-                Text(stringResource(R.string.action_apply), color = clusterAccent, fontWeight = FontWeight.Bold)
+            Button(
+                onClick = {
+                    if (editValueText.isNotBlank()) {
+                        onApply(policyId, gov, tunable.key, editValueText.trim())
+                        onDismiss()
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = clusterAccent,
+                    contentColor = BgDeepOled
+                ),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(stringResource(R.string.action_apply), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
                 Text(stringResource(R.string.action_cancel), color = TextSecondary)
             }
         }

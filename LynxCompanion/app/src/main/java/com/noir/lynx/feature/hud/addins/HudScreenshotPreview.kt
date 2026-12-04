@@ -10,6 +10,7 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
@@ -24,6 +25,7 @@ import android.widget.TextView
 import androidx.annotation.Keep
 import com.noir.lynx.R
 import com.noir.lynx.core.locale.AppLocale
+import com.noir.lynx.feature.hud.overlay.readHudBadgeBounds
 import kotlin.math.abs
 
 /**
@@ -44,21 +46,34 @@ class HudScreenshotPreview(private val context: Context) {
             dismissImmediate()
 
         val density = context.resources.displayMetrics.density
-        val cardWidth = (110 * density).toInt()
-        val cardHeight = (150 * density).toInt()
+        val cardWidth = (116 * density).toInt()
+        val cardHeight = (168 * density).toInt()
+        val safeBounds = readHudBadgeBounds(windows, null)
+        val initialPoint = safeBounds.place(
+            rawX = safeBounds.frame.left + (16 * density).toInt(),
+            rawY = safeBounds.frame.bottom - cardHeight - (16 * density).toInt(),
+            width = cardWidth,
+            height = cardHeight
+        )
 
         val params = WindowManager.LayoutParams(
             cardWidth,
             cardHeight,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_SECURE,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.BOTTOM or Gravity.START
-            x = (16 * density).toInt()
-            y = (24 * density).toInt()
+            gravity = Gravity.TOP or Gravity.START
+            if (Build.VERSION.SDK_INT >= 30) {
+                setFitInsetsTypes(0)
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else if (Build.VERSION.SDK_INT >= 28) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+            x = initialPoint.x
+            y = initialPoint.y
             setTitle("Lynx screenshot preview")
         }
 
@@ -133,7 +148,7 @@ class HudScreenshotPreview(private val context: Context) {
             background = btnBg
             val btnParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                (28 * density).toInt()
+                (44 * density).toInt()
             ).apply {
                 topMargin = (4 * density).toInt()
             }

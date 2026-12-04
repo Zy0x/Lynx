@@ -1,48 +1,56 @@
 package com.noir.lynx.feature.system.ui
 
-import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.core.locale.LynxText as Text
+import com.noir.lynx.core.locale.localizeUiText
+import com.noir.lynx.core.locale.localizedUiText
 import com.noir.lynx.data.LynxUiState
+import com.noir.lynx.designsystem.controls.LynxModalBottomSheet
+import com.noir.lynx.designsystem.controls.LynxSearchField
+import com.noir.lynx.designsystem.controls.LynxSegmentedTabRow
+import com.noir.lynx.designsystem.controls.LynxSubscreenTopBar
+import com.noir.lynx.designsystem.controls.LynxTabItem
 import com.noir.lynx.designsystem.controls.LynxTabPager
 import com.noir.lynx.designsystem.theme.*
 import com.noir.lynx.feature.system.model.AndroidCrashIncident
 import com.noir.lynx.feature.system.model.LogCategoryTab
 import com.noir.lynx.ui.*
+import kotlinx.coroutines.launch
 
 /**
  * LogDiagnosticsSubscreen — Pusat Log & Forensik Sistem.
- * Dirancang dengan arsitektur kompak, non-alarmist, dan kepatuhan target sentuh >= 48dp.
+ * Menggunakan LynxSubscreenTopBar, LynxSegmentedTabRow, virtualisasi LazyColumn,
+ * tata letak adaptif landscape/portrait, dan umpan balik Snackbar terpadu.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,8 +61,23 @@ fun LogDiagnosticsSubscreen(
 ) {
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
+    val snackbarHostState = LocalLynxSnackbar.current
+    val coroutineScope = rememberCoroutineScope()
     val diagState = uiState.diagnosticHubState
     val tabs = remember { LogCategoryTab.values().toList() }
+
+    fun copyAndNotify(text: String, feedbackMsg: String) {
+        if (text.isBlank()) {
+            coroutineScope.launch {
+                snackbarHostState?.showSnackbar(localizeUiText(context, "Belum ada log untuk disalin"))
+            }
+            return
+        }
+        clipboardManager.setText(AnnotatedString(text))
+        coroutineScope.launch {
+            snackbarHostState?.showSnackbar(localizeUiText(context, feedbackMsg))
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.selectDiagnosticTab(diagState.selectedTab)
@@ -63,88 +86,54 @@ fun LogDiagnosticsSubscreen(
     Scaffold(
         containerColor = BgDeepOled,
         topBar = {
-            Surface(
-                color = BgCard,
-                border = BorderStroke(1.dp, BorderGlass)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                ) {
-                    // Header Baris Utama: Tombol Kembali + Judul + Aksi Cepat
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(
-                            onClick = onBack,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(BgElevated)
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = com.noir.lynx.core.locale.localizedUiText("Kembali"),
-                                tint = TextPrimary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        Spacer(Modifier.width(10.dp))
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "Pusat Log & Forensik Sistem",
-                                color = TextPrimary,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
-                            )
-                            Text(
-                                "Deteksi Crash, Last Kmsg, Dropbox & Daemon",
-                                color = TextSecondary,
-                                fontSize = 11.sp,
-                                maxLines = 1
-                            )
-                        }
-
-                        // Tombol Aksi: Salin Ringkasan (48dp)
-                        IconButton(
-                            onClick = { viewModel.copyQuickDiagnosticSummary(context) },
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.ContentCopy,
-                                contentDescription = com.noir.lynx.core.locale.localizedUiText("Salin Ringkasan"),
-                                tint = AccentCyan,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        // Tombol Aksi: Ekspor Laporan ZIP (48dp)
-                        IconButton(
-                            onClick = { viewModel.exportDiagnosticZip(context) },
-                            enabled = !diagState.isExportingZip,
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            if (diagState.isExportingZip) {
-                                CircularProgressIndicator(color = AccentBlue, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                            } else {
-                                Icon(
-                                    Icons.Default.Share,
-                                    contentDescription = "Ekspor Laporan ZIP",
-                                    tint = AccentBlue,
-                                    modifier = Modifier.size(20.dp)
-                                )
+            LynxSubscreenTopBar(
+                title = "Pusat Log & Forensik Sistem",
+                subtitle = "Deteksi Crash, Last Kmsg, Dropbox & Daemon",
+                onBack = onBack,
+                backContentDescription = "Kembali",
+                categoryIcon = Icons.Default.Terminal,
+                categoryAccent = AccentCyan,
+                includeStatusBarPadding = true,
+                actions = {
+                    IconButton(
+                        onClick = {
+                            viewModel.copyQuickDiagnosticSummary(context)
+                            coroutineScope.launch {
+                                snackbarHostState?.showSnackbar(localizeUiText(context, "Ringkasan diagnostik disalin ke papan klip"))
                             }
+                        },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.ContentCopy,
+                            contentDescription = localizedUiText("Salin Ringkasan"),
+                            tint = AccentCyan,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = { viewModel.exportDiagnosticZip(context) },
+                        enabled = !diagState.isExportingZip,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        if (diagState.isExportingZip) {
+                            CircularProgressIndicator(
+                                color = AccentBlue,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        } else {
+                            Icon(
+                                Icons.Default.Share,
+                                contentDescription = localizedUiText("Ekspor Laporan ZIP"),
+                                tint = AccentBlue,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                     }
                 }
-            }
+            )
         }
     ) { innerPadding ->
         Box(
@@ -152,6 +141,20 @@ fun LogDiagnosticsSubscreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            val tabItems = remember(tabs) {
+                tabs.map { tab ->
+                    LynxTabItem(
+                        label = tab.title,
+                        icon = when (tab) {
+                            LogCategoryTab.KERNEL_PANIC -> Icons.Default.Warning
+                            LogCategoryTab.ANDROID_CRASH -> Icons.Default.BugReport
+                            LogCategoryTab.LYNX_DAEMON -> Icons.Default.Memory
+                            LogCategoryTab.LIVE_DMESG -> Icons.Default.Terminal
+                        }
+                    )
+                }
+            }
+
             LynxTabPager(
                 pageCount = tabs.size,
                 selectedPage = diagState.selectedTab.ordinal,
@@ -163,70 +166,27 @@ fun LogDiagnosticsSubscreen(
                 },
                 modifier = Modifier.fillMaxSize(),
                 tabRow = { activePage, onSelectPage ->
-                    val safePage = activePage.coerceIn(0, tabs.lastIndex)
-                    // ── CATEGORY TAB BAR (Swipe-synced ScrollableTabRow) ───
-                    ScrollableTabRow(
-                        selectedTabIndex = safePage,
-                        containerColor = BgCard,
-                        contentColor = TextPrimary,
-                        edgePadding = 12.dp,
-                        indicator = { tabPositions ->
-                            if (safePage < tabPositions.size) {
-                                TabRowDefaults.SecondaryIndicator(
-                                    modifier = Modifier.tabIndicatorOffset(tabPositions[safePage]),
-                                    color = AccentCyan
-                                )
-                            }
-                        },
-                        divider = { HorizontalDivider(color = BorderGlass) }
-                    ) {
-                        tabs.forEachIndexed { index, tab ->
-                            val isSelected = safePage == index
-                            Tab(
-                                selected = isSelected,
-                                onClick = { onSelectPage(index) },
-                                modifier = Modifier.height(48.dp),
-                                text = {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(horizontal = 4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = when (tab) {
-                                                LogCategoryTab.KERNEL_PANIC -> Icons.Default.Warning
-                                                LogCategoryTab.ANDROID_CRASH -> Icons.Default.BugReport
-                                                LogCategoryTab.LYNX_DAEMON -> Icons.Default.Memory
-                                                LogCategoryTab.LIVE_DMESG -> Icons.Default.Terminal
-                                            },
-                                            contentDescription = null,
-                                            tint = if (isSelected) AccentCyan else TextSecondary,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            text = tab.title,
-                                            color = if (isSelected) TextPrimary else TextSecondary,
-                                            fontSize = 12.5.sp,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                        )
-                                    }
-                                }
-                            )
-                        }
-                    }
+                    LynxSegmentedTabRow(
+                        tabs = tabItems,
+                        selectedIndex = activePage.coerceIn(0, tabs.lastIndex),
+                        onSelect = onSelectPage
+                    )
                 }
             ) { page ->
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     when (tabs.getOrElse(page) { LogCategoryTab.KERNEL_PANIC }) {
                         LogCategoryTab.KERNEL_PANIC -> KernelPanicTabContent(
                             panic = diagState.kernelPanic,
                             onRefresh = { viewModel.loadKernelPanicDetails() },
                             onCopy = {
-                                clipboardManager.setText(AnnotatedString(diagState.kernelPanic.fullLog))
+                                copyAndNotify(
+                                    diagState.kernelPanic.fullLog,
+                                    "Log Kernel Panic disalin ke papan klip"
+                                )
                             }
                         )
                         LogCategoryTab.ANDROID_CRASH -> AndroidCrashTabContent(
@@ -240,14 +200,20 @@ fun LogDiagnosticsSubscreen(
                             onFilterChange = { viewModel.loadLynxDaemonLogs(it) },
                             onRefresh = { viewModel.loadLynxDaemonLogs(diagState.lynxDaemon.filter) },
                             onCopy = {
-                                clipboardManager.setText(AnnotatedString(diagState.lynxDaemon.logs.joinToString("\n")))
+                                copyAndNotify(
+                                    diagState.lynxDaemon.logs.joinToString("\n"),
+                                    "Log Lynx Daemon disalin ke papan klip"
+                                )
                             }
                         )
                         LogCategoryTab.LIVE_DMESG -> LiveDmesgTabContent(
                             dmesgState = uiState.dmesgState,
                             onLoadLogs = { viewModel.loadDmesgLog(it) },
                             onCopy = {
-                                clipboardManager.setText(AnnotatedString(uiState.dmesgState.logs.joinToString("\n")))
+                                copyAndNotify(
+                                    uiState.dmesgState.logs.joinToString("\n"),
+                                    "Log Live Dmesg disalin ke papan klip"
+                                )
                             }
                         )
                     }
@@ -256,58 +222,70 @@ fun LogDiagnosticsSubscreen(
 
             // ── MODAL SHEET FOR CRASH DETAIL INCIDENT ────────────────────────
             diagState.androidCrashes.selectedIncident?.let { incident ->
-                ModalBottomSheet(
-                    onDismissRequest = { viewModel.selectAndroidCrashIncident(null) },
-                    containerColor = BgCard,
-                    scrimColor = Color.Black.copy(alpha = 0.65f)
+                val screenHeightDp = LocalConfiguration.current.screenHeightDp.dp
+                val crashLines = remember(incident.fullLog) { incident.fullLog.lines() }
+
+                LynxModalBottomSheet(
+                    title = incident.packageName,
+                    subtitle = "${incident.tag} • ${incident.timestamp}",
+                    onDismiss = { viewModel.selectAndroidCrashIncident(null) },
+                    scrollableBody = false
                 ) {
-                    Column(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 18.dp)
-                            .padding(bottom = 32.dp)
+                            .padding(bottom = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                Text(incident.packageName, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                Text("${incident.tag} • ${incident.timestamp}", color = AccentOrange, fontSize = 11.5.sp)
-                            }
-                            IconButton(
-                                onClick = {
-                                    clipboardManager.setText(AnnotatedString(incident.fullLog))
-                                },
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Icon(Icons.Default.ContentCopy, com.noir.lynx.core.locale.localizedUiText("Salin Stack Trace"), tint = AccentCyan, modifier = Modifier.size(20.dp))
-                            }
-                        }
-
-                        Spacer(Modifier.height(10.dp))
-
-                        Surface(
+                        Text(
+                            text = "JEJAK STACK TRACE",
+                            color = AccentOrange,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                copyAndNotify(
+                                    incident.fullLog,
+                                    "Stack trace crash disalin ke papan klip"
+                                )
+                            },
                             shape = RoundedCornerShape(10.dp),
-                            color = BgSurfaceLowest,
-                            border = BorderStroke(1.dp, BorderGlass),
+                            border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.5f)),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.ContentCopy,
+                                contentDescription = null,
+                                tint = AccentCyan,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text("Salin Stack Trace", color = AccentCyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = BgSurfaceLowest,
+                        border = BorderStroke(0.8.dp, BorderSubtle),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 180.dp, max = screenHeightDp * 0.52f)
+                    ) {
+                        LazyColumn(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(max = 420.dp)
+                                .padding(12.dp)
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(12.dp)
-                            ) {
+                            itemsIndexed(crashLines) { _, line ->
                                 Text(
-                                    incident.fullLog,
+                                    text = line,
                                     color = TextPrimary,
                                     fontSize = 11.sp,
                                     fontFamily = FontFamily.Monospace,
-                                    lineHeight = 15.sp
+                                    lineHeight = 15.5.sp
                                 )
                             }
                         }
@@ -325,202 +303,258 @@ private fun KernelPanicTabContent(
     onCopy: () -> Unit
 ) {
     var showRawBuffer by rememberSaveable { mutableStateOf(false) }
+    val showTerminal = showRawBuffer || panic.isAbnormalReboot
+    val rawLines = remember(panic.fullLog) {
+        if (panic.fullLog.isBlank()) emptyList() else panic.fullLog.lines()
+    }
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        if (panic.isAbnormalReboot) {
-            // Abnormal Reboot Alert Card
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = Color(0xFF281313),
-                border = BorderStroke(1.dp, Color(0xFFFF5252).copy(alpha = 0.6f)),
-                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(0.dp)
+    ) {
+        item(key = "panic_status_card") {
+            if (panic.isAbnormalReboot) {
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = Color(0xFF281313),
+                    border = BorderStroke(1.dp, AccentRed.copy(alpha = 0.6f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 8.dp)
+                            ) {
+                                Icon(Icons.Default.Warning, null, tint = AccentRed, modifier = Modifier.size(28.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        "TERDETEKSI REBOOT TIDAK WAJAR / KERNEL PANIC",
+                                        color = AccentRed,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp
+                                    )
+                                    Text(
+                                        "Boot Reason: ${panic.bootReason.ifBlank { "Unknown" }}",
+                                        color = TextSecondary,
+                                        fontSize = 11.5.sp
+                                    )
+                                }
+                            }
+                            IconButton(onClick = onRefresh, modifier = Modifier.size(48.dp)) {
+                                Icon(Icons.Default.Refresh, localizedUiText("Segarkan"), tint = AccentRed, modifier = Modifier.size(20.dp))
+                            }
+                        }
+
+                        if (panic.panicSignature.isNotBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color(0xFF1B0B0B),
+                                border = BorderStroke(0.8.dp, AccentRed.copy(alpha = 0.3f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    panic.panicSignature,
+                                    color = Color(0xFFFF8A80),
+                                    fontSize = 11.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    modifier = Modifier.padding(10.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = Color(0xFF0F1E16),
+                    border = BorderStroke(1.dp, AccentGreen.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp)
+                ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.padding(16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Icon(Icons.Default.Warning, null, tint = Color(0xFFFF5252), modifier = Modifier.size(28.dp))
-                            Spacer(Modifier.width(10.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp)
+                        ) {
+                            Icon(Icons.Default.CheckCircle, null, tint = AccentGreen, modifier = Modifier.size(30.dp))
+                            Spacer(Modifier.width(12.dp))
                             Column {
                                 Text(
-                                    "TERDETEKSI REBOOT TIDAK WAJAR / KERNEL PANIC",
-                                    color = Color(0xFFFF5252),
+                                    "Sistem Boot Normal & Bebas Panic",
+                                    color = AccentGreen,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp
+                                    fontSize = 13.5.sp
                                 )
                                 Text(
-                                    "Boot Reason: ${panic.bootReason.ifBlank { "Unknown" }}",
+                                    "Tidak ada rekaman kernel panic atau crash kernel pada sesi boot terakhir.",
                                     color = TextSecondary,
-                                    fontSize = 11.5.sp
+                                    fontSize = 11.5.sp,
+                                    lineHeight = 16.sp,
+                                    modifier = Modifier.padding(top = 2.dp)
                                 )
                             }
                         }
                         IconButton(onClick = onRefresh, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Default.Refresh, com.noir.lynx.core.locale.localizedUiText("Segarkan"), tint = Color(0xFFFF5252), modifier = Modifier.size(20.dp))
-                        }
-                    }
-
-                    if (panic.panicSignature.isNotBlank()) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFF1B0B0B),
-                            border = BorderStroke(0.8.dp, Color(0xFFFF5252).copy(alpha = 0.3f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                panic.panicSignature,
-                                color = Color(0xFFFF8A80),
-                                fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace,
-                                modifier = Modifier.padding(10.dp)
-                            )
+                            Icon(Icons.Default.Refresh, localizedUiText("Segarkan"), tint = AccentGreen, modifier = Modifier.size(20.dp))
                         }
                     }
                 }
             }
-        } else {
-            // Peaceful Clean Boot Card
+        }
+
+        item(key = "panic_metadata_card") {
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = Color(0xFF0F1E16),
-                border = BorderStroke(1.dp, AccentGreen.copy(alpha = 0.45f)),
-                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Icon(Icons.Default.CheckCircle, null, tint = AccentGreen, modifier = Modifier.size(32.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                "Sistem Boot Normal & Bebas Panic",
-                                color = AccentGreen,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.5.sp
-                            )
-                            Text(
-                                "Tidak ditemukan rekaman kernel panic, ramoops pstore, atau crash kernel pada sesi boot terakhir.",
-                                color = TextSecondary,
-                                fontSize = 11.sp,
-                                lineHeight = 15.sp,
-                                modifier = Modifier.padding(top = 2.dp)
-                            )
-                        }
-                    }
-                    IconButton(onClick = onRefresh, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Default.Refresh, com.noir.lynx.core.locale.localizedUiText("Segarkan"), tint = AccentGreen, modifier = Modifier.size(20.dp))
-                    }
-                }
-            }
-        }
-
-        // Metadata Details Card
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = BgCard,
-            border = BorderStroke(1.dp, BorderGlass),
-            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
-        ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("METADATA SESI REBOOT TERAKHIR", color = TextSecondary, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
-
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Alasan Boot (Boot Reason)", color = TextSecondary, fontSize = 11.5.sp)
-                    Text(panic.bootReason.ifBlank { "Normal Restart / Power On" }, color = TextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
-                }
-                HorizontalDivider(color = BorderGlass)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Sumber Buffer Log", color = TextSecondary, fontSize = 11.5.sp)
-                    Text(panic.logSource.ifBlank { "Hardware Ground Truth" }, color = TextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
-                }
-                HorizontalDivider(color = BorderGlass)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Status Integritas Kernel", color = TextSecondary, fontSize = 11.5.sp)
-                    Text(
-                        if (panic.isAbnormalReboot) "Memerlukan Penyelidikan" else "Stabil & Optimal",
-                        color = if (panic.isAbnormalReboot) Color(0xFFFF5252) else AccentGreen,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-        }
-
-        // Collapsible Raw Log Inspector
-        OutlinedButton(
-            onClick = { showRawBuffer = !showRawBuffer },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .padding(bottom = 8.dp),
-            shape = RoundedCornerShape(10.dp),
-            border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.45f)),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentCyan)
-        ) {
-            Icon(if (showRawBuffer) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(
-                if (showRawBuffer) "Sembunyikan Buffer Mentah" else "Lihat Buffer Mentah Kmsg / Dropbox",
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
-
-        if (showRawBuffer || panic.isAbnormalReboot) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = BgSurfaceLowest,
-                border = BorderStroke(1.dp, BorderGlass),
+                shape = RoundedCornerShape(22.dp),
+                color = BgCard,
+                border = BorderStroke(0.8.dp, BorderSubtle),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 180.dp, max = 380.dp)
+                    .padding(bottom = 12.dp)
             ) {
-                Column(modifier = Modifier.fillMaxSize()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("METADATA SESI REBOOT TERAKHIR", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Alasan Boot", color = TextSecondary, fontSize = 12.sp)
+                        Text(panic.bootReason.ifBlank { "Normal Restart / Power On" }, color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    HorizontalDivider(color = BorderSubtle)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Sumber Buffer Log", color = TextSecondary, fontSize = 12.sp)
+                        Text(panic.logSource.ifBlank { "Hardware Ground Truth" }, color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    HorizontalDivider(color = BorderSubtle)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Status Integritas Kernel", color = TextSecondary, fontSize = 12.sp)
+                        Text(
+                            if (panic.isAbnormalReboot) "Memerlukan Penyelidikan" else "Stabil & Optimal",
+                            color = if (panic.isAbnormalReboot) AccentRed else AccentGreen,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+
+        item(key = "panic_toggle_raw") {
+            OutlinedButton(
+                onClick = { showRawBuffer = !showRawBuffer },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp)
+                    .heightIn(min = 48.dp),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.45f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentCyan)
+            ) {
+                Icon(if (showRawBuffer) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    if (showRawBuffer) "Sembunyikan Buffer Mentah" else "Lihat Buffer Mentah Kmsg / Dropbox",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+
+        if (showTerminal) {
+            item(key = "panic_raw_header") {
+                Surface(
+                    shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
+                    color = BgElevated,
+                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(BgElevated)
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("REKAMAN BUFFER MENTAH (RAW KMSG)", color = TextSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("REKAMAN BUFFER MENTAH (RAW KMSG)", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         IconButton(onClick = onCopy, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Default.ContentCopy, com.noir.lynx.core.locale.localizedUiText("Salin Log"), tint = AccentCyan, modifier = Modifier.size(18.dp))
-                        }
-                    }
-
-                    if (panic.isLoading) {
-                        Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = AccentCyan, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
-                        }
-                    } else {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .verticalScroll(rememberScrollState())
-                                .padding(12.dp)
-                        ) {
-                            Text(
-                                text = panic.fullLog,
-                                color = TextPrimary,
-                                fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace,
-                                lineHeight = 15.sp
-                            )
+                            Icon(Icons.Default.ContentCopy, localizedUiText("Salin Log"), tint = AccentCyan, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
             }
+
+            if (panic.isLoading) {
+                item(key = "panic_raw_loading") {
+                    Surface(
+                        shape = RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp),
+                        color = BgSurfaceLowest,
+                        border = BorderStroke(0.8.dp, BorderSubtle),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(160.dp)
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = AccentCyan, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+                        }
+                    }
+                }
+            } else if (rawLines.isEmpty()) {
+                item(key = "panic_raw_empty") {
+                    Surface(
+                        shape = RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp),
+                        color = BgSurfaceLowest,
+                        border = BorderStroke(0.8.dp, BorderSubtle),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Buffer mentah kosong.",
+                            color = TextTertiary,
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(14.dp)
+                        )
+                    }
+                }
+            } else {
+                itemsIndexed(rawLines, key = { idx, _ -> "panic_line_$idx" }) { _, line ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .terminalLineContainer()
+                            .padding(horizontal = 12.dp, vertical = 1.dp)
+                    ) {
+                        Text(
+                            text = line,
+                            color = TextPrimary,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                            lineHeight = 15.sp
+                        )
+                    }
+                }
+                item(key = "panic_raw_footer") {
+                    TerminalBottomCap()
+                }
+            }
         }
 
-        Spacer(modifier = Modifier.height(135.dp).navigationBarsPadding())
+        item(key = "panic_bottom_spacer") {
+            Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding())
+        }
     }
 }
 
@@ -540,73 +574,96 @@ private fun AndroidCrashTabContent(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        // Header Summary Card
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = if (crashState.incidents.isEmpty()) Color(0xFF0F1E16) else BgCard,
-            border = BorderStroke(1.dp, if (crashState.incidents.isEmpty()) AccentGreen.copy(alpha = 0.45f) else BorderGlass),
-            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
-        ) {
-            Row(
-                modifier = Modifier.padding(14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item(key = "crash_header_card") {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = if (crashState.incidents.isEmpty()) Color(0xFF0F1E16) else BgCard,
+                border = BorderStroke(0.8.dp, if (crashState.incidents.isEmpty()) AccentGreen.copy(alpha = 0.45f) else BorderSubtle),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                    Icon(
-                        if (crashState.incidents.isEmpty()) Icons.Default.CheckCircle else Icons.Default.BugReport,
-                        null,
-                        tint = if (crashState.incidents.isEmpty()) AccentGreen else AccentOrange,
-                        modifier = Modifier.size(28.dp)
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            if (crashState.incidents.isEmpty()) "Semua Aplikasi Berjalan Stabil" else "${crashState.incidents.size} Rekaman Crash / ANR Terdeteksi",
-                            color = if (crashState.incidents.isEmpty()) AccentGreen else TextPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp)
+                    ) {
+                        Icon(
+                            if (crashState.incidents.isEmpty()) Icons.Default.CheckCircle else Icons.Default.BugReport,
+                            null,
+                            tint = if (crashState.incidents.isEmpty()) AccentGreen else AccentOrange,
+                            modifier = Modifier.size(28.dp)
                         )
-                        Text(
-                            if (crashState.incidents.isEmpty()) "Tidak ada laporan force close atau freeze di Dropbox sistem" else "Laporan error aplikasi yang tercatat oleh Android Dropbox",
-                            color = TextSecondary,
-                            fontSize = 11.sp
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                if (crashState.incidents.isEmpty()) "Semua Aplikasi Berjalan Stabil" else "${crashState.incidents.size} Rekaman Crash / ANR Terdeteksi",
+                                color = if (crashState.incidents.isEmpty()) AccentGreen else TextPrimary,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                if (crashState.incidents.isEmpty()) "Tidak ada laporan force close di Dropbox sistem" else "Laporan error aplikasi dari Android Dropbox",
+                                color = TextSecondary,
+                                fontSize = 11.5.sp
+                            )
+                        }
+                    }
+                    IconButton(onClick = onRefresh, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            Icons.Default.Refresh,
+                            localizedUiText("Segarkan"),
+                            tint = if (crashState.incidents.isEmpty()) AccentGreen else AccentCyan,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
-                }
-                IconButton(onClick = onRefresh, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.Refresh, com.noir.lynx.core.locale.localizedUiText("Segarkan"), tint = if (crashState.incidents.isEmpty()) AccentGreen else AccentCyan, modifier = Modifier.size(20.dp))
                 }
             }
         }
 
         if (crashState.incidents.isNotEmpty()) {
-            // Filter Chips Row
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                val filters = listOf(
-                    "ALL" to "Semua (${crashState.incidents.size})",
-                    "CRASH" to "Force Close",
-                    "ANR" to "ANR (Macet)"
-                )
-                filters.forEach { (key, label) ->
-                    val isSel = selectedFilter == key
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (isSel) AccentCyan.copy(alpha = 0.2f) else BgElevated,
-                        border = BorderStroke(1.dp, if (isSel) AccentCyan else BorderGlass),
-                        modifier = Modifier.height(44.dp).clickable { selectedFilter = key }
-                    ) {
-                        Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                            Text(
-                                label,
-                                color = if (isSel) AccentCyan else TextSecondary,
-                                fontSize = 11.5.sp,
-                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
-                            )
+            item(key = "crash_filters") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val filters = listOf(
+                        "ALL" to "Semua (${crashState.incidents.size})",
+                        "CRASH" to "Force Close",
+                        "ANR" to "ANR (Macet)"
+                    )
+                    filters.forEach { (key, label) ->
+                        val isSel = selectedFilter == key
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isSel) AccentCyan.copy(alpha = 0.2f) else BgElevated,
+                            border = BorderStroke(0.8.dp, if (isSel) AccentCyan else BorderSubtle),
+                            modifier = Modifier
+                                .heightIn(min = 44.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { selectedFilter = key }
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    label,
+                                    color = if (isSel) AccentCyan else TextSecondary,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
+                                )
+                            }
                         }
                     }
                 }
@@ -614,96 +671,111 @@ private fun AndroidCrashTabContent(
         }
 
         if (crashState.isLoading) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = AccentCyan, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+            item(key = "crash_loading") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(180.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = AccentCyan, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+                }
             }
         } else if (filteredIncidents.isEmpty() && crashState.incidents.isNotEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Tidak ada insiden yang cocok dengan filter yang dipilih.", color = TextSecondary, fontSize = 12.sp)
+            item(key = "crash_filter_empty") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 36.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Tidak ada insiden yang cocok dengan filter yang dipilih.", color = TextSecondary, fontSize = 12.sp)
+                }
             }
         } else if (crashState.incidents.isEmpty()) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = BgCard,
-                border = BorderStroke(1.dp, BorderGlass),
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("MONITOR STABILITAS ANDROID", color = AccentGreen, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        "Android Dropbox berfungsi sebagai perekam sistemik saat terjadi kegagalan eksekusi aplikasi atau watchdog timeout. Saat ini sistem Anda bersih tanpa riwayat crash.",
-                        color = TextSecondary,
-                        fontSize = 11.5.sp,
-                        lineHeight = 16.sp
-                    )
+            item(key = "crash_clean_card") {
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = BgCard,
+                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("MONITOR STABILITAS ANDROID", color = AccentGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Android Dropbox merekam kegagalan eksekusi aplikasi atau watchdog timeout. Saat ini sistem bersih tanpa riwayat crash.",
+                            color = TextSecondary,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp
+                        )
+                    }
                 }
             }
         } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 135.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                itemsIndexed(filteredIncidents, key = { index, incident -> "${incident.id}_$index" }) { _, incident ->
-                    val isAnr = incident.tag.contains("anr", ignoreCase = true)
-                    val tagColor = if (isAnr) AccentOrange else Color(0xFFFF5252)
+            itemsIndexed(filteredIncidents, key = { index, incident -> "${incident.id}_$index" }) { _, incident ->
+                val isAnr = incident.tag.contains("anr", ignoreCase = true)
+                val tagColor = if (isAnr) AccentOrange else AccentRed
 
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = BgElevated,
-                        border = BorderStroke(1.dp, BorderGlass),
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onSelectIncident(incident) }
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = BgCard,
+                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { onSelectIncident(incident) }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = tagColor.copy(alpha = 0.18f),
+                            border = BorderStroke(0.8.dp, tagColor.copy(alpha = 0.45f))
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = tagColor.copy(alpha = 0.18f),
-                                border = BorderStroke(1.dp, tagColor.copy(alpha = 0.45f))
-                            ) {
-                                Text(
-                                    if (isAnr) "ANR (MACET)" else "FORCE CLOSE",
-                                    color = tagColor,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                                )
-                            }
-                            Spacer(Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    incident.packageName,
-                                    color = TextPrimary,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    incident.stackTraceSnippet,
-                                    color = TextSecondary,
-                                    fontSize = 11.sp,
-                                    maxLines = 2,
-                                    lineHeight = 15.sp,
-                                    modifier = Modifier.padding(top = 2.dp)
-                                )
-                                Text(
-                                    incident.timestamp,
-                                    color = TextSecondary.copy(alpha = 0.7f),
-                                    fontSize = 9.5.sp,
-                                    modifier = Modifier.padding(top = 3.dp)
-                                )
-                            }
-                            Icon(Icons.Default.ChevronRight, null, tint = TextSecondary, modifier = Modifier.size(20.dp))
+                            Text(
+                                if (isAnr) "ANR" else "CRASH",
+                                color = tagColor,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                            )
                         }
+                        Spacer(Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                incident.packageName,
+                                color = TextPrimary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                incident.stackTraceSnippet,
+                                color = TextSecondary,
+                                fontSize = 11.5.sp,
+                                maxLines = 2,
+                                lineHeight = 15.5.sp,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 2.dp)
+                            )
+                            Text(
+                                incident.timestamp,
+                                color = TextTertiary,
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(top = 3.dp)
+                            )
+                        }
+                        Icon(Icons.Default.ChevronRight, null, tint = TextSecondary, modifier = Modifier.size(20.dp))
                     }
                 }
-
-                item(key = "crash_bottom_spacer") {
-                    Spacer(modifier = Modifier.height(16.dp))
-                }
             }
+        }
+
+        item(key = "crash_bottom_spacer") {
+            Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding())
         }
     }
 }
@@ -716,65 +788,268 @@ private fun LynxDaemonTabContent(
     onRefresh: () -> Unit,
     onCopy: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        // Daemon Engine Status Banner
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = BgCard,
-            border = BorderStroke(1.dp, BorderGlass),
-            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
-        ) {
-            Row(
-                modifier = Modifier.padding(14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+    val filters = remember {
+        listOf("ALL" to "Semua", "ERRORS" to "Error & Warn", "PROFILE" to "Profil Switch", "CHARGING" to "Charging")
+    }
+
+    @Composable
+    fun DaemonHeaderAndFilters() {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = BgCard,
+                border = BorderStroke(0.8.dp, BorderSubtle),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                    Icon(Icons.Default.Memory, null, tint = AccentCyan, modifier = Modifier.size(28.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Column {
-                        Text("Mesin Native Daemon (lynxd)", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp)
+                    ) {
+                        Icon(Icons.Default.Memory, null, tint = AccentCyan, modifier = Modifier.size(26.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text("Mesin Native Daemon (lynxd)", color = TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                "Profil: ${nativeStatus?.activeProfile?.uppercase() ?: "DORMANT"} • PID: ${nativeStatus?.daemonPid ?: "-"}",
+                                color = TextSecondary,
+                                fontSize = 11.5.sp
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = AccentGreen.copy(alpha = 0.15f),
+                        border = BorderStroke(0.8.dp, AccentGreen.copy(alpha = 0.45f))
+                    ) {
                         Text(
-                            "Profil: ${nativeStatus?.activeProfile?.uppercase() ?: "DORMANT"} • PID: ${nativeStatus?.daemonPid ?: "-"}",
-                            color = TextSecondary,
-                            fontSize = 11.sp
+                            if (nativeStatus?.daemonRunning == true) "AKTIF" else "STANDBY",
+                            color = AccentGreen,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
                 }
+            }
 
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = AccentGreen.copy(alpha = 0.15f),
-                    border = BorderStroke(0.8.dp, AccentGreen.copy(alpha = 0.45f))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 6.dp)
                 ) {
-                    Text(
-                        if (nativeStatus?.daemonRunning == true) "BERJALAN AKTIF" else "STANDBY",
-                        color = AccentGreen,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                    )
+                    items(filters) { (key, label) ->
+                        val isSel = daemonState.filter == key
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isSel) AccentCyan.copy(alpha = 0.2f) else BgElevated,
+                            border = BorderStroke(0.8.dp, if (isSel) AccentCyan else BorderSubtle),
+                            modifier = Modifier
+                                .heightIn(min = 44.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { onFilterChange(key) }
+                        ) {
+                            Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+                                Text(
+                                    label,
+                                    color = if (isSel) AccentCyan else TextSecondary,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Row {
+                    IconButton(onClick = onCopy, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Default.ContentCopy, localizedUiText("Salin Log"), tint = AccentCyan, modifier = Modifier.size(18.dp))
+                    }
+                    IconButton(onClick = onRefresh, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Default.Refresh, localizedUiText("Segarkan"), tint = AccentCyan, modifier = Modifier.size(20.dp))
+                    }
                 }
             }
         }
+    }
 
-        // Filter Bar & Action Row
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f).padding(end = 6.dp)) {
-                val filters = listOf("ALL" to "Semua", "ERRORS" to "Error & Warn", "PROFILE" to "Profil Switch", "CHARGING" to "Charging")
-                items(filters) { (key, label) ->
-                    val isSel = daemonState.filter == key
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isCompactHeight = maxHeight < 460.dp
+
+        if (!isCompactHeight) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                DaemonHeaderAndFilters()
+                Spacer(Modifier.height(10.dp))
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = BgSurfaceLowest,
+                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .heightIn(min = 240.dp)
+                ) {
+                    if (daemonState.isLoading) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = AccentCyan, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+                        }
+                    } else if (daemonState.logs.isEmpty()) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Belum ada entri log daemon.", color = TextTertiary, fontSize = 12.sp)
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(12.dp)
+                        ) {
+                            itemsIndexed(daemonState.logs) { _, line ->
+                                DaemonLogLineText(line)
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding())
+            }
+        } else {
+            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                item(key = "daemon_controls") {
+                    DaemonHeaderAndFilters()
+                    Spacer(Modifier.height(10.dp))
+                }
+                item(key = "daemon_term_top") {
+                    TerminalTopCap("LOG DAEMON")
+                }
+                if (daemonState.isLoading) {
+                    item(key = "daemon_term_loading") {
+                        TerminalStatusBox {
+                            CircularProgressIndicator(color = AccentCyan, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+                        }
+                    }
+                } else if (daemonState.logs.isEmpty()) {
+                    item(key = "daemon_term_empty") {
+                        TerminalStatusBox {
+                            Text("Belum ada entri log daemon.", color = TextTertiary, fontSize = 12.sp)
+                        }
+                    }
+                } else {
+                    itemsIndexed(daemonState.logs, key = { idx, _ -> "daemon_$idx" }) { _, line ->
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .terminalLineContainer()
+                                .padding(horizontal = 12.dp, vertical = 1.dp)
+                        ) {
+                            DaemonLogLineText(line)
+                        }
+                    }
+                    item(key = "daemon_term_bottom") {
+                        TerminalBottomCap()
+                    }
+                }
+                item(key = "daemon_bottom_spacer") {
+                    Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DaemonLogLineText(line: String) {
+    val lineColor = when {
+        line.contains("error", ignoreCase = true) || line.contains("fail", ignoreCase = true) -> AccentRed
+        line.contains("warn", ignoreCase = true) -> AccentOrange
+        line.contains("profile", ignoreCase = true) || line.contains("commit", ignoreCase = true) -> AccentCyan
+        line.contains("telemetr", ignoreCase = true) -> AccentGreen
+        else -> TextPrimary
+    }
+    Text(
+        text = line,
+        color = lineColor,
+        fontSize = 11.sp,
+        fontFamily = FontFamily.Monospace,
+        lineHeight = 15.sp
+    )
+}
+
+@Composable
+private fun LiveDmesgTabContent(
+    dmesgState: com.noir.lynx.data.DmesgLogState,
+    onLoadLogs: (String) -> Unit,
+    onCopy: () -> Unit
+) {
+    var searchFilter by remember { mutableStateOf(dmesgState.filter) }
+    val presets = remember {
+        listOf(
+            "cpu" to "⚡ CPU",
+            "kgsl|gpu|mali" to "🎮 GPU",
+            "thermal|temp" to "🌡️ Suhu",
+            "battery|charger" to "🔋 Baterai",
+            "panic|warn|error" to "⚠️ Warning"
+        )
+    }
+    val visibleLogs = remember(dmesgState.logs) { dmesgState.logs.takeLast(250) }
+
+    @Composable
+    fun DmesgControls() {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                LynxSearchField(
+                    value = searchFilter,
+                    onValueChange = {
+                        searchFilter = it
+                        onLoadLogs(it)
+                    },
+                    placeholder = "Filter dmesg (e.g. panic, thermal)...",
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 4.dp)
+                )
+                IconButton(onClick = onCopy, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Default.ContentCopy, localizedUiText("Salin"), tint = AccentCyan, modifier = Modifier.size(18.dp))
+                }
+                IconButton(onClick = { onLoadLogs(searchFilter) }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Default.Refresh, localizedUiText("Segarkan"), tint = AccentCyan, modifier = Modifier.size(20.dp))
+                }
+            }
+
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                items(presets) { (query, label) ->
+                    val isSel = searchFilter == query
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(10.dp),
                         color = if (isSel) AccentCyan.copy(alpha = 0.2f) else BgElevated,
-                        border = BorderStroke(1.dp, if (isSel) AccentCyan else BorderGlass),
-                        modifier = Modifier.height(44.dp).clip(RoundedCornerShape(8.dp)).clickable { onFilterChange(key) }
+                        border = BorderStroke(0.8.dp, if (isSel) AccentCyan else BorderSubtle),
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                val next = if (isSel) "" else query
+                                searchFilter = next
+                                onLoadLogs(next)
+                            }
                     ) {
-                        Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                        Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
                             Text(
                                 label,
                                 color = if (isSel) AccentCyan else TextSecondary,
@@ -785,177 +1060,157 @@ private fun LynxDaemonTabContent(
                     }
                 }
             }
-
-            Row {
-                IconButton(onClick = onCopy, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.ContentCopy, com.noir.lynx.core.locale.localizedUiText("Salin Log"), tint = AccentCyan, modifier = Modifier.size(18.dp))
-                }
-                IconButton(onClick = onRefresh, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.Refresh, com.noir.lynx.core.locale.localizedUiText("Segarkan"), tint = AccentCyan, modifier = Modifier.size(20.dp))
-                }
-            }
         }
+    }
 
-        // Terminal Log View
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = BgSurfaceLowest,
-            border = BorderStroke(1.dp, BorderGlass),
-            modifier = Modifier.fillMaxWidth().weight(1f)
-        ) {
-            if (daemonState.isLoading) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = AccentCyan, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
-                }
-            } else {
-                Column(
-                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isCompactHeight = maxHeight < 460.dp
+
+        if (!isCompactHeight) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                DmesgControls()
+                Spacer(Modifier.height(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = BgSurfaceLowest,
+                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .heightIn(min = 240.dp)
                 ) {
-                    daemonState.logs.forEach { line ->
-                        val lineColor = when {
-                            line.contains("error", ignoreCase = true) || line.contains("fail", ignoreCase = true) -> Color(0xFFFF5252)
-                            line.contains("warn", ignoreCase = true) -> AccentOrange
-                            line.contains("profile", ignoreCase = true) || line.contains("commit", ignoreCase = true) -> AccentCyan
-                            line.contains("telemetr", ignoreCase = true) -> AccentGreen
-                            else -> TextPrimary
+                    if (dmesgState.isLoading) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = AccentCyan, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
                         }
-                        Text(
-                            text = line,
-                            color = lineColor,
-                            fontSize = 10.5.sp,
-                            fontFamily = FontFamily.Monospace,
-                            lineHeight = 14.sp
-                        )
+                    } else if (visibleLogs.isEmpty()) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Tidak ada entri dmesg.", color = TextTertiary, fontSize = 12.sp)
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(12.dp)
+                        ) {
+                            itemsIndexed(visibleLogs) { _, line ->
+                                DmesgLogLineText(line)
+                            }
+                        }
                     }
                 }
+                Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding())
+            }
+        } else {
+            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                item(key = "dmesg_controls") {
+                    DmesgControls()
+                    Spacer(Modifier.height(8.dp))
+                }
+                item(key = "dmesg_term_top") {
+                    TerminalTopCap("LIVE DMESG")
+                }
+                if (dmesgState.isLoading) {
+                    item(key = "dmesg_term_loading") {
+                        TerminalStatusBox {
+                            CircularProgressIndicator(color = AccentCyan, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+                        }
+                    }
+                } else if (visibleLogs.isEmpty()) {
+                    item(key = "dmesg_term_empty") {
+                        TerminalStatusBox {
+                            Text("Tidak ada entri dmesg.", color = TextTertiary, fontSize = 12.sp)
+                        }
+                    }
+                } else {
+                    itemsIndexed(visibleLogs, key = { idx, _ -> "dmesg_$idx" }) { _, line ->
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .terminalLineContainer()
+                                .padding(horizontal = 12.dp, vertical = 1.dp)
+                        ) {
+                            DmesgLogLineText(line)
+                        }
+                    }
+                    item(key = "dmesg_term_bottom") {
+                        TerminalBottomCap()
+                    }
+                }
+                item(key = "dmesg_bottom_spacer") {
+                    Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding())
+                }
             }
         }
-
-        Spacer(modifier = Modifier.height(135.dp).navigationBarsPadding())
     }
 }
 
 @Composable
-private fun LiveDmesgTabContent(
-    dmesgState: com.noir.lynx.data.DmesgLogState,
-    onLoadLogs: (String) -> Unit,
-    onCopy: () -> Unit
-) {
-    var searchFilter by remember { mutableStateOf(dmesgState.filter) }
+private fun DmesgLogLineText(line: String) {
+    val lineColor = when {
+        line.contains("error", ignoreCase = true) || line.contains("panic", ignoreCase = true) || line.contains("fail", ignoreCase = true) -> AccentRed
+        line.contains("warn", ignoreCase = true) -> AccentOrange
+        line.contains("thermal", ignoreCase = true) -> AccentRed
+        line.contains("sched", ignoreCase = true) || line.contains("cpu", ignoreCase = true) -> AccentCyan
+        else -> TextPrimary
+    }
+    Text(
+        text = line,
+        color = lineColor,
+        fontSize = 11.sp,
+        fontFamily = FontFamily.Monospace,
+        lineHeight = 15.sp
+    )
+}
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        // Search bar & Action Buttons
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedTextField(
-                value = searchFilter,
-                onValueChange = {
-                    searchFilter = it
-                    onLoadLogs(it)
-                },
-                placeholder = { Text("Filter dmesg (e.g. panic, thermal)...", color = TextSecondary, fontSize = 11.5.sp) },
-                trailingIcon = {
-                    if (searchFilter.isNotBlank()) {
-                        IconButton(onClick = {
-                            searchFilter = ""
-                            onLoadLogs("")
-                        }, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Default.Close, com.noir.lynx.core.locale.localizedUiText("Hapus"), tint = TextSecondary, modifier = Modifier.size(16.dp))
-                        }
-                    }
-                },
-                modifier = Modifier.weight(1f).padding(end = 4.dp),
-                singleLine = true,
-                shape = RoundedCornerShape(10.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = AccentCyan,
-                    unfocusedBorderColor = BorderGlass,
-                    focusedTextColor = TextPrimary,
-                    unfocusedTextColor = TextPrimary,
-                    focusedContainerColor = BgCard,
-                    unfocusedContainerColor = BgCard
-                )
-            )
-            IconButton(onClick = onCopy, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Default.ContentCopy, com.noir.lynx.core.locale.localizedUiText("Salin"), tint = AccentCyan, modifier = Modifier.size(18.dp))
-            }
-            IconButton(onClick = { onLoadLogs(searchFilter) }, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Default.Refresh, com.noir.lynx.core.locale.localizedUiText("Segarkan"), tint = AccentCyan, modifier = Modifier.size(20.dp))
-            }
-        }
+private fun Modifier.terminalLineContainer(): Modifier = this
+    .background(BgSurfaceLowest)
+    .drawBehind {
+        val stroke = 0.8.dp.toPx()
+        drawLine(BorderSubtle, Offset(0f, 0f), Offset(0f, size.height), stroke)
+        drawLine(BorderSubtle, Offset(size.width, 0f), Offset(size.width, size.height), stroke)
+    }
 
-        // Quick Filter Preset Chips
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
-        ) {
-            val presets = listOf(
-                "cpu" to "⚡ CPU",
-                "kgsl|gpu|mali" to "🎮 GPU",
-                "thermal|temp" to "🌡️ Suhu",
-                "battery|charger" to "🔋 Baterai",
-                "panic|warn|error" to "⚠️ Warning"
-            )
-            items(presets) { (query, label) ->
-                val isSel = searchFilter == query
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = if (isSel) AccentCyan.copy(alpha = 0.2f) else BgElevated,
-                    border = BorderStroke(1.dp, if (isSel) AccentCyan else BorderGlass),
-                    modifier = Modifier.height(44.dp).clip(RoundedCornerShape(8.dp)).clickable {
-                        searchFilter = query
-                        onLoadLogs(query)
-                    }
-                ) {
-                    Box(modifier = Modifier.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-                        Text(
-                            label,
-                            color = if (isSel) AccentCyan else TextSecondary,
-                            fontSize = 11.sp,
-                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
-                        )
-                    }
-                }
-            }
-        }
+@Composable
+private fun TerminalTopCap(label: String) {
+    Surface(
+        shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
+        color = BgElevated,
+        border = BorderStroke(0.8.dp, BorderSubtle),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(
+            text = label,
+            color = TextSecondary,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+        )
+    }
+}
 
-        // Terminal Log View
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = BgSurfaceLowest,
-            border = BorderStroke(1.dp, BorderGlass),
-            modifier = Modifier.fillMaxWidth().weight(1f)
-        ) {
-            if (dmesgState.isLoading) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = AccentCyan, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
-                }
-            } else {
-                Column(
-                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)
-                ) {
-                    dmesgState.logs.takeLast(250).forEach { line ->
-                        val lineColor = when {
-                            line.contains("error", ignoreCase = true) || line.contains("panic", ignoreCase = true) || line.contains("fail", ignoreCase = true) -> Color(0xFFFF5252)
-                            line.contains("warn", ignoreCase = true) -> AccentOrange
-                            line.contains("thermal", ignoreCase = true) -> AccentRed
-                            line.contains("sched", ignoreCase = true) || line.contains("cpu", ignoreCase = true) -> AccentCyan
-                            else -> TextPrimary
-                        }
-                        Text(
-                            text = line,
-                            color = lineColor,
-                            fontSize = 10.5.sp,
-                            fontFamily = FontFamily.Monospace,
-                            lineHeight = 14.sp
-                        )
-                    }
-                }
-            }
-        }
+@Composable
+private fun TerminalBottomCap() {
+    Surface(
+        shape = RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp),
+        color = BgSurfaceLowest,
+        border = BorderStroke(0.8.dp, BorderSubtle),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(10.dp)
+    ) {}
+}
 
-        Spacer(modifier = Modifier.height(135.dp).navigationBarsPadding())
+@Composable
+private fun TerminalStatusBox(content: @Composable BoxScope.() -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp),
+        color = BgSurfaceLowest,
+        border = BorderStroke(0.8.dp, BorderSubtle),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(240.dp)
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center, content = content)
     }
 }

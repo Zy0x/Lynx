@@ -34,6 +34,7 @@ import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.designsystem.card.LynxCard
 import com.noir.lynx.designsystem.card.UnsupportedBadge
 import com.noir.lynx.designsystem.controls.LynxActionButton
+import com.noir.lynx.designsystem.controls.LynxConfirmDialog
 import com.noir.lynx.designsystem.controls.LynxNumericPresetRow
 import com.noir.lynx.designsystem.theme.*
 import com.noir.lynx.ui.LynxViewModel
@@ -92,72 +93,22 @@ fun MemoryVmZramCard(
     }
 
     if (showHazardConfirmDialog) {
-        AlertDialog(
-            onDismissRequest = { showHazardConfirmDialog = false },
-            containerColor = Color(0xFF10141F),
-            shape = RoundedCornerShape(18.dp),
-            icon = {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = AccentOrange.copy(alpha = 0.14f),
-                    border = BorderStroke(0.8.dp, AccentOrange.copy(alpha = 0.35f)),
-                    modifier = Modifier.size(46.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Default.Warning,
-                            contentDescription = null,
-                            tint = AccentOrange,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
+        val desc = if (stagedZramMb == 0) {
+            "ZRAM saat ini menyimpan ${formatZramGb(liveSwapUsedMb)} data swap. Menonaktifkan ZRAM akan memindahkan halaman tersebut kembali ke RAM fisik."
+        } else {
+            "Kapasitas ${formatZramGb(stagedZramMb)} melebihi rekomendasi 50% RAM (${formatZramGb(recommendedMaxZramMb)}). Pastikan algoritma kompresi cepat (${stagedAlgo.uppercase()}) aktif."
+        }
+        LynxConfirmDialog(
+            title = if (stagedZramMb == 0) "Nonaktifkan ZRAM?" else "Konfirmasi Kapasitas ZRAM",
+            message = desc,
+            confirmLabel = "Ya, Terapkan",
+            icon = Icons.Default.Warning,
+            accentColor = if (stagedZramMb == 0) AccentOrange else MaterialTheme.colorScheme.primary,
+            onConfirm = {
+                showHazardConfirmDialog = false
+                viewModel.applyZramConfiguration(stagedAlgo, stagedZramMb)
             },
-            title = {
-                Text(
-                    text = if (stagedZramMb == 0) "Nonaktifkan ZRAM?" else "Konfirmasi Kapasitas ZRAM",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
-                )
-            },
-            text = {
-                val desc = if (stagedZramMb == 0) {
-                    "ZRAM saat ini menyimpan ${formatZramGb(liveSwapUsedMb)} data swap. Menonaktifkan ZRAM akan memindahkan halaman tersebut kembali ke RAM fisik."
-                } else {
-                    "Kapasitas ${formatZramGb(stagedZramMb)} melebihi rekomendasi 50% RAM (${formatZramGb(recommendedMaxZramMb)}). Pastikan algoritma kompresi cepat (${stagedAlgo.uppercase()}) aktif."
-                }
-                Text(
-                    text = desc,
-                    fontSize = 12.5.sp,
-                    color = TextSecondary,
-                    lineHeight = 18.sp
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showHazardConfirmDialog = false
-                        viewModel.applyZramConfiguration(stagedAlgo, stagedZramMb)
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AccentCyan,
-                        contentColor = BgDeepOled
-                    ),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.heightIn(min = 44.dp)
-                ) {
-                    Text("Ya, Terapkan", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showHazardConfirmDialog = false },
-                    modifier = Modifier.heightIn(min = 44.dp)
-                ) {
-                    Text("Batal", color = TextSecondary)
-                }
-            }
+            onDismiss = { showHazardConfirmDialog = false }
         )
     }
 
@@ -188,7 +139,7 @@ fun MemoryVmZramCard(
                     ) {
                         Text(
                             text = activeText,
-                            fontSize = 9.5.sp,
+                            fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                             color = if (liveZramMb > 0) AccentCyan else TextSecondary,
@@ -219,7 +170,7 @@ fun MemoryVmZramCard(
                                 )
                                 Text(
                                     text = describeCompressionAlgo(stagedAlgo),
-                                    fontSize = 10.sp,
+                                    fontSize = 11.sp,
                                     color = AccentCyan.copy(alpha = 0.85f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -291,7 +242,7 @@ fun MemoryVmZramCard(
                                     } else {
                                         "Ketuk untuk memilih kapasitas GB"
                                     },
-                                    fontSize = 10.5.sp,
+                                    fontSize = 11.sp,
                                     color = if (isDirtySize) AccentCyan else TextSecondary,
                                     maxLines = 2,
                                     lineHeight = 14.sp,
@@ -378,7 +329,7 @@ fun MemoryVmZramCard(
                     ) {
                         Text(
                             text = "KUSTOM",
-                            fontSize = 9.5.sp,
+                            fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                             color = AccentPurple,

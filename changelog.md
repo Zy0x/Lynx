@@ -1,3 +1,26 @@
+# Lynx Universal [Perombakan Total Material Design 3, Konsolidasi Arsitektur UI & Standarisasi Ergonomi Menyeluruh] 7.0.0-RC537
+Released on: 2026-12-04
+> Lynx Kernel Manager v3.4.142 (Bundled `lynxd rev=1229`)
+
+### Fondasi Material Design 3 Sejati (`LynxTheme.kt`, `LynxThemeTokens.kt`, `MainActivity.kt`)
+- **Theme Engine MD3 Dinamis**: Memasang `LynxTheme` (`darkColorScheme`, `LynxTypography` dengan batas terbaca minimum `>= 11.sp`, `LynxShapes`) di `MainActivity.setContent` + `enableEdgeToEdge()`, menyalurkan warna aksen pengguna (`MaterialTheme.colorScheme.primary` & `LocalLynxAccent`) ke seluruh *Dashboard*, *Tuning*, *Tools*, dan *Settings*, serta menaikkan kontras `TextTertiary` ke `#8899B0` (lolos WCAG AA).
+- **Komponen UI Baku Material 3 (`LynxSegmentedTabRow.kt`, `LynxDialogsAndSheets.kt`)**:
+  - `LynxSegmentedTabRow`: Menggantikan `7` implementasi tab terpisah (`AudioTabRow`, `SystemTabRow`, `ThermalTabRow`, `BatterySubscreenTabRow`, `MemoryStorageTabRow`, `NetworkTabRow`, `CpuTabRow`, `GpuDisplayTabRow`, `EngineTabRow`, `ProfilesCategoryTabRow`, dan `ScrollableTabRow` pada Log Center) dengan target sentuh `>= 48.dp` serta *auto-scroll* horizontal pada 4 tab di layar sempit.
+  - `LynxSubscreenTopBar`, `LynxConfirmDialog`, `LynxModalBottomSheet`, & `LynxSearchField`: Menyatukan pola header sub-halaman (`48.dp` tombol kembali `AutoMirrored`), dialog konfirmasi destruktif, lembaran bawah dengan `.navigationBarsPadding()` + `.imePadding()` + scroll aman landscape, serta kotak pencarian standar.
+- **Penyempurnaan Kontrol Inti (`LynxCard.kt`, `LynxSwitch.kt`, `LynxNavigationCards.kt`, `LegacyUiTextResources.kt`)**: Memperbaiki bug ketukan `LynxSwitch` (ketuk baris = toggle, tombol `48.dp` info terpisah), memperbesar `ResetHeaderButton` ke `48.dp`, menambah bobot `weight(1f)` pada judul `SubsystemCategoryCard`/`ToolCategoryCard` agar lencana tidak terpotong, serta memecah `LegacyUiTextResources.kt` (`3.994` entri statis) menjadi 6 fungsi *chunk* guna menghindari batas *bytecode* `<clinit>` JVM.
+
+### Perombakan Shell, Navigasi, Sub-Halaman Tuning & Tools
+- **Shell & Ergonomi Navigasi (`MainDashboard.kt`, `TuningTabContent.kt`, `ToolsTabContent.kt`, `DashboardHeaderItem.kt`)**: Menyembunyikan *floating bottom capsule* + vinyet secara otomatis saat berada di sub-halaman detail (menghilangkan tumpukan *double-dock* serta spasi kosong ganda), memasang `SnackbarHost` MD3 di root, mengelompokkan 10 kartu *Tuning Hub* menjadi **4 kategori visual yang tenang**, dan memperbesar tombol tema/profil Dashboard (`44–48.dp`) + *grid* `2x2` responsif.
+- **Perbaikan Bug Fungsional & Pengaman Aksi Berisiko**:
+  - Menghapus duplikasi `CustomCurrentLimitDialog` ganda (`FastChargingControlCard` vs `BatteryRoute`) serta memperbaiki gesture grafik baterai terhadap `HorizontalPager`.
+  - Melengkapi `CpuSwipeableSubscreen` / `GpuSwipeableSubscreen` dengan inisialisasi `LaunchedEffect` & `onShowSwitchInfo`, menyatukan *picker* `CompactClusterRow`, memvirtualisasi tab log & diagnostik (`LazyColumn`), dan mencegah *collapse* kotak terminal di mode *landscape*.
+  - Menambahkan `LynxConfirmDialog` untuk aksi berisiko tinggi: Thermal *Safety Dominant (75°C)* & *Reset OEM Vendor*, GPU *Extreme* & *Purge Shader Cache*, Hapus Aturan Grafis, Audio *Reset 0 dB* / *Reload HAL* / *Restore OEM*, System *Restart Audioserver* / *Flush Log*, Flasher (*seluruh peringatan validasi ditampilkan + konfirmasi tanpa Auto-Backup*), pembatalan *Benchmark Studio* saat berjalan, serta pemulihan `mediaserver`/`cameraserver` di *Akselerasi Video & Codec*.
+  - Memangkas lebih dari `24` berkas/`7.990+` baris komponen mati & duplikat (*legacy cards* CPU/GPU/Baterai/Audio/Media serta *tool apung/overlay* yang tidak terhubung).
+
+### Perbaikan Floating HUD, Overlay & Paritas Bahasa
+- Menambahkan tombol tutup (`X`) konsisten pada seluruh `6` gaya *Classic Floating HUD*, memperbaiki *overflow* lebar `HudTopRibbon`/`HudDeckBanner`, memperjelas kontras `HudGhostText`, mengaktifkan *tap-to-open* `SidekickEdgeTab`, menyelaraskan preview `HudMiniSettings` dengan kapsul live, serta memperbaiki bug *cutout* `readHudBadgeBounds`, *style switch* `LynxToastOverlayService`, dan `RECEIVER_NOT_EXPORTED` di Android 13+.
+- Menyetarakan `5.689` `<string>` dan `4` `<plurals>` di `values`/`values-id`/`values-en` untuk seluruh teks hasil penyederhanaan & dialog konfirmasi baru (`131/131` tes JVM lulus termasuk `LocalizationParityTest`).
+
 # Lynx Universal [Paritas Penuh Lokalisasi Bahasa Indonesia & Inggris + Penjaga Otomatis Parity Test] 7.0.0-RC529
 Released on: 2026-12-02
 > Lynx Kernel Manager v3.4.141 (Bundled `lynxd rev=1221`)

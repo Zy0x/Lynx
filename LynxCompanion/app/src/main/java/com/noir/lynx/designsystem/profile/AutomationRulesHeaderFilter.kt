@@ -9,7 +9,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -18,21 +17,19 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.data.LynxUiState
+import com.noir.lynx.designsystem.controls.LynxSearchField
 import com.noir.lynx.designsystem.theme.*
 
 /**
  * AutomationSectionHeader — Clean, Proportional Header for App Rules.
- * Prevents horizontal squeezing and button collision on narrow displays.
+ * Enforces >= 44-48dp touch targets and clean Material 3 DropdownMenu styling.
  */
 @Composable
 fun AutomationSectionHeader(
@@ -47,6 +44,7 @@ fun AutomationSectionHeader(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val accent = MaterialTheme.colorScheme.primary
 
     Row(
         modifier = modifier
@@ -63,22 +61,22 @@ fun AutomationSectionHeader(
         ) {
             Text(
                 text = "Aturan Aplikasi",
-                color = TextSecondary.copy(alpha = 0.85f),
-                fontSize = 12.sp,
+                color = TextSecondary,
+                fontSize = 12.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.2.sp
             )
             Surface(
-                shape = RoundedCornerShape(5.dp),
-                color = Color(0xFF141824),
-                border = BorderStroke(0.5.dp, Color(0x18FFFFFF))
+                shape = RoundedCornerShape(6.dp),
+                color = BgElevated,
+                border = BorderStroke(0.6.dp, BorderSubtle)
             ) {
                 Text(
                     text = "${uiState.appProfileRules.size}",
-                    color = TextSecondary.copy(alpha = 0.75f),
-                    fontSize = 9.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
+                    color = TextSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                 )
             }
         }
@@ -95,40 +93,40 @@ fun AutomationSectionHeader(
                     viewModel.autoDetectAndSyncInstalledRules(context)
                 },
                 enabled = !uiState.isScanningInstalledGames,
-                shape = RoundedCornerShape(8.dp),
-                color = Color(0xFF141824),
-                border = BorderStroke(0.6.dp, Color(0x18FFFFFF)),
-                modifier = Modifier.height(36.dp)
+                shape = RoundedCornerShape(10.dp),
+                color = BgElevated,
+                border = BorderStroke(0.6.dp, BorderSubtle),
+                modifier = Modifier.heightIn(min = 44.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 9.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (uiState.isScanningInstalledGames) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(13.dp),
-                            color = AccentCyan,
+                            modifier = Modifier.size(14.dp),
+                            color = accent,
                             strokeWidth = 1.8.dp
                         )
-                        Spacer(Modifier.width(4.dp))
+                        Spacer(Modifier.width(5.dp))
                         Text(
                             text = "Pindai...",
-                            color = AccentCyan,
-                            fontSize = 11.sp,
+                            color = accent,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                     } else {
                         Icon(
                             imageVector = Icons.Default.Refresh,
                             contentDescription = null,
-                            tint = TextSecondary.copy(alpha = 0.85f),
-                            modifier = Modifier.size(14.dp)
+                            tint = TextSecondary,
+                            modifier = Modifier.size(15.dp)
                         )
-                        Spacer(Modifier.width(4.dp))
+                        Spacer(Modifier.width(5.dp))
                         Text(
                             text = "Pindai",
-                            color = TextSecondary.copy(alpha = 0.9f),
-                            fontSize = 11.sp,
+                            color = TextPrimary,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -141,26 +139,26 @@ fun AutomationSectionHeader(
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onAddAppClick()
                 },
-                shape = RoundedCornerShape(8.dp),
-                color = AccentCyan.copy(alpha = 0.14f),
-                border = BorderStroke(0.7.dp, AccentCyan.copy(alpha = 0.45f)),
-                modifier = Modifier.height(36.dp)
+                shape = RoundedCornerShape(10.dp),
+                color = accent.copy(alpha = 0.14f),
+                border = BorderStroke(0.8.dp, accent.copy(alpha = 0.45f)),
+                modifier = Modifier.heightIn(min = 44.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Default.Add,
                         contentDescription = null,
-                        tint = AccentCyan,
-                        modifier = Modifier.size(14.dp)
+                        tint = accent,
+                        modifier = Modifier.size(15.dp)
                     )
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(5.dp))
                     Text(
                         text = "Tambah",
-                        color = AccentCyan,
-                        fontSize = 11.5.sp,
+                        color = accent,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -168,117 +166,86 @@ fun AutomationSectionHeader(
 
             // Overflow Menu Button (⋮)
             Box {
-                Surface(
+                IconButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onOpenOverflowMenu()
                     },
-                    shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFF141824),
-                    border = BorderStroke(0.6.dp, Color(0x18FFFFFF)),
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(BgElevated)
+                        .border(0.6.dp, BorderSubtle, RoundedCornerShape(10.dp))
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Default.MoreVert,
-                            contentDescription = com.noir.lynx.core.locale.localizedUiText("Opsi Lainnya"),
-                            tint = TextSecondary.copy(alpha = 0.85f),
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Opsi Lainnya"),
+                        tint = TextSecondary,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
 
-                MaterialTheme(
-                    colorScheme = MaterialTheme.colorScheme.copy(
-                        surface = Color(0xFF141824),
-                        surfaceContainer = Color(0xFF141824),
-                        surfaceContainerHigh = Color(0xFF141824)
-                    )
+                DropdownMenu(
+                    expanded = showOverflowMenu,
+                    onDismissRequest = onOverflowMenuDismiss,
+                    modifier = Modifier
+                        .background(BgElevated)
+                        .border(0.8.dp, BorderGlass, RoundedCornerShape(12.dp))
+                        .widthIn(min = 200.dp)
                 ) {
-                    DropdownMenu(
-                        expanded = showOverflowMenu,
-                        onDismissRequest = onOverflowMenuDismiss,
-                        modifier = Modifier
-                            .background(Color(0xFF141824), RoundedCornerShape(12.dp))
-                            .border(0.8.dp, BorderGlass.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
-                            .clip(RoundedCornerShape(12.dp))
-                            .padding(vertical = 4.dp)
-                            .widthIn(min = 190.dp)
-                    ) {
-                        Surface(
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = "Pindai Ulang Seluruh Game",
+                                color = TextPrimary,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = null,
+                                tint = accent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        enabled = !uiState.isScanningInstalledGames,
+                        onClick = {
+                            onOverflowMenuDismiss()
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            viewModel.autoDetectAndSyncInstalledRules(context)
+                        }
+                    )
+
+                    if (uiState.appProfileRules.isNotEmpty()) {
+                        HorizontalDivider(
+                            color = BorderSubtle,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = "Hapus Semua Aturan",
+                                    color = AccentRed,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteOutline,
+                                    contentDescription = null,
+                                    tint = AccentRed,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
                             onClick = {
                                 onOverflowMenuDismiss()
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.autoDetectAndSyncInstalledRules(context)
-                            },
-                            enabled = !uiState.isScanningInstalledGames,
-                            shape = RoundedCornerShape(8.dp),
-                            color = Color.Transparent,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 8.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Refresh,
-                                    contentDescription = null,
-                                    tint = AccentCyan,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Spacer(Modifier.width(10.dp))
-                                Text(
-                                    text = "Pindai Ulang Seluruh Game",
-                                    color = TextPrimary,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
+                                onClearAllClick()
                             }
-                        }
-
-                        if (uiState.appProfileRules.isNotEmpty()) {
-                            HorizontalDivider(
-                                color = Color(0x18FFFFFF),
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                            Surface(
-                                onClick = {
-                                    onOverflowMenuDismiss()
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onClearAllClick()
-                                },
-                                shape = RoundedCornerShape(8.dp),
-                                color = Color.Transparent,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 8.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.DeleteOutline,
-                                        contentDescription = null,
-                                        tint = AccentRed,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Spacer(Modifier.width(10.dp))
-                                    Text(
-                                        text = "Hapus Semua Aturan",
-                                        color = AccentRed,
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                            }
-                        }
+                        )
                     }
                 }
             }
@@ -287,7 +254,7 @@ fun AutomationSectionHeader(
 }
 
 /**
- * AutomationSearchFilterBar — Clean Search & Segmented Filter Chips.
+ * AutomationSearchFilterBar — Standardized MD3 Search Field & >= 44dp Filter Chips.
  */
 @Composable
 fun AutomationSearchFilterBar(
@@ -301,76 +268,22 @@ fun AutomationSearchFilterBar(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val accent = MaterialTheme.colorScheme.primary
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Search Input (Height 38dp)
-        Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = Color(0xFF10141E),
-            border = BorderStroke(
-                0.6.dp,
-                if (searchQuery.isNotEmpty()) AccentCyan.copy(alpha = 0.5f) else Color(0x16FFFFFF)
-            ),
-            modifier = Modifier.fillMaxWidth().height(38.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Search,
-                    contentDescription = null,
-                    tint = if (searchQuery.isNotEmpty()) AccentCyan else TextSecondary.copy(alpha = 0.5f),
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (searchQuery.isEmpty()) {
-                        Text(
-                            text = "Cari aplikasi...",
-                            color = TextSecondary.copy(alpha = 0.45f),
-                            fontSize = 12.sp
-                        )
-                    }
-                    BasicTextField(
-                        value = searchQuery,
-                        onValueChange = onSearchQueryChange,
-                        singleLine = true,
-                        textStyle = androidx.compose.ui.text.TextStyle(
-                            color = TextPrimary,
-                            fontSize = 12.sp,
-                            fontFamily = FontFamily.Default
-                        ),
-                        cursorBrush = SolidColor(AccentCyan),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-                if (searchQuery.isNotEmpty()) {
-                    IconButton(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onSearchQueryChange("")
-                        },
-                        modifier = Modifier.size(22.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = com.noir.lynx.core.locale.localizedUiText("Hapus pencarian"),
-                            tint = TextSecondary,
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
-                }
-            }
-        }
+        LynxSearchField(
+            value = searchQuery,
+            onValueChange = onSearchQueryChange,
+            placeholder = "Cari aplikasi...",
+            accentColor = accent
+        )
 
-        // Filter Chips (Height 28dp)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             val filterOptions = listOf(
                 Triple("all", "Semua", totalCount),
@@ -380,12 +293,12 @@ fun AutomationSearchFilterBar(
             filterOptions.forEach { (filterKey, label, count) ->
                 val isSelected = selectedFilter == filterKey
                 val animBg by animateColorAsState(
-                    targetValue = if (isSelected) AccentCyan.copy(alpha = 0.16f) else Color(0xFF10141E),
+                    targetValue = if (isSelected) accent.copy(alpha = 0.16f) else BgSurfaceLow,
                     animationSpec = tween(150),
                     label = "filter_bg_$filterKey"
                 )
                 val animBorder by animateColorAsState(
-                    targetValue = if (isSelected) AccentCyan.copy(alpha = 0.50f) else Color(0x16FFFFFF),
+                    targetValue = if (isSelected) accent.copy(alpha = 0.50f) else BorderSubtle,
                     animationSpec = tween(150),
                     label = "filter_border_$filterKey"
                 )
@@ -397,28 +310,28 @@ fun AutomationSearchFilterBar(
                             onSelectFilter(filterKey)
                         }
                     },
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(10.dp),
                     color = animBg,
-                    border = BorderStroke(0.6.dp, animBorder),
-                    modifier = Modifier.height(28.dp)
+                    border = BorderStroke(0.8.dp, animBorder),
+                    modifier = Modifier.heightIn(min = 44.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 9.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
                         Text(
                             text = label,
-                            color = if (isSelected) AccentCyan else TextSecondary.copy(alpha = 0.8f),
-                            fontSize = 11.sp,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                            color = if (isSelected) accent else TextSecondary,
+                            fontSize = 12.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                         )
-                        Spacer(Modifier.width(5.dp))
+                        Spacer(Modifier.width(6.dp))
                         Text(
                             text = "$count",
-                            color = if (isSelected) AccentCyan else TextSecondary.copy(alpha = 0.5f),
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.Medium
+                            color = if (isSelected) accent else TextTertiary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
@@ -439,10 +352,11 @@ fun AutomationEmptyRulesCard(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val accent = MaterialTheme.colorScheme.primary
 
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = Color(0xFF10141F),
+        shape = RoundedCornerShape(16.dp),
+        color = BgHeroSurface,
         border = BorderStroke(0.6.dp, BorderSubtle),
         modifier = modifier.fillMaxWidth()
     ) {
@@ -453,15 +367,15 @@ fun AutomationEmptyRulesCard(
         ) {
             Surface(
                 shape = CircleShape,
-                color = AccentCyan.copy(alpha = 0.10f),
-                border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.3f)),
+                color = accent.copy(alpha = 0.12f),
+                border = BorderStroke(0.8.dp, accent.copy(alpha = 0.3f)),
                 modifier = Modifier.size(48.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Default.SportsEsports,
                         contentDescription = null,
-                        tint = AccentCyan,
+                        tint = accent,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -470,17 +384,17 @@ fun AutomationEmptyRulesCard(
             Text(
                 text = "Belum Ada Aturan Aplikasi",
                 color = TextPrimary,
-                fontSize = 14.5.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(4.dp))
             Text(
                 text = "Tambahkan aplikasi atau pindai game untuk mengatur profil performa khusus.",
-                color = TextSecondary.copy(alpha = 0.75f),
-                fontSize = 11.5.sp,
+                color = TextSecondary,
+                fontSize = 12.sp,
                 textAlign = TextAlign.Center,
-                lineHeight = 15.sp,
+                lineHeight = 16.5.sp,
                 modifier = Modifier.padding(horizontal = 6.dp)
             )
             Spacer(Modifier.height(16.dp))
@@ -494,40 +408,40 @@ fun AutomationEmptyRulesCard(
                         viewModel.autoDetectAndSyncInstalledRules(context)
                     },
                     enabled = !uiState.isScanningInstalledGames,
-                    shape = RoundedCornerShape(8.dp),
-                    color = AccentCyan.copy(alpha = 0.16f),
-                    border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.45f)),
-                    modifier = Modifier.height(38.dp)
+                    shape = RoundedCornerShape(10.dp),
+                    color = accent.copy(alpha = 0.16f),
+                    border = BorderStroke(0.8.dp, accent.copy(alpha = 0.45f)),
+                    modifier = Modifier.heightIn(min = 44.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (uiState.isScanningInstalledGames) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(13.dp),
-                                color = AccentCyan,
+                                modifier = Modifier.size(14.dp),
+                                color = accent,
                                 strokeWidth = 1.8.dp
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = "Memindai...",
-                                color = AccentCyan,
-                                fontSize = 11.5.sp,
+                                color = accent,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         } else {
                             Icon(
                                 imageVector = Icons.Default.Refresh,
                                 contentDescription = null,
-                                tint = AccentCyan,
-                                modifier = Modifier.size(14.dp)
+                                tint = accent,
+                                modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = "Pindai Game",
-                                color = AccentCyan,
-                                fontSize = 11.5.sp,
+                                color = accent,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -539,26 +453,26 @@ fun AutomationEmptyRulesCard(
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onAddAppClick()
                     },
-                    shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFF0C0F17),
-                    border = BorderStroke(0.6.dp, Color(0x18FFFFFF)),
-                    modifier = Modifier.height(38.dp)
+                    shape = RoundedCornerShape(10.dp),
+                    color = BgSurfaceLowest,
+                    border = BorderStroke(0.6.dp, BorderSubtle),
+                    modifier = Modifier.heightIn(min = 44.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = Icons.Default.Add,
                             contentDescription = null,
                             tint = TextSecondary,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(5.dp))
                         Text(
                             text = "Tambah Manual",
                             color = TextSecondary,
-                            fontSize = 11.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -577,10 +491,11 @@ fun AutomationEmptySearchCard(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val accent = MaterialTheme.colorScheme.primary
 
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = Color(0xFF10141F),
+        shape = RoundedCornerShape(16.dp),
+        color = BgHeroSurface,
         border = BorderStroke(0.6.dp, BorderSubtle),
         modifier = modifier.fillMaxWidth()
     ) {
@@ -592,21 +507,21 @@ fun AutomationEmptySearchCard(
             Icon(
                 imageVector = Icons.Default.SearchOff,
                 contentDescription = null,
-                tint = TextSecondary.copy(alpha = 0.5f),
-                modifier = Modifier.size(24.dp)
+                tint = TextSecondary,
+                modifier = Modifier.size(26.dp)
             )
             Spacer(Modifier.height(8.dp))
             Text(
                 text = "Tidak Ada Hasil",
                 color = TextPrimary,
-                fontSize = 13.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(3.dp))
             Text(
                 text = "Coba kata kunci pencarian atau filter lain.",
-                color = TextSecondary.copy(alpha = 0.7f),
-                fontSize = 11.sp,
+                color = TextSecondary,
+                fontSize = 12.sp,
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(10.dp))
@@ -615,12 +530,13 @@ fun AutomationEmptySearchCard(
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onReset()
                 },
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                modifier = Modifier.heightIn(min = 44.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
             ) {
                 Text(
                     text = "Reset Pencarian",
-                    color = AccentCyan,
-                    fontSize = 12.sp,
+                    color = accent,
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }

@@ -48,8 +48,8 @@ android {
         applicationId = "com.noir.lynx"
         minSdk = 26
         targetSdk = 34
-        versionCode = 20261587
-        versionName = "3.4.141"
+        versionCode = 20261588
+        versionName = "3.4.142"
         buildConfigField("String", "MODULE_VERSION_NAME", "\"$moduleVersionName\"")
         buildConfigField("int", "BUNDLED_LYNXD_REV", bundledLynxdRev.toString())
 

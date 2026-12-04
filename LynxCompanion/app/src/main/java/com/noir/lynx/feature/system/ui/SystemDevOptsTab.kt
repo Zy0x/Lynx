@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.designsystem.card.LynxCard
 import com.noir.lynx.designsystem.controls.LynxActionButton
+import com.noir.lynx.designsystem.controls.LynxConfirmDialog
 import com.noir.lynx.designsystem.controls.LynxSwitch
 import com.noir.lynx.designsystem.theme.*
 import com.noir.lynx.ui.LynxViewModel
@@ -76,21 +77,28 @@ fun SystemDevOptsTabContent(
                 modifier = Modifier.padding(bottom = 6.dp)
             )
             val quickScales = listOf(0f to "Off (0x)", 0.5f to "0.5x", 1.0f to "1x", 1.5f to "1.5x")
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                quickScales.forEach { (preset, label) ->
-                    val allMatch = abs(devOpts.windowAnimationScale - preset) < 0.05f &&
-                        abs(devOpts.transitionAnimationScale - preset) < 0.05f &&
-                        abs(devOpts.animatorDurationScale - preset) < 0.05f
-                    DevOptsChip(
-                        label = label,
-                        selected = allMatch,
-                        accent = AccentCyan,
-                        modifier = Modifier.weight(1f),
-                        onClick = { viewModel.setDevOpt("all_animation_scales", preset.toString()) }
-                    )
+                quickScales.chunked(2).forEach { chunk ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        chunk.forEach { (preset, label) ->
+                            val allMatch = abs(devOpts.windowAnimationScale - preset) < 0.05f &&
+                                abs(devOpts.transitionAnimationScale - preset) < 0.05f &&
+                                abs(devOpts.animatorDurationScale - preset) < 0.05f
+                            DevOptsChip(
+                                label = label,
+                                selected = allMatch,
+                                accent = AccentCyan,
+                                modifier = Modifier.weight(1f),
+                                onClick = { viewModel.setDevOpt("all_animation_scales", preset.toString()) }
+                            )
+                        }
+                    }
                 }
             }
 
@@ -141,7 +149,7 @@ fun SystemDevOptsTabContent(
                             "SurfaceFlinger Window Blurs membutuhkan Android 12+ (SDK 31)"
                         },
                         color = if (caps.supportsWindowBlurs) TextSecondary else AccentOrange,
-                        fontSize = 10.sp
+                        fontSize = 11.sp
                     )
                 }
                 if (!caps.supportsWindowBlurs) {
@@ -197,7 +205,7 @@ fun SystemDevOptsTabContent(
                             "Kernel cgroup freezer tidak tersedia/aktif pada perangkat ini"
                         },
                         color = if (caps.supportsCachedAppsFreezer) TextSecondary else AccentOrange,
-                        fontSize = 10.sp
+                        fontSize = 11.sp
                     )
                 }
                 if (!caps.supportsCachedAppsFreezer) {
@@ -237,21 +245,31 @@ fun SystemDevOptsTabContent(
             Text(
                 text = "Harian tetap Standar OEM. Jika diaktifkan (1–4), hanya berlaku saat game aktif lalu otomatis pulih ke batas standar OEM saat keluar game.",
                 color = TextSecondary,
-                fontSize = 10.sp,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
                 modifier = Modifier.padding(top = 2.dp, bottom = 6.dp)
             )
-            Row(
+            val bgLimitOptions = listOf(-1 to "OEM", 1 to "Max 1", 2 to "Max 2", 3 to "Max 3", 4 to "Max 4")
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                listOf(-1 to "OEM", 1 to "Max 1", 2 to "Max 2", 3 to "Max 3", 4 to "Max 4").forEach { (limit, label) ->
-                    DevOptsChip(
-                        label = label,
-                        selected = devOpts.gameBgProcessLimit == limit,
-                        accent = AccentPurple,
-                        modifier = Modifier.weight(1f),
-                        onClick = { viewModel.setDevOpt("game_bg_process_limit", limit.toString()) }
-                    )
+                bgLimitOptions.chunked(3).forEach { chunk ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        chunk.forEach { (limit, label) ->
+                            DevOptsChip(
+                                label = label,
+                                selected = devOpts.gameBgProcessLimit == limit,
+                                accent = AccentPurple,
+                                modifier = Modifier.weight(1f),
+                                onClick = { viewModel.setDevOpt("game_bg_process_limit", limit.toString()) }
+                            )
+                        }
+                        repeat(3 - chunk.size) { Spacer(Modifier.weight(1f)) }
+                    }
                 }
             }
 
@@ -268,7 +286,7 @@ fun SystemDevOptsTabContent(
                 Text(
                     text = "Phantom Process Guard hanya berlaku pada Android 12+ (SDK 31).",
                     color = AccentOrange,
-                    fontSize = 10.5.sp
+                    fontSize = 11.sp
                 )
             }
         }
@@ -289,7 +307,8 @@ fun SystemDevOptsTabContent(
             Text(
                 text = "Perkecil atau matikan buffer log untuk mengurangi write overhead I/O saat gaming",
                 color = TextSecondary,
-                fontSize = 10.sp,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
                 modifier = Modifier.padding(top = 2.dp, bottom = 6.dp)
             )
             val normalizedLogd = when (devOpts.logdSize.uppercase()) {
@@ -396,14 +415,14 @@ fun SystemDevOptsTabContent(
                         Text(
                             text = "Waktu Snapshot: $formattedTime",
                             color = TextSecondary,
-                            fontSize = 10.sp
+                            fontSize = 11.sp
                         )
                     }
                     Text(
                         text = "Kunci yang aslinya bernilai null di ROM pabrik akan dihapus bersih (settings delete) saat pemulihan maupun saat modul di-uninstall.",
                         color = TextSecondary,
-                        fontSize = 10.sp,
-                        lineHeight = 14.sp
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp
                     )
                 }
             }
@@ -420,72 +439,33 @@ fun SystemDevOptsTabContent(
     }
 
     if (showStayAwakeConfirm) {
-        AlertDialog(
-            onDismissRequest = { showStayAwakeConfirm = false },
-            containerColor = BgCard,
-            title = {
-                Text(
-                    "Aktifkan Layar Tetap Menyala?",
-                    color = AccentOrange,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp
-                )
+        LynxConfirmDialog(
+            title = "Aktifkan Layar Tetap Menyala?",
+            message = "Fitur Stay Awake While Charging (AC/USB) menahan layar terus menyala selama terhubung ke pengisi daya. Pada panel AMOLED/OLED, tampilan statis berkepanjangan dapat memicu burn-in dan meningkatkan suhu pengisian daya.",
+            confirmLabel = "Aktifkan",
+            icon = Icons.Default.WarningAmber,
+            accentColor = AccentOrange,
+            onConfirm = {
+                showStayAwakeConfirm = false
+                viewModel.setDevOpt("stay_awake", "1")
             },
-            text = {
-                Text(
-                    "Fitur Stay Awake While Charging (AC/USB) menahan layar terus menyala selama terhubung ke pengisi daya. Pada panel AMOLED/OLED, tampilan statis berkepanjangan dapat memicu burn-in dan meningkatkan suhu pengisian daya.",
-                    color = TextSecondary,
-                    fontSize = 12.sp
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    showStayAwakeConfirm = false
-                    viewModel.setDevOpt("stay_awake", "1")
-                }) {
-                    Text("Aktifkan", color = AccentOrange, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showStayAwakeConfirm = false }) {
-                    Text("Batal", color = TextSecondary)
-                }
-            }
+            onDismiss = { showStayAwakeConfirm = false }
         )
     }
 
     if (showRestoreConfirm) {
-        AlertDialog(
-            onDismissRequest = { showRestoreConfirm = false },
-            containerColor = BgCard,
-            title = {
-                Text(
-                    "Pulihkan Opsi Pengembang ke OEM?",
-                    color = AccentOrange,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp
-                )
+        LynxConfirmDialog(
+            title = "Pulihkan Opsi Pengembang ke OEM?",
+            message = "Seluruh skala animasi, mode blur, cached apps freezer, buffer logd, batas proses game, dan pengaturan ADB akan dikembalikan persis ke nilai baseline sebelum diubah oleh Lynx.",
+            confirmLabel = "Pulihkan OEM",
+            icon = Icons.Default.Restore,
+            isDestructive = true,
+            accentColor = AccentOrange,
+            onConfirm = {
+                showRestoreConfirm = false
+                viewModel.restoreDevOptsBaseline()
             },
-            text = {
-                Text(
-                    "Seluruh skala animasi, mode blur, cached apps freezer, buffer logd, batas proses game, dan pengaturan ADB akan dikembalikan persis ke nilai baseline sebelum diubah oleh Lynx.",
-                    color = TextSecondary,
-                    fontSize = 12.sp
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    showRestoreConfirm = false
-                    viewModel.restoreDevOptsBaseline()
-                }) {
-                    Text("Pulihkan OEM", color = AccentOrange, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRestoreConfirm = false }) {
-                    Text("Batal", color = TextSecondary)
-                }
-            }
+            onDismiss = { showRestoreConfirm = false }
         )
     }
 }
@@ -505,13 +485,13 @@ private fun ScaleSelectorRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                Text(title, color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                Text(subtitle, color = TextSecondary, fontSize = 9.5.sp)
+                Text(title, color = TextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, color = TextSecondary, fontSize = 11.sp)
             }
             Text(
                 text = if (abs(current) < 0.01f) "OFF" else "${current}x",
                 color = accent,
-                fontSize = 11.sp,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace
             )
@@ -569,7 +549,7 @@ private fun DevOptsChip(
             Text(
                 text = label,
                 color = if (selected) accent else TextSecondary,
-                fontSize = 10.5.sp,
+                fontSize = 11.sp,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
                 softWrap = false,
@@ -592,7 +572,7 @@ private fun DevOptsStatusBadge(
         Text(
             text = label,
             color = color,
-            fontSize = 9.sp,
+            fontSize = 11.sp,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
             maxLines = 1,

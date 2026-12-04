@@ -16,59 +16,27 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.data.LynxUiState
+import com.noir.lynx.designsystem.controls.LynxModalBottomSheet
 import com.noir.lynx.designsystem.theme.*
 
 /**
  * Developer Verification Sheet: Sysfs Transparency & Kernel Node Authenticity.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CpuDeveloperVerificationSheet(
     uiState: LynxUiState,
     onDismiss: () -> Unit
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = BgCard,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = BorderGlass) }
+    LynxModalBottomSheet(
+        title = "Verifikasi Pengembang (Sysfs)",
+        subtitle = "Status keaslian node kernel & perizinan hardware",
+        onDismiss = onDismiss,
+        scrollableBody = true
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp)
-                .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Terminal,
-                        contentDescription = null,
-                        tint = AccentCyan,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Column {
-                        Text(
-                            text = "Verifikasi Pengembang (Sysfs)",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary
-                        )
-                        Text(
-                            text = "Status keaslian node kernel & perizinan hardware",
-                            fontSize = 10.5.sp,
-                            color = TextSecondary
-                        )
-                    }
-                }
-            }
-
-            HorizontalDivider(color = BorderSubtle, thickness = 0.8.dp)
 
             // Sysfs Verification Items
             val verificationItems = mutableListOf<Triple<String, Pair<String, String>, String>>()
@@ -191,23 +159,23 @@ fun CpuDeveloperVerificationSheet(
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Text(
                                 text = title,
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = nodePath,
-                                fontSize = 9.sp,
+                                fontSize = 11.sp,
                                 fontFamily = FontFamily.Monospace,
                                 color = TextSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Spacer(Modifier.height(1.dp))
+                            Spacer(Modifier.height(2.dp))
                             Text(
                                 text = "Perizinan: $perm",
-                                fontSize = 8.5.sp,
+                                fontSize = 11.sp,
                                 color = TextTertiary
                             )
                         }
@@ -219,17 +187,15 @@ fun CpuDeveloperVerificationSheet(
                         ) {
                             Text(
                                 text = status,
-                                fontSize = 8.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (status.contains("TERVERIFIKASI")) AccentGreen else TextTertiary,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                             )
                         }
                     }
                 }
             }
-
-            Spacer(Modifier.height(4.dp))
 
             // Transaction & Rollback Info
             Surface(
@@ -243,14 +209,14 @@ fun CpuDeveloperVerificationSheet(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Transaksi Tulis Terakhir:", fontSize = 11.sp, color = TextSecondary)
-                    Text("SUKSES (Read-back Verified)", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AccentGreen)
+                    Text("Transaksi Tulis Terakhir:", fontSize = 11.5.sp, color = TextSecondary)
+                    Text("SUKSES (Read-back Verified)", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = AccentGreen)
                 }
             }
 
             Button(
                 onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth().height(42.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = BgSurfaceLowest,
@@ -258,7 +224,7 @@ fun CpuDeveloperVerificationSheet(
                 ),
                 border = BorderStroke(1.dp, BorderSubtle)
             ) {
-                Text("Tutup Verifikasi", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("Tutup Verifikasi", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }

@@ -1,31 +1,18 @@
 package com.noir.lynx.feature.thermal.ui
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Thermostat
-import androidx.compose.material3.*
-import com.noir.lynx.core.locale.LynxText as Text
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.noir.lynx.designsystem.theme.*
+import com.noir.lynx.designsystem.controls.LynxSegmentedTabRow
+import com.noir.lynx.designsystem.controls.LynxTabItem
 
 /**
- * ThermalTabRow — High-performance Segmented Tab Pill Row for Thermal & Anti-Throttling Subscreen.
- * Redesigned to be 100% visually consistent with GpuDisplayTabRow, CpuTabRow, and ProfilesCategoryTabRow.
- * Clean, tactile, haptic-enabled, and responsive.
+ * ThermalTabRow — Segmented Tab Row for Thermal & Anti-Throttling Subscreen.
+ * Delegates directly to [LynxSegmentedTabRow] for unified MD3 height (>= 48dp),
+ * surface hierarchy, and primary theme accent.
  */
 @Composable
 fun ThermalTabRow(
@@ -33,91 +20,16 @@ fun ThermalTabRow(
     onSelectTab: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
     val tabs = listOf(
-        Triple(0, "Mode & Proteksi", Icons.Default.Shield),
-        Triple(1, "Vendor & Sensor", Icons.Default.Thermostat)
+        LynxTabItem(label = "Mode & Proteksi", icon = Icons.Default.Shield),
+        LynxTabItem(label = "Vendor & Sensor", icon = Icons.Default.Thermostat)
     )
 
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(46.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = Color(0xFF10141E),
-        border = BorderStroke(0.6.dp, Color(0x1AFFFFFF))
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(3.5.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            tabs.forEach { (index, title, icon) ->
-                val isSelected = selectedTab == index
-                val animatedBg by animateColorAsState(
-                    targetValue = if (isSelected) Color(0xFF1E2638) else Color.Transparent,
-                    animationSpec = tween(durationMillis = 180),
-                    label = "thermal_tab_bg_$index"
-                )
-                val animatedText by animateColorAsState(
-                    targetValue = if (isSelected) TextPrimary else TextSecondary.copy(alpha = 0.65f),
-                    animationSpec = tween(durationMillis = 180),
-                    label = "thermal_tab_text_$index"
-                )
-                val animatedIcon by animateColorAsState(
-                    targetValue = if (isSelected) AccentRed else TextSecondary.copy(alpha = 0.5f),
-                    animationSpec = tween(durationMillis = 180),
-                    label = "thermal_tab_icon_$index"
-                )
-
-                Surface(
-                    onClick = {
-                        if (!isSelected) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onSelectTab(index)
-                        }
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    shape = RoundedCornerShape(9.dp),
-                    color = animatedBg,
-                    border = if (isSelected) {
-                        BorderStroke(
-                            0.6.dp,
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color(0x35FFFFFF),
-                                    Color(0x10FFFFFF)
-                                )
-                            )
-                        )
-                    } else null
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 8.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = title,
-                            tint = animatedIcon,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = title,
-                            color = animatedText,
-                            fontSize = 12.sp,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
-                        )
-                    }
-                }
-            }
-        }
-    }
+    LynxSegmentedTabRow(
+        tabs = tabs,
+        selectedIndex = selectedTab,
+        onSelect = onSelectTab,
+        modifier = modifier,
+        accentColor = MaterialTheme.colorScheme.primary
+    )
 }

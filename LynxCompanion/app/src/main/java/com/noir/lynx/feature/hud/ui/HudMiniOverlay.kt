@@ -7,6 +7,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.ui.draw.clip
@@ -86,7 +87,12 @@ internal fun HudMiniOverlay(
         verticalAlignment = Alignment.CenterVertically
     ) {
         val capsule: @Composable () -> Unit = {
-            Surface(Modifier.width(width.dp), color = HudBackground, shape = RoundedCornerShape(14.dp)) {
+            Surface(
+                onClick = onOpen,
+                modifier = Modifier.width(width.dp),
+                color = HudBackground,
+                shape = RoundedCornerShape(14.dp)
+            ) {
                 Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
                     HorizontalPager(pager, userScrollEnabled = metrics.size > 1, modifier = Modifier.fillMaxWidth()) { page ->
                         val index = page.coerceIn(metrics.indices)
@@ -106,12 +112,12 @@ internal fun HudMiniOverlay(
                 }
             }
         }
-        if (!dockRight) SidekickEdgeTab(false)
+        if (!dockRight) SidekickEdgeTab(false, Modifier.clickable(onClick = onOpen))
         if (prefs.pinned) {
             if (!dockRight) Spacer(Modifier.width(4.dp))
             capsule()
             if (dockRight) Spacer(Modifier.width(4.dp))
         }
-        if (dockRight) SidekickEdgeTab(true)
+        if (dockRight) SidekickEdgeTab(true, Modifier.clickable(onClick = onOpen))
     }
 }

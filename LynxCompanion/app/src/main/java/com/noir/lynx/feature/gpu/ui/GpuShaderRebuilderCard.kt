@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.DataObject
 import androidx.compose.material3.*
@@ -12,10 +13,10 @@ import com.noir.lynx.core.locale.LynxText as Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.noir.lynx.designsystem.controls.LynxConfirmDialog
 import com.noir.lynx.designsystem.theme.*
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
@@ -28,12 +29,14 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 fun GpuShaderRebuilderCard(
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    wrapInCard: Boolean = true
 ) {
     val coroutineScope = rememberCoroutineScope()
     var isCleaning by remember { mutableStateOf(false) }
     var cleanResultMsg by remember { mutableStateOf<String?>(null) }
     var estimatedCacheMb by remember { mutableStateOf("0 MB") }
+    var showPurgeConfirm by remember { mutableStateOf(false) }
 
     fun queryCacheSize() {
         coroutineScope.launch(Dispatchers.IO) {
@@ -49,17 +52,12 @@ fun GpuShaderRebuilderCard(
         queryCacheSize()
     }
 
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = BgSurfaceLowest,
-        border = BorderStroke(1.dp, BorderGlass),
-        modifier = modifier.fillMaxWidth()
-    ) {
+    val content: @Composable ColumnScope.() -> Unit = {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(if (wrapInCard) 16.dp else 0.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // ── HEADER ──
             Row(
@@ -69,7 +67,8 @@ fun GpuShaderRebuilderCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
                 ) {
                     Box(
                         modifier = Modifier
@@ -87,13 +86,13 @@ fun GpuShaderRebuilderCard(
                     Column {
                         Text(
                             text = "GPU Shader Cache & Integrity Rebuilder",
-                            fontSize = 15.sp,
+                            fontSize = 14.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )
                         Text(
                             text = "Bersihkan shader blob corrupt setelah ubah renderer/update",
-                            fontSize = 11.sp,
+                            fontSize = 11.5.sp,
                             color = TextSecondary
                         )
                     }
@@ -106,7 +105,7 @@ fun GpuShaderRebuilderCard(
                 ) {
                     Text(
                         text = "SHADER",
-                        fontSize = 9.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = AccentPurple,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -117,10 +116,10 @@ fun GpuShaderRebuilderCard(
             HorizontalDivider(color = BorderGlass)
 
             Text(
-                text = "Shader cache lama yang rusak atau tidak cocok dengan driver grafis aktif dapat menyebabkan lag scroll di Chrome/Facebook dan stutter rendering pada game. Fitur ini membersihkan cache lama agar GPU mengompilasi ulang shader yang bersih.",
-                fontSize = 11.5.sp,
+                text = "Shader cache lama yang rusak dapat memicu lag scroll dan stutter rendering pada game. Bersihkan cache lama agar GPU mengompilasi ulang shader yang bersih.",
+                fontSize = 12.sp,
                 color = TextSecondary,
-                lineHeight = 16.sp
+                lineHeight = 17.sp
             )
 
             cleanResultMsg?.let { msg ->
@@ -129,54 +128,86 @@ fun GpuShaderRebuilderCard(
                     color = AccentGreen.copy(alpha = 0.15f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = msg,
-                        fontSize = 11.sp,
-                        color = AccentGreen,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(8.dp)
-                    )
+                    Row(
+                        modifier = Modifier.padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = AccentGreen, modifier = Modifier.size(16.dp))
+                        Text(
+                            text = msg,
+                            fontSize = 11.5.sp,
+                            color = AccentGreen,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
 
             Button(
-                onClick = {
-                    isCleaning = true
-                    cleanResultMsg = null
-                    coroutineScope.launch(Dispatchers.IO) {
-                        // Purge shader caches across apps and system
-                        Shell.cmd(
-                            "rm -rf /data/local/tmp/shader_cache/* 2>/dev/null",
-                            "rm -rf /data/system/graphics_driver/* 2>/dev/null",
-                            "find /data/data/ -name '*shader*' -type f -delete 2>/dev/null",
-                            "find /data/user_de/0/ -name '*shader*' -type f -delete 2>/dev/null"
-                        ).exec()
-
-                        kotlinx.coroutines.delay(600)
-                        queryCacheSize()
-
-                        withContext(Dispatchers.Main) {
-                            isCleaning = false
-                            cleanResultMsg = "✅ Shader cache berhasil dibersihkan & integritas pipeline GPU direfresh!"
-                        }
-                    }
-                },
+                onClick = { showPurgeConfirm = true },
                 enabled = !isCleaning,
                 shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = AccentPurple),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AccentPurple,
+                    contentColor = BgDeepOled
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(46.dp)
+                    .heightIn(min = 48.dp)
             ) {
-                Icon(Icons.Default.CleaningServices, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.CleaningServices, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = if (isCleaning) "Membersihkan Shader..." else "Bersihkan & Rebuild Shader Cache",
-                    color = Color.Black,
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
         }
+    }
+
+    if (wrapInCard) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = BgSurfaceLowest,
+            border = BorderStroke(1.dp, BorderGlass),
+            modifier = modifier.fillMaxWidth(),
+            content = { Column(content = content) }
+        )
+    } else {
+        Column(modifier = modifier.fillMaxWidth(), content = content)
+    }
+
+    if (showPurgeConfirm) {
+        LynxConfirmDialog(
+            title = "Bersihkan Shader Cache GPU?",
+            message = "Semua file cache shader di aplikasi & driver grafis akan dihapus agar dikompilasi ulang secara bersih. Pembukaan awal game mungkin sedikit lebih lama untuk sesi pertama.",
+            confirmLabel = "Bersihkan Sekarang",
+            onConfirm = {
+                showPurgeConfirm = false
+                isCleaning = true
+                cleanResultMsg = null
+                coroutineScope.launch(Dispatchers.IO) {
+                    Shell.cmd(
+                        "rm -rf /data/local/tmp/shader_cache/* 2>/dev/null",
+                        "rm -rf /data/system/graphics_driver/* 2>/dev/null",
+                        "find /data/data/ -name '*shader*' -type f -delete 2>/dev/null",
+                        "find /data/user_de/0/ -name '*shader*' -type f -delete 2>/dev/null"
+                    ).exec()
+
+                    kotlinx.coroutines.delay(600)
+                    queryCacheSize()
+
+                    withContext(Dispatchers.Main) {
+                        isCleaning = false
+                        cleanResultMsg = "Shader cache berhasil dibersihkan & pipeline GPU diperbarui."
+                    }
+                }
+            },
+            onDismiss = { showPurgeConfirm = false },
+            icon = Icons.Default.CleaningServices,
+            isDestructive = true
+        )
     }
 }

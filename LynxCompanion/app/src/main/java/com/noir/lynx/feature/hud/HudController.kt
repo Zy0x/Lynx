@@ -9,8 +9,6 @@ import android.view.Display
 import com.noir.lynx.display.HudDisplaySession
 import com.noir.lynx.R
 import com.noir.lynx.data.LynxRepository
-import com.noir.lynx.feature.floating.FloatingToolType
-import com.noir.lynx.feature.floating.LynxFloatingWindowManager
 import com.noir.lynx.feature.floating.LynxFreeformManager
 import com.noir.lynx.feature.floating.StandaloneApps
 import com.noir.lynx.feature.hud.autoskip.GenshinSkipEngine
@@ -229,10 +227,6 @@ class HudController(private val context: Context, private val scope: CoroutineSc
     }
 
     suspend fun probeNetwork(): HudNetworkSample = labRepository.probeNetwork()
-
-    fun openFloatingTool(tool: FloatingToolType, url: String? = null) {
-        LynxFloatingWindowManager.openTool(tool, url)
-    }
 
     fun launch(app: HudApp, forceFullscreen: Boolean = false) {
         val prefs = HudPreferencesStore(context).read()

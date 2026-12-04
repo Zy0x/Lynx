@@ -49,14 +49,15 @@ fun CpuTopologySpecCard(
     onOpenVerification: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val primaryAccent = MaterialTheme.colorScheme.primary
     val haptic = LocalHapticFeedback.current
     val expandedClusters = remember { mutableStateMapOf<Int, Boolean>() }
     var internalShowVerification by remember { mutableStateOf(false) }
 
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF10141F),
-        border = BorderStroke(0.8.dp, Brush.verticalGradient(listOf(Color(0x28FFFFFF), Color(0x10FFFFFF)))),
+        color = BgHeroSurface,
+        border = BorderStroke(0.8.dp, Brush.verticalGradient(listOf(BorderGlass, BorderSubtle))),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -66,32 +67,32 @@ fun CpuTopologySpecCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = AccentCyan.copy(alpha = 0.12f),
-                        border = BorderStroke(0.5.dp, AccentCyan.copy(alpha = 0.35f)),
-                        modifier = Modifier.size(32.dp)
+                        color = primaryAccent.copy(alpha = 0.12f),
+                        border = BorderStroke(0.5.dp, primaryAccent.copy(alpha = 0.35f)),
+                        modifier = Modifier.size(34.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Memory, contentDescription = null, tint = AccentCyan, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Memory, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(16.dp))
                         }
                     }
                     Spacer(Modifier.width(10.dp))
                     Column {
-                        Text("Topologi Silikon & Kluster Inti", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                        Text("Arsitektur mikro, bus data, dan level frekuensi", fontSize = 9.5.sp, color = TextSecondary.copy(alpha = 0.75f))
+                        Text("Topologi Silikon & Kluster Inti", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                        Text("Arsitektur mikro, bus data, dan level frekuensi", fontSize = 11.sp, color = TextSecondary)
                     }
                 }
 
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = Color(0xFF0C0F17),
-                    border = BorderStroke(0.5.dp, Color(0x18FFFFFF))
+                    color = BgSurfaceLowest,
+                    border = BorderStroke(0.5.dp, BorderSubtle)
                 ) {
                     Text(
                         text = "${clusters.size} Kluster",
-                        fontSize = 9.5.sp,
+                        fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         color = TextSecondary,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
@@ -105,16 +106,16 @@ fun CpuTopologySpecCard(
                     // Chipset & Vendor
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFF0C0F17),
-                        border = BorderStroke(0.6.dp, Color(0x15FFFFFF)),
+                        color = BgSurfaceLowest,
+                        border = BorderStroke(0.6.dp, BorderSubtle),
                         modifier = Modifier.weight(1f)
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
-                            Text("Model Chipset", fontSize = 8.5.sp, color = TextTertiary, fontWeight = FontWeight.Medium)
+                            Text("Model Chipset", fontSize = 11.sp, color = TextTertiary, fontWeight = FontWeight.Medium)
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = socPlatform.ifBlank { "Qualcomm / MediaTek ARM" },
-                                fontSize = 11.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = TextPrimary,
                                 maxLines = 1,
@@ -122,8 +123,8 @@ fun CpuTopologySpecCard(
                             )
                             Text(
                                 text = siliconDetails.implementerName.ifBlank { "ARM Limited" },
-                                fontSize = 8.5.sp,
-                                color = TextSecondary.copy(alpha = 0.7f),
+                                fontSize = 11.sp,
+                                color = TextSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -133,16 +134,16 @@ fun CpuTopologySpecCard(
                     // Core Topology & ISA
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFF0C0F17),
-                        border = BorderStroke(0.6.dp, Color(0x15FFFFFF)),
+                        color = BgSurfaceLowest,
+                        border = BorderStroke(0.6.dp, BorderSubtle),
                         modifier = Modifier.weight(1f)
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
-                            Text("Susunan Inti & ISA", fontSize = 8.5.sp, color = TextTertiary, fontWeight = FontWeight.Medium)
+                            Text("Susunan Inti & ISA", fontSize = 11.sp, color = TextTertiary, fontWeight = FontWeight.Medium)
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = socTopology.ifBlank { "8 Inti Heterogen" },
-                                fontSize = 11.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = TextPrimary,
                                 maxLines = 1,
@@ -150,8 +151,8 @@ fun CpuTopologySpecCard(
                             )
                             Text(
                                 text = siliconDetails.isaArchitecture.ifBlank { "ARMv8-A (64-bit)" },
-                                fontSize = 8.5.sp,
-                                color = TextSecondary.copy(alpha = 0.7f),
+                                fontSize = 11.sp,
+                                color = TextSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -163,12 +164,12 @@ fun CpuTopologySpecCard(
                     // Interconnect & Memory Bus
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFF0C0F17),
-                        border = BorderStroke(0.6.dp, Color(0x15FFFFFF)),
+                        color = BgSurfaceLowest,
+                        border = BorderStroke(0.6.dp, BorderSubtle),
                         modifier = Modifier.weight(1f)
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
-                            Text("Interkoneksi Bus", fontSize = 8.5.sp, color = TextTertiary, fontWeight = FontWeight.Medium)
+                            Text("Interkoneksi Bus", fontSize = 11.sp, color = TextTertiary, fontWeight = FontWeight.Medium)
                             Spacer(Modifier.height(2.dp))
                             val cciText = when {
                                 siliconDetails.interconnectBusLabel.isNotBlank() -> siliconDetails.interconnectBusLabel
@@ -177,17 +178,18 @@ fun CpuTopologySpecCard(
                             }
                             Text(
                                 text = cciText,
-                                fontSize = 11.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = AccentCyan,
+                                color = primaryAccent,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "Beban memori adaptif",
-                                fontSize = 8.5.sp,
-                                color = TextSecondary.copy(alpha = 0.7f),
-                                maxLines = 1
+                                fontSize = 11.sp,
+                                color = TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -195,16 +197,16 @@ fun CpuTopologySpecCard(
                     // Driver CPUFreq & Idle
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFF0C0F17),
-                        border = BorderStroke(0.6.dp, Color(0x15FFFFFF)),
+                        color = BgSurfaceLowest,
+                        border = BorderStroke(0.6.dp, BorderSubtle),
                         modifier = Modifier.weight(1f)
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
-                            Text("Driver & Manajemen Daya", fontSize = 8.5.sp, color = TextTertiary, fontWeight = FontWeight.Medium)
+                            Text("Driver & Manajemen Daya", fontSize = 11.sp, color = TextTertiary, fontWeight = FontWeight.Medium)
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = siliconDetails.scalingDriver.ifBlank { "cpufreq-dt" },
-                                fontSize = 11.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = TextPrimary,
                                 maxLines = 1,
@@ -212,8 +214,8 @@ fun CpuTopologySpecCard(
                             )
                             Text(
                                 text = if (siliconDetails.cStateSummary.isNotBlank()) siliconDetails.cStateSummary.substringBefore(" (") else "C-States Terintegrasi",
-                                fontSize = 8.5.sp,
-                                color = TextSecondary.copy(alpha = 0.7f),
+                                fontSize = 11.sp,
+                                color = TextSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -254,8 +256,8 @@ fun CpuTopologySpecCard(
 
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFF0C0F17),
-                        border = BorderStroke(0.6.dp, if (isExpanded) clusterColor.copy(alpha = 0.45f) else Color(0x15FFFFFF)),
+                        color = BgSurfaceLowest,
+                        border = BorderStroke(0.6.dp, if (isExpanded) clusterColor.copy(alpha = 0.45f) else BorderSubtle),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
@@ -263,6 +265,7 @@ fun CpuTopologySpecCard(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
                                     .clickable {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         expandedClusters[cluster.id] = !isExpanded
@@ -281,23 +284,23 @@ fun CpuTopologySpecCard(
                                     ) {
                                         Text(
                                             text = if (isPerfCluster) "Big" else "Little",
-                                            fontSize = 8.5.sp,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = clusterColor,
-                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                         )
                                     }
                                     Spacer(Modifier.width(8.dp))
                                     Column {
-                                        Text(microArchHeader, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                                        Text(subHeader, fontSize = 9.sp, color = TextSecondary.copy(alpha = 0.75f))
+                                        Text(microArchHeader, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                                        Text(subHeader, fontSize = 11.sp, color = TextSecondary)
                                     }
                                 }
 
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text(
                                         text = "$minMhz–$maxMhz MHz",
-                                        fontSize = 11.sp,
+                                        fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         fontFamily = FontFamily.Monospace,
                                         color = clusterColor
@@ -306,7 +309,7 @@ fun CpuTopologySpecCard(
                                         imageVector = Icons.Default.ExpandMore,
                                         contentDescription = null,
                                         tint = TextTertiary,
-                                        modifier = Modifier.size(16.dp).rotate(rotAngle)
+                                        modifier = Modifier.size(18.dp).rotate(rotAngle)
                                     )
                                 }
                             }
@@ -320,7 +323,7 @@ fun CpuTopologySpecCard(
                                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    HorizontalDivider(color = Color(0x10FFFFFF), thickness = 0.6.dp)
+                                    HorizontalDivider(color = BorderSubtle, thickness = 0.6.dp)
 
                                     // Capacity & Telemetry Summary
                                     if (detail != null) {
@@ -329,39 +332,39 @@ fun CpuTopologySpecCard(
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
                                             Column {
-                                                Text("Kapasitas EAS", fontSize = 8.5.sp, color = TextTertiary)
-                                                Text("${detail.easCapacity} / 1024", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = TextPrimary)
+                                                Text("Kapasitas EAS", fontSize = 11.sp, color = TextTertiary)
+                                                Text("${detail.easCapacity} / 1024", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = TextPrimary)
                                             }
                                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                Text("Latensi Transisi", fontSize = 8.5.sp, color = TextTertiary)
-                                                Text(if (detail.transitionLatencyUs > 0) "${detail.transitionLatencyUs} µs" else "Instan", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = TextPrimary)
+                                                Text("Latensi Transisi", fontSize = 11.sp, color = TextTertiary)
+                                                Text(if (detail.transitionLatencyUs > 0) "${detail.transitionLatencyUs} µs" else "Instan", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = TextPrimary)
                                             }
                                             Column(horizontalAlignment = Alignment.End) {
-                                                Text("Total Transisi", fontSize = 8.5.sp, color = TextTertiary)
+                                                Text("Total Transisi", fontSize = 11.sp, color = TextTertiary)
                                                 val trans = when {
                                                     detail.totalTransitions >= 1_000_000L -> String.format(Locale.US, "%.1fM", detail.totalTransitions / 1_000_000.0)
                                                     detail.totalTransitions >= 1_000L -> String.format(Locale.US, "%.1fK", detail.totalTransitions / 1_000.0)
                                                     else -> "${detail.totalTransitions}"
                                                 }
-                                                Text(trans, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = TextPrimary)
+                                                Text(trans, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = TextPrimary)
                                             }
                                         }
 
                                         // Dominant Frequency Residency (Time-In-State)
                                         if (detail.topResidencies.isNotEmpty()) {
-                                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                                Text("Frekuensi Dominan (Time-In-State)", fontSize = 8.5.sp, color = TextTertiary, fontWeight = FontWeight.Medium)
+                                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                Text("Frekuensi Dominan (Time-In-State)", fontSize = 11.sp, color = TextTertiary, fontWeight = FontWeight.Medium)
                                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                     detail.topResidencies.take(3).forEach { item ->
                                                         Surface(
                                                             shape = RoundedCornerShape(6.dp),
-                                                            color = Color(0xFF10141F),
-                                                            border = BorderStroke(0.5.dp, Color(0x15FFFFFF)),
+                                                            color = BgHeroSurface,
+                                                            border = BorderStroke(0.5.dp, BorderSubtle),
                                                             modifier = Modifier.weight(1f)
                                                         ) {
-                                                            Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                                                Text("${item.freqMhz} MHz", fontSize = 9.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = clusterColor)
-                                                                Text(String.format(Locale.US, "%.1f%%", item.percentage), fontSize = 8.sp, color = TextSecondary)
+                                                            Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                                                Text("${item.freqMhz} MHz", fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = clusterColor)
+                                                                Text(String.format(Locale.US, "%.1f%%", item.percentage), fontSize = 11.sp, color = TextSecondary)
                                                             }
                                                         }
                                                     }
@@ -373,13 +376,13 @@ fun CpuTopologySpecCard(
                                     // Full OPP stepping frequency chips
                                     if (freqs.isNotEmpty()) {
                                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text("Daftar Lengkap Titik Frekuensi ($count OPP)", fontSize = 8.5.sp, color = TextTertiary, fontWeight = FontWeight.Medium)
+                                            Text("Daftar Lengkap Titik Frekuensi ($count OPP)", fontSize = 11.sp, color = TextTertiary, fontWeight = FontWeight.Medium)
                                             Text(
                                                 text = freqs.joinToString("  •  ") + " MHz",
-                                                fontSize = 9.sp,
+                                                fontSize = 11.sp,
                                                 fontFamily = FontFamily.Monospace,
-                                                color = TextSecondary.copy(alpha = 0.85f),
-                                                lineHeight = 13.5.sp
+                                                color = TextSecondary,
+                                                lineHeight = 16.sp
                                             )
                                         }
                                     }
@@ -401,19 +404,19 @@ fun CpuTopologySpecCard(
                     }
                 },
                 shape = RoundedCornerShape(10.dp),
-                color = Color(0xFF0C0F17),
-                border = BorderStroke(0.6.dp, AccentCyan.copy(alpha = 0.35f)),
-                modifier = Modifier.fillMaxWidth().height(42.dp)
+                color = BgSurfaceLowest,
+                border = BorderStroke(0.6.dp, primaryAccent.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Verified, contentDescription = null, tint = AccentCyan, modifier = Modifier.size(15.dp))
+                        Icon(Icons.Default.Verified, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Verifikasi Integritas Node Sysfs", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = AccentCyan)
+                        Text("Verifikasi Integritas Node Sysfs", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = primaryAccent)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
@@ -421,10 +424,10 @@ fun CpuTopologySpecCard(
                             color = AccentGreen.copy(alpha = 0.15f),
                             border = BorderStroke(0.5.dp, AccentGreen.copy(alpha = 0.35f))
                         ) {
-                            Text("100% Asli", fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = AccentGreen, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
+                            Text("100% Asli", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AccentGreen, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                         }
                         Spacer(Modifier.width(6.dp))
-                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = AccentCyan.copy(alpha = 0.6f), modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = primaryAccent.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
                     }
                 }
             }

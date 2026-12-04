@@ -34,6 +34,7 @@ import androidx.compose.material3.*
 import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.designsystem.controls.SafeSlider as Slider
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -93,14 +94,14 @@ fun DisplayTelemetryCard(
                     Text(
                         text = "RESOLUSI FISIK PANEL",
                         color = TextSecondary,
-                        fontSize = 9.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.6.sp
                     )
                     Spacer(Modifier.height(3.dp))
-                    val resText = caps.displayModes.firstOrNull()?.let { "${it.width} × ${it.height}" } ?: "1080 × 2460"
+                    val resText = caps.displayModes.firstOrNull()?.let { "${it.width} × ${it.height} Piksel" } ?: "Tidak Terdeteksi"
                     Text(
-                        text = "$resText Piksel",
+                        text = resText,
                         color = AccentBlue,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
@@ -109,6 +110,7 @@ fun DisplayTelemetryCard(
                 }
 
                 Column(horizontalAlignment = Alignment.End) {
+                    val primaryAccent = MaterialTheme.colorScheme.primary
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
@@ -123,8 +125,8 @@ fun DisplayTelemetryCard(
                             val isCurrent = (currentHz > 0 && currentHz == hzInt) || (currentHz == 0 && hz == "${maxHz}Hz")
                             Surface(
                                 shape = RoundedCornerShape(7.dp),
-                                color = if (isCurrent) AccentCyan.copy(alpha = 0.22f) else BgSurfaceLowest,
-                                border = BorderStroke(1.dp, if (isCurrent) AccentCyan else BorderGlass),
+                                color = if (isCurrent) primaryAccent.copy(alpha = 0.22f) else BgSurfaceLowest,
+                                border = BorderStroke(1.dp, if (isCurrent) primaryAccent else BorderGlass),
                                 modifier = Modifier.defaultMinSize(minHeight = 32.dp)
                             ) {
                                 Box(
@@ -133,8 +135,8 @@ fun DisplayTelemetryCard(
                                 ) {
                                     Text(
                                         text = if (isCurrent) "$hz (Aktif)" else hz,
-                                        color = if (isCurrent) AccentCyan else TextSecondary,
-                                        fontSize = 10.5.sp,
+                                        color = if (isCurrent) primaryAccent else TextSecondary,
+                                        fontSize = 11.sp,
                                         fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium
                                     )
                                 }
@@ -143,9 +145,9 @@ fun DisplayTelemetryCard(
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "Mode Refresh Rate Panel (Kontrol di Tab Tuning)",
+                        text = "Mode Refresh Rate (Kontrol di Tab Tuning)",
                         color = TextTertiary,
-                        fontSize = 9.sp
+                        fontSize = 11.sp
                     )
                 }
             }
@@ -154,6 +156,15 @@ fun DisplayTelemetryCard(
         Spacer(Modifier.height(8.dp))
 
         // 2x2 Display Spec Tiles with IntrinsicSize.Min for matching height
+        val primaryAccent = MaterialTheme.colorScheme.primary
+        val dpiBucket = when {
+            caps.displayDpi >= 560 -> "xxxhdpi"
+            caps.displayDpi >= 420 -> "xxhdpi"
+            caps.displayDpi >= 300 -> "xhdpi"
+            caps.displayDpi >= 213 -> "hdpi"
+            caps.displayDpi > 0 -> "mdpi"
+            else -> "--"
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -162,8 +173,8 @@ fun DisplayTelemetryCard(
         ) {
             InfoSpecTile(
                 label = "KEPADATAN PIKSEL",
-                value = "${caps.displayDpi} DPI",
-                sub = String.format(Locale.US, "Skala Kepadatan %.2fx (xxhdpi)", caps.displayDensity),
+                value = if (caps.displayDpi > 0) "${caps.displayDpi} DPI" else "Tidak Terdeteksi",
+                sub = if (caps.displayDpi > 0) String.format(Locale.US, "Skala %.2fx (%s)", caps.displayDensity, dpiBucket) else "--",
                 accentColor = TextPrimary,
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
@@ -171,7 +182,7 @@ fun DisplayTelemetryCard(
                 label = "GAMUT & RUANG WARNA",
                 value = caps.displayColorMode,
                 sub = if (caps.wideColor) "DCI-P3 Wide Gamut (10-bit)" else "Profil Warna Terkalibrasi",
-                accentColor = if (caps.wideColor) AccentGreen else AccentCyan,
+                accentColor = if (caps.wideColor) AccentGreen else primaryAccent,
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
         }
@@ -228,7 +239,7 @@ fun DisplayTelemetryCard(
                     Text(
                         text = "Fitur Kernel Aktif: ${activeFeatures.joinToString(" • ")}",
                         color = AccentGreen,
-                        fontSize = 10.5.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         softWrap = true
                     )
@@ -271,7 +282,7 @@ fun CompositorPipelineCard(
                     Text(
                         text = "DISTRIBUSI KOMPOSISI BUFFER",
                         color = TextSecondary,
-                        fontSize = 9.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.6.sp
                     )
@@ -318,8 +329,8 @@ fun CompositorPipelineCard(
                         "Sebagian buffer dikomposisikan via GPU Client Fallback (${String.format(Locale.US, "%.1f%%", clientPct)})."
                     },
                     color = TextTertiary,
-                    fontSize = 10.sp,
-                    lineHeight = 14.5.sp,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
                     softWrap = true
                 )
             }
@@ -338,7 +349,7 @@ fun CompositorPipelineCard(
                 label = "RENDERER KANVAS HWUI",
                 value = pipeline.skiaPipeline,
                 sub = if (pipeline.isVulkanCompositor) "Vulkan Backend Aktif" else "OpenGL ES Backend Aktif",
-                accentColor = AccentCyan,
+                accentColor = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
             InfoSpecTile(
@@ -359,8 +370,11 @@ fun KernelNodesInspectorCard(
     modifier: Modifier = Modifier
 ) {
     val cardAccent = AccentOrange
+    val primaryAccent = MaterialTheme.colorScheme.primary
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    val snackbarHostState = LocalLynxSnackbar.current
+    val scope = rememberCoroutineScope()
     var isExpanded by remember { mutableStateOf(false) }
 
     val nodes = caps.nodes
@@ -377,7 +391,7 @@ fun KernelNodesInspectorCard(
             shape = RoundedCornerShape(10.dp),
             color = BgElevated,
             border = BorderStroke(0.8.dp, BorderSubtle),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -386,12 +400,13 @@ fun KernelNodesInspectorCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Text(
                         text = if (isExpanded) "Sembunyikan Daftar Node Fisik" else "Daftar Node Fisik Driver (${nodes.size} Node)",
                         color = TextPrimary,
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         softWrap = true
                     )
@@ -400,7 +415,7 @@ fun KernelNodesInspectorCard(
                     imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                     contentDescription = localizedUiText("Toggle"),
                     tint = cardAccent,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
@@ -419,15 +434,21 @@ fun KernelNodesInspectorCard(
                         border = BorderStroke(0.6.dp, BorderSubtle),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .clickable {
                                 clipboard.setText(AnnotatedString(node.path))
-                                Toast.makeText(context, AppLocale.getString(context, R.string.toast_path_copied, node.path), Toast.LENGTH_SHORT).show()
+                                val msg = AppLocale.getString(context, R.string.toast_path_copied, node.path)
+                                if (snackbarHostState != null) {
+                                    scope.launch { snackbarHostState.showSnackbar(msg) }
+                                } else {
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                }
                             }
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -435,7 +456,7 @@ fun KernelNodesInspectorCard(
                                 Text(
                                     text = node.label,
                                     color = TextPrimary,
-                                    fontSize = 11.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     softWrap = true
                                 )
@@ -443,24 +464,24 @@ fun KernelNodesInspectorCard(
                                 Text(
                                     text = node.path,
                                     color = TextTertiary,
-                                    fontSize = 9.5.sp,
+                                    fontSize = 11.sp,
                                     fontFamily = FontFamily.Monospace,
-                                    lineHeight = 13.sp,
+                                    lineHeight = 14.5.sp,
                                     softWrap = true
                                 )
                             }
                             Spacer(Modifier.width(10.dp))
                             Surface(
                                 shape = RoundedCornerShape(5.dp),
-                                color = if (node.writable) AccentGreenDim else AccentCyanDim,
-                                border = BorderStroke(0.6.dp, if (node.writable) AccentGreen.copy(alpha = 0.5f) else AccentCyan.copy(alpha = 0.5f))
+                                color = if (node.writable) AccentGreenDim else primaryAccent.copy(alpha = 0.14f),
+                                border = BorderStroke(0.6.dp, if (node.writable) AccentGreen.copy(alpha = 0.5f) else primaryAccent.copy(alpha = 0.5f))
                             ) {
                                 Text(
                                     text = if (node.writable) "R/W" else "RO",
-                                    color = if (node.writable) AccentGreen else AccentCyan,
-                                    fontSize = 9.sp,
+                                    color = if (node.writable) AccentGreen else primaryAccent,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp)
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
                                 )
                             }
                         }
@@ -496,19 +517,19 @@ fun InfoSpecTile(
                 Text(
                     text = label,
                     color = TextSecondary,
-                    fontSize = 9.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.6.sp,
-                    lineHeight = 12.sp,
+                    lineHeight = 14.sp,
                     softWrap = true
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = value,
                     color = accentColor,
-                    fontSize = 13.sp,
+                    fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold,
-                    lineHeight = 17.sp,
+                    lineHeight = 18.sp,
                     softWrap = true
                 )
             }
@@ -517,8 +538,8 @@ fun InfoSpecTile(
                 Text(
                     text = sub,
                     color = TextTertiary,
-                    fontSize = 9.5.sp,
-                    lineHeight = 13.5.sp,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
                     softWrap = true
                 )
             }

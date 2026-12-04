@@ -2,3799 +2,4024 @@ package com.noir.lynx.core.locale
 
 import com.noir.lynx.R
 
-/** Resource mapping for the legacy literal Compose labels routed through LynxText. */
-internal val legacyUiTextResources: Map<String, Int> = mapOf(
-    " Instan" to R.string.legacy_ui_a4aac763813ac0,
-    " MHz" to R.string.legacy_ui_83364869d8fb74,
-    "# Tulis skrip shell Anda disini..." to R.string.legacy_ui_fecedd0f96843a,
-    "%" to R.string.legacy_ui_bbf3f11cb5b43e,
-    "%.2f Juta" to R.string.legacy_ui_bd256afc6bf1f4,
-    "(Lihat)" to R.string.legacy_ui_6ef0d427be3356,
-    "+" to R.string.legacy_ui_a318c24216defe,
-    "-" to R.string.legacy_ui_3973e022e93220,
-    "/proc/sys/... atau /sys/..." to R.string.legacy_ui_6e4d59e534440e,
-    "/sdcard/Download/kernel.zip" to R.string.legacy_ui_d6db87a0890b88,
-    "0 (Flash Storage / UFS)" to R.string.legacy_ui_83da3ebacf240a,
-    "0 (Kurangi overhead)" to R.string.legacy_ui_23010aa360f013,
-    "0 - Nonaktif" to R.string.legacy_ui_89f95b71673945,
-    "0 - Nonaktif (Performa Ekstrem)" to R.string.legacy_ui_4aaa1697abfa83,
-    "0 - Power Save" to R.string.legacy_ui_371ce62cf8c892,
-    "0 - Senyap (Performa Ekstrem)" to R.string.legacy_ui_af331f262098e0,
-    "0 = Nonaktif (Default), 1 = Aktif" to R.string.legacy_ui_ddf63f4fdc383e,
-    "0 = Nonaktif (Kurangi CPU overhead & jitter)" to R.string.legacy_ui_d5beeab6cc95d6,
-    "0 = Nonaktif saat gaming (latensi konsisten), 1 = Hemat baterai" to R.string.legacy_ui_5073908655329f,
-    "0 = Nonaktif saat gaming (performa maksimal), 1 = Hemat baterai" to R.string.legacy_ui_bfc0626d48228d,
-    "0 atau 3 untuk mengurangi CPU overhead" to R.string.legacy_ui_1d20ac70db63db,
-    "0 • Mati" to R.string.legacy_ui_4913ab108c476d,
-    "0% (Std)" to R.string.legacy_ui_3d9b76a6219729,
-    "0.1% LOW FPS" to R.string.legacy_ui_daf4a2d0387050,
-    "1 - Aktif" to R.string.legacy_ui_9b1b895e923eda,
-    "1 - Balance" to R.string.legacy_ui_9f873ec01dd9fa,
-    "1 - Client Only" to R.string.legacy_ui_1ef9581b88a4a5,
-    "1 - Konservatif" to R.string.legacy_ui_c7a96f9af0835c,
-    "1 = Aktif" to R.string.legacy_ui_aa90392c56eff8,
-    "1 = Aktif (Hemat Daya), 0 = Nonaktif (Fokus Performa)" to R.string.legacy_ui_052bbf83f6860d,
-    "1 = Aktif untuk frame rate stabil" to R.string.legacy_ui_7080f65d55ba40,
-    "1 = Aktif untuk gaming stabil" to R.string.legacy_ui_5a87c3b264777d,
-    "1 = Aktif untuk manajemen frekuensi dinamis" to R.string.legacy_ui_a6f3cdad027b39,
-    "1 = Aktif untuk pencegahan thermal throttling lokal" to R.string.legacy_ui_7770e97beb6bff,
-    "1 atau 2 untuk gaming kompetitif" to R.string.legacy_ui_e3720d423016dd,
-    "1 atau 2 untuk mengurangi packet drop pada game online" to R.string.legacy_ui_f916a76366b96b,
-    "1 • Normal" to R.string.legacy_ui_fb06db6a048c20,
-    "1 • Rendah" to R.string.legacy_ui_66a576f78cb09c,
-    "1% LOW FPS" to R.string.legacy_ui_81d15aa18fa325,
-    "100% Akurat Kernel" to R.string.legacy_ui_5a27cb0237fde3,
-    "128-512 KB optimal untuk game & aplikasi" to R.string.legacy_ui_e5367483e57550,
-    "1500-2500 mA untuk charging sejuk saat game" to R.string.legacy_ui_020113e1cd1ebb,
-    "16.6ms (60 FPS)" to R.string.legacy_ui_cc39f920bd38b4,
-    "2 (Aman), 0 (Gaming Benchmark)" to R.string.legacy_ui_297b808ad65f1d,
-    "2 - Hanya jika diminta server" to R.string.legacy_ui_24a6f67d9ed629,
-    "2 - Penuh (Default OEM)" to R.string.legacy_ui_512b697295d2af,
-    "2 - Server Only" to R.string.legacy_ui_1c8852bfa5ca24,
-    "2 - Sport" to R.string.legacy_ui_6e0284e2ee1d1a,
-    "2 • Ekstrem" to R.string.legacy_ui_11a3c167089b11,
-    "2 • Sedang" to R.string.legacy_ui_96b52df072290a,
-    "3 (Turbo Boost) untuk frame rate stabil" to R.string.legacy_ui_2b4c457caeddac,
-    "3 - Hanya Error Kritis" to R.string.legacy_ui_eb547be203345b,
-    "3 - Keduanya (Client & Server)" to R.string.legacy_ui_21a74181b37d19,
-    "3 - Turbo Boost" to R.string.legacy_ui_23efffc79d00b2,
-    "3 = Optimal (koneksi instan)" to R.string.legacy_ui_5fac6bb8e6da84,
-    "3 • Maks" to R.string.legacy_ui_67a0994c1986bf,
-    "33.3ms (30 FPS)" to R.string.legacy_ui_d32eec91f7b261,
-    "5 Engine Pipeline" to R.string.legacy_ui_50c7d394aed918,
-    "50% (Max)" to R.string.legacy_ui_517a9965ae75a8,
-    "6 Proses Sistem Kritis Dilindungi" to R.string.legacy_ui_140e9b43e2e516,
-    "7 - Semua Log (Debug Pabrik)" to R.string.legacy_ui_6e2b4c51b99757,
-    "80% (Std)" to R.string.legacy_ui_7b3c807a12153f,
-    "ADB Wireless Keep-Alive & Port Lock" to R.string.legacy_ui_7112922ab0cb16,
-    "AKTIF" to R.string.legacy_ui_e9acc0db0f5ef6,
-    "AKTIF (LMh / SPM Protected)" to R.string.legacy_ui_ddaf2aef2cad78,
-    "AKTIF (Maks 45°C Cutoff)" to R.string.legacy_ui_778678cb086478,
-    "AKTIF (OEM Daemon)" to R.string.legacy_ui_9ae25601f3a86a,
-    "AKTIVITAS CPU REAL-TIME" to R.string.legacy_ui_e3acbcc5368ba5,
-    "ANGLE Vulkan" to R.string.legacy_ui_b24985aed62433,
-    "API OPENGL ES" to R.string.legacy_ui_6ef0e30638ab3b,
-    "API VULKAN" to R.string.legacy_ui_2b23b5fa2166da,
-    "ARM PLL Hardware Power-Down" to R.string.legacy_ui_c3c4c57865ff2f,
-    "ARMPLL Mode Aktif (Hemat Daya)" to R.string.legacy_ui_1be24a1634b283,
-    "ARMPLL Mode Dimatikan (Performa)" to R.string.legacy_ui_6e96e3fd9d8aa3,
-    "ARMv8.2-A" to R.string.legacy_ui_5fda56e3db9e53,
-    "ARSITEKTUR ISA" to R.string.legacy_ui_0062208a2fd2ad,
-    "ARSITEKTUR SOC" to R.string.legacy_ui_09febade9331ae,
-    "AVERAGE RENDER FPS" to R.string.legacy_ui_82bb9c79d4840f,
-    "Abaikan pembatasan pwrlevel & throttling termal driver KGSL Qualcomm" to R.string.legacy_ui_2ae8c06530843c,
-    "Address Space Layout Randomization (ASLR)" to R.string.legacy_ui_c9533467368a7a,
-    "Adreno Anti-Nap (Cegah Tidur Mikro)" to R.string.legacy_ui_13afb2b4b1c087,
-    "Adreno Boost Level" to R.string.legacy_ui_a80d59499b9ba3,
-    "Adreno Devfreq Governor" to R.string.legacy_ui_946a22906a65f8,
-    "Adreno Force Rail Active" to R.string.legacy_ui_51cae0ff619465,
-    "Adreno GPU Boost Level" to R.string.legacy_ui_62d9f3158bb366,
-    "Adreno Idle Timer (Waktu Tahan Clock)" to R.string.legacy_ui_66ee882898df88,
-    "Afinitas Core Aktif" to R.string.legacy_ui_f3eb00e2579773,
-    "Aggressive Doze (Paksa Idle)" to R.string.legacy_ui_df2659c12f9ee0,
-    "Aggressive Doze: Paksa Idle aktif" to R.string.legacy_ui_0abef379fc3d7e,
-    "Aggressive Doze: Standar" to R.string.legacy_ui_1ee61d3cb8fd17,
-    "Aggressive TCP Buffer Optimization" to R.string.legacy_ui_109b0b36423187,
-    "Agresivitas eskalasi frekuensi silikon & sched_load_boost per-kluster" to R.string.legacy_ui_2241f7f5c9cf5f,
-    "Agresivitas kernel dalam memindahkan anonymous memory pages ke ZRAM/Swap." to R.string.legacy_ui_590a3f01653e1d,
-    "Akselerasi CPU saat task berat terdeteksi." to R.string.legacy_ui_f158f70296dce3,
-    "Akselerasi Qualcomm Adreno (QTI KGSL)" to R.string.legacy_ui_2fd39c577d97d2,
-    "Akselerasi Respons Sentuhan (Touch Boost)" to R.string.legacy_ui_01a812ee4f756a,
-    "Akselerasi frekuensi instan jika frame terancam drop di bawah target FPS" to R.string.legacy_ui_e521b256bbe1d3,
-    "Akselerator grafis dan latensi frame driver MediaTek GED." to R.string.legacy_ui_21b38ff1d979f2,
-    "Akses Root tidak terdeteksi. Berikan izin Superuser melalui Magisk, KernelSU, atau APatch untuk mengontrol parameter kernel." to R.string.legacy_ui_7bfdce02fcf2b0,
-    "Akses Root tidak tersedia. Pastikan Magisk, KernelSU, atau APatch terpasang untuk mengontrol parameter kernel." to R.string.legacy_ui_4a96e9de613611,
-    "Akses Superuser Diperlukan" to R.string.legacy_ui_4f2881f4d7431f,
-    "Aktif" to R.string.legacy_ui_d5f884547452e6,
-    "Aktif (1) demi keamanan baterai" to R.string.legacy_ui_a61e2b8cfd4df0,
-    "Aktif (1) untuk daya tahan baterai standby." to R.string.legacy_ui_98e0dc5011ce1d,
-    "Aktif (1) untuk mengizinkan tweak performa." to R.string.legacy_ui_396fc6aa3c26a3,
-    "Aktif (1) untuk pengisian daya cepat" to R.string.legacy_ui_2dfe4b23bc2ed5,
-    "Aktif (1) untuk proteksi pengisian adaptif" to R.string.legacy_ui_737ef72cdd62db,
-    "Aktif (1) untuk respon instan." to R.string.legacy_ui_ca0ae5764c2203,
-    "Aktif (1) untuk stabilitas koneksi gaming" to R.string.legacy_ui_1e2dd01ade35d8,
-    "Aktif (1)." to R.string.legacy_ui_ff4c9cdf0bfde2,
-    "Aktifkan (1) saat bermain game sambil cas agar HP dingin" to R.string.legacy_ui_1a881a63bc6b6d,
-    "Aktifkan (1) untuk sensitivitas sentuhan kompetitif" to R.string.legacy_ui_1b578f73faaeff,
-    "Aktifkan Extreme" to R.string.legacy_ui_43c4feb2ced2c3,
-    "Aktifkan algoritma prediksi beban cerdas GED untuk akselerasi clock GPU proaktif" to R.string.legacy_ui_51f360c06ce1f7,
-    "Aktifkan jalur eksekusi prioritas tinggi GED GX khusus skenario beban grafis game" to R.string.legacy_ui_ab1b2c79a6d5c9,
-    "Aktifkan profil kustom untuk aplikasi ini" to R.string.legacy_ui_eea94539dce858,
-    "Algoritma Kompresi ZRAM (Kernel Swap)" to R.string.legacy_ui_d95e776022044f,
-    "Algoritma antrian I/O storage internal kernel." to R.string.legacy_ui_9400e7fdbdde11,
-    "Algoritma kontrol kepadatan koneksi internet untuk stabilitas ping dan throughput." to R.string.legacy_ui_1a1974bd38b7b3,
-    "Algoritma kontrol kongesti TCP/IP aktif mempengaruhi latensi dan throughput koneksi game online." to R.string.legacy_ui_513f779e4a47e6,
-    "Algoritma penempatan tugas antar kluster (/sys/devices/system/cpu/eas/enable)" to R.string.legacy_ui_428c7d4e46863b,
-    "Algoritma penskalaan frekuensi perangkat keras GPU Qualcomm Adreno" to R.string.legacy_ui_67b9d1a47f0408,
-    "Algoritma penskalaan frekuensi standar /sys/kernel/gpu" to R.string.legacy_ui_ae86c0579ebe9a,
-    "Algoritma scaling frekuensi devfreq Linux kernel" to R.string.legacy_ui_0bcb87de314aad,
-    "Alokasi Memori, ZRAM & Swap" to R.string.legacy_ui_15500cdd8c9773,
-    "Always-On (Performa)" to R.string.legacy_ui_a57629519f6cbd,
-    "Always-on meniadakan jeda latensi tidur/bangun GPU antar frame render" to R.string.legacy_ui_57c8ad8761e7d0,
-    "Always-on meniadakan latensi bangun/tidur antara frame rendering" to R.string.legacy_ui_a3fc9aa78e9eec,
-    "Always-on menjaga shader core selalu aktif tanpa jeda bangun/tidur antar frame" to R.string.legacy_ui_e118bc94502a54,
-    "Ambang Bawah Frekuensi CPU (Clock Floor)" to R.string.legacy_ui_630c23c5148cc7,
-    "Ambang batas beban sebelum GPU melompat ke frekuensi lebih tinggi" to R.string.legacy_ui_44a8c712bea905,
-    "Ambang batas temperatur trip point sebelum thermal daemon melakukan mitigasi" to R.string.legacy_ui_c4d92d3807a0dc,
-    "Ambang batas temperatur trip point termal SoC sebelum thermal daemon mengambil tindakan perlindungan atau pemotongan performa clock." to R.string.legacy_ui_276cda13c6e1c0,
-    "Ambang batas utilisasi untuk menyalakan/mematikan core CPU performa Qualcomm." to R.string.legacy_ui_fee00211b160aa,
-    "Amplitudo boost frekuensi GPU MediaTek saat frame rendering game mendesak." to R.string.legacy_ui_2e9847a0a1ad61,
-    "Analisis Akar Penyebab Frame Drop" to R.string.legacy_ui_3ef20fdea3eff9,
-    "Android System Server" to R.string.legacy_ui_5cadf11cc51d39,
-    "Android SystemUI" to R.string.legacy_ui_7aeb644d28f867,
-    "Anti-Flicker DC Dimming (OLED)" to R.string.legacy_ui_8e9e4fa63a8f36,
-    "Anti-OEM" to R.string.legacy_ui_0d1385adb67f43,
-    "Anti-Throttle Aktif" to R.string.legacy_ui_2d0a3e3e55194a,
-    "Anti-Throttling aktif • Plafon clock puncak terjaga 100%" to R.string.legacy_ui_c1e7ef8a4b7eed,
-    "Antrean Tugas Kernel Hemat Daya (Power-Efficient WQ)" to R.string.legacy_ui_d5ce0d8d91802d,
-    "AnyKernel3 Kernel Flasher" to R.string.legacy_ui_e128b19a57be0d,
-    "Aplikasi harmonis clock, boost, bus memori, dan pipeline render" to R.string.legacy_ui_02250a9c0c8656,
-    "Aplikasi sedang berjalan dalam Standalone Root Mode. Seluruh Telemetri, CPU Cluster Tuner, dan AnyKernel Flasher aktif mandiri! Untuk mengaktifkan Smart-AI foreground daemon dan Charging Bypass, Anda dapat memasang modul root Lynx." to R.string.legacy_ui_51006d60406a99,
-    "Aplikasi tidak ditemukan" to R.string.legacy_ui_46b6f332a1f23e,
-    "Arsitektur Penjadwalan Inti" to R.string.legacy_ui_f81b361d2e100a,
-    "Arus" to R.string.legacy_ui_466ea38b1e6065,
-    "Atur seberapa agresif sistem Android mengakhiri aplikasi latar belakang untuk membebaskan RAM." to R.string.legacy_ui_73bbe0aeb6687a,
-    "Aturan aplikasi dihapus" to R.string.legacy_ui_0668ce4d8a79e1,
-    "Aturan grafis dihapus" to R.string.legacy_ui_527eab9a416975,
-    "Aturan kustom custom_rules.sh berhasil disimpan!" to R.string.legacy_ui_6bc1a542b873fb,
-    "Audio MMAP Low-Latency diaktifkan" to R.string.legacy_ui_d89083909e635c,
-    "Audio MMAP Low-Latency dinonaktifkan" to R.string.legacy_ui_fc6b0378a1bf6e,
-    "Audit Sumber Bangun Kernel (Wakeup Sources)" to R.string.legacy_ui_b026a5d75bf9ce,
-    "Auto" to R.string.legacy_ui_0286249762f7c9,
-    "BAT" to R.string.legacy_ui_26d545922c53b4,
-    "BEBAN CPU" to R.string.legacy_ui_97c54cafc0491f,
-    "BINARY DRIVER FISIK" to R.string.legacy_ui_272e042b2f1e95,
-    "Bandwidth CPU-LLCC-DDR (bw_hwmon), L3 Latency & UFS Controller" to R.string.legacy_ui_b2111eba0a8f6b,
-    "Batal" to R.string.legacy_ui_5f52f732645aee,
-    "Batalkan" to R.string.legacy_ui_c99f238aa541d9,
-    "Batas Arus (mA)" to R.string.legacy_ui_92b265b88e52db,
-    "Batas Suhu Thermal Custom" to R.string.legacy_ui_483cf064f1c7ef,
-    "Batas Suhu Thermal Custom (Trip Point)" to R.string.legacy_ui_d090a0fa7bc5f2,
-    "Batas Trip" to R.string.legacy_ui_f7c4b78e7fa2a1,
-    "Batas arus pengisian daya baterai dalam satuan miliampere (mA)." to R.string.legacy_ui_6a7a2114fc9446,
-    "Batas atas frekuensi CPU mutlak dari sistem." to R.string.legacy_ui_8e5eed7a28f82b,
-    "Batas frekuensi CPU user-space." to R.string.legacy_ui_fdb5cf0bace876,
-    "Batas jumlah inti CPU online pada kluster performa Qualcomm." to R.string.legacy_ui_6431f98108bbb7,
-    "Batas ketersediaan entropy acak sebelum proses pembaca terbangun." to R.string.legacy_ui_f233e9fbff2d2d,
-    "Batas maksimum area pemetaan memori (mmap) per proses. Sangat penting untuk game besar & emulator." to R.string.legacy_ui_1ee3ba0d554a21,
-    "Batas margin toleransi kenaikan frekuensi GPU driver MediaTek." to R.string.legacy_ui_5e5660a172152d,
-    "Batas paksa frekuensi CPU saat kondisi baterai kritis." to R.string.legacy_ui_e84d04c537d7e0,
-    "Batas persentase RAM dirty data sebelum flush berjalan di background." to R.string.legacy_ui_42ee055037e02b,
-    "Batas toleransi fragmentasi memori sebelum kernel memicu kompaksi memori." to R.string.legacy_ui_4b950712b451fd,
-    "Batas utilitas maksimum penjadwal task CPU (Uclamp cap)." to R.string.legacy_ui_afdaebc2a2021a,
-    "Batas utilitas maksimum universal untuk seluruh task penjadwal kernel." to R.string.legacy_ui_af6b1772888efe,
-    "Batas utilitas minimum penjadwal task CPU (Uclamp). Nilai lebih tinggi memaksa CPU berjalan pada frekuensi lebih tinggi." to R.string.legacy_ui_69f28690073128,
-    "Batas utilitas minimum universal untuk seluruh task penjadwal kernel." to R.string.legacy_ui_d473d838fa5f6a,
-    "Batas waktu eksekusi minimum sebelum sebuah task CPU dapat di-preempt oleh task lain." to R.string.legacy_ui_0d8ff3cfcfc3a6,
-    "Baterai" to R.string.legacy_ui_8ac27c7c7a9aac,
-    "Battery Guard" to R.string.legacy_ui_2ba5d6c74e9ab0,
-    "Beban Komputasi GPU" to R.string.legacy_ui_7ef17ae0476f67,
-    "Beban Sistem Total" to R.string.legacy_ui_9a92110efb7fbc,
-    "Beban aplikasi ditahan pada Little Core efisien untuk memaksimalkan daya tahan baterai." to R.string.legacy_ui_dd3f1f83650ed9,
-    "Belum ada aturan khusus" to R.string.legacy_ui_7552d6b17503a9,
-    "Belum ada backup partisi tersimpan." to R.string.legacy_ui_de48b7549fa225,
-    "Belum ada hasil pemindaian sysfs" to R.string.legacy_ui_7ceed2ee43b7ab,
-    "Belum ada konfigurasi game/aplikasi. Tambahkan game favorit Anda untuk mengaktifkan Game Driver AOSP atau translasi ANGLE Vulkan." to R.string.legacy_ui_994be64fdba8b0,
-    "Belum ada rekaman sesi. Mulai rekam pada panel di atas." to R.string.legacy_ui_ba3436df3fd371,
-    "Bersih" to R.string.legacy_ui_34afef20310b39,
-    "Bersihkan" to R.string.legacy_ui_d5ddec80ce98c0,
-    "Bersihkan Proses Latar Aman" to R.string.legacy_ui_d17e92f4b8dc1f,
-    "Bersihkan RAM" to R.string.legacy_ui_673654fa0d5f10,
-    "Big" to R.string.legacy_ui_f69fd263467d47,
-    "Big Cluster Identifier" to R.string.legacy_ui_bf863cdaaf618f,
-    "Big Core Diparkir" to R.string.legacy_ui_f07fa3b28b8b41,
-    "Big Core diprioritaskan 100% untuk Game & Top-App. Background diisolasi di Little Core." to R.string.legacy_ui_60641cffcbeafd,
-    "Big Task Core Rotation" to R.string.legacy_ui_24be3983cbd46b,
-    "Biru (Blue)" to R.string.legacy_ui_28e43e98d78e73,
-    "Boost RAM" to R.string.legacy_ui_8c26129659de3a,
-    "Boost Top App (FPSGO)" to R.string.legacy_ui_77a2e0325aabe4,
-    "Buat Backup Boot Baru" to R.string.legacy_ui_d6867f5640c7fc,
-    "Buka Profil Kustom" to R.string.legacy_ui_4478bc7de67a4a,
-    "Buka overlay FPS & watt otomatis saat aplikasi dibuka" to R.string.legacy_ui_0d6d59d0b0f796,
-    "Bypass 3D Fence Wait (Low-Latency)" to R.string.legacy_ui_72633ed737bf30,
-    "Bypass Baterai" to R.string.legacy_ui_a24bb342267faa,
-    "Bypass Charging (Direct Motherboard)" to R.string.legacy_ui_a53798aa820d94,
-    "Bypass GPU Thermal Throttling" to R.string.legacy_ui_ea98f60ff40d78,
-    "Bypass Limit Termal & Daya GPU (PBM/Thermal)" to R.string.legacy_ui_eb1ef5aac66c2d,
-    "Bypass SurfaceFlinger Backpressure" to R.string.legacy_ui_8e9c95bf445d90,
-    "C-States" to R.string.legacy_ui_51843d0426d9a9,
-    "CFS Min Granularity" to R.string.legacy_ui_882f6bfa78dffc,
-    "CFS Scheduler Latency" to R.string.legacy_ui_a3a6eedb2a9275,
-    "CFS Wakeup Granularity" to R.string.legacy_ui_ad4fe248572902,
-    "CPU" to R.string.legacy_ui_db9a4c7d4c195e,
-    "CPU & Scheduler" to R.string.legacy_ui_12c8e8a027e35a,
-    "CPU (Prosesor)" to R.string.legacy_ui_88f358aa4720ea,
-    "CPU Anti-Throttling (Max Clock Lock)" to R.string.legacy_ui_379a427918dc78,
-    "CPU CONTROL CENTER" to R.string.legacy_ui_e4abf9d0806067,
-    "CPU Floor" to R.string.legacy_ui_5035cc536686bf,
-    "CPU LOAD" to R.string.legacy_ui_d8ed9d885d133d,
-    "CPU RESPONSE (GOVERNOR)" to R.string.legacy_ui_1f87d85bae1c2a,
-    "CPU Sets & Task Shield" to R.string.legacy_ui_5ea6a0f4e24411,
-    "CPU Sets berhasil dikembalikan ke default OEM." to R.string.legacy_ui_1fc2f82354078f,
-    "CPU Uclamp Max (Task Cap)" to R.string.legacy_ui_e620e645caf845,
-    "CPU Uclamp Min (Task Boost)" to R.string.legacy_ui_ca84e5a24f6b69,
-    "Cache RAM berhasil dibersihkan (Drop Caches)!" to R.string.legacy_ui_063b9155d66ad2,
-    "Cadangan Partisi Boot" to R.string.legacy_ui_b9e4ee975edb9a,
-    "Cadangan memori minimum absolut kernel Linux sebelum memicu pembersihan darurat." to R.string.legacy_ui_700f8e01a65d2a,
-    "Cadangkan dan pulihkan partisi boot dan init_boot perangkat Anda kapan saja." to R.string.legacy_ui_f847bf4a04063f,
-    "Cari nama atau package..." to R.string.legacy_ui_44d5828200ded7,
-    "Cari nama game atau paket..." to R.string.legacy_ui_0107b61e073c75,
-    "Cari parameter kernel, deskripsi, atau path..." to R.string.legacy_ui_21fcd50b642c9e,
-    "Catatan: LMK Kernel hanya efektif pada Android 10 ke bawah. Android 11+ menggunakan LMKD userspace." to R.string.legacy_ui_3feac1ea014596,
-    "Cegah pemangkasan clock mendadak akibat arus puncak (DLPT, CFP, Imax & Low-Batt)" to R.string.legacy_ui_6924a97e4dae7f,
-    "Celsius" to R.string.legacy_ui_618a6bf55b14f7,
-    "Checkpoint Tersimpan:" to R.string.legacy_ui_70d9ce43c5836d,
-    "Child Process Runs First" to R.string.legacy_ui_49e7417a59f392,
-    "Cluster 0: Efficiency (6x Cortex-A55)" to R.string.legacy_ui_45a9ee2c7eb266,
-    "Coarse Demand (Hemat)" to R.string.legacy_ui_c6a5a56004fc21,
-    "Codename: Deity" to R.string.legacy_ui_1a0b0bc7f2bd57,
-    "Contoh: 5555" to R.string.legacy_ui_cbd41115706c4f,
-    "Contoh: 8000 (8A), 12000 (12A), 18000 (18A)" to R.string.legacy_ui_4f68b0dc084293,
-    "Core 0 Dilindungi" to R.string.legacy_ui_2161e92f882f0c,
-    "Core 0 adalah Master Core sistem operasi Android yang menjalankan bootloader dan init daemon utama. Mematikan Core 0 akan memicu kernel panic seketika." to R.string.legacy_ui_6c8ca9f27ea85f,
-    "Core Control Busy Down Threshold" to R.string.legacy_ui_bb08d0a36a81b5,
-    "Core Control Busy Up Threshold" to R.string.legacy_ui_229540cf07130a,
-    "Core Control Max Cores" to R.string.legacy_ui_b9d061b397019d,
-    "Core Control Min Cores" to R.string.legacy_ui_a75f9ea07d2f5f,
-    "Core Efficiency & C-States" to R.string.legacy_ui_26f1c771f29ff0,
-    "Core Parking & C-States berhasil dikembalikan ke default OEM." to R.string.legacy_ui_4dee4c3de9a0dc,
-    "Custom Shell Script Manager" to R.string.legacy_ui_bbf2de02cbcaa4,
-    "Custom Sysfs Rules & Boot Tweaks" to R.string.legacy_ui_c37e097cad62cd,
-    "DEFAULT" to R.string.legacy_ui_89dbf710488016,
-    "DIAGRAM ALOKASI INTI" to R.string.legacy_ui_6caf8f680d8071,
-    "DIBLOKIR" to R.string.legacy_ui_58e105d0ea1f50,
-    "DISTRIBUSI FREKUENSI DOMINAN (TIME-IN-STATE)" to R.string.legacy_ui_6b1d7273ee0d71,
-    "DISTRIBUSI KOMPOSISI BUFFER" to R.string.legacy_ui_17c56df0e075bc,
-    "DRIVER & IDLE STATE" to R.string.legacy_ui_fc400f45a40ee1,
-    "DRIVER: BOEFFLA" to R.string.legacy_ui_2dcfcad05e77c9,
-    "DRIVER: UNSUPPORTED" to R.string.legacy_ui_42519bbc148eba,
-    "Daemon OEM seperti Xiaomi Joyose sering membatasi refresh rate ke 60Hz dan menurunkan resolusi saat suhu mencapai 40°C. Menetralkan daemon mengembalikan kendali grafis penuh ke pengguna." to R.string.legacy_ui_22a20d420fd0e0,
-    "Daftar dipotret saat Monitor dibuka; grafik CPU tetap live" to R.string.legacy_ui_8ea39cf81d0c57,
-    "Daftar histori benchmark frame pacing yang tersimpan secara lokal" to R.string.legacy_ui_cd847c02ec3f4a,
-    "Daya Masuk" to R.string.legacy_ui_f0cc15ce5174c8,
-    "Daya ke motherboard (0 mA)" to R.string.legacy_ui_f65142bc9c74e5,
-    "Deep Kernel & System Tunables" to R.string.legacy_ui_6717f5529455c0,
-    "Deep Sleep" to R.string.legacy_ui_7e027eb954ed78,
-    "Deep Sleep Nonaktif" to R.string.legacy_ui_27a50f063874cd,
-    "Default OEM (Baseline)" to R.string.legacy_ui_09695fe9471baa,
-    "Default: 10%, Gaming: 5%" to R.string.legacy_ui_cc1dde581cb905,
-    "Default: 10000000 ns (10ms), Gaming: 4000000-6000000 ns (respon cepat)" to R.string.legacy_ui_0b5fcd8fc7ad49,
-    "Default: 1024 (unrestricted)" to R.string.legacy_ui_9f69f326534ab0,
-    "Default: 128, Gaming & I/O Berat: 256-512" to R.string.legacy_ui_1bd566efa8a6d7,
-    "Default: 20%, Gaming: 10% (cegah writeback micro-freeze)" to R.string.legacy_ui_d2820ef03c408a,
-    "Default: 20, Gaming: 0-10" to R.string.legacy_ui_29660c54d8aed3,
-    "Default: 3000 cs (30s), Gaming: 1000 cs (10s) untuk flush lebih sering" to R.string.legacy_ui_0e04e92d57e049,
-    "Default: 500" to R.string.legacy_ui_31cdb9765e39c7,
-    "Devfreq GPU Governor" to R.string.legacy_ui_6f9acf54e37fd3,
-    "Devfreq Governor" to R.string.legacy_ui_bbec05c187926b,
-    "Devfreq Polling Interval" to R.string.legacy_ui_6678e77245d68b,
-    "Dinamis (OEM)" to R.string.legacy_ui_5b04ddfbe68c01,
-    "Dirty Background Ratio" to R.string.legacy_ui_5c9ffc04530abc,
-    "Dirty Expire Interval" to R.string.legacy_ui_1930a68c325ee7,
-    "Dirty Ratio RAM" to R.string.legacy_ui_04e43f02f9aaa6,
-    "Dirty Writeback Wakeup" to R.string.legacy_ui_1fe2e60ab1f7db,
-    "Disable Request Merging" to R.string.legacy_ui_8a0ce3841ad1e8,
-    "Discharging" to R.string.legacy_ui_1fe9e0317f3144,
-    "Disimpan dari konfigurasi Lynx" to R.string.legacy_ui_973b32667ce77f,
-    "Display & Touch" to R.string.legacy_ui_eb7a632eff5bd3,
-    "Display Refresh Rate & Touch" to R.string.legacy_ui_5da3844178cc9f,
-    "Distribusi SurfaceFlinger dan HWUI Canvas" to R.string.legacy_ui_ef4e9e3f43d29f,
-    "Diterapkan langsung ke kernel tanpa restart" to R.string.legacy_ui_d3bb00f0b01019,
-    "Downclock CPU saat layar HP mati (hemat baterai)." to R.string.legacy_ui_e4d3ccb79362d1,
-    "Driver Grafis & HWUI Engine" to R.string.legacy_ui_ddb9712f719c26,
-    "Driver cpuidle kernel tidak mengekspos C-states pada perangkat ini." to R.string.legacy_ui_91f10e17fcfd08,
-    "Drop Caches" to R.string.legacy_ui_6461a85fbcd755,
-    "Drop Caches & Flush Buffers" to R.string.legacy_ui_d96df2ef71bf9b,
-    "Dynamic Clock" to R.string.legacy_ui_f7d10738722e3d,
-    "Dynamic Loading Power Throttling." to R.string.legacy_ui_b41d99e7d935bc,
-    "EMERGENCY DISABLE: Semua kontrol CPU dikembalikan ke sistem Android." to R.string.legacy_ui_958044e17b89c1,
-    "Edge Drawer" to R.string.legacy_ui_ea80fdb47dce5d,
-    "Edit" to R.string.legacy_ui_464c4ffd019e1e,
-    "Edit Aturan" to R.string.legacy_ui_25168ea5638375,
-    "Eksekusi skrip kustom selesai!" to R.string.legacy_ui_8d90e53b7ebf06,
-    "Ekspor Laporan Diagnostik 1-Klik (.ZIP)" to R.string.legacy_ui_bea7d5271236f2,
-    "Ekspor Log Lengkap ke /sdcard/Debug/" to R.string.legacy_ui_5f2f5f6c7e27d4,
-    "Ekstrem" to R.string.legacy_ui_c5956899bee0af,
-    "Energy Aware Scheduling (EAS)" to R.string.legacy_ui_eda94b64dce74f,
-    "Enforcing" to R.string.legacy_ui_1ca5672ae970bd,
-    "Engine Kalibrasi Aktif" to R.string.legacy_ui_e1b08b6ced435d,
-    "Enthusiast: 1024-2048 bits" to R.string.legacy_ui_685a0b09557eb5,
-    "Explicit Congestion Notification (ECN)" to R.string.legacy_ui_76a88896349d02,
-    "Export CSV" to R.string.legacy_ui_91f71c14c8d6cc,
-    "Export Sesi ke CSV" to R.string.legacy_ui_34fef2af776680,
-    "External Fragmentation Threshold" to R.string.legacy_ui_b0531cf73430b6,
-    "Extra Free Kbytes" to R.string.legacy_ui_b9a11ea544cfd1,
-    "Extreme" to R.string.legacy_ui_8fca425ffb0679,
-    "FBT Idle Core Preference" to R.string.legacy_ui_2b00a554013c6f,
-    "FPS" to R.string.legacy_ui_85869174459f3b,
-    "FPS HUB" to R.string.legacy_ui_28a4df46c7f47f,
-    "FPS PACING" to R.string.legacy_ui_951fc157568818,
-    "FPSGO Top-App Render Boost" to R.string.legacy_ui_fb9e4e4b4dccf0,
-    "FPSGO Ultra Rescue" to R.string.legacy_ui_e389b3910b51e6,
-    "FPSGO Ultra Rescue (Penyelamat Frame)" to R.string.legacy_ui_dae23767c69036,
-    "FREQUENCY LEVELS (OPP)" to R.string.legacy_ui_d769b458e1bd7b,
-    "FSTRIM System & Data Partitions" to R.string.legacy_ui_c28f44d71a2fa7,
-    "FT" to R.string.legacy_ui_de152fc3bc10a8,
-    "Fallback" to R.string.legacy_ui_325e84939c6410,
-    "Filter dmesg (e.g. cpu, thermal, gpu)..." to R.string.legacy_ui_239b1b8e6bcc45,
-    "Fitur KSM tidak didukung oleh kernel ini" to R.string.legacy_ui_11dc041804ea41,
-    "Fitur tidak didukung oleh kernel." to R.string.legacy_ui_89e93accfe6f9f,
-    "Flash Kernel Sekarang" to R.string.legacy_ui_192f5f482134d7,
-    "Flash kernel kustom (ZIP) langsung dari sistem. Kernel lama akan otomatis dicadangkan sebelum proses penulisan." to R.string.legacy_ui_45c16378a66ef5,
-    "Flashing kernel berhasil!" to R.string.legacy_ui_4ec9ab46b325da,
-    "Float" to R.string.legacy_ui_1a693c00c40cc7,
-    "Floating Game HUD (In-Game OSD)" to R.string.legacy_ui_47389b24691e6a,
-    "Lynx Engine (In-Game OSD)" to R.string.legacy_ui_47389b24691e6a,
-    "Floating Game HUD (OSD)" to R.string.legacy_ui_b3f52a3b0283bd,
-    "Lynx Engine Overlay (OSD)" to R.string.legacy_ui_b3f52a3b0283bd,
-    "Floating Game HUD Diaktifkan" to R.string.legacy_ui_af4b874a65747d,
-    "Lynx Engine Diaktifkan" to R.string.legacy_ui_af4b874a65747d,
-    "Floating Game HUD Dinonaktifkan" to R.string.legacy_ui_aa1b2f4dd62343,
-    "Lynx Engine Dinonaktifkan" to R.string.legacy_ui_aa1b2f4dd62343,
-    "Floating Window" to R.string.legacy_ui_531444b912de77,
-    "Frame pacing berjalan mulus mendekati target refresh rate." to R.string.legacy_ui_16078339d173de,
-    "Frekuensi Bus Memori & Interkoneksi" to R.string.legacy_ui_1ddf10bdc368c9,
-    "Frekuensi Clock GPU" to R.string.legacy_ui_a29bc419fc634b,
-    "Frekuensi GPU Puncak" to R.string.legacy_ui_04cf55ce9c9271,
-    "Frekuensi Max" to R.string.legacy_ui_620a9a25ba3ca9,
-    "Frekuensi Min" to R.string.legacy_ui_44a71cb189dea4,
-    "Frekuensi puncak dibatasi oleh governor termal" to R.string.legacy_ui_2b0ab8ae655d42,
-    "Frekuensi, Governor & Mesin Silikon berhasil dikembalikan ke default OEM." to R.string.legacy_ui_b63af2d35e8b1b,
-    "Full Thermal Bypass (Hardware Safety Dominant)" to R.string.legacy_ui_de187d5dfc6800,
-    "GAME" to R.string.legacy_ui_1fd5f5a768d30b,
-    "GAMING TOOLS" to R.string.legacy_ui_c618af5f8a9652,
-    "GAMUT & RUANG WARNA" to R.string.legacy_ui_655de2e95b8e63,
-    "GED CPU Scaling Boost" to R.string.legacy_ui_babb30b45facb9,
-    "GED Custom Boost Freq Index" to R.string.legacy_ui_ff0ba11483057a,
-    "GED Custom Max Freq Index" to R.string.legacy_ui_2a215a204cebba,
-    "GED DVFS Frequency Margin" to R.string.legacy_ui_f494b052ef3744,
-    "GED Direct GPU Boost" to R.string.legacy_ui_cff3fec533322c,
-    "GED GPU Boost Amplitude" to R.string.legacy_ui_0e9b58a44c9c6e,
-    "GED GPU Driver Boost Level" to R.string.legacy_ui_3a70f54b9779e3,
-    "GED GPU Frequency Boost" to R.string.legacy_ui_2e4ad77055040e,
-    "GED Master Boost" to R.string.legacy_ui_f90b0161c7c05f,
-    "GED Timer Frequency Margin" to R.string.legacy_ui_99578c8c349f2d,
-    "GHz" to R.string.legacy_ui_063d398bcb67f6,
-    "GPU" to R.string.legacy_ui_ea49523d744c40,
-    "GPU & Graphics" to R.string.legacy_ui_ae4971f9035824,
-    "GPU (Grafis)" to R.string.legacy_ui_4d1fab2c9edd8f,
-    "GPU Boost tidak didukung kernel ini" to R.string.legacy_ui_84019c7065a158,
-    "GPU Driver Asli" to R.string.legacy_ui_3928f7e3cd87c3,
-    "GPU Dynamic Voltage Scaling" to R.string.legacy_ui_f5d5ed6ecaf9ba,
-    "GPU ENGINE" to R.string.legacy_ui_1c1d2757768a2a,
-    "GPU Siap Tuning" to R.string.legacy_ui_3f83929f0f4cf5,
-    "GPU Tiruan (SurfaceFlinger)" to R.string.legacy_ui_d9fdae6a82b814,
-    "GUARD" to R.string.legacy_ui_f61b206ce78afa,
-    "Gagal membersihkan cache RAM." to R.string.legacy_ui_190c920b48610b,
-    "Gagal memperbarui hysteresis migrasi" to R.string.legacy_ui_5b0af8ec25c4b1,
-    "Gagal menambahkan package" to R.string.legacy_ui_d7adeccf00ec7d,
-    "Gagal menerapkan gain audio" to R.string.legacy_ui_164815ae7bf056,
-    "Gagal menerapkan konfigurasi ADB Keep-Alive" to R.string.legacy_ui_a17ec1d4ed5347,
-    "Gagal menerapkan matriks warna" to R.string.legacy_ui_041bc56ec8882c,
-    "Gagal menerapkan offset voltase" to R.string.legacy_ui_848135583e4a48,
-    "Gagal menerapkan parameter KCAL" to R.string.legacy_ui_0d6fe28c64cfa6,
-    "Gagal mengaktifkan kalibrasi warna" to R.string.legacy_ui_64f078ac3b2fd3,
-    "Gagal mengaktifkan mode pengisian cepat" to R.string.legacy_ui_e45c49333dee4f,
-    "Gagal mengatur refresh rate layar" to R.string.legacy_ui_d3fc8b0f0a2e86,
-    "Gagal mengatur status Doze sistem" to R.string.legacy_ui_8568d2a3492402,
-    "Gagal mengekspor dmesg ke penyimpanan" to R.string.legacy_ui_e65f2e57387d06,
-    "Gagal mengekspor laporan ke penyimpanan" to R.string.legacy_ui_71987e61051162,
-    "Gagal menghapus aturan grafis" to R.string.legacy_ui_9b66574fa88313,
-    "Gagal menghapus package" to R.string.legacy_ui_f50aa0b64970fb,
-    "Gagal menghapus skrip" to R.string.legacy_ui_c3a92e14fcb203,
-    "Gagal mengubah Akselerasi Bus Devfreq" to R.string.legacy_ui_2a4e72adcad156,
-    "Gagal mengubah Akselerasi Respons Sentuhan" to R.string.legacy_ui_ae4722bbf8f407,
-    "Gagal mengubah Bypass DLPT & Imax" to R.string.legacy_ui_8e3c6ac92a4e47,
-    "Gagal mengubah Mode Daya DVFS Silikon" to R.string.legacy_ui_100b1f9a606408,
-    "Gagal mengubah Pertahankan Plafon Clock Puncak" to R.string.legacy_ui_ffcf5cec436ce2,
-    "Gagal mengubah blokir wakelock (Driver Boeffla tidak tersedia di kernel ini)" to R.string.legacy_ui_e4329f6c623aba,
-    "Gagal mengubah kebijakan PPM" to R.string.legacy_ui_428e1e0fe2ee14,
-    "Gagal mengubah mode Bus CCI & Memori" to R.string.legacy_ui_fb6956ee94c869,
-    "Gagal mengubah mode SELinux." to R.string.legacy_ui_00f632d5b3380a,
-    "Gagal mengubah profil Bus Memori & Interkoneksi" to R.string.legacy_ui_fa48c309109b2d,
-    "Gagal mengubah status Touchboost" to R.string.legacy_ui_ea5de4bdb2323c,
-    "Gagal mengubah threshold entropi" to R.string.legacy_ui_a4036de27cb0cf,
-    "Gagal menyalin profil" to R.string.legacy_ui_e15cf9eaad10fb,
-    "Gagal menyimpan aturan aplikasi" to R.string.legacy_ui_6623b6e41393cb,
-    "Gagal menyimpan aturan grafis" to R.string.legacy_ui_e666bd8e49c4be,
-    "Gagal menyimpan custom_rules.sh" to R.string.legacy_ui_8f5b4ba9849063,
-    "Gagal menyimpan profil" to R.string.legacy_ui_458b443019b977,
-    "Gagal menyimpan skrip" to R.string.legacy_ui_c0be130f6ecf2e,
-    "Gagal mereset statistik baterai" to R.string.legacy_ui_b9f081a13a8637,
-    "Gain Biru" to R.string.legacy_ui_a5cbe308e15fcb,
-    "Gain Hijau" to R.string.legacy_ui_c8582862220241,
-    "Gain Merah" to R.string.legacy_ui_ed57f86bfe4299,
-    "Gain audio diperbarui" to R.string.legacy_ui_6462dedc4374e0,
-    "Game" to R.string.legacy_ui_5c412a262086b9,
-    "Gaming" to R.string.legacy_ui_0fadfa22881467,
-    "Gaming & Emulator: 262144 s/d 1048576" to R.string.legacy_ui_06fb4d8fe7b5a0,
-    "Gaming: 'bbr' atau 'cubic' untuk ping terendah" to R.string.legacy_ui_7f46edce571949,
-    "Gaming: 0-500 µs (respon instan), Baterai: 1000 µs" to R.string.legacy_ui_d50ff093103909,
-    "Gaming: 100-200" to R.string.legacy_ui_3a063a7e0e574d,
-    "Gaming: 1000000-2000000 ns" to R.string.legacy_ui_8cbeb953516a1a,
-    "Gaming: 1000000-3000000 ns" to R.string.legacy_ui_350a69ae56aaf0,
-    "Gaming: 20-50% untuk respon clock GPU instan" to R.string.legacy_ui_8d08c465c4052c,
-    "Gaming: 20000-40000 µs (tahan clock tinggi), Baterai: 5000 µs" to R.string.legacy_ui_6146eac5b314bf,
-    "Gaming: 24576 - 65536 KB untuk menghindari freeze mendadak" to R.string.legacy_ui_f16d02a3aa0c1e,
-    "Gaming: 300-600, Baterai: 0" to R.string.legacy_ui_5c21eb05039fb4,
-    "Gaming: 300-600, Normal: 0" to R.string.legacy_ui_95728ebadb06be,
-    "Gaming: 5-10 detik untuk mengurangi interupsi CPU" to R.string.legacy_ui_96c201583f8533,
-    "Gaming: 50-80 (tahan cache), Multitasking: 100" to R.string.legacy_ui_be84694608e4fe,
-    "Gaming: 500-1000 µs" to R.string.legacy_ui_09995fd0f82722,
-    "Gaming: 500000 ns (tahan task pada core performa)" to R.string.legacy_ui_e55a0c3ed6b7ae,
-    "Ganti Hz" to R.string.legacy_ui_a1429006d39c9e,
-    "Gaya Notifikasi & Feedback Mode" to R.string.legacy_ui_5a8169fe00930a,
-    "Gaya Tampilan Overlay (OSD Style)" to R.string.legacy_ui_ce401b834bed9c,
-    "General" to R.string.legacy_ui_c910d474dcd724,
-    "Global Undervolt Offset" to R.string.legacy_ui_f7554a8cddaf62,
-    "Governor Bus Memori DDR GPU (GPUBW)" to R.string.legacy_ui_cf6c0eac62eee3,
-    "HARDWARE" to R.string.legacy_ui_d944bf6ee9e7a2,
-    "HARDWARE COMPOSER" to R.string.legacy_ui_ea65c4c5851eeb,
-    "HUD Aktif! Geser bilah samping atau ketuk header HUD untuk interaksi cepat saat berada di dalam game." to R.string.legacy_ui_3fc391cbe2f215,
-    "Lynx Engine Aktif! Geser bilah samping atau ketuk header untuk interaksi cepat saat berada di dalam game." to R.string.legacy_ui_3fc391cbe2f215,
-    "HUD Mengambang Aktif" to R.string.legacy_ui_ed547a602f805e,
-    "Lynx Engine Mengambang Aktif" to R.string.legacy_ui_ed547a602f805e,
-    "HUD Nonaktif" to R.string.legacy_ui_970182f45e0740,
-    "Lynx Engine Nonaktif" to R.string.legacy_ui_970182f45e0740,
-    "HUD dalam status nonaktif." to R.string.legacy_ui_1b526af5052f5b,
-    "Lynx Engine dalam status nonaktif." to R.string.legacy_ui_1b526af5052f5b,
-    "HUD sedang berjalan di layar." to R.string.legacy_ui_3af0ec8369cd20,
-    "Lynx Engine sedang berjalan di layar." to R.string.legacy_ui_3af0ec8369cd20,
-    "Halaman Shared" to R.string.legacy_ui_f3102b70ab5e6b,
-    "Halaman Sharing" to R.string.legacy_ui_5c34c9dfb1282a,
-    "Hapus" to R.string.legacy_ui_10725a56892ea5,
-    "Hapus Aturan" to R.string.legacy_ui_d6620c8152dfa9,
-    "Hapus override" to R.string.legacy_ui_2ef57196e39785,
-    "Hapus profil?" to R.string.legacy_ui_352b5905e31ced,
-    "Hapus seluruh modifikasi Lynx dan serahkan kontrol ke OEM." to R.string.legacy_ui_c16dfd68850467,
-    "Hardware Asli Terverifikasi" to R.string.legacy_ui_fcd6a7c5067053,
-    "Hardware Control" to R.string.legacy_ui_6756bc506121e6,
-    "Hardware DC Dimming tidak didukung oleh panel ini" to R.string.legacy_ui_f01696800a62a2,
-    "Hardware Frame Pacing (SurfaceFlinger)" to R.string.legacy_ui_01e7e4dd1f669b,
-    "Hardware Safety" to R.string.legacy_ui_5ae93290bcf77e,
-    "Hardware Safety Dominant" to R.string.legacy_ui_e3f715450459a4,
-    "Hardware engine & verifikasi pengembang" to R.string.legacy_ui_b54b2a7c4bbcee,
-    "HeaderSubtitleMorph" to R.string.legacy_ui_babf1c50d3277b,
-    "Health" to R.string.legacy_ui_55898449eb74fb,
-    "Hemat" to R.string.legacy_ui_ffb5ffa7f40b8f,
-    "Hemat Daya" to R.string.legacy_ui_8abf331164b586,
-    "Hemat Daya (powersave)" to R.string.legacy_ui_4eaa18bd919216,
-    "Hemat Daya Maksimal" to R.string.legacy_ui_5da7dd82678fef,
-    "Hentikan Proses" to R.string.legacy_ui_6a9efcbfb4633b,
-    "Hentikan Sesi & Analisis Frame" to R.string.legacy_ui_57ca0f9cdfa9a0,
-    "High Performance Audio DAC" to R.string.legacy_ui_1ac3ce17318c62,
-    "Hijau (Green)" to R.string.legacy_ui_cd73adbf163a00,
-    "I/O Disk Statistics Logging" to R.string.legacy_ui_87ec4ac85cc9b4,
-    "I/O Request Queue Depth" to R.string.legacy_ui_7e092aefdd35e5,
-    "I/O Scheduler Manager" to R.string.legacy_ui_15e4910c9b91cd,
-    "INSTRUKSI HARDWARE (ISA EXTENSIONS)" to R.string.legacy_ui_26baaf43b12d30,
-    "INTERCONNECT / MEMORY BUS" to R.string.legacy_ui_9c0b16d7f7e6d9,
-    "Identitas Silikon & Driver" to R.string.legacy_ui_c31b1991638fa8,
-    "Identitas Tiruan (Userspace)" to R.string.legacy_ui_c414eb3c60eb8f,
-    "Ikuti Global" to R.string.legacy_ui_88b6482669a59a,
-    "Ikuti induk" to R.string.legacy_ui_88b6482669a59a,
-    "Indeks tabel frekuensi GPU kustom driver MediaTek." to R.string.legacy_ui_49e78abd04bcd4,
-    "Indikator Baterai & Fuel Gauge Berhasil Dikalibrasi!" to R.string.legacy_ui_412bcbaeb9644a,
-    "Info Teknis" to R.string.legacy_ui_da10877ec315c5,
-    "Informasi Kernel Hardware" to R.string.legacy_ui_bdf3a4d21483e2,
-    "Input Dispatcher" to R.string.legacy_ui_05a86bb7a149a5,
-    "Integritas Hardware" to R.string.legacy_ui_d33c2d51f49d9e,
-    "Interval Polling DVFS Mali" to R.string.legacy_ui_533f12df8a0063,
-    "Interval evaluasi beban frekuensi driver Mali (nilai rendah = respons clock lebih cepat)" to R.string.legacy_ui_e7edc197219574,
-    "Interval evaluasi beban frekuensi driver Mali dalam milidetik (ms)" to R.string.legacy_ui_bd1c0b3eaad124,
-    "Interval sampling beban GPU dalam milidetik (ms)" to R.string.legacy_ui_562beb693404da,
-    "Interval waktu pembaruan statistik virtual memory oleh kernel. Nilai lebih tinggi mengurangi CPU jitter." to R.string.legacy_ui_aa40e14f7dc5bc,
-    "Inti Prosesor" to R.string.legacy_ui_b2f9224243e1a5,
-    "Inti besar (Big Cores) diparkir dan seluruh level tidur CPU diaktifkan penuh untuk memangkas konsumsi baterai." to R.string.legacy_ui_f313c1f405a22a,
-    "Inti prosesor dan siklus tidur diatur dinamis oleh kernel untuk menjaga keseimbangan daya dan respons." to R.string.legacy_ui_5af0baa469c9fb,
-    "Isolasi thread & penugasan core per-grup cgroup" to R.string.legacy_ui_d1b3bc6fea37c9,
-    "Isolasi thread kernel & prioritas inti" to R.string.legacy_ui_b5c722fc025ebc,
-    "Izin Tampilkan di Atas Aplikasi Lain diperlukan agar overlay HUD dapat muncul saat Anda bermain game." to R.string.legacy_ui_0dd43dadc4ac6b,
-    "Izin Tampilkan di Atas Aplikasi Lain diperlukan agar overlay Lynx Engine dapat muncul saat Anda bermain game." to R.string.legacy_ui_0dd43dadc4ac6b,
-    "Izinkan MSM Thermal & Core Control memangkas clock saat suhu tinggi" to R.string.legacy_ui_a4d7048419a2ec,
-    "Izinkan PPM, EARA Thermal & FPSGO memangkas clock saat suhu tinggi" to R.string.legacy_ui_b2a5e0ad276053,
-    "Jalankan (Root)" to R.string.legacy_ui_752d23148d61fd,
-    "Jalankan CCleaner (Memory Purge)" to R.string.legacy_ui_28f26f50cdc029,
-    "Jalankan Saat Boot" to R.string.legacy_ui_280d51a5874040,
-    "Jarak buffer memori bebas kernel sebelum kswapd terbangun." to R.string.legacy_ui_caab663a958e58,
-    "Jeda waktu kernel bangun secara berkala untuk mengecek data kotor yang perlu ditulis ke penyimpanan." to R.string.legacy_ui_1d9e7874d7839f,
-    "Jeda waktu perbaruan frekuensi governor schedutil." to R.string.legacy_ui_bb74079bd8c667,
-    "Jendela melayang bebas di layar dengan koordinat drag & drop bebas." to R.string.legacy_ui_8f0b20f34ae743,
-    "Jika didukung perangkat, daya adaptor dialirkan ke sistem tanpa mengisi baterai." to R.string.legacy_ui_66d70d6bcdf05d,
-    "Jumlah alokasi antrian pembacaan dan penulisan blok I/O sebelum proses diblokir." to R.string.legacy_ui_e9930dec8f16b8,
-    "KAPASITAS EAS" to R.string.legacy_ui_879b0cbe80f8ec,
-    "KCAL tidak didukung oleh kernel perangkat ini" to R.string.legacy_ui_417a0c420492ca,
-    "KEMAMPUAN HARDWARE TERVERIFIKASI" to R.string.legacy_ui_f387e58b047d7a,
-    "KEPADATAN PIKSEL" to R.string.legacy_ui_d4af3ce086d4f1,
-    "KESEHATAN BUFFER FRAME" to R.string.legacy_ui_eeb014aa80d9b8,
-    "KESTABILAN" to R.string.legacy_ui_8984ed96c733fb,
-    "KGSL Memory Bus Always-On" to R.string.legacy_ui_1ac59ab29d3923,
-    "KONTROL KLUSTER CPU" to R.string.legacy_ui_cc27ae0d49b8ea,
-    "KSM — Kernel Memory Merging" to R.string.legacy_ui_ecb41acbd4eff8,
-    "Kalibrasi KCAL diperbarui" to R.string.legacy_ui_84c55cee2a922a,
-    "Kalibrasi Layar Nonaktif" to R.string.legacy_ui_1c39ad4b2cb23b,
-    "Kalibrasi Warna Layar (Universal RGB)" to R.string.legacy_ui_65fdd8c99d040b,
-    "Kalibrasi warna dikembalikan ke default OEM" to R.string.legacy_ui_57628db62f0ff6,
-    "Kalibrasi warna dinonaktifkan (standar OEM dipulihkan)" to R.string.legacy_ui_866a32d9797981,
-    "Kalibrasi warna layar diperbarui" to R.string.legacy_ui_99b3ba31bfb8f0,
-    "Kanal Warna Layar (Sistem Android)" to R.string.legacy_ui_d24f56c691528f,
-    "Karakteristik fisik panel, resolusi, dan gamut warna" to R.string.legacy_ui_08b7863c781726,
-    "Katalog & Editor Preset Performa" to R.string.legacy_ui_cddfe3ffb4f7da,
-    "Katalog Profil Kernel" to R.string.legacy_ui_6b33fc86db1328,
-    "Kebijakan Daya Core Mali (Power Policy)" to R.string.legacy_ui_dec8b7569b48b2,
-    "Kebijakan Daya GPU (Power Policy)" to R.string.legacy_ui_64ac62fdc9f6b0,
-    "Kebijakan PPM MediaTek. Nilai: 1=Aktif, 0=Nonaktif." to R.string.legacy_ui_96fe62630894c8,
-    "Kebijakan PPM diperbarui" to R.string.legacy_ui_84d141aebbdc40,
-    "Kebijakan tuning performa CPU oleh user-space." to R.string.legacy_ui_d6a383677d194e,
-    "Kecenderungan kernel mereclaim memory cache VFS (dentry & inode directory)." to R.string.legacy_ui_ef506e48dc8daa,
-    "Kecepatan Refresh Layar" to R.string.legacy_ui_cf005d2ff8d6a9,
-    "Kecepatan pengisian maksimal dengan daya penuh" to R.string.legacy_ui_df71b33a246f47,
-    "Kecepatan refresh layar dinamis, sentuhan touchboost, dan panel" to R.string.legacy_ui_50186d1f9cc3ba,
-    "Kembali ke Pusat Tuning" to R.string.legacy_ui_5663420ab034bf,
-    "Kembalikan ke Default Pabrik (OEM)" to R.string.legacy_ui_cf4af6eaa94465,
-    "Kembalikan ke checkpoint profil stabil yang terakhir tersimpan." to R.string.legacy_ui_59af1199bdc78c,
-    "Kernel Asli (Fisik)" to R.string.legacy_ui_bda2f09a4e91bb,
-    "Kernel Capability Matrix & Node Inspector" to R.string.legacy_ui_b6ea647a156af9,
-    "Kernel Entropy Read Threshold" to R.string.legacy_ui_b03b795fa6971d,
-    "Kernel GPU Governor" to R.string.legacy_ui_cf7e6bd1d9f4fb,
-    "Kernel KCAL Hardware Engine" to R.string.legacy_ui_5adefdbc268c7a,
-    "Kernel Printk Logging Level" to R.string.legacy_ui_dfded61a9865d5,
-    "Kernel Printk Silent Mode (Zero Overhead)" to R.string.legacy_ui_dfc7144003c972,
-    "Kernel Printk diaktifkan (Verbose)" to R.string.legacy_ui_27837f5e6ab9ed,
-    "Kernel Printk dimatikan (Zero Overhead)" to R.string.legacy_ui_bf8190407018aa,
-    "Kernel Same-page Merging" to R.string.legacy_ui_f9c1daad3333eb,
-    "Kernel Scheduler Stats" to R.string.legacy_ui_59f02bf6b96db2,
-    "Kernel Uclamp Util Max" to R.string.legacy_ui_f32a5f1dbd3fb5,
-    "Kernel Uclamp Util Min" to R.string.legacy_ui_485933c1d16ac2,
-    "Kernel dmesg Ring Buffer Viewer" to R.string.legacy_ui_cac647e72b86a8,
-    "Kernel perangkat ini tidak mengekspos pemilihan algoritma TCP dinamis via sysfs." to R.string.legacy_ui_d299974289bf34,
-    "Kernel stock OEM ini tidak memiliki driver Boeffla Wakelock Blocker. Pemantauan wakeup sources tetap aktif 100%, dan penghematan daya dilakukan via Aggressive Doze." to R.string.legacy_ui_0856793b2e8028,
-    "Keseimbangan cerdas kecepatan dan suhu perangkat" to R.string.legacy_ui_01279482df25e7,
-    "Ketuk sakelar untuk memunculkan OSD di game" to R.string.legacy_ui_55504d78a4b09f,
-    "Ketuk untuk hotplug" to R.string.legacy_ui_11a38e1accf055,
-    "Keuntungan latency yang dibutuhkan oleh task yang baru bangun untuk menggeser task yang sedang berjalan." to R.string.legacy_ui_9bba3544c0c6b7,
-    "Klik tombol 'Tambah' untuk mengunci profil tertentu (Performa, Extreme, Balance, Hemat) ke game atau app favorit." to R.string.legacy_ui_83f77cc39e0f23,
-    "Kluster 1: Performa (2x Cortex-A76)" to R.string.legacy_ui_189f46178aaec6,
-    "Kluster Efisiensi" to R.string.legacy_ui_2f2b4b7a5c4f08,
-    "Kluster Prime" to R.string.legacy_ui_db43adb7618eb6,
-    "Kompositor grafis layar utama. Menjamin frame rate rendering tetap mulus." to R.string.legacy_ui_34e8209249bdc1,
-    "Kompresi RAM Kernel" to R.string.legacy_ui_2feb54f07ddbe3,
-    "Konfigurasi Game Driver (ANGLE & Refresh Rate) khusus per judul game" to R.string.legacy_ui_a9c85bbe0d7ebf,
-    "Konfigurasi Manual" to R.string.legacy_ui_0891d78d94e0a7,
-    "Konfigurasi Manual Custom Port (1024 – 65535)" to R.string.legacy_ui_c651ab75fbf9fa,
-    "Konfigurasi Rendering Grafis" to R.string.legacy_ui_5efb3c73b312e7,
-    "Konfigurasi kustom C-States dan Core Parking sedang aktif." to R.string.legacy_ui_4df358db102c39,
-    "Konfigurasi kustom aktif. Penugasan thread berjalan sesuai matriks manual." to R.string.legacy_ui_a061c4057ffaf6,
-    "Konfigurasi stabil sebelumnya berhasil dipulihkan." to R.string.legacy_ui_faac3641427fb5,
-    "Konfigurasi telah disesuaikan di luar baseline master. Anda dapat mereset parameter agar kembali selaras." to R.string.legacy_ui_d358a51737b5ee,
-    "Konfirmasi CPU Hotplug" to R.string.legacy_ui_d1c7528d957038,
-    "Konfirmasi Hentikan" to R.string.legacy_ui_88589a6693a677,
-    "Konfirmasi Mode Ekstrem" to R.string.legacy_ui_8c1ae0307876cb,
-    "Konsumsi" to R.string.legacy_ui_127e180b453571,
-    "Kontras Warna" to R.string.legacy_ui_4c5c84308a6eb2,
-    "Kontrol cpuset kernel (/dev/cpuset) tidak tersedia atau tidak diaktifkan pada sistem ini." to R.string.legacy_ui_2169f6591cb973,
-    "Kontrol frekuensi dual-pill, lock clock, dan grafik beban OPP" to R.string.legacy_ui_0ccdfe73dc761c,
-    "Koreksi temperatur warna tampilan untuk kenyamanan visual" to R.string.legacy_ui_bbc745e094dbf8,
-    "Korelasi timestamp frame drop terhadap clock, thermal, & CPU queue" to R.string.legacy_ui_701c0ffd91d456,
-    "Kunci Afinitas Kluster Core (Taskset Seluruh Thread)" to R.string.legacy_ui_730dffc0315ab4,
-    "Kunci Frekuensi" to R.string.legacy_ui_e42e9eab9ea1f8,
-    "Kunci Port" to R.string.legacy_ui_0d033cefa44d1c,
-    "Kunci Refresh Rate Layar" to R.string.legacy_ui_d0468e90026ae3,
-    "Kunci jalur DDR memory bus Adreno tetap aktif mencegah micro-stutter saat game" to R.string.legacy_ui_3133b87f039cbd,
-    "Kunci plafon msm_performance (cpu_max_freq) & tahan core_ctl kluster Big" to R.string.legacy_ui_45e3873d67a4a3,
-    "Kurva voltase & agresivitas tabel frekuensi hardware (/proc/cpufreq & perf)" to R.string.legacy_ui_ad80adf2eab5da,
-    "Kustom" to R.string.legacy_ui_5dbf28b63d4434,
-    "Kustomisasi" to R.string.legacy_ui_0a654e08ba2dfa,
-    "Kustomisasi C-States & Latensi" to R.string.legacy_ui_c7fe7df4d23244,
-    "LATENSI TRANSISI" to R.string.legacy_ui_45f21d2a11b72f,
-    "LIVE BENCHMARK STUDIO" to R.string.legacy_ui_bcc82bea8c8410,
-    "LIVE PRECISION" to R.string.legacy_ui_e169522d058357,
-    "LMK Minfree & Entropy Tuner" to R.string.legacy_ui_e7fc8c74ef76b9,
-    "LMK tidak didukung — kernel ini menggunakan LMKD userspace" to R.string.legacy_ui_e044623497bfbc,
-    "LMK — Low Memory Killer" to R.string.legacy_ui_45b3ae4638a29e,
-    "LOCKED" to R.string.legacy_ui_bfc160483cb0e2,
-    "LOG EKSEKUSI TERAKHIR:" to R.string.legacy_ui_853a5e48e1c83a,
-    "LYNX GAME BAR" to R.string.legacy_ui_4b1759b5da5fe6,
-    "LYNX QUAD-TILES" to R.string.legacy_ui_b4bd98b432431d,
-    "LYNX TELEMETRY" to R.string.legacy_ui_26dd7953d46536,
-    "Laju Konsumsi Saat Layar Aktif" to R.string.legacy_ui_0db254bfa01ca9,
-    "Lanjutkan" to R.string.legacy_ui_bae9e3381b9043,
-    "Latensi Standar OEM" to R.string.legacy_ui_a291fad4fb2b6a,
-    "Layanan Otomasi Latar Belakang" to R.string.legacy_ui_b602da4e1db474,
-    "Layar Aktif" to R.string.legacy_ui_6d3cafd359c453,
-    "Layar utama perangkat. Diizinkan tuning dengan peringatan stabilitas." to R.string.legacy_ui_fba3e2dcfd9f0f,
-    "Level 2 (Optimal), Level 3 (Maksimal)" to R.string.legacy_ui_c846352b36f02f,
-    "Level 2 atau 3 untuk game berat 90/120 FPS" to R.string.legacy_ui_e81bbcda92b7d4,
-    "Level akselerasi driver GED: 0=Mati (Hemat), 1=Normal Boost, 2=Hardcore Boost" to R.string.legacy_ui_d25f8d1510a838,
-    "Linux Kernel Random Entropy" to R.string.legacy_ui_a43229c702e13a,
-    "Lit" to R.string.legacy_ui_d587e23e3064b7,
-    "Live Benchmark & Hardware Frame Profiler" to R.string.legacy_ui_71f877a462792c,
-    "Live Hardware Benchmark & Frame Pacing" to R.string.legacy_ui_84b4a6bf814133,
-    "Live Stream" to R.string.legacy_ui_7975f2a611d0a2,
-    "Lonjakan frekuensi CPU seketika saat jari menyentuh panel layar (Input Boost)" to R.string.legacy_ui_6d4a7f282bec8f,
-    "Lonjakan instan frekuensi CPU & sensitivitas panel saat jari menyentuh layar" to R.string.legacy_ui_2455a5471a79ef,
-    "Low Memory Killer (LMK)" to R.string.legacy_ui_44648d12a9f0d4,
-    "Low-Latency Audio MMAP" to R.string.legacy_ui_772988171935ff,
-    "Lumpuhkan software throttling • Proteksi silikon & baterai tetap aktif (Phone Cooler Disarankan)" to R.string.legacy_ui_ef7e5c6f054db6,
-    "Lynx App Icon" to R.string.legacy_ui_ecd3f4b5ec296f,
-    "Lynx Kernel" to R.string.legacy_ui_42be3c3801a9d8,
-    "Lynx Override Aktif" to R.string.legacy_ui_b0657ddec2450d,
-    "Lynx Performance Lab mengukur frame presentation timestamps langsung dari SurfaceFlinger untuk mendeteksi micro-stutter, jank, variansi frame-time, serta korelasi drop frekuensi GPU dan thermal throttling secara presisi." to R.string.legacy_ui_23bfe1edbd7de9,
-    "Lynx mengambil alih kontrol penjadwalan CPU, daya, dan performa dari OEM" to R.string.legacy_ui_02947bdf68ac6c,
-    "MATRIKS SENSOR THERMAL ZONE" to R.string.legacy_ui_29fb95c0c60faa,
-    "MEDIAN FRAMETIME" to R.string.legacy_ui_fa2d1d8d1a0437,
-    "MEM & POWER" to R.string.legacy_ui_fde54abd49b386,
-    "MHz" to R.string.legacy_ui_3a656920cb56af,
-    "MODE KERNEL" to R.string.legacy_ui_89654072314e89,
-    "MODE PENGISIAN DAYA" to R.string.legacy_ui_9e5f5b73830b15,
-    "MODEL CHIPSET" to R.string.legacy_ui_9f3a7ed9f96ca4,
-    "MODEL GPU" to R.string.legacy_ui_a70238c6eadc26,
-    "MTK GPU Power Mode" to R.string.legacy_ui_f883a0bd7146fa,
-    "Maksimal" to R.string.legacy_ui_eb968d576bab9f,
-    "Mali GED DVFS Margin (Sensitivitas Boost)" to R.string.legacy_ui_869457d3611de2,
-    "Managed by System (OEM)" to R.string.legacy_ui_967756c668861d,
-    "Manajemen Rendering Per-Aplikasi" to R.string.legacy_ui_911067ab926380,
-    "Manajemen Warna Layar (Color Engine)" to R.string.legacy_ui_a0c60423ac47d0,
-    "Manajemen hotplug core CPU performa Qualcomm." to R.string.legacy_ui_6f6b330326c71e,
-    "Manajer inti layanan Android (ActivityManager, WindowManager, PowerManager)." to R.string.legacy_ui_1f447097eff4e9,
-    "Manipulasi Identitas SoC / GPU Terdeteksi" to R.string.legacy_ui_f325fcfbe2b460,
-    "Master GPU Tuner & Telemetri" to R.string.legacy_ui_bcf65bac9db0b6,
-    "Master Sakelar Game HUD" to R.string.legacy_ui_8b7e8d765a0ce0,
-    "Master Sakelar Lynx Engine" to R.string.legacy_ui_8b7e8d765a0ce0,
-    "Matikan PLL clock generator saat seluruh core dalam kluster berada di status idle." to R.string.legacy_ui_e008b49696271c,
-    "Matikan seluruh intervensi CPU seketika tanpa perlu reboot." to R.string.legacy_ui_15f50112a6abd3,
-    "Matriks Alokasi Core (CPU Sets)" to R.string.legacy_ui_8fbd3633b62c5c,
-    "Matriks Core" to R.string.legacy_ui_f635ea316c7b4f,
-    "Matriks Sensor Termal Hardware" to R.string.legacy_ui_0927aabc3ea603,
-    "Matriks warna aktif diterapkan ke SurfaceFlinger & sistem." to R.string.legacy_ui_0f06c34fcd30bc,
-    "Max" to R.string.legacy_ui_a1a5936d3b0f8a,
-    "Max Virtual Memory Maps" to R.string.legacy_ui_f4d7820fc5608d,
-    "MediaTek DVFS, CCI Interconnect, DVFSRC DRAM & PPM" to R.string.legacy_ui_ea030d17687d2e,
-    "MediaTek FPSGO Frame Pacing" to R.string.legacy_ui_61ff98848cb850,
-    "MediaTek FPSGO Game Engine" to R.string.legacy_ui_063893241757e0,
-    "MediaTek GED Game Mode (GX)" to R.string.legacy_ui_2442ef4ba08b2c,
-    "MediaTek GED Smart Boost" to R.string.legacy_ui_2af6aca7789375,
-    "MediaTek GX Game Engine" to R.string.legacy_ui_2e196b69761b40,
-    "MediaTek GX Instant Boost" to R.string.legacy_ui_61e739e404c510,
-    "MediaTek HPS Hotplug Switch" to R.string.legacy_ui_efa674219a9e53,
-    "MediaTek PPM Master Switch" to R.string.legacy_ui_75f605ea247ba3,
-    "MediaTek Pump Express" to R.string.legacy_ui_e3bdacb05603b2,
-    "Mekanisme pengacakan alamat memori sistem untuk proteksi keamanan kernel." to R.string.legacy_ui_668a0613489d22,
-    "Memaksa sistem Android memuat driver GPU terpisah yang dioptimalkan untuk performa game" to R.string.legacy_ui_0510cabb1ee78b,
-    "Memeriksa 9 subsistem hardware..." to R.string.legacy_ui_4269df5cad2a2e,
-    "Memindahkan timer kernel ke CPU hemat daya saat idle." to R.string.legacy_ui_8c981344097e3d,
-    "Memindai Sysfs..." to R.string.legacy_ui_c2bd5bf6f5a40a,
-    "Memindai thread render SurfaceFlinger & HWUI..." to R.string.legacy_ui_ff683e5cb4c7d5,
-    "Memindai..." to R.string.legacy_ui_b662ceeba7c425,
-    "Memori Fisik (RSS)" to R.string.legacy_ui_14e308fcd89d4b,
-    "Memori Fisik Utama" to R.string.legacy_ui_f04412dd8723d6,
-    "Memori bebas ekstra yang dipertahankan kernel untuk mencegah lag dan OOM saat membuka aplikasi berat." to R.string.legacy_ui_188ec41ab94d3d,
-    "Memory & Swappiness Cache" to R.string.legacy_ui_da1186f803010d,
-    "Memory & VM" to R.string.legacy_ui_4579f5d79ac010,
-    "Memory Compaction Proactiveness" to R.string.legacy_ui_c8f3946ab66f8c,
-    "Mempercepat inisiasi koneksi TCP dengan mengirimkan data payload pada SYN packet pertama." to R.string.legacy_ui_ef671f47dcbb44,
-    "Memprioritaskan thread aplikasi aktif langsung ke CPU core performa." to R.string.legacy_ui_cc8fb5b637db07,
-    "Memuat daftar aplikasi..." to R.string.legacy_ui_c0eea6bcfdedc4,
-    "Memulihkan..." to R.string.legacy_ui_a18367b35feac8,
-    "Menahan frekuensi CPU agar tidak drop di bawah persentase ini saat game aktif" to R.string.legacy_ui_48d7b0f8ca5b29,
-    "Menahan frekuensi CPU agar tidak turun di bawah persentase ini saat aplikasi atau game sedang berjalan di foreground." to R.string.legacy_ui_d2a4256ac8e2e5,
-    "Menaikkan batas frekuensi bawah dan mempercepat responsivitas untuk gaming stabil dengan perlindungan termal aktif." to R.string.legacy_ui_7f9c6d6b03c5e0,
-    "Menaikkan sampling rate touch digitizer layar untuk respon sentuhan instan." to R.string.legacy_ui_e0f7a8b20b92f8,
-    "Menaikkan sensitivitas GPU agar instan melompat ke clock tinggi" to R.string.legacy_ui_a3e0917570e244,
-    "Menaikkan sensitivitas GPU agar instan melompat ke clock tinggi saat beban naik" to R.string.legacy_ui_d868f0e770d430,
-    "Menampilkan FPS, Frame Time, GPU Load, & Suhu di layar" to R.string.legacy_ui_2161c0249964a7,
-    "Mencegah GPU masuk ke status nap/slumber di sela komposisi frame" to R.string.legacy_ui_eaf701ce362cae,
-    "Mencegah penurunan clock GPU tiba-tiba saat jeda frame antar render" to R.string.legacy_ui_633ff1e329826d,
-    "Mencegah penurunan clock GPU tiba-tiba saat jeda frame game" to R.string.legacy_ui_025f37bfc30d04,
-    "Mendeteksi driver & thread yang menahan CPU dari mode deep sleep" to R.string.legacy_ui_e372b6a6fe99e2,
-    "Mengaktifkan akselerasi sentuhan langsung di tingkat driver kernel. Pada MediaTek mengonfigurasi PerfMgr Touch Boost (/proc/perfmgr/tchbst/user/usrtch: eas_boost=100, touch_opp=0, deboost_when_render=0) serta mengaktifkan Game Mode pada IC digitizer layar (goodix_ts/tp_wake_switch). Pada Snapdragon mengaktifkan MSM Performance Touchboost, CPU Input Boost, serta devfreq bus wake." to R.string.legacy_ui_8dadeaea1fef75,
-    "Mengaktifkan penjadwalan hemat energi CPU ARM big.LITTLE." to R.string.legacy_ui_7bb6256f3cc852,
-    "Mengalirkan arus charger langsung ke motherboard tanpa mengisi baterai saat bermain game." to R.string.legacy_ui_125561483bea01,
-    "Mengarahkan antrian tugas sistem ke CPU hemat daya saat idle." to R.string.legacy_ui_e5d333abd3a4d5,
-    "Mengarahkan eksekusi task frame ke core idle guna memangkas latensi rendering." to R.string.legacy_ui_c19b5d58697c52,
-    "Mengatur arsitektur penjadwalan inti, batas bawah kapasitas CPU (Uclamp/Schedtune), dan distribusi antrean kernel." to R.string.legacy_ui_886aa62136a4ad,
-    "Mengatur kebijakan bandwidth interkoneksi antara GPU Adreno dan RAM LPDDR" to R.string.legacy_ui_7db77a9dbe12e7,
-    "Mengerti" to R.string.legacy_ui_662f5fa229a91d,
-    "Menggabungkan perlindungan plafon frekuensi silikon secara menyeluruh: menonaktifkan Dynamic Low Power Throttling (PPM_POLICY_DLPT [2]), Power Throttling baterai lemah (PPM_POLICY_PWR_THRO [3]), Force Limit [5], CPU Ceiling Frequency Protection (/proc/perfmgr/boost_ctrl/cpu_ctrl/cfp_enable), Syslimiter, dan pembatas arus puncak Imax, sekaligus mengaktifkan SYS_BOOST [9]." to R.string.legacy_ui_ad3e48a261ce0b,
-    "Menggunakan daya baterai" to R.string.legacy_ui_47216f64453609,
-    "Menginisialisasi Kernel Root Engine..." to R.string.legacy_ui_d5494ad46f2986,
-    "Mengontrol integrasi sensor suhu terhadap tabel frekuensi di tiga titik kernel sekaligus: PPM_POLICY_THERMAL [4], EARA Thermal AI (/sys/kernel/eara_thermal/enable), serta batas suhu CPU pada FPSGO (/sys/kernel/fpsgo/fbt/thrm_limit_cpu)." to R.string.legacy_ui_ab46a155f58d1c,
-    "Mengontrol modul pembatas suhu kernel Qualcomm secara langsung (/sys/module/msm_thermal/parameters/enabled [Y/N], /sys/module/msm_thermal/core_control/enabled [1/0], dan /sys/module/msm_thermal/vdd_restriction/enabled)." to R.string.legacy_ui_03686dcc0eb5b2,
-    "Mengoptimalkan frekuensi untuk daya tahan baterai maksimal dan suhu tetap dingin." to R.string.legacy_ui_2aab52faa987ee,
-    "Mengunci batas plafon atas di /sys/module/msm_performance/parameters/cpu_max_freq ke frekuensi perangkat keras tertinggi pada seluruh core (0-7), sekaligus menahan seluruh core kluster Big tetap aktif melalui core_ctl (min_cpus = max_cpus, offline_delay_ms = 500, busy_up_thres = 0)." to R.string.legacy_ui_3c9b651276a4d3,
-    "Mengunci port TCP adbd secara permanen (persist.adb.tcp.port + Doze Whitelist) agar tidak pernah reset atau terputus saat layar mati maupun setelah reboot." to R.string.legacy_ui_c01b985e9e10c0,
-    "Meningkatkan batas kecerahan panel display di luar slider standar" to R.string.legacy_ui_10786c8febcdb4,
-    "Menjaga perangkat tetap dingin untuk keawetan baterai" to R.string.legacy_ui_817e9c33e7b14a,
-    "Menjalankan child process terlebih dahulu saat proses melakukan fork." to R.string.legacy_ui_a94989e28d956a,
-    "Menonaktifkan status tidur dalam (Deep C-States) akan memangkas micro-stuttering dan latensi bangun prosesor, namun sedikit meningkatkan konsumsi daya siaga." to R.string.legacy_ui_4b546aa5d57d7d,
-    "Menunggu snapshot proses awal..." to R.string.legacy_ui_d8e08c8ab0129a,
-    "Menyeimbangkan efisiensi daya harian dengan akselerasi cerdas saat aplikasi dibuka." to R.string.legacy_ui_68bd35193f4cd2,
-    "Merah (Red)" to R.string.legacy_ui_d783059a01dfea,
-    "Merekam Presentation Timestamps..." to R.string.legacy_ui_c7731a043dabaa,
-    "Mesin Anti-Throttling & Trip Points" to R.string.legacy_ui_d817db976ab5ca,
-    "Mesin pemindai adaptif universal. Membaca seluruh file konfigurasi kernel, OEM, CPU, GPU, & ROM. Petunjuk internal (#) dikonversi otomatis menjadi widget interaktif (toggle, slider, dropdown pilihan)." to R.string.legacy_ui_8ac592916f92b5,
-    "Min" to R.string.legacy_ui_dea79332147ffe,
-    "Min Free Kbytes Reserve" to R.string.legacy_ui_acf1f0ababa209,
-    "Mode Auto Dinamis: Panel menyesuaikan clock instan saat layar disentuh" to R.string.legacy_ui_dc0f063ef3d677,
-    "Mode Baterai (Hemat Daya)" to R.string.legacy_ui_1fd84337123fcb,
-    "Mode Daya Silikon (Hardware DVFS)" to R.string.legacy_ui_a44021e828a893,
-    "Mode Ekstrem (100% Clock Max)" to R.string.legacy_ui_38cd91a8c7cab0,
-    "Mode Ekstrem akan mengunci seluruh core CPU pada frekuensi clock tertinggi dan menonaktifkan idle downclock. Suhu baterai dan SoC akan meningkat cepat. Disarankan menggunakan pendingin eksternal (phone cooler). Apakah Anda yakin?" to R.string.legacy_ui_ffedeb36596ad6,
-    "Mode Ekstrem aktif: Seluruh core terkunci pada frekuensi puncak 100% tanpa batas daya OEM. Disarankan memakai cooler eksternal." to R.string.legacy_ui_6d4981952176a7,
-    "Mode Extreme mengunci CPU & GPU pada frekuensi maksimum mutlak dan menonaktifkan " to R.string.legacy_ui_078b1d2b0e4c9f,
-    "Mode Extreme — Peringatan Bahaya" to R.string.legacy_ui_dd3bf35370433e,
-    "Mode Hardware Safety Dominant: Seluruh software throttling OEM dinonaktifkan. Proteksi kritis baterai (cutoff 45°C) & PMIC tetap aktif. Gunakan pendingin eksternal saat gaming berat!" to R.string.legacy_ui_6d19aabea89bb3,
-    "Mode Hyper" to R.string.legacy_ui_fb2381592c0624,
-    "Mode Hyper Aktif • Daya Penuh" to R.string.legacy_ui_7785aedfa8d663,
-    "Mode Interaksi OSD" to R.string.legacy_ui_1f2fc640be93e4,
-    "Mode Kernel Overclock diaktifkan" to R.string.legacy_ui_adc0dc2042638f,
-    "Mode Kernel Overclock dinonaktifkan" to R.string.legacy_ui_b3e91effcdddd1,
-    "Mode Kontrol CPU" to R.string.legacy_ui_230d1ec320f059,
-    "Mode Pengisian Daya" to R.string.legacy_ui_48c85f78db5c46,
-    "Mode Performa Kernel" to R.string.legacy_ui_eedd784de630b3,
-    "Mode Permissive aktif (Debugging / Modifikasi)" to R.string.legacy_ui_44d3300595a1cc,
-    "Mode Refresh Rate Auto Dinamis diaktifkan" to R.string.legacy_ui_b014272ed2a4dd,
-    "Mode Refresh Rate Panel (Kontrol di Tab Tuning)" to R.string.legacy_ui_50f3e918abe1da,
-    "Mode Seimbang (Optimal)" to R.string.legacy_ui_9de44bea1a7d04,
-    "Mode Sejuk" to R.string.legacy_ui_a4c3761e5e39d8,
-    "Mode Sejuk Aktif • Dibatasi ~2.0A" to R.string.legacy_ui_e81f63907b2378,
-    "Mode Standar" to R.string.legacy_ui_65a0a326112e17,
-    "Mode Standar Aktif • Regulasi OEM" to R.string.legacy_ui_f48432320e0218,
-    "Mode Tidur Daya" to R.string.legacy_ui_7221cd57c20908,
-    "Mode arus maksimum OEM dipilih; proteksi perangkat tetap aktif." to R.string.legacy_ui_097a72267d3c5b,
-    "Mode pengisian cepat OEM maksimal aktif; proteksi perangkat tetap bekerja." to R.string.legacy_ui_70097d62513874,
-    "Modul Lynx Deity Belum Terpasang" to R.string.legacy_ui_0768febb968cc3,
-    "Modul Lynx Deity berhasil diinstal!" to R.string.legacy_ui_5e32a1260d2bbd,
-    "Modul eksternal memalsukan getprop userspace. Lynx secara otomatis mengisolasi driver kernel fisik demi menjaga kestabilan dan keamanan hardware." to R.string.legacy_ui_1aa0e15674bc4e,
-    "Monitor Sensor Thermal Hardware" to R.string.legacy_ui_317206e766912a,
-    "Muat Ulang Berkas" to R.string.legacy_ui_ecf2f53280c8dd,
-    "Muat Ulang Sensor" to R.string.legacy_ui_059cd1205a3db5,
-    "Mulai Benchmark 60s" to R.string.legacy_ui_1a0632749856c2,
-    "Mulai Live Benchmark" to R.string.legacy_ui_71f63379bf0721,
-    "Mulai Perekaman Sesi Baru" to R.string.legacy_ui_b41438ef53d60e,
-    "NONAKTIF" to R.string.legacy_ui_4d355164d3a520,
-    "NONAKTIF (By-passed)" to R.string.legacy_ui_ed863c543e6537,
-    "Nama Skrip" to R.string.legacy_ui_8c9bb4f8048323,
-    "Nama profil" to R.string.legacy_ui_f3a92beb848be0,
-    "Navigasi gesture, status bar, quick settings, dan notifikasi." to R.string.legacy_ui_cf8b42b327a521,
-    "Netralisasi Daemon Termal OEM" to R.string.legacy_ui_52e1f4893a7070,
-    "Netralkan Joyose / GOS Throttling" to R.string.legacy_ui_0f92ecd8fa2eac,
-    "Network & Ping" to R.string.legacy_ui_a0d07a8281a428,
-    "Night Sleep Guard Aktif (Auto-Bypass 80% pada 23:00 - 06:00)" to R.string.legacy_ui_fabf36be60857d,
-    "Night Sleep Guard Dinonaktifkan" to R.string.legacy_ui_75719a8ebaf946,
-    "Nilai Parameter:" to R.string.legacy_ui_23f2e695890666,
-    "Nilai Terbaca:" to R.string.legacy_ui_25b01891cba600,
-    "Nilai bawaan asli dapat dipulihkan dari kartu profil." to R.string.legacy_ui_ed0e0e15d206cc,
-    "Node Kernel GPU & Sysfs" to R.string.legacy_ui_27d92bebbd3427,
-    "Node berhasil diinspeksi!" to R.string.legacy_ui_fb64795164b154,
-    "Nonaktif (0 MB)" to R.string.legacy_ui_dccd8214c5fb92,
-    "Nonaktif (0) agar frekuensi tidak tercekik." to R.string.legacy_ui_f53d719299cb21,
-    "Nonaktif (0) jika memakai cooler eksternal." to R.string.legacy_ui_6b5bc014fe37b1,
-    "Nonaktif (0) saat game berat." to R.string.legacy_ui_d3802e482ab02f,
-    "Nonaktif (0) untuk performa konstan." to R.string.legacy_ui_529d1c4d7624bc,
-    "Nonaktif saat gaming kompetitif." to R.string.legacy_ui_b1c32fa9a41584,
-    "Nonaktifkan Semua Tweak Darurat" to R.string.legacy_ui_55560ce670e21c,
-    "Nonaktifkan penurunan paksa OPP GPU oleh tabel limiter THERMAL, BATT_LOW, dan PBM" to R.string.legacy_ui_10fa390c898387,
-    "Notifikasi kemacetan jaringan tanpa perlu menjatuhkan paket (packet loss prevention)." to R.string.legacy_ui_74f6cc7f66cced,
-    "OEM Locked (Tidak didukung hardware/kernel ini)" to R.string.legacy_ui_bf8fafef76b5df,
-    "OEM Neutralizer diaktifkan" to R.string.legacy_ui_06346e4ddd9bd0,
-    "OEM Neutralizer dinonaktifkan" to R.string.legacy_ui_adf6f8c4ea1f98,
-    "OFF" to R.string.legacy_ui_38cca6bea010af,
-    "OSD" to R.string.legacy_ui_e8db9f714e931b,
-    "Octa-Core SoC Topology" to R.string.legacy_ui_daaa10bb848865,
-    "Off" to R.string.legacy_ui_ca7981b46ecf2c,
-    "Optimal (Unthrottled)" to R.string.legacy_ui_1ae4c7a6572e9c,
-    "Optimal: 500 cs (5 detik)" to R.string.legacy_ui_a1cea8d6164704,
-    "Optimal: 8192 - 32768 KB" to R.string.legacy_ui_32a24cc5903af6,
-    "Optimasi SQLite & FSTRIM Storage" to R.string.legacy_ui_d290a777a63dba,
-    "Optimasi driver produksi game, backend Vulkan, dan latency render" to R.string.legacy_ui_538b21db8b70cc,
-    "Optimasi protokol jaringan untuk respon dan latency data real-time." to R.string.legacy_ui_9e3a161e36fbe9,
-    "Otomasi Profil Dinonaktifkan" to R.string.legacy_ui_eded766856d48d,
-    "Otomasi Profil Per-Aplikasi" to R.string.legacy_ui_b74a55cf5b2e47,
-    "Otomasi Profil Per-App Diaktifkan" to R.string.legacy_ui_1a72dfde05c311,
-    "Otomatis beban tugas" to R.string.legacy_ui_464c7d1c2accbc,
-    "Overlay Game HUD Real-Time" to R.string.legacy_ui_6676ca1583e009,
-    "Overlay Lynx Engine Real-Time" to R.string.legacy_ui_6676ca1583e009,
-    "Overlay performa mengambang real-time di atas game fullscreen" to R.string.legacy_ui_77cdd2a46775f7,
-    "Override CPU kustom tidak dapat dibaca; pilih hapus override untuk mengganti profil dengan aman" to R.string.legacy_ui_f647caca7fdd7c,
-    "Override GPU kustom tidak dapat dibaca; pilih hapus override untuk mengganti profil dengan aman" to R.string.legacy_ui_2fb213543d8b8b,
-    "Override tweak aktif" to R.string.legacy_ui_b7d9874de51c11,
-    "PEAK CLOCK" to R.string.legacy_ui_fe63abdc2f043b,
-    "PENTING" to R.string.legacy_ui_fb44ed10ab5c5e,
-    "PERFORMA CPU & KLUSTER" to R.string.legacy_ui_6d332de0d68104,
-    "PETUNJUK KERNEL (#):" to R.string.legacy_ui_124f02058dca4d,
-    "PILIH DURASI PENGUJIAN" to R.string.legacy_ui_b64d3cf2dc3619,
-    "PILIH PROFIL PERFORMA" to R.string.legacy_ui_cb4c9843ef7518,
-    "PILIH TINDAKAN PEMULIHAN" to R.string.legacy_ui_b9ab25cbc52ba1,
-    "PPM DLPT Power Limit" to R.string.legacy_ui_2519d0a5288611,
-    "PPM Force Limit" to R.string.legacy_ui_6cf88984dcfb8d,
-    "PPM Hard User Limit" to R.string.legacy_ui_95e9792c75c39a,
-    "PPM LCM Off Power Save" to R.string.legacy_ui_8a36de36ef3ad4,
-    "PPM PTPOD Throttle" to R.string.legacy_ui_2a6f2cae880b2c,
-    "PPM Power Throttle" to R.string.legacy_ui_f001a9c7d8bad7,
-    "PPM Re-Online • Siaga Parkir" to R.string.legacy_ui_0a94720fbf343d,
-    "PPM System Boost" to R.string.legacy_ui_9c0fb3bed6edb9,
-    "PPM Thermal Throttle" to R.string.legacy_ui_453b035899773e,
-    "PPM User Limit" to R.string.legacy_ui_327e9be25f02bc,
-    "PPM User Tuning (UT)" to R.string.legacy_ui_abc418ae9486a3,
-    "PRESET EFISIENSI TERPADU" to R.string.legacy_ui_7cd7554f6bb0ef,
-    "PROFIL ISOLASI CORE" to R.string.legacy_ui_05333cfad85c8d,
-    "PROFIL PERFORMA CPU" to R.string.legacy_ui_1dbea56b79890d,
-    "PROSES CPU AKTIF (SNAPSHOT)" to R.string.legacy_ui_002ba4269ddbfc,
-    "Pages to Scan per Cycle" to R.string.legacy_ui_53b6d9cb3e765a,
-    "Paging Disk File" to R.string.legacy_ui_72a332c8aac20c,
-    "Pakar" to R.string.legacy_ui_5f39ec0bc9adc2,
-    "Paksa 4x Multisample Anti-Aliasing (MSAA)" to R.string.legacy_ui_f6d6a260c02cbb,
-    "Paksa jalur daya power rail GPU aktif bertenaga selama gaming" to R.string.legacy_ui_d3cf3e9cdd8c72,
-    "Paksa refresh rate panel saat aplikasi berjalan di layar" to R.string.legacy_ui_0ddb8b17adbc9e,
-    "Paksa seluruh unit komputasi shader core aktif tanpa pemadaman termal OEM" to R.string.legacy_ui_42a8cab1dec058,
-    "Panel Layar & Engine Visual" to R.string.legacy_ui_d52c1f8f543f2f,
-    "Panel Touch Gaming Mode" to R.string.legacy_ui_3aa6718c245902,
-    "Panel dikunci tetap pada frekuensi stabil" to R.string.legacy_ui_c73246bc70082f,
-    "Pangkas jeda penantian sinkronisasi 3D fence untuk latensi antrean frame lebih cepat" to R.string.legacy_ui_5790bf37439be3,
-    "Pantau FPS hardware, clock CPU/GPU, daya baterai (Watt), dan pengalih profil instan langsung di atas game Anda." to R.string.legacy_ui_45fe1cb8224b45,
-    "Pantau aplikasi aktif dan alihkan profil CPU/GPU seketika (0ms boost saat launch)" to R.string.legacy_ui_4ce4c18e2c7a2a,
-    "Parameter antrian penyimpanan internal kernel." to R.string.legacy_ui_2fe9d16a50d3d5,
-    "Parameter disesuaikan manual" to R.string.legacy_ui_f491971c2db46b,
-    "Pasang Modul Lynx Deity Sekarang" to R.string.legacy_ui_89554ce3c0393b,
-    "Path" to R.string.legacy_ui_62fa5a5b0d3c31,
-    "Path File ZIP Kernel" to R.string.legacy_ui_018aa68d5f5eb1,
-    "Pembatasan performa CPU untuk penghematan daya." to R.string.legacy_ui_bb415abcb6c34b,
-    "Pemeliharaan & Diagnostik 1-Klik" to R.string.legacy_ui_8abdc9e91b4641,
-    "Pemeriksaan node kernel langsung, status perizinan, dan kendali clock" to R.string.legacy_ui_d6588dc8ee5b61,
-    "Pengaturan Anti-Throttling OEM (Joyose/GOS) kini dipusatkan pada modul Thermal & Anti-Throttling." to R.string.legacy_ui_b4ab8f53055f3a,
-    "Pengaturan Lanjutan" to R.string.legacy_ui_092f4f97ea4ab0,
-    "Pengaturan boot diperbarui" to R.string.legacy_ui_cdcf965cf5ed07,
-    "Pengaturan engine grafis & frame MediaTek FPSGO." to R.string.legacy_ui_a6f2c0bcf06365,
-    "Pengaturan profil per-aplikasi dan game kini dipusatkan di sub-halaman Profil Performa Kernel." to R.string.legacy_ui_7f29661d2ea5c9,
-    "Pengaturan sakelar status kernel (1=Aktif, 0=Nonaktif)." to R.string.legacy_ui_ec9ea49987ce4f,
-    "Pengontrol driver sentuhan layar dan responsivitas touch input." to R.string.legacy_ui_5c821297861f6e,
-    "Penjadwal Kernel berhasil dikembalikan ke default OEM." to R.string.legacy_ui_5766dcd639e0c1,
-    "Penyelamat darurat frame rate: mendeteksi stutter berat dan langsung memacu hardware." to R.string.legacy_ui_fc6b39c9b131a5,
-    "Penyesuaian Gain RGB Individual" to R.string.legacy_ui_1b24d3941ed6d6,
-    "Penyesuaian kanal warna Red, Green, Blue tingkat sistem Android" to R.string.legacy_ui_bf02168a08dec4,
-    "Perekam frame-pacing real-time untuk game & aplikasi aktif" to R.string.legacy_ui_7468eeafb00a94,
-    "Perekaman statistik penjadwal kernel. Mematikan fitur ini mengurangi overhead CPU." to R.string.legacy_ui_9f054305b1ad05,
-    "Performa" to R.string.legacy_ui_f091e345c2f009,
-    "Performa Kompetitif" to R.string.legacy_ui_315e89833ec142,
-    "Performance Lab — Frame Recorder" to R.string.legacy_ui_116eb77f982796,
-    "Perhatian: 'disabled' hanya disarankan dengan pendingin eksternal" to R.string.legacy_ui_8d0daa6e8e7b8b,
-    "Peringatan Konflik" to R.string.legacy_ui_b2ce871ed02569,
-    "Perintah Shell (Root)" to R.string.legacy_ui_f4fe03fa3e4c77,
-    "Periode rotasi pengeksekusian seluruh task yang siap berjalan di kernel CFS." to R.string.legacy_ui_e578564c82e08f,
-    "Perlindungan keamanan kernel aktif (Enforcing)" to R.string.legacy_ui_929b004146c462,
-    "Permissive" to R.string.legacy_ui_3bd46607616397,
-    "Persentase maksimal RAM yang menampung dirty data sebelum kernel memaksa proses menulis ke storage." to R.string.legacy_ui_a30bae895ed560,
-    "Persentil Frame Time (p50 / p95 / p99)" to R.string.legacy_ui_dc5f3c751f8cbf,
-    "Pertahankan" to R.string.legacy_ui_7c0989eabecd55,
-    "Pertahankan Plafon Clock Puncak (Anti-Throttling)" to R.string.legacy_ui_a828417740961f,
-    "Pertahankan Port ADB Saat Layar Mati" to R.string.legacy_ui_0a25520273d052,
-    "Pertahankan kustomisasi subsistem saat mengganti profil global, atau reset semua subsistem mengikuti profil baru?" to R.string.legacy_ui_101ac389806a01,
-    "Pertahankan override lokal saat mengganti profil induk, atau hapus agar semua domain mengikuti profil baru?" to R.string.legacy_ui_101ac389806a01,
-    "Pilih Aplikasi / Game" to R.string.legacy_ui_510dd3ed16c46b,
-    "Pilih Frekuensi Maksimum GPU" to R.string.legacy_ui_9d370e0f8a4a12,
-    "Pilih Frekuensi Minimum GPU" to R.string.legacy_ui_83b1a3b54a1032,
-    "Pilih Respon CPU (Governor)" to R.string.legacy_ui_86a7a93b9e59cb,
-    "Pilih Tema Aksen" to R.string.legacy_ui_b7a376dbdf29b1,
-    "Pilih gaya umpan balik visual saat profil performa kernel diubah melalui header, katalog, atau otomasi aplikasi." to R.string.legacy_ui_a53aec4690a725,
-    "Pilih konfigurasi termal instan sesuai kebutuhan penggunaan:" to R.string.legacy_ui_a1f467daf2f5f6,
-    "Pilih mekanisme tampilan overlay di layar saat game atau aplikasi dibuka:" to R.string.legacy_ui_238acf483e0341,
-    "Pilih modul subsistem untuk konfigurasi hardware & kernel" to R.string.legacy_ui_3421ace0ba152d,
-    "Pilih pipeline compositing antarmuka sistem dan render canvas" to R.string.legacy_ui_8733646eaebe2f,
-    "Pilih prioritas kecepatan dan kontrol termal" to R.string.legacy_ui_091b4fd79c6f38,
-    "Pilih profil CPU/GPU saat aplikasi berada di foreground" to R.string.legacy_ui_e97ebe6cb024f4,
-    "Pilih salah satu dari 6 preset tata letak grafis telemetri:" to R.string.legacy_ui_cf3110739c6559,
-    "Pilih varian driver GPU yang dialokasikan Android untuk game ini" to R.string.legacy_ui_0c0d45d8ccb017,
-    "Pilihan Gaya Tampilan OSD" to R.string.legacy_ui_e8cdf22fd02a82,
-    "Pilihan Tersedia:" to R.string.legacy_ui_1136fd0e17f422,
-    "Pin FPS" to R.string.legacy_ui_d0d31452ee4548,
-    "Pin Mini FPS di Samping Bilah" to R.string.legacy_ui_639d9f197549df,
-    "Pipeline Komposisi Grafis" to R.string.legacy_ui_e1d3b23b1d6f65,
-    "Pita memori DRAM (DVFSRC & CM_MGR) serta interkoneksi L3 Cache CCI" to R.string.legacy_ui_aa8e4c36b3e063,
-    "Port tidak valid! Masukkan angka antara 1024 hingga 65535 (contoh: 5555)" to R.string.legacy_ui_fe3663db50c53e,
-    "Power & Thermal" to R.string.legacy_ui_f3c3b80be8ad46,
-    "Power Efficient Workqueue" to R.string.legacy_ui_ae7fb8868c0c01,
-    "Power-Thermal Prediction On Demand CPU policy." to R.string.legacy_ui_ac6a795b58e69f,
-    "Preset Cepat 1-Klik" to R.string.legacy_ui_2e66d2ad34782e,
-    "Preset Cepat GPU (One-Click Profiles)" to R.string.legacy_ui_0015b1958aa2d4,
-    "Preset Profil Warna Universal" to R.string.legacy_ui_25b6122fc0e7ad,
-    "Preset Rekomendasi Virtual Memory" to R.string.legacy_ui_0c7694e7af7a4c,
-    "Preset Termal Cepat" to R.string.legacy_ui_5092731272dadd,
-    "Prioritas (Nice)" to R.string.legacy_ui_11b5f816cdce7e,
-    "Prioritas Core Menganggur (Top-App Prefer Idle)" to R.string.legacy_ui_50c55c444989fc,
-    "Prioritas Frekuensi Minimum (Top-App Boost)" to R.string.legacy_ui_936aefa4ab2f22,
-    "Prioritas Penjadwalan CPU (Renice Seluruh Thread)" to R.string.legacy_ui_7f312f220ea8f4,
-    "Prioritaskan alokasi resource frame buffer FBT untuk aplikasi atau game aktif di layar" to R.string.legacy_ui_67a82fe309d777,
-    "Production Game Driver (AOSP)" to R.string.legacy_ui_5cf46598b6e8a7,
-    "Profil Baru" to R.string.legacy_ui_7c089d6a539f69,
-    "Profil GPU Diterapkan" to R.string.legacy_ui_0c14efa8d51699,
-    "Profil GPU Ekstrem Aktif" to R.string.legacy_ui_3b1b6ea5fc3da4,
-    "Profil GPU Esports Aktif" to R.string.legacy_ui_28fc57a22fe67c,
-    "Profil GPU Hemat Daya Aktif" to R.string.legacy_ui_4ec132a0fb69b4,
-    "Profil GPU Seimbang Aktif" to R.string.legacy_ui_92acf081a241cb,
-    "Profil Kernel" to R.string.legacy_ui_f5c3ad15db8b50,
-    "Profil OEM D65 aktif. Seluruh slider terkunci rapat dari sentuhan tidak sengaja." to R.string.legacy_ui_648a151114ae51,
-    "Profil Performa Kernel" to R.string.legacy_ui_6bbc83c0c44dbe,
-    "Profil Terakhir:" to R.string.legacy_ui_9086fc68a23c65,
-    "Profil bawaan Lynx" to R.string.legacy_ui_9ce1f0c5361eee,
-    "Profil bawaan dipulihkan" to R.string.legacy_ui_7567c2b689031f,
-    "Profil bawaan tidak dapat dihapus" to R.string.legacy_ui_eb3f089320f173,
-    "Profil dasar Extreme" to R.string.legacy_ui_78aef2f65580d6,
-    "Profil disalin" to R.string.legacy_ui_abff0cccd68eac,
-    "Profil ini menggunakan kebijakan dasar Extreme. Pilih Lanjutkan untuk menerapkannya." to R.string.legacy_ui_a62d5c608f760a,
-    "Profil khusus diterapkan otomatis saat aplikasi berada di foreground" to R.string.legacy_ui_5c2cd5aa473053,
-    "Profil kustom ini akan dihapus dari perangkat." to R.string.legacy_ui_26d04fab976607,
-    "Profil mode daya GPU MediaTek driver." to R.string.legacy_ui_bd8135e57c11db,
-    "Profil tidak ditemukan" to R.string.legacy_ui_6f0ea5a0c65350,
-    "Proporsi Gabungan Waktu Berjalan" to R.string.legacy_ui_7a974e9ef3c769,
-    "Proses Render Grafis Aktif" to R.string.legacy_ui_f049f881a999fb,
-    "Proses Sistem Dilindungi" to R.string.legacy_ui_f42a420279e648,
-    "Proses induk yang melahirkan seluruh aplikasi di ekosistem Android." to R.string.legacy_ui_ba69dbba92f92c,
-    "Proses-proses berikut diproteksi secara permanen oleh Lynx Safety Guard. Mereka tidak dapat dibatasi ke Little Core saja demi mencegah crash, lag gesture, atau freeze UI." to R.string.legacy_ui_5659eacfcd18bb,
-    "Protected Tasks Guard" to R.string.legacy_ui_c994b975574a7e,
-    "Proteksi Standar Pabrik • OEM Throttling Aktif" to R.string.legacy_ui_18426486b04767,
-    "Proteksi termal charging berbasis standar baterai JEITA." to R.string.legacy_ui_86419538e852fb,
-    "Protokol fast charging MediaTek Pump Express." to R.string.legacy_ui_f796d0f5531542,
-    "Pulihkan" to R.string.legacy_ui_1b97a4e06a8b5b,
-    "Pulihkan Konfigurasi Terakhir" to R.string.legacy_ui_78845032c8a6e9,
-    "Pulihkan Partisi Kernel?" to R.string.legacy_ui_b2fee5913ced90,
-    "Pulihkan bawaan" to R.string.legacy_ui_e0d09c82ae0b7b,
-    "Pulihkan profil bawaan?" to R.string.legacy_ui_1e06b0aef9e02b,
-    "Pulihkan snapshot trip point cold-boot • Driver proteksi pabrik aktif" to R.string.legacy_ui_de66944d2aa034,
-    "Puncak:" to R.string.legacy_ui_f25dc1d8a04e05,
-    "Pusat Pemulihan CPU" to R.string.legacy_ui_b9feccc0ffd43c,
-    "Pusat Tuning" to R.string.legacy_ui_358dc031d633e4,
-    "Qualcomm Core Control Switch" to R.string.legacy_ui_08645cd18176c0,
-    "Qualcomm Input Boost diperbarui" to R.string.legacy_ui_8587a2afb3b712,
-    "RAM" to R.string.legacy_ui_bf4b0c03c646ad,
-    "RAM Fisik" to R.string.legacy_ui_b1073c70b215fd,
-    "RAM Hemat" to R.string.legacy_ui_5b1985643a4589,
-    "RATA-RATA FPS" to R.string.legacy_ui_964526a324d431,
-    "READ-ONLY" to R.string.legacy_ui_573b42062455d6,
-    "REAL-TIME" to R.string.legacy_ui_edaaae94f3dbbd,
-    "REGISTER CHARGER & ADC PHYSICAL" to R.string.legacy_ui_6553c9a8c93305,
-    "RENDERER KANVAS HWUI" to R.string.legacy_ui_3e361aa53ffcf8,
-    "RENTANG DINAMIS (HDR)" to R.string.legacy_ui_4f68c5760d8450,
-    "RESOLUSI FISIK PANEL" to R.string.legacy_ui_33f58a75c46fed,
-    "RIWAYAT BACKUP TERSIMPAN" to R.string.legacy_ui_f77b892ed677ed,
-    "ROM Bersih: Tidak ditemukan background daemon throttling agresif vendor OEM" to R.string.legacy_ui_26b7eed4a2875b,
-    "Rata-rata:" to R.string.legacy_ui_7f8a783d8b33e9,
-    "Read-Ahead Buffer" to R.string.legacy_ui_8bc50188c28a45,
-    "Read-Only" to R.string.legacy_ui_fd523668f3222a,
-    "Real-Time Gaming Telemetry & OSD" to R.string.legacy_ui_6ad7db30fad490,
-    "Recovery" to R.string.legacy_ui_48f6a8d5688b0c,
-    "Recovery Center & Safety Layer" to R.string.legacy_ui_f427b4ab3283ac,
-    "Recovery Point:" to R.string.legacy_ui_d0a96441ca3a8d,
-    "Rekomendasi Optimasi Lynx" to R.string.legacy_ui_739692abaf8569,
-    "Reset" to R.string.legacy_ui_daee7606b339f3,
-    "Reset Aman Kernel ke Bawaan (Stock Safe)" to R.string.legacy_ui_ca51a267c21e57,
-    "Reset Standar (1.0)" to R.string.legacy_ui_cd227c5036fafe,
-    "Reset Standar D65" to R.string.legacy_ui_669a6639860aa5,
-    "Reset ke Default" to R.string.legacy_ui_d16d1d3164ab08,
-    "Respon Instan (performance)" to R.string.legacy_ui_d2dc6ef4cf7238,
-    "Restore" to R.string.legacy_ui_a76e13b9839270,
-    "Riwayat Beban (30 Detik)" to R.string.legacy_ui_c78b71758df5e1,
-    "Rotasi task berat antar core performa untuk mendistribusikan panas secara merata." to R.string.legacy_ui_e85eda05fcd646,
-    "Rotational Storage Flag" to R.string.legacy_ui_62d348307d4d04,
-    "Run on boot" to R.string.legacy_ui_d04814b5f7f957,
-    "S1 ▾" to R.string.legacy_ui_909229b4f6132b,
-    "S2 ▾" to R.string.legacy_ui_7cbd1f8df11ee1,
-    "S3 ▾" to R.string.legacy_ui_b515d8244a15b3,
-    "S4 ▾" to R.string.legacy_ui_7b2cc8b5b84598,
-    "S5 ▾" to R.string.legacy_ui_ff0275a8eea640,
-    "SEDANG MEREKAM SESI AKTIF" to R.string.legacy_ui_2bb155b73540e0,
-    "SELinux & Kernel Printk Logging" to R.string.legacy_ui_56938e9f52081d,
-    "STATUS CHECKPOINT" to R.string.legacy_ui_2a4fdf2a14255f,
-    "STATUS DAYA & BATERAI" to R.string.legacy_ui_355f28e417b1ef,
-    "STATUS PERFORMA & DAYA" to R.string.legacy_ui_f4e0b8f6feb99a,
-    "STATUS PROFIL SISTEM" to R.string.legacy_ui_72ee2dcca0ebdf,
-    "SUHU CPU" to R.string.legacy_ui_1822aed79826b0,
-    "SUKSES (Read-back Verified)" to R.string.legacy_ui_735159687ac42a,
-    "SUPPORTED" to R.string.legacy_ui_7a931e4ad48d86,
-    "SUSUNAN INTI" to R.string.legacy_ui_36b24972c48aa5,
-    "Sakelar CPU Hotplug System MediaTek." to R.string.legacy_ui_c7227f17627b18,
-    "Sakelar fitur pengisian daya pintar OEM untuk mengontrol proteksi suhu dan pengisian." to R.string.legacy_ui_7b3c2fc8d71cc9,
-    "Sakelar utama Performance and Power Management (PPM) MediaTek." to R.string.legacy_ui_efa16dd9ab9206,
-    "Sakelar utama engine penstabil frame rate & governor MediaTek." to R.string.legacy_ui_4ec640828fb53e,
-    "Salin" to R.string.legacy_ui_c56b3c6c123243,
-    "Sampel Kejadian Frame Drop Terparah" to R.string.legacy_ui_3895d383699911,
-    "Satukan alokasi bandwidth bus GPU-DDR penuh tanpa pemisahan kanal hemat daya" to R.string.legacy_ui_cd7fd81246e4ae,
-    "Saturasi Tampilan" to R.string.legacy_ui_42a9e662aa21b3,
-    "Scheduler" to R.string.legacy_ui_d3a27d96cd0791,
-    "Schedutil Down Rate Limit" to R.string.legacy_ui_4d34df8c3e94e8,
-    "Schedutil Rate Limit" to R.string.legacy_ui_ae3fdf2cbaf18a,
-    "Schedutil Up Rate Limit" to R.string.legacy_ui_94567036aae823,
-    "Seberapa proaktif kernel mendefrag memori RAM di background." to R.string.legacy_ui_a31e4cc86a5d9c,
-    "Segarkan" to R.string.legacy_ui_a96e9f52cb114b,
-    "Seimbang" to R.string.legacy_ui_2c5bf5b63d987e,
-    "Seimbang (schedutil)" to R.string.legacy_ui_8417b834768e27,
-    "Selaras dengan Tab Performa" to R.string.legacy_ui_3e0ff75a3f7e51,
-    "Selesai & Tutup" to R.string.legacy_ui_220f10ef552b05,
-    "Seluruh 8 inti dialokasikan secara dinamis oleh penjadwal kernel." to R.string.legacy_ui_cfda9e593ee0be,
-    "Seluruh core siaga" to R.string.legacy_ui_279c018b2104c2,
-    "Seluruh frame dikomposisikan langsung oleh Hardware Composer tanpa membebani GPU." to R.string.legacy_ui_2f1e6b5a95b99f,
-    "Seluruh inti prosesor aktif tanpa jeda tidur. Deep C-States dinonaktifkan agar bebas micro-stutter." to R.string.legacy_ui_46d2b401ed36b5,
-    "Seluruh setelan CPU dikembalikan ke baseline pabrik (OEM)." to R.string.legacy_ui_3a25647b9fce36,
-    "Sembunyikan Daftar Node Fisik" to R.string.legacy_ui_fc8032bd02d1d7,
-    "Semua Core CPU berhasil diaktifkan!" to R.string.legacy_ui_9accc9847de66a,
-    "Semua Inti Unparked" to R.string.legacy_ui_d9090a2438a90e,
-    "Sentuh sakelar untuk mematikan" to R.string.legacy_ui_6364003202aa82,
-    "Sentuh sakelar untuk mengaktifkan" to R.string.legacy_ui_1fcc4980bc3cf8,
-    "Sesuaikan domain CPU, GPU, Thermal, dan Pengisian Daya per-profil serta tautkan ke game/aplikasi favorit Anda." to R.string.legacy_ui_89c2344e27f93a,
-    "Setelah menekan Mulai, beralihlah ke game dan gerakkan karakter untuk menguji kestabilan frame pacing nyata." to R.string.legacy_ui_6258f8f7e2a75f,
-    "Shared L3 / DSU Bus" to R.string.legacy_ui_f459b837a6f99b,
-    "Siaga Bangun" to R.string.legacy_ui_0de46ac2aa3f95,
-    "Siaga Instan (0µs)" to R.string.legacy_ui_c9e041670680e5,
-    "Siklus tidur inti & latensi bangun" to R.string.legacy_ui_e398ba056b5396,
-    "Silakan beralih ke game dan gerakkan kamera 3D, eksplorasi, atau rotasi layar secara intensif." to R.string.legacy_ui_79abeb7290155c,
-    "Simpan" to R.string.legacy_ui_051093df9158bd,
-    "Simpan Konfigurasi" to R.string.legacy_ui_2d5cb76271d28b,
-    "Simpan Pengaturan Gain Audio" to R.string.legacy_ui_e226096976e585,
-    "Simpan Skrip" to R.string.legacy_ui_6b512ad3f3cee4,
-    "Simpan baru" to R.string.legacy_ui_deb0259b2adf1d,
-    "Simpan kondisi saat ini" to R.string.legacy_ui_37aa3af7300a9e,
-    "Simpan nilai kondisi saat ini per domain:" to R.string.legacy_ui_430020f879af45,
-    "Simpan perubahan profil bawaan?" to R.string.legacy_ui_e7d9be423c3834,
-    "Sinkronisasi Morpher Header Bersamaan" to R.string.legacy_ui_188d1e31a3b6f2,
-    "Sinkronisasi Thermal Policy Hardware" to R.string.legacy_ui_4bfa6d7ea6fb30,
-    "Sinkronisasi buffer frame real-time untuk frametime gameplay datar" to R.string.legacy_ui_0267f52f89df1e,
-    "Sistem Android/OEM sepenuhnya mengontrol penjadwalan & daya" to R.string.legacy_ui_68a61f1e3bbbbb,
-    "Skrip dihapus" to R.string.legacy_ui_6c7fb8a7028e13,
-    "Smart Charging Switch" to R.string.legacy_ui_fcef1d3cc45b1a,
-    "Snapdragon QTI HAL, Devfreq LLCC-DDR & Input Boost" to R.string.legacy_ui_6f158b1c57a5a7,
-    "Software JEITA Protection" to R.string.legacy_ui_5b52becd5b4346,
-    "Software Throttling" to R.string.legacy_ui_58d57fdefd189c,
-    "Software Throttling Dimatikan • Proteksi Silikon & Baterai Aktif" to R.string.legacy_ui_22e579bf9549d6,
-    "Sound Control (Audio Gain Booster)" to R.string.legacy_ui_c2a099f2f0e21f,
-    "Sound Control tidak didukung oleh kernel perangkat ini" to R.string.legacy_ui_f1ae7ac94ae939,
-    "Spoofer Terdeteksi" to R.string.legacy_ui_91eeb4246a8f5d,
-    "Stabilisasi Kurva OPP • Menahan FPS Drop • Trip 52-55°C" to R.string.legacy_ui_8e8d33567e83f4,
-    "Status CPU:" to R.string.legacy_ui_e1abbb50567f09,
-    "Status Mode SELinux" to R.string.legacy_ui_2fb435ded5b0f8,
-    "Status Otomasi Aplikasi" to R.string.legacy_ui_d6213064125f46,
-    "Status keaslian node kernel & perizinan hardware" to R.string.legacy_ui_58730972c4dcbc,
-    "Status: Aktif (1)" to R.string.legacy_ui_aa6e4164a56077,
-    "Status: Nonaktif (0)" to R.string.legacy_ui_4a6366afb63fdb,
-    "Status: Standby (Siap Merekam)" to R.string.legacy_ui_1a4b246df45dd3,
-    "Storage & I/O" to R.string.legacy_ui_0e68cffebb0034,
-    "Storage Entropy Contribution" to R.string.legacy_ui_98bfbd2f44dfc2,
-    "Studio Benchmark & Frametime Jitter" to R.string.legacy_ui_efb7124ca9c222,
-    "Subsystem Audio & Wi-Fi Enhancer" to R.string.legacy_ui_8bb731c800d8c0,
-    "Suhu Baterai" to R.string.legacy_ui_8639cc19a7d4a9,
-    "Suhu GPU Puncak / Rata-rata" to R.string.legacy_ui_6fbdbbad67db53,
-    "Suhu:" to R.string.legacy_ui_0c51cc56e1bc67,
-    "SurfaceFlinger" to R.string.legacy_ui_3a57e41046b9bd,
-    "SurfaceFlinger BLAST" to R.string.legacy_ui_f4cbbd500475ee,
-    "SurfaceFlinger Color Matrix 1015, D65 White Point, & KCAL" to R.string.legacy_ui_6e4135f65ffb58,
-    "SurfaceFlinger Latch Unsignaled" to R.string.legacy_ui_56d43aea959de5,
-    "Swap Virtual Disk" to R.string.legacy_ui_572801245e92b3,
-    "System Launcher / Beranda" to R.string.legacy_ui_8be6356a830cff,
-    "TASK PRIORITY BOOST (PENJADWAL EAS)" to R.string.legacy_ui_28537e11f1cddd,
-    "TCP Congestion Algorithm" to R.string.legacy_ui_1746870c4ea846,
-    "TCP Congestion Control" to R.string.legacy_ui_212cd9975ccf94,
-    "TCP Fast Open (TFO)" to R.string.legacy_ui_d4d82fe1831991,
-    "TCP Low Latency Mode" to R.string.legacy_ui_dc354d10dcadd2,
-    "TCP Selective Acknowledgment (SACK)" to R.string.legacy_ui_131309d8cee5ab,
-    "TCP TIME_WAIT Socket Reuse" to R.string.legacy_ui_0b0a6020578d23,
-    "TCP Timestamps Verification" to R.string.legacy_ui_4845f72804a33c,
-    "TCP Window Scaling" to R.string.legacy_ui_962a2ae91dee6e,
-    "TELEMETRI HARDWARE SAAT PENGUJIAN" to R.string.legacy_ui_93ab6819a0985c,
-    "TEMA AKSEN" to R.string.legacy_ui_4c448542911326,
-    "TERBATAS" to R.string.legacy_ui_5c3121514df7cf,
-    "TERKUNCI" to R.string.legacy_ui_bfc472f52dea2d,
-    "THROTTLE" to R.string.legacy_ui_b7a1382f0204d9,
-    "TOPOLOGI SILIKON & LEVEL FREKUENSI" to R.string.legacy_ui_71ca3fc8ef682d,
-    "TOTAL TRANSISI" to R.string.legacy_ui_ad878a6bb0781b,
-    "TURBO CHARGE DISPLAY" to R.string.legacy_ui_fc0233a0b8e606,
-    "Tambah" to R.string.legacy_ui_ba19469d3373ea,
-    "Tambah Aplikasi / Game" to R.string.legacy_ui_2f11dfcdec07d9,
-    "Tambah Skrip Shell Baru" to R.string.legacy_ui_00bf52859da804,
-    "Tambah profil" to R.string.legacy_ui_d00894842a26e3,
-    "Tampilkan tag angka FPS kecil saat bilah samping tertutup" to R.string.legacy_ui_68ae4a74468922,
-    "Target frame rate display saat game ini berada di layar depan" to R.string.legacy_ui_0c8c16259d892e,
-    "Task Migration Cost" to R.string.legacy_ui_bb2cfacaa32876,
-    "Tegangan" to R.string.legacy_ui_c32167a854dbd5,
-    "Tegangan terkunci: Driver undervolt tidak didukung oleh kernel ini" to R.string.legacy_ui_d4118d00d4afff,
-    "Tekan tombol 'Pindai Kernel' di atas untuk memulai penemuan parameter secara dinamis pada perangkat Anda." to R.string.legacy_ui_de38cf53fec0bd,
-    "Teks 'Codename: Deity' ikut bertransisi serasi saat Jewel Toast aktif" to R.string.legacy_ui_894f565f0286f5,
-    "Telemetri & Clock Hardware" to R.string.legacy_ui_ea64ba14587222,
-    "Temperatur Warna (Kelvin)" to R.string.legacy_ui_9dc5e619ab42e1,
-    "Templat Cepat:" to R.string.legacy_ui_fcb98f2a4db16d,
-    "Terakhir Diterapkan" to R.string.legacy_ui_7c34a9cd8156ba,
-    "Terapkan" to R.string.legacy_ui_3b78250c7f3a89,
-    "Terapkan KCAL" to R.string.legacy_ui_9279427d632155,
-    "Terapkan Saat Boot" to R.string.legacy_ui_d1d9ef2c1a4ea7,
-    "Terapkan Threshold Entropi" to R.string.legacy_ui_659940ad936835,
-    "Terkustomisasi" to R.string.legacy_ui_e8b72f2bd079e6,
-    "Tersambung" to R.string.legacy_ui_1bbc34daebff3d,
-    "Tersimpan rapi di tepi layar. Swipe untuk membuka bilah kontrol." to R.string.legacy_ui_ce61b760bce4ec,
-    "Tetap Aktifkan" to R.string.legacy_ui_8578fcefe1b43e,
-    "Thermal Bypass diaktifkan (Unrestricted)" to R.string.legacy_ui_862a514f461379,
-    "Thermal Bypass dinonaktifkan" to R.string.legacy_ui_39a8bcd56898dd,
-    "Thermal Stabil (Sustained)" to R.string.legacy_ui_ea4485472927bf,
-    "Thread Aktif" to R.string.legacy_ui_a2e01ab367a0d1,
-    "Throttled" to R.string.legacy_ui_d0eba819f2bc22,
-    "Throttling suhu CPU MediaTek (PPM Thermal Protection)." to R.string.legacy_ui_94c92d9fbc6d69,
-    "Tidak Didukung" to R.string.legacy_ui_d7961604e5fb08,
-    "Tidak Terdeteksi Stutter Signifikan" to R.string.legacy_ui_2d119bc04d1ad4,
-    "Tidak ada aplikasi yang cocok." to R.string.legacy_ui_41b2a22befc6f9,
-    "Tidak ada data thermal zone." to R.string.legacy_ui_6ce9b24654a124,
-    "Tidak ada register ADC terdeteksi." to R.string.legacy_ui_666ec1367e1fb9,
-    "Tidak ada sensor termal terdeteksi" to R.string.legacy_ui_adbd237c96df20,
-    "Tidak ada status idle spesifik yang diekspos oleh driver kernel saat ini." to R.string.legacy_ui_9942499166aa3f,
-    "Tidak ada sumber wakeup yang aktif menahan sistem. Deep sleep berfungsi optimal." to R.string.legacy_ui_695b0e34c4184f,
-    "Tidak ada tunable yang diekspos kernel." to R.string.legacy_ui_f8bf8bb6320034,
-    "Tidak didukung pada OS/Hardware ini" to R.string.legacy_ui_cef4c784b64015,
-    "Tidak tersedia pada kernel ini.\n✓ CPU terdeteksi\n✕ Frequency override dibatasi kernel OEM." to R.string.legacy_ui_26b1568699d2c2,
-    "Tidur Adaptif" to R.string.legacy_ui_4e28db0cfd4ca5,
-    "Tidur Nyenyak Aktif" to R.string.legacy_ui_b82e66dfcfa145,
-    "Timer CPU Migration" to R.string.legacy_ui_f101b5d6fe1ee6,
-    "Timpa bawaan" to R.string.legacy_ui_bbc2c586a5c0db,
-    "Tingkat Level:" to R.string.legacy_ui_02f4c3f0e54006,
-    "Tingkat MTK GED Boost" to R.string.legacy_ui_7b8d7978bf0271,
-    "Tingkat agresivitas devfreq GPU Qualcomm Adreno menaikkan clock." to R.string.legacy_ui_2e6eec9824a83f,
-    "Tingkat agresivitas devfreq boost Adreno untuk transisi beban instan" to R.string.legacy_ui_7820854978e4e2,
-    "Tingkat dorongan performa GPU level driver MediaTek (-1=Auto, 0=Off, 1=Boost, 2=Max)." to R.string.legacy_ui_51888ddc8179e0,
-    "Tingkat pencatatan log kernel sistem. Mengurangi log membebaskan siklus CPU saat gaming." to R.string.legacy_ui_2a48a232f88343,
-    "Tipe Driver GPU (AOSP)" to R.string.legacy_ui_2c9e2a2b5e9769,
-    "Toggle" to R.string.legacy_ui_3d03a1dea561d0,
-    "Toleransi Panas Tinggi • Kunci Clock Maksimal" to R.string.legacy_ui_f21fda6b90b9dd,
-    "Topologi Arsitektur Octa-Core" to R.string.legacy_ui_b43c1c39be10d5,
-    "Total" to R.string.legacy_ui_c9b3c38247f744,
-    "Total Frame Jank (Drop > 16.7ms)" to R.string.legacy_ui_6078c6009f53db,
-    "Total Waktu Layar Mati (Deep Sleep + Bangun)" to R.string.legacy_ui_404135118b38a1,
-    "TouchBoost & Responsivitas Sentuh" to R.string.legacy_ui_3e93efb4c2c56c,
-    "TouchBoost diaktifkan" to R.string.legacy_ui_b17c7384b8f236,
-    "TouchBoost dinonaktifkan" to R.string.legacy_ui_62a16d2bf23759,
-    "Transaction ID" to R.string.legacy_ui_be8c6227042336,
-    "Transaksi Tulis Terakhir:" to R.string.legacy_ui_447df3e4751495,
-    "Translasi ANGLE (OpenGL → Vulkan)" to R.string.legacy_ui_cf12902b4ca377,
-    "Trip 52-55°C • Floor 70% OPP Table • Schedutil 10ms • Bebas Drop FPS" to R.string.legacy_ui_2a727a1349ff4b,
-    "Trip 58°C • Floor 80% OPP • Kunci Clock Maksimal • Anti-Joyose" to R.string.legacy_ui_4420671513be1b,
-    "Trustzone TZ Governor Target Load" to R.string.legacy_ui_170058a361e8b1,
-    "Trustzone TZ Target Load" to R.string.legacy_ui_c329ff8e2cd259,
-    "Tulis perintah sysfs atau shell kustom Anda sendiri. Skrip disimpan di /data/adb/modules/Lynx/custom_rules.sh dan dieksekusi otomatis saat boot oleh service.sh." to R.string.legacy_ui_d2050538981012,
-    "Tunables" to R.string.legacy_ui_1ec5bf5c8b038e,
-    "TuningHubTransition" to R.string.legacy_ui_5db9d6c9b1ef66,
-    "Tutup" to R.string.legacy_ui_c2321fe2ff9c12,
-    "Tutup Kustomisasi" to R.string.legacy_ui_00a68defeb9a40,
-    "Tutup Verifikasi" to R.string.legacy_ui_d19f1bd59c4d02,
-    "Tutup pengaturan terperinci" to R.string.legacy_ui_951940ab58cbb3,
-    "Tutup tabel MHz" to R.string.legacy_ui_92ddfa99499da7,
-    "UFS Storage: 'none' atau 'mq-deadline'" to R.string.legacy_ui_9d2b788de119c5,
-    "UI Rendering Engine (HWUI)" to R.string.legacy_ui_7532de338fbef5,
-    "UNAVAILABLE" to R.string.legacy_ui_eb0be6d636d527,
-    "UNSUPPORTED" to R.string.legacy_ui_8282430b9198c2,
-    "Uji" to R.string.legacy_ui_bb9046a72b0321,
-    "Uji Coba Animasi Toast (Live Test)" to R.string.legacy_ui_ddb8d357485edb,
-    "Uji Node" to R.string.legacy_ui_461c58f4b7edc3,
-    "Uji Ulang" to R.string.legacy_ui_4791ccd460ef4b,
-    "Uji kestabilan frame pacing, 1% Low FPS, & hardware presentation timestamp via SurfaceFlinger saat HUD aktif." to R.string.legacy_ui_c17ef32d6626e7,
-    "Uji kestabilan frame pacing, 1% Low FPS, & hardware presentation timestamp via SurfaceFlinger saat Lynx Engine aktif." to R.string.legacy_ui_c17ef32d6626e7,
-    "Ukuran cache read-ahead storage internal sebelum data dibaca oleh aplikasi." to R.string.legacy_ui_2da0ce63b15193,
-    "Ultra-Low Touch Latency (VSync Early Offset)" to R.string.legacy_ui_a1280beea8bd77,
-    "Uncertain" to R.string.legacy_ui_4e313210bf91f4,
-    "Unified Bus Bandwidth (Nonaktifkan Bus Split)" to R.string.legacy_ui_2382889f763d4d,
-    "Universal Silicon Interconnect & Power Guard" to R.string.legacy_ui_6994f8494163dd,
-    "Unmask Semua Shader Cores" to R.string.legacy_ui_57d46564a86eed,
-    "Unthrottled (Warm)" to R.string.legacy_ui_fa314bc3833e35,
-    "VENDOR IMPLEMENTER" to R.string.legacy_ui_4466bc08ffa517,
-    "VFS Cache Pressure" to R.string.legacy_ui_ba34fc0d89fffd,
-    "VFS Cache Pressure (Reclaim Rate)" to R.string.legacy_ui_8667fe3ea5622d,
-    "VM Dirty Background Ratio" to R.string.legacy_ui_8d1af397169b13,
-    "VM Dirty Expire Time" to R.string.legacy_ui_2a7fbea36fbf40,
-    "VM Dirty Ratio (Batas Writeback)" to R.string.legacy_ui_6dce8fa9ac9201,
-    "VM Dirty Writeback Interval" to R.string.legacy_ui_3ea85b926157a7,
-    "VM Stat Interval" to R.string.legacy_ui_78847d8da479f5,
-    "VM Stat Interval (Pembaruan Statistik)" to R.string.legacy_ui_a56d9bc18d4b25,
-    "VPROC / VSRAM" to R.string.legacy_ui_b1bf5c78730845,
-    "Variansi Frame Time (Deviasi)" to R.string.legacy_ui_acf57be3a40ab9,
-    "Verified HAL" to R.string.legacy_ui_0238f7ef0476ba,
-    "Verifikasi Pengembang (Sysfs)" to R.string.legacy_ui_cfdd5274ddbe55,
-    "Verifikasi ground truth kernel dan subsistem grafis" to R.string.legacy_ui_9e02fb2c27ac02,
-    "Virtual Memory Swappiness" to R.string.legacy_ui_b1637d6ca38fbe,
-    "Voltage Control (Undervolting)" to R.string.legacy_ui_22558ed5931a31,
-    "Wakelock Blocker & Deep Sleep Audit" to R.string.legacy_ui_e04bfe6df5e530,
-    "Waktu minimum task harus diam sebelum kernel memutuskan memindahkannya ke inti CPU lain (menjaga cache L1/L2)." to R.string.legacy_ui_69c81258564c02,
-    "Waktu tunggu (dalam seperseratus detik) sebelum data kotor di RAM dianggap kadaluarsa dan harus ditulis ke disk." to R.string.legacy_ui_e7c693045006c5,
-    "Waktu tunggu minimum CPU schedutil sebelum menaikkan frekuensi ke tingkat lebih tinggi." to R.string.legacy_ui_bde8a167bc6913,
-    "Waktu tunggu minimum CPU schedutil sebelum menurunkan frekuensi saat beban berkurang." to R.string.legacy_ui_9c6f390229c40a,
-    "Watermark Scale Factor" to R.string.legacy_ui_9020ec1f9d9f2e,
-    "Wi-Fi Ping Stabilizer & FQ-CoDel" to R.string.legacy_ui_7d22d33d664eb5,
-    "Wi-Fi Ping Stabilizer diaktifkan" to R.string.legacy_ui_43d0d974b3b889,
-    "Wi-Fi Ping Stabilizer dinonaktifkan" to R.string.legacy_ui_d90c8fe3a413ec,
-    "Writable Zones" to R.string.legacy_ui_dc3cba824f654e,
-    "Ya, Bersihkan" to R.string.legacy_ui_b4edcb99068877,
-    "ZRAM Swap" to R.string.legacy_ui_fce48fec2d7da4,
-    "ZRAM Swappiness" to R.string.legacy_ui_fffd4272aec994,
-    "ZRAM aktif: 100-160, Tanpa ZRAM: 60" to R.string.legacy_ui_72badae277c2d5,
-    "Zero Hardcoding" to R.string.legacy_ui_218d6b1063182b,
-    "Zygote Init Daemon" to R.string.legacy_ui_f277eefd563436,
-    "adreno_idle_timer" to R.string.legacy_ui_19d265700c9458,
-    "adreno_tz_target_load" to R.string.legacy_ui_da1aa27b20b28d,
-    "adrenoboost_level" to R.string.legacy_ui_fcb60e92c1ce87,
-    "always_on" to R.string.legacy_ui_0bf404069fa005,
-    "balanced" to R.string.legacy_ui_c0905088ba5b80,
-    "battery" to R.string.legacy_ui_f3d1701e1d575e,
-    "battery_soc_ring" to R.string.legacy_ui_b4bb58b7242863,
-    "busy_up_thres" to R.string.legacy_ui_5255b7decac4ca,
-    "charge_orbit" to R.string.legacy_ui_26fb1fdfa97b4d,
-    "charging_glow_ring" to R.string.legacy_ui_1cff6b4bd9b987,
-    "clusterChevron" to R.string.legacy_ui_39a2241006e23a,
-    "coarse_demand" to R.string.legacy_ui_368930a6d0de29,
-    "cool" to R.string.legacy_ui_c34045c1a1db8d,
-    "cpu_extreme_bg" to R.string.legacy_ui_2d3b93874d14c3,
-    "cpu_extreme_border" to R.string.legacy_ui_e1f64d5a9cfe30,
-    "cpu_pill_bg" to R.string.legacy_ui_d864526243ffaf,
-    "cpu_pill_border" to R.string.legacy_ui_985dee44b5952f,
-    "custom" to R.string.legacy_ui_6cdfd271da635d,
-    "custom_boost_gpu_freq" to R.string.legacy_ui_c3c2b808bb3ecf,
-    "devfreq_polling_interval" to R.string.legacy_ui_c0a5719f723b15,
-    "disabled - Nonaktif (Bypass)" to R.string.legacy_ui_4e5a05d9979065,
-    "dvfs_margin_value" to R.string.legacy_ui_21251d0b23d5a2,
-    "enable" to R.string.legacy_ui_e97166b54500da,
-    "enabled - Aktif (OEM)" to R.string.legacy_ui_9329b9930f7e5f,
-    "esports" to R.string.legacy_ui_60df88c25ded6c,
-    "extreme" to R.string.legacy_ui_3393b41eeeea1c,
-    "gaming" to R.string.legacy_ui_8517b64a7dfada,
-    "gpu_quick_bg" to R.string.legacy_ui_faece607c43865,
-    "gpu_quick_border" to R.string.legacy_ui_5afab1f07d840b,
-    "hyper" to R.string.legacy_ui_91e235e3f81688,
-    "mali_dvfs_period" to R.string.legacy_ui_2522fe99ddf415,
-    "mali_power_policy" to R.string.legacy_ui_5ec6f445160db2,
-    "min_cpus" to R.string.legacy_ui_99a14d737e43b8,
-    "mtk_dvfs_margin" to R.string.legacy_ui_6f5b691dda70b8,
-    "mtk_ged_boost_level" to R.string.legacy_ui_75e0b514ceedd9,
-    "park_big" to R.string.legacy_ui_a08373a55b1528,
-    "performance" to R.string.legacy_ui_4a1898716ef677,
-    "power_allocator (Intelligent)" to R.string.legacy_ui_026821e0caa668,
-    "powersave" to R.string.legacy_ui_f0008346e16501,
-    "profile_grid_bg" to R.string.legacy_ui_7da21da81f954c,
-    "profile_grid_border" to R.string.legacy_ui_c47cec2980ebc0,
-    "pulse" to R.string.legacy_ui_41b589ea15f2d9,
-    "pulseAlpha" to R.string.legacy_ui_45bbca6e9433ac,
-    "quick_card_bg" to R.string.legacy_ui_acc9b583425406,
-    "quick_card_border" to R.string.legacy_ui_a40e52c8ed7ca3,
-    "ring_pulse" to R.string.legacy_ui_f00653079849b0,
-    "rotational" to R.string.legacy_ui_4b311ebf43f385,
-    "schedutil" to R.string.legacy_ui_93df7d4ab97de0,
-    "standard" to R.string.legacy_ui_fe6d3468cf5c74,
-    "step_wise (Default OEM)" to R.string.legacy_ui_ab3dd1cd5c44bc,
-    "unpark_all" to R.string.legacy_ui_8d609ae01ba8ba,
-    "user_space (Manual)" to R.string.legacy_ui_0d1a500796a3b0,
-    "|" to R.string.legacy_ui_cbe5cfdf7c2118,
-    "•" to R.string.legacy_ui_4f8865abeddbfa,
-    "⏱" to R.string.legacy_ui_53f34cfb66804a,
-    "◄ Kunci ke Tepi (Drawer)" to R.string.legacy_ui_d93d4e115742f3,
-    "○ STANDBY" to R.string.legacy_ui_8df9858c458dd6,
-    "⚡ BYPASS" to R.string.legacy_ui_fc3afee34a0eb4,
-    "⚡ BYPASS CHARGING" to R.string.legacy_ui_aefacda3d03efa,
-    "⚡ COOL" to R.string.legacy_ui_e25f8377656911,
-    "⚡ CUSTOM" to R.string.legacy_ui_f0020d0833dc7b,
-    "⚡ HYPER" to R.string.legacy_ui_35f63b864f1376,
-    "⚡ STANDARD" to R.string.legacy_ui_c65006d4d4d7b9,
-    // Extended Synchronized UI Translations
-    " Audio" to R.string.legacy_ext_3d2ecc83223f28,
-    "%.1f%% / jam" to R.string.legacy_ext_d104ccfa08683d,
-    "%.1f%% / jam (%d mA)" to R.string.legacy_ext_a89e13242afb52,
-    "*Dihasilkan secara otomatis oleh Lynx Universal Hardware Profiler Engine.*" to R.string.legacy_ext_76f37f1c026ba7,
-    "*Dihasilkan secara otomatis oleh Lynx Universal Lab Engine.*" to R.string.legacy_ext_020ff71561c62f,
-    "+ Jam Sekarang" to R.string.legacy_ext_8d860a9b05ad82,
-    "+10% (Responsif)" to R.string.legacy_ext_ea2785e2c8619f,
-    "+4°C headroom pada CPU Silver/Gold & GPU set_point mencegah FPS drop mendadak saat sesi game panjang." to R.string.legacy_ext_092a6c71ef6706,
-    "- **Status Baterai**: ⚠️ **TERDETEKSI DEGRADASI TINGGI / KAPASITAS DI BAWAH STANDAR**" to R.string.legacy_ext_301bb470ced222,
-    "- *Belum ada milestone tercatat selama sesi ini.*" to R.string.legacy_ext_60cf671ef6f494,
-    "- *Tidak ada data milestone terpisah untuk sesi ini.*" to R.string.legacy_ext_31e6a75dd4dacb,
-    "0 - Heuristik Aman (Default OEM)" to R.string.legacy_ext_91f4c0c37ca7c1,
-    "0 = 4KB per transfer (Latensi Terendah), 3 = 32KB per transfer" to R.string.legacy_ext_da2436c7c24d5b,
-    "0 = baca 1 halaman per waktu (paling cepat untuk ZRAM), 3 = baca 8 halaman sekaligus." to R.string.legacy_ext_246055a5dc4e51,
-    "0 px (Mati)" to R.string.legacy_ext_570c48feb173a4,
-    "0 µs (Instan / Seimbang)" to R.string.legacy_ext_90b1053094afa3,
-    "0 µs (Responsif)" to R.string.legacy_ext_d70ede2f459cba,
-    "0 µs = akselerasi instan tanpa jeda" to R.string.legacy_ext_eb1bf69cb95b3a,
-    "0 • Mati" to R.string.legacy_ext_45395e2a41cee1,
-    "0% (Bawaan)" to R.string.legacy_ext_597b213e0a3ff3,
-    "0% – 85% • Pengisian optimal sesuai batas daya charger" to R.string.legacy_ext_8d2cd4330cfd79,
-    "0.0 GB (Nonaktif)" to R.string.legacy_ext_419b270253de7e,
-    "0.0% / jam (0 mAh)" to R.string.legacy_ext_cf9c2bde47dfb4,
-    "0.5 ms (Hemat Daya)" to R.string.legacy_ext_d788af89b50b47,
-    "0.5x (Cepat)" to R.string.legacy_ext_14429ff0c227fe,
-    "1 = Aktif (Proteksi Aman)" to R.string.legacy_ext_be3a08700c02a2,
-    "1 Menit" to R.string.legacy_ext_86e2bf236251ae,
-    "1 ms (Hemat Daya)" to R.string.legacy_ext_d77d8cd1b4104a,
-    "1 ms (Seimbang)" to R.string.legacy_ext_b17f8d00607394,
-    "1 • Kluster Sama" to R.string.legacy_ext_4e1b59947810c4,
-    "1 • Rendah" to R.string.legacy_ext_f6cfef01e376f3,
-    "10 dtk • Cepat" to R.string.legacy_ext_adf119a55ca733,
-    "10 ms (Hemat Daya)" to R.string.legacy_ext_18ebd1f60db816,
-    "10 ms (Responsif)" to R.string.legacy_ext_b36e44439bb0e5,
-    "10 ms (Seimbang)" to R.string.legacy_ext_1ed5eaeaf0bcfd,
-    "10% • Rendah" to R.string.legacy_ext_be2eea6fac42f8,
-    "10% • Standar" to R.string.legacy_ext_2adf01db8f7387,
-    "100 hal • Ringan" to R.string.legacy_ext_8d221c467f912d,
-    "100 ms • Standar" to R.string.legacy_ext_ce63243e358e76,
-    "100 • Aktif ZRAM" to R.string.legacy_ext_294aec5eecb51f,
-    "100% (Penuh)" to R.string.legacy_ext_de0ba6460558df,
-    "100% (Standar)" to R.string.legacy_ext_8b6adad40afa7b,
-    "100% • Arus diputus saat penuh untuk mencegah overcharge" to R.string.legacy_ext_3d6491ac89a9f5,
-    "100% • Standar" to R.string.legacy_ext_9d76202f115d92,
-    "1024 KB • Tinggi" to R.string.legacy_ext_34fbed7bfe77fe,
-    "128 KB • Ringan" to R.string.legacy_ext_50ba71ff56d148,
-    "128 KB • Seimbang" to R.string.legacy_ext_6bb47e8cc5db97,
-    "128 • Standar" to R.string.legacy_ext_7a414e6bf215cb,
-    "15 dtk • Hemat" to R.string.legacy_ext_a20f7669172d1f,
-    "15% • Seimbang" to R.string.legacy_ext_9eed173513a510,
-    "15-30 detik untuk mempercepat daur ulang port jaringan" to R.string.legacy_ext_128fc5d13f2d0c,
-    "150% • Hemat RAM" to R.string.legacy_ext_11d9ced652f97f,
-    "16 KB • Ringan" to R.string.legacy_ext_950a53a7d753a2,
-    "16 Mbps • Tinggi (~120 MB/mnt)" to R.string.legacy_ext_4150b85d0cf86d,
-    "160 • Maksimal" to R.string.legacy_ext_31f3f6e06ca519,
-    "2 = Performa I/O tertinggi & bebas cache-miss" to R.string.legacy_ext_8a57447d0b7666,
-    "2 • Ekstrem" to R.string.legacy_ext_24c715eb1793b6,
-    "2 • Inti Sama" to R.string.legacy_ext_479613a750fa2c,
-    "2 • Sedang" to R.string.legacy_ext_9d587324c11a27,
-    "20 ms (Hemat Daya)" to R.string.legacy_ext_4358f3c03c1d96,
-    "20 ms (Seimbang)" to R.string.legacy_ext_e360ae7b2c742e,
-    "20 ms • Cepat" to R.string.legacy_ext_5cb63a89364a97,
-    "20% • Standar" to R.string.legacy_ext_5f8ec3f936f53f,
-    "25% • Responsif" to R.string.legacy_ext_d7884bd853c133,
-    "250 ms • Cepat" to R.string.legacy_ext_e490e28fc91d37,
-    "250 ms • Hemat" to R.string.legacy_ext_5bbdd78b820a08,
-    "256 KB • Aman" to R.string.legacy_ext_fc95c1bbc834ed,
-    "256 KB • Standar" to R.string.legacy_ext_313bd51a4ecf18,
-    "256 hal • Standar" to R.string.legacy_ext_4efeb4323c3e2e,
-    "256 • Tinggi" to R.string.legacy_ext_7a940cea5139f0,
-    "3 Menit" to R.string.legacy_ext_e533fab06d8992,
-    "3 dtk • Responsif" to R.string.legacy_ext_dd2004e9467a0f,
-    "30 dtk • Standar" to R.string.legacy_ext_1650e22d577dee,
-    "30 • Responsif" to R.string.legacy_ext_5e31516d1094fd,
-    "30% (Stabil)" to R.string.legacy_ext_06ad1a596e02b2,
-    "30% • Seimbang" to R.string.legacy_ext_902ef800565d93,
-    "300 s/d 600 detik untuk mencegah koneksi game online terputus tiba-tiba" to R.string.legacy_ext_9c7fbeb8204698,
-    "32 • Aman" to R.string.legacy_ext_6c8b05f7b193fb,
-    "32 • Rendah" to R.string.legacy_ext_ef6283141a772f,
-    "4 MODE" to R.string.legacy_ext_1b86396f43c316,
-    "4 Mbps • Hemat (~30 MB/mnt)" to R.string.legacy_ext_8a5b9b3ee8d36f,
-    "4 Pilihan" to R.string.legacy_ext_a3272a85acac1c,
-    "40ms (Responsif)" to R.string.legacy_ext_741b6c76a9249b,
-    "45°C (Aman)" to R.string.legacy_ext_5c8666b91d6037,
-    "48MB (Hemat RAM)" to R.string.legacy_ext_da994b494bbf1a,
-    "4x (Stabil)" to R.string.legacy_ext_838a2994857650,
-    "5 detik" to R.string.legacy_ext_1d3557e52a7eb5,
-    "5 dtk • Standar" to R.string.legacy_ext_93b0059526f5f1,
-    "5 ms (Responsif)" to R.string.legacy_ext_834a130efebcd7,
-    "5% • Cepat" to R.string.legacy_ext_e190643cd3a2a1,
-    "50% • Seimbang" to R.string.legacy_ext_9a5e8f81e15607,
-    "500 hal • Aktif" to R.string.legacy_ext_7ba167cb89b0f7,
-    "500 ms • Seimbang" to R.string.legacy_ext_4a85ec5039031b,
-    "512 KB • Seimbang" to R.string.legacy_ext_bf788066da45eb,
-    "52° Stabil" to R.string.legacy_ext_a8b663020f583f,
-    "55°C (Ekstrem)" to R.string.legacy_ext_b531975b68cd65,
-    "58° Performa" to R.string.legacy_ext_8c9ae409b0bf4f,
-    "60 dtk • Hemat" to R.string.legacy_ext_3b750a176c3f15,
-    "60 • Standar" to R.string.legacy_ext_8e0eb8e29b830a,
-    "60% (Hemat)" to R.string.legacy_ext_f9375c989ae9c0,
-    "64 KB • Responsif" to R.string.legacy_ext_867ec3cbea65b2,
-    "64 • Cepat" to R.string.legacy_ext_456d583371e753,
-    "64 • Responsif" to R.string.legacy_ext_7c7841d653c7b0,
-    "64ms (Bawaan)" to R.string.legacy_ext_c0b56d2f3655bf,
-    "70% (Responsif)" to R.string.legacy_ext_8d1aaece608e7b,
-    "72MB (Standar)" to R.string.legacy_ext_1d75af10956be1,
-    "8 Inti Heterogen" to R.string.legacy_ext_b09d2a00b340e8,
-    "8 Mbps • Standar (~60 MB/mnt)" to R.string.legacy_ext_572c2cbb1f0b4f,
-    "80% (Bawaan)" to R.string.legacy_ext_d08da640479d7e,
-    "80% (Seimbang)" to R.string.legacy_ext_c8045c8a4e47f9,
-    "85% – 92% • Penyesuaian suhu dan beban termal sel" to R.string.legacy_ext_5a54159bba30bf,
-    "90% (Hemat)" to R.string.legacy_ext_f34979c58169eb,
-    "92% – 100% • Penurunan arus bertahap demi keawetan baterai" to R.string.legacy_ext_6e05c0c2632e7c,
-    "96MB (Tinggi)" to R.string.legacy_ext_78becef764de9f,
-    "> Diuji melalui **Lynx Kernel Manager — Lab Baterai & Daya**" to R.string.legacy_ext_c80a9e16283058,
-    "AAudio MMAP dikembalikan ke Standard Mixer" to R.string.legacy_ext_c33647c479b85f,
-    "ADB Install Verifier diaktifkan." to R.string.legacy_ext_bee559e7f9ee93,
-    "ADB Install Verifier dinonaktifkan." to R.string.legacy_ext_16202063383370,
-    "ADPF Hint Manager tidak didukung HWUI ROM ini" to R.string.legacy_ext_ccddce0c509ef6,
-    "AKSELERASI HARDWARE ENCODER" to R.string.legacy_ext_4c9366bf82f680,
-    "AKTIF • SIAP DI TEPI LAYAR" to R.string.legacy_ext_ef71bad4d01e86,
-    "AKTIF • Siap Diluncurkan dari Dock" to R.string.legacy_ext_4d1a6c8090a0ef,
-    "AKTIF: FREEFORM ROM" to R.string.legacy_ext_120b0895e47c6b,
-    "AKTIF: LYNX VIRTUAL" to R.string.legacy_ext_6ad4476cdc276e,
-    "ALUR REGULASI PENGISIAN DAYA" to R.string.legacy_ext_d43665b3b00630,
-    "APLIKASI DOCK TERPILIH" to R.string.legacy_ext_a54a04e0330a27,
-    "ASoC Codec Idle Power-Down dikembalikan ke standar" to R.string.legacy_ext_0fd695b7fbb1eb,
-    "AUTO (AI) ENGINE AKTIF" to R.string.legacy_ext_ac7543a5ec43c6,
-    "Abaikan batas pwrlevel thermal throttling kernel Qualcomm" to R.string.legacy_ext_d238a9c7e5bbc5,
-    "Adaptif otomatis • Seimbang di app biasa, boost saat gaming" to R.string.legacy_ext_0266e50aa4ca6f,
-    "Adaptif seimbang, responsif saat interaksi dan hemat daya siaga saat idle" to R.string.legacy_ext_beaae895b79704,
-    "Adaptor Cepat (Fast)" to R.string.legacy_ext_77e4dbe54fffe5,
-    "Adaptor Daya Eksternal" to R.string.legacy_ext_33236c80fab8d4,
-    "Adaptor Standar (DCP)" to R.string.legacy_ext_39f3fca716c80b,
-    "Aggressive Doze (Siaga Hemat Daya)" to R.string.legacy_ext_2c9d3c12470540,
-    "Agresif & latensi rendah" to R.string.legacy_ext_805395dd68c8d7,
-    "Akselerasi Driver Radio Hardware" to R.string.legacy_ext_c49f626f2e8945,
-    "Akselerasi Grafis (GPU)" to R.string.legacy_ext_fe98ae594ab7c5,
-    "Akselerasi Hardware" to R.string.legacy_ext_199e19696cf55d,
-    "Akselerasi Hardware GPU" to R.string.legacy_ext_dfd567df673738,
-    "Akselerasi Hardware Tethering" to R.string.legacy_ext_79389ad0b9d714,
-    "Akselerasi Hardware Tethering tidak didukung pada level SDK perangkat ini." to R.string.legacy_ext_81a971c078caa5,
-    "Akselerasi Qualcomm Adreno" to R.string.legacy_ext_3099d494712e54,
-    "Akselerasi VSync Hardware Layar" to R.string.legacy_ext_595c0de83c4fe0,
-    "Akselerasi Video & Codec" to R.string.legacy_ext_8b724c3ed45eb8,
-    "Akselerasi sampling sentuhan layar" to R.string.legacy_ext_40c9785711a812,
-    "Akselerasi silikon SoC, preemption, power collapse & scheduling" to R.string.legacy_ext_72555aa85543ea,
-    "Akses internet aplikasi Lynx diblokir oleh pengaturan sistem. Aktifkan 'Izinkan akses jaringan' di Setelan Aplikasi." to R.string.legacy_ext_d3abf306111224,
-    "Akses root belum diberikan ke LynxCompanion" to R.string.legacy_ext_480573409afa76,
-    "Aktif (1) • Parameter kernel saat ini diaktifkan." to R.string.legacy_ext_93b2e7f8bfa692,
-    "Aktif (Disarankan)" to R.string.legacy_ext_67743aa230d001,
-    "Aktif (Linux 6.1+ memory manager)" to R.string.legacy_ext_0f4772f65d68a0,
-    "Aktif (Schedutil governor didukung)" to R.string.legacy_ext_ac86d5a53708af,
-    "Aktif saat aplikasi di foreground" to R.string.legacy_ext_8501a33d7e4cf4,
-    "Aktif — gunakan waktu akses penyimpanan untuk data acak" to R.string.legacy_ext_ae88834c459145,
-    "Aktif — mencatat aktivitas baca/tulis penyimpanan" to R.string.legacy_ext_19120d8c39ccd5,
-    "Aktif • Menggabungkan halaman RAM identik (hemat %.1f MB / %d halaman)" to R.string.legacy_ext_1102908cff4056,
-    "Aktifkan GPU Adreno seketika saat jari menyentuh layar, sebelum frame pertama dirender — memangkas input-to-display latency" to R.string.legacy_ext_83d2db97a01c72,
-    "Aktifkan Inti" to R.string.legacy_ext_0c320516cb9693,
-    "Aktifkan Layar Tetap Menyala?" to R.string.legacy_ext_30e5ad88f8bd24,
-    "Aktifkan Otomasi Profil?" to R.string.legacy_ext_8463fbb3cbc440,
-    "Aktifkan Wi-Fi atau Data Seluler untuk telemetri tautan" to R.string.legacy_ext_3f2309b0c3139a,
-    "Aktifkan mode boost GPU skenario untuk mencegah downclocking agresif pada game berat" to R.string.legacy_ext_bb5537f8a88998,
-    "Aktifkan mode performa tinggi pada chip Wi-Fi Broadcom" to R.string.legacy_ext_c5b014d17e9fae,
-    "Aktifkan sakelar di atas untuk membuka aplikasi pendukung (WhatsApp, YouTube, Kalkulator, Browser) dalam jendela mini melayang di atas game tanpa perlu keluar." to R.string.legacy_ext_b9729c21fc96ac,
-    "Akumulasi Siklus Sejak Reset Penuh" to R.string.legacy_ext_aa1faf680b5cf0,
-    "Algoritma DVFS penskalaan frekuensi GPU pada platform Unisoc" to R.string.legacy_ext_31d0e776c9b2ee,
-    "Algoritma Kompresi" to R.string.legacy_ext_0650086e5030b6,
-    "Algoritma Kompresi ZRAM" to R.string.legacy_ext_8026f7cb3eee44,
-    "Algoritma ZRAM standar" to R.string.legacy_ext_ffcd3fdb84cdee,
-    "Algoritma pemilah RAM generasi baru aktif — menjaga aplikasi yang sering dipakai agar tidak tertutup" to R.string.legacy_ext_5b4d97fdda5167,
-    "Algoritma penskalaan frekuensi GPU AMD RDNA Xclipse pada Exynos 2200/2400" to R.string.legacy_ext_816205fa6da3d3,
-    "Algoritma penskalaan frekuensi Samsung OneUI/Exynos yang kompatibel dengan GKI" to R.string.legacy_ext_715110b6585130,
-    "Algoritma virtual governor penyeimbang beban core" to R.string.legacy_ext_9dd395a9db64b8,
-    "Alirkan daya langsung ke mesin (0 mA ke sel baterai)" to R.string.legacy_ext_ab3857593110a0,
-    "Alokasi Memori Cache Tekstur" to R.string.legacy_ext_83628f13e25a7a,
-    "Alokasi Memori Sistem (RAM)" to R.string.legacy_ext_cb16d9ab9d78cb,
-    "Alternate CAF / Vendor Audio Policy" to R.string.legacy_ext_29bc1d5f277613,
-    "Alternate CAF / Vendor Audio Policy diaktifkan" to R.string.legacy_ext_cedbbe71fa8c8c,
-    "Always-On (Performa Maksimum)" to R.string.legacy_ext_83c7bff6eb9c28,
-    "Amankan koneksi DNS, saring iklan, atau pilih server tercepat" to R.string.legacy_ext_f9abe617686922,
-    "Ambang Batas Power Level (Min & Max)" to R.string.legacy_ext_bf2abe60bb1c0e,
-    "Ambang batas mitigasi thermal daemon kernel & vendor" to R.string.legacy_ext_e7c2117802947e,
-    "Ambang batas timeout pemulihan shader hang. Mencegah force close emulator berat saat kompilasi shader panjang" to R.string.legacy_ext_a239257553b9bf,
-    "Ambang saat sistem mulai menulis data dari RAM ke penyimpanan tanpa mengganggu aplikasi." to R.string.legacy_ext_f575505f029ff6,
-    "Anda akan menuliskan berkas langsung ke partisi fisik hardware. Pastikan perangkat memiliki daya baterai mencukupi." to R.string.legacy_ext_92a852471cd43f,
-    "Android Dropbox berfungsi sebagai perekam sistemik saat terjadi kegagalan eksekusi aplikasi atau watchdog timeout. Saat ini sistem Anda bersih tanpa riwayat crash." to R.string.legacy_ext_6ae8b853b61ab2,
-    "Animasi & Komposisi UI" to R.string.legacy_ext_7ab4808f84b7c6,
-    "Animasi Dual-Morph Kapsul" to R.string.legacy_ext_4830cb49c7b6b9,
-    "Antarmuka lengkap dalam Bahasa Indonesia" to R.string.legacy_ext_75bad023449582,
-    "Anti-Dimming Termal diaktifkan" to R.string.legacy_ext_513efb5e6fb999,
-    "Anti-Dimming Termal dinonaktifkan" to R.string.legacy_ext_3b659e3e05cb87,
-    "Anti-stutter video 1080p/4K YouTube, Reels & TikTok. Menjaga refresh rate 60/90Hz dan stabilisasi decoder." to R.string.legacy_ext_37fcbba091b667,
-    "Antrean Kernel Hemat Daya (Power-Efficient WQ)" to R.string.legacy_ext_488c737fac10ca,
-    "Anycast ringan bebas log & ramah koneksi Asia/Eropa" to R.string.legacy_ext_646c56c83c6c13,
-    "Aplikasi" to R.string.legacy_ext_8fba8e8256dd6e,
-    "Aplikasi Tidak Ditemukan" to R.string.legacy_ext_0eb896f9195c5b,
-    "Aplikasi berjalan lewat display virtual root mandiri. Sangat stabil untuk semua ROM (AOSP, MIUI, HyperOS, ColorOS) tanpa perlu modul eksternal." to R.string.legacy_ext_91030080692ced,
-    "Aplikasi dan thread dengan beban tertinggi" to R.string.legacy_ext_0f5271f146cc60,
-    "Aplikasi dengan tanda centang akan muncul di bilah dock Lynx. Anda dapat meluncurkannya langsung sebagai jendela mengambang saat game aktif." to R.string.legacy_ext_195b7405e1a919,
-    "Arahkan tugas aplikasi utama langsung ke core bebas antrean" to R.string.legacy_ext_e874c136d6d576,
-    "Area luas untuk uji multi-finger swipe & tap gesture" to R.string.legacy_ext_955fe4df97e4a8,
-    "Arsitektur Chipset" to R.string.legacy_ext_56362710f6b316,
-    "Arsitektur mikro, bus data, dan level frekuensi" to R.string.legacy_ext_d04934c3746888,
-    "Arsitektur perangkat ini menggunakan Generic Linux CPUFreq governor tanpa berkas konfigurasi termal vendor eksternal." to R.string.legacy_ext_901a0f55167ee5,
-    "Arus Baterai" to R.string.legacy_ext_484709264c82d7,
-    "Arus Keluar Sistem" to R.string.legacy_ext_217990ec167392,
-    "Arus Maksimal" to R.string.legacy_ext_13866f0e07daba,
-    "Arus Masuk Sel" to R.string.legacy_ext_f5945f8ab6f9bd,
-    "Arus Pengisian" to R.string.legacy_ext_4fb0b6b2a02d01,
-    "Arus Puncak" to R.string.legacy_ext_a6b4d941930f9c,
-    "Arus Puncak Cepat (Rapid CC)" to R.string.legacy_ext_b5d3db7804bbe1,
-    "Arus Rata-rata BMS" to R.string.legacy_ext_ae227c93a85f0d,
-    "Arus fase Constant Current (CC) dialirkan dalam batas termal hardware optimal." to R.string.legacy_ext_579d7128e890c9,
-    "Arus fast charging & mitigasi panas baterai" to R.string.legacy_ext_c8057db6a36fa4,
-    "Arus masuk maksimal" to R.string.legacy_ext_e379448a68e126,
-    "Atasi audio lag & glitch" to R.string.legacy_ext_34c500f0c9e445,
-    "Atasi jeda loading pada Wi-Fi atau operator yang jaringan IPv6-nya kurang stabil" to R.string.legacy_ext_a309e22861cc8c,
-    "Atau Ketik Ukuran Kustom" to R.string.legacy_ext_64226fa4f32ede,
-    "Atur Bypass Charging, batas arus mA, & AutoCut di Tab Tuning ↗" to R.string.legacy_ext_078e951f7aa24f,
-    "Atur Manual (mA)" to R.string.legacy_ext_e67f5098e8488a,
-    "Atur Manual 6 Tier Minfree (Aktif)" to R.string.legacy_ext_c24a5eb621c2e6,
-    "Atur Manual 6 Tier Minfree (MB)" to R.string.legacy_ext_9c25bdd512a5e7,
-    "Atur algoritma kecepatan, antrean paket & kapasitas memori jaringan" to R.string.legacy_ext_e7612ee0cff170,
-    "Atur penjadwal, ukuran baca-awal (Read-Ahead) & kapasitas antrean" to R.string.legacy_ext_9ed71f1f59a49a,
-    "Atur prioritas scheduling thread kernel Adreno KGSL. Nilai negatif (-20 s/d -1) memberikan prioritas sangat tinggi." to R.string.legacy_ext_f161732a1c1c13,
-    "Atur seberapa sering data dipindahkan ke ZRAM" to R.string.legacy_ext_19ae6bc5db7c7b,
-    "Atur ukuran memori cache grafis untuk rendering antarmuka." to R.string.legacy_ext_a198f40c134a74,
-    "Aturan Aplikasi" to R.string.legacy_ext_637a50051a9007,
-    "Aturan alokasi virtual memory kernel saat proses meminta RAM lebih besar dari fisik yang tersedia." to R.string.legacy_ext_530317c5ec5173,
-    "Aturan dinonaktifkan sementara" to R.string.legacy_ext_dd6460cf7c4022,
-    "Audio" to R.string.legacy_ext_acdac205f5e24c,
-    "Audio & Haptic" to R.string.legacy_ext_935a9016968596,
-    "Audio & Suara" to R.string.legacy_ext_e99677eb656371,
-    "Audio Game Murni (Internal)" to R.string.legacy_ext_bbdec0c3b9acd8,
-    "Audio HAL" to R.string.legacy_ext_726a0de7b74561,
-    "Audio Policy dikembalikan ke konfigurasi default" to R.string.legacy_ext_a2efc6660c905d,
-    "Audio Server" to R.string.legacy_ext_0176ef538da02f,
-    "Audio Subsystem & Output Monitor" to R.string.legacy_ext_1aa16b0e57a5d4,
-    "AudioFlinger Resampler dikembalikan ke standar" to R.string.legacy_ext_1d46f16df43ebf,
-    "AudioServer & Vendor Audio HAL berhasil dimuat ulang tanpa reboot" to R.string.legacy_ext_bd7dcae6878df1,
-    "Audit selesai." to R.string.legacy_ext_25797ff595adc1,
-    "Auto Pre-Flash Backup Terpasang: Partisi lama selalu dicadangkan otomatis sebelum proses penulisan blok dimulai." to R.string.legacy_ext_d315c15a3f5a16,
-    "BASELINE AKTIF" to R.string.legacy_ext_63dd22662ee8df,
-    "BATAS KAPASITAS AUTOCUT" to R.string.legacy_ext_642c46d39860c7,
-    "BATAS MAX (TURBO)" to R.string.legacy_ext_0d307c3a4b0f22,
-    "BATAS MIN (IDLE)" to R.string.legacy_ext_b10f291aaefb17,
-    "BATAS SUHU MAKSIMUM" to R.string.legacy_ext_d3b92d748fd70b,
-    "BATERAI" to R.string.legacy_ext_22cf32090a3ff0,
-    "BATERAI AWET" to R.string.legacy_ext_d7ec989ba6291d,
-    "BAWAAN" to R.string.legacy_ext_6d5f2a71360029,
-    "BERHASIL" to R.string.legacy_ext_2b204869f86c51,
-    "BERJALAN AKTIF" to R.string.legacy_ext_a8aea48de1d601,
-    "BERKAS TERDETEKSI DI /SDCARD/DOWNLOAD" to R.string.legacy_ext_acc59782ec4ec3,
-    "BITRATE VIDEO" to R.string.legacy_ext_8ababf12bb55c2,
-    "BOOT ULANG TIDAK WAJAR" to R.string.legacy_ext_52c7a2628780f7,
-    "BYPASS AKTIF" to R.string.legacy_ext_ab350e916f055e,
-    "Background Scan Guard dipulihkan" to R.string.legacy_ext_f8163f12d6eed1,
-    "Bagikan Cadangan Partisi" to R.string.legacy_ext_483fe933c7cfcd,
-    "Bagikan Laporan Diagnostik Lynx" to R.string.legacy_ext_14178de304a219,
-    "Bahasa Antarmuka" to R.string.legacy_ext_c68317018eb8cb,
-    "Bahasa Indonesia" to R.string.legacy_ext_d33f31ad3d905a,
-    "Bangun Latensi Rendah (C-State Aware)" to R.string.legacy_ext_6a717807e6ddf7,
-    "Banyaknya halaman RAM yang dipindai KSM setiap siklus penggabungan" to R.string.legacy_ext_73d4d7310b4d49,
-    "Baru saja" to R.string.legacy_ext_aac8eb7439e8fc,
-    "Baseline Audio OEM berhasil dipulihkan" to R.string.legacy_ext_11ccd7005224bc,
-    "Baseline Pabrik OEM dipulihkan" to R.string.legacy_ext_83bbde695258f4,
-    "Baseline Speedtest disimpan untuk perbandingan tuning" to R.string.legacy_ext_05e7076697d49c,
-    "Baseline partisi vendor dipulihkan." to R.string.legacy_ext_0421610b5a52f5,
-    "Batal Pilih" to R.string.legacy_ext_6502b928e1626e,
-    "Batalkan Uji" to R.string.legacy_ext_0a886dd2e4c3e6,
-    "Batas 60% • Irit baterai" to R.string.legacy_ext_a5df291702f1ea,
-    "Batas Atas (Max)" to R.string.legacy_ext_dfc85b4a509c9b,
-    "Batas Atas Power Level (Max)" to R.string.legacy_ext_6d3918a234c164,
-    "Batas Bawah (Min)" to R.string.legacy_ext_fa05555885daea,
-    "Batas Bawah Power Level (Min)" to R.string.legacy_ext_18350a7140ed41,
-    "Batas Bawah Utilitas (Top-App Boost)" to R.string.legacy_ext_74c2ac440faaba,
-    "Batas File Deskriptor Sistem (file-max)" to R.string.legacy_ext_8d8a57d1e1271f,
-    "Batas Maksimum PID Proses" to R.string.legacy_ext_c06cbf55e6bb0f,
-    "Batas Pengisian Baterai" to R.string.legacy_ext_8d1e26bb3bb5e7,
-    "Batas Pengisian Cerdas dinonaktifkan (Pengisian normal hingga 100%)." to R.string.legacy_ext_f270bf07f4b76b,
-    "Batas Suhu Thermal (Trip Point)" to R.string.legacy_ext_6a2fde8d10c798,
-    "Batas Thread Sistem (threads-max)" to R.string.legacy_ext_f0fc052872c83c,
-    "Batas aman: 0 s/d 50.000 µs" to R.string.legacy_ext_80f184ed00237e,
-    "Batas aman: 100 s/d 100.000 µs" to R.string.legacy_ext_c645317a20442d,
-    "Batas arus profil harus 500–6000 mA" to R.string.legacy_ext_7607c1263f2edd,
-    "Batas bawah (Min) cegah underclock, batas atas (Max) batasi clock puncak" to R.string.legacy_ext_b5baa7d1c2d850,
-    "Batas bit minimum sebelum proses sistem membangunkan generator angka acak baru" to R.string.legacy_ext_5b97d76b3ded41,
-    "Batas cut-off darurat agar hardware tetap aman" to R.string.legacy_ext_c290dfc4a21dda,
-    "Batas maksimal data yang ditampung di RAM sebelum ditulis ke penyimpanan internal." to R.string.legacy_ext_ab9d6dd114b6c7,
-    "Batas maksimum file descriptor yang dapat dibuka secara bersamaan oleh seluruh proses di sistem Android. Mencegah error 'Too many open files' pada game besar atau multi-tasking berat." to R.string.legacy_ext_2f4d0f4648518f,
-    "Batas nilai ID proses unik yang dapat dialokasikan kernel Linux sebelum melakukan daur ulang angka PID." to R.string.legacy_ext_59de657e89e5ec,
-    "Batas termal harus 35–85°C" to R.string.legacy_ext_75aedbd5bef478,
-    "Batas total thread eksekusi yang dapat dibuat kernel di seluruh sistem Android." to R.string.legacy_ext_de25e4e4120343,
-    "Batas waktu minimum halaman aplikasi aktif dilindungi di RAM sebelum boleh dipindah ke ZRAM" to R.string.legacy_ext_61de2c3088bd8d,
-    "Batasi arus ~1.5A otomatis pada pukul 23:00 – 06:00" to R.string.legacy_ext_734b4611249c7a,
-    "Baterai Internal" to R.string.legacy_ext_887fd62645dd56,
-    "Baterai Internal (Li-Ion)" to R.string.legacy_ext_1e26e039913ce1,
-    "Baterai Penuh (100%)" to R.string.legacy_ext_2f9592336df30d,
-    "Baterai jenuh 100%. Modul memutus arus pengisian penuh untuk menjaga anoda baterai." to R.string.legacy_ext_a6125616ddd700,
-    "Bawaan" to R.string.legacy_ext_f32b0de14d444d,
-    "Bawaan AOSP" to R.string.legacy_ext_1824e6c6cbc902,
-    "Bawaan OEM" to R.string.legacy_ext_546b83d7c61951,
-    "Bawaan Sistem" to R.string.legacy_ext_a5a68bfa4f909d,
-    "Bawaan Terkunci" to R.string.legacy_ext_3128806c2c174f,
-    "Beban" to R.string.legacy_ext_a6ac1e62427d84,
-    "Beban CPU" to R.string.legacy_ext_3e96cf5b626c67,
-    "Beban Daya Standby" to R.string.legacy_ext_4a8e728a8b519e,
-    "Beban GPU" to R.string.legacy_ext_6ef1197b319fd9,
-    "Beban Grafis Penuh" to R.string.legacy_ext_5c61ad56cc3bfd,
-    "Beban Grafis Penuh (%d%% GPU Utilization - Render Queue Stalled)" to R.string.legacy_ext_d3640f53e7d7a4,
-    "Beban Optimal" to R.string.legacy_ext_5df780c3cd8a4e,
-    "Beban Puncak" to R.string.legacy_ext_c81da21cd53a49,
-    "Beban Ringan" to R.string.legacy_ext_f2e1448cf1fd45,
-    "Beban Sistem Real-Time" to R.string.legacy_ext_0dc7af4deae834,
-    "Beban Tinggi" to R.string.legacy_ext_67e3196c9c1e7c,
-    "Beban memori adaptif" to R.string.legacy_ext_89312ede87fb38,
-    "Bebaskan kombinasi governor CPU dan profil grafis GPU" to R.string.legacy_ext_f32da22654006c,
-    "Belum Ada Aturan Aplikasi" to R.string.legacy_ext_93dfd4f2837077,
-    "Belum Ada Sesi Benchmark Tersimpan" to R.string.legacy_ext_b7447c21629c29,
-    "Belum Ada Sesi Pengujian Tersimpan" to R.string.legacy_ext_968333467eab58,
-    "Belum Diterapkan" to R.string.legacy_ext_31460001b65696,
-    "Belum Diuji" to R.string.legacy_ext_00ecd826e90d9a,
-    "Belum ada cadangan partisi tersimpan." to R.string.legacy_ext_82c851039f3390,
-    "Belum ada checkpoint" to R.string.legacy_ext_de0507d3f3d67c,
-    "Belum ada data interface. Ketuk refresh pada kartu monitor." to R.string.legacy_ext_90352250398abd,
-    "Belum ada metrik yang dipilih. Pilih metrik di bawah untuk mengaktifkan telemetri." to R.string.legacy_ext_28b9cb045ece3d,
-    "Belum ada perubahan Opsi Pengembang — snapshot otomatis dibuat sebelum edit pertama" to R.string.legacy_ext_fcc9a266cd5a86,
-    "Belum ada sesi pengisian tercatat" to R.string.legacy_ext_660dbaf4688319,
-    "Belum ada skrip kustom tersimpan" to R.string.legacy_ext_b0ebe201c7f95c,
-    "Belum didukung oleh kernel ini" to R.string.legacy_ext_2976bec469d1cd,
-    "Bench Pengisian, Stopwatch & Uji Kapasitas Nyata" to R.string.legacy_ext_9729e8620fe277,
-    "Berhasil diuji secara Live! Daemon vendor thermal telah dimuat ulang tanpa reboot." to R.string.legacy_ext_fc0918a7944f40,
-    "Berkas ZIP tidak memiliki 'anykernel.sh' atau 'update-binary'. Flashing mungkin gagal jika bukan paket installer kernel." to R.string.legacy_ext_617fd2863c0452,
-    "Berkas target tidak ditemukan pada penyimpanan." to R.string.legacy_ext_d8cb11e72183b7,
-    "Bersihkan & Rebuild Shader Cache" to R.string.legacy_ext_c853c0affb0ca7,
-    "Bersihkan Cache & Buffer RAM" to R.string.legacy_ext_16969318840e87,
-    "Bersihkan Cache RAM" to R.string.legacy_ext_1328c0b3cbb087,
-    "Bersihkan Seluruh Riwayat?" to R.string.legacy_ext_d865acd6028193,
-    "Bersihkan shader blob corrupt setelah ubah renderer/update" to R.string.legacy_ext_fba773478e2100,
-    "Bilah navigasi 3-tombol dimatikan" to R.string.legacy_ext_732a707d896da7,
-    "Bilah navigasi 3-tombol dipaksa aktif (Reboot mungkin diperlukan)" to R.string.legacy_ext_97acf1ebfdbd2b,
-    "Biner engine lynxd belum tersedia pada sistem ini." to R.string.legacy_ext_55ce1fcf34a8ca,
-    "Biner engine lynxd tidak ditemukan." to R.string.legacy_ext_7c98a6e9a4a97b,
-    "Bitrate LDAC/SBC HD, aptX, LE Audio & protokol media" to R.string.legacy_ext_49bb10f646a7c3,
-    "Blok ini dilindungi oleh MountX. Aktifkan Override Lanjutan untuk mengedit langsung." to R.string.legacy_ext_43594d6a4f5d7f,
-    "Blok virtual kernel; perubahan diterapkan ke blok yang mendukung penyesuaian." to R.string.legacy_ext_653122ceafc64c,
-    "Blokir iklan dalam aplikasi, tracker & domain analitik" to R.string.legacy_ext_29867b4775fb72,
-    "Blokir iklan, konten dewasa & paksa SafeSearch aktif" to R.string.legacy_ext_d5aec2beac6500,
-    "Blokir malware + konten dewasa untuk keamanan keluarga" to R.string.legacy_ext_ce916420d90487,
-    "Blokir malware, ransomware & phishing tanpa filter umum" to R.string.legacy_ext_dbf1ccc85da9fa,
-    "Bluetooth A2DP Hardware Offload dikembalikan ke DSP Vendor" to R.string.legacy_ext_ae2efbcd6ac31a,
-    "Bluetooth A2DP Hardware Offload dinonaktifkan (Host Stack Aktif)" to R.string.legacy_ext_8626120aae9452,
-    "Bluetooth Absolute Volume diaktifkan kembali" to R.string.legacy_ext_b711c150504e18,
-    "Bluetooth Absolute Volume tidak tersedia — hardware Bluetooth tidak terdeteksi pada perangkat ini." to R.string.legacy_ext_7f3b2a320c347f,
-    "Bluetooth HFP Voice & NREC dikembalikan ke standar" to R.string.legacy_ext_2c8a1eac1b42bc,
-    "Bluetooth LE Audio (LC3 Unicast BAP)" to R.string.legacy_ext_8f7830f531d535,
-    "Bluetooth LE Audio (LC3 Unicast BAP) diaktifkan" to R.string.legacy_ext_accab780a95b84,
-    "Bluetooth LE Audio (LC3 Unicast BAP) dinonaktifkan" to R.string.legacy_ext_ead8aac3b5204b,
-    "Boost I/O Penyimpanan (I/O Wait Boost)" to R.string.legacy_ext_b8b4430259befd,
-    "Buat Cadangan Partisi" to R.string.legacy_ext_4dd1de34ecf528,
-    "Buat Cadangan Partisi Baru" to R.string.legacy_ext_8f8634e877d88c,
-    "Buffer log kernel/logd, verifikasi instalasi ADB & opsi layar pengisian daya" to R.string.legacy_ext_c6fb151fc99219,
-    "Buka Detail" to R.string.legacy_ext_2d51d7e0f7bd52,
-    "Buka Izin Jaringan Aplikasi (Setelan)" to R.string.legacy_ext_f564b0977495aa,
-    "Buka Kunci / Override Lanjutan" to R.string.legacy_ext_153d574136f963,
-    "Buka Kunci Clock" to R.string.legacy_ext_0715c748a85cc5,
-    "Buka Override (Konfirmasi Lanjutan)" to R.string.legacy_ext_a72ccac5ecc989,
-    "Buka Override (Konfirmasi)" to R.string.legacy_ext_36e51730edd8c9,
-    "Buka aplikasi dock sebagai jendela mini tanpa menutup game" to R.string.legacy_ext_730a6562bbfa27,
-    "Bus Memori & Power" to R.string.legacy_ext_ffe103b59c5d06,
-    "Bypass Antrean Frame Layar" to R.string.legacy_ext_edb4fa8ebbf2aa,
-    "Bypass Termal" to R.string.legacy_ext_6c49727254f0ee,
-    "Bypass Termal Hardware Aktif" to R.string.legacy_ext_61982189374610,
-    "Bypass batasan termal, clock maksimal tanpa batas untuk gaming berat" to R.string.legacy_ext_e3aff199124009,
-    "Bypass pengisian atau proteksi termal tidak boleh dimasukkan ke profil" to R.string.legacy_ext_5da9e9237db91b,
-    "CHARGING AKTIF" to R.string.legacy_ext_299a96e3d7e6be,
-    "CLOCK AKTIF" to R.string.legacy_ext_98d9fc493d1ea9,
-    "COBA MULAI PEREKAMAN LAGI" to R.string.legacy_ext_bd6a275cff7c4f,
-    "CPU Performa" to R.string.legacy_ext_b8a171fffb80e8,
-    "Cadangan bit acak kriptografi untuk mempercepat enkripsi & pembukaan sesi aplikasi" to R.string.legacy_ext_11c3387ac8df84,
-    "Cadangan dihapus." to R.string.legacy_ext_9730e5b4dfabde,
-    "Cadangan disimpan ke /sdcard/Lynx/lynx_config_backup.json" to R.string.legacy_ext_ed5bbe9d08fbc5,
-    "Cadangan kondisi awal pabrik sebelum modifikasi Opsi Pengembang" to R.string.legacy_ext_ffb0472bc73296,
-    "Cadangan konfigurasi berhasil dipulihkan." to R.string.legacy_ext_6c8388756855e6,
-    "Cadangan otomatis dibuat saat Anda melakukan flashing kernel baru." to R.string.legacy_ext_22115595981b2a,
-    "Cadangkan Konfigurasi Lynx" to R.string.legacy_ext_46c77d42928ee6,
-    "Cadangkan Sekarang" to R.string.legacy_ext_125015d26e0fd0,
-    "Cadangkan partisi aktif secara otomatis sebelum penulisan" to R.string.legacy_ext_8682c369bc9120,
-    "Cari aplikasi..." to R.string.legacy_ext_85e250b9fb953a,
-    "Cari nama aplikasi atau package..." to R.string.legacy_ext_06c161e23ee89c,
-    "Cari nama atau paket aplikasi..." to R.string.legacy_ext_e52dd28dfb5628,
-    "Cari nama parameter, path, atau deskripsi..." to R.string.legacy_ext_59e6447869d2be,
-    "Cegah Layar Meredup (Anti-Dimming)" to R.string.legacy_ext_df314e6ae6203c,
-    "Cegah chip Wi-Fi masuk mode tidur agar ping tetap stabil saat layar aktif" to R.string.legacy_ext_4fed436e9a2530,
-    "Cegah lonjakan ping akibat scan Wi-Fi & Bluetooth otomatis di latar belakang" to R.string.legacy_ext_c846138cd05315,
-    "Cegah pembatasan frame rate otomatis dari vendor OEM saat bermain game" to R.string.legacy_ext_aae3b939c7d649,
-    "Cegah pemotongan refresh rate dan resolusi buatan pabrik" to R.string.legacy_ext_114fac2c4aae4e,
-    "Cgroup freezer tidak didukung kernel/OS ini." to R.string.legacy_ext_cd973779099294,
-    "Charger Belum Terhubung" to R.string.legacy_ext_747b57fb74a8f0,
-    "Citra Boot (.IMG) Tersimpan" to R.string.legacy_ext_f4c7a74f3e1c8f,
-    "Clock CPU melompat instan tanpa jeda (0 µs ramp-up), latensi task 4 ms, preemption 0.75 ms, migrasi 200 µs, uclamp 128. Sangat stabil untuk gaming tanpa panas berlebih." to R.string.legacy_ext_34d2667325efee,
-    "Clock Frekuensi Aktif" to R.string.legacy_ext_5bff0151b0ddc3,
-    "Clock GPU maksimum terkunci tanpa downclock" to R.string.legacy_ext_1e72d516a37c4e,
-    "Clock GPU menengah-tinggi untuk frame rate stabil" to R.string.legacy_ext_4f954e948016e4,
-    "Clock GPU minimal, efisiensi termal maksimal" to R.string.legacy_ext_15ec8adccb1f01,
-    "Clock Maksimal" to R.string.legacy_ext_ab37ea07db7fc8,
-    "Clock langsung melompat tinggi saat frame aktif untuk menekan drop FPS." to R.string.legacy_ext_3fd8d2a6ddbef9,
-    "Clock langsung melonjak saat frame aktif untuk menekan drop FPS." to R.string.legacy_ext_865eb5db8006ae,
-    "Clock naik bertahap berdasarkan beban. Efisiensi baterai maksimal." to R.string.legacy_ext_22c01539bdd554,
-    "Clock puncak tanpa batas" to R.string.legacy_ext_1786e9e4d7f9be,
-    "Cloudflare Edge (Hemat Kuota)" to R.string.legacy_ext_e8c7c679a8a95c,
-    "Coarse Demand (Hemat Daya)" to R.string.legacy_ext_d479f2766269b9,
-    "Coba gunakan kata kunci lain atau ubah filter kategori." to R.string.legacy_ext_cedba19dfeedfb,
-    "Coba kata kunci pencarian atau filter lain." to R.string.legacy_ext_8baa3bcd29d50a,
-    "Coba ubah kata kunci pencarian atau ganti filter kategori." to R.string.legacy_ext_cfb53bb2bcc70b,
-    "Codec2 (Standar)" to R.string.legacy_ext_16cfa3aeb7d104,
-    "Codec2 Standar (Default)" to R.string.legacy_ext_67a66b08eb6987,
-    "Cooldown Reduction dari Ability Haste" to R.string.legacy_ext_82153d714fce48,
-    "Cubic (Standar)" to R.string.legacy_ext_f8886f79e4e527,
-    "Cukup Baik — Stutter Ringan" to R.string.legacy_ext_5e77c432ce6720,
-    "DAPAT DIUBAH" to R.string.legacy_ext_6d884f97b24166,
-    "DURASI" to R.string.legacy_ext_1ec6b5391050b7,
-    "DURASI PENGUJIAN AKTIF" to R.string.legacy_ext_b080900deae269,
-    "DURASI WAKTU" to R.string.legacy_ext_cac7200cb6bea3,
-    "DVFS Thermal Clamping Aktif" to R.string.legacy_ext_d812fec21b532f,
-    "Daemon lynxd Aktif" to R.string.legacy_ext_a05637f165c76b,
-    "Daemon lynxd Tidak Berjalan" to R.string.legacy_ext_9e7d1724153a51,
-    "Daemon lynxd berhasil dimulai ulang." to R.string.legacy_ext_12ee668d9dda2b,
-    "Daftar Decoder Terdaftar" to R.string.legacy_ext_e9119c4d058761,
-    "Daftar Riwayat Sesi Benchmark" to R.string.legacy_ext_772fc7dba1671e,
-    "Daftar Riwayat Sesi Pengujian" to R.string.legacy_ext_8663c420c02119,
-    "Daily driver multitasking responsif, anti-dimming 52°C, pengisian daya cerdas dan adem di saku." to R.string.legacy_ext_a5d3e8d921ca97,
-    "Dapat Diatur (RW)" to R.string.legacy_ext_88a711dc5eca26,
-    "Data Seluler Aktif" to R.string.legacy_ext_95acf027adcd6c,
-    "Daya" to R.string.legacy_ext_f23cd3b44108bb,
-    "Daya & Baterai" to R.string.legacy_ext_2e25f0cd02860e,
-    "Daya Baterai" to R.string.legacy_ext_f4f5eb5795a8e2,
-    "Daya Konsumsi" to R.string.legacy_ext_cf7df2159dda46,
-    "Daya Maksimal" to R.string.legacy_ext_e7f4da25d5f981,
-    "Daya Maksimal Hardware" to R.string.legacy_ext_4173dcedeb8ca8,
-    "Daya Pengisian" to R.string.legacy_ext_a458cc4d773871,
-    "Daya Pengisian Nyata" to R.string.legacy_ext_2db5440d02409b,
-    "Daya Puncak" to R.string.legacy_ext_165001a4e89436,
-    "Daya komputasi berat, app launch & gaming" to R.string.legacy_ext_30216685489f4c,
-    "Daya penuh aktif saat kabel terhubung" to R.string.legacy_ext_362c71046db65b,
-    "Daya terhubung" to R.string.legacy_ext_624db5727bd4f2,
-    "Debugging & Efisiensi Sistem" to R.string.legacy_ext_6fbd3219810cd7,
-    "Deep Buffer Media Bypass diaktifkan (Real-Time Audio)" to R.string.legacy_ext_97d2f6704c64d0,
-    "Deep Buffer Media dipulihkan ke standar" to R.string.legacy_ext_dbfbce7aa1fdb9,
-    "Default Linux seimbang" to R.string.legacy_ext_c865c52172a370,
-    "Degradasi sel: 0% (Kapasitas penuh)" to R.string.legacy_ext_a724264001c574,
-    "Detail" to R.string.legacy_ext_7c9a7c0610c1bc,
-    "Detail CPU & GPU" to R.string.legacy_ext_60c2e5df9d6bc6,
-    "Detail Daya & Baterai" to R.string.legacy_ext_dd8df4b87de8b2,
-    "Detail FPS" to R.string.legacy_ext_4202640c7a5a4f,
-    "Detail Memori & Termal" to R.string.legacy_ext_955e7898b0a0d8,
-    "Detail Speedtest" to R.string.legacy_ext_47fdcd64524ec6,
-    "Deteksi Treble GSI & Audio HAL" to R.string.legacy_ext_63c7546bd020c6,
-    "Detik Aktif" to R.string.legacy_ext_bf3349bc0db02d,
-    "Diagnostik Daya & Doze Subsystem" to R.string.legacy_ext_0c03dae7bf445f,
-    "Diagnostik ExoPlayer & pemulihan video Twitter/Browser" to R.string.legacy_ext_c4d57496e23d78,
-    "Dibutuhkan stabilitas driver GPU stock/OEM. Pada kernel yang tidak stabil dapat memicu visual glitch minor." to R.string.legacy_ext_7bf404c31bf7de,
-    "Didukung (/sys/kernel/mm/ksm/run)" to R.string.legacy_ext_d6fee78ff79a9e,
-    "Digitizer Game Mode" to R.string.legacy_ext_61c52351670460,
-    "Dihormati boot script (service.sh & lynxd) tanpa menimpa pilihan Anda" to R.string.legacy_ext_e24a18ddd727e8,
-    "Dingin Tropis & Baterai Awet" to R.string.legacy_ext_0d3024608b48eb,
-    "Direct Bypass • Daya ke Motherboard" to R.string.legacy_ext_ded6108a9e0dde,
-    "Direct DAC Offload dipulihkan ke 64KB standar" to R.string.legacy_ext_85b16da9ac0c51,
-    "Dirty Background Ratio (Batas Tulis Latar)" to R.string.legacy_ext_539f07cb4f1db0,
-    "Dirty Expire (Batas Usia Data Tunda)" to R.string.legacy_ext_a4e583b8185cf6,
-    "Dirty Ratio (Batas Maksimal Tunda Tulis)" to R.string.legacy_ext_f12dca2a30be3a,
-    "Dirty Writeback (Interval Pemeriksaan Tulis)" to R.string.legacy_ext_112fb082a7c0bf,
-    "Disable SoundFX & Audio Effects" to R.string.legacy_ext_ae962b8fcd5f82,
-    "Disable USB Audio Automatic Routing" to R.string.legacy_ext_a908d8d2957369,
-    "Disarankan kalibrasi fuel gauge jika persentase tidak akurat" to R.string.legacy_ext_aff5a93d49557a,
-    "Disk Writeback & Dirty Pages (Tunda Tulis)" to R.string.legacy_ext_4fea65892f84ce,
-    "Disk dikelola MountX. Aktifkan Override Lanjutan terlebih dahulu untuk mengubah dari Lynx." to R.string.legacy_ext_35966110823507,
-    "Disk target dikunci kembali dan dikembalikan ke MountX" to R.string.legacy_ext_708880c9a3a059,
-    "Display refresh rate restored to OEM/Auto baseline." to R.string.legacy_ext_ccd4badd0f55b9,
-    "Ditemukan log ramoops/last_kmsg di pstore. Periksa dmesg untuk analisis." to R.string.legacy_ext_9b04785df8cda9,
-    "Dock tersembunyi di sisi layar" to R.string.legacy_ext_db44f74cec0700,
-    "Download selesai (server kustom menolak Upload POST)" to R.string.legacy_ext_5a324a2ce8f5f7,
-    "Driver & Manajemen Daya" to R.string.legacy_ext_df53b00ad9f814,
-    "Driver GPU melompat secara diskrit antar level OPP di atas. Batas frekuensi maksimum pada Tab Tuning mengunci frekuensi ke salah satu level hardware ini." to R.string.legacy_ext_ab698f0ce16db2,
-    "Driver Game (Semua App)" to R.string.legacy_ext_c17fc07fa39126,
-    "Driver Game Khusus" to R.string.legacy_ext_ebc654d67b17a0,
-    "Driver KCAL platform tidak terpasang di kernel ini (KCAL node tidak ditemukan)" to R.string.legacy_ext_a24ae43c597682,
-    "Driver Sound Control (Faux/Franco sound) tidak ditemukan di kernel ini" to R.string.legacy_ext_9496df76d56946,
-    "Driver kontrol kekuatan haptic/vibrator tidak ditemukan di kernel ini" to R.string.legacy_ext_611987b14246d1,
-    "Driver manajemen daya dapat menurunkan plafon frekuensi CPU atau mematikan core Big saat beban berfluktuasi." to R.string.legacy_ext_e8beb728046767,
-    "Driver radio hardware dipulihkan" to R.string.legacy_ext_c587a33212b97f,
-    "Driver tidak terdeteksi" to R.string.legacy_ext_0ced81d13a9244,
-    "Duplikasi sebagai profil baru" to R.string.legacy_ext_e28c048d1d4d39,
-    "Durasi buka/tutup jendela dialog & popup" to R.string.legacy_ext_4f010fbfe476ee,
-    "Durasi maksimal data mengantre di RAM sebelum wajib segera ditulis ke penyimpanan" to R.string.legacy_ext_25421a030c0bd4,
-    "Durasi perpindahan antar Activity / layar" to R.string.legacy_ext_77c221a3516a99,
-    "Durasi tunggu pelepasan soket TCP yang ditutup oleh aplikasi sebelum kernel membersihkan port dari memori." to R.string.legacy_ext_01f45f135f2cfd,
-    "Durasi waktu tunggu (detik) koneksi idle sebelum kernel mengirimkan paket probe keepalive pertama untuk menjaga soket tetap hidup." to R.string.legacy_ext_dde9e7400d9bd3,
-    "Dynamic Background Process Limit (Khusus Game)" to R.string.legacy_ext_743e5d64eff087,
-    "EDITOR PROFIL KUSTOM" to R.string.legacy_ext_f0f814187ce770,
-    "ENCODER TIDAK DIDUKUNG" to R.string.legacy_ext_f3a136b386bebb,
-    "Edit Profil" to R.string.legacy_ext_8b4c86022616fd,
-    "Editor Raw INI" to R.string.legacy_ext_f302caa4dfa658,
-    "Editor Raw INI Konfigurasi Vendor" to R.string.legacy_ext_5e25883397d588,
-    "Effective HP (Total Ketahanan Nyata)" to R.string.legacy_ext_1eeb7f542cb2ac,
-    "Efisiensi Daya" to R.string.legacy_ext_c4adcc7c1abd42,
-    "Efisiensi Daya & C-States" to R.string.legacy_ext_7358aa38b50408,
-    "Efisiensi Daya (Hemat Baterai)" to R.string.legacy_ext_85837f2caa85c5,
-    "Efisiensi baterai maksimal. Clock naik bertahap sesuai beban." to R.string.legacy_ext_ceb579080edc3a,
-    "Efisiensi daya maksimal untuk penggunaan baterai tahan lama" to R.string.legacy_ext_974cbb905de689,
-    "Efisiensi daya maksimal, pembatasan frekuensi untuk suhu sejuk dan baterai tahan lama" to R.string.legacy_ext_9befdecce684be,
-    "Efisiensi ~97% @ high-power direct charge. Arus puncak dialirkan langsung tanpa konversi induktor untuk minim panas." to R.string.legacy_ext_b4512b3641f199,
-    "Ekosistem & Mesin Lynx" to R.string.legacy_ext_b6a65b7422d21c,
-    "Ekosistem Terhubung" to R.string.legacy_ext_c85a427e2a4ad3,
-    "Eksekusi setelah sistem selesai boot" to R.string.legacy_ext_2af4c389122fd5,
-    "Eksekusi setelah sistem selesai boot via service.sh" to R.string.legacy_ext_ca3d0bf194b98d,
-    "Ekspor (.ZIP)" to R.string.legacy_ext_7c9061ad232b69,
-    "Ekspor Laporan Diagnostik (.ZIP)" to R.string.legacy_ext_4621fb8e1bfc8d,
-    "Ekspor Laporan Telemetri" to R.string.legacy_ext_fd4b769bd8e982,
-    "Ekspor Laporan ZIP" to R.string.legacy_ext_db8328972c47d5,
-    "Ekspor Paket Diagnostik (.zip)" to R.string.legacy_ext_78533e5bf662b0,
-    "Ekspor log, cadangkan konfigurasi, atau reset aman ke bawaan" to R.string.legacy_ext_f26e9c6414e011,
-    "Ekspor selesai." to R.string.legacy_ext_b5dd379dc29c8e,
-    "Ekstrem (Extreme)" to R.string.legacy_ext_96b984b7950711,
-    "Enforcing (Aman)" to R.string.legacy_ext_83df6efbfa7a2e,
-    "Enforcing: Kebijakan akses wajib Android aktif melindungi partisi sistem dari modifikasi proses tidak sah." to R.string.legacy_ext_088608556e2380,
-    "Enkripsi DoT aktif otomatis bila server mendukung" to R.string.legacy_ext_42e9552ed49dd0,
-    "Error: Gagal mencadangkan boot image." to R.string.legacy_ext_9043e2c4945060,
-    "Esports (Ultra Latensi Rendah)" to R.string.legacy_ext_e2ac8bf80b9378,
-    "Evaluasi efisiensi baterai saat memilih inti. Matikan untuk throughput CFS murni tanpa batas" to R.string.legacy_ext_d3008ed06cf80c,
-    "FREKUENSI CLOCK" to R.string.legacy_ext_401fd8d1482bf5,
-    "FREKUENSI HARDWARE (OPP)" to R.string.legacy_ext_34ade7590c7787,
-    "Feedback Dinonaktifkan (Hening Total)" to R.string.legacy_ext_21ae4d08e4f364,
-    "Filter ancaman malware & situs berbahaya berkecepatan tinggi" to R.string.legacy_ext_1f48d4ed97d312,
-    "Filter iklan, tracker & malware tanpa perlu akun" to R.string.legacy_ext_5ac84f49a15f1a,
-    "Fitur Audio Internal berjalan langsung pada level kernel AOSP dengan enkoder AAC stereo 48 kHz 192 kbps." to R.string.legacy_ext_c6dfc7a16dbcfc,
-    "Fitur Jendela Apung Sedang Nonaktif" to R.string.legacy_ext_5c348f3e3f92b9,
-    "Fitur Stay Awake While Charging (AC/USB) menahan layar terus menyala selama terhubung ke pengisi daya. Pada panel AMOLED/OLED, tampilan statis berkepanjangan dapat memicu burn-in dan meningkatkan suhu pengisian daya." to R.string.legacy_ext_db48336fe34a66,
-    "Fitur kirim memori langsung (Memory-Mapped DMA) ke chip suara tanpa antrean mixer Android agar suara langkah kaki & tembakan bebas delay." to R.string.legacy_ext_c7d38bd739d717,
-    "Fitur tidak didukung pada kernel/ROM ini." to R.string.legacy_ext_11c3744d1850a1,
-    "Flash Citra Partisi (.IMG)" to R.string.legacy_ext_56601eba343d73,
-    "Flasher & Partisi Boot" to R.string.legacy_ext_0b0e3129d0e723,
-    "Flashing AnyKernel3 selesai." to R.string.legacy_ext_e3dfc10b7ad539,
-    "Flashing Berhasil!" to R.string.legacy_ext_2f023a6634c915,
-    "Flashing gagal." to R.string.legacy_ext_704012b5028dc5,
-    "Flashing selesai." to R.string.legacy_ext_0f06f3ec7bc9d3,
-    "Fluktuasi Moderat — Variasi Terdeteksi" to R.string.legacy_ext_553b1df41665d4,
-    "Fokus gaming • Clock tinggi, GED boost cepat & respons instan" to R.string.legacy_ext_2fed4cf08c901b,
-    "Fokus gaming • Clock tinggi, devfreq cepat & respons instan" to R.string.legacy_ext_29c734a5336ad2,
-    "Force Peak FPS Unlocker dimatikan (mode standar)" to R.string.legacy_ext_5eb4ee62530c5f,
-    "Foreground (Aplikasi Latar Depan)" to R.string.legacy_ext_f052bd41114d36,
-    "Format penyimpanan EXT4 aktif — stabil untuk penggunaan harian maupun game." to R.string.legacy_ext_0644b75bf9afbd,
-    "Format penyimpanan F2FS aktif — bekerja optimal dengan Read-Ahead sedang (128–512 KB)." to R.string.legacy_ext_771386403d1618,
-    "Format swap (mkswap /dev/block/zram0) gagal." to R.string.legacy_ext_e6f0cbc810539c,
-    "Frame Rate & Layar" to R.string.legacy_ext_520ba0afa9d53d,
-    "Frame pacing stabil dengan variasi minor. Mengaktifkan SurfaceFlinger Latch Unsignaled dapat memotong input lag sentuh." to R.string.legacy_ext_8f3d1478745849,
-    "Framework Android & Keamanan OS" to R.string.legacy_ext_aeff3df021bfe4,
-    "Framework GSI & Kompatibilitas Treble" to R.string.legacy_ext_7e299b3f773676,
-    "Framework dan partisi sistem siap untuk tuning animasi UI, penjadwalan proses, dan diagnostik daya." to R.string.legacy_ext_4cb28440f87ca5,
-    "Frekuensi Aktif" to R.string.legacy_ext_5c7cffa03b9ccf,
-    "Frekuensi CPU hanya naik ketika beban aplikasi meningkat, lebih hemat daya saat membaca konten statis." to R.string.legacy_ext_4fdd2c6889811d,
-    "Frekuensi Dominan (Time-In-State)" to R.string.legacy_ext_e8e6ce2c516840,
-    "Frekuensi maksimum tanpa batasan clock CPU" to R.string.legacy_ext_ca650a33436ac3,
-    "GAGAL" to R.string.legacy_ext_19d87b1fa20e61,
-    "GAGAL MEREKAM" to R.string.legacy_ext_db289aab8e8352,
-    "GPS / Lokasi" to R.string.legacy_ext_5d09daf023a5d2,
-    "GPU & Grafis" to R.string.legacy_ext_6cbbf557193aa2,
-    "GPU beroperasi pada kapasitas puncak (90%+ load). Aktifkan Level 2 GPU Boost atau kunci frekuensi maksimum untuk menghilangkan stutter grafis." to R.string.legacy_ext_14116d9e44b63d,
-    "GUBERNUR AKTIF" to R.string.legacy_ext_6fa4375de7b234,
-    "Gagal membatalkan live bind mount." to R.string.legacy_ext_975c918a3fbdc7,
-    "Gagal membuat arsip diagnostik ZIP" to R.string.legacy_ext_73219367e320fc,
-    "Gagal memicu Doze Deep Sleep." to R.string.legacy_ext_7a5cbb55fd4b3b,
-    "Gagal memicu pulsa getar perangkat keras" to R.string.legacy_ext_05a1b497216ddb,
-    "Gagal meminta Android membersihkan proses latar. Pastikan akses root aktif." to R.string.legacy_ext_6158f9f16d5cc2,
-    "Gagal memperoleh sampel RTT yang valid." to R.string.legacy_ext_6fa4bc50fd18a7,
-    "Gagal memuat ulang layanan AudioServer" to R.string.legacy_ext_13160f4b90a74e,
-    "Gagal memulai ulang daemon lynxd." to R.string.legacy_ext_f3fde2bd6d935d,
-    "Gagal memulihkan baseline Audio OEM" to R.string.legacy_ext_df57f49fc8927e,
-    "Gagal memulihkan status Doze." to R.string.legacy_ext_d94978853f5873,
-    "Gagal memverifikasi perubahan Private DNS pada sistem" to R.string.legacy_ext_af8dd20f22e4ea,
-    "Gagal mencadangkan konfigurasi aktif." to R.string.legacy_ext_4389df2130cc25,
-    "Gagal menerapkan ASoC Codec Pop/Click Guard" to R.string.legacy_ext_e68fbf469d18ce,
-    "Gagal menerapkan Alternate CAF Audio Policy" to R.string.legacy_ext_abc28a42775ec6,
-    "Gagal menerapkan Deep Buffer Media Bypass pada sistem" to R.string.legacy_ext_1d4aa64e72859b,
-    "Gagal menerapkan Direct DAC Offload Buffer" to R.string.legacy_ext_e691a037c2e8db,
-    "Gagal menerapkan Incoming Call Binder Fix" to R.string.legacy_ext_5c71a793c21402,
-    "Gagal menerapkan System Bluetooth Audio HAL" to R.string.legacy_ext_08061453fd9774,
-    "Gagal menerapkan kekuatan getar ke kernel" to R.string.legacy_ext_10f35f4e58a006,
-    "Gagal menerapkan konfigurasi ZRAM." to R.string.legacy_ext_043a6919390374,
-    "Gagal menerapkan mode pengisian daya." to R.string.legacy_ext_671c68ed715648,
-    "Gagal menerapkan tuning Bluetooth A2DP" to R.string.legacy_ext_14a513213f167f,
-    "Gagal menerapkan tuning Bluetooth HFP Voice" to R.string.legacy_ext_130b7b6b3ad305,
-    "Gagal mengaktifkan /data/swap." to R.string.legacy_ext_87c4015beb9615,
-    "Gagal mengaktifkan Super Fast Charging" to R.string.legacy_ext_61fe21e3b64894,
-    "Gagal mengatur Force FPS Unlocker" to R.string.legacy_ext_71d87017267963,
-    "Gagal mengatur LDAC Playback Quality" to R.string.legacy_ext_4609531d03c14b,
-    "Gagal mengatur VSync mode" to R.string.legacy_ext_997c7c9e5c5033,
-    "Gagal mengatur render scale (wm size/density tidak tersedia)" to R.string.legacy_ext_9136468ef2ab5d,
-    "Gagal mengatur shader pipeline" to R.string.legacy_ext_c1fd75cbee5441,
-    "Gagal mengatur texture cache size" to R.string.legacy_ext_d562372fc15713,
-    "Gagal mengeksekusi skrip: " to R.string.legacy_ext_71d73bc4c567fd,
-    "Gagal menghapus aturan aplikasi" to R.string.legacy_ext_6bc0198cb12147,
-    "Gagal mengubah Mode Daya Silikon" to R.string.legacy_ext_8f84a6a2463666,
-    "Gagal mengubah afinitas core proses" to R.string.legacy_ext_4247a7173032f8,
-    "Gagal mengubah jumlah langkah volume media" to R.string.legacy_ext_8ced695f87b76e,
-    "Gagal mengubah kebijakan AAudio MMAP" to R.string.legacy_ext_65b4cc88f34799,
-    "Gagal mengubah kompensasi VBAT LRA" to R.string.legacy_ext_124375912572d8,
-    "Gagal mengubah konfigurasi Hi-Res Resampler" to R.string.legacy_ext_969d1c02118f3d,
-    "Gagal mengubah mode SBC Dual-Channel HD" to R.string.legacy_ext_4292607ded0dad,
-    "Gagal mengubah pengaturan Bluetooth Absolute Volume" to R.string.legacy_ext_fd4c52095ccc8a,
-    "Gagal mengubah pengaturan In-Call Voice Routing" to R.string.legacy_ext_a6decb3eb9aba5,
-    "Gagal mengubah pengaturan Qualcomm Fluence" to R.string.legacy_ext_4246bc155e644e,
-    "Gagal mengubah pengaturan Spatializer Engine" to R.string.legacy_ext_38574e50416d01,
-    "Gagal mengubah pengaturan USB Audio Routing" to R.string.legacy_ext_31b35deb793a07,
-    "Gagal mengubah pengaturan aptX Adaptive" to R.string.legacy_ext_5859780068bf66,
-    "Gagal mengubah prioritas proses" to R.string.legacy_ext_5fd21b62bac760,
-    "Gagal mengubah profil Bluetooth LE Audio" to R.string.legacy_ext_76749163f5244d,
-    "Gagal mengubah status A2DP Hardware Offload" to R.string.legacy_ext_53f1aaa1032adc,
-    "Gagal mengubah status Audio Effects" to R.string.legacy_ext_9638017ea781d2,
-    "Gagal mengubah status MediaTek BesLoudness" to R.string.legacy_ext_fc30e70084b234,
-    "Gagal mengubah status SoundVolume Effect Listener" to R.string.legacy_ext_671e9abb7906c9,
-    "Gagal mengubah status override MountX" to R.string.legacy_ext_05cda1c60982bc,
-    "Gagal mengubah versi Bluetooth AVRCP" to R.string.legacy_ext_3e2bc1db5b2422,
-    "Gagal menjalankan dexopt." to R.string.legacy_ext_7d01ac2ce6d0a7,
-    "Gagal menjalankan speedtest" to R.string.legacy_ext_0bb1d8117dce5f,
-    "Gagal menjangkau server uji" to R.string.legacy_ext_051747197b3979,
-    "Gagal menulis minfree LMK ke sysfs" to R.string.legacy_ext_020b41694b8401,
-    "Gagal menulis parameter KSM ke sysfs" to R.string.legacy_ext_be81ad7fbeb2db,
-    "Gagal menyalin ringkasan" to R.string.legacy_ext_2d77ea342b1b5a,
-    "Gagal menyetel Bias Kapasitas Tugas" to R.string.legacy_ext_3d951476ab506d,
-    "Gagal menyimpan katalog profil" to R.string.legacy_ext_4ac1f72c12dc66,
-    "Game background process limit dinonaktifkan (mengikuti standar OEM)." to R.string.legacy_ext_f732b65ff9beee,
-    "Gaming & Cepat" to R.string.legacy_ext_2de995f16c103c,
-    "Gaming Responsif" to R.string.legacy_ext_f455df36e0154a,
-    "Gaming: 0-500 µs (respon instan), Baterai: 1000 µs" to R.string.legacy_ext_b712ba6b4dd0c3,
-    "Gaming: 20000-40000 µs (tahan clock tinggi), Baterai: 5000 µs" to R.string.legacy_ext_d556b51047a0ef,
-    "Ganti Profil" to R.string.legacy_ext_23dc2d6c4555fa,
-    "Gaya Feedback Notifikasi Lynx Engine" to R.string.legacy_ext_c5de86b35fdb69,
-    "Gaya Notifikasi & Umpan Balik" to R.string.legacy_ext_e74745f8a26f7f,
-    "Gerakan sentuhan pad tidak akan menggeser halaman" to R.string.legacy_ext_19ae4cdbdd65b0,
-    "Geser" to R.string.legacy_ext_c9cc0b33f7aa8d,
-    "Geser Halus" to R.string.legacy_ext_6f24f97684e423,
-    "Geser pad ke atas/bawah untuk menggulir halaman" to R.string.legacy_ext_7dcc8968ba6631,
-    "Governor TrustZone Qualcomm QTI: Algoritma cerdas yang memantau utilitas komputasi Adreno via secure kernel enclave." to R.string.legacy_ext_d38421d855c1eb,
-    "Governor adaptif Schedutil untuk keseimbangan daya & performa harian." to R.string.legacy_ext_6acb0407d81dab,
-    "Governor hemat daya, batas frekuensi rendah & efisiensi termal." to R.string.legacy_ext_cba0d6990de670,
-    "Governor maksimum tanpa batasan clock atau throttling OEM." to R.string.legacy_ext_c357130da0d1d0,
-    "Governor pengatur manajemen daya dan frekuensi GPU saat runtime." to R.string.legacy_ext_28abfe95fb0784,
-    "Governor performa, frekuensi menengah-tinggi untuk gaming & beban berat." to R.string.legacy_ext_c70aca994214a2,
-    "Governor termal kernel tidak memangkas clock CPU berdasarkan suhu (disarankan gunakan pendingin eksternal)." to R.string.legacy_ext_43ab06f2fce3e2,
-    "Grafis" to R.string.legacy_ext_7c1ebf467f0cad,
-    "Granularitas interupsi rendering grafis kernel KGSL" to R.string.legacy_ext_75810889264ef9,
-    "Guard Aktif" to R.string.legacy_ext_70ca79dfb273ab,
-    "Gunakan alamat server uji kecepatan HTTPS pilihan Anda" to R.string.legacy_ext_ee201e8b45cc77,
-    "Gunakan daftar blok di bawah bila ingin mengatur satu partisi tertentu saja." to R.string.legacy_ext_c924348e52e52d,
-    "Gunakan enkoder perangkat lunak jika enkoder perangkat keras GPU mengalami crash pada ROM kustom." to R.string.legacy_ext_3413178da4856c,
-    "Gunakan ranking bawaan sistem Android AOSP. Mengembalikan properti decoding ke kondisi stok." to R.string.legacy_ext_89a4e65cd3299e,
-    "HENTIKAN & SIMPAN REKAMAN" to R.string.legacy_ext_7770b1909b275d,
-    "HOTPLUG DIDUKUNG" to R.string.legacy_ext_fb45809134380b,
-    "Handler /system/bin/phh-prop-handler.sh aktif — perubahan kebijakan GSI langsung mengeksekusi hook native PHH." to R.string.legacy_ext_c4d72e412cf744,
-    "Handover otomatis ke IC sekunder untuk menjaga voltase sel di bawah batas aman termal." to R.string.legacy_ext_8805156d611352,
-    "Hanya enkripsi DoT AdGuard tanpa penyaringan iklan/konten" to R.string.legacy_ext_82f4d4388fc6f9,
-    "Hanya merekam mikrofon eksternal (suara Anda) tanpa suara sistem/game." to R.string.legacy_ext_8262cbbf9f53bb,
-    "Hanya muncul saat dock aktif" to R.string.legacy_ext_49d59fefb133d0,
-    "Hapus Cadangan?" to R.string.legacy_ext_42233ae8026873,
-    "Hapus Patokan" to R.string.legacy_ext_c4337f96c978ec,
-    "Hapus Permanen" to R.string.legacy_ext_c8324a4ab67ee6,
-    "Hapus Profil" to R.string.legacy_ext_eb888f03215e52,
-    "Hapus Profil Kustom?" to R.string.legacy_ext_36a7d5d43a30e1,
-    "Hapus Semua" to R.string.legacy_ext_e8410f48f35526,
-    "Hapus Semua Aturan" to R.string.legacy_ext_51e2cf38fe6013,
-    "Hapus Semua Aturan?" to R.string.legacy_ext_ff1f4f0fb3c57b,
-    "Hapus Sesi" to R.string.legacy_ext_1d56d57eccdbe8,
-    "Hapus Skrip" to R.string.legacy_ext_e2f6bf9505d871,
-    "Hapus Skrip Shell?" to R.string.legacy_ext_9bf625d305425e,
-    "Hapus pencarian" to R.string.legacy_ext_455ee30a8595ed,
-    "Hapus permanen dari katalog" to R.string.legacy_ext_eddedde137c440,
-    "Hardware Safety Dominant Aktif" to R.string.legacy_ext_cf9bd629dac948,
-    "Hardware cepat" to R.string.legacy_ext_8ae4495a1d0713,
-    "Hardware video decoding hanya tersedia via OpenMAX (OMX), sementara Codec2 berjalan di software. Mengaktifkan 'Kompatibilitas OMX' menjamin video 1080p/2K/4K hemat baterai & bebas stutter." to R.string.legacy_ext_16b6d5607a25d9,
-    "Hardware video decoding pada ROM/perangkat ini hanya tersedia via OpenMAX (OMX), sedangkan Codec2 hanya menyediakan decoder software. Mengaktifkan 'Kompatibilitas OMX' sangat direkomendasikan agar video 1080p/2K/4K bebas glitch dan hemat CPU." to R.string.legacy_ext_4afd689a4a9ad4,
-    "Harian Seimbang" to R.string.legacy_ext_45a198b1f819be,
-    "Harian Seimbang Pro (Default)" to R.string.legacy_ext_35766d43b59d6b,
-    "Harian tetap Standar OEM. Jika diaktifkan (1–4), hanya berlaku saat game aktif lalu otomatis pulih ke batas standar OEM saat keluar game." to R.string.legacy_ext_13124d02a8e1f8,
-    "Harmoni preset performa & kontrol frekuensi clock fisik" to R.string.legacy_ext_b149ba1511300e,
-    "Hemat (0-15%)" to R.string.legacy_ext_86cc002a827ef5,
-    "Hemat Baterai" to R.string.legacy_ext_0af364e6c989cc,
-    "Hemat Baterai (Deep Sleep)" to R.string.legacy_ext_58498a03ab4fba,
-    "Hemat Daya (Efisiensi)" to R.string.legacy_ext_3a1c83ab5eb48e,
-    "Hemat Daya (Powersave)" to R.string.legacy_ext_70af38bcb7d169,
-    "Hemat Ekstrem" to R.string.legacy_ext_8dca611587cc0b,
-    "Hemat Kuota" to R.string.legacy_ext_d1eaa4f4285db8,
-    "Hemat [1]" to R.string.legacy_ext_f9ef0df1ab1322,
-    "Hemat daya baterai • Dibatasi 60 FPS & downclock siaga" to R.string.legacy_ext_50344dee836b37,
-    "Hening total — tanpa notifikasi atau pop-up visual" to R.string.legacy_ext_6c9c23db866726,
-    "Hi-Res 990 kbps (Audio Quality)" to R.string.legacy_ext_c2ded498c23818,
-    "Hi-Res Audio" to R.string.legacy_ext_038fb98f65488a,
-    "High-Performance Class-AB DAC Mode" to R.string.legacy_ext_0597c7ca289565,
-    "Host target tidak merespons ICMP saat uji latensi" to R.string.legacy_ext_f92e0b2e23c11e,
-    "Hostname Kosong" to R.string.legacy_ext_d8d163f7eb8bfc,
-    "Hubungkan charger dan mulai pengujian lab" to R.string.legacy_ext_24f7224ff76480,
-    "Hubungkan kabel charger untuk mengaktifkan bypass" to R.string.legacy_ext_4c2eaac912262d,
-    "ID profil sudah digunakan" to R.string.legacy_ext_084e4128e2364b,
-    "ID profil sudah digunakan; pilih profil lain atau edit profil tersebut" to R.string.legacy_ext_4c84314ce85670,
-    "ID profil tidak valid" to R.string.legacy_ext_0a0f2be23684f8,
-    "INSPEKTOR PARTISI HARDWARE" to R.string.legacy_ext_e315e2eca32268,
-    "IO Tweaks Nonaktif" to R.string.legacy_ext_f1dcf7a627b061,
-    "IP aktif" to R.string.legacy_ext_e9f8ac3ba73cc8,
-    "IPv6 dinonaktifkan (IPv4 priority guard)" to R.string.legacy_ext_d2abb145e9a21d,
-    "IPv6 dual-stack diaktifkan kembali" to R.string.legacy_ext_32b9b5cd7ea242,
-    "Ideal harian • Responsif, dingin & efisiensi daya seimbang" to R.string.legacy_ext_04cbee3cf0a379,
-    "Ikuti Sistem (Default)" to R.string.legacy_ext_2d22dd9066494a,
-    "Ikuti batas frame dinamis bawaan sistem dan game" to R.string.legacy_ext_ec516c0b977afe,
-    "In-Call Voice Routing dikembalikan ke standar" to R.string.legacy_ext_2a006f239b8028,
-    "Incoming Call Binder Thread Fix (GSI Telephony Audio) diaktifkan" to R.string.legacy_ext_00171fce9f22fd,
-    "Incoming Call Binder Thread dikembalikan ke standar" to R.string.legacy_ext_b8afb0ecdeb477,
-    "Indikator dinamis melayang di bagian atas layar" to R.string.legacy_ext_9a282ccb7a7287,
-    "Indikator dinamis melayang di bagian bawah layar" to R.string.legacy_ext_5ee686d5ba3f5f,
-    "Indikator kapsul melayang di bagian atas layar" to R.string.legacy_ext_784ad6af66c497,
-    "Indikator kapsul melayang di bagian bawah layar" to R.string.legacy_ext_e85fe905e088a9,
-    "Inspeksi Interface Jaringan Kernel" to R.string.legacy_ext_0a657e8db24953,
-    "Inspektur Kesehatan & Pemulihan Video" to R.string.legacy_ext_dc51156f4dac4e,
-    "Instalasi modul selesai." to R.string.legacy_ext_be7c533820cc38,
-    "Intensitas Motor Getar" to R.string.legacy_ext_9e9b5ef1e47570,
-    "Interupsi rendering grafis kernel Linux KGSL" to R.string.legacy_ext_168181d7a0c23c,
-    "Interval evaluasi beban GPU Unisoc — semakin pendek, semakin responsif boost clock" to R.string.legacy_ext_58b8c34defa0c2,
-    "Interval pengecekan tulis latar belakang (nilai lebih besar lebih hemat baterai)." to R.string.legacy_ext_35e7542ec803bb,
-    "Interval sampling beban GPU AMD RDNA — nilai rendah meningkatkan responsivitas boost" to R.string.legacy_ext_25d9df14e373b9,
-    "Interval waktu sampling beban devfreq. 10ms-20ms membuat GPU melompat seketika ke clock tinggi saat aksi visual mendadak" to R.string.legacy_ext_cc8dceb59aac61,
-    "Isolasi arus baterai, auto-cut cerdas & pengisian malam" to R.string.legacy_ext_195abd95c069e4,
-    "Izin 'Tampilkan di atas aplikasi lain' diperlukan." to R.string.legacy_ext_d8e0f357fd74c0,
-    "Izin Tampilan di Atas Aplikasi Belum Aktif" to R.string.legacy_ext_71b515bc720d4e,
-    "Izinkan game mendeteksi opsi frame rate tertinggi (90/120/144/240 FPS) tanpa dibatasi oleh sistem Android." to R.string.legacy_ext_6f4e4a3f4b693c,
-    "JENDELA APUNG (FLOATING APPS)" to R.string.legacy_ext_7a95cd8c0dedfb,
-    "Jaga sambungan ADB Wi-Fi tetap aktif meski layar ponsel mati" to R.string.legacy_ext_ee2263d52e8667,
-    "Jalankan FSTRIM" to R.string.legacy_ext_438efd90e3d3f6,
-    "Jalankan Kompilasi ART Dexopt" to R.string.legacy_ext_a0fc2d404f0a83,
-    "Jalankan Otomatis Saat Boot" to R.string.legacy_ext_74f175b9f84402,
-    "Jalankan Purge" to R.string.legacy_ext_d528007e4406c9,
-    "Jalankan Skrip" to R.string.legacy_ext_ea87c0d2b4cc6b,
-    "Jalankan benchmark di atas untuk menyimpan data sesi pengujian pertama." to R.string.legacy_ext_2ec559ca8481ac,
-    "Jalankan pengujian di atas lalu tekan 'Hentikan & Catat Sesi' untuk menyimpan riwayat pengujian pertama Anda." to R.string.legacy_ext_b18760fb5c8afb,
-    "Jalur memori audio langsung tanpa antrean mixer" to R.string.legacy_ext_ae68345759ef87,
-    "Jalur offload DSP & sinkronisasi volume TWS" to R.string.legacy_ext_5df41fb2bbb0ab,
-    "Jaringan & TCP" to R.string.legacy_ext_be0f9d70bb45a5,
-    "Jaringan Terputus / Offline" to R.string.legacy_ext_7a9a33fd4a9235,
-    "Jeda Transisi" to R.string.legacy_ext_96987106b4ff21,
-    "Jeda Waktu Reboot Kernel Panic" to R.string.legacy_ext_f46bac0e212139,
-    "Jeda istirahat KSM antar pemindaian (nilai lebih besar menghemat baterai & CPU)." to R.string.legacy_ext_687357c62497e1,
-    "Jendela" to R.string.legacy_ext_5b426d03ac97e5,
-    "Jendela Klasik" to R.string.legacy_ext_51f1f61099fe2b,
-    "Jendela Klasik (Floating Window)" to R.string.legacy_ext_b0d2c2b3184229,
-    "Jumlah halaman ZRAM yang dibaca sekaligus (0 = 1 halaman, paling responsif untuk ZRAM di RAM)" to R.string.legacy_ext_1dc35c8b3516ba,
-    "Jumlah halaman memori yang ditransfer sekaligus saat swapping (2 pangkat N). Nilai 0 membaca 1 page (4KB) memangkas latensi, nilai 3 membaca 8 pages (32KB) meningkatkan throughput sequential." to R.string.legacy_ext_a55cc71521c719,
-    "Jumlah halaman yang dipindai KSM setiap siklus pemeriksaan." to R.string.legacy_ext_a9bb350ee4529d,
-    "Jumlah maksimal antrean baca/tulis dalam satu waktu" to R.string.legacy_ext_56afd7078ff8d5,
-    "KOMPUTASI INTI BAKU" to R.string.legacy_ext_eb6684ecf55770,
-    "KONDISI ADAPTIF" to R.string.legacy_ext_4b926863f091e2,
-    "KONFIRMASI PENGHAPUSAN" to R.string.legacy_ext_2c0d0ae624adb4,
-    "KONSUMSI SISTEM" to R.string.legacy_ext_1bc5e044823446,
-    "KSM Pages to Scan (Jumlah Pindai Halaman)" to R.string.legacy_ext_c89708a50d9e0d,
-    "KSM Sleep Interval (Jeda Istirahat Pindai)" to R.string.legacy_ext_b8e8310e35d509,
-    "KUNCI" to R.string.legacy_ext_ba79adb9061cca,
-    "KUNCI REFRESH RATE" to R.string.legacy_ext_8b3165b5aa220e,
-    "KUSTOM" to R.string.legacy_ext_ceaeb0ecab6bbc,
-    "KUSTOMISASI PROFIL" to R.string.legacy_ext_f78bef5751fd1a,
-    "Kabel Pengisi Daya (AC / USB)" to R.string.legacy_ext_9f46e0e0236db2,
-    "Kalibrasi Fuel Gauge & Reset Statistik?" to R.string.legacy_ext_f8d0c161731f13,
-    "Kamera" to R.string.legacy_ext_83008f45ae90fa,
-    "Kapasitas & Kesehatan Penyimpanan" to R.string.legacy_ext_99aff9e8b122aa,
-    "Kapasitas partisi internal sedang dimuat..." to R.string.legacy_ext_cf7f7a10769c9e,
-    "Kapasitas tugas dipatok puncak sejak awal. Sangat responsif untuk beban berat." to R.string.legacy_ext_ce720e18bf6d51,
-    "Kapasitas tugas dipatok puncak sejak awal. Sangat responsif, daya meningkat." to R.string.legacy_ext_f6886196b9a7c4,
-    "Kartu Memori / MicroSD" to R.string.legacy_ext_ee7dba26da90b3,
-    "Katalog Profil" to R.string.legacy_ext_7e5ab121c73642,
-    "Katalog Sysfs Belum Dipindai" to R.string.legacy_ext_aa092e413adf67,
-    "Keamanan" to R.string.legacy_ext_4ef2ef9bfe2ae7,
-    "Kebijakan Overcommit Memori" to R.string.legacy_ext_c72972d5f2b3ed,
-    "Kebijakan Termal" to R.string.legacy_ext_241e50c7ea55e3,
-    "Kebijakan demand DDK Mali standar untuk penskalaan frekuensi berbasis beban coarse." to R.string.legacy_ext_0434d5dc5455f7,
-    "Kecepatan Cloudflare + blokir otomatis situs malware" to R.string.legacy_ext_8c16160321d3f1,
-    "Kecepatan animasi komponen UI & ripple internal" to R.string.legacy_ext_102858af590597,
-    "Kelancaran animasi visual dan respon sentuhan panel" to R.string.legacy_ext_b2f13bfa3147ff,
-    "Kelancaran multitasking dasar & efisiensi baterai" to R.string.legacy_ext_7e252972471b2c,
-    "Kembali" to R.string.legacy_ext_c43a6e25b7121a,
-    "Kembali ke Pusat Alat" to R.string.legacy_ext_57f0f02dc4ad60,
-    "Kembalikan CPU, GPU, thermal & I/O ke standar OEM. Tanpa mengubah partisi." to R.string.legacy_ext_377213bdb1a219,
-    "Kembalikan Opsi Pengembang ke Bawaan OEM" to R.string.legacy_ext_2f756e329da70c,
-    "Kembalikan Setelan Media ke Stok" to R.string.legacy_ext_8d8d594c6976f2,
-    "Kembalikan ke Parameter Kernel Stock?" to R.string.legacy_ext_741b7fc51bbd90,
-    "Kembalikan ke standar OEM" to R.string.legacy_ext_a1a750c9c702dc,
-    "Kembalikan properti Stagefright, rank codec & swapinterval ke stok pabrik" to R.string.legacy_ext_e9641402a4578c,
-    "Kembalikan seluruh parameter CPU, GPU, governor, dan I/O scheduler ke konfigurasi awal OEM." to R.string.legacy_ext_8706acb050f95f,
-    "Kembalikan semua profil, tuning & lock ke standar awal (aman tanpa ubah partisi)" to R.string.legacy_ext_089e67165e31a4,
-    "Kembalikan setelan pabrik & hemat baterai" to R.string.legacy_ext_234818749f15dd,
-    "Kernel cgroup freezer tidak tersedia/aktif pada perangkat ini" to R.string.legacy_ext_85170cd7dc15f1,
-    "Kernel masih mengunci perangkat ZRAM (/sys/block/zram0/reset sibuk)." to R.string.legacy_ext_275fe090bdbae3,
-    "Kernel mencatat kejadian crash/panic sebelum boot ulang. Log forensik telah diarsipkan untuk analisis." to R.string.legacy_ext_9092c3b652672d,
-    "Kernel mengelola C-States otomatis saat layar dimatikan untuk mencegah penurunan persentase baterai saat standby." to R.string.legacy_ext_d616c39630ddc1,
-    "Kernel menggunakan userspace lmkd / PSI (Pressure Stall Information) modern (sysfs minfree legacy tidak tersedia)" to R.string.legacy_ext_723e29b1ebc893,
-    "Kernel mengunci status MGLRU" to R.string.legacy_ext_da997cc40b603a,
-    "Kernel menurunkan frekuensi CPU secara bertahap saat suhu melewati ambang aman demi menjaga perangkat tetap dingin." to R.string.legacy_ext_23f49fb8345f6b,
-    "Kernel perangkat ini tidak mengekspos pemilihan algoritma TCP dinamis (/proc/sys/net/ipv4/tcp_available_congestion_control)." to R.string.legacy_ext_a583b881dd18fa,
-    "Kernel tidak mendukung/mengizinkan penulisan MGLRU min_ttl_ms" to R.string.legacy_ext_6b0b15d130eeaa,
-    "Kernel tidak mendukung/mengizinkan perubahan status KSM" to R.string.legacy_ext_299b451b28f268,
-    "Kernel tidak mengekspos node /proc/sys/net/core/default_qdisc." to R.string.legacy_ext_ddba061d4cca0b,
-    "Kernel tidak mengekspos sysfs vdd_levels atau CPR voltage table locked oleh OEM (Driver undervolt tidak terpasang di kernel ini)" to R.string.legacy_ext_18d2bac41b75ea,
-    "Kesehatan Sel Baterai (State of Health)" to R.string.legacy_ext_30534fe280ad5e,
-    "Kesehatan sel (SoH), kapasitas BMS & diagnostik sensor fisik" to R.string.legacy_ext_635727fddb24a6,
-    "Keterikatan Inti CPU (RQ Affinity)" to R.string.legacy_ext_046462c09317ca,
-    "Keterlambatan Penyerahan Buffer Frame ke SurfaceFlinger" to R.string.legacy_ext_9f6b14ea40fe01,
-    "Ketik angka manual untuk presisi tingkat tinggi" to R.string.legacy_ext_5366a1e975350c,
-    "Ketik path node kernel lengkap untuk diperiksa dan diubah secara langsung oleh Lynx Engine:" to R.string.legacy_ext_56a732364f42a0,
-    "Ketuk Mulai Ulang untuk menghidupkan layanan adaptif" to R.string.legacy_ext_436075a1d06020,
-    "Ketuk Uji Ping" to R.string.legacy_ext_99772f54d048ea,
-    "Ketuk inti untuk kelola daya" to R.string.legacy_ext_16518b69e6017c,
-    "Ketuk layar secara alami untuk merekam urutan & jeda waktu kombo" to R.string.legacy_ext_690cd0e493fc84,
-    "Ketuk tombol '-' pada bilah judul untuk menyembunyikan jendela kembali ke dock tanpa mematikan proses aplikasi." to R.string.legacy_ext_d289611dec11fe,
-    "Ketuk tombol 'Mulai Perekaman Sesi Baru' saat bermain game untuk merekam frame pacing & analisis micro-stutter." to R.string.legacy_ext_eddcecee307db3,
-    "Ketuk tombol 'X' merah pada sudut bilah judul untuk menutup aplikasi dan membebaskan alokasi memori virtual display." to R.string.legacy_ext_7f6a7d0d300cb2,
-    "Ketuk untuk memberikan izin agar overlay dapat tampil." to R.string.legacy_ext_d467163b39ec2c,
-    "Ketuk untuk membuka 4 mikro-tweak lanjutan" to R.string.legacy_ext_211c909355440f,
-    "Ketuk untuk membuka kontrol hardware terperinci" to R.string.legacy_ext_ad61e65dcd2380,
-    "Ketuk untuk membuka panel pengaturan" to R.string.legacy_ext_4a60e5e23873c7,
-    "Ketuk untuk memilih kapasitas GB" to R.string.legacy_ext_ff80d0cf1115eb,
-    "Kirim pulsa langsung ke driver motor untuk merasakan hasil tuning saat ini secara instan." to R.string.legacy_ext_141942f2b75164,
-    "Klasik ringan & stabil" to R.string.legacy_ext_da240177bec45c,
-    "Kluster, Respon Daya & Penjadwal" to R.string.legacy_ext_0de0c6024ecb17,
-    "Kombo Cepat 1" to R.string.legacy_ext_8de7e9f044f639,
-    "Kompatibilitas OpenMAX (OMX)" to R.string.legacy_ext_b260d740089916,
-    "Kompensasi Tegangan Baterai (VBAT)" to R.string.legacy_ext_3a105b0f798cc7,
-    "Kompilasi ART / Dexopt Cepat (Speed-Profile)" to R.string.legacy_ext_aae50a8af429b3,
-    "Kompilasi ringkasan dmesg, logcat, sysfs kernel, dan konfigurasi modul ke direktori /sdcard/Lynx/." to R.string.legacy_ext_40c5741ed8e344,
-    "Komposisi Layar Hardware" to R.string.legacy_ext_a64e138ebc0384,
-    "Kompresi Kernel ZRAM" to R.string.legacy_ext_2fe798249dc245,
-    "Kompresi Tekstur ASTC (LDR/HDR)" to R.string.legacy_ext_cf215fa34e6a7f,
-    "Kompresi klasik" to R.string.legacy_ext_ef5fbd1065da93,
-    "Kondisi Baterai Sangat Prima" to R.string.legacy_ext_a00176b02eade9,
-    "Kondisi Baterai Sehat Normal" to R.string.legacy_ext_b71e29d76672a3,
-    "Koneksi Sumber Daya Fisik" to R.string.legacy_ext_4f24d7b0eb6bb3,
-    "Konfigurasi Lynx aktif saat ini akan digantikan oleh berkas cadangan di /sdcard/Lynx/lynx_config_backup.json dan profil akan disinkronkan ulang." to R.string.legacy_ext_05344d0af7acf5,
-    "Konfigurasi Lynx telah direset ke standar default (Seimbang)." to R.string.legacy_ext_505fe3ab98d9be,
-    "Konfigurasi Termal Vendor" to R.string.legacy_ext_39986641c1411c,
-    "Konfigurasi ZRAM berhasil diperbarui." to R.string.legacy_ext_65509df2f16082,
-    "Konfigurasi aktif secara Live via Bind Mount (Tanpa Reboot)" to R.string.legacy_ext_1ca2e3ca4805d5,
-    "Konfigurasi daemon termal vendor" to R.string.legacy_ext_e19615496b85cb,
-    "Konfigurasi disimpan dan aktif otomatis setiap booting" to R.string.legacy_ext_0a546eb8e9cced,
-    "Konfigurasi driver grafis & refresh rate spesifik per-paket" to R.string.legacy_ext_1630219c47d793,
-    "Konfigurasi server tidak valid" to R.string.legacy_ext_13758cd57d42bd,
-    "Konfirmasi Kapasitas ZRAM" to R.string.legacy_ext_e2461ea80a6f54,
-    "Konfirmasi Lanjutan: Override MountX" to R.string.legacy_ext_028b4f56d50d7d,
-    "Konfirmasi Penulisan Partisi" to R.string.legacy_ext_a62dd5f61f45bf,
-    "Konsentrasikan kworker ke core efisiensi [ON] atau eksekusi lokal latensi rendah [OFF]" to R.string.legacy_ext_d2bf14fe67ef79,
-    "Konsentrasikan kworker ke core hemat daya untuk efisiensi" to R.string.legacy_ext_6b1b38281b77f8,
-    "Konsumsi daya idle sedikit meningkat saat layar menyala tanpa interaksi grafis." to R.string.legacy_ext_384d7c78be024d,
-    "Kontrol Kluster CPU" to R.string.legacy_ext_e90b5b9914a0c4,
-    "Kontrol haptic tidak didukung oleh kernel perangkat ini" to R.string.legacy_ext_546622e3d2bb78,
-    "Kontrol langsung parameter warna panel melalui driver kernel hardware" to R.string.legacy_ext_a09954c0ce778d,
-    "Kontrol pengalihan jalur audio port USB Type-C" to R.string.legacy_ext_3a6f726a456204,
-    "Kontrol terpisah skala jendela, transisi, animator & efek blur sistem" to R.string.legacy_ext_e5eb71206a4398,
-    "Koreksi warna pada tingkat kernel driver panel fisik" to R.string.legacy_ext_2a4346207ddd39,
-    "Kumpulkan config.json, log daemon, dmesg & logcat untuk laporan bug" to R.string.legacy_ext_ac285b23614a63,
-    "Kunci" to R.string.legacy_ext_fea179aaf956a8,
-    "Kunci Batas Atas Clock GPU (Max PwrLevel)" to R.string.legacy_ext_0b44de97109975,
-    "Kunci Halaman Saat Uji" to R.string.legacy_ext_f3391633e477a9,
-    "Kunci Kembali (Serahkan ke MountX)" to R.string.legacy_ext_cf33cc2557ca08,
-    "Kunci Koneksi ADB Nirkabel" to R.string.legacy_ext_5da8f11432f1fe,
-    "Kunci batas bawah power level agar tidak downclock berlebih saat beban dinamis" to R.string.legacy_ext_87bbee65bf693d,
-    "Kunci jalur DDR bus Adreno tetap aktif mencegah micro-stutter frame drop" to R.string.legacy_ext_f733095dd2a22e,
-    "Kunci ke MountX" to R.string.legacy_ext_01f372eebb3f3e,
-    "Kunci refresh rate & respon sentuhan kustom" to R.string.legacy_ext_34ec23599a6bfb,
-    "Kunci refresh rate display saat aplikasi aktif" to R.string.legacy_ext_0326d9e3c81fa4,
-    "Kunci yang aslinya bernilai null di ROM pabrik akan dihapus bersih (settings delete) saat pemulihan maupun saat modul di-uninstall." to R.string.legacy_ext_407a5a412bf4ea,
-    "Kurangi jeda saat pertama membuka web, aplikasi, atau berpindah server" to R.string.legacy_ext_4f4fce432fd77f,
-    "Kurangi jeda tidur radio Wi-Fi pada chip Exynos / Tensor" to R.string.legacy_ext_8219e206bc0caa,
-    "Kustom Angka Bias" to R.string.legacy_ext_bfa8a777ba3b9a,
-    "Kustom Bias Kapasitas Tugas" to R.string.legacy_ext_9a7373b6cd1bf3,
-    "Kustom LMK Minfree (6-Tier MB)" to R.string.legacy_ext_5ce360fded9e23,
-    "Kustom µs" to R.string.legacy_ext_9527471b0ec7b7,
-    "LATENSI RTT" to R.string.legacy_ext_fa001a364efe14,
-    "LDAC Playback Quality & Bitrate Mode" to R.string.legacy_ext_c831a38722be33,
-    "LE Audio LC3" to R.string.legacy_ext_eb94c876974150,
-    "LLCC-DDR Puncak" to R.string.legacy_ext_da01575c0b92d0,
-    "LMK Minfree (6 Kategori Prioritas Aplikasi)" to R.string.legacy_ext_61128afefe7aed,
-    "LMK tidak didukung — kernel ini menggunakan LMKD userspace" to R.string.legacy_ext_5bf71a82d47a3f,
-    "LOKASI PENYIMPANAN VIDEO" to R.string.legacy_ext_b79f65fd8dda1a,
-    "LOW-LATENCY MMAP AUDIO" to R.string.legacy_ext_222eb6b426f9b1,
-    "Lab Baterai & Daya" to R.string.legacy_ext_f841ebc12f2817,
-    "Lainnya" to R.string.legacy_ext_844f8a723473b9,
-    "Laju Drain Layar Aktif" to R.string.legacy_ext_aa3f3a1bd6e325,
-    "Laporan Pengujian Lynx" to R.string.legacy_ext_3224bca767f891,
-    "Laporan error aplikasi yang tercatat oleh Android Dropbox" to R.string.legacy_ext_c6f4d602ccd009,
-    "Laporan pengujian disalin ke clipboard!" to R.string.legacy_ext_08689bd1a9db8f,
-    "Laporkan anggaran waktu render ke scheduler kernel agar frame rate antarmuka stabil" to R.string.legacy_ext_da41d0aa3f2edb,
-    "Latensi Transisi" to R.string.legacy_ext_50212b7c0e5476,
-    "Latensi di bawah beban tidak merespons penuh" to R.string.legacy_ext_a5e8bf724ccf91,
-    "Latensi rendah • Stabil" to R.string.legacy_ext_6078549e263be1,
-    "Latensi tercepat" to R.string.legacy_ext_53397abcba225b,
-    "Latensi ultra-rendah global tanpa filter konten" to R.string.legacy_ext_3bdf52a9c1b3bc,
-    "Layanan Otomasi Profil dimuat di layar utama." to R.string.legacy_ext_99063053a2aa70,
-    "Layanan Sistem" to R.string.legacy_ext_76db470f287aae,
-    "Layanan akan otomatis menerapkan profil performa saat aplikasi dibuka dan kembali ke profil sistem saat ditutup." to R.string.legacy_ext_dc00be40efd28b,
-    "Layar" to R.string.legacy_ext_45036c0925e958,
-    "Layar & Sentuh" to R.string.legacy_ext_79d5aefae65d32,
-    "Layar & Sentuhan" to R.string.legacy_ext_8fa14c88453072,
-    "Layar Mati:" to R.string.legacy_ext_39aa042ac49318,
-    "Layar Tetap Menyala Saat Mengisi Daya" to R.string.legacy_ext_ce0a6836f6b655,
-    "Lebar Jendela" to R.string.legacy_ext_7b410dad9ad381,
-    "Lebar Jendela (Horizontal)" to R.string.legacy_ext_953af13a9b01dd,
-    "Lega Maksimal" to R.string.legacy_ext_8f32b72a70c864,
-    "Level 0 = clock GPU maksimum penuh. Level tinggi = pembatasan atas frekuensi GPU (hemat daya, batas termal)" to R.string.legacy_ext_60ccf055edfe7c,
-    "Level Baterai" to R.string.legacy_ext_f749a601507106,
-    "Lewati Redraw Kosong (Skip Empty Damage)" to R.string.legacy_ext_9e6fdd66cfc12b,
-    "Lihat Detail ▼" to R.string.legacy_ext_17aab4f79a8e7b,
-    "Lihat Properti Audio & Bluetooth HAL" to R.string.legacy_ext_88783cc35773b0,
-    "Limit Arus ~1.0A" to R.string.legacy_ext_0f784ef2c1e199,
-    "Live Latensi: " to R.string.legacy_ext_a47a57a781bf65,
-    "Live bind mount dibatalkan. Daemon kembali ke konfigurasi normal." to R.string.legacy_ext_9c7224b43aaea1,
-    "Low-Latency Gaming Audio (MMAP)" to R.string.legacy_ext_c922fd5f23d293,
-    "Lynx mengunci pengubahan otomatis agar pengaturan I/O MountX tidak tertimpa. Anda tetap bisa membuka override manual jika ingin menguji dari Lynx." to R.string.legacy_ext_1213f9e49a1f4a,
-    "Lynx: Mode Seimbang" to R.string.legacy_ext_f2d5fcb1a79e4a,
-    "MANAJEMEN PENYIMPANAN" to R.string.legacy_ext_b5d231b2cb0341,
-    "MEMORI & PIPELINE RENDER" to R.string.legacy_ext_e87bad53fb9b82,
-    "MEMPROSES & MENYIMPAN VIDEO..." to R.string.legacy_ext_f389e343120e8d,
-    "MGLRU AKTIF" to R.string.legacy_ext_4513327bc6ad32,
-    "MGLRU Min TTL (Waktu Lindung Aplikasi)" to R.string.legacy_ext_6b249113ec67ec,
-    "MINFREE AKTIF" to R.string.legacy_ext_9096b051e8ae66,
-    "MMAP Bypass Aktif" to R.string.legacy_ext_df93785c387b69,
-    "MODE MITIGASI TERMAL" to R.string.legacy_ext_981b2270dfc183,
-    "MODUL + APP" to R.string.legacy_ext_2fc994a3e6d1e5,
-    "MODUL ROOT" to R.string.legacy_ext_6f23ebdb432861,
-    "MULAI PEREKAMAN GAME" to R.string.legacy_ext_32abfea8f88781,
-    "MULAI ULANG KE" to R.string.legacy_ext_a52cbe02c3b197,
-    "Maksimal (76-100%)" to R.string.legacy_ext_e6bcddf2ff1980,
-    "Maksimal sesi ini" to R.string.legacy_ext_403ad6f7649feb,
-    "Manajemen Arus Cerdas Multi-Tahap" to R.string.legacy_ext_54466ec01d4843,
-    "Manajemen Daya" to R.string.legacy_ext_8211bc34663d1a,
-    "Manajemen Daya & Core" to R.string.legacy_ext_8fdbd2be027123,
-    "Manajemen Daya & Proteksi Termal" to R.string.legacy_ext_dca82a17124cb2,
-    "Manajemen Daya Mode Layar Mati" to R.string.legacy_ext_bce8d17c05f3e3,
-    "Manajemen Profil & Otomasi Per-Aplikasi" to R.string.legacy_ext_19bdd4df6b5828,
-    "Manajemen Proses & Memori" to R.string.legacy_ext_7674f2c9deb99a,
-    "Manajemen Termal Hardware" to R.string.legacy_ext_7d1e9538cc8fa5,
-    "Masuk ke Fastboot?" to R.string.legacy_ext_6a054eff85153f,
-    "Masuk ke Recovery?" to R.string.legacy_ext_335b49a91ce795,
-    "Masukkan alamat TLS pribadi (NextDNS ID, ControlD kustom, atau server sendiri)" to R.string.legacy_ext_92ee3b64de9378,
-    "Mati" to R.string.legacy_ext_23c36519ae2701,
-    "Mati (Instan)" to R.string.legacy_ext_931ba65a626d48,
-    "Matikan (Hemat)" to R.string.legacy_ext_24e10f3b731969,
-    "Matikan Pembunuh Proses Phantom" to R.string.legacy_ext_3abe7b0c322ac0,
-    "Matikan clock gating dinamis internal ALU saat gaming agar gerbang komputasi grafis selalu terbuka tanpa jeda switching" to R.string.legacy_ext_0621e810632a59,
-    "Matikan crash snapshot dumper GPU agar tidak memicu freeze 1-2 detik saat game mengalami shader glitch kecil" to R.string.legacy_ext_f6dc90f9f42478,
-    "Matikan mode tidur driver Wi-Fi Qualcomm agar respon lebih instan" to R.string.legacy_ext_45c15222f8cdc9,
-    "Matikan penghemat daya radio pada chip Wi-Fi Unisoc" to R.string.legacy_ext_5263baf53611b5,
-    "Matikan phase-locked loop saat perangkat tidur lelap" to R.string.legacy_ext_e42aa1db5a42b9,
-    "Matikan siklus tidur mikro (IFPC) di sela render frame agar GPU selalu aktif dan bebas drop frame saat adegan game berat" to R.string.legacy_ext_8b8687ef5ac0d1,
-    "Matriks Alokasi Inti Manual" to R.string.legacy_ext_4d74638b37a533,
-    "Matriks Sensor Suhu Hardware" to R.string.legacy_ext_05c8b1c9b57e8c,
-    "Media Eksternal: Tidak ada MicroSD / USB OTG yang terpasang saat ini." to R.string.legacy_ext_c3367c061eada4,
-    "Media Penyimpanan Utama" to R.string.legacy_ext_7b27d73157a4a0,
-    "Media Volume Steps dikembalikan ke 15-Step standar" to R.string.legacy_ext_87b355a389f794,
-    "MediaTek BesLoudness Audio Enhancer" to R.string.legacy_ext_f2d58333d349b7,
-    "MediaTek BesLoudness Audio Enhancer diaktifkan" to R.string.legacy_ext_55e96d24ea4f2d,
-    "MediaTek BesLoudness Audio Enhancer dinonaktifkan (Bypass)" to R.string.legacy_ext_b70857f12843f8,
-    "Melepaskan pagecache, dentries, dan inodes bersih dari RAM untuk mengosongkan memori secara instan." to R.string.legacy_ext_b12087e0a2651a,
-    "Melewati Batas Umur" to R.string.legacy_ext_51b709cf8ce76f,
-    "Melindungi aplikasi yang sedang dipakai agar tidak langsung dipindah ke ZRAM (0–5000 ms)." to R.string.legacy_ext_28be525948cb3c,
-    "Memaksa InputReader ke prioritas real-time (RT) untuk memangkas latensi input." to R.string.legacy_ext_4f01e94cc1e956,
-    "Memaksa osilator gerbang clock GPU tetap aktif (force_clk_on) mencegah clock drop ke 0 MHz di sela pergantian frame (bukan pengunci MHz frekuensi)" to R.string.legacy_ext_bdfd90fa85d33d,
-    "Memaksa sistem memasuki status deep sleep segera setelah layar dimatikan" to R.string.legacy_ext_27787e65e5e94c,
-    "Memaksa sistem reboot saat driver atau modul kernel mengalami error oops ringan." to R.string.legacy_ext_86977da6d95a13,
-    "Memanfaatkan multi-window freeform bawaan sistem Android. Memerlukan dukungan fitur freeform dari vendor ROM atau bantuan LMO." to R.string.legacy_ext_720c59bfefed96,
-    "Memangkas jeda respon sentuhan hingga 1 frame untuk interaksi langsung" to R.string.legacy_ext_aa24a3396b1317,
-    "Memasang konfigurasi audio_policy_configuration.xml alternatif dari partisi vendor (persist.sys.phh.caf.audio_policy) untuk memperbaiki rute speaker/headset di GSI." to R.string.legacy_ext_cc3bfc487028ab,
-    "Mematikan SPTP PC (OFF) dapat menaikkan suhu idle GPU sekitar 1-2°C." to R.string.legacy_ext_9e7476e6b24e8b,
-    "Mematikan antrean buffer besar (audio.deep_buffer.media=false) agar pemrosesan suara game dan video langsung diputar secara real-time." to R.string.legacy_ext_4515936dbe84c5,
-    "Mematikan efek blur Gaussian pada notification shade dan app switcher di Android 12+. Sangat efektif menghilangkan micro-stutter pada GPU." to R.string.legacy_ext_98ff9fcebc757e,
-    "Mematikan pemrosesan dual-mic Fluence Qualcomm (ro.qc.sdk.audio.fluencetype=none) jika suara rekaman/telepon terdengar robotik atau tertutup." to R.string.legacy_ext_d7dcbe11acce29,
-    "Membekukan aplikasi cached di cgroup freezer agar 0% CPU wakeups" to R.string.legacy_ext_4510a086de3ce8,
-    "Membuka blokir thread binder panggilan masuk (persist.sys.phh.allow_binder_thread_on_incoming_calls) agar telepon masuk tidak membeku atau bisu di GSI." to R.string.legacy_ext_a5cce63db41d21,
-    "Memeriksa integritas berkas & ukuran partisi..." to R.string.legacy_ext_4af8401ef490ec,
-    "Memindahkan Jendela (Move)" to R.string.legacy_ext_9f4118cc9f6d27,
-    "Memindahkan pemrosesan audio Bluetooth dari DSP vendor ke sistem utama Android (persist.bluetooth.a2dp_offload.disabled) — solusi utama mengatasi TWS bisu atau putus-putus di Custom ROM & GSI." to R.string.legacy_ext_3163f3ce5aa58a,
-    "Memindai aplikasi launcher Android..." to R.string.legacy_ext_5c54b33c313ffa,
-    "Memindai tabel partisi kernel..." to R.string.legacy_ext_567318c73c6ce3,
-    "Memisahkan pengatur volume ponsel dan volume internal TWS/speaker Bluetooth (persist.bluetooth.disableabsvol) agar kenaikan volume lebih halus dan tidak terlalu keras di level rendah." to R.string.legacy_ext_362af765001c77,
-    "Memori & Jalur Koneksi Lanjutan" to R.string.legacy_ext_bbce3c02591acf,
-    "Memori & RAM (VM)" to R.string.legacy_ext_3b39344b972fdf,
-    "Memori & Suhu" to R.string.legacy_ext_4ed1c67a7d3204,
-    "Memori & ZRAM" to R.string.legacy_ext_abc3026bb55b81,
-    "Memori internal, kartu MicroSD & penyimpanan eksternal" to R.string.legacy_ext_2966657f88917f,
-    "Mempercepat instalasi APK lokal/debug via ADB tanpa jeda pemindaian Play Protect" to R.string.legacy_ext_16d1cd3f7995a9,
-    "Memperkecil paket pengiriman data langsung ke chip konverter suara (DAC Offload 32KB) agar detail musik lebih presisi dan bebas patah-patah (jitter)." to R.string.legacy_ext_f0b788184a79ab,
-    "Memuat Status Media..." to R.string.legacy_ext_6008d11991c673,
-    "Memuat aturan..." to R.string.legacy_ext_37d25e2946cf1e,
-    "Memuat daftar cadangan..." to R.string.legacy_ext_f0bc88e8e4063f,
-    "Memulai pemulihan partisi dari cadangan..." to R.string.legacy_ext_c57a1e7dac3967,
-    "Memutus pustaka efek libvolumelistener.so Qualcomm (persist.sys.phh.disable_soundvolume_effect) yang sering menyebabkan volume melonjak atau distorsi saat berganti aplikasi." to R.string.legacy_ext_cab2475a966ab2,
-    "Menaikkan batas frekuensi bawah dan mempercepat responsivitas untuk gaming stabil." to R.string.legacy_ext_bc2d0715d8fb82,
-    "Menaikkan frekuensi seketika saat ada beban grafis dan turun saat idle secara responsif." to R.string.legacy_ext_3a8e1574edb892,
-    "Menaikkan limit proses phantom menjadi tak terbatas (2.147.483.647). Mencegah Termux, daemon Lynx, dan server lokal dibunuh paksa oleh Android 12+." to R.string.legacy_ext_9266f98270f154,
-    "Menaikkan touch reporting rate digitizer ke batas maksimal." to R.string.legacy_ext_a4106160492e93,
-    "Menambah sedikit interrupt overhead pada GPU kelas entry jika game sangat ringan." to R.string.legacy_ext_541a4a5f224e62,
-    "Menampung seluruh parameter kernel & vendor yang tidak ada di halaman tuning khusus." to R.string.legacy_ext_1cce3bb111bde5,
-    "Mencadangkan partisi..." to R.string.legacy_ext_291fd02040d379,
-    "Mencegah Android 12+ membunuh paksa proses latar/Termux/daemon (>32 sub-proses)" to R.string.legacy_ext_a6a943009a74c2,
-    "Mencegah GPU drop ke frekuensi terendah saat scene game dinamis." to R.string.legacy_ext_d33b7ae23307dd,
-    "Mencegah chip codec ALSA/ASoC tidur terlalu cepat saat jeda suara (pmdown_time=0) agar tidak muncul bunyi 'pop/klik' atau awal suara terpotong." to R.string.legacy_ext_cbf6817c55dbd0,
-    "Mencegah layar meredup otomatis saat ponsel hangat" to R.string.legacy_ext_490be159ace4ea,
-    "Mencegah lonjakan frekuensi singkat yang boros daya (4000 µs ramp-up), latensi santai 20 ms, migrasi 1000 µs, uclamp cap 640. Menghemat konsumsi baterai maksimal." to R.string.legacy_ext_06328d0fe17147,
-    "Mencegah penurunan performa saat beralih aplikasi sementara." to R.string.legacy_ext_e714e664eb1c47,
-    "Mencegah ping melonjak saat jaringan sedang dipakai mengunduh atau mengunggah" to R.string.legacy_ext_abf84010c6888d,
-    "Mencegah sistem mengalihkan suara otomatis ke port USB-C (usb_audio_automatic_routing_disabled) saat memasang kipas pendingin (cooler), hub, atau dock non-audio." to R.string.legacy_ext_a574a0955ba037,
-    "Menetapkan batas bawah kapasitas tugas aktif agar CPU langsung merespons saat layar disentuh atau frame berjalan tanpa menunggu beban menumpuk." to R.string.legacy_ext_83416f16b25bbe,
-    "Mengabaikan pustaka efek DSP vendor (persist.sys.phh.disable_audio_effects / ro.audio.ignore_effects=true) untuk mengatasi suara pecah, sember, atau aplikasi musik crash di GSI." to R.string.legacy_ext_d889bf9feacfd4,
-    "Mengaktifkan Super-Wideband 32kHz Voice (bluetooth.hfp.swb.supported) & mematikan NREC vendor (bt_headset_nrec_on=0) agar suara game tidak mendem saat mikrofon TWS menyala." to R.string.legacy_ext_2fc4bac255deed,
-    "Mengaktifkan akselerasi sentuhan langsung di tingkat driver kernel. Pada MediaTek mengonfigurasi PerfMgr Touch Boost serta mengaktifkan Game Mode pada IC digitizer layar. Pada Snapdragon mengaktifkan MSM Performance Touchboost, CPU Input Boost, serta devfreq bus wake." to R.string.legacy_ext_64610416af3ebd,
-    "Mengaktifkan ekstensi aptX Adaptive R2.2 & dual-stream TWS+ (persist.vendor.qcom.bluetooth.aptxadaptiver2_2_support) untuk menekan delay suara pada perangkat yang mendukung." to R.string.legacy_ext_edbaca639656ae,
-    "Mengaktifkan interpolasi resampler presisi tertinggi AudioFlinger (af.resampler.quality=7) serta offload PCM 24-bit langsung ke DAC." to R.string.legacy_ext_33758d8797e450,
-    "Mengaktifkan mekanisme SYN cookies untuk mencegah server socket kehabisan antrian akibat serangan SYN flood atau koneksi gantung." to R.string.legacy_ext_659930985c000a,
-    "Mengaktifkan mode daya penuh (Class-AB) pada amplifier internal DAC untuk mengurangi distorsi harmonik pada volume tinggi." to R.string.legacy_ext_3bae178d7df660,
-    "Mengaktifkan pipeline Spatializer Android (ro.audio.spatializer_enabled) & alokasi uClamp efek suara 3D untuk separasi arah suara yang lebih luas." to R.string.legacy_ext_4baa8876190ff1,
-    "Mengalihkan audio Bluetooth dari HAL vendor ke System BT Audio HAL (persist.bluetooth.system_audio_hal.enabled) dan mematikan A2DP offload untuk memperbaiki TWS bisu di GSI." to R.string.legacy_ext_54ba33e48f00dd,
-    "Mengarahkan penanganan interupsi penyelesaian I/O storage ke core CPU yang meminta data (mempertahankan L1/L2 cache locality)." to R.string.legacy_ext_874556b579973d,
-    "Mengatur banyaknya antrean permintaan baca/tulis yang dapat diproses sekaligus." to R.string.legacy_ext_5e1cb8402d1fd7,
-    "Mengatur cara pengiriman data agar cepat dan tahan gangguan sinyal" to R.string.legacy_ext_92fcd4861c188a,
-    "Mengatur durasi ketiga parameter animasi sistem secara instan dan harmonis." to R.string.legacy_ext_a02874db4d692d,
-    "Mengatur seberapa lama struktur folder & berkas disimpan di RAM (rendah = buka aplikasi cepat)" to R.string.legacy_ext_16978b27291bc7,
-    "Mengatur target bitrate codec Sony LDAC (vendor.bluetooth.ldac.abr) antara kestabilan sinyal vs detail audio" to R.string.legacy_ext_1fc3ebba71704f,
-    "Mengembalikan..." to R.string.legacy_ext_56415df24d25c7,
-    "Menggabungkan blok data identik di RAM menjadi satu salinan untuk menghemat kapasitas memori" to R.string.legacy_ext_95d6d962e785c4,
-    "Menggabungkan perlindungan plafon frekuensi silikon secara menyeluruh: menonaktifkan Dynamic Low Power Throttling (PPM_POLICY_DLPT), Power Throttling baterai lemah, Force Limit, CPU Ceiling Frequency Protection, Syslimiter, dan pembatas arus puncak Imax, sekaligus mengaktifkan SYS_BOOST." to R.string.legacy_ext_c2b33989b55fce,
-    "Menggabungkan suara game dan komentar mic secara bersamaan untuk video konten YouTube/TikTok." to R.string.legacy_ext_5b8bc0eaf8d2cf,
-    "Menggandakan tingkat kehalusan tombol volume media dari 15 langkah menjadi 30 langkah (ro.config.media_vol_steps=30)." to R.string.legacy_ext_8351d17ba4570d,
-    "Menggunakan Daya Baterai" to R.string.legacy_ext_353f7104c59ffa,
-    "Menggunakan akselerasi hardware internal SoC (/system/bin/screenrecord) secara langsung via root. Perekaman berjalan di thread GPU mandiri tanpa membebani core CPU game (zero jank)." to R.string.legacy_ext_6fc12c6befe809,
-    "Menggunakan encoder software (c2.android.avc.encoder) dengan batasan bitrate 2 Mbps untuk kestabilan sistem." to R.string.legacy_ext_da16484aa5cbb0,
-    "Menggunakan konfigurasi bawaan pabrik OEM" to R.string.legacy_ext_157603324083d8,
-    "Menggunakan resolver standar Wi-Fi atau operator" to R.string.legacy_ext_2baac552e3ecf3,
-    "Menghilangkan jeda bangun GPU (wake latency), rendering frame pertama langsung instan." to R.string.legacy_ext_fb58ec9eaf78cf,
-    "Mengikuti kebijakan OEM/sistem saat ini" to R.string.legacy_ext_711548bed4e5eb,
-    "Mengikuti konfigurasi sistem saat ini (tidak diubah)" to R.string.legacy_ext_eb45c0a4c505f3,
-    "Mengikuti setelan pengisian sistem saat ini" to R.string.legacy_ext_4ddcad0e9cb4b7,
-    "Mengikuti setelan sistem saat ini (tidak diubah)" to R.string.legacy_ext_469a7d5d3e882f,
-    "Mengisi Daya" to R.string.legacy_ext_ff7dab9d3990ef,
-    "Mengompilasi bytecode aplikasi ke native code secara offline. Mempercepat pembukaan aplikasi dan melenyapkan micro-stutter saat baru berganti ROM." to R.string.legacy_ext_e75cb08e709739,
-    "Mengonfigurasi Ulang ZRAM..." to R.string.legacy_ext_a0f75749840797,
-    "Mengontrol integrasi sensor suhu terhadap tabel frekuensi di tiga titik kernel: PPM_POLICY_THERMAL, EARA Thermal AI, serta batas suhu CPU pada FPSGO." to R.string.legacy_ext_4c0eacc4a06d92,
-    "Mengontrol kemunculan tombol navigasi software (Back, Home, Recents) pada ROM GSI. Memperbaiki tombol navigasi yang hilang atau dobel." to R.string.legacy_ext_ddcbad0aaf56bd,
-    "Mengontrol modul pembatas suhu kernel Qualcomm secara langsung (/sys/module/msm_thermal)." to R.string.legacy_ext_2655399f6e4e59,
-    "Mengontrol post-processing kekerasan suara speaker internal pada HAL MediaTek (persist.vendor.audiohal.besloudness_state); matikan jika suara terdengar tertekan (pumping)." to R.string.legacy_ext_bba0ffbddd1ea2,
-    "Mengontrol profil Bluetooth Low-Energy Audio generasi baru (bluetooth.profile.bap.unicast.client.enabled); matikan jika TWS LE Audio mengalami putus-nyambung di GSI." to R.string.legacy_ext_7187a3be9ca850,
-    "Mengubah Ukuran Jendela (Resize)" to R.string.legacy_ext_93297eba75617f,
-    "Mengunci batas plafon atas di /sys/module/msm_performance/parameters/cpu_max_freq ke frekuensi tertinggi pada seluruh core, sekaligus menahan seluruh core kluster Big tetap aktif melalui core_ctl." to R.string.legacy_ext_dca300116f8bc4,
-    "Mengunci clock GPU pada level minimum untuk menghemat konsumsi baterai ekstrem." to R.string.legacy_ext_50f827af8ee075,
-    "Mengunci frekuensi GPU pada clock tertinggi yang diizinkan tanpa downclocking idle." to R.string.legacy_ext_326427e70b6c64,
-    "Mengurangi antrean buffer tampilan untuk respon visual langsung" to R.string.legacy_ext_b0dc47f8e83df3,
-    "Mengurangi kedipan layar pada kecerahan rendah demi kenyamanan mata" to R.string.legacy_ext_30fd50d27b2ddb,
-    "Meningkatkan bandwidth codec standar SBC ke mode Dual-Channel bitrate tinggi (~452–551 kbps) setara kualitas aptX HD pada TWS yang tidak mendukung LDAC." to R.string.legacy_ext_68e02b1413f084,
-    "Meningkatkan ketajaman tepi visual pada game 3D" to R.string.legacy_ext_108cc9682e5f53,
-    "Menjaga kecerahan layar tetap stabil saat suhu meningkat" to R.string.legacy_ext_4f0ac34cf6b06f,
-    "Menjaga kelancaran render game & animasi UI" to R.string.legacy_ext_cd9d165c02ee3e,
-    "Menjaga kestabilan sinkronisasi sinyal audio nirkabel (A2DP) dan menaikkan prioritas proses Bluetooth pada TWS/headset agar suara tidak kresek atau tertinggal." to R.string.legacy_ext_a45c11132fd901,
-    "Menjaga tenaga getar tetap konsisten saat baterai rendah." to R.string.legacy_ext_f0b7fc663a0b9e,
-    "Menonaktifkan rute voice_call_in bermasalah (persist.sys.phh.disable_voice_call_in) saat suara panggilan telepon atau mikrofon tidak terdengar di GSI/Custom ROM." to R.string.legacy_ext_15443e5ca2e00c,
-    "Menutup Jendela (Close)" to R.string.legacy_ext_3eab4d0f736d63,
-    "Meredam pencatatan log debug konsol kernel (0 0 0 0) saat sistem berjalan. Mencegah CPU sering terbangun dari Deep Sleep dan menghemat baterai standby." to R.string.legacy_ext_9bb74668944371,
-    "Merekam Alur Daya Real-time" to R.string.legacy_ext_94781cf1a00c15,
-    "Merekam suara in-game 100% digital tanpa menangkap kebisingan lingkungan luar." to R.string.legacy_ext_122c315a0a4746,
-    "Merekam video tanpa trek audio. Ukuran berkas paling kecil & hemat storage." to R.string.legacy_ext_aba35d2ffb9dd0,
-    "Mesin Native Daemon (lynxd)" to R.string.legacy_ext_99640f07549f42,
-    "Mesin Otomatis Adaptif" to R.string.legacy_ext_f3c4a079ce1c18,
-    "Mesin Render Antarmuka (HWUI)" to R.string.legacy_ext_29fd6d2b5913cf,
-    "Minfree LMK kustom diterapkan" to R.string.legacy_ext_ff7b57f2249b20,
-    "Minimalkan Jendela (Minimize)" to R.string.legacy_ext_e86d633cd910e0,
-    "Mitigasi termal dikustomisasi mandiri oleh pengguna" to R.string.legacy_ext_cd159a02898a0d,
-    "Mode" to R.string.legacy_ext_a7b93d2128e820,
-    "Mode " to R.string.legacy_ext_1ad3ed22b922be,
-    "Mode & Proteksi" to R.string.legacy_ext_0c21639c51fd44,
-    "Mode AI Otomatis aktif: sistem menyesuaikan profil secara dinamis." to R.string.legacy_ext_5ac8e19a84fc0f,
-    "Mode Bilah Samping: Menyediakan strip sentuh di tepi layar yang dapat di-swipe untuk membuka dock telemetri & aplikasi favorit tanpa menutupi pandangan game." to R.string.legacy_ext_a2260689cfc52d,
-    "Mode Cepat" to R.string.legacy_ext_af66c39d796a98,
-    "Mode Daya Silikon" to R.string.legacy_ext_3d8636bc6399ef,
-    "Mode Daya Silikon (Hardware Devfreq)" to R.string.legacy_ext_1f519fb9a1849f,
-    "Mode Efisiensi diterapkan: hemat daya maksimal." to R.string.legacy_ext_07addb0acf9c36,
-    "Mode Ekstrem Unrestricted" to R.string.legacy_ext_30e933c21a6929,
-    "Mode Ekstrem akan mengunci seluruh core CPU pada frekuensi clock tertinggi dan menonaktifkan idle downclock. Suhu baterai dan SoC akan meningkat cepat. Disarankan memakai pendingin eksternal (phone cooler). Apakah Anda yakin?" to R.string.legacy_ext_1952414623e954,
-    "Mode Ekstrem aktif: Seluruh core terkunci pada frekuensi puncak 100% tanpa batas daya OEM." to R.string.legacy_ext_23a06c063d9aeb,
-    "Mode Ekstrem diterapkan: frekuensi puncak terkunci tanpa batas." to R.string.legacy_ext_9fe282d893e1e5,
-    "Mode Extreme — Peringatan Bahaya" to R.string.legacy_ext_96998c5e8c5782,
-    "Mode Gaming" to R.string.legacy_ext_19894e4607ba76,
-    "Mode Hardware Safety Dominant diaktifkan" to R.string.legacy_ext_7bdf0ee14f689d,
-    "Mode Hemat Daya" to R.string.legacy_ext_2aa489e9d60991,
-    "Mode Hyper diaktifkan! Batas arus dibuka penuh mengikuti potensi adaptor." to R.string.legacy_ext_cbefe54086d53c,
-    "Mode Jaringan Cepat" to R.string.legacy_ext_5dec18c3eab540,
-    "Mode Jendela Klasik: Menampilkan kotak telemetri ringkas melayang di atas game dengan ukuran dan posisi yang dapat digeser bebas." to R.string.legacy_ext_9e133179d7b8e5,
-    "Mode Otomatis (Opportunistic)" to R.string.legacy_ext_a6f3c3005b62ec,
-    "Mode Otomatis: Menyesuaikan sentuhan dan konten secara adaptif" to R.string.legacy_ext_57413ccbed2426,
-    "Mode Pengisian Lynx" to R.string.legacy_ext_db901a4928c0af,
-    "Mode Performa Gaming" to R.string.legacy_ext_07bbe10e9b5121,
-    "Mode Performa Termal diaktifkan" to R.string.legacy_ext_b353173b90aca4,
-    "Mode Performa diterapkan: responsivitas tinggi & gaming stabil." to R.string.legacy_ext_6af15bbdb59bbb,
-    "Mode SELinux & Keamanan Kernel" to R.string.legacy_ext_ef1a5346c413d7,
-    "Mode Seimbang Optimal" to R.string.legacy_ext_cc80413fb6ca93,
-    "Mode Seimbang diterapkan: boost latar dikurangi, akselerasi dinamis tetap tersedia saat dibutuhkan." to R.string.legacy_ext_f0c512734d5b68,
-    "Mode Sejuk diaktifkan (~1.0A). Suhu minimal & menjaga keawetan baterai." to R.string.legacy_ext_d061e59539589a,
-    "Mode Siaga (Standby)" to R.string.legacy_ext_2ecc915b0b2a78,
-    "Mode Standar OEM diaktifkan. Regulasi pabrik diterapkan." to R.string.legacy_ext_8e93f4f5c90b6d,
-    "Mode Tetap: Terkunci pada frekuensi pilihan" to R.string.legacy_ext_8a66a2e115368e,
-    "Mode Thermal Stabil diaktifkan (Sustained FPS)" to R.string.legacy_ext_d3eddfe5a1aa38,
-    "Mode Window Blurs Adaptif" to R.string.legacy_ext_2e5df98c878c57,
-    "Mode daya GPU: 0=Hemat Daya, 1=Balanced, 2=Performance Maksimum" to R.string.legacy_ext_86859071037bdf,
-    "Mode fisik panel HWC, Auto Dynamic, FPS Unlocker & Render Scale" to R.string.legacy_ext_941ea44fcdc05e,
-    "Mode hemat konsumsi daya, batas frekuensi rendah" to R.string.legacy_ext_2908a21cc990c6,
-    "Mode pengisian diperbarui." to R.string.legacy_ext_4fec7f2806b79a,
-    "Mode penskalaan frekuensi platform scene Unisoc (powersave / performance)" to R.string.legacy_ext_1ef546e9f10e05,
-    "Mode termal profil tidak dikenal" to R.string.legacy_ext_104e9d21bd8b42,
-    "Model Chipset" to R.string.legacy_ext_65195eae6f8c83,
-    "Modul + App Standalone Aktif" to R.string.legacy_ext_e1ce204d30434c,
-    "Modul MountX tidak terpasang — seluruh optimasi penyimpanan dikendalikan langsung oleh Lynx." to R.string.legacy_ext_a7623ca85e5eca,
-    "Modul Root Aktif" to R.string.legacy_ext_a0c8e3125e6181,
-    "Modul kernel sound_control tidak tersedia; penguatan sinyal amplifier (dB Gain) diatur otomatis oleh driver codec bawaan." to R.string.legacy_ext_e8322339498899,
-    "MountX terpasang dalam mode siaga (belum ada partisi/bind-mount target yang dikonfigurasi di MountX). Kontrol penyimpanan Lynx bebas digunakan tanpa konflik." to R.string.legacy_ext_47092feeb95370,
-    "Muat ulang layanan audio atau reset ke standar pabrik" to R.string.legacy_ext_49039574969a5f,
-    "Mulai Benchmark" to R.string.legacy_ext_187e774269b4b2,
-    "Mulai Benchmark 60s In-Game" to R.string.legacy_ext_3f8d004f7b6ef2,
-    "Mulai Sesi Uji Lab" to R.string.legacy_ext_88ceca8960259a,
-    "Mulai Speedtest" to R.string.legacy_ext_c1a9001a82a3f0,
-    "Mulai Ulang" to R.string.legacy_ext_930bd6525e63d6,
-    "Mulai Ulang Perangkat?" to R.string.legacy_ext_93fc608b2d1959,
-    "Mulai ulang" to R.string.legacy_ext_50ce961a2f5b56,
-    "Mulai ulang ke mode tertentu atau kembalikan tuning bawaan" to R.string.legacy_ext_971f95117d33ef,
-    "Multimedia & Video Lancar" to R.string.legacy_ext_5ca965d3c09509,
-    "Naikkan frekuensi CPU seketika saat proses membaca storage untuk memangkas waktu loading game" to R.string.legacy_ext_affb113e3420fc,
-    "Nama Profil Kustom" to R.string.legacy_ext_d8af20ab661dde,
-    "Nama profil harus 1–40 karakter" to R.string.legacy_ext_dea725a76d0bf1,
-    "Nilai <100 menahan struktur direktori di RAM agar navigasi file instan; >100 lebih cepat melepas cache." to R.string.legacy_ext_f0cccb85706c44,
-    "Nilai Terbaca Saat Ini:" to R.string.legacy_ext_25cd23bccf8670,
-    "Nilai bawaan asli Lynx tetap tersimpan aman dan dapat dipulihkan kapan saja melalui opsi 'Pulihkan Bawaan' pada tombol titik tiga." to R.string.legacy_ext_cbdd96e9f0b930,
-    "Nilai ekstrem (-20) dapat sedikit menahan tugas background CPU jika seluruh core sedang tersaturasi 100%." to R.string.legacy_ext_60e00af97f42db,
-    "Nilai kecil cocok untuk buka aplikasi cepat; nilai besar mempercepat pemuatan file & game besar." to R.string.legacy_ext_4dfd478df56b77,
-    "Nilai kustom" to R.string.legacy_ext_3585b37d65f301,
-    "Nilai profil berisi karakter yang tidak didukung" to R.string.legacy_ext_b34add663b60ea,
-    "Nilai sched_load_boost (-100 s/d +100). Nilai positif pada core Big memprioritaskan penjadwalan thread render berat pada kluster performa." to R.string.legacy_ext_9966717fffce2a,
-    "Nilai toggle profil harus true atau false" to R.string.legacy_ext_6af0e87989d235,
-    "Node /proc/sys/vm/compact_memory tidak didukung oleh kernel ini." to R.string.legacy_ext_edd791fdeb5390,
-    "Node /sys/block/zram0/comp_algorithm tidak ditemukan pada kernel ini." to R.string.legacy_ext_03c17372300edf,
-    "Node LMK minfree dikunci hanya-baca (read-only) oleh kernel." to R.string.legacy_ext_e36c2bbbcfa33c,
-    "Node blok ini bersifat Read-Only (ro=1, biasanya sistem/verity) sehingga kernel tidak menerima penulisan I/O." to R.string.legacy_ext_b75db02e33fde8,
-    "Node kontrol kekuatan getar/haptic (vmax_mv, strength, gain, vtg_level, intensity) tidak ditemukan di kernel perangkat ini" to R.string.legacy_ext_fb06b623d1b7fc,
-    "Nonaktif" to R.string.legacy_ext_609449ca31c3ff,
-    "Nonaktif (0) • Parameter kernel saat ini dimatikan." to R.string.legacy_ext_262a21faf36998,
-    "Nonaktif (DNS Bawaan ISP / DHCP)" to R.string.legacy_ext_fa3a5ca061b7e7,
-    "Nonaktif — kurangi beban tambahan di setiap aktivitas baca/tulis" to R.string.legacy_ext_0db02bf7e9aa57,
-    "Nonaktif — lebih ringan tanpa beban pencatatan statistik" to R.string.legacy_ext_83aebbcca42192,
-    "Nonaktif — memakai pemilah halaman memori standar Linux" to R.string.legacy_ext_336acd02287ebd,
-    "Nonaktifkan Codec2 software fallback & paksa decoding hardware OMX murni untuk efisiensi CPU maksimal." to R.string.legacy_ext_77366cf772f5ed,
-    "Nonaktifkan Inti" to R.string.legacy_ext_18826681d883b2,
-    "Nonaktifkan Window Blurs Sistem" to R.string.legacy_ext_f9b4bd97a058fe,
-    "Nonaktifkan pembatasan frekuensi otomatis akibat suhu GPU yang tinggi" to R.string.legacy_ext_0151e03e95ff9c,
-    "Nonaktifkan seluruh notifikasi pergantian profil" to R.string.legacy_ext_dcc2b904a40211,
-    "Notifikasi & Feedback Profil" to R.string.legacy_ext_a3c8ccff68d1e9,
-    "Notifikasi ringkas di bilah status tanpa pop-up" to R.string.legacy_ext_71e8cb088411ca,
-    "Notifikasi teks bawaan Android" to R.string.legacy_ext_c84a5b8a8e8eec,
-    "Notifikasi teks bawaan sistem operasi" to R.string.legacy_ext_10f8be3d32a3e1,
-    "OEM Default (Standar Pabrik)" to R.string.legacy_ext_76545f424fd973,
-    "OFF: Menghilangkan jeda bangun shader (zero wakeup latency). ON: Hemat daya ALU saat scene idle." to R.string.legacy_ext_a2a1ae96fb1897,
-    "OFF: Prosedur standar register save/restore" to R.string.legacy_ext_e33181d9b5747e,
-    "ON: Alokasikan dedicated System Cache (LLC), hemat daya DRAM" to R.string.legacy_ext_a4a35aee7998a7,
-    "ON: Efisiensi sub-pipeline ALU saat idle" to R.string.legacy_ext_9e16ee47f238c8,
-    "ON: Pangkas 2-4ms frame spike saat transisi idle cepat" to R.string.legacy_ext_9f7bfff1e93e4c,
-    "OS Vendor Stabil" to R.string.legacy_ext_43f3583b423b4d,
-    "OTOMASI PROFIL SIAGA" to R.string.legacy_ext_1189600168180f,
-    "OTOMATIS" to R.string.legacy_ext_f021289a58fd44,
-    "OVERLAY AKTIF" to R.string.legacy_ext_2f89f7fa937b9e,
-    "OVERRIDE AKTIF" to R.string.legacy_ext_776b26e3dda5b3,
-    "OVERRIDE OTOMASI AKTIF" to R.string.legacy_ext_824921576feff8,
-    "OVERRIDE SESI AKTIF" to R.string.legacy_ext_bf4da42de54f5c,
-    "Off (Bawaan ISP)" to R.string.legacy_ext_0491d4255bc76a,
-    "Offload paket hotspot/USB tethering langsung ke hardware modem untuk mengurangi beban CPU" to R.string.legacy_ext_b73d56f26b93d3,
-    "OpenGL ES Backend Aktif" to R.string.legacy_ext_62b46c06e2a6c2,
-    "Operasi gagal dijalankan." to R.string.legacy_ext_dde240004ef682,
-    "Opsi Lainnya" to R.string.legacy_ext_bb01db2675063c,
-    "Opsi pengembang dikembalikan ke bawaan OEM." to R.string.legacy_ext_69dc2c22e99474,
-    "Optimalisasi performa game, backend Vulkan, dan respon grafis" to R.string.legacy_ext_237b2b448d2a60,
-    "Optimasi Buffer Memori Jaringan" to R.string.legacy_ext_98570bd7180e4c,
-    "Optimasi Kecepatan Baca/Tulis" to R.string.legacy_ext_3863e3c13e4a87,
-    "Optimasi Protokol & Jalur Data" to R.string.legacy_ext_dc900f957c9544,
-    "Optimasi cepat dan pemulihan instan subsistem kernel tanpa perlu me-reboot perangkat." to R.string.legacy_ext_936d2d06ddcd01,
-    "Optimasi durasi animasi, rendering SurfaceFlinger, dan manajemen proses Android." to R.string.legacy_ext_a215604ed0807e,
-    "Optimasi lossless yang mencegah render ulang area statis tanpa ubah presisi piksel" to R.string.legacy_ext_54350904a44226,
-    "Optimasi radio sudah dikelola otomatis oleh sistem Android" to R.string.legacy_ext_c37245881c45e9,
-    "Otomasi Aktif" to R.string.legacy_ext_df6d3baf383150,
-    "Otomasi Aplikasi" to R.string.legacy_ext_25d264944e67b2,
-    "Otomatis" to R.string.legacy_ext_33a0b2365d00be,
-    "Otomatis (Opportunistic DoT)" to R.string.legacy_ext_b6cd2465b800e3,
-    "Otomatis beralih ke profil performa saat aplikasi dibuka." to R.string.legacy_ext_43460fb49cf5a4,
-    "Otomatis berpindah profil performa saat bermain game dan kembali ke profil dasar" to R.string.legacy_ext_5b1d3a0ed959e7,
-    "Otomatis menerapkan perisai isolasi saat startup perangkat" to R.string.legacy_ext_a90faeb5d65706,
-    "Otomatis mengaktifkan profil efisiensi setiap perangkat menyala" to R.string.legacy_ext_86e189e67888b3,
-    "Otomatis mengikuti bahasa perangkat Android" to R.string.legacy_ext_2f7e5478d830f3,
-    "Otomatis nonaktif saat Balance Wi-Fi agar hemat baterai; aktif siaga failover saat Game" to R.string.legacy_ext_48e65b7639d797,
-    "Output skrip disalin ke papan klip" to R.string.legacy_ext_69596c1e6a7564,
-    "Overlay Lynx Magic Mount aktif di direktori modul" to R.string.legacy_ext_38a124354b34a0,
-    "Overlay berhasil dihapus. Sistem akan kembali ke stock baseline setelah Reboot." to R.string.legacy_ext_947b439404a3a0,
-    "Overlay berhasil dipasang ke modul Lynx. Memerlukan Reboot untuk aktif permanen." to R.string.legacy_ext_dcc66234a78e34,
-    "Override Aktif" to R.string.legacy_ext_e4e68aca6541da,
-    "Override MountX diaktifkan untuk sesi ini" to R.string.legacy_ext_39973ed21210bf,
-    "Override manual sedang terbuka untuk sesi berjalan. Perubahan berlaku langsung di kernel sysfs dan bisa dikunci kembali kapan saja." to R.string.legacy_ext_953a3222704c79,
-    "Override pembatasan throttling thermal daemon MediaTek saat beban berat" to R.string.legacy_ext_77bd8a097d2078,
-    "Override setelan satu node blok saja bila dibutuhkan" to R.string.legacy_ext_39870b32215a76,
-    "PEMULIHAN PROFIL" to R.string.legacy_ext_4d73bd466c9b7e,
-    "PENGATURAN PRIVASI & ENCODER" to R.string.legacy_ext_a2f1eab37dc354,
-    "PENGISIAN AKTIF" to R.string.legacy_ext_fb0599ac6b5091,
-    "PENYESUAIAN MANUAL UKURAN JENDELA" to R.string.legacy_ext_2dd366b6b1c030,
-    "PERINGATAN" to R.string.legacy_ext_562f5a9713e3f6,
-    "PERINGATAN PERFORMA" to R.string.legacy_ext_36a1aca6ad8fee,
-    "PILIH DURASI PENGUJIAN BENCHMARK" to R.string.legacy_ext_47dbb6e253b8ae,
-    "PILIH PARTISI TARGET PENULISAN:" to R.string.legacy_ext_f0be5117dbd137,
-    "PILIH PRESET CPU" to R.string.legacy_ext_8566e26c0a06d6,
-    "PILIH PRESET GPU" to R.string.legacy_ext_3fb9a563fe548e,
-    "PRATINJAU UKURAN JENDELA" to R.string.legacy_ext_0f468cf665fa6b,
-    "PROFIL AKSELERASI DECODER VIDEO" to R.string.legacy_ext_9569d4cf4e2d3c,
-    "PSI Memory Stall (10 Detik)" to R.string.legacy_ext_e19a122d072b0d,
-    "PStore & console-ramoops bersih, kernel berjalan tanpa kegagalan kritis." to R.string.legacy_ext_e8732a4964ac02,
-    "PUNCAK" to R.string.legacy_ext_dffb65b0799407,
-    "Paket Game Driver / Updatable Driver tidak terpasang di ROM ini." to R.string.legacy_ext_cb3fc999ee5557,
-    "Paket Game/Prerelease Driver tidak terpasang pada ROM ini — tetap menggunakan driver bawaan sistem." to R.string.legacy_ext_f7483aa437d1d1,
-    "Paket Terdeteksi" to R.string.legacy_ext_c01d9a02e8b4cf,
-    "Paksa Bilah Navigasi Layar (QEMU Mainkeys)" to R.string.legacy_ext_2b11afb86c79ca,
-    "Paksa Deep Sleep" to R.string.legacy_ext_e4d34b4cf888dc,
-    "Paksa decoder software jika driver video hardware mengalami artefak atau glitch grafis." to R.string.legacy_ext_0ba16b893ab6cd,
-    "Paksa jalur daya power rail GPU aktif bertenaga selama game" to R.string.legacy_ext_b220c37319b00e,
-    "Panel Display & Output Layar" to R.string.legacy_ext_74dbfef246701d,
-    "Panel display terkalibrasi dengan proteksi refresh rate & responsivitas sentuh." to R.string.legacy_ext_8af03e4dd530a1,
-    "Pangkas 2-4ms frame spike saat transisi beban idle cepat." to R.string.legacy_ext_76bbf6ffa9d0b8,
-    "Panic Saat Kernel Oops Terjadi" to R.string.legacy_ext_c55a1d810fe343,
-    "Parameter blok ini dijaga agar tidak menimpa setting I/O MountX. Buka Override Lanjutan untuk mengaturnya dari Lynx." to R.string.legacy_ext_9d30df6750d0df,
-    "Park Big Core (Hemat Daya)" to R.string.legacy_ext_188cae044a90b9,
-    "Partisi & Titik Mount" to R.string.legacy_ext_9ee7aeb7737f05,
-    "Partisi Boot & RPMB Hardware" to R.string.legacy_ext_0cf6f565bc45c3,
-    "Partisi SD Card, USB OTG, atau mount eksternal aktif" to R.string.legacy_ext_8723afdf69245c,
-    "Partisi Sistem & Virtual (Lanjutan)" to R.string.legacy_ext_3c25ff9e69d60d,
-    "Partisi boot perangkat keras; hanya untuk informasi dan tidak digunakan aplikasi." to R.string.legacy_ext_73697c37d51a2d,
-    "Partisi hardware telah berhasil diperbarui dan disinkronkan ke flash memory. Disarankan untuk me-reboot perangkat agar kernel atau citra baru aktif." to R.string.legacy_ext_982c1f433c91fa,
-    "Partisi kontainer modul sistem (APEX). Perubahan berlaku ke seluruh slot yang aktif." to R.string.legacy_ext_beb862021fa3d2,
-    "Partisi sistem terenkripsi; pengaturan hanya diterapkan pada blok yang mengizinkan perubahan." to R.string.legacy_ext_45cd97029398fa,
-    "Partisi terenkripsi, ZRAM swap & blok sistem internal" to R.string.legacy_ext_85842b03e750ea,
-    "Pasokan Adaptor Aktif" to R.string.legacy_ext_00a98175f22201,
-    "Pasokan daya langsung tanpa panas baterai" to R.string.legacy_ext_0602fecb90cf1a,
-    "Path disalin ke clipboard" to R.string.legacy_ext_9d3a68392674d8,
-    "Pelaporan status panas ke Android framework" to R.string.legacy_ext_61b8edc312d78f,
-    "Pemantauan batas termal panel display" to R.string.legacy_ext_2d7c9b807cb040,
-    "Pemantauan live frekuensi dan beban inti" to R.string.legacy_ext_d87973c603ee7b,
-    "Pembanding Tuning (Sebelum vs Sesudah)" to R.string.legacy_ext_e9cffdece571bb,
-    "Pembatas Arus & Daya OEM Aktif" to R.string.legacy_ext_ef06522b6fbd92,
-    "Pembekuan aplikasi cached, batas proses game & penjaga proses background" to R.string.legacy_ext_816eb71d8a7d11,
-    "Pemberitahuan senyap di bilah status tanpa overlay pop-up" to R.string.legacy_ext_0a6b31fc43ab97,
-    "Pembersih Cache Memori Kernel" to R.string.legacy_ext_2d1776f3bfc673,
-    "Pembersihan Memori (CCleaner Purge)" to R.string.legacy_ext_8243fcf85870bd,
-    "Pembersihan aplikasi latar dikelola otomatis oleh daemon LMKD userspace berbasis tekanan memori (PSI)." to R.string.legacy_ext_0ef2efa267f753,
-    "Pembersihan memori fisik, defragmentasi database aplikasi Android, dan pemulihan parameter kernel secara aman." to R.string.legacy_ext_6d0ae014983fa6,
-    "Pembersihan proses latar aman selesai." to R.string.legacy_ext_7abee692b8742f,
-    "Pembersihan proses latar selesai. Memori tersedia tidak bertambah pada pengukuran ini." to R.string.legacy_ext_7b1840b985c306,
-    "Pemeliharaan selesai via lynxd." to R.string.legacy_ext_3f2d3133055148,
-    "Pemerataan Beban Jaringan CPU" to R.string.legacy_ext_86401c5a53c587,
-    "Pemerataan beban prosesor, kapasitas buffer & prioritas koneksi" to R.string.legacy_ext_0b73470ae81831,
-    "Pemulihan saat keluar app:" to R.string.legacy_ext_4bcc55908daa13,
-    "Pemutar Audio" to R.string.legacy_ext_c6540e16e43076,
-    "Pemutar Video" to R.string.legacy_ext_063f699c22ec8c,
-    "Pemutusan Otomatis (AutoCut)" to R.string.legacy_ext_ab49c9acd4f64c,
-    "Pendinginan dini & proteksi degradasi baterai di iklim terik tropis." to R.string.legacy_ext_209359bbe079c0,
-    "Penegakan Akses SELinux" to R.string.legacy_ext_81fa2c921b15ad,
-    "Penempatan inti CPU & pengurangan beban pencatatan latar belakang" to R.string.legacy_ext_12ec97f7281f8f,
-    "Pengalihan Profil" to R.string.legacy_ext_36402fe1d2b577,
-    "Pengatur Antrean Paket (Anti-Lag)" to R.string.legacy_ext_27fae5751bcd09,
-    "Pengatur batas penutupan aplikasi latar saat RAM hampir penuh" to R.string.legacy_ext_2d552e033fda05,
-    "Pengaturan & Preferensi" to R.string.legacy_ext_87526f883e1a95,
-    "Pengaturan Antrean Baca/Tulis" to R.string.legacy_ext_c3e357f1ca435f,
-    "Pengaturan Grafis & Driver Game" to R.string.legacy_ext_5981d9f5df634e,
-    "Pengaturan Per-Aplikasi" to R.string.legacy_ext_934605de323080,
-    "Pengaturan RAM Virtual (ZRAM)" to R.string.legacy_ext_72f8689084bb13,
-    "Pengaturan VFS cache, pelindung aplikasi aktif (MGLRU) & tunda tulis (writeback)" to R.string.legacy_ext_d6841dbaafb2f9,
-    "Pengaturan baterai/termal sensitif harus dipilih secara eksplisit" to R.string.legacy_ext_06451f7aa40e4c,
-    "Pengaturan ukuran aplikasi" to R.string.legacy_ext_296a804084eef5,
-    "Penggunaan Daya" to R.string.legacy_ext_c9253af28fbdf7,
-    "Penggunaan tanpa pendingin aktif dapat memicu degradasi baterai permanen dan komponen SoC." to R.string.legacy_ext_16513c1d93b1e5,
-    "Penghalus Grafis 3D (4x MSAA)" to R.string.legacy_ext_49f915e2ebfb38,
-    "Pengisian Daya Terhubung" to R.string.legacy_ext_f00168871a0bb4,
-    "Pengisian cepat OEM aktif; arus mengikuti adaptor, perangkat, suhu, dan level baterai." to R.string.legacy_ext_54d9bf04af55fe,
-    "Pengujian gagal" to R.string.legacy_ext_6de4a08d1610d3,
-    "Pengujian status tidur lelap Android (Doze) untuk memastikan konsumsi baterai standby saat layar mati berada dalam tingkat paling efisien." to R.string.legacy_ext_5682ca1dbb6bc4,
-    "Pengujian status tidur lelap Android (Doze) untuk mengevaluasi efisiensi baterai." to R.string.legacy_ext_f0e937bb518981,
-    "Penjadwal Energy Aware Scheduling (EAS) biasanya menunggu akumulasi beban sebelum menaikkan frekuensi CPU. " to R.string.legacy_ext_1785c06e421fc4,
-    "Penuh" to R.string.legacy_ext_19c2c0def1871c,
-    "Penulisan algoritma ZRAM gagal." to R.string.legacy_ext_8f9aded45d68e9,
-    "Penurunan Frekuensi" to R.string.legacy_ext_def163d1fa05d2,
-    "Penurunan Frekuensi GPU (%d MHz → %d MHz oleh governor)" to R.string.legacy_ext_e80adecee21474,
-    "Penyesuaian Ambang Suhu & Mitigasi" to R.string.legacy_ext_71642ed97587ef,
-    "Penyesuaian Suhu: Frekuensi disesuaikan demi kestabilan perangkat" to R.string.legacy_ext_8dd00528a5f371,
-    "Penyesuaian pustaka efek & penguat audio chipset" to R.string.legacy_ext_90878c3727ea59,
-    "Penyimpanan" to R.string.legacy_ext_7f6a6e5c7c04a8,
-    "Penyimpanan & I/O" to R.string.legacy_ext_efabe88b6a3b5f,
-    "Penyimpanan Eksternal Lain" to R.string.legacy_ext_676769b6bac57e,
-    "Penyimpanan Internal" to R.string.legacy_ext_673a8c678737fa,
-    "Penyusupan drawcall instan tanpa menunggu command buffer selesai, frame time lebih rata." to R.string.legacy_ext_3f1f6b65ed6572,
-    "Perangkat /sys/block/zram0 tidak tersedia pada kernel ini." to R.string.legacy_ext_4a32d2ec93fd72,
-    "Perangkat Hanya OpenGL ES" to R.string.legacy_ext_f9cad6f9115f20,
-    "Perangkat akan dimulai ulang ke bootloader (fastboot). Hubungkan kabel USB ke komputer untuk perintah fastboot, atau tekan tombol daya untuk kembali." to R.string.legacy_ext_86463a7082764d,
-    "Perangkat akan dimulai ulang ke mode recovery. Gunakan tombol volume dan daya untuk navigasi jika layar sentuh tidak aktif." to R.string.legacy_ext_4801185d74d63f,
-    "Perangkat akan dimulai ulang ke sistem Android. Simpan pekerjaan yang belum tersimpan terlebih dahulu." to R.string.legacy_ext_49ceea3cd94b81,
-    "Percepat kompilasi shader OpenGL ES antar aplikasi tanpa mengorbankan kualitas gambar" to R.string.legacy_ext_dffa7badee727e,
-    "Peredam Kedipan Layar (DC Dimming)" to R.string.legacy_ext_bbf2c9610ae8f6,
-    "Performa Big" to R.string.legacy_ext_ca363def335ec2,
-    "Performa Mid" to R.string.legacy_ext_34301f3ca6890e,
-    "Performa Puncak" to R.string.legacy_ext_bb4f9ec2c51894,
-    "Performa Tinggi" to R.string.legacy_ext_dcf8a2c666b0d6,
-    "Performa Tinggi (Performance)" to R.string.legacy_ext_39ac7282fbab1e,
-    "Performa [3]" to R.string.legacy_ext_4bf0d0011d30a9,
-    "Performa dibatasi sistem" to R.string.legacy_ext_be762a75bc0171,
-    "Performa puncak tanpa kompromi: Latensi CFS ditekan ke 3 ms, migrasi instan 50 µs, uclamp 512, RT throttling dimatikan (-1), dan C-State sleep disabled." to R.string.legacy_ext_553810e2e199a0,
-    "Performa rendering sangat optimal dan stabil. Tidak diperlukan modifikasi frekuensi atau profil khusus." to R.string.legacy_ext_0c98ce0f181ea3,
-    "Performa tanpa batas • Bypass termal penuh (wajib pendingin)" to R.string.legacy_ext_d313c47830bb7f,
-    "Periksa Node" to R.string.legacy_ext_ebf4af0fb9977a,
-    "Periksa Ulang Izin Root" to R.string.legacy_ext_4cc050d16018a5,
-    "Peringatan" to R.string.legacy_ext_b7c6096fdd8bd0,
-    "Peringatan Izin" to R.string.legacy_ext_6c730af173674a,
-    "Peringatan Keamanan SELinux" to R.string.legacy_ext_ce4065bda089a2,
-    "Peringatan OLED: Hindari membiarkan gambar statis menyala terlalu lama saat charging" to R.string.legacy_ext_a13b334d02e508,
-    "Peringatan:" to R.string.legacy_ext_b5ec9204dd13e3,
-    "Perkecil atau matikan buffer log untuk mengurangi write overhead I/O saat gaming" to R.string.legacy_ext_627f086bee02db,
-    "Permissive: SELinux mengizinkan seluruh modul root berjalan tanpa batasan kebijakan keamanan (Akses Bebas)." to R.string.legacy_ext_a30db5d9e26358,
-    "Persentase RAM saat kernel mulai mencicil tulis data ke penyimpanan di latar belakang" to R.string.legacy_ext_88b0db3c60b9d0,
-    "Persentase maksimal RAM untuk menampung data baru sebelum aplikasi wajib menunggu penyimpanan" to R.string.legacy_ext_e5df4cdcc1be85,
-    "Persentase memori fisik yang diizinkan untuk overcommit saat overcommit_memory diset ke mode 2." to R.string.legacy_ext_ed6d0543c2f656,
-    "Persentase waktu aplikasi tertahan menunggu alokasi RAM" to R.string.legacy_ext_539a67a75add20,
-    "Pertahankan ADB Saat Layar Mati" to R.string.legacy_ext_95daa331d90d57,
-    "Pertahankan clock GPU pada level tinggi saat aplikasi foreground aktif membutuhkan burst grafis" to R.string.legacy_ext_0a2876add5f7b9,
-    "Perubahan berhasil diterapkan secara Live Bind Mount!" to R.string.legacy_ext_2f3629d9b8748e,
-    "Phantom Process Guard diaktifkan." to R.string.legacy_ext_0eb01e2126ddca,
-    "Phantom Process Guard dinonaktifkan." to R.string.legacy_ext_562c35c41fe913,
-    "Phantom Process Guard hanya berlaku pada Android 12+ (SDK 31)." to R.string.legacy_ext_60deb3e708c349,
-    "Phantom Process Killer hanya relevan pada Android 12+." to R.string.legacy_ext_f4fa86c2f01521,
-    "Piksel 1:1 sesuai resolusi fisik layar. Kejernihan maksimal tanpa kompresi skala." to R.string.legacy_ext_7c01e9a1aa0980,
-    "Pilih" to R.string.legacy_ext_e137919915b526,
-    "Pilih 3 untuk mengosongkan RAM sebelum membuka game berat" to R.string.legacy_ext_35facfa58c4a0d,
-    "Pilih Aplikasi" to R.string.legacy_ext_e13e29e4335760,
-    "Pilih Berkas Kernel (.ZIP / .IMG)" to R.string.legacy_ext_56c5806c8f0e1c,
-    "Pilih Opsi..." to R.string.legacy_ext_eefc5708f43a7b,
-    "Pilih Ukuran" to R.string.legacy_ext_cd75b64bd3ecbf,
-    "Pilih aplikasi untuk konfigurasi profil" to R.string.legacy_ext_c8090f7d2b9174,
-    "Pilih backend pemrosesan grafis untuk antarmuka sistem" to R.string.legacy_ext_938cde3706bc2b,
-    "Pilih berkas kernel .ZIP untuk diekstrak langsung via AnyKernel3, atau berkas .IMG untuk dituliskan secara presisi ke partisi boot target." to R.string.legacy_ext_7506f23fc61d3f,
-    "Pilih indikator visual saat profil performa beralih" to R.string.legacy_ext_a2668f723f4e70,
-    "Pilih kategori penyimpanan untuk mengatur kecepatan antrean data" to R.string.legacy_ext_f02dd71310bbbe,
-    "Pilih kombinasi konfigurasi pipeline audio instan" to R.string.legacy_ext_e55758eabc958e,
-    "Pilih metode kompresi & kapasitas tambahan RAM" to R.string.legacy_ext_268c12a9c0fe39,
-    "Pilih modul utilitas untuk pengujian lab, benchmark, flasher & audit kernel" to R.string.legacy_ext_001508812ddb35,
-    "Pilih partisi fisik yang ingin Anda cadangkan ke berkas .img di folder /sdcard/Lynx/backups/." to R.string.legacy_ext_292a901a7a8225,
-    "Pilih port standar atau masukkan nomor port khusus" to R.string.legacy_ext_ed6e2d7b75c3c7,
-    "Pilih profil optimasi instan sesuai aktivitas Anda" to R.string.legacy_ext_b3bbce8469d4d4,
-    "Pilihan Mode Pengisian Daya" to R.string.legacy_ext_069903f12aa70c,
-    "Pilihan Mode Proteksi Termal" to R.string.legacy_ext_7959677fff62c8,
-    "Pilihan Parameter:" to R.string.legacy_ext_dbd474b434a504,
-    "Pilihan Penyimpanan Profil" to R.string.legacy_ext_7269d68138c2e6,
-    "Pilihan Port ADB (1024 – 65535)" to R.string.legacy_ext_6bb9b6435db89f,
-    "Pilihan Preset KCAL:" to R.string.legacy_ext_662dfee9f566f7,
-    "Pilihan pengaturan sensitif tidak valid" to R.string.legacy_ext_4d2e7c37fd6edf,
-    "Pindai" to R.string.legacy_ext_e1aa3d4530873a,
-    "Pindai Game" to R.string.legacy_ext_a228bb028dfb5d,
-    "Pindai Sysfs" to R.string.legacy_ext_cfe60f522b1b1c,
-    "Pindai Ulang" to R.string.legacy_ext_12cdc9a98dccdd,
-    "Pindai Ulang Seluruh Game" to R.string.legacy_ext_819fe6ea34ae14,
-    "Pindai..." to R.string.legacy_ext_362765e6eed6fb,
-    "Pita horizontal atas layar" to R.string.legacy_ext_388b8d60ef8705,
-    "Pita memori DRAM (DVFSRC) serta interkoneksi L3 Cache CCI" to R.string.legacy_ext_dd2ae4bf898f48,
-    "Plafon Clock Terkunci Stabil (Bypass Aktif)" to R.string.legacy_ext_e870ea181ef791,
-    "Power Level Floor (Batas Bawah Clock)" to R.string.legacy_ext_b7e5a58755c4cf,
-    "Preferensi bahasa otomatis memuat ulang tampilan tanpa mereset tema" to R.string.legacy_ext_91243e33c100af,
-    "Preset Alokasi Tugas Cepat" to R.string.legacy_ext_0347321bc15c20,
-    "Preset Cepat (1-Tap)" to R.string.legacy_ext_d1c0f8cf34b886,
-    "Preset Cepat Semua Skala Animasi" to R.string.legacy_ext_1db35bf908b49d,
-    "Preset Cepat:" to R.string.legacy_ext_94cc95ce81b2cd,
-    "Preset domain tidak dikenal" to R.string.legacy_ext_e9110078d44576,
-    "Preset mitigasi hardware, toleransi throttling & performa berkelanjutan" to R.string.legacy_ext_8e9eefc83e551f,
-    "Preset regulasi arus charger & batas panas pengisian" to R.string.legacy_ext_2bbafc976c6ad8,
-    "Prioritas Core Performa" to R.string.legacy_ext_23c413a68fa7c0,
-    "Prioritas FPS stabil, hemat RAM & baterai. Disarankan untuk turnamen dan game berat." to R.string.legacy_ext_b62c7309a74255,
-    "Prioritas Frekuensi (EAS Boost)" to R.string.legacy_ext_50f64183f594b7,
-    "Prioritas Tinggi" to R.string.legacy_ext_eec4a69dd6b400,
-    "Prioritas clock tinggi, devfreq responsif, dan frame rate stabil" to R.string.legacy_ext_c2e7b6aec2e906,
-    "Prioritas latensi instan 0µs, isolasi Big Cores untuk game, dan boost penjadwal aktif." to R.string.legacy_ext_12fd1c7f770f2f,
-    "Prioritaskan Jalur IPv4 Stabil" to R.string.legacy_ext_6877dc0fbecb44,
-    "Prioritaskan antrean rendering SurfaceFlinger dan sentuhan layar di atas komputasi berat untuk memangkas latensi input sentuh" to R.string.legacy_ext_519af46a5dc64a,
-    "Prioritaskan bangun di inti dengan sleep dangkal untuk memotong jeda latensi respon sentuhan" to R.string.legacy_ext_20080c3f0d5df7,
-    "Prioritaskan status tidur lelap mikroprosesor, park core performa, dan kurangi alokasi daya." to R.string.legacy_ext_61556f63a95a97,
-    "Profil" to R.string.legacy_ext_669fe25a324eff,
-    "Profil & Clock OPP" to R.string.legacy_ext_544fa5e7fbcb4f,
-    "Profil Acuan Ekstrem" to R.string.legacy_ext_fe847d78a2c496,
-    "Profil Dasar:" to R.string.legacy_ext_9e6827541d182b,
-    "Profil I/O MountX" to R.string.legacy_ext_332c0267d978c4,
-    "Profil Performa" to R.string.legacy_ext_7beccffb16da55,
-    "Profil Performa CPU" to R.string.legacy_ext_792731da7a08b8,
-    "Profil Sistem Aktif" to R.string.legacy_ext_e817efc022d557,
-    "Profil Switch" to R.string.legacy_ext_d586f1cdb1f6cc,
-    "Profil Warna Terkalibrasi" to R.string.legacy_ext_13691f6e856ce2,
-    "Profil aktif saat ini" to R.string.legacy_ext_94b11e5a2e0567,
-    "Profil bawaan perlu konfirmasi penggantian" to R.string.legacy_ext_150b07e3c5077e,
-    "Profil berisi pengaturan yang tidak didukung" to R.string.legacy_ext_67160136937882,
-    "Profil dasar acuan untuk kebijakan kernel & termal" to R.string.legacy_ext_f2322d71597ce3,
-    "Profil dasar tidak dikenal" to R.string.legacy_ext_59644f29dfef0d,
-    "Profil ini menggunakan templat acuan Ekstrem dengan pelepasan batas termal. Pastikan perangkat Anda memiliki pendinginan eksternal yang cukup guna mencegah overheat." to R.string.legacy_ext_ad39a5eaeeb700,
-    "Profil kustom ini akan dihapus permanen dari konfigurasi Lynx dan tidak dapat dipulihkan." to R.string.legacy_ext_ad328eeb02f457,
-    "Properti EGL Multi-File Cache tidak didukung ROM ini" to R.string.legacy_ext_c43b50bed4f7c5,
-    "Properti debug.stagefright.ccodec, media.stagefright.omx-codec, dan debug.egl.swapinterval akan dihapus serta layanan mediaserver akan dimulai ulang." to R.string.legacy_ext_dd8e650c57631b,
-    "Proporsi Waktu Siklus Berjalan" to R.string.legacy_ext_bd57d2f4b45c76,
-    "Proses CPU Aktif" to R.string.legacy_ext_a8f1e0387484c2,
-    "Proses backup selesai." to R.string.legacy_ext_345801d8929bfd,
-    "Prosesor & Grafis" to R.string.legacy_ext_d1ee6f0c9e960b,
-    "Proteksi Aktif" to R.string.legacy_ext_1a03fbe080c519,
-    "Proteksi Penuh" to R.string.legacy_ext_a7909c47e0535c,
-    "Proteksi Termal" to R.string.legacy_ext_fba44d4e526cf3,
-    "Proteksi Termal Hardware Aktif" to R.string.legacy_ext_d379b2b53fd2d2,
-    "Proteksi pabrik aktif" to R.string.legacy_ext_a359f8d3836c3a,
-    "Proteksi silikon kernel & batas cutoff baterai tetap aktif menjaga hardware." to R.string.legacy_ext_4e430d6fcd744d,
-    "Proteksi standar pabrik • OEM throttling aktif" to R.string.legacy_ext_2a9fb0d7ce3b2d,
-    "Proteksi termal amplifier speaker" to R.string.legacy_ext_d43dceb9de9e76,
-    "Protokol & VBUS Aktif" to R.string.legacy_ext_7dcdd00016498a,
-    "Pulihkan (Restore)" to R.string.legacy_ext_fb05c1b1f25d0d,
-    "Pulihkan Bawaan" to R.string.legacy_ext_b773fe4bf9b1e8,
-    "Pulihkan Cadangan Konfigurasi" to R.string.legacy_ext_1dfcd04dbf8b5a,
-    "Pulihkan Cadangan Konfigurasi?" to R.string.legacy_ext_d1e72f9006e865,
-    "Pulihkan Cadangan Partisi?" to R.string.legacy_ext_f14cfdcb1ec7b4,
-    "Pulihkan Decoder (One-Click Self-Heal)" to R.string.legacy_ext_a1fba1240ed897,
-    "Pulihkan Layanan Media" to R.string.legacy_ext_a3df2a8534fd32,
-    "Pulihkan Normal" to R.string.legacy_ext_72a8421844a3f4,
-    "Pulihkan OEM" to R.string.legacy_ext_b05f5e1cd35bdf,
-    "Pulihkan Opsi Pengembang ke OEM?" to R.string.legacy_ext_5fd7f2cdc5fff5,
-    "Pulihkan Profil Bawaan?" to R.string.legacy_ext_361e6575fec400,
-    "Pulihkan Sekarang" to R.string.legacy_ext_6ee88c884fe335,
-    "Pulihkan ke Stock" to R.string.legacy_ext_3ae8ed577b9893,
-    "Pulihkan otomatis jika sistem Android memutus port ADB saat ponsel terkunci" to R.string.legacy_ext_219079c43ab5d7,
-    "Puncak" to R.string.legacy_ext_70beb3c7ac1243,
-    "Pusat Log & Forensik Sistem" to R.string.legacy_ext_ab91b8519b4fbd,
-    "Pusat Telemetri & Frekuensi GPU" to R.string.legacy_ext_50a63b90e97807,
-    "Qdisc & RPS dikembalikan ke baseline" to R.string.legacy_ext_15cd9ba68a26a2,
-    "Qualcomm Fluence Dual-Mic diaktifkan kembali" to R.string.legacy_ext_15f02832c3cd56,
-    "Qualcomm aptX Adaptive R2.2 & TWS+ Low-Latency Mode diaktifkan" to R.string.legacy_ext_664bd77bc978fb,
-    "Quick Audio Profile (1-Tap Preset)" to R.string.legacy_ext_4776e99f834f5e,
-    "REKAMAN TERSIMPAN" to R.string.legacy_ext_df4db7fa6f1d94,
-    "RESOLUSI VIDEO" to R.string.legacy_ext_299fb6e9f7f1d3,
-    "RESPON DAYA & GUBERNUR" to R.string.legacy_ext_892eb774d522a3,
-    "ROM ini menggunakan Audio HAL Treble standar (non-PHH GSI). Perbaikan properti universal tetap tersedia." to R.string.legacy_ext_52e77c7a862cd8,
-    "Radar Sensor Temperatur" to R.string.legacy_ext_49c03940b06269,
-    "Ramp-up: 0 µs • Latensi: 3 ms • RT Throttling: Off • Uclamp: 512" to R.string.legacy_ext_0c6f679db94c89,
-    "Ramp-up: 0 µs • Latensi: 4 ms • Uclamp: 128" to R.string.legacy_ext_8954c95900f94f,
-    "Ramp-up: 1000 µs • Latensi: 10 ms • Uclamp: 0" to R.string.legacy_ext_f97cdd282fe361,
-    "Ramp-up: 4000 µs • Latensi: 20 ms • Uclamp Cap: 640" to R.string.legacy_ext_28c6a72f5d17c7,
-    "Rasio efisiensi & respon standar harian" to R.string.legacy_ext_5536d65124f137,
-    "Rasio hemat RAM" to R.string.legacy_ext_84ba2663d0c0b3,
-    "Rata-rata / 1% (Layar Aktif)" to R.string.legacy_ext_897c2b31531eb1,
-    "Rata-rata / 1% (Layar Mati)" to R.string.legacy_ext_910e4fc8d54b0d,
-    "Rata-rata Frame" to R.string.legacy_ext_1704bfcdfd2444,
-    "Ratakan suhu & cegah thermal hotspot dengan merotasi thread intensif antar-inti Big" to R.string.legacy_ext_76b44b63562132,
-    "Read Wakeup Threshold (Batas Minimum Baca)" to R.string.legacy_ext_3504c6d161e696,
-    "Reboot ke Sistem" to R.string.legacy_ext_209df2218750fd,
-    "Refresh Rate & Respon Layar" to R.string.legacy_ext_92a2b180d50665,
-    "Refresh Rate & Skala Render" to R.string.legacy_ext_60790226c681dc,
-    "Regulasi Hemat Daya" to R.string.legacy_ext_fc50e1a1c0e150,
-    "Regulasi arus fase Constant Current (CC) dikontrol langsung oleh kernel PMIC." to R.string.legacy_ext_257eed12afed93,
-    "Regulasi fase Constant Current (CC) arus tinggi dikontrol langsung oleh kernel Qualcomm PMIC." to R.string.legacy_ext_e05db167743f99,
-    "Regulasi modulasi arus aktif oleh PMIC untuk menjaga kestabilan voltase sel dan suhu kerja." to R.string.legacy_ext_ad51e185872ad3,
-    "Regulasi modulasi arus aktif oleh Qualcomm PMIC untuk menjaga kestabilan voltase sel dan suhu kerja." to R.string.legacy_ext_38dfe53f2d74ed,
-    "Regulasi ~1.0A aktif saat terhubung" to R.string.legacy_ext_4bb1eb55a5beac,
-    "Rekomendasi Cerdas: Asimetri Codec Terdeteksi" to R.string.legacy_ext_c974947202ab85,
-    "Rekomendasi: 524288 s/d 2097152 untuk stabilitas game berat" to R.string.legacy_ext_8fc74305233054,
-    "Reload AudioServer & Bluetooth HAL (Tanpa Reboot)" to R.string.legacy_ext_cba35a608b9547,
-    "Rendah = utamakan RAM fisik • Tinggi = aktif gunakan ZRAM" to R.string.legacy_ext_09b923e2c85729,
-    "Render scale diatur" to R.string.legacy_ext_3bfed1fe0af087,
-    "Rentang Kontras Standar" to R.string.legacy_ext_95806d376ff20e,
-    "Rentang frekuensi clock dan beban kerja GPU real-time" to R.string.legacy_ext_8a81db6228024b,
-    "Rentang operasi aman" to R.string.legacy_ext_41d470aeac84f0,
-    "Reset 0 dB" to R.string.legacy_ext_e31060c19426db,
-    "Reset Aman" to R.string.legacy_ext_f12ed4a118570c,
-    "Reset Aman Konfigurasi Kernel" to R.string.legacy_ext_d5b1ebc32db454,
-    "Reset Baseline" to R.string.legacy_ext_be2ee75f0f5712,
-    "Reset Default" to R.string.legacy_ext_c46b7af4eba2b7,
-    "Reset Filter" to R.string.legacy_ext_427e22eb292b69,
-    "Reset Kernel" to R.string.legacy_ext_06ff467e594fd8,
-    "Reset Kernel Stock" to R.string.legacy_ext_382ef0f15ed68d,
-    "Reset Kernel ke Bawaan?" to R.string.legacy_ext_c513b4567c6e12,
-    "Reset Kernel ke Standar OEM?" to R.string.legacy_ext_adcda162eb0286,
-    "Reset Konfigurasi Lynx ke Default" to R.string.legacy_ext_cfb28c2b0a04cc,
-    "Reset Konfigurasi ke Default?" to R.string.legacy_ext_c1635d8fa18fac,
-    "Reset OEM" to R.string.legacy_ext_fdaf6c2793d38c,
-    "Reset Override" to R.string.legacy_ext_3a0a908b75a127,
-    "Reset Pencarian" to R.string.legacy_ext_9bbfb102fb21c8,
-    "Reset Semua" to R.string.legacy_ext_1971d13f3695ba,
-    "Reset Tuning ke Bawaan" to R.string.legacy_ext_e9ac71adcce3a0,
-    "Reset dmesg & logcat" to R.string.legacy_ext_23302c04daf37f,
-    "Resolusi Penuh" to R.string.legacy_ext_b110a4d22bdfff,
-    "Resolusi otomatis dikembalikan ke normal saat reboot. Tekan tombol Native untuk reset kapan saja." to R.string.legacy_ext_1581a655e07b30,
-    "Resolver Anycast cepat tanpa blokir untuk bebas akses penuh" to R.string.legacy_ext_2c82cab646e57b,
-    "Resolver cepat Cisco dengan proteksi phishing dasar" to R.string.legacy_ext_4e3589cb980e1b,
-    "Respon Sentuhan Cepat (Latch Unsignaled)" to R.string.legacy_ext_21b69a03106fdc,
-    "Respon instan, frekuensi tinggi untuk multitasking" to R.string.legacy_ext_efb5477c657063,
-    "Respon sentuhan instan dan animasi 90/120Hz mulus tanpa membebani baterai." to R.string.legacy_ext_f1a63f8fb54f6e,
-    "Respon sentuhan instan dan animasi 90/120Hz mulus tanpa membebani daya." to R.string.legacy_ext_2c781a2ff342f3,
-    "Respons Wi-Fi Cepat (Anti-Delay)" to R.string.legacy_ext_013b77625f4fab,
-    "Respons clock instan, devfreq reaktif, dan frekuensi minimum ditingkatkan" to R.string.legacy_ext_bd9da5f81e4c0a,
-    "Responsif" to R.string.legacy_ext_b9e506060fe8d7,
-    "Responsif (Agresif)" to R.string.legacy_ext_db76e7a37b3e91,
-    "Responsif (Gaming Stabil)" to R.string.legacy_ext_9027869b4b0523,
-    "Responsif (Gaming)" to R.string.legacy_ext_467afb2269be5f,
-    "Responsif harian seimbang" to R.string.legacy_ext_46fa06ddfa4ea9,
-    "Responsif, dingin, dan optimal untuk seluruh aktivitas harian" to R.string.legacy_ext_74c62c8815a8c9,
-    "Restore OEM Audio Baseline (Reset Standar Pabrik)" to R.string.legacy_ext_983676b309a7f7,
-    "Restore selesai." to R.string.legacy_ext_00dbf041ed9438,
-    "Rincian konsumsi daya baterai per-aplikasi & komponen" to R.string.legacy_ext_f0f8b1bbdb61ea,
-    "Ring buffer kernel real-time untuk mendiagnosis crash, driver, dan stabilitas sistem." to R.string.legacy_ext_2cce1b6f36c09e,
-    "Ringan" to R.string.legacy_ext_f317701c4fbd50,
-    "Ringan (720p)" to R.string.legacy_ext_dea01942aff4f5,
-    "Ringkasan diagnostik berhasil disalin ke papan klip" to R.string.legacy_ext_89816d55ab2009,
-    "Root Aktif" to R.string.legacy_ext_573387c2e742a9,
-    "Root Tidak Tersedia" to R.string.legacy_ext_1e2dde50ddf0ce,
-    "Rotasi Inti Tugas Berat (Big Task Rotation)" to R.string.legacy_ext_f45007ed2f9b8b,
-    "Routing Anycast global stabil & kompatibel luas" to R.string.legacy_ext_e4b539a2183aba,
-    "Ruang memori internal, umur chip & kartu eksternal" to R.string.legacy_ext_3a3520f9c0e402,
-    "Rute aktif" to R.string.legacy_ext_edc179101d6d2c,
-    "Rute panggilan draw GL melalui backend Vulkan berkecepatan tinggi" to R.string.legacy_ext_5e58cefbab0b6c,
-    "SBC Dual-Channel HD Audio (SBC XQ)" to R.string.legacy_ext_c5731e043969bf,
-    "SDR (Standar)" to R.string.legacy_ext_950ade1908b00c,
-    "SEDANG MEREKAM GAME" to R.string.legacy_ext_04c6e09f10187c,
-    "SHA-256 tidak dapat dihitung" to R.string.legacy_ext_508e8a460198db,
-    "SIAGA • NONAKTIF" to R.string.legacy_ext_24698cbb1b61ed,
-    "SIMPAN PERUBAHAN" to R.string.legacy_ext_1f7e87057a7ac3,
-    "SIMULASI TAMPILAN MINI OVERLAY" to R.string.legacy_ext_89aa1498629e2d,
-    "SISTEM AOSP/MIUI" to R.string.legacy_ext_b229df93fc2256,
-    "SISTEM INTI" to R.string.legacy_ext_dbc33bf56de06f,
-    "SMART TAPERING ARUS" to R.string.legacy_ext_4f99fbac13dff5,
-    "STABIL" to R.string.legacy_ext_943e7cf3ecd3c0,
-    "STANDAR LINUX" to R.string.legacy_ext_9500a188acb4a8,
-    "STATUS / PERFORMA" to R.string.legacy_ext_8a8012251c8250,
-    "STATUS CRASH" to R.string.legacy_ext_c7633cf26bd67a,
-    "STATUS OS" to R.string.legacy_ext_496743b4bfce8f,
-    "STATUS REGULASI AKTIF:" to R.string.legacy_ext_3859b896c961ef,
-    "SUITE PEMELIHARAAN SISTEM" to R.string.legacy_ext_61ecf45c4a2ae4,
-    "SUKSES" to R.string.legacy_ext_767a24342c049d,
-    "SUMBER SUARA REKAMAN" to R.string.legacy_ext_73f99313748d74,
-    "Saat tenang" to R.string.legacy_ext_77fdeadcf77ae9,
-    "Safe baseline mode" to R.string.legacy_ext_78fee12ccb1d73,
-    "Salin Hash" to R.string.legacy_ext_ff7e6bd064fc24,
-    "Salin Laporan" to R.string.legacy_ext_389357e23ccd7d,
-    "Salin Log" to R.string.legacy_ext_2dbe624d52a6ea,
-    "Salin Path" to R.string.legacy_ext_213d179f819dd2,
-    "Salin Profil" to R.string.legacy_ext_c1414f6deeec65,
-    "Salin Ringkasan" to R.string.legacy_ext_fb7671edca9d59,
-    "Salin Ringkasan Diagnostik" to R.string.legacy_ext_0eec40a0dfd538,
-    "Salin Stack Trace" to R.string.legacy_ext_e03fa5593b3d04,
-    "Salin profil aktif, SoC, versi modul & status sistem ke papan klip" to R.string.legacy_ext_0231b384711b5b,
-    "Salin ringkasan daya, tegangan & audit kapasitas ke clipboard (format Markdown rapi)" to R.string.legacy_ext_3005eed9c3be90,
-    "Samsung Exynos MFC Video Engine" to R.string.legacy_ext_201727e2b94a52,
-    "Samsung Store Mode Bypass" to R.string.legacy_ext_db34597c53c13f,
-    "Sangat Baik — Stabilitas Tinggi" to R.string.legacy_ext_2d53cdf8ff56a1,
-    "Sangat Kuat" to R.string.legacy_ext_31454964b0c0b2,
-    "Sangat Sehat (Sisa 90–100%)" to R.string.legacy_ext_1ea0f5ad5575f0,
-    "Saturasi tegangan konstan (CV). Arus diturunkan bertahap untuk mencegah lithium plating pada anoda." to R.string.legacy_ext_f8828b5abd330d,
-    "Saya paham dan izinkan Lynx membuka kontrol manual sementara" to R.string.legacy_ext_4135890e72fe51,
-    "Scanner Properti Audio & BT HAL" to R.string.legacy_ext_ba591084fe6c9f,
-    "Schedstats Mati" to R.string.legacy_ext_1760cd5dfb85a6,
-    "Scroll Halaman Aktif" to R.string.legacy_ext_a1da58b606a0b8,
-    "Sebagian besar frame drop (%d kali) dipicu oleh clock GPU yang turun saat gameplay. Disarankan mengunci Frekuensi Min ke level ~%d MHz di profil game ini agar frekuensi tidak kolaps." to R.string.legacy_ext_59b788eb185517,
-    "Sebagian besar stutter terjadi saat beban GPU rendah (%d kali). Penyebab berasal dari CPU thread game atau I/O storage, bukan dari subsistem GPU." to R.string.legacy_ext_2ff256cf02c540,
-    "Sebarkan pemrosesan paket data ke seluruh inti prosesor agar lebih lancar" to R.string.legacy_ext_3bdce1c7f95870,
-    "Seberapa sering thread kernel memeriksa data di RAM yang belum disimpan ke memori internal" to R.string.legacy_ext_93130edf569591,
-    "Sedang Mengompilasi Bytecode Aplikasi..." to R.string.legacy_ext_c8be0b81685a52,
-    "Sedang Menguji..." to R.string.legacy_ext_153973ffa94d03,
-    "Sedang Menulis Partisi..." to R.string.legacy_ext_cb77045cf842e5,
-    "Segarkan Ringkasan" to R.string.legacy_ext_abbb6e2af042b1,
-    "Segarkan Status" to R.string.legacy_ext_6fffb06a1b8d82,
-    "Segarkan status haptic" to R.string.legacy_ext_7ebf851edcc558,
-    "Seimbang (1080p)" to R.string.legacy_ext_2d55016ca01daa,
-    "Seimbang (16-40%)" to R.string.legacy_ext_d613bf3403ba5b,
-    "Seimbang (Balance)" to R.string.legacy_ext_bcd8f248f03c2d,
-    "Seimbang (Rekomendasi Harian)" to R.string.legacy_ext_0cb15eb521b7e3,
-    "Seimbang (Standar)" to R.string.legacy_ext_eae8292b726328,
-    "Seimbang +20% FPS" to R.string.legacy_ext_e527ee129eda18,
-    "Seimbang Default" to R.string.legacy_ext_78efb34e49aa07,
-    "Seimbang ringan" to R.string.legacy_ext_340b27216dec0b,
-    "Sejuk & Stabil" to R.string.legacy_ext_117a765387ac8b,
-    "Selalu mengapung saat panel dock ditutup" to R.string.legacy_ext_da036b4fc3c3fb,
-    "Selama beban" to R.string.legacy_ext_64a0b8f2408d62,
-    "Selesai" to R.string.legacy_ext_94388531abcfce,
-    "Seluruh aplikasi terpasang telah memiliki konfigurasi profil." to R.string.legacy_ext_7830b726426db5,
-    "Seluruh cadangan partisi disimpan di folder /sdcard/Lynx/backups/. Anda dapat memulihkan (restore) citra kernel kapan saja secara langsung tanpa PC." to R.string.legacy_ext_a319b000a95028,
-    "Seluruh setelan pada config.json akan diatur ulang ke standar Seimbang (Balance) yang aman. Partisi sistem dan cadangan di /sdcard/Lynx/ tidak akan dihapus." to R.string.legacy_ext_70d8efec9e1aa8,
-    "Seluruh skala animasi, mode blur, cached apps freezer, buffer logd, batas proses game, dan pengaturan ADB akan dikembalikan persis ke nilai baseline sebelum diubah oleh Lynx." to R.string.legacy_ext_77231724bcf933,
-    "Seluruh subsistem dikonfigurasi secara manual sesuai kebutuhan pengguna." to R.string.legacy_ext_0cc998ee26e9f6,
-    "Seluruh thread CPU dalam batas normal" to R.string.legacy_ext_464a1231cf0502,
-    "Sembunyikan Daftar Properti HAL" to R.string.legacy_ext_6ddef5ddb9dabe,
-    "Sembunyikan Partisi Sistem & Virtual" to R.string.legacy_ext_b304b2c5d4c5fb,
-    "Sembunyikan jendela apung, dock, dan HUD telemetri dari hasil rekaman video agar layar tetap bersih." to R.string.legacy_ext_1cc8bccf34f74c,
-    "Semua" to R.string.legacy_ext_42c76592cdc17c,
-    "Semua Aplikasi Berjalan Stabil" to R.string.legacy_ext_3afe366092bae0,
-    "Semua Aplikasi Terdaftar" to R.string.legacy_ext_94ef643a9dd687,
-    "Semua Cluster" to R.string.legacy_ext_e5f834f3d025e6,
-    "Semua Kluster" to R.string.legacy_ext_ac3dda5a175260,
-    "Semua aturan profil aplikasi berhasil dihapus" to R.string.legacy_ext_4e2c0740b80b05,
-    "Semua berkas SWAP berhasil dinonaktifkan." to R.string.legacy_ext_70d0b6c43de984,
-    "Semua game terpasang sudah terdaftar" to R.string.legacy_ext_8f460aa992d75b,
-    "Semua parameter CPU, GPU, governor, thermal, dan I/O tuning akan dikembalikan secara aman ke konfigurasi bawaan pabrik OEM tanpa memodifikasi partisi flash." to R.string.legacy_ext_1fd785d0237b40,
-    "Semua parameter CPU, GPU, governor, thermal, dan I/O tuning akan dikembalikan secara aman ke konfigurasi bawaan pabrik OEM." to R.string.legacy_ext_7eb36be53bd5e4,
-    "Semua parameter CPU/GPU dipulihkan ke profil aman bawaan pabrik (Stock)." to R.string.legacy_ext_ffe75eff79bc9d,
-    "Sensor Perangkat" to R.string.legacy_ext_fa74d41166ef17,
-    "Sensor Termal Hardware Terdeteksi" to R.string.legacy_ext_c17f8718aef9a9,
-    "Sensor fuel gauge kernel" to R.string.legacy_ext_3a26479c58a034,
-    "Sensor siklus tidak tersedia pada kernel ini" to R.string.legacy_ext_04dfc53ed765f0,
-    "Sentuh dan tahan bilah judul (header bar) di bagian atas jendela aplikasi, lalu geser ke posisi layar yang diinginkan." to R.string.legacy_ext_dfc12bc6a7a12a,
-    "Sentuh tombol 'Pindai Sysfs' di atas untuk mendeteksi seluruh parameter kernel, OEM, dan vendor yang tersedia secara adaptif di perangkat Anda." to R.string.legacy_ext_71fe4fa7550aaa,
-    "Server Kustom" to R.string.legacy_ext_33c697a214fce6,
-    "Server menggunakan http:// tanpa enkripsi. Gunakan alamat https://." to R.string.legacy_ext_02e71a7307cb67,
-    "Server tidak merespons uji ping" to R.string.legacy_ext_a950bc81827a0e,
-    "Sesi benchmark berhasil dihapus" to R.string.legacy_ext_0473d39eb9f158,
-    "Sesi pengujian berhasil dihapus" to R.string.legacy_ext_8327f0cdbe149f,
-    "Sesuaikan batas kill memori per kategori proses (4 – 4096 MB)." to R.string.legacy_ext_448b10f935dfab,
-    "Sesuaikan kapasitas memori transfer data otomatis mengikuti ukuran RAM" to R.string.legacy_ext_0bc87a0a37b5a7,
-    "Sesuaikan parameter profil" to R.string.legacy_ext_918f13e975f431,
-    "Setelan media berhasil dikembalikan ke bawaan stok!" to R.string.legacy_ext_e2c6e83acfea38,
-    "Setiap pengujian charging yang dihentikan otomatis tersimpan secara lokal. Anda dapat membuka detail riwayat atau menghapus sesi kapan saja." to R.string.legacy_ext_1e15f41b4f08bd,
-    "Setiap sesi benchmark yang selesai otomatis tersimpan secara lokal. Anda dapat membuka detail analitik atau menghapus sesi kapan saja." to R.string.legacy_ext_8e4409dbfe48cd,
-    "Shader Pipeline dikembalikan ke mode standar" to R.string.legacy_ext_d76f0d893fda0c,
-    "Shader cache lama yang rusak atau tidak cocok dengan driver grafis aktif dapat menyebabkan lag scroll di Chrome/Facebook dan stutter rendering pada game. Fitur ini membersihkan cache lama agar GPU mengompilasi ulang shader yang bersih." to R.string.legacy_ext_d4bd3d41187bde,
-    "Siaga Data Seluler Cepat" to R.string.legacy_ext_628e57decfdbf2,
-    "Siaga Penuh" to R.string.legacy_ext_1e6d720068cf88,
-    "Siap Uji" to R.string.legacy_ext_e353f821e5277b,
-    "Siapkan shader di latar belakang agar rendering game tetap lancar" to R.string.legacy_ext_bbf17c998692b3,
-    "Siklus Aktif" to R.string.legacy_ext_8baad49c74943f,
-    "Silakan beralih ke game dan lakukan rotasi kamera 3D atau pertempuran intensif." to R.string.legacy_ext_6569f20fc8a6a6,
-    "Silakan reboot perangkat untuk memuat kernel/partisi baru." to R.string.legacy_ext_c042f4a85b167c,
-    "Silakan reboot perangkat untuk menerapkan perubahan." to R.string.legacy_ext_022089581abb3e,
-    "Simpan Baru" to R.string.legacy_ext_0a1e866db272ad,
-    "Simpan Hasil Ini Sebagai Baseline Tuning" to R.string.legacy_ext_0375a3771b9aa4,
-    "Simpan Kustomisasi" to R.string.legacy_ext_03591de77d9545,
-    "Simpan Profil" to R.string.legacy_ext_f7952d13e04fa3,
-    "Simpan Profil Kustom" to R.string.legacy_ext_c733a541c00c5f,
-    "Simpan config.json & aturan per-aplikasi ke /sdcard/Lynx/" to R.string.legacy_ext_2e30133fc70c0d,
-    "Simpan hasil saat ini sebagai patokan sebelum mengubah TCP/Qdisc" to R.string.legacy_ext_e68245d59ecef5,
-    "Simpan kekuatan getar pilihan agar tetap aktif setelah restart." to R.string.legacy_ext_df954cb4ea4667,
-    "Simpan snapshot profil aktif & jalankan health-check saat booting" to R.string.legacy_ext_f8f6713bfc2480,
-    "Sinkron (Aman)" to R.string.legacy_ext_0315a4b8e34b4f,
-    "Sinkronisasi animasi langsung ke panel fisik layar untuk mencegah tearing" to R.string.legacy_ext_fd9e49b2812c3a,
-    "Sinkronisasi sensor termal kernel..." to R.string.legacy_ext_d79f98f4cdd6ef,
-    "Sisipkan Pola Cepat (Snippet):" to R.string.legacy_ext_15677035db8315,
-    "Sistem" to R.string.legacy_ext_991f31a64b521d,
-    "Sistem & Daya" to R.string.legacy_ext_793d09d9541de9,
-    "Sistem & Hardware" to R.string.legacy_ext_6778a1cfd22dbf,
-    "Sistem & Keamanan" to R.string.legacy_ext_1fcf906b109544,
-    "Sistem & Penjadwal Inti" to R.string.legacy_ext_3187833d284b96,
-    "Sistem Android" to R.string.legacy_ext_65929f882be966,
-    "Sistem Android bawaan mengontrol penuh seluruh penjadwalan dan daya." to R.string.legacy_ext_30dd409e8f8a34,
-    "Sistem Bersih: Tidak ada daemon pembatas performa vendor aktif" to R.string.legacy_ext_eb3e6c663c3b5f,
-    "Sistem Boot Normal & Bebas Panic" to R.string.legacy_ext_920375272a9a5c,
-    "Sistem Stabil (Bebas Panic)" to R.string.legacy_ext_d7d1d9e74c56a1,
-    "Sistem Stabil (Bebas Panic/Crash)" to R.string.legacy_ext_f4c77ad3aa052d,
-    "Sistem Wakelock" to R.string.legacy_ext_5ac66c129ece39,
-    "Sistem berjalan normal (Tidak ada rekaman Panic)" to R.string.legacy_ext_00c6f2db6e4642,
-    "Sistem dipaksa masuk ke status Doze Deep Sleep." to R.string.legacy_ext_188ebb4117c85a,
-    "Sistem sudah menggunakan konfigurasi bawaan OEM." to R.string.legacy_ext_6239cfcdf4d966,
-    "Skala Animasi Sistem (Window, Transition, Animator)" to R.string.legacy_ext_af7f3270d16af4,
-    "Skala Kepadatan %.2fx (xxhdpi)" to R.string.legacy_ext_dd3738bd351fc9,
-    "Skala dinamis seimbang sesuai beban grafis" to R.string.legacy_ext_7d955996c664c5,
-    "Skala linear 0–100% sesuai kapasitas driver kernel" to R.string.legacy_ext_080f92fc395376,
-    "Skip Empty Damage (lossless) aktif" to R.string.legacy_ext_c4ef791234aad9,
-    "Skip Empty Damage tidak didukung HWUI ROM ini" to R.string.legacy_ext_afb7c55faf3a9b,
-    "Skrip akan dieksekusi dengan hak akses root (su). Perintah dapat dijalankan otomatis saat boot selesai." to R.string.legacy_ext_668b8b3c57a273,
-    "Skrip berhasil dieksekusi tanpa error." to R.string.legacy_ext_13c6f52db89a09,
-    "Skrip berhasil ditambahkan" to R.string.legacy_ext_c6628099aaca50,
-    "Smart Tapering Aktif" to R.string.legacy_ext_6b8b6eb98a0919,
-    "Socket Buffers adaptif RAM diterapkan" to R.string.legacy_ext_956fa8e3d8eb18,
-    "Socket Buffers dipulihkan ke baseline OEM" to R.string.legacy_ext_73fab68202c60e,
-    "Software throttling OEM dinonaktifkan untuk menjaga stabilitas FPS. Batas proteksi termal silikon kernel dan cutoff pengisian daya tetap aktif menjaga hardware." to R.string.legacy_ext_4005f170102e2f,
-    "Software throttling dinonaktifkan • Proteksi silikon & baterai aktif" to R.string.legacy_ext_98b7abf55c878c,
-    "Sound & Audio DAC" to R.string.legacy_ext_424edf2b8c5459,
-    "SoundFX & Audio Effects Offload dinonaktifkan (ro.audio.ignore_effects=true)" to R.string.legacy_ext_8ed33634614203,
-    "SoundFX & Audio Effects dikembalikan ke standar" to R.string.legacy_ext_b3f6723db10df3,
-    "SoundVolume Effect Listener diaktifkan kembali" to R.string.legacy_ext_d563cc698c9f2b,
-    "Spatial Audio & Multi-Channel Surround Engine diaktifkan" to R.string.legacy_ext_424605b9b5a01f,
-    "Spatial Audio & Surround Engine" to R.string.legacy_ext_043032e8baedf1,
-    "Spatial Audio Engine dinonaktifkan" to R.string.legacy_ext_5c8043642410a3,
-    "Stabil" to R.string.legacy_ext_9758a42dcfdb5f,
-    "Stabil & Dingin" to R.string.legacy_ext_63af598fed8213,
-    "Stabil & Optimal" to R.string.legacy_ext_35599fd1a79413,
-    "Stabil Dingin" to R.string.legacy_ext_c0633aca0233ce,
-    "Stabilizer Aktif" to R.string.legacy_ext_55a884ed12a14f,
-    "Standar" to R.string.legacy_ext_f7c608d08a83df,
-    "Standar (Limit Sistem Android)" to R.string.legacy_ext_7ce5dce311036b,
-    "Standar (Off)" to R.string.legacy_ext_473460fda72779,
-    "Standar Adaptif OEM" to R.string.legacy_ext_169a8463f63379,
-    "Standar Aman" to R.string.legacy_ext_a4741754a4bd05,
-    "Standar Android" to R.string.legacy_ext_2b774214a04b67,
-    "Standar Auto" to R.string.legacy_ext_68604ad6c5abfb,
-    "Standar Bawaan" to R.string.legacy_ext_5474b5f339c3f2,
-    "Standar OEM" to R.string.legacy_ext_aeeb2eef38602b,
-    "Standar Pabrik" to R.string.legacy_ext_42f8e2e08da1bb,
-    "Standar Seimbang" to R.string.legacy_ext_fd7cde36048b63,
-    "Standar pabrik perangkat" to R.string.legacy_ext_1a4abba4b23a22,
-    "Standar sRGB" to R.string.legacy_ext_60c3ad24bfe285,
-    "Standar sRGB (Natural)" to R.string.legacy_ext_4ecfb82aebfdd3,
-    "Standar: 256" to R.string.legacy_ext_f48e274999665f,
-    "Standby / Baterai" to R.string.legacy_ext_4cf335109c0249,
-    "Status Aktif (ON)" to R.string.legacy_ext_5e1e7ea492006e,
-    "Status Aturan" to R.string.legacy_ext_e010467bb4b614,
-    "Status Bar" to R.string.legacy_ext_2cafd599b90b0c,
-    "Status Bar Saja" to R.string.legacy_ext_cd2d9392903623,
-    "Status Bar Saja (Hening)" to R.string.legacy_ext_3e91592814424a,
-    "Status Doze dipulihkan ke siklus timer normal." to R.string.legacy_ext_0944ca8903e73a,
-    "Status Frekuensi CPU" to R.string.legacy_ext_39459f50fcef22,
-    "Status Integritas Kernel" to R.string.legacy_ext_63ac386ed46e44,
-    "Status Nilai Parameter" to R.string.legacy_ext_0c5e27769fd23f,
-    "Status Non-Aktif (OFF)" to R.string.legacy_ext_c188c25bb01331,
-    "Status Otomasi" to R.string.legacy_ext_accc1dd5c2cbd0,
-    "Status Slot & Tabel Blok Fisik" to R.string.legacy_ext_afacff65f26d92,
-    "Status bind-mount & manipulasi file konfigurasi HAL" to R.string.legacy_ext_faee364a5bdba1,
-    "Status lingkungan ROM, Audio HAL & hook PHH" to R.string.legacy_ext_843dab7b770f22,
-    "Status runtime daemon, versi modul, root & chipset asli" to R.string.legacy_ext_51da92d00f8d48,
-    "Status sinyal, kecepatan tautan & uji performa jaringan" to R.string.legacy_ext_85c876b0bfb78c,
-    "Stay Awake saat charging diaktifkan." to R.string.legacy_ext_8f400e917f90d4,
-    "Stay Awake saat charging dinonaktifkan." to R.string.legacy_ext_27a9cc1221a962,
-    "Storage Berhasil Di-TRIM" to R.string.legacy_ext_aeb1d0cadbc8b3,
-    "Suhu" to R.string.legacy_ext_9337b98ca09912,
-    "Suhu & Energi" to R.string.legacy_ext_3a1cb16ba743c4,
-    "Suhu CPU" to R.string.legacy_ext_152715de754c17,
-    "Suhu GPU" to R.string.legacy_ext_f35be51dac7945,
-    "Suhu Puncak" to R.string.legacy_ext_0b1b9cb5bcfe90,
-    "Suhu Sel BMS" to R.string.legacy_ext_3a579ac84c716e,
-    "Suhu Sensor CPU" to R.string.legacy_ext_76926aa2e81f15,
-    "Suhu Sensor GPU" to R.string.legacy_ext_f76edc389fb717,
-    "Suhu SoC" to R.string.legacy_ext_9d89cbf38424bd,
-    "Suhu meningkat" to R.string.legacy_ext_00a8f2472e839d,
-    "Suhu perangkat dapat meningkat jika digunakan tanpa pendingin eksternal pada iklim panas." to R.string.legacy_ext_0e8ba6cea849fd,
-    "Sumbang Waktu Disk ke Entropi" to R.string.legacy_ext_3422cefcf51d4c,
-    "Sunting langsung berkas konfigurasi termal OEM." to R.string.legacy_ext_f82d2bcd19eccf,
-    "Super Fast Charging Dinonaktifkan (Mode Standar)" to R.string.legacy_ext_dd7013d2f5a92a,
-    "Susunan Inti & ISA" to R.string.legacy_ext_5b532fd69a4ab5,
-    "Swap ZRAM dimatikan (0 GB); halaman swap aktif akan dipindahkan ke RAM." to R.string.legacy_ext_8e6281afc081b5,
-    "System Bluetooth Audio HAL (GSI A2DP Fix) diaktifkan & AudioServer dimuat ulang" to R.string.legacy_ext_dd6c4291891406,
-    "System Bluetooth Audio HAL (GSI A2DP)" to R.string.legacy_ext_acb8a0c3dca288,
-    "System Bluetooth Audio HAL dikembalikan ke Vendor HAL" to R.string.legacy_ext_dd27733deae606,
-    "System Property Status" to R.string.legacy_ext_aa6ca2d36ad523,
-    "TCP Fast Open dipulihkan ke baseline OEM" to R.string.legacy_ext_bfc7a635988f78,
-    "TERDETEKSI REBOOT TIDAK WAJAR / KERNEL PANIC" to R.string.legacy_ext_9ffd06ac169ad1,
-    "TERHUBUNG" to R.string.legacy_ext_908a1cb0852008,
-    "TERSEDIA" to R.string.legacy_ext_acabf631ec3467,
-    "TERSIMPAN" to R.string.legacy_ext_ea1a382281cd0d,
-    "TERVERIFIKASI AKTIF" to R.string.legacy_ext_a616b8e8a74e42,
-    "TIDAK TERSEDIA" to R.string.legacy_ext_3e0eaead913959,
-    "TOTAL NODE" to R.string.legacy_ext_010269bf3b053a,
-    "TRIM Penyimpanan" to R.string.legacy_ext_bf1d3096dedfee,
-    "Tabel Frekuensi Kernel OPP (DVFS)" to R.string.legacy_ext_0e9f70a4df5a3c,
-    "Tambah Manual" to R.string.legacy_ext_501e2969f0f5ae,
-    "Tambah Skrip Shell Root Baru" to R.string.legacy_ext_4df7271c57a5e8,
-    "Tambahkan aplikasi atau pindai game untuk mengatur profil performa khusus." to R.string.legacy_ext_de66d289063ce6,
-    "Tampilan tajam & proporsional untuk konten YouTube / TikTok tanpa membebani sistem." to R.string.legacy_ext_bac0d0bd344447,
-    "Tampilan, Layanan Ekosistem & Pemeliharaan" to R.string.legacy_ext_7183d93c8a6c69,
-    "Tampilkan Partisi Sistem & Virtual" to R.string.legacy_ext_d44f69d172226b,
-    "Tampilkan ikon transisi profil & status singkat sekaligus" to R.string.legacy_ext_389d78c7b7311c,
-    "Tampilkan overlay FPS, suhu, & daya watt real-time" to R.string.legacy_ext_ed5aa582ddc300,
-    "Tampilkan seluruh sakelar kompatibilitas PHH Treble GSI secara paksa pada ROM Custom/Porting non-GSI." to R.string.legacy_ext_fbd5f083de2f56,
-    "Tanpa Suara (Mati)" to R.string.legacy_ext_aadbd1d6e3749f,
-    "Tanpa boost CPU global yang menetap; governor tetap dinamis dan memberi akselerasi ringan saat aplikasi aktif." to R.string.legacy_ext_71995593a55036,
-    "Target Batas Pengisian" to R.string.legacy_ext_74b35670cbef0c,
-    "Target Pengaturan" to R.string.legacy_ext_96d382505e2658,
-    "Target kapasitas bit saat kernel mengisi ulang cadangan entropi di latar belakang" to R.string.legacy_ext_7e08bc44c6b83a,
-    "Target pengisian cadangan entropi di latar belakang." to R.string.legacy_ext_03e0352d7387d7,
-    "Target volume serta profil I/O yang dikelola aktif" to R.string.legacy_ext_6cd483ede67289,
-    "Tarik ikon sudut kanan bawah jendela untuk memperbesar atau memperkecil ukuran jendela secara bebas." to R.string.legacy_ext_96de4a6d22ff18,
-    "Tautan latensi tinggi" to R.string.legacy_ext_6ec9f739b89011,
-    "Tegangan Kerja Stabil" to R.string.legacy_ext_a139d1cbe8264c,
-    "Teks header ikut bertransisi serasi saat notifikasi aktif" to R.string.legacy_ext_3231c487a1fa72,
-    "Telemetri real-time 8-zona sensor termal fisik" to R.string.legacy_ext_a8a0944aa21974,
-    "Tempatkan thread aplikasi utama langsung ke core bebas antrean (schedtune.prefer_idle)" to R.string.legacy_ext_7ce13d6fd0987c,
-    "Temperatur Sel Baterai" to R.string.legacy_ext_f2275587ca3a4d,
-    "Tentukan cara Lynx memberi tahu saat profil berpindah otomatis" to R.string.legacy_ext_f6d43fa4b0ddd6,
-    "Tentukan profil frekuensi & alokasi core CPU" to R.string.legacy_ext_46d29d1310c0ed,
-    "Tentukan setelan spesifik yang diterapkan saat profil ini aktif" to R.string.legacy_ext_b15a93a2a3a40a,
-    "Terapkan & Muat Ulang Mediaserver" to R.string.legacy_ext_3de7f1fe1b7b65,
-    "Terapkan Alokasi CPU Sets saat Boot" to R.string.legacy_ext_19947c3299e6f8,
-    "Terapkan Efisiensi saat Boot" to R.string.legacy_ext_5a408e444840e4,
-    "Terapkan Latensi" to R.string.legacy_ext_242dd354600afd,
-    "Terapkan Otomatis saat Boot" to R.string.legacy_ext_b3fc60eaad07e9,
-    "Terapkan algoritma TCP & stabilizer kustom" to R.string.legacy_ext_b17cbf6b61b3a9,
-    "Terapkan batas AutoCut & tapering kustom" to R.string.legacy_ext_328e2abf260fee,
-    "Terapkan bypass buffer MMAP & proteksi kustom" to R.string.legacy_ext_ee966c4f7c3403,
-    "Terapkan pilihan saat boot" to R.string.legacy_ext_aa38b6441fc9c6,
-    "Terapkan profil mitigasi suhu kustom" to R.string.legacy_ext_f20454b97c1338,
-    "Terapkan rasio swap & MGLRU kustom" to R.string.legacy_ext_abab6492052b52,
-    "Terdeteksi %d event thermal throttling. Disarankan menggunakan kipas pendingin (cooler) atau menurunkan sedikit refresh rate ke 90Hz/60Hz agar kestabilan frame tetap terjaga tanpa pemanasan berlebih." to R.string.legacy_ext_99db1fe2cc5c4b,
-    "Terdeteksi Catatan Crash / Panic Kernel Sebelumnya" to R.string.legacy_ext_f56fd14801c577,
-    "Terjadi kesalahan jaringan saat uji speedtest" to R.string.legacy_ext_6de8f3678bd9f5,
-    "Terkunci di 2 Mbps (Software Mode)" to R.string.legacy_ext_b65ad1b672d210,
-    "Termal" to R.string.legacy_ext_bafab387eacf1b,
-    "Terputus (Baterai Murni)" to R.string.legacy_ext_2cfd1a6d61a858,
-    "Tersambung (Online)" to R.string.legacy_ext_f62c837c3e2acd,
-    "Tersedia" to R.string.legacy_ext_227ffef55dc7d0,
-    "Tersimpan di Galeri & Movies/Lynx/" to R.string.legacy_ext_f8212f81b84d89,
-    "Tetap Ubah ke Permissive" to R.string.legacy_ext_a28275e2175a67,
-    "Thermal Stabil" to R.string.legacy_ext_cadb5cebb3efb6,
-    "Thermal Throttling Aktif (Suhu %.1f°C memicu penurunan clock GPU)" to R.string.legacy_ext_6716fb38481458,
-    "Thermal governor mengatur clock dinamis sesuai kurva OPP secara otomatis." to R.string.legacy_ext_20965ca65b4b7a,
-    "Thermal mode restored to OEM Baseline / Balanced." to R.string.legacy_ext_eb5601c4516bf8,
-    "Thread kernel kgsl_worker diprioritaskan di atas background tasks saat render frame berat." to R.string.legacy_ext_6e2d8e40926666,
-    "Throughput bandwidth tinggi" to R.string.legacy_ext_01cb2952b177b5,
-    "Tidak Ada Hasil" to R.string.legacy_ext_d08d05700a88a8,
-    "Tidak Terhubung" to R.string.legacy_ext_35e2af54bfa13e,
-    "Tidak Terpasang" to R.string.legacy_ext_f2ec17dbc22750,
-    "Tidak ada APK Game Driver eksternal" to R.string.legacy_ext_9e12b941e8b750,
-    "Tidak ada aplikasi pada filter ini" to R.string.legacy_ext_53c266b6700421,
-    "Tidak ada blok writable di kelompok ini (terkunci MountX atau Read-Only)." to R.string.legacy_ext_a90aa62916d082,
-    "Tidak ada blok writable yang dapat diubah (terkunci MountX atau Read-Only)." to R.string.legacy_ext_ae8d7460a3b415,
-    "Tidak ada data sensor zona termal aktif." to R.string.legacy_ext_aad190ba8e4772,
-    "Tidak ada decoder yang cocok dengan pencarian" to R.string.legacy_ext_f1f33a7cd79d9c,
-    "Tidak ada error kritis MediaCodec / ExoPlayer terdeteksi." to R.string.legacy_ext_05258a52c8abf8,
-    "Tidak ada insiden yang cocok dengan filter yang dipilih." to R.string.legacy_ext_6bdd8bd7093c8d,
-    "Tidak ada kelompok penyimpanan (/sys/block/*/queue) yang tersedia pada kernel ini." to R.string.legacy_ext_3faeafd0cb38c0,
-    "Tidak ada laporan force close atau freeze di Dropbox sistem" to R.string.legacy_ext_b6f76606dae24f,
-    "Tidak ada parameter yang cocok dengan kriteria" to R.string.legacy_ext_cd32fc73cca6ac,
-    "Tidak ada partisi boot yang terdeteksi." to R.string.legacy_ext_7ce597ef4a4b62,
-    "Tidak ada proses yang menahan sistem. Penggunaan daya siaga berjalan optimal." to R.string.legacy_ext_5cd06beaae12fb,
-    "Tidak ada snapshot baseline OEM yang tersimpan." to R.string.legacy_ext_362311fc5830d6,
-    "Tidak dikompilasi di kernel ini" to R.string.legacy_ext_8bb874830e7b6c,
-    "Tidak ditemukan rekaman kernel panic, ramoops pstore, atau crash kernel pada sesi boot terakhir." to R.string.legacy_ext_fa4cb6df57a4ac,
-    "Tidak terbaca" to R.string.legacy_ext_6790bbd9091d88,
-    "Tidak terdeteksi" to R.string.legacy_ext_7d37dbbc1c9b74,
-    "Tidak terdeteksi di sistem" to R.string.legacy_ext_6b2d15bec00afe,
-    "Tidak tersedia di kernel ini" to R.string.legacy_ext_01796f80c72cef,
-    "Timpa Bawaan" to R.string.legacy_ext_f92505d52fb41e,
-    "Timpa config.json aktif dengan cadangan dari /sdcard/Lynx/" to R.string.legacy_ext_f148a3fc1de076,
-    "Tindakan ini akan mengembalikan seluruh governor CPU, frekuensi scaling, limit GPU, dan menghapus kunci watchdog darurat kembali ke setelan aman standar pabrik (OEM)." to R.string.legacy_ext_8dc4653d0e421d,
-    "Tindakan ini akan menyinkronkan ulang pembacaan fuel gauge kernel dan mereset riwayat siklus berjalan (SOT, langkah penurunan 1%, serta statistik konsumsi aplikasi saat ini)." to R.string.legacy_ext_5f5ac32ff7842e,
-    "Tinggi Jendela" to R.string.legacy_ext_40f6cb255cee84,
-    "Tinggi Jendela (Vertikal)" to R.string.legacy_ext_5f79fb4c960af1,
-    "Tinggi [-15]" to R.string.legacy_ext_f6366fa3c0bc00,
-    "Tingkatkan daya tangkap & kecepatan paket Wi-Fi pada chip MediaTek" to R.string.legacy_ext_cf53975c0520fc,
-    "Tips BBR: BBR bekerja paling stabil jika dipasangkan dengan qdisc 'fq' atau 'fq_codel', bukan pfifo_fast." to R.string.legacy_ext_4b2fd3fde689cf,
-    "Tips: Perekaman layar dapat dimulai atau dihentikan kapan saja langsung dari tombol pintas sidebar in-game tanpa perlu keluar ke aplikasi Lynx Companion." to R.string.legacy_ext_a9e13b8ef76065,
-    "Tips: Setiap jendela aplikasi yang aktif membutuhkan memori RAM sekitar 150-250 MB untuk virtual display. Disarankan untuk meminimalkan atau menutup jendela jika Anda memainkan game kompetitif yang haus memori." to R.string.legacy_ext_04be4adae668fd,
-    "Toast Sistem" to R.string.legacy_ext_c639bcbfaceb1c,
-    "Toast Standar Android" to R.string.legacy_ext_104e8def9e75ba,
-    "Toleransi jeda respon interconnect GPU saat bangun dari idle. 0 µs untuk respon frame instan tanpa lag" to R.string.legacy_ext_f94bae38dde8af,
-    "Toleransi panas tinggi • Target Trip 58°C" to R.string.legacy_ext_ae9788d01a75af,
-    "Toleransi tinggi • Clock max" to R.string.legacy_ext_4a022b45b21091,
-    "Tombol Pemicu" to R.string.legacy_ext_53e3ccba2aa197,
-    "Top-App (Game & Aplikasi Aktif)" to R.string.legacy_ext_86bf3033c47b09,
-    "Topologi Silikon & Kluster Inti" to R.string.legacy_ext_9b4412178db1c6,
-    "Total Armor" to R.string.legacy_ext_455304613edc0b,
-    "Total Kapasitas RAM" to R.string.legacy_ext_d60bbf5e183399,
-    "Total Log" to R.string.legacy_ext_8c1b65b555a9d9,
-    "Total Max HP" to R.string.legacy_ext_c37747d1f6d037,
-    "Total Sample" to R.string.legacy_ext_55b10bb5716c91,
-    "Total Transisi" to R.string.legacy_ext_645a4b94cc4d49,
-    "Total Waktu Layar Mati (Deep Sleep + Siaga)" to R.string.legacy_ext_ed94de78f2feac,
-    "Total partial wakelock time:" to R.string.legacy_ext_556e45089e8211,
-    "Touch Boost & Digitizer Game Mode Aktif" to R.string.legacy_ext_ba44cf2a49bfb5,
-    "TouchBoost Aktif" to R.string.legacy_ext_3dd257659f4b85,
-    "Transisi frekuensi halus dan dinamis (1000 µs), latensi 10 ms. Sangat stabil, responsif untuk multitasking harian dengan efisiensi daya optimal." to R.string.legacy_ext_d5721fba666b3f,
-    "Transisi gulir 120Hz, ketikan cepat, dan pergerakan bidikan (aim) merespons seketika tanpa jeda frekuensi." to R.string.legacy_ext_7fbad2a7f3dead,
-    "Trim blok memori flash NAND yang tidak terpakai dan jalankan VACUUM defragmentasi database SQLite." to R.string.legacy_ext_4995cd38f6c129,
-    "Trip point kustom & netralisasi pembatasan vendor" to R.string.legacy_ext_9cbafae9ec2a89,
-    "Trip point kustom, netralisasi Joyose OEM & anti-dimming" to R.string.legacy_ext_3116076208d029,
-    "Trip point profil harus 35–85°C" to R.string.legacy_ext_644fbca698bcec,
-    "Tulis Partisi Sekarang" to R.string.legacy_ext_082f133fe04c13,
-    "Tuning driver radio hardware diterapkan" to R.string.legacy_ext_f44be98509766e,
-    "Turunkan resolusi render untuk mendongkrak kelancaran game berat secara instan tanpa merusak proporsi layar." to R.string.legacy_ext_43dce4e99192b0,
-    "Tutup Daftar Blok Individual" to R.string.legacy_ext_f8ac98abeb2763,
-    "Tutup Log" to R.string.legacy_ext_b310e331e3136e,
-    "Tutup Panel Interface" to R.string.legacy_ext_1027ea1f317cc6,
-    "Tutup Peringatan" to R.string.legacy_ext_372a85329df91d,
-    "Tutup panel" to R.string.legacy_ext_cc66baa5c85706,
-    "Tutup ▲" to R.string.legacy_ext_85c6dffe4fd55a,
-    "UI Sistem" to R.string.legacy_ext_1834ed3e8de082,
-    "URL Server HTTPS (LibreSpeed / File Uji)" to R.string.legacy_ext_8d69127f6096e7,
-    "URL server kustom belum diisi." to R.string.legacy_ext_76bf5f20bfae8e,
-    "URL server speedtest tidak valid" to R.string.legacy_ext_7bcb604179ccf5,
-    "USB Audio Automatic Routing diaktifkan" to R.string.legacy_ext_a2689631f1b94f,
-    "USB Audio Automatic Routing dinonaktifkan" to R.string.legacy_ext_be35caaf8c1af5,
-    "USB Audio DAC" to R.string.legacy_ext_0f80e41a4e458b,
-    "USB Audio DAC & Routing" to R.string.legacy_ext_e7319980cae3b3,
-    "Ubah" to R.string.legacy_ext_0d4e86dd43ca42,
-    "Ubah Kapasitas Target ZRAM" to R.string.legacy_ext_11561c21ae8519,
-    "Ubah nama & parameter" to R.string.legacy_ext_1d29be0ab3a773,
-    "Uji & Pilih Tercepat" to R.string.legacy_ext_df97c97085f922,
-    "Uji 60s ➔" to R.string.legacy_ext_f41c13403438f9,
-    "Uji Download selesai (endpoint hanya Download)" to R.string.legacy_ext_648ba12889c57c,
-    "Uji Kecepatan & Kestabilan" to R.string.legacy_ext_019b2154bcb45e,
-    "Uji Latensi" to R.string.legacy_ext_e0a217999147f8,
-    "Uji Pacing ➔" to R.string.legacy_ext_5c0070b36caacf,
-    "Uji Path" to R.string.legacy_ext_60f3c4ddfd588b,
-    "Uji Path Node Sysfs / Procfs" to R.string.legacy_ext_8e7ef9f4f6ff61,
-    "Uji Ping & Jitter" to R.string.legacy_ext_f99cfa7df90611,
-    "Uji Respons Getar" to R.string.legacy_ext_85ac5f8f705306,
-    "Uji Speedtest" to R.string.legacy_ext_723c0f915f6a86,
-    "Uji Speedtest selesai" to R.string.legacy_ext_1dd458f53e0b59,
-    "Uji cepat hemat data (~10–20 MB), cocok untuk jaringan seluler" to R.string.legacy_ext_a4e9addba89064,
-    "Uji kecepatan unduh, unggah & kestabilan ping secara menyeluruh" to R.string.legacy_ext_aedb3e36024e7d,
-    "Ukuran Baca-Awal (Read-Ahead)" to R.string.legacy_ext_fab97e7f5ab35c,
-    "Ukuran Khusus Aplikasi Ini" to R.string.legacy_ext_66afced2d70df8,
-    "Ukuran ZRAM minimal 128 MB (0.13 GB), atau pilih 0 GB untuk menonaktifkan." to R.string.legacy_ext_2ec0e6dadd60cb,
-    "Ukuran ZRAM tidak valid." to R.string.legacy_ext_873c8fde26a465,
-    "Ukuran berkas melebihi kapasitas partisi!" to R.string.legacy_ext_08038929164d22,
-    "Ukuran memori grafis untuk kelancaran scrolling antarmuka." to R.string.legacy_ext_982bc4f60d14cf,
-    "Ultra Smooth — Frame Pacing Sangat Stabil" to R.string.legacy_ext_07ab595604b880,
-    "Unduh Cepat" to R.string.legacy_ext_7a115322f432ba,
-    "Universal Android Video Engine" to R.string.legacy_ext_042353d82abded,
-    "Unpark Semua Core (Anti-Stutter)" to R.string.legacy_ext_4636d944daa631,
-    "Untuk ZRAM, 0 KB sangat disarankan agar pembacaan memori tetap instan." to R.string.legacy_ext_fd7c3d6ce0e78f,
-    "User preferred display mode: null" to R.string.legacy_ext_16fc581b2271b1,
-    "Utamakan decoder hardware OMX sambil tetap mempertahankan dukungan Codec2 jika tersedia." to R.string.legacy_ext_9efb4fcf1a3fdb,
-    "Utamakan ping stabil & kurangi jeda saat bermain" to R.string.legacy_ext_a31ad0fc3f2df9,
-    "Utilitas Pemeliharaan 1-Sentuh" to R.string.legacy_ext_b08b6b6dee239c,
-    "VAULT CADANGAN & RESTORASI" to R.string.legacy_ext_ab7b80935b18b1,
-    "VFS Cache Pressure (Penyimpanan Cache File)" to R.string.legacy_ext_48a476e336b5a6,
-    "VIDEO" to R.string.legacy_ext_dab2f4fa8539c2,
-    "VSync dikembalikan ke mode hybrid" to R.string.legacy_ext_7f1622c2e35a04,
-    "Variasi Frametime Terdeteksi" to R.string.legacy_ext_affe76fcfd8dff,
-    "Vendor & Sensor" to R.string.legacy_ext_e108a9652753ff,
-    "Versi Mesin Kernel" to R.string.legacy_ext_e4117742c64fb6,
-    "Versi protokol kontrol media Bluetooth (persist.bluetooth.avrcpversion) untuk kompatibilitas tombol TWS & head-unit mobil" to R.string.legacy_ext_9d70121f30661c,
-    "Video" to R.string.legacy_ext_bc17c1f0179a88,
-    "Video hasil rekaman otomatis terindeks ke Galeri / Google Photos dan tersimpan dalam format MP4 (H.264 / AAC)." to R.string.legacy_ext_1dafc720a99acc,
-    "Visualisasi langkah penurunan daya per-1% dari kernel" to R.string.legacy_ext_80522b4d99b81b,
-    "Volume dan filesystem aktif dalam kategori ini" to R.string.legacy_ext_8b1877513d78cb,
-    "Vulkan Backend Aktif" to R.string.legacy_ext_c52569f09c4e0f,
-    "Waktu Baterai" to R.string.legacy_ext_211c63d514ce70,
-    "Waktu Jeda TCP Keepalive" to R.string.legacy_ext_444494fe8262ef,
-    "Waktu Timeout Soket FIN" to R.string.legacy_ext_2503cb8c054107,
-    "Waktu jeda antar pemindaian halaman KSM agar penggunaan CPU tetap hemat" to R.string.legacy_ext_221eeffcb64e6b,
-    "Waktu maksimal data baru mengantre di RAM sebelum disimpan ke memori internal." to R.string.legacy_ext_b052ab54548802,
-    "Waktu penahanan clock tinggi (menjaga FPS stabil)" to R.string.legacy_ext_71dc7b9d0d4f7b,
-    "Waktu tidak diketahui" to R.string.legacy_ext_b75dd3ed434609,
-    "Waktu tunggu (dalam detik) sebelum perangkat reboot otomatis saat kernel mengalami panic fatal (0 = jangan reboot)." to R.string.legacy_ext_19e6bc4fa69f43,
-    "Warna Aksen Antarmuka" to R.string.legacy_ext_ee87c57d647a15,
-    "Wi-Fi & Jaringan" to R.string.legacy_ext_3e25428c6dc9ff,
-    "Wi-Fi & Jaringan Sistem" to R.string.legacy_ext_31c8b555344411,
-    "Wi-Fi Low-Latency HAL dipulihkan" to R.string.legacy_ext_70a6af897fad97,
-    "Wi-Fi Terhubung" to R.string.legacy_ext_f5c4dfef916e8a,
-    "Wi-Fi low latency & prioritas paket" to R.string.legacy_ext_1a824d2a148178,
-    "Window blurs tidak didukung pada Android < 12." to R.string.legacy_ext_e9e067588f6f9c,
-    "Write Wakeup Threshold (Batas Isi Ulang)" to R.string.legacy_ext_35872cdf592baa,
-    "ZRAM bekerja di dalam RAM. Ukuran Baca-Awal (Read-Ahead) 0 KB paling disarankan agar tetap responsif." to R.string.legacy_ext_d37ba53de7281f,
-    "ZRAM berhasil dinonaktifkan." to R.string.legacy_ext_6787b5b2f8dbe2,
-    "[Dmesg kosong atau tidak ada entri yang cocok dengan filter]" to R.string.legacy_ext_c09bd733bb9835,
-    "[Log daemon lynxd masih kosong atau file belum dibuat]" to R.string.legacy_ext_7d4b2447547d5f,
-    "audio/" to R.string.legacy_ext_dbde7b610ba82d,
-    "kembali ke" to R.string.legacy_ext_dc7cce66280ee9,
-    "manual select" to R.string.legacy_ext_cc5c41e83a9796,
-    "mode " to R.string.legacy_ext_6fb0167eb5706e,
-    "mode=freeform" to R.string.legacy_ext_1eb3a5f4538394,
-    "swapoff gagal memindahkan halaman ZRAM kembali ke RAM (memori sistem sedang sibuk)." to R.string.legacy_ext_1fdd3eb3de2fd8,
-    "video/" to R.string.legacy_ext_65679de1d219f3,
-    "video/av01" to R.string.legacy_ext_c6ca96901877a0,
-    "video/avc" to R.string.legacy_ext_6fb227a3df0812,
-    "video/hevc" to R.string.legacy_ext_596ea2cb8a7100,
-    "video/mp4" to R.string.legacy_ext_aea6f28cdf71dd,
-    "video/x-vnd.on2.vp9" to R.string.legacy_ext_9849f16879695b,
-    "| Persentase | Waktu Capai | Daya (W) | Arus (mA) | Suhu (°C) | Tahap IC |" to R.string.legacy_ext_fcb8a641fd3f6c,
-    "• Akses Notifikasi: Memerlukan izin Notification Listener agar dapat mendeteksi pesan masuk dari aplikasi chat/pesan." to R.string.legacy_ext_c876381dd40865,
-    "• Dynamic Zero-Latch Downclocking: Lynx secara cerdas menaikkan clock GPU ke \$631 - 950 MHz saat terjadi interaksi sentuh dan langsung menurunkannya ke \$300 MHz saat idle demi menghemat baterai." to R.string.legacy_ext_e3a064192d39e5,
-    "• Maksimal (76-100%): Akselerasi instan tanpa kompromi daya." to R.string.legacy_ext_335e80f8ad67f0,
-    "• Motherboard Bypass Charging: Fitur yang menyalurkan listrik dari kabel langsung ke motherboard ponsel saat bermain game, mencegah siklus pengisian baterai berulang dan menjaga suhu tetap dingin." to R.string.legacy_ext_077a2dcc027c56,
-    "• Pengawasan Suhu Multi-Sensor: Menghindarkan SoC dari penurunan performa mendadak (*thermal throttling*) dengan menjaga batas toleransi panas di bawah ambang batas OEM." to R.string.legacy_ext_05c81a31bc7251,
-    "• Sampling Rate Boost: Memaksa digitizer IC hardware ke kecepatan baca maksimal (hingga 240Hz/480Hz)." to R.string.legacy_ext_105c41bae712c4,
-    "• Sampling Rate Boost: Meningkatkan touch report rate hingga batas maksimal hardware digitizer (240Hz - 480Hz)." to R.string.legacy_ext_7ce9bd86e0029b,
-    "• Stabilitas Frame: Grafik gelombang bezier yang memvisualisasikan konsistensi frame tanpa stuttering." to R.string.legacy_ext_5d17134fa7ce60,
-    "⚙️ MODE KUSTOM SIAGA" to R.string.legacy_ext_ee90d5cefe9637,
-    "⚙️ Parameter Kustom" to R.string.legacy_ext_5e2e5aebb0936a,
-    "⚠️ Colok charger untuk mengaktifkan Bypass" to R.string.legacy_ext_cb19a13649f7b4,
-    "⚡ Boost RAM & Hapus Cache" to R.string.legacy_ext_cbf4edf39e1378,
-    "⚡ CPU Big (Performa)" to R.string.legacy_ext_a50c7458bf475d,
-    "⚡ MODE HYPER SIAGA" to R.string.legacy_ext_0916600020a694,
-    "⚡ Mengekstrak paket dan menjalankan AnyKernel3 installer..." to R.string.legacy_ext_9f41b7794b3bd2,
-    "⚡ Menuliskan citra ke partisi fisik via kernel I/O..." to R.string.legacy_ext_54b30bd9bdf799,
-    "⚡ OTOMATIS" to R.string.legacy_ext_b6da1a5d3a77ce,
-    "⚡ Override aktif" to R.string.legacy_ext_72c2f20585d8d3,
-    "⚡ Sedang Membersihkan..." to R.string.legacy_ext_464c75da5b7d3a,
-    "✅ Decoder video berhasil dipulihkan! Mediaserver telah di-restart bersih tanpa reboot." to R.string.legacy_ext_a8aa94de4c68cf,
-    "✅ Layanan media berhasil dipulihkan & Mediaserver di-restart!" to R.string.legacy_ext_0dde995acd7bc7,
-    "✅ Layanan media berhasil dipulihkan!" to R.string.legacy_ext_6258673e7b62a0,
-    "✅ Pengaturan decoder berhasil diterapkan! Layanan media telah dimuat ulang bersih." to R.string.legacy_ext_6ee940a71e15a6,
-    "✅ Shader cache berhasil dibersihkan & integritas pipeline GPU direfresh!" to R.string.legacy_ext_d4bbe16b3be1b8,
-    "✎ Kustom" to R.string.legacy_ext_7a453d858d1938,
-    "❄️ MODE SEJUK SIAGA" to R.string.legacy_ext_a27b473933f2cc,
-    "❌ Flashing kernel gagal atau mengalami error." to R.string.legacy_ext_359cc4e0bded8e,
-    "🌡️ Suhu" to R.string.legacy_ext_351b3356a3b228,
-    "🎮 Throttling GPU Grafis" to R.string.legacy_ext_790bb12d55e2bf,
-    "💾 Memori & ZRAM" to R.string.legacy_ext_8679064d40349c,
-    "📦 Menjalankan Auto Pre-Flash Backup partisi boot aktif..." to R.string.legacy_ext_1ca93e3ceed1c8,
-    "📦 Menjalankan Auto Pre-Flash Backup untuk pemulihan..." to R.string.legacy_ext_138737b678a6fb,
-    "📱 Layar & Anti-Dimming" to R.string.legacy_ext_0bc1ccf6ae415a,
-    "📶 Jaringan (WLAN)" to R.string.legacy_ext_afbad6b6f7d771,
-    "🔄 Melakukan sinkronisasi memori NAND flash (sync)..." to R.string.legacy_ext_05e47dc2ff355d,
-    "🔊 Kalibrasi Audio" to R.string.legacy_ext_5c40f1019df418,
-    "🔋 Baterai" to R.string.legacy_ext_3ae10e986aec61,
-    "🔋 Daya & Baterai" to R.string.legacy_ext_d0b2e32d1ce8c9,
-    "🔋 Pengisian Baterai" to R.string.legacy_ext_74bd0633b2f793,
-    "🔒 TLS AKTIF" to R.string.legacy_ext_b1fc9bcd22230d,
-    "🔔 Notifikasi Termal" to R.string.legacy_ext_d257eefe138b6a,
-    "🔥 Suhu & Termal" to R.string.legacy_ext_54cb7110d0c51d,
-    "🖥️ Monitor Layar" to R.string.legacy_ext_549689f25234ad,
-    "🛡️ Auto Pre-Flash Backup: AKTIF" to R.string.legacy_ext_030430ee351e9e,
-    // Pass 2 Extended UI Translations
-    " (Direkomendasikan)" to R.string.legacy_ext2_7f36329490810a,
-    " }}) dikelola otomatis oleh Android" to R.string.legacy_ext2_d68d69c8296e82,
-    ").uppercase()} (AKTIF)" to R.string.legacy_ext2_205da329187788,
-    ")}) — Read-Ahead lebih besar membantu mempercepat baca file besar." to R.string.legacy_ext2_88a777b3f0f6a0,
-    ")}. Paket Game Driver eksternal tidak terpasang di ROM ini." to R.string.legacy_ext2_fee5bca5612229,
-    "+30% (Agresif)" to R.string.legacy_ext2_0a8f9275e59e56,
-    "100% Asli" to R.string.legacy_ext2_ce74ffada1d6b6,
-    "20ms (Agresif)" to R.string.legacy_ext2_604eb2f982ee61,
-    "24 Mbps • Ultra Studio (~180 MB/mnt)" to R.string.legacy_ext2_2629469aa28d5c,
-    "256 • Sekuensial" to R.string.legacy_ext2_be1b55ff94c631,
-    "512 • Besar" to R.string.legacy_ext2_4ae2568a110919,
-    "512 • Maks" to R.string.legacy_ext2_04c96ea69e944f,
-    "64 KB • Acak 4K" to R.string.legacy_ext2_84dfda43ac5043,
-    "AAudio MMAP Direct DMA diaktifkan" to R.string.legacy_ext2_bcc95f36fee2e8,
-    "ADB Wireless Keep-Alive dinonaktifkan" to R.string.legacy_ext2_6bf646f432ae95,
-    "ADPF Render Hint Manager diaktifkan" to R.string.legacy_ext2_a65cfa8f9ec9dc,
-    "ADPF Render Hint Manager dimatikan" to R.string.legacy_ext2_4ace99a2087d2c,
-    "ALAT GAME" to R.string.legacy_ext2_7db6c5da76366c,
-    "ALGORITMA TCP CONGESTION" to R.string.legacy_ext2_421be4fc6033d2,
-    "ANR (MACET)" to R.string.legacy_ext2_4075a978d8b377,
-    "ASoC Codec Pop/Click Idle Guard (pmdown_time=0) diaktifkan" to R.string.legacy_ext2_352c3440e24a61,
-    "Adaptif" to R.string.legacy_ext2_d781cd2d5ce9eb,
-    "Agresivitas ZRAM (Swappiness)" to R.string.legacy_ext2_57d3f8a5b9fb09,
-    "Aktifkan" to R.string.legacy_ext2_b2fe94f1043df6,
-    "Aktifkan Engine KCAL Kernel" to R.string.legacy_ext2_9ba88a69f4161a,
-    "Aktifkan Override" to R.string.legacy_ext2_5c9756d4d091a9,
-    "Aktivitas CPU Real-Time" to R.string.legacy_ext2_e7f59947477049,
-    "Alasan Boot (Boot Reason)" to R.string.legacy_ext2_b4a24a63ddd9ca,
-    "Algoritma Kernel Linux" to R.string.legacy_ext2_0fb750e02817f0,
-    "Algoritma Transmisi (TCP)" to R.string.legacy_ext2_bdda3de546e101,
-    "Alokasi Cache Tekstur" to R.string.legacy_ext2_bd5f03aa0452e0,
-    "Analisis Frame SurfaceFlinger" to R.string.legacy_ext2_c6c97ac6397c30,
-    "AnyKernel3 Flasher & Backup / Restore Citra Boot" to R.string.legacy_ext2_c96827040c8c25,
-    "App Standalone (app.mountx)" to R.string.legacy_ext2_d5fe47d71fb0e1,
-    "Asli (Native)" to R.string.legacy_ext2_87d34518dfb489,
-    "Asynchronous Shader Pipeline diaktifkan" to R.string.legacy_ext2_4e9494f385c2fc,
-    "Audit Fuel Gauge Kernel vs Spesifikasi" to R.string.legacy_ext2_b7cfd27f77c682,
-    "Auto Run Boot" to R.string.legacy_ext2_9fb215626a1a30,
-    "Auto-Cut 100% • Pengisian Dihentikan" to R.string.legacy_ext2_fb7857f7f621cf,
-    "BACKEND ENGINE WINDOW" to R.string.legacy_ext2_8724aff8d84f24,
-    "BASELINE OEM" to R.string.legacy_ext2_4aa458bf953528,
-    "BENTUK ANTARMUKA UTAMA" to R.string.legacy_ext2_5188fd02a8d7db,
-    "BUKA LIMIT FPS GAME" to R.string.legacy_ext2_d3cf34d4fcbea1,
-    "Backend render Vulkan, buffer swapchain & shader cache" to R.string.legacy_ext2_164e169a482bc3,
-    "Background (Tugas Latar Belakang)" to R.string.legacy_ext2_1c233f109ff877,
-    "Basis Auto (AI)" to R.string.legacy_ext2_7e5b6d93312d7e,
-    "Basis Mount" to R.string.legacy_ext2_4340edabaf41c2,
-    "Batalkan Pengujian" to R.string.legacy_ext2_3281e7a4c467be,
-    "Bebas" to R.string.legacy_ext2_aae69c1b50e0cb,
-    "Bench Pengisian Sesi" to R.string.legacy_ext2_3bde8e11ac1293,
-    "Bersih!" to R.string.legacy_ext2_34a61eec64bc83,
-    "Besar" to R.string.legacy_ext2_0370e213f85538,
-    "Bias Big Cores (-100 s/d +100)" to R.string.legacy_ext2_f45c126686cdb5,
-    "Bias Little Cores (-100 s/d +100)" to R.string.legacy_ext2_4378bb424a7de0,
-    "Bilah Samping" to R.string.legacy_ext2_1ad87d67831d93,
-    "Bilah Samping (Edge Drawer)" to R.string.legacy_ext2_7a71d6b3b41936,
-    "Bisu" to R.string.legacy_ext2_4133c95e1a4273,
-    "Blok Loopback (loop*)" to R.string.legacy_ext2_e6257d060beff0,
-    "Blok RAMDisk (ram*)" to R.string.legacy_ext2_17fbebeecb9c66,
-    "Blok Target" to R.string.legacy_ext2_f97beba7de873e,
-    "Blok ZRAM Swap (zram*)" to R.string.legacy_ext2_159a00cdda3b8c,
-    "Bluetooth A2DP Crackle & Drift Guard diaktifkan" to R.string.legacy_ext2_2f9934d2d9b17e,
-    "Bluetooth A2DP Drift Guard dinonaktifkan" to R.string.legacy_ext2_d747534b275d3b,
-    "Bluetooth Absolute Volume dinonaktifkan (Volume HP & TWS terpisah)" to R.string.legacy_ext2_8b79359158a557,
-    "Bluetooth HFP SWB HD Voice & NREC Bypass diaktifkan" to R.string.legacy_ext2_80f317b6353697,
-    "Buka" to R.string.legacy_ext2_a82a3cd50dd47b,
-    "Buka Forensik & Analisis Crash" to R.string.legacy_ext2_f5f144f07d68da,
-    "Buka Ookla" to R.string.legacy_ext2_03e972c82182ae,
-    "Buka Overlay" to R.string.legacy_ext2_25e0b64024ed9a,
-    "Bypass (Rawan Error)" to R.string.legacy_ext2_75a04470dcca3a,
-    "C-States Terintegrasi" to R.string.legacy_ext2_4a6e7a592b15b5,
-    "CATATAN KARAKTERISTIK" to R.string.legacy_ext2_0c24cc4b3c6172,
-    "COLOK CHARGER" to R.string.legacy_ext2_8b69265d455300,
-    "COUNTDOWN TAKTIS REAL-TIME" to R.string.legacy_ext2_6ae542687eeb88,
-    "CPU & Penjadwal" to R.string.legacy_ext2_134b64f349a14e,
-    "Campuran (Game + Mikrofon)" to R.string.legacy_ext2_787570dc091b2f,
-    "Cari" to R.string.legacy_ext2_3f2275d79afbaf,
-    "Cari codec (mis. avc, hevc, vp9, mtk)..." to R.string.legacy_ext2_2b6872774695e5,
-    "Cari keyword teks di dmesg..." to R.string.legacy_ext2_c9445e7ca86d5b,
-    "Cari nama DNS, AdBlock, Quad9, Mullvad..." to R.string.legacy_ext2_30348d143cea16,
-    "Clock Terkunci" to R.string.legacy_ext2_c337c2e5bb3430,
-    "Codec Bluetooth, LDAC & AVRCP" to R.string.legacy_ext2_429a273bf7e442,
-    "Compatibility Override (Kontrol PHH GSI)" to R.string.legacy_ext2_baebb749c008b4,
-    "Compositor & Pipeline HWUI" to R.string.legacy_ext2_7ed2905169229d,
-    "Contoh: Optimasi Cache I/O" to R.string.legacy_ext2_92dbac5bbea0cb,
-    "Custom Hostname DoT" to R.string.legacy_ext2_5f00dce732480a,
-    "DEEP SLEEP OPTIMAL" to R.string.legacy_ext2_7deb15db364e32,
-    "DIBATALKAN" to R.string.legacy_ext2_ac478810e4922d,
-    "DIBATASI" to R.string.legacy_ext2_3de859a3a95734,
-    "DILINDUNGI" to R.string.legacy_ext2_c4899f944f55d5,
-    "DIREKOMENDASIKAN" to R.string.legacy_ext2_0f1605813e259e,
-    "DISTRIBUSI FRAMETIME LENGKAP" to R.string.legacy_ext2_e3e409ff43a516,
-    "DISTRIBUSI FRAMETIME REAL-TIME" to R.string.legacy_ext2_97f287efbc04d6,
-    "Dampak & Analisis Risiko Silikon" to R.string.legacy_ext2_7f89500ae05067,
-    "Deteksi Crash, Last Kmsg, Dropbox & Daemon" to R.string.legacy_ext2_2910a5d5b307c7,
-    "Dibatasi" to R.string.legacy_ext2_7d49f28b648cee,
-    "Dicabut" to R.string.legacy_ext2_d58300453525dd,
-    "Dinamis" to R.string.legacy_ext2_d734932cd34e88,
-    "Dinamis (OEM Default)" to R.string.legacy_ext2_08a4cda44d019e,
-    "Dinamis Auto" to R.string.legacy_ext2_31171deca3708e,
-    "Direct DAC 32KB Offload Buffer diaktifkan" to R.string.legacy_ext2_035d7e83b79586,
-    "Disk Dijaga" to R.string.legacy_ext2_b6783393c55393,
-    "Disk Target" to R.string.legacy_ext2_4a6b14b91a7e6d,
-    "Driver Hardware Kernel" to R.string.legacy_ext2_b7a7c2afcc0e0f,
-    "Dua kolom kompak pro gaming" to R.string.legacy_ext2_d04a689d9e6c85,
-    "EFISIENSI SIAGA & DEEP SLEEP" to R.string.legacy_ext2_c4f9f757708c42,
-    "EGL Multi-File Shader Cache dimatikan" to R.string.legacy_ext2_91aefefa3278c4,
-    "ENERGI MASUK" to R.string.legacy_ext2_50e839c1b82c9d,
-    "Edit Skrip Shell" to R.string.legacy_ext2_2cc2c7072c6d81,
-    "Efisien" to R.string.legacy_ext2_537f9da0ab746d,
-    "Efisiensi" to R.string.legacy_ext2_5e86dca0ac4fe3,
-    "Efisiensi Little" to R.string.legacy_ext2_f9d1eb3f4f6cfa,
-    "Efisiensi Pemrosesan Antrean" to R.string.legacy_ext2_29155a3144ed00,
-    "Eksternal" to R.string.legacy_ext2_1afb97ed68984a,
-    "Ekstra" to R.string.legacy_ext2_af94688a1e2129,
-    "Empat blok grid simetris" to R.string.legacy_ext2_0a01a88d859fb4,
-    "Fine Media Volume Steps (30-Step Precision) diaktifkan" to R.string.legacy_ext2_44bc87dd358551,
-    "Fitur Unggulan" to R.string.legacy_ext2_c90beafb618a2d,
-    "Flush Buffer Log" to R.string.legacy_ext2_390a9b7c3a4a8b,
-    "Freeform ROM Native" to R.string.legacy_ext2_289a5e522f3807,
-    "GPU Wake Nice Priority (-20 s/d 19)" to R.string.legacy_ext2_7b54d31d56901a,
-    "Game Murni" to R.string.legacy_ext2_1ab6ea1373634a,
-    "Game Target" to R.string.legacy_ext2_95f069b1ca0a1b,
-    "Ganti" to R.string.legacy_ext2_0dfd02112e86f5,
-    "Gaya" to R.string.legacy_ext2_d0a2b8720f8ca9,
-    "Gaya HUD konsol genggam" to R.string.legacy_ext2_7e495b07c57635,
-    "Halus" to R.string.legacy_ext2_d90ccd9a5797f2,
-    "Hening" to R.string.legacy_ext2_29490cafcbc3b7,
-    "Hentikan & Catat Sesi" to R.string.legacy_ext2_c0048b33dbab8f,
-    "Hi-Res 24-Bit PCM Offload & Sinc Resampler (Quality 7) diaktifkan" to R.string.legacy_ext2_01cfb2b3bc93a0,
-    "Histori Benchmarking Siap" to R.string.legacy_ext2_865c177fdd0da8,
-    "Identitas Kernel & Stabilitas Crash" to R.string.legacy_ext2_efd80eb05272f4,
-    "Ikuti OEM" to R.string.legacy_ext2_27e703e11a084c,
-    "In-Call Voice & Fluence Routing Fix diaktifkan" to R.string.legacy_ext2_f6f462bfdfed25,
-    "Info Teknis & Path" to R.string.legacy_ext2_a23f1aa99d3b49,
-    "Inspeksi Blok Individual (Lanjutan)" to R.string.legacy_ext2_a944350466200b,
-    "Instan" to R.string.legacy_ext2_745bc3fb144557,
-    "Integrasi MountX" to R.string.legacy_ext2_6a5bff84d72c7d,
-    "Interkoneksi Bus" to R.string.legacy_ext2_058e98c771b55a,
-    "Isolasi Tugas & CPU Sets" to R.string.legacy_ext2_142fcc3fe8e27e,
-    "Jangan tampilkan lagi" to R.string.legacy_ext2_638021bed95254,
-    "KATEGORI" to R.string.legacy_ext2_71dd91c82519f3,
-    "KEKUATAN" to R.string.legacy_ext2_e0eefd0bf1efff,
-    "KESEHATAN & KAPASITAS SEL" to R.string.legacy_ext2_729c49dd9d3c9b,
-    "KESEHATAN FLASH (WEAR LEVEL)" to R.string.legacy_ext2_02e04b73209f7e,
-    "KOMPILATOR" to R.string.legacy_ext2_4303bffe6c5b28,
-    "Kalibrasi Hardware Panel (KCAL)" to R.string.legacy_ext2_f1db1383f7e202,
-    "Kalibrasi Sekarang" to R.string.legacy_ext2_f2bd2e23a6c73a,
-    "Kalkulator" to R.string.legacy_ext2_617f3f74f3c613,
-    "Kapasitas Antrean Data" to R.string.legacy_ext2_929a17aaa927f1,
-    "Kapasitas Desain OEM" to R.string.legacy_ext2_c086089d6d49dc,
-    "Kapasitas EAS" to R.string.legacy_ext2_1c3eacf893a5db,
-    "Kapasitas Fisik Aktual" to R.string.legacy_ext2_c5a2269c727885,
-    "Kapasitas Sel Beroperasi Adaptif" to R.string.legacy_ext2_7db781531fce61,
-    "Kapasitas Target ZRAM (GB)" to R.string.legacy_ext2_fd611f01e80c73,
-    "Kapasitas Terserap" to R.string.legacy_ext2_6f81f7816ca7a8,
-    "Kapsul Melayang (Atas)" to R.string.legacy_ext2_74c7b6135dca4b,
-    "Kapsul Melayang (Bawah)" to R.string.legacy_ext2_de9fda101c2854,
-    "Katalog Private DNS (DoT)" to R.string.legacy_ext2_369dd868a773a6,
-    "Katalog Sysfs Dinamis Universal" to R.string.legacy_ext2_5f078165680f07,
-    "Kategori Dikunci oleh MountX" to R.string.legacy_ext2_426f1e396b6e15,
-    "Kebijakan Hotplug & Core Parking" to R.string.legacy_ext2_47acc129cc3c8c,
-    "Kecepatan Unduh" to R.string.legacy_ext2_83eec2d9228c91,
-    "Kecepatan Unduh, Unggah & Kestabilan Ping" to R.string.legacy_ext2_5ed70d7dfa55d9,
-    "Kecepatan Unggah" to R.string.legacy_ext2_7c47ad9df96315,
-    "Kembalikan" to R.string.legacy_ext2_730165921e59b9,
-    "Kembalikan Setelan Media?" to R.string.legacy_ext2_568e0a9e714686,
-    "Kernel Panic, Dropbox Crash, Log Daemon & Ring Buffer Dmesg" to R.string.legacy_ext2_3016712d2c2fd0,
-    "Kernel menolak perubahan VM page-cluster" to R.string.legacy_ext2_1fc442a27da9b5,
-    "Kernel menolak perubahan ambang entropi" to R.string.legacy_ext2_7c39323b197b10,
-    "Ketik nilai..." to R.string.legacy_ext2_04795e1fd893c1,
-    "Klik Singkat (25ms)" to R.string.legacy_ext2_d0837b4e9365a7,
-    "Kompak" to R.string.legacy_ext2_596f17613ef88d,
-    "Kompaksi RAM" to R.string.legacy_ext2_919c482f5d7fc9,
-    "Kompensasi VBAT LRA diaktifkan" to R.string.legacy_ext2_ddce13ccebeaae,
-    "Kompensasi VBAT LRA dinonaktifkan" to R.string.legacy_ext2_43fbe2dfbdbaee,
-    "Koneksi Kabel / Ethernet" to R.string.legacy_ext2_726fa09d1a9ade,
-    "Konfigurasi & Diagnostik" to R.string.legacy_ext2_872e52a345fdf3,
-    "Konfigurasi Granular C-States Kernel" to R.string.legacy_ext2_ed11fe3ff37964,
-    "Konfigurasi Parameter Charging di Tuning Engine" to R.string.legacy_ext2_be8827e0d01729,
-    "Konfigurasi Vendor OEM" to R.string.legacy_ext2_0367f091b78f5a,
-    "Konfigurasi komputasi CPU & GPU" to R.string.legacy_ext2_8d3328181a70f3,
-    "Konsol Log Kernel (dmesg)" to R.string.legacy_ext2_e1c303a61e1f9b,
-    "Kontrol Hardware" to R.string.legacy_ext2_7f21291e52c5d0,
-    "LANGKAH OPP" to R.string.legacy_ext2_f3939bc256185f,
-    "LEVEL OPP / POWER" to R.string.legacy_ext2_53c9ba8c93003c,
-    "LLCC-DDR Dinamis" to R.string.legacy_ext2_b5f252aafdefb6,
-    "LOG RIWAYAT PENGUJIAN" to R.string.legacy_ext2_e350dc6a09a3d5,
-    "LOG TERMINAL FLASHING REAL-TIME" to R.string.legacy_ext2_eccc06813e1037,
-    "Lab Benchmark & Optimasi" to R.string.legacy_ext2_d29347f36a5e06,
-    "Langkah clock hardware fisik GPU & pemetaan Power Level driver" to R.string.legacy_ext2_1b88385e1dc9d4,
-    "Lanjutan" to R.string.legacy_ext2_4bf84aed5c7f69,
-    "Latar Belakang" to R.string.legacy_ext2_6fa312a0722174,
-    "Latar Depan" to R.string.legacy_ext2_63f1c4a3d9faad,
-    "Latar [+10]" to R.string.legacy_ext2_d95203effc8a4d,
-    "Lemah" to R.string.legacy_ext2_ae7a1049c11944,
-    "Lengkap" to R.string.legacy_ext2_fd1f28e18dec89,
-    "Lihat Buffer Mentah Kmsg / Dropbox" to R.string.legacy_ext2_e45ff05a43af5d,
-    "Log Diagnostik Decoder Terakhir:" to R.string.legacy_ext2_eb9cbeb7c2df49,
-    "MATRIKS KAPABILITAS VULKAN & HARDWARE" to R.string.legacy_ext2_66609a0f5725ad,
-    "MEMERIKSA ENCODER..." to R.string.legacy_ext2_5711b89f92110b,
-    "METADATA SESI REBOOT TERAKHIR" to R.string.legacy_ext2_6eb5ed71f5e31c,
-    "METRIK ANALITIK SURFACEFLINGER" to R.string.legacy_ext2_bc58a96a31866b,
-    "MONITOR STABILITAS ANDROID" to R.string.legacy_ext2_9d116951ddf965,
-    "Maks 60 FPS" to R.string.legacy_ext2_42efae5cf814e0,
-    "Maks Clock" to R.string.legacy_ext2_884794c6da0a9f,
-    "Maks OPP" to R.string.legacy_ext2_e32d9379e2c1eb,
-    "Maksimalkan kecepatan unduh & streaming" to R.string.legacy_ext2_39b7063a58514f,
-    "Maksimum" to R.string.legacy_ext2_2b16b5a5f7ef60,
-    "Manajer Root" to R.string.legacy_ext2_94d94a06bfc870,
-    "Media Eksternal Terpasang" to R.string.legacy_ext2_7a83e3ec6a1b8f,
-    "Memadatkan ZRAM swap, membersihkan cache kernel L1/L2/L3 (drop_caches 3), dan merapikan log crash." to R.string.legacy_ext2_21fe37f44d3e76,
-    "Memantau penggunaan RAM" to R.string.legacy_ext2_ef75e1f2e369fb,
-    "Membaca ring buffer kernel..." to R.string.legacy_ext2_5bae07c567aeef,
-    "Membersihkan Cache Latar..." to R.string.legacy_ext2_14301d9d60e2fa,
-    "Membersihkan Shader..." to R.string.legacy_ext2_e34ff057f99b80,
-    "Membersihkan..." to R.string.legacy_ext2_46bcf900f93306,
-    "Membuat Arsip Diagnostik..." to R.string.legacy_ext2_2eef738e290dbe,
-    "Memeriksa..." to R.string.legacy_ext2_2e34c11916658a,
-    "Memerlukan Penyelidikan" to R.string.legacy_ext2_09f921b10f4a7f,
-    "Memilih..." to R.string.legacy_ext2_010316b541e2c6,
-    "Memproses..." to R.string.legacy_ext2_5f2061cbdf8fe6,
-    "Memulihkan Decoder..." to R.string.legacy_ext2_488935689f1db7,
-    "Menerapkan..." to R.string.legacy_ext2_18859b5b24f963,
-    "Mengekspor..." to R.string.legacy_ext2_53aaace7dec924,
-    "Menguji Ping..." to R.string.legacy_ext2_ebabd3ef04d3d4,
-    "Menguji..." to R.string.legacy_ext2_5af5f43738983c,
-    "Merestart Layanan Media..." to R.string.legacy_ext2_ac2b2180f08f83,
-    "Metrik" to R.string.legacy_ext2_b3750f4e13abcc,
-    "Mikro-Tweak Penjadwal Silikon" to R.string.legacy_ext2_1ae0aa5a96fc62,
-    "Mikrofon Saja" to R.string.legacy_ext2_4b6e6afc12042d,
-    "Monitor Tautan & Radio" to R.string.legacy_ext2_f33f13ee85d94a,
-    "Naik" to R.string.legacy_ext2_6614c11e559be2,
-    "Nama / Label Skrip" to R.string.legacy_ext2_be59c9e2bf87ce,
-    "Nama: " to R.string.legacy_ext2_2c738c93e27d4d,
-    "Netralkan Pembatasan OEM (Joyose / GOS)" to R.string.legacy_ext2_2dfd629d726891,
-    "Nilai Armor / Resist" to R.string.legacy_ext2_ca8b5b64963067,
-    "Nilai Parameter" to R.string.legacy_ext2_5e767c638a6c14,
-    "Nonaktifkan Feedback" to R.string.legacy_ext2_d0073e758fd868,
-    "Nonaktifkan Phantom Process Guard" to R.string.legacy_ext2_bdd52b0ba8cc32,
-    "Nonaktifkan Verifier Install APK via ADB" to R.string.legacy_ext2_457b91aed794d7,
-    "Nonaktifkan ZRAM (0 GB)" to R.string.legacy_ext2_581ae60526943e,
-    "Nonaktifkan ZRAM?" to R.string.legacy_ext2_1e414f66beeb74,
-    "OEM Plafon" to R.string.legacy_ext2_3245840c1e1dd3,
-    "OFF: Nol latency bangun ALU shader (Esports)" to R.string.legacy_ext2_d7c2196b7f675f,
-    "OFF: System Cache bersama CPU/DSP" to R.string.legacy_ext2_fa590cd527dec5,
-    "OUTPUT LOG DEXOPT" to R.string.legacy_ext2_56ce7bc1c828af,
-    "Opsi" to R.string.legacy_ext2_69e55a8d5bb165,
-    "Opsi Dev" to R.string.legacy_ext2_20040b844f842b,
-    "Opsi Lanjutan & Persistensi" to R.string.legacy_ext2_96b87da6bcaa08,
-    "Optimal (0 Terlewat)" to R.string.legacy_ext2_99ba8b0282f896,
-    "Optimasi Driver Radio Hardware" to R.string.legacy_ext2_487b5268169e77,
-    "Optimasi Driver Radio MediaTek" to R.string.legacy_ext2_d7fe15e7310e93,
-    "Optimasi Driver Radio Qualcomm" to R.string.legacy_ext2_55990f26504ede,
-    "Optimasi Driver Radio Unisoc" to R.string.legacy_ext2_010fc87bcf9da8,
-    "Optimasi I/O Storage, RAM & Kernel" to R.string.legacy_ext2_2e4a7f22fc2ac2,
-    "Optimasi Sinyal & Radio Wi-Fi" to R.string.legacy_ext2_8eee256c81640c,
-    "Optimasi blok UFS / eMMC" to R.string.legacy_ext2_e9fbed875f6e72,
-    "Optimasi silikon hardware GPU & respon sentuhan" to R.string.legacy_ext2_023c2ddee1c957,
-    "Overlay melayang bebas" to R.string.legacy_ext2_acb208f0b360e4,
-    "PANDUAN & GESTUR PENGGUNAAN" to R.string.legacy_ext2_7db054c24553b7,
-    "PARAMETER SUBSISTEM TAMBAHAN" to R.string.legacy_ext2_2cae912d34f5ac,
-    "PENURUN RESOLUSI GAME (BOOSTER FPS)" to R.string.legacy_ext2_97a12e07f3994a,
-    "PETUNJUK VENDOR KERNEL (#):" to R.string.legacy_ext2_bf7dd6bbd58bb9,
-    "PING NORMAL" to R.string.legacy_ext2_25edd182556323,
-    "PING UNDUH" to R.string.legacy_ext2_9ef7cad8392dd4,
-    "PING UNGGAH" to R.string.legacy_ext2_8a7832ebbf226e,
-    "PINTASAN PRESET METRIK" to R.string.legacy_ext2_8b67e6f37a1f67,
-    "PREDIKAT STABILITAS" to R.string.legacy_ext2_5f467223c6e95a,
-    "PROGRES LEVEL" to R.string.legacy_ext2_61134d0156e12e,
-    "Panduan" to R.string.legacy_ext2_d9cef3b0218926,
-    "Parameter & Proteksi MountX" to R.string.legacy_ext2_d0c3c410955a36,
-    "Parkir Big" to R.string.legacy_ext2_e72585278b3f06,
-    "Pemulihan & Reboot" to R.string.legacy_ext2_94ec2c0cfb22e8,
-    "Pemulihan Media Stok & Default" to R.string.legacy_ext2_6ee3c084d71f1b,
-    "Pencatatan Statistik Disk (I/O Stats)" to R.string.legacy_ext2_ccbbe27c17561c,
-    "Pengelola Skrip Shell & Boot" to R.string.legacy_ext2_ae94c868494e5e,
-    "Penggunaan RAM Fisik" to R.string.legacy_ext2_761d033979043f,
-    "Penguat sinyal register chip codec (dB Gain)" to R.string.legacy_ext2_991a0867ef26ae,
-    "Pengujian dibatalkan" to R.string.legacy_ext2_5a03a4222b3374,
-    "Penjadwal" to R.string.legacy_ext2_5bbcadac3855db,
-    "Penjadwal I/O (Scheduler)" to R.string.legacy_ext2_e3fd555ed4178c,
-    "Penjadwal Sadar Energi (Energy-Aware EAS)" to R.string.legacy_ext2_30abcef4a752ea,
-    "Penjenuhan" to R.string.legacy_ext2_6efd750d4adc99,
-    "Penjenuhan Halus (CV Tapering)" to R.string.legacy_ext2_2305e433bbc26b,
-    "Penyeimbangan" to R.string.legacy_ext2_eb74fe76994747,
-    "Penyesuaian Fleksibel & Anti-Throttling" to R.string.legacy_ext2_7a9e5e7ba1089b,
-    "Penyetelan Framework & Kelancaran UI" to R.string.legacy_ext2_71838fb2228a57,
-    "Penyetelan bilah navigasi dan optimasi kompilasi Ahead-Of-Time (AOT)." to R.string.legacy_ext2_3ef7a7ad2b1ad9,
-    "Perbaikan Bluetooth bisu, efek DSP & telepon GSI" to R.string.legacy_ext2_a2940eb4e37675,
-    "Perbarui Patokan" to R.string.legacy_ext2_5da5eee7324c7c,
-    "Perbarui Skrip" to R.string.legacy_ext2_7f1fe640b2b28b,
-    "Percepat Koneksi Awal (Fast Open)" to R.string.legacy_ext2_9cdc66fad89ef3,
-    "Peredam Log Konsol Kernel (Printk Silent)" to R.string.legacy_ext2_d2226d711c0536,
-    "Perekam" to R.string.legacy_ext2_9045c4a27ba763,
-    "Perekam frame BLAST, kalkulasi jank 1% low & log sesi" to R.string.legacy_ext2_47be51b67980fb,
-    "Perintah Shell (Bash/Sh Root)" to R.string.legacy_ext2_719144b88eb24e,
-    "Persentase Pengurangan Damage (Armor)" to R.string.legacy_ext2_9675e07eb548e3,
-    "Platform hardware engine & verifikasi pengembang" to R.string.legacy_ext2_4049bbf86e2a73,
-    "Policy 0 (Efisiensi) — Clock" to R.string.legacy_ext2_d684395ae5dfe7,
-    "Port USB" to R.string.legacy_ext2_fd78f6ea287260,
-    "Pra-Pemuatan Efek Visual (Async Shader)" to R.string.legacy_ext2_178b24d538dcb5,
-    "Prioritas Core Menganggur (Prefer Idle)" to R.string.legacy_ext2_2f6403e314a84e,
-    "Prioritas Hardware OMX" to R.string.legacy_ext2_db0e19c171dd00,
-    "Prioritas RAM vs ZRAM" to R.string.legacy_ext2_ea25f408743bbf,
-    "Prioritas kgsl_worker (Wake Nice)" to R.string.legacy_ext2_bb588d101d2c1b,
-    "Prioritas scheduling kernel Linux thread kgsl_worker (-20 s/d 19)" to R.string.legacy_ext2_d168bef1854569,
-    "Prioritas scheduling thread kernel GPU (-20 tertinggi s/d 19)" to R.string.legacy_ext2_abb81eec64fe87,
-    "Prioritas scheduling thread kernel kgsl_worker (-20 tertinggi s/d 19 terendah)." to R.string.legacy_ext2_688c50bac93363,
-    "Private DNS & Pemblokir Iklan" to R.string.legacy_ext2_0df76ae61391f8,
-    "Proporsi SOT, deep sleep & estimasi sisa pemakaian" to R.string.legacy_ext2_9f7fd7adba6406,
-    "Pulsa Panjang (200ms)" to R.string.legacy_ext2_fe8501700994be,
-    "Pure Hardware VSync diaktifkan" to R.string.legacy_ext2_36a384bf43a80b,
-    "Pusat Alat & Lab" to R.string.legacy_ext2_c5616d1387b264,
-    "Qualcomm Fluence Dual-Mic Noise Suppression Bypass diaktifkan" to R.string.legacy_ext2_49f624057668ea,
-    "Qualcomm aptX Adaptive R2.2 & TWS+ dinonaktifkan" to R.string.legacy_ext2_a1bbc04972f9da,
-    "RAM FISIK" to R.string.legacy_ext2_7aeaae20b3880d,
-    "RAM Terpakai" to R.string.legacy_ext2_463cbaa74e32a9,
-    "RASIO SWAPPINESS" to R.string.legacy_ext2_2d3cc985394724,
-    "REGISTER CHARGER & ADC FISIK" to R.string.legacy_ext2_60bd3f2e5a27b3,
-    "REKAMAN BUFFER MENTAH (RAW KMSG)" to R.string.legacy_ext2_2797ca1d40c289,
-    "REKOM" to R.string.legacy_ext2_8000a669f8c93a,
-    "RESPAWNED / SIAP!" to R.string.legacy_ext2_325e46bff89403,
-    "RESPON SENTUHAN (TOUCHBOOST)" to R.string.legacy_ext2_f1fc6ebecc489b,
-    "RIWAYAT SESI BENCHMARK" to R.string.legacy_ext2_30daace5754c18,
-    "Rasio Integritas Sel Nyata" to R.string.legacy_ext2_8b9ff96f68f0c5,
-    "Reboot Abnormal" to R.string.legacy_ext2_45aebaca4499f0,
-    "Redam Gangguan Pemindaian Latar" to R.string.legacy_ext2_9ef740b96b50c2,
-    "Reduksi fragmentasi kernel" to R.string.legacy_ext2_29a4bcf39e44ba,
-    "Register hardware, power collapse & scheduling kernel" to R.string.legacy_ext2_71dc7e37506198,
-    "Regulasi Adaptif (Balanced CC)" to R.string.legacy_ext2_c366fc86a6a4fe,
-    "Regulasi OEM" to R.string.legacy_ext2_4631531d5aa0ba,
-    "Rekaman Terakhir Siap Diputar" to R.string.legacy_ext2_c728f4a361c112,
-    "Rekomendasi" to R.string.legacy_ext2_2bc288eda676af,
-    "Reload AudioServer & Pemulihan OEM" to R.string.legacy_ext2_9de2a84050110a,
-    "Resistansi Internal Sel (ESR)" to R.string.legacy_ext2_7418ebf1b6271b,
-    "Resolusi" to R.string.legacy_ext2_19165bf777fe5b,
-    "Rotasi WALT, C-State Aware, EAS & I/O Boost" to R.string.legacy_ext2_1da5e1f1a3c4f2,
-    "SBC Dual-Channel HD (SBC XQ High Bitrate) diaktifkan" to R.string.legacy_ext2_97c6f1c4a8503a,
-    "SBC Dual-Channel HD dinonaktifkan" to R.string.legacy_ext2_b7bd3a48e2bc62,
-    "SIAGA" to R.string.legacy_ext2_2ac52644dc0d24,
-    "SINYAL RSSI" to R.string.legacy_ext2_7f588a2c143d41,
-    "STOK" to R.string.legacy_ext2_c751c378b1019e,
-    "STUDIO PENGUJIAN PENGISIAN" to R.string.legacy_ext2_c7eb05cc337156,
-    "STUDIO PEREKAM GAME LYNX" to R.string.legacy_ext2_bc37e0d3f746db,
-    "STUDIO PROFILER FRAME PACING" to R.string.legacy_ext2_06978f3c0d4902,
-    "Seluler" to R.string.legacy_ext2_9656bc1db8ea76,
-    "Sembunyikan Buffer Mentah" to R.string.legacy_ext2_8a22e2861f0c99,
-    "Sembunyikan Disk Writeback (Dirty Pages)" to R.string.legacy_ext2_52fec6169c44a6,
-    "Sembunyikan Info Teknis" to R.string.legacy_ext2_1a8e7e8d5decca,
-    "Sensitivitas mikro Novatek, pelindung bezel, SPI clock & IRQ Big-Core" to R.string.legacy_ext2_e1bc598a1c464a,
-    "Siaga" to R.string.legacy_ext2_e75b9e8d257ab0,
-    "Siaga Pengujian Frame Rate & Jitter" to R.string.legacy_ext2_680d5533b98aa0,
-    "Siaga Pengujian Laboratorium" to R.string.legacy_ext2_23359d989cb5e5,
-    "Siap" to R.string.legacy_ext2_791fdbfcb8c516,
-    "Sinkronisasi ADPF Render Thread (Hint Manager)" to R.string.legacy_ext2_9878d8b1925de3,
-    "Sinkronisasi Hardware VSYNC" to R.string.legacy_ext2_24c8b901f3d8a9,
-    "Sinkronisasi Morpher Header" to R.string.legacy_ext2_57a9ecaf567e1e,
-    "Skip Empty Damage dinonaktifkan" to R.string.legacy_ext2_65d0d21da11c81,
-    "Snapshot & Pemulihan OEM" to R.string.legacy_ext2_7ebc14062e541f,
-    "SoundVolume Effect Listener (libvolumelistener.so) dinonaktifkan" to R.string.legacy_ext2_edca70759c5f40,
-    "Stabilisasi kurva OPP • Menahan FPS drop • Trip 52°C" to R.string.legacy_ext2_261ad98ee35f22,
-    "Stabilkan respon sinyal, redam gangguan scan & siaga seluler" to R.string.legacy_ext2_1a502631f05a86,
-    "Stealth Overlay (Anti-Bocor)" to R.string.legacy_ext2_fe98fc5b3d7b1d,
-    "Sumber Buffer Log" to R.string.legacy_ext2_631838475bd08a,
-    "SurfaceFlinger Window Blurs membutuhkan Android 12+ (SDK 31)" to R.string.legacy_ext2_6b3f3a053347e9,
-    "Sustained • Bebas Drop FPS" to R.string.legacy_ext2_32b623a3018db9,
-    "System Background (Daemon Kernel)" to R.string.legacy_ext2_a9e46c10b84838,
-    "TAHAPAN REGULASI AKHIR" to R.string.legacy_ext2_f1ab7ca21b15e8,
-    "TEMA & GAYA VISUAL OVERLAY" to R.string.legacy_ext2_45ab9a436e13a3,
-    "TEMPLAT ACUAN (BASE TEMPLATE)" to R.string.legacy_ext2_eded2852db778b,
-    "TERKALIBRASI PRIMA" to R.string.legacy_ext2_04f75dd6917314,
-    "TERPASANG" to R.string.legacy_ext2_b7c4821737c212,
-    "TERSERAP" to R.string.legacy_ext2_4b9c4ad4700d2b,
-    "TERVERIFIKASI" to R.string.legacy_ext2_b5525acadb8d98,
-    "TERVERIFIKASI MTK" to R.string.legacy_ext2_08556bda2d8da3,
-    "TERVERIFIKASI QCOM" to R.string.legacy_ext2_cd18e914229e0e,
-    "Tambah Skrip" to R.string.legacy_ext2_b19b9c674eb9ba,
-    "Tampilkan Ringkas (5 Teratas)" to R.string.legacy_ext2_daeac771ddeb43,
-    "Tegangan & Level Sel" to R.string.legacy_ext2_09aafadb42fe36,
-    "Tegangan Akhir" to R.string.legacy_ext2_6fb624be32ac3d,
-    "Tegangan Sel" to R.string.legacy_ext2_633f8759b4afa9,
-    "Teks transparan ultra-minimalis" to R.string.legacy_ext2_03d3ae38abd208,
-    "Telemetri temperatur real-time per-zona hardware" to R.string.legacy_ext2_cc7742371003a6,
-    "Tentukan perilaku clock & scaling governor GPU" to R.string.legacy_ext2_032cd9eae21a88,
-    "Terapkan 6-Tier" to R.string.legacy_ext2_91bd97587b7242,
-    "Terapkan Live" to R.string.legacy_ext2_7deceac51282ef,
-    "Terbuka" to R.string.legacy_ext2_d79b3f5531ebdd,
-    "Terkunci" to R.string.legacy_ext2_d723775d16911c,
-    "Terpilih" to R.string.legacy_ext2_ed61c947db6bf0,
-    "Terproteksi" to R.string.legacy_ext2_709ed9de91ad2f,
-    "Tersuai" to R.string.legacy_ext2_76e7faf4e5102d,
-    "Touch Micro-Sense & Presisi" to R.string.legacy_ext2_6140a553fec439,
-    "Treble Siap Tuning" to R.string.legacy_ext2_21d462b1a5614f,
-    "Tuning Mandiri" to R.string.legacy_ext2_472432660b1793,
-    "Turun" to R.string.legacy_ext2_dc6bf6b3177d89,
-    "USB OTG / Drive USB" to R.string.legacy_ext2_220507e51bc5c0,
-    "Ukuran" to R.string.legacy_ext2_67d288e1f31907,
-    "Ukuran ZRAM" to R.string.legacy_ext2_0e67e80a4657db,
-    "Urutan Posisi di Dock" to R.string.legacy_ext2_09414f761082aa,
-    "VERSI KERNEL" to R.string.legacy_ext2_8e2911e080e065,
-    "VM & Entropi" to R.string.legacy_ext2_dfaf4a5a122322,
-    "Verifikasi Integritas Node Sysfs" to R.string.legacy_ext2_a13f38aede46c1,
-    "Vertikal ala RivaTuner" to R.string.legacy_ext2_131f7742666f37,
-    "Ya, Terapkan" to R.string.legacy_ext2_f8b370108944da,
-    "contoh: abcdef.dns.nextdns.io" to R.string.legacy_ext2_1a6909ad1d20ae,
-    "• Frame Time Pacing: Konsistensi render antar frame. Grafik datar (flat line) menandakan sinkronisasi GPU dan Display HWC sempurna." to R.string.legacy_ext2_2cd6d6ecbb5543,
-    "≈ %.1f Wh aktual" to R.string.legacy_ext2_bb0f5a9a2c2e8f,
-    "● KABEL" to R.string.legacy_ext2_4004177fbd5f8d,
-    "● SELULER" to R.string.legacy_ext2_68ff77f4bf280a,
-    "⚡ Memproses FSTRIM /data..." to R.string.legacy_ext2_a7d8ee356c32ee,
-    "⚡ Optimalkan Storage (FSTRIM)" to R.string.legacy_ext2_24eb98299a19a0,
-    "✓ Sukses (Exit: 0)" to R.string.legacy_ext2_c3d85b4dfa2344,
-    "⭐ REKOMENDASI LYNX" to R.string.legacy_ext2_2790450c183168,
-    // Deep Overlay/Toast/Multi-line Translations
-    "0 • 1 hal (ZRAM)" to R.string.legacy_deep_199f43cb587e80,
-    "0 • Bebas" to R.string.legacy_deep_f809bf7fb86711,
-    "1 - Selalu Izinkan (Anti-OOM Game Berat)" to R.string.legacy_deep_15e56f90782c3e,
-    "10 • Utamakan RAM" to R.string.legacy_deep_dd24904a99b0f0,
-    "> Diuji melalui **Lynx Kernel Manager — Lab Benchmark & Optimasi**" to R.string.legacy_deep_af6d8f2971cfce,
-    "Adreno Touch-Wake (Bangun GPU via Sentuhan)" to R.string.legacy_deep_48cc95a61d59a9,
-    "Aktivasi swap (swapon /dev/block/zram0) ditolak kernel." to R.string.legacy_deep_631442697f8035,
-    "BBR generasi terbaru" to R.string.legacy_deep_e33face76089ee,
-    "Bebas / Auto" to R.string.legacy_deep_b1e65a37bdb158,
-    "Booster Memori Cepat:\n\n• Membersihkan cached pagecache, dentries, dan inodes kernel Linux.\n• Mengembalikan RAM bebas ke aplikasi game untuk mencegah micro-stutter." to R.string.legacy_deep_f833ac77024b53,
-    "Bypass Thermal Throttling GPU Samsung" to R.string.legacy_deep_f8cd895501e7a7,
-    "Cache dibersihkan via lynxd." to R.string.legacy_deep_7337c3fb863343,
-    "Catat waktu cooldown, formasi lawan, atau strategi game di sini...\n(Tersimpan otomatis)" to R.string.legacy_deep_0c6272b8ad3e54,
-    "Clock GPU" to R.string.legacy_deep_3f3262e459fc9d,
-    "Clock GPU, Driver Boost & Refresh Rate" to R.string.legacy_deep_62192c0936a74e,
-    "FPS Game" to R.string.legacy_deep_ef33ab9fb4e1ef,
-    "Filter ketat ramah anak + SafeSearch YouTube/Google" to R.string.legacy_deep_1939d0d243e303,
-    "Fitur Real Hardware Bypass Charging membutuhkan pasokan daya listrik langsung dari adaptor/kabel charger.\n\nJika bypass diaktifkan saat kabel belum terhubung, baterai akan terisolasi sementara tidak ada pasokan listrik eksternal, sehingga ponsel seketika mengalami brownout (drop daya) dan langsung mati/reboot.\n\nSilakan colokkan kabel charger terlebih dahulu sebelum mengaktifkan fitur ini." to R.string.legacy_deep_8068e399d574c0,
-    "Fitur ini menetapkan batas bawah utilitas (uclamp / schedtune / perfserv_ta_boost) agar frekuensi langsung melonjak saat aplikasi di layar aktif atau disentuh.\n\n" to R.string.legacy_deep_05baf945297af8,
-    "Fluktuatif — Perlu Optimasi" to R.string.legacy_deep_3042d52fdf3d29,
-    "GPU Driver Subsistem" to R.string.legacy_deep_0c5a22ff84f3b0,
-    "Inisialisasi loop stress test GPU..." to R.string.legacy_deep_5dc4079317817e,
-    "Kernel mendukung sched_util_clamp" to R.string.legacy_deep_0c05e24223485a,
-    "Kernel menolak perubahan Dirty Expire" to R.string.legacy_deep_3fae40816a9c45,
-    "Kernel menolak perubahan VM Stat Interval" to R.string.legacy_deep_f33bc94a77bc8a,
-    "Kernel menolak perubahan Writeback Interval" to R.string.legacy_deep_284da5c1700cc6,
-    "Kombo Impor" to R.string.legacy_deep_3ac21920570b62,
-    "Koneksi USB Host" to R.string.legacy_deep_f5e7815fc5a851,
-    "Kritis (Sisa <10%)" to R.string.legacy_deep_88764d866f070f,
-    "Layanan Seluler & Telepon" to R.string.legacy_deep_e357237dde7b2a,
-    "Mengeksekusi aturan kustom...\n" to R.string.legacy_deep_342e470b05d901,
-    "Menghubungi server edge..." to R.string.legacy_deep_430d2aea15eaea,
-    "Menginstal modul Lynx Deity...\n" to R.string.legacy_deep_9835480f8a8da9,
-    "Mengubah SELinux ke mode Permissive akan menonaktifkan penegakan akses wajib Android. Modul root atau kernel kustom tertentu mungkin membutuhkannya, namun perlindungan partisi sistem terhadap eksploitasi akan menurun.\n\nApakah Anda yakin ingin melanjutkan?" to R.string.legacy_deep_ffb169a1ff98e3,
-    "Mengukur Idle Ping & Jitter..." to R.string.legacy_deep_81b7d6350685f5,
-    "Metrik Performa Layar:\n\n" to R.string.legacy_deep_5207d1a6ca307c,
-    "No-log, bebas filter & mendukung QNAME minimization" to R.string.legacy_deep_da15b5a61a76c8,
-    "Node Kernel: /proc/sys/kernel/sched_util_clamp_min & /dev/stune/top-app/schedtune.boost\n\n" to R.string.legacy_deep_aa80b54b107da4,
-    "Node Kernel: /proc/sys/kernel/sched_util_clamp_min, /dev/stune/top-app/schedtune.boost, & /proc/perfmgr/boost_ctrl/eas_ctrl\n\n" to R.string.legacy_deep_d9abe3b7bd3c12,
-    "Normal (Bebas Throttling)" to R.string.legacy_deep_2b558f45db85e0,
-    "Overlay Game, Telemetri Real-Time & Alat Taktis" to R.string.legacy_deep_19811b7d393daf,
-    "Pad Uji Sentuh Interaktif:\n\nSentuh, ketuk, atau geser beberapa jari bersamaan di dalam area pad untuk menguji responsivitas sampling layar (Hz), latensi interval (ms), dan kehalusan pelacakan posisi multi-touch secara real-time." to R.string.legacy_deep_c31766175bebfb,
-    "Port USB Laptop / PC" to R.string.legacy_deep_ff64f6c41575b4,
-    "Putar" to R.string.legacy_deep_e40012f803acbc,
-    "REKOMENDASI" to R.string.legacy_deep_15ac64713c479f,
-    "RUTE UTAMA" to R.string.legacy_deep_4e749305b389df,
-    "Rekomendasi: 65536 s/d 131072" to R.string.legacy_deep_807b54b5fd4267,
-    "Ring Buffer Kernel Real-Time" to R.string.legacy_deep_9444812dae27dd,
-    "Seluler Data" to R.string.legacy_deep_a69e7c388e0e05,
-    "Siap menguji kecepatan & kestabilan ping" to R.string.legacy_deep_25b405c70c30f0,
-    "Sinyal Seluler" to R.string.legacy_deep_4c9ae2ebbf0aef,
-    "Storage I/O Flush:\n\n• Menjalankan TRIM pada partisi NAND /data untuk menghapus residu blok.\n• Mencegah micro-stutter saat game me-load asset tekstur besar secara streaming." to R.string.legacy_deep_9fcce2d18fcc61,
-    "Stutter Non-GPU (%d%% Load - Bottleneck CPU / Thread UI / Garbage Collection)" to R.string.legacy_deep_cff0ef37124703,
-    "Sysfs Lanjutan, Printk & Kernel Safety" to R.string.legacy_deep_7880266c63e3c2,
-    "Tahan packet loss Wi-Fi/Seluler" to R.string.legacy_deep_5ee45ce4da232a,
-    "UTAMA" to R.string.legacy_deep_54e4b285b105b8,
-    "Ukuran Cluster Swap Page (2^N)" to R.string.legacy_deep_5e0dd1bb8e474c,
-    "ZRAM dinonaktifkan (0 GB)" to R.string.legacy_deep_38fb1ca950f99d,
-    "seluruh proteksi termal OEM. Direkomendasikan HANYA dengan phone cooler eksternal.\n\n" to R.string.legacy_deep_f82617fc355b5a,
-    "• 1% Low: Mengukur persentil 1% frame terlambat. Jika FPS rata-rata 60 namun 1% Low drop ke 25, Anda akan merasakan micro-stuttering yang mengganggu.\n\n" to R.string.legacy_deep_fc6a68a4ab5abb,
-    "• Animasi Kilau Tepi: Menampilkan garis cahaya animasi di sekeliling bezel layar saat ada notifikasi masuk saat bermain game.\n\n" to R.string.legacy_deep_f90fc45411d162,
-    "• Esports Low-Latency Touch: Memaksa responsivitas touch event ke prioritas tertinggi di subsistem Android InputReader.\n\n" to R.string.legacy_deep_ca571f1cf84cab,
-    "• Esports Low-Latency: Prioritas real-time SCHED_FIFO pada thread InputReader & InputDispatcher Android.\n\n" to R.string.legacy_deep_88dfd47b0ca288,
-    "• FPS (Frames Per Second): Jumlah frame grafis aktual yang berhasil dirender dan disajikan per detik.\n\n" to R.string.legacy_deep_91ff4f27ac6adc,
-    "• Frame Time (ms): Durasi waktu penyusunan tiap frame (idealnya 16.6ms untuk 60Hz, 11.1ms untuk 90Hz, 8.3ms untuk 120Hz).\n\n" to R.string.legacy_deep_59905a0e52aedb,
-    "• Gaming (41-75%): Mengunci frekuensi menengah-atas demi stabilitas FPS.\n" to R.string.legacy_deep_dfeabb3442816d,
-    "• Hemat Daya (0-15%): Standar OEM, efisiensi baterai maksimal.\n" to R.string.legacy_deep_56b858f394843d,
-    "• Kernel CPU Touch Boost: Memaksa governor CPU melompat ke frekuensi tertinggi seketika jari menyentuh layar.\n\n" to R.string.legacy_deep_209bcbd1606fbc,
-    "• Kluster BIG / Prime: Inti berperforma tinggi dengan clock frekuensi puncak untuk rendering frame game dan kalkulasi fisika 3D.\n\n" to R.string.legacy_deep_b58abc6197b9b9,
-    "• Kluster LITTLE: Inti CPU hemat daya yang menangani thread latar belakang sistem operasi dan aplikasi chat.\n\n" to R.string.legacy_deep_5c38409ece946c,
-    "• Kompresi ZRAM: Linux mengompresi halaman memori yang jarang diakses langsung di RAM menggunakan algoritma LZ4, mencegah ponsel melakukan disk swapping lambat ke penyimpanan internal.\n\n" to R.string.legacy_deep_616c3de3450611,
-    "• Override hanya mengubah nilai sysfs kernel pada sesi berjalan dan tidak memodifikasi file config.conf maupun database app.mountx.\n• Saat layanan MountX dipicu atau perangkat reboot, aturan MountX akan kembali menjadi default kecuali diubah permanen di MountX." to R.string.legacy_deep_72e9d081f06131,
-    "• Rekaman otomatis dipecah menjadi beberapa segmen jika batas waktu 3 menit tercapai (pembatasan AOSP).\n• Rekaman yang dihentikan mendadak saat game force-close akan secara otomatis dipulihkan saat Lynx Companion dibuka kembali." to R.string.legacy_deep_45138734beee8b,
-    "• Seimbang (16-40%): Menghilangkan touch latency & stutter animasi.\n" to R.string.legacy_deep_3bd477e483400d,
-    "🛡️ Memverifikasi integritas dan batasan ukuran..." to R.string.legacy_deep_e595320d5b14b2,
-    "0.25x (Kilat)" to R.string.legacy_polish_43e4b5c9d65802,
-    "Tersimpan permanen lintas sesi" to R.string.legacy_polish_8d06e2afea2ece,
-)
+/** Resource mapping for legacy Compose labels routed through LynxText (sharded to respect JVM <clinit> size limits). */
+internal val legacyUiTextResources: Map<String, Int> = HashMap<String, Int>(4026).apply {
+    putLegacyUiChunk0(this)
+    putLegacyUiChunk1(this)
+    putLegacyUiChunk2(this)
+    putLegacyUiChunk3(this)
+    putLegacyUiChunk4(this)
+    putLegacyUiChunk5(this)
+}
+
+private fun putLegacyUiChunk0(target: MutableMap<String, Int>) {
+    target[" Instan"] = R.string.legacy_ui_a4aac763813ac0
+    target[" MHz"] = R.string.legacy_ui_83364869d8fb74
+    target["# Tulis skrip shell Anda disini..."] = R.string.legacy_ui_fecedd0f96843a
+    target["%"] = R.string.legacy_ui_bbf3f11cb5b43e
+    target["%.2f Juta"] = R.string.legacy_ui_bd256afc6bf1f4
+    target["(Lihat)"] = R.string.legacy_ui_6ef0d427be3356
+    target["+"] = R.string.legacy_ui_a318c24216defe
+    target["-"] = R.string.legacy_ui_3973e022e93220
+    target["/proc/sys/... atau /sys/..."] = R.string.legacy_ui_6e4d59e534440e
+    target["/sdcard/Download/kernel.zip"] = R.string.legacy_ui_d6db87a0890b88
+    target["0 (Flash Storage / UFS)"] = R.string.legacy_ui_83da3ebacf240a
+    target["0 (Kurangi overhead)"] = R.string.legacy_ui_23010aa360f013
+    target["0 - Nonaktif"] = R.string.legacy_ui_89f95b71673945
+    target["0 - Nonaktif (Performa Ekstrem)"] = R.string.legacy_ui_4aaa1697abfa83
+    target["0 - Power Save"] = R.string.legacy_ui_371ce62cf8c892
+    target["0 - Senyap (Performa Ekstrem)"] = R.string.legacy_ui_af331f262098e0
+    target["0 = Nonaktif (Default), 1 = Aktif"] = R.string.legacy_ui_ddf63f4fdc383e
+    target["0 = Nonaktif (Kurangi CPU overhead & jitter)"] = R.string.legacy_ui_d5beeab6cc95d6
+    target["0 = Nonaktif saat gaming (latensi konsisten), 1 = Hemat baterai"] = R.string.legacy_ui_5073908655329f
+    target["0 = Nonaktif saat gaming (performa maksimal), 1 = Hemat baterai"] = R.string.legacy_ui_bfc0626d48228d
+    target["0 atau 3 untuk mengurangi CPU overhead"] = R.string.legacy_ui_1d20ac70db63db
+    target["0 • Mati"] = R.string.legacy_ui_4913ab108c476d
+    target["0% (Std)"] = R.string.legacy_ui_3d9b76a6219729
+    target["0.1% LOW FPS"] = R.string.legacy_ui_daf4a2d0387050
+    target["1 - Aktif"] = R.string.legacy_ui_9b1b895e923eda
+    target["1 - Balance"] = R.string.legacy_ui_9f873ec01dd9fa
+    target["1 - Client Only"] = R.string.legacy_ui_1ef9581b88a4a5
+    target["1 - Konservatif"] = R.string.legacy_ui_c7a96f9af0835c
+    target["1 = Aktif"] = R.string.legacy_ui_aa90392c56eff8
+    target["1 = Aktif (Hemat Daya), 0 = Nonaktif (Fokus Performa)"] = R.string.legacy_ui_052bbf83f6860d
+    target["1 = Aktif untuk frame rate stabil"] = R.string.legacy_ui_7080f65d55ba40
+    target["1 = Aktif untuk gaming stabil"] = R.string.legacy_ui_5a87c3b264777d
+    target["1 = Aktif untuk manajemen frekuensi dinamis"] = R.string.legacy_ui_a6f3cdad027b39
+    target["1 = Aktif untuk pencegahan thermal throttling lokal"] = R.string.legacy_ui_7770e97beb6bff
+    target["1 atau 2 untuk gaming kompetitif"] = R.string.legacy_ui_e3720d423016dd
+    target["1 atau 2 untuk mengurangi packet drop pada game online"] = R.string.legacy_ui_f916a76366b96b
+    target["1 • Normal"] = R.string.legacy_ui_fb06db6a048c20
+    target["1 • Rendah"] = R.string.legacy_ui_66a576f78cb09c
+    target["1% LOW FPS"] = R.string.legacy_ui_81d15aa18fa325
+    target["100% Akurat Kernel"] = R.string.legacy_ui_5a27cb0237fde3
+    target["128-512 KB optimal untuk game & aplikasi"] = R.string.legacy_ui_e5367483e57550
+    target["1500-2500 mA untuk charging sejuk saat game"] = R.string.legacy_ui_020113e1cd1ebb
+    target["16.6ms (60 FPS)"] = R.string.legacy_ui_cc39f920bd38b4
+    target["2 (Aman), 0 (Gaming Benchmark)"] = R.string.legacy_ui_297b808ad65f1d
+    target["2 - Hanya jika diminta server"] = R.string.legacy_ui_24a6f67d9ed629
+    target["2 - Penuh (Default OEM)"] = R.string.legacy_ui_512b697295d2af
+    target["2 - Server Only"] = R.string.legacy_ui_1c8852bfa5ca24
+    target["2 - Sport"] = R.string.legacy_ui_6e0284e2ee1d1a
+    target["2 • Ekstrem"] = R.string.legacy_ui_11a3c167089b11
+    target["2 • Sedang"] = R.string.legacy_ui_96b52df072290a
+    target["3 (Turbo Boost) untuk frame rate stabil"] = R.string.legacy_ui_2b4c457caeddac
+    target["3 - Hanya Error Kritis"] = R.string.legacy_ui_eb547be203345b
+    target["3 - Keduanya (Client & Server)"] = R.string.legacy_ui_21a74181b37d19
+    target["3 - Turbo Boost"] = R.string.legacy_ui_23efffc79d00b2
+    target["3 = Optimal (koneksi instan)"] = R.string.legacy_ui_5fac6bb8e6da84
+    target["3 • Maks"] = R.string.legacy_ui_67a0994c1986bf
+    target["33.3ms (30 FPS)"] = R.string.legacy_ui_d32eec91f7b261
+    target["5 Engine Pipeline"] = R.string.legacy_ui_50c7d394aed918
+    target["50% (Max)"] = R.string.legacy_ui_517a9965ae75a8
+    target["6 Proses Sistem Kritis Dilindungi"] = R.string.legacy_ui_140e9b43e2e516
+    target["7 - Semua Log (Debug Pabrik)"] = R.string.legacy_ui_6e2b4c51b99757
+    target["80% (Std)"] = R.string.legacy_ui_7b3c807a12153f
+    target["ADB Wireless Keep-Alive & Port Lock"] = R.string.legacy_ui_7112922ab0cb16
+    target["AKTIF"] = R.string.legacy_ui_e9acc0db0f5ef6
+    target["AKTIF (LMh / SPM Protected)"] = R.string.legacy_ui_ddaf2aef2cad78
+    target["AKTIF (Maks 45°C Cutoff)"] = R.string.legacy_ui_778678cb086478
+    target["AKTIF (OEM Daemon)"] = R.string.legacy_ui_9ae25601f3a86a
+    target["AKTIVITAS CPU REAL-TIME"] = R.string.legacy_ui_e3acbcc5368ba5
+    target["ANGLE Vulkan"] = R.string.legacy_ui_b24985aed62433
+    target["API OPENGL ES"] = R.string.legacy_ui_6ef0e30638ab3b
+    target["API VULKAN"] = R.string.legacy_ui_2b23b5fa2166da
+    target["ARM PLL Hardware Power-Down"] = R.string.legacy_ui_c3c4c57865ff2f
+    target["ARMPLL Mode Aktif (Hemat Daya)"] = R.string.legacy_ui_1be24a1634b283
+    target["ARMPLL Mode Dimatikan (Performa)"] = R.string.legacy_ui_6e96e3fd9d8aa3
+    target["ARMv8.2-A"] = R.string.legacy_ui_5fda56e3db9e53
+    target["ARSITEKTUR ISA"] = R.string.legacy_ui_0062208a2fd2ad
+    target["ARSITEKTUR SOC"] = R.string.legacy_ui_09febade9331ae
+    target["AVERAGE RENDER FPS"] = R.string.legacy_ui_82bb9c79d4840f
+    target["Abaikan pembatasan pwrlevel & throttling termal driver KGSL Qualcomm"] = R.string.legacy_ui_2ae8c06530843c
+    target["Address Space Layout Randomization (ASLR)"] = R.string.legacy_ui_c9533467368a7a
+    target["Adreno Anti-Nap (Cegah Tidur Mikro)"] = R.string.legacy_ui_13afb2b4b1c087
+    target["Adreno Boost Level"] = R.string.legacy_ui_a80d59499b9ba3
+    target["Adreno Devfreq Governor"] = R.string.legacy_ui_946a22906a65f8
+    target["Adreno Force Rail Active"] = R.string.legacy_ui_51cae0ff619465
+    target["Adreno GPU Boost Level"] = R.string.legacy_ui_62d9f3158bb366
+    target["Adreno Idle Timer (Waktu Tahan Clock)"] = R.string.legacy_ui_66ee882898df88
+    target["Afinitas Core Aktif"] = R.string.legacy_ui_f3eb00e2579773
+    target["Aggressive Doze (Paksa Idle)"] = R.string.legacy_ui_df2659c12f9ee0
+    target["Aggressive Doze: Paksa Idle aktif"] = R.string.legacy_ui_0abef379fc3d7e
+    target["Aggressive Doze: Standar"] = R.string.legacy_ui_1ee61d3cb8fd17
+    target["Aggressive TCP Buffer Optimization"] = R.string.legacy_ui_109b0b36423187
+    target["Agresivitas eskalasi frekuensi silikon & sched_load_boost per-kluster"] = R.string.legacy_ui_2241f7f5c9cf5f
+    target["Agresivitas kernel dalam memindahkan anonymous memory pages ke ZRAM/Swap."] = R.string.legacy_ui_590a3f01653e1d
+    target["Akselerasi CPU saat task berat terdeteksi."] = R.string.legacy_ui_f158f70296dce3
+    target["Akselerasi Qualcomm Adreno (QTI KGSL)"] = R.string.legacy_ui_2fd39c577d97d2
+    target["Akselerasi Respons Sentuhan (Touch Boost)"] = R.string.legacy_ui_01a812ee4f756a
+    target["Akselerasi frekuensi instan jika frame terancam drop di bawah target FPS"] = R.string.legacy_ui_e521b256bbe1d3
+    target["Akselerator grafis dan latensi frame driver MediaTek GED."] = R.string.legacy_ui_21b38ff1d979f2
+    target["Akses Root tidak terdeteksi. Berikan izin Superuser melalui Magisk, KernelSU, atau APatch untuk mengontrol parameter kernel."] = R.string.legacy_ui_7bfdce02fcf2b0
+    target["Akses Root tidak tersedia. Pastikan Magisk, KernelSU, atau APatch terpasang untuk mengontrol parameter kernel."] = R.string.legacy_ui_4a96e9de613611
+    target["Akses Superuser Diperlukan"] = R.string.legacy_ui_4f2881f4d7431f
+    target["Aktif"] = R.string.legacy_ui_d5f884547452e6
+    target["Aktif (1) demi keamanan baterai"] = R.string.legacy_ui_a61e2b8cfd4df0
+    target["Aktif (1) untuk daya tahan baterai standby."] = R.string.legacy_ui_98e0dc5011ce1d
+    target["Aktif (1) untuk mengizinkan tweak performa."] = R.string.legacy_ui_396fc6aa3c26a3
+    target["Aktif (1) untuk pengisian daya cepat"] = R.string.legacy_ui_2dfe4b23bc2ed5
+    target["Aktif (1) untuk proteksi pengisian adaptif"] = R.string.legacy_ui_737ef72cdd62db
+    target["Aktif (1) untuk respon instan."] = R.string.legacy_ui_ca0ae5764c2203
+    target["Aktif (1) untuk stabilitas koneksi gaming"] = R.string.legacy_ui_1e2dd01ade35d8
+    target["Aktif (1)."] = R.string.legacy_ui_ff4c9cdf0bfde2
+    target["Aktifkan (1) saat bermain game sambil cas agar HP dingin"] = R.string.legacy_ui_1a881a63bc6b6d
+    target["Aktifkan (1) untuk sensitivitas sentuhan kompetitif"] = R.string.legacy_ui_1b578f73faaeff
+    target["Aktifkan Extreme"] = R.string.legacy_ui_43c4feb2ced2c3
+    target["Aktifkan algoritma prediksi beban cerdas GED untuk akselerasi clock GPU proaktif"] = R.string.legacy_ui_51f360c06ce1f7
+    target["Aktifkan jalur eksekusi prioritas tinggi GED GX khusus skenario beban grafis game"] = R.string.legacy_ui_ab1b2c79a6d5c9
+    target["Aktifkan profil kustom untuk aplikasi ini"] = R.string.legacy_ui_eea94539dce858
+    target["Algoritma Kompresi ZRAM (Kernel Swap)"] = R.string.legacy_ui_d95e776022044f
+    target["Algoritma antrian I/O storage internal kernel."] = R.string.legacy_ui_9400e7fdbdde11
+    target["Algoritma kontrol kepadatan koneksi internet untuk stabilitas ping dan throughput."] = R.string.legacy_ui_1a1974bd38b7b3
+    target["Algoritma kontrol kongesti TCP/IP aktif mempengaruhi latensi dan throughput koneksi game online."] = R.string.legacy_ui_513f779e4a47e6
+    target["Algoritma penempatan tugas antar kluster (/sys/devices/system/cpu/eas/enable)"] = R.string.legacy_ui_428c7d4e46863b
+    target["Algoritma penskalaan frekuensi perangkat keras GPU Qualcomm Adreno"] = R.string.legacy_ui_67b9d1a47f0408
+    target["Algoritma penskalaan frekuensi standar /sys/kernel/gpu"] = R.string.legacy_ui_ae86c0579ebe9a
+    target["Algoritma scaling frekuensi devfreq Linux kernel"] = R.string.legacy_ui_0bcb87de314aad
+    target["Alokasi Memori, ZRAM & Swap"] = R.string.legacy_ui_15500cdd8c9773
+    target["Always-On (Performa)"] = R.string.legacy_ui_a57629519f6cbd
+    target["Always-on meniadakan jeda latensi tidur/bangun GPU antar frame render"] = R.string.legacy_ui_57c8ad8761e7d0
+    target["Always-on meniadakan latensi bangun/tidur antara frame rendering"] = R.string.legacy_ui_a3fc9aa78e9eec
+    target["Always-on menjaga shader core selalu aktif tanpa jeda bangun/tidur antar frame"] = R.string.legacy_ui_e118bc94502a54
+    target["Ambang Bawah Frekuensi CPU (Clock Floor)"] = R.string.legacy_ui_630c23c5148cc7
+    target["Ambang batas beban sebelum GPU melompat ke frekuensi lebih tinggi"] = R.string.legacy_ui_44a8c712bea905
+    target["Ambang batas temperatur trip point sebelum thermal daemon melakukan mitigasi"] = R.string.legacy_ui_c4d92d3807a0dc
+    target["Ambang batas temperatur trip point termal SoC sebelum thermal daemon mengambil tindakan perlindungan atau pemotongan performa clock."] = R.string.legacy_ui_276cda13c6e1c0
+    target["Ambang batas utilisasi untuk menyalakan/mematikan core CPU performa Qualcomm."] = R.string.legacy_ui_fee00211b160aa
+    target["Amplitudo boost frekuensi GPU MediaTek saat frame rendering game mendesak."] = R.string.legacy_ui_2e9847a0a1ad61
+    target["Analisis Akar Penyebab Frame Drop"] = R.string.legacy_ui_3ef20fdea3eff9
+    target["Android System Server"] = R.string.legacy_ui_5cadf11cc51d39
+    target["Android SystemUI"] = R.string.legacy_ui_7aeb644d28f867
+    target["Anti-Flicker DC Dimming (OLED)"] = R.string.legacy_ui_8e9e4fa63a8f36
+    target["Anti-OEM"] = R.string.legacy_ui_0d1385adb67f43
+    target["Anti-Throttle Aktif"] = R.string.legacy_ui_2d0a3e3e55194a
+    target["Anti-Throttling aktif • Plafon clock puncak terjaga 100%"] = R.string.legacy_ui_c1e7ef8a4b7eed
+    target["Antrean Tugas Kernel Hemat Daya (Power-Efficient WQ)"] = R.string.legacy_ui_d5ce0d8d91802d
+    target["AnyKernel3 Kernel Flasher"] = R.string.legacy_ui_e128b19a57be0d
+    target["Aplikasi harmonis clock, boost, bus memori, dan pipeline render"] = R.string.legacy_ui_02250a9c0c8656
+    target["Aplikasi sedang berjalan dalam Standalone Root Mode. Seluruh Telemetri, CPU Cluster Tuner, dan AnyKernel Flasher aktif mandiri! Untuk mengaktifkan Smart-AI foreground daemon dan Charging Bypass, Anda dapat memasang modul root Lynx."] = R.string.legacy_ui_51006d60406a99
+    target["Aplikasi tidak ditemukan"] = R.string.legacy_ui_46b6f332a1f23e
+    target["Arsitektur Penjadwalan Inti"] = R.string.legacy_ui_f81b361d2e100a
+    target["Arus"] = R.string.legacy_ui_466ea38b1e6065
+    target["Atur seberapa agresif sistem Android mengakhiri aplikasi latar belakang untuk membebaskan RAM."] = R.string.legacy_ui_73bbe0aeb6687a
+    target["Aturan aplikasi dihapus"] = R.string.legacy_ui_0668ce4d8a79e1
+    target["Aturan grafis dihapus"] = R.string.legacy_ui_527eab9a416975
+    target["Aturan kustom custom_rules.sh berhasil disimpan!"] = R.string.legacy_ui_6bc1a542b873fb
+    target["Audio MMAP Low-Latency diaktifkan"] = R.string.legacy_ui_d89083909e635c
+    target["Audio MMAP Low-Latency dinonaktifkan"] = R.string.legacy_ui_fc6b0378a1bf6e
+    target["Audit Sumber Bangun Kernel (Wakeup Sources)"] = R.string.legacy_ui_b026a5d75bf9ce
+    target["Auto"] = R.string.legacy_ui_0286249762f7c9
+    target["BAT"] = R.string.legacy_ui_26d545922c53b4
+    target["BEBAN CPU"] = R.string.legacy_ui_97c54cafc0491f
+    target["BINARY DRIVER FISIK"] = R.string.legacy_ui_272e042b2f1e95
+    target["Bandwidth CPU-LLCC-DDR (bw_hwmon), L3 Latency & UFS Controller"] = R.string.legacy_ui_b2111eba0a8f6b
+    target["Batal"] = R.string.legacy_ui_5f52f732645aee
+    target["Batalkan"] = R.string.legacy_ui_c99f238aa541d9
+    target["Batas Arus (mA)"] = R.string.legacy_ui_92b265b88e52db
+    target["Batas Suhu Thermal Custom"] = R.string.legacy_ui_483cf064f1c7ef
+    target["Batas Suhu Thermal Custom (Trip Point)"] = R.string.legacy_ui_d090a0fa7bc5f2
+    target["Batas Trip"] = R.string.legacy_ui_f7c4b78e7fa2a1
+    target["Batas arus pengisian daya baterai dalam satuan miliampere (mA)."] = R.string.legacy_ui_6a7a2114fc9446
+    target["Batas atas frekuensi CPU mutlak dari sistem."] = R.string.legacy_ui_8e5eed7a28f82b
+    target["Batas frekuensi CPU user-space."] = R.string.legacy_ui_fdb5cf0bace876
+    target["Batas jumlah inti CPU online pada kluster performa Qualcomm."] = R.string.legacy_ui_6431f98108bbb7
+    target["Batas ketersediaan entropy acak sebelum proses pembaca terbangun."] = R.string.legacy_ui_f233e9fbff2d2d
+    target["Batas maksimum area pemetaan memori (mmap) per proses. Sangat penting untuk game besar & emulator."] = R.string.legacy_ui_1ee3ba0d554a21
+    target["Batas margin toleransi kenaikan frekuensi GPU driver MediaTek."] = R.string.legacy_ui_5e5660a172152d
+    target["Batas paksa frekuensi CPU saat kondisi baterai kritis."] = R.string.legacy_ui_e84d04c537d7e0
+    target["Batas persentase RAM dirty data sebelum flush berjalan di background."] = R.string.legacy_ui_42ee055037e02b
+    target["Batas toleransi fragmentasi memori sebelum kernel memicu kompaksi memori."] = R.string.legacy_ui_4b950712b451fd
+    target["Batas utilitas maksimum penjadwal task CPU (Uclamp cap)."] = R.string.legacy_ui_afdaebc2a2021a
+    target["Batas utilitas maksimum universal untuk seluruh task penjadwal kernel."] = R.string.legacy_ui_af6b1772888efe
+    target["Batas utilitas minimum penjadwal task CPU (Uclamp). Nilai lebih tinggi memaksa CPU berjalan pada frekuensi lebih tinggi."] = R.string.legacy_ui_69f28690073128
+    target["Batas utilitas minimum universal untuk seluruh task penjadwal kernel."] = R.string.legacy_ui_d473d838fa5f6a
+    target["Batas waktu eksekusi minimum sebelum sebuah task CPU dapat di-preempt oleh task lain."] = R.string.legacy_ui_0d8ff3cfcfc3a6
+    target["Baterai"] = R.string.legacy_ui_8ac27c7c7a9aac
+    target["Battery Guard"] = R.string.legacy_ui_2ba5d6c74e9ab0
+    target["Beban Komputasi GPU"] = R.string.legacy_ui_7ef17ae0476f67
+    target["Beban Sistem Total"] = R.string.legacy_ui_9a92110efb7fbc
+    target["Beban aplikasi ditahan pada Little Core efisien untuk memaksimalkan daya tahan baterai."] = R.string.legacy_ui_dd3f1f83650ed9
+    target["Belum ada aturan khusus"] = R.string.legacy_ui_7552d6b17503a9
+    target["Belum ada backup partisi tersimpan."] = R.string.legacy_ui_de48b7549fa225
+    target["Belum ada hasil pemindaian sysfs"] = R.string.legacy_ui_7ceed2ee43b7ab
+    target["Belum ada konfigurasi game/aplikasi. Tambahkan game favorit Anda untuk mengaktifkan Game Driver AOSP atau translasi ANGLE Vulkan."] = R.string.legacy_ui_994be64fdba8b0
+    target["Belum ada rekaman sesi. Mulai rekam pada panel di atas."] = R.string.legacy_ui_ba3436df3fd371
+    target["Bersih"] = R.string.legacy_ui_34afef20310b39
+    target["Bersihkan"] = R.string.legacy_ui_d5ddec80ce98c0
+    target["Bersihkan Proses Latar Aman"] = R.string.legacy_ui_d17e92f4b8dc1f
+    target["Bersihkan RAM"] = R.string.legacy_ui_673654fa0d5f10
+    target["Big"] = R.string.legacy_ui_f69fd263467d47
+    target["Big Cluster Identifier"] = R.string.legacy_ui_bf863cdaaf618f
+    target["Big Core Diparkir"] = R.string.legacy_ui_f07fa3b28b8b41
+    target["Big Core diprioritaskan 100% untuk Game & Top-App. Background diisolasi di Little Core."] = R.string.legacy_ui_60641cffcbeafd
+    target["Big Task Core Rotation"] = R.string.legacy_ui_24be3983cbd46b
+    target["Biru (Blue)"] = R.string.legacy_ui_28e43e98d78e73
+    target["Boost RAM"] = R.string.legacy_ui_8c26129659de3a
+    target["Boost Top App (FPSGO)"] = R.string.legacy_ui_77a2e0325aabe4
+    target["Buat Backup Boot Baru"] = R.string.legacy_ui_d6867f5640c7fc
+    target["Buka Profil Kustom"] = R.string.legacy_ui_4478bc7de67a4a
+    target["Buka overlay FPS & watt otomatis saat aplikasi dibuka"] = R.string.legacy_ui_0d6d59d0b0f796
+    target["Bypass 3D Fence Wait (Low-Latency)"] = R.string.legacy_ui_72633ed737bf30
+    target["Bypass Baterai"] = R.string.legacy_ui_a24bb342267faa
+    target["Bypass Charging (Direct Motherboard)"] = R.string.legacy_ui_a53798aa820d94
+    target["Bypass GPU Thermal Throttling"] = R.string.legacy_ui_ea98f60ff40d78
+    target["Bypass Limit Termal & Daya GPU (PBM/Thermal)"] = R.string.legacy_ui_eb1ef5aac66c2d
+    target["Bypass SurfaceFlinger Backpressure"] = R.string.legacy_ui_8e9c95bf445d90
+    target["C-States"] = R.string.legacy_ui_51843d0426d9a9
+    target["CFS Min Granularity"] = R.string.legacy_ui_882f6bfa78dffc
+    target["CFS Scheduler Latency"] = R.string.legacy_ui_a3a6eedb2a9275
+    target["CFS Wakeup Granularity"] = R.string.legacy_ui_ad4fe248572902
+    target["CPU"] = R.string.legacy_ui_db9a4c7d4c195e
+    target["CPU & Scheduler"] = R.string.legacy_ui_12c8e8a027e35a
+    target["CPU (Prosesor)"] = R.string.legacy_ui_88f358aa4720ea
+    target["CPU Anti-Throttling (Max Clock Lock)"] = R.string.legacy_ui_379a427918dc78
+    target["CPU CONTROL CENTER"] = R.string.legacy_ui_e4abf9d0806067
+    target["CPU Floor"] = R.string.legacy_ui_5035cc536686bf
+    target["CPU LOAD"] = R.string.legacy_ui_d8ed9d885d133d
+    target["CPU RESPONSE (GOVERNOR)"] = R.string.legacy_ui_1f87d85bae1c2a
+    target["CPU Sets & Task Shield"] = R.string.legacy_ui_5ea6a0f4e24411
+    target["CPU Sets berhasil dikembalikan ke default OEM."] = R.string.legacy_ui_1fc2f82354078f
+    target["CPU Uclamp Max (Task Cap)"] = R.string.legacy_ui_e620e645caf845
+    target["CPU Uclamp Min (Task Boost)"] = R.string.legacy_ui_ca84e5a24f6b69
+    target["Cache RAM berhasil dibersihkan (Drop Caches)!"] = R.string.legacy_ui_063b9155d66ad2
+    target["Cadangan Partisi Boot"] = R.string.legacy_ui_b9e4ee975edb9a
+    target["Cadangan memori minimum absolut kernel Linux sebelum memicu pembersihan darurat."] = R.string.legacy_ui_700f8e01a65d2a
+    target["Cadangkan dan pulihkan partisi boot dan init_boot perangkat Anda kapan saja."] = R.string.legacy_ui_f847bf4a04063f
+    target["Cari nama atau package..."] = R.string.legacy_ui_44d5828200ded7
+    target["Cari nama game atau paket..."] = R.string.legacy_ui_0107b61e073c75
+    target["Cari parameter kernel, deskripsi, atau path..."] = R.string.legacy_ui_21fcd50b642c9e
+    target["Catatan: LMK Kernel hanya efektif pada Android 10 ke bawah. Android 11+ menggunakan LMKD userspace."] = R.string.legacy_ui_3feac1ea014596
+    target["Cegah pemangkasan clock mendadak akibat arus puncak (DLPT, CFP, Imax & Low-Batt)"] = R.string.legacy_ui_6924a97e4dae7f
+    target["Celsius"] = R.string.legacy_ui_618a6bf55b14f7
+    target["Checkpoint Tersimpan:"] = R.string.legacy_ui_70d9ce43c5836d
+    target["Child Process Runs First"] = R.string.legacy_ui_49e7417a59f392
+    target["Cluster 0: Efficiency (6x Cortex-A55)"] = R.string.legacy_ui_45a9ee2c7eb266
+    target["Coarse Demand (Hemat)"] = R.string.legacy_ui_c6a5a56004fc21
+    target["Codename: Deity"] = R.string.legacy_ui_1a0b0bc7f2bd57
+    target["Contoh: 5555"] = R.string.legacy_ui_cbd41115706c4f
+    target["Contoh: 8000 (8A), 12000 (12A), 18000 (18A)"] = R.string.legacy_ui_4f68b0dc084293
+    target["Core 0 Dilindungi"] = R.string.legacy_ui_2161e92f882f0c
+    target["Core 0 adalah Master Core sistem operasi Android yang menjalankan bootloader dan init daemon utama. Mematikan Core 0 akan memicu kernel panic seketika."] = R.string.legacy_ui_6c8ca9f27ea85f
+    target["Core Control Busy Down Threshold"] = R.string.legacy_ui_bb08d0a36a81b5
+    target["Core Control Busy Up Threshold"] = R.string.legacy_ui_229540cf07130a
+    target["Core Control Max Cores"] = R.string.legacy_ui_b9d061b397019d
+    target["Core Control Min Cores"] = R.string.legacy_ui_a75f9ea07d2f5f
+    target["Core Efficiency & C-States"] = R.string.legacy_ui_26f1c771f29ff0
+    target["Core Parking & C-States berhasil dikembalikan ke default OEM."] = R.string.legacy_ui_4dee4c3de9a0dc
+    target["Custom Shell Script Manager"] = R.string.legacy_ui_bbf2de02cbcaa4
+    target["Custom Sysfs Rules & Boot Tweaks"] = R.string.legacy_ui_c37e097cad62cd
+    target["DEFAULT"] = R.string.legacy_ui_89dbf710488016
+    target["DIAGRAM ALOKASI INTI"] = R.string.legacy_ui_6caf8f680d8071
+    target["DIBLOKIR"] = R.string.legacy_ui_58e105d0ea1f50
+    target["DISTRIBUSI FREKUENSI DOMINAN (TIME-IN-STATE)"] = R.string.legacy_ui_6b1d7273ee0d71
+    target["DISTRIBUSI KOMPOSISI BUFFER"] = R.string.legacy_ui_17c56df0e075bc
+    target["DRIVER & IDLE STATE"] = R.string.legacy_ui_fc400f45a40ee1
+    target["DRIVER: BOEFFLA"] = R.string.legacy_ui_2dcfcad05e77c9
+    target["DRIVER: UNSUPPORTED"] = R.string.legacy_ui_42519bbc148eba
+    target["Daemon OEM seperti Xiaomi Joyose sering membatasi refresh rate ke 60Hz dan menurunkan resolusi saat suhu mencapai 40°C. Menetralkan daemon mengembalikan kendali grafis penuh ke pengguna."] = R.string.legacy_ui_22a20d420fd0e0
+    target["Daftar dipotret saat Monitor dibuka; grafik CPU tetap live"] = R.string.legacy_ui_8ea39cf81d0c57
+    target["Daftar histori benchmark frame pacing yang tersimpan secara lokal"] = R.string.legacy_ui_cd847c02ec3f4a
+    target["Daya Masuk"] = R.string.legacy_ui_f0cc15ce5174c8
+    target["Daya ke motherboard (0 mA)"] = R.string.legacy_ui_f65142bc9c74e5
+    target["Deep Kernel & System Tunables"] = R.string.legacy_ui_6717f5529455c0
+    target["Deep Sleep"] = R.string.legacy_ui_7e027eb954ed78
+    target["Deep Sleep Nonaktif"] = R.string.legacy_ui_27a50f063874cd
+    target["Default OEM (Baseline)"] = R.string.legacy_ui_09695fe9471baa
+    target["Default: 10%, Gaming: 5%"] = R.string.legacy_ui_cc1dde581cb905
+    target["Default: 10000000 ns (10ms), Gaming: 4000000-6000000 ns (respon cepat)"] = R.string.legacy_ui_0b5fcd8fc7ad49
+    target["Default: 1024 (unrestricted)"] = R.string.legacy_ui_9f69f326534ab0
+    target["Default: 128, Gaming & I/O Berat: 256-512"] = R.string.legacy_ui_1bd566efa8a6d7
+    target["Default: 20%, Gaming: 10% (cegah writeback micro-freeze)"] = R.string.legacy_ui_d2820ef03c408a
+    target["Default: 20, Gaming: 0-10"] = R.string.legacy_ui_29660c54d8aed3
+    target["Default: 3000 cs (30s), Gaming: 1000 cs (10s) untuk flush lebih sering"] = R.string.legacy_ui_0e04e92d57e049
+    target["Default: 500"] = R.string.legacy_ui_31cdb9765e39c7
+    target["Devfreq GPU Governor"] = R.string.legacy_ui_6f9acf54e37fd3
+    target["Devfreq Governor"] = R.string.legacy_ui_bbec05c187926b
+    target["Devfreq Polling Interval"] = R.string.legacy_ui_6678e77245d68b
+    target["Dinamis (OEM)"] = R.string.legacy_ui_5b04ddfbe68c01
+    target["Dirty Background Ratio"] = R.string.legacy_ui_5c9ffc04530abc
+    target["Dirty Expire Interval"] = R.string.legacy_ui_1930a68c325ee7
+    target["Dirty Ratio RAM"] = R.string.legacy_ui_04e43f02f9aaa6
+    target["Dirty Writeback Wakeup"] = R.string.legacy_ui_1fe2e60ab1f7db
+    target["Disable Request Merging"] = R.string.legacy_ui_8a0ce3841ad1e8
+    target["Discharging"] = R.string.legacy_ui_1fe9e0317f3144
+    target["Disimpan dari konfigurasi Lynx"] = R.string.legacy_ui_973b32667ce77f
+    target["Display & Touch"] = R.string.legacy_ui_eb7a632eff5bd3
+    target["Display Refresh Rate & Touch"] = R.string.legacy_ui_5da3844178cc9f
+    target["Distribusi SurfaceFlinger dan HWUI Canvas"] = R.string.legacy_ui_ef4e9e3f43d29f
+    target["Diterapkan langsung ke kernel tanpa restart"] = R.string.legacy_ui_d3bb00f0b01019
+    target["Downclock CPU saat layar HP mati (hemat baterai)."] = R.string.legacy_ui_e4d3ccb79362d1
+    target["Driver Grafis & HWUI Engine"] = R.string.legacy_ui_ddb9712f719c26
+    target["Driver cpuidle kernel tidak mengekspos C-states pada perangkat ini."] = R.string.legacy_ui_91f10e17fcfd08
+    target["Drop Caches"] = R.string.legacy_ui_6461a85fbcd755
+    target["Drop Caches & Flush Buffers"] = R.string.legacy_ui_d96df2ef71bf9b
+    target["Dynamic Clock"] = R.string.legacy_ui_f7d10738722e3d
+    target["Dynamic Loading Power Throttling."] = R.string.legacy_ui_b41d99e7d935bc
+    target["EMERGENCY DISABLE: Semua kontrol CPU dikembalikan ke sistem Android."] = R.string.legacy_ui_958044e17b89c1
+    target["Edge Drawer"] = R.string.legacy_ui_ea80fdb47dce5d
+    target["Edit"] = R.string.legacy_ui_464c4ffd019e1e
+    target["Edit Aturan"] = R.string.legacy_ui_25168ea5638375
+    target["Eksekusi skrip kustom selesai!"] = R.string.legacy_ui_8d90e53b7ebf06
+    target["Ekspor Laporan Diagnostik 1-Klik (.ZIP)"] = R.string.legacy_ui_bea7d5271236f2
+    target["Ekspor Log Lengkap ke /sdcard/Debug/"] = R.string.legacy_ui_5f2f5f6c7e27d4
+    target["Ekstrem"] = R.string.legacy_ui_c5956899bee0af
+    target["Energy Aware Scheduling (EAS)"] = R.string.legacy_ui_eda94b64dce74f
+    target["Enforcing"] = R.string.legacy_ui_1ca5672ae970bd
+    target["Engine Kalibrasi Aktif"] = R.string.legacy_ui_e1b08b6ced435d
+    target["Enthusiast: 1024-2048 bits"] = R.string.legacy_ui_685a0b09557eb5
+    target["Explicit Congestion Notification (ECN)"] = R.string.legacy_ui_76a88896349d02
+    target["Export CSV"] = R.string.legacy_ui_91f71c14c8d6cc
+    target["Export Sesi ke CSV"] = R.string.legacy_ui_34fef2af776680
+    target["External Fragmentation Threshold"] = R.string.legacy_ui_b0531cf73430b6
+    target["Extra Free Kbytes"] = R.string.legacy_ui_b9a11ea544cfd1
+    target["Extreme"] = R.string.legacy_ui_8fca425ffb0679
+    target["FBT Idle Core Preference"] = R.string.legacy_ui_2b00a554013c6f
+    target["FPS"] = R.string.legacy_ui_85869174459f3b
+    target["FPS HUB"] = R.string.legacy_ui_28a4df46c7f47f
+    target["FPS PACING"] = R.string.legacy_ui_951fc157568818
+    target["FPSGO Top-App Render Boost"] = R.string.legacy_ui_fb9e4e4b4dccf0
+    target["FPSGO Ultra Rescue"] = R.string.legacy_ui_e389b3910b51e6
+    target["FPSGO Ultra Rescue (Penyelamat Frame)"] = R.string.legacy_ui_dae23767c69036
+    target["FREQUENCY LEVELS (OPP)"] = R.string.legacy_ui_d769b458e1bd7b
+    target["FSTRIM System & Data Partitions"] = R.string.legacy_ui_c28f44d71a2fa7
+    target["FT"] = R.string.legacy_ui_de152fc3bc10a8
+    target["Fallback"] = R.string.legacy_ui_325e84939c6410
+    target["Filter dmesg (e.g. cpu, thermal, gpu)..."] = R.string.legacy_ui_239b1b8e6bcc45
+    target["Fitur KSM tidak didukung oleh kernel ini"] = R.string.legacy_ui_11dc041804ea41
+    target["Fitur tidak didukung oleh kernel."] = R.string.legacy_ui_89e93accfe6f9f
+    target["Flash Kernel Sekarang"] = R.string.legacy_ui_192f5f482134d7
+    target["Flash kernel kustom (ZIP) langsung dari sistem. Kernel lama akan otomatis dicadangkan sebelum proses penulisan."] = R.string.legacy_ui_45c16378a66ef5
+    target["Flashing kernel berhasil!"] = R.string.legacy_ui_4ec9ab46b325da
+    target["Float"] = R.string.legacy_ui_1a693c00c40cc7
+    target["Floating Game HUD (In-Game OSD)"] = R.string.legacy_ui_47389b24691e6a
+    target["Lynx Engine (In-Game OSD)"] = R.string.legacy_ui_47389b24691e6a
+    target["Floating Game HUD (OSD)"] = R.string.legacy_ui_b3f52a3b0283bd
+    target["Lynx Engine Overlay (OSD)"] = R.string.legacy_ui_b3f52a3b0283bd
+    target["Floating Game HUD Diaktifkan"] = R.string.legacy_ui_af4b874a65747d
+    target["Lynx Engine Diaktifkan"] = R.string.legacy_ui_af4b874a65747d
+    target["Floating Game HUD Dinonaktifkan"] = R.string.legacy_ui_aa1b2f4dd62343
+    target["Lynx Engine Dinonaktifkan"] = R.string.legacy_ui_aa1b2f4dd62343
+    target["Floating Window"] = R.string.legacy_ui_531444b912de77
+    target["Frame pacing berjalan mulus mendekati target refresh rate."] = R.string.legacy_ui_16078339d173de
+    target["Frekuensi Bus Memori & Interkoneksi"] = R.string.legacy_ui_1ddf10bdc368c9
+    target["Frekuensi Clock GPU"] = R.string.legacy_ui_a29bc419fc634b
+    target["Frekuensi GPU Puncak"] = R.string.legacy_ui_04cf55ce9c9271
+    target["Frekuensi Max"] = R.string.legacy_ui_620a9a25ba3ca9
+    target["Frekuensi Min"] = R.string.legacy_ui_44a71cb189dea4
+    target["Frekuensi puncak dibatasi oleh governor termal"] = R.string.legacy_ui_2b0ab8ae655d42
+    target["Frekuensi, Governor & Mesin Silikon berhasil dikembalikan ke default OEM."] = R.string.legacy_ui_b63af2d35e8b1b
+    target["Full Thermal Bypass (Hardware Safety Dominant)"] = R.string.legacy_ui_de187d5dfc6800
+    target["GAME"] = R.string.legacy_ui_1fd5f5a768d30b
+    target["GAMING TOOLS"] = R.string.legacy_ui_c618af5f8a9652
+    target["GAMUT & RUANG WARNA"] = R.string.legacy_ui_655de2e95b8e63
+    target["GED CPU Scaling Boost"] = R.string.legacy_ui_babb30b45facb9
+    target["GED Custom Boost Freq Index"] = R.string.legacy_ui_ff0ba11483057a
+    target["GED Custom Max Freq Index"] = R.string.legacy_ui_2a215a204cebba
+    target["GED DVFS Frequency Margin"] = R.string.legacy_ui_f494b052ef3744
+    target["GED Direct GPU Boost"] = R.string.legacy_ui_cff3fec533322c
+    target["GED GPU Boost Amplitude"] = R.string.legacy_ui_0e9b58a44c9c6e
+    target["GED GPU Driver Boost Level"] = R.string.legacy_ui_3a70f54b9779e3
+    target["GED GPU Frequency Boost"] = R.string.legacy_ui_2e4ad77055040e
+    target["GED Master Boost"] = R.string.legacy_ui_f90b0161c7c05f
+    target["GED Timer Frequency Margin"] = R.string.legacy_ui_99578c8c349f2d
+    target["GHz"] = R.string.legacy_ui_063d398bcb67f6
+    target["GPU"] = R.string.legacy_ui_ea49523d744c40
+    target["GPU & Graphics"] = R.string.legacy_ui_ae4971f9035824
+    target["GPU (Grafis)"] = R.string.legacy_ui_4d1fab2c9edd8f
+    target["GPU Boost tidak didukung kernel ini"] = R.string.legacy_ui_84019c7065a158
+    target["GPU Driver Asli"] = R.string.legacy_ui_3928f7e3cd87c3
+    target["GPU Dynamic Voltage Scaling"] = R.string.legacy_ui_f5d5ed6ecaf9ba
+    target["GPU ENGINE"] = R.string.legacy_ui_1c1d2757768a2a
+    target["GPU Siap Tuning"] = R.string.legacy_ui_3f83929f0f4cf5
+    target["GPU Tiruan (SurfaceFlinger)"] = R.string.legacy_ui_d9fdae6a82b814
+    target["GUARD"] = R.string.legacy_ui_f61b206ce78afa
+    target["Gagal membersihkan cache RAM."] = R.string.legacy_ui_190c920b48610b
+    target["Gagal memperbarui hysteresis migrasi"] = R.string.legacy_ui_5b0af8ec25c4b1
+    target["Gagal menambahkan package"] = R.string.legacy_ui_d7adeccf00ec7d
+    target["Gagal menerapkan gain audio"] = R.string.legacy_ui_164815ae7bf056
+    target["Gagal menerapkan konfigurasi ADB Keep-Alive"] = R.string.legacy_ui_a17ec1d4ed5347
+    target["Gagal menerapkan matriks warna"] = R.string.legacy_ui_041bc56ec8882c
+    target["Gagal menerapkan offset voltase"] = R.string.legacy_ui_848135583e4a48
+    target["Gagal menerapkan parameter KCAL"] = R.string.legacy_ui_0d6fe28c64cfa6
+    target["Gagal mengaktifkan kalibrasi warna"] = R.string.legacy_ui_64f078ac3b2fd3
+    target["Gagal mengaktifkan mode pengisian cepat"] = R.string.legacy_ui_e45c49333dee4f
+    target["Gagal mengatur refresh rate layar"] = R.string.legacy_ui_d3fc8b0f0a2e86
+    target["Gagal mengatur status Doze sistem"] = R.string.legacy_ui_8568d2a3492402
+    target["Gagal mengekspor dmesg ke penyimpanan"] = R.string.legacy_ui_e65f2e57387d06
+    target["Gagal mengekspor laporan ke penyimpanan"] = R.string.legacy_ui_71987e61051162
+    target["Gagal menghapus aturan grafis"] = R.string.legacy_ui_9b66574fa88313
+    target["Gagal menghapus package"] = R.string.legacy_ui_f50aa0b64970fb
+    target["Gagal menghapus skrip"] = R.string.legacy_ui_c3a92e14fcb203
+    target["Gagal mengubah Akselerasi Bus Devfreq"] = R.string.legacy_ui_2a4e72adcad156
+    target["Gagal mengubah Akselerasi Respons Sentuhan"] = R.string.legacy_ui_ae4722bbf8f407
+    target["Gagal mengubah Bypass DLPT & Imax"] = R.string.legacy_ui_8e3c6ac92a4e47
+    target["Gagal mengubah Mode Daya DVFS Silikon"] = R.string.legacy_ui_100b1f9a606408
+    target["Gagal mengubah Pertahankan Plafon Clock Puncak"] = R.string.legacy_ui_ffcf5cec436ce2
+    target["Gagal mengubah blokir wakelock (Driver Boeffla tidak tersedia di kernel ini)"] = R.string.legacy_ui_e4329f6c623aba
+    target["Gagal mengubah kebijakan PPM"] = R.string.legacy_ui_428e1e0fe2ee14
+    target["Gagal mengubah mode Bus CCI & Memori"] = R.string.legacy_ui_fb6956ee94c869
+    target["Gagal mengubah mode SELinux."] = R.string.legacy_ui_00f632d5b3380a
+    target["Gagal mengubah profil Bus Memori & Interkoneksi"] = R.string.legacy_ui_fa48c309109b2d
+    target["Gagal mengubah status Touchboost"] = R.string.legacy_ui_ea5de4bdb2323c
+    target["Gagal mengubah threshold entropi"] = R.string.legacy_ui_a4036de27cb0cf
+    target["Gagal menyalin profil"] = R.string.legacy_ui_e15cf9eaad10fb
+    target["Gagal menyimpan aturan aplikasi"] = R.string.legacy_ui_6623b6e41393cb
+    target["Gagal menyimpan aturan grafis"] = R.string.legacy_ui_e666bd8e49c4be
+    target["Gagal menyimpan custom_rules.sh"] = R.string.legacy_ui_8f5b4ba9849063
+    target["Gagal menyimpan profil"] = R.string.legacy_ui_458b443019b977
+    target["Gagal menyimpan skrip"] = R.string.legacy_ui_c0be130f6ecf2e
+    target["Gagal mereset statistik baterai"] = R.string.legacy_ui_b9f081a13a8637
+    target["Gain Biru"] = R.string.legacy_ui_a5cbe308e15fcb
+    target["Gain Hijau"] = R.string.legacy_ui_c8582862220241
+    target["Gain Merah"] = R.string.legacy_ui_ed57f86bfe4299
+    target["Gain audio diperbarui"] = R.string.legacy_ui_6462dedc4374e0
+    target["Game"] = R.string.legacy_ui_5c412a262086b9
+    target["Gaming"] = R.string.legacy_ui_0fadfa22881467
+    target["Gaming & Emulator: 262144 s/d 1048576"] = R.string.legacy_ui_06fb4d8fe7b5a0
+    target["Gaming: 'bbr' atau 'cubic' untuk ping terendah"] = R.string.legacy_ui_7f46edce571949
+    target["Gaming: 0-500 µs (respon instan), Baterai: 1000 µs"] = R.string.legacy_ui_d50ff093103909
+    target["Gaming: 100-200"] = R.string.legacy_ui_3a063a7e0e574d
+    target["Gaming: 1000000-2000000 ns"] = R.string.legacy_ui_8cbeb953516a1a
+    target["Gaming: 1000000-3000000 ns"] = R.string.legacy_ui_350a69ae56aaf0
+    target["Gaming: 20-50% untuk respon clock GPU instan"] = R.string.legacy_ui_8d08c465c4052c
+    target["Gaming: 20000-40000 µs (tahan clock tinggi), Baterai: 5000 µs"] = R.string.legacy_ui_6146eac5b314bf
+    target["Gaming: 24576 - 65536 KB untuk menghindari freeze mendadak"] = R.string.legacy_ui_f16d02a3aa0c1e
+    target["Gaming: 300-600, Baterai: 0"] = R.string.legacy_ui_5c21eb05039fb4
+    target["Gaming: 300-600, Normal: 0"] = R.string.legacy_ui_95728ebadb06be
+    target["Gaming: 5-10 detik untuk mengurangi interupsi CPU"] = R.string.legacy_ui_96c201583f8533
+    target["Gaming: 50-80 (tahan cache), Multitasking: 100"] = R.string.legacy_ui_be84694608e4fe
+    target["Gaming: 500-1000 µs"] = R.string.legacy_ui_09995fd0f82722
+    target["Gaming: 500000 ns (tahan task pada core performa)"] = R.string.legacy_ui_e55a0c3ed6b7ae
+    target["Ganti Hz"] = R.string.legacy_ui_a1429006d39c9e
+    target["Gaya Notifikasi & Feedback Mode"] = R.string.legacy_ui_5a8169fe00930a
+    target["Gaya Tampilan Overlay (OSD Style)"] = R.string.legacy_ui_ce401b834bed9c
+    target["General"] = R.string.legacy_ui_c910d474dcd724
+    target["Global Undervolt Offset"] = R.string.legacy_ui_f7554a8cddaf62
+    target["Governor Bus Memori DDR GPU (GPUBW)"] = R.string.legacy_ui_cf6c0eac62eee3
+    target["HARDWARE"] = R.string.legacy_ui_d944bf6ee9e7a2
+    target["HARDWARE COMPOSER"] = R.string.legacy_ui_ea65c4c5851eeb
+    target["HUD Aktif! Geser bilah samping atau ketuk header HUD untuk interaksi cepat saat berada di dalam game."] = R.string.legacy_ui_3fc391cbe2f215
+    target["Lynx Engine Aktif! Geser bilah samping atau ketuk header untuk interaksi cepat saat berada di dalam game."] = R.string.legacy_ui_3fc391cbe2f215
+    target["HUD Mengambang Aktif"] = R.string.legacy_ui_ed547a602f805e
+    target["Lynx Engine Mengambang Aktif"] = R.string.legacy_ui_ed547a602f805e
+    target["HUD Nonaktif"] = R.string.legacy_ui_970182f45e0740
+    target["Lynx Engine Nonaktif"] = R.string.legacy_ui_970182f45e0740
+    target["HUD dalam status nonaktif."] = R.string.legacy_ui_1b526af5052f5b
+    target["Lynx Engine dalam status nonaktif."] = R.string.legacy_ui_1b526af5052f5b
+    target["HUD sedang berjalan di layar."] = R.string.legacy_ui_3af0ec8369cd20
+    target["Lynx Engine sedang berjalan di layar."] = R.string.legacy_ui_3af0ec8369cd20
+    target["Halaman Shared"] = R.string.legacy_ui_f3102b70ab5e6b
+    target["Halaman Sharing"] = R.string.legacy_ui_5c34c9dfb1282a
+    target["Hapus"] = R.string.legacy_ui_10725a56892ea5
+    target["Hapus Aturan"] = R.string.legacy_ui_d6620c8152dfa9
+    target["Hapus override"] = R.string.legacy_ui_2ef57196e39785
+    target["Hapus profil?"] = R.string.legacy_ui_352b5905e31ced
+    target["Hapus seluruh modifikasi Lynx dan serahkan kontrol ke OEM."] = R.string.legacy_ui_c16dfd68850467
+    target["Hardware Asli Terverifikasi"] = R.string.legacy_ui_fcd6a7c5067053
+    target["Hardware Control"] = R.string.legacy_ui_6756bc506121e6
+    target["Hardware DC Dimming tidak didukung oleh panel ini"] = R.string.legacy_ui_f01696800a62a2
+    target["Hardware Frame Pacing (SurfaceFlinger)"] = R.string.legacy_ui_01e7e4dd1f669b
+    target["Hardware Safety"] = R.string.legacy_ui_5ae93290bcf77e
+    target["Hardware Safety Dominant"] = R.string.legacy_ui_e3f715450459a4
+    target["Hardware engine & verifikasi pengembang"] = R.string.legacy_ui_b54b2a7c4bbcee
+    target["HeaderSubtitleMorph"] = R.string.legacy_ui_babf1c50d3277b
+    target["Health"] = R.string.legacy_ui_55898449eb74fb
+    target["Hemat"] = R.string.legacy_ui_ffb5ffa7f40b8f
+    target["Hemat Daya"] = R.string.legacy_ui_8abf331164b586
+    target["Hemat Daya (powersave)"] = R.string.legacy_ui_4eaa18bd919216
+    target["Hemat Daya Maksimal"] = R.string.legacy_ui_5da7dd82678fef
+    target["Hentikan Proses"] = R.string.legacy_ui_6a9efcbfb4633b
+    target["Hentikan Sesi & Analisis Frame"] = R.string.legacy_ui_57ca0f9cdfa9a0
+    target["High Performance Audio DAC"] = R.string.legacy_ui_1ac3ce17318c62
+    target["Hijau (Green)"] = R.string.legacy_ui_cd73adbf163a00
+    target["I/O Disk Statistics Logging"] = R.string.legacy_ui_87ec4ac85cc9b4
+    target["I/O Request Queue Depth"] = R.string.legacy_ui_7e092aefdd35e5
+    target["I/O Scheduler Manager"] = R.string.legacy_ui_15e4910c9b91cd
+    target["INSTRUKSI HARDWARE (ISA EXTENSIONS)"] = R.string.legacy_ui_26baaf43b12d30
+    target["INTERCONNECT / MEMORY BUS"] = R.string.legacy_ui_9c0b16d7f7e6d9
+    target["Identitas Silikon & Driver"] = R.string.legacy_ui_c31b1991638fa8
+    target["Identitas Tiruan (Userspace)"] = R.string.legacy_ui_c414eb3c60eb8f
+    target["Ikuti Global"] = R.string.legacy_ui_88b6482669a59a
+    target["Ikuti induk"] = R.string.legacy_ui_88b6482669a59a
+    target["Indeks tabel frekuensi GPU kustom driver MediaTek."] = R.string.legacy_ui_49e78abd04bcd4
+    target["Indikator Baterai & Fuel Gauge Berhasil Dikalibrasi!"] = R.string.legacy_ui_412bcbaeb9644a
+    target["Info Teknis"] = R.string.legacy_ui_da10877ec315c5
+    target["Informasi Kernel Hardware"] = R.string.legacy_ui_bdf3a4d21483e2
+    target["Input Dispatcher"] = R.string.legacy_ui_05a86bb7a149a5
+    target["Integritas Hardware"] = R.string.legacy_ui_d33c2d51f49d9e
+    target["Interval Polling DVFS Mali"] = R.string.legacy_ui_533f12df8a0063
+    target["Interval evaluasi beban frekuensi driver Mali (nilai rendah = respons clock lebih cepat)"] = R.string.legacy_ui_e7edc197219574
+    target["Interval evaluasi beban frekuensi driver Mali dalam milidetik (ms)"] = R.string.legacy_ui_bd1c0b3eaad124
+    target["Interval sampling beban GPU dalam milidetik (ms)"] = R.string.legacy_ui_562beb693404da
+    target["Interval waktu pembaruan statistik virtual memory oleh kernel. Nilai lebih tinggi mengurangi CPU jitter."] = R.string.legacy_ui_aa40e14f7dc5bc
+    target["Inti Prosesor"] = R.string.legacy_ui_b2f9224243e1a5
+    target["Inti besar (Big Cores) diparkir dan seluruh level tidur CPU diaktifkan penuh untuk memangkas konsumsi baterai."] = R.string.legacy_ui_f313c1f405a22a
+    target["Inti prosesor dan siklus tidur diatur dinamis oleh kernel untuk menjaga keseimbangan daya dan respons."] = R.string.legacy_ui_5af0baa469c9fb
+    target["Isolasi thread & penugasan core per-grup cgroup"] = R.string.legacy_ui_d1b3bc6fea37c9
+    target["Isolasi thread kernel & prioritas inti"] = R.string.legacy_ui_b5c722fc025ebc
+    target["Izin Tampilkan di Atas Aplikasi Lain diperlukan agar overlay HUD dapat muncul saat Anda bermain game."] = R.string.legacy_ui_0dd43dadc4ac6b
+    target["Izin Tampilkan di Atas Aplikasi Lain diperlukan agar overlay Lynx Engine dapat muncul saat Anda bermain game."] = R.string.legacy_ui_0dd43dadc4ac6b
+    target["Izinkan MSM Thermal & Core Control memangkas clock saat suhu tinggi"] = R.string.legacy_ui_a4d7048419a2ec
+    target["Izinkan PPM, EARA Thermal & FPSGO memangkas clock saat suhu tinggi"] = R.string.legacy_ui_b2a5e0ad276053
+    target["Jalankan (Root)"] = R.string.legacy_ui_752d23148d61fd
+    target["Jalankan CCleaner (Memory Purge)"] = R.string.legacy_ui_28f26f50cdc029
+    target["Jalankan Saat Boot"] = R.string.legacy_ui_280d51a5874040
+    target["Jarak buffer memori bebas kernel sebelum kswapd terbangun."] = R.string.legacy_ui_caab663a958e58
+    target["Jeda waktu kernel bangun secara berkala untuk mengecek data kotor yang perlu ditulis ke penyimpanan."] = R.string.legacy_ui_1d9e7874d7839f
+    target["Jeda waktu perbaruan frekuensi governor schedutil."] = R.string.legacy_ui_bb74079bd8c667
+    target["Jendela melayang bebas di layar dengan koordinat drag & drop bebas."] = R.string.legacy_ui_8f0b20f34ae743
+    target["Jika didukung perangkat, daya adaptor dialirkan ke sistem tanpa mengisi baterai."] = R.string.legacy_ui_66d70d6bcdf05d
+    target["Jumlah alokasi antrian pembacaan dan penulisan blok I/O sebelum proses diblokir."] = R.string.legacy_ui_e9930dec8f16b8
+    target["KAPASITAS EAS"] = R.string.legacy_ui_879b0cbe80f8ec
+    target["KCAL tidak didukung oleh kernel perangkat ini"] = R.string.legacy_ui_417a0c420492ca
+    target["KEMAMPUAN HARDWARE TERVERIFIKASI"] = R.string.legacy_ui_f387e58b047d7a
+    target["KEPADATAN PIKSEL"] = R.string.legacy_ui_d4af3ce086d4f1
+    target["KESEHATAN BUFFER FRAME"] = R.string.legacy_ui_eeb014aa80d9b8
+    target["KESTABILAN"] = R.string.legacy_ui_8984ed96c733fb
+    target["KGSL Memory Bus Always-On"] = R.string.legacy_ui_1ac59ab29d3923
+    target["KONTROL KLUSTER CPU"] = R.string.legacy_ui_cc27ae0d49b8ea
+    target["KSM — Kernel Memory Merging"] = R.string.legacy_ui_ecb41acbd4eff8
+    target["Kalibrasi KCAL diperbarui"] = R.string.legacy_ui_84c55cee2a922a
+    target["Kalibrasi Layar Nonaktif"] = R.string.legacy_ui_1c39ad4b2cb23b
+    target["Kalibrasi Warna Layar (Universal RGB)"] = R.string.legacy_ui_65fdd8c99d040b
+    target["Kalibrasi warna dikembalikan ke default OEM"] = R.string.legacy_ui_57628db62f0ff6
+    target["Kalibrasi warna dinonaktifkan (standar OEM dipulihkan)"] = R.string.legacy_ui_866a32d9797981
+    target["Kalibrasi warna layar diperbarui"] = R.string.legacy_ui_99b3ba31bfb8f0
+    target["Kanal Warna Layar (Sistem Android)"] = R.string.legacy_ui_d24f56c691528f
+    target["Karakteristik fisik panel, resolusi, dan gamut warna"] = R.string.legacy_ui_08b7863c781726
+    target["Katalog & Editor Preset Performa"] = R.string.legacy_ui_cddfe3ffb4f7da
+    target["Katalog Profil Kernel"] = R.string.legacy_ui_6b33fc86db1328
+    target["Kebijakan Daya Core Mali (Power Policy)"] = R.string.legacy_ui_dec8b7569b48b2
+    target["Kebijakan Daya GPU (Power Policy)"] = R.string.legacy_ui_64ac62fdc9f6b0
+    target["Kebijakan PPM MediaTek. Nilai: 1=Aktif, 0=Nonaktif."] = R.string.legacy_ui_96fe62630894c8
+    target["Kebijakan PPM diperbarui"] = R.string.legacy_ui_84d141aebbdc40
+    target["Kebijakan tuning performa CPU oleh user-space."] = R.string.legacy_ui_d6a383677d194e
+    target["Kecenderungan kernel mereclaim memory cache VFS (dentry & inode directory)."] = R.string.legacy_ui_ef506e48dc8daa
+    target["Kecepatan Refresh Layar"] = R.string.legacy_ui_cf005d2ff8d6a9
+    target["Kecepatan pengisian maksimal dengan daya penuh"] = R.string.legacy_ui_df71b33a246f47
+    target["Kecepatan refresh layar dinamis, sentuhan touchboost, dan panel"] = R.string.legacy_ui_50186d1f9cc3ba
+    target["Kembali ke Pusat Tuning"] = R.string.legacy_ui_5663420ab034bf
+    target["Kembalikan ke Default Pabrik (OEM)"] = R.string.legacy_ui_cf4af6eaa94465
+    target["Kembalikan ke checkpoint profil stabil yang terakhir tersimpan."] = R.string.legacy_ui_59af1199bdc78c
+    target["Kernel Asli (Fisik)"] = R.string.legacy_ui_bda2f09a4e91bb
+    target["Kernel Capability Matrix & Node Inspector"] = R.string.legacy_ui_b6ea647a156af9
+    target["Kernel Entropy Read Threshold"] = R.string.legacy_ui_b03b795fa6971d
+    target["Kernel GPU Governor"] = R.string.legacy_ui_cf7e6bd1d9f4fb
+    target["Kernel KCAL Hardware Engine"] = R.string.legacy_ui_5adefdbc268c7a
+    target["Kernel Printk Logging Level"] = R.string.legacy_ui_dfded61a9865d5
+    target["Kernel Printk Silent Mode (Zero Overhead)"] = R.string.legacy_ui_dfc7144003c972
+    target["Kernel Printk diaktifkan (Verbose)"] = R.string.legacy_ui_27837f5e6ab9ed
+    target["Kernel Printk dimatikan (Zero Overhead)"] = R.string.legacy_ui_bf8190407018aa
+    target["Kernel Same-page Merging"] = R.string.legacy_ui_f9c1daad3333eb
+    target["Kernel Scheduler Stats"] = R.string.legacy_ui_59f02bf6b96db2
+    target["Kernel Uclamp Util Max"] = R.string.legacy_ui_f32a5f1dbd3fb5
+    target["Kernel Uclamp Util Min"] = R.string.legacy_ui_485933c1d16ac2
+    target["Kernel dmesg Ring Buffer Viewer"] = R.string.legacy_ui_cac647e72b86a8
+    target["Kernel perangkat ini tidak mengekspos pemilihan algoritma TCP dinamis via sysfs."] = R.string.legacy_ui_d299974289bf34
+    target["Kernel stock OEM ini tidak memiliki driver Boeffla Wakelock Blocker. Pemantauan wakeup sources tetap aktif 100%, dan penghematan daya dilakukan via Aggressive Doze."] = R.string.legacy_ui_0856793b2e8028
+    target["Keseimbangan cerdas kecepatan dan suhu perangkat"] = R.string.legacy_ui_01279482df25e7
+    target["Ketuk sakelar untuk memunculkan OSD di game"] = R.string.legacy_ui_55504d78a4b09f
+    target["Ketuk untuk hotplug"] = R.string.legacy_ui_11a38e1accf055
+    target["Keuntungan latency yang dibutuhkan oleh task yang baru bangun untuk menggeser task yang sedang berjalan."] = R.string.legacy_ui_9bba3544c0c6b7
+    target["Klik tombol 'Tambah' untuk mengunci profil tertentu (Performa, Extreme, Balance, Hemat) ke game atau app favorit."] = R.string.legacy_ui_83f77cc39e0f23
+    target["Kluster 1: Performa (2x Cortex-A76)"] = R.string.legacy_ui_189f46178aaec6
+    target["Kluster Efisiensi"] = R.string.legacy_ui_2f2b4b7a5c4f08
+    target["Kluster Prime"] = R.string.legacy_ui_db43adb7618eb6
+    target["Kompositor grafis layar utama. Menjamin frame rate rendering tetap mulus."] = R.string.legacy_ui_34e8209249bdc1
+    target["Kompresi RAM Kernel"] = R.string.legacy_ui_2feb54f07ddbe3
+    target["Konfigurasi Game Driver (ANGLE & Refresh Rate) khusus per judul game"] = R.string.legacy_ui_a9c85bbe0d7ebf
+    target["Konfigurasi Manual"] = R.string.legacy_ui_0891d78d94e0a7
+    target["Konfigurasi Manual Custom Port (1024 – 65535)"] = R.string.legacy_ui_c651ab75fbf9fa
+    target["Konfigurasi Rendering Grafis"] = R.string.legacy_ui_5efb3c73b312e7
+    target["Konfigurasi kustom C-States dan Core Parking sedang aktif."] = R.string.legacy_ui_4df358db102c39
+    target["Konfigurasi kustom aktif. Penugasan thread berjalan sesuai matriks manual."] = R.string.legacy_ui_a061c4057ffaf6
+    target["Konfigurasi stabil sebelumnya berhasil dipulihkan."] = R.string.legacy_ui_faac3641427fb5
+    target["Konfigurasi telah disesuaikan di luar baseline master. Anda dapat mereset parameter agar kembali selaras."] = R.string.legacy_ui_d358a51737b5ee
+    target["Konfirmasi CPU Hotplug"] = R.string.legacy_ui_d1c7528d957038
+    target["Konfirmasi Hentikan"] = R.string.legacy_ui_88589a6693a677
+    target["Konfirmasi Mode Ekstrem"] = R.string.legacy_ui_8c1ae0307876cb
+    target["Konsumsi"] = R.string.legacy_ui_127e180b453571
+    target["Kontras Warna"] = R.string.legacy_ui_4c5c84308a6eb2
+    target["Kontrol cpuset kernel (/dev/cpuset) tidak tersedia atau tidak diaktifkan pada sistem ini."] = R.string.legacy_ui_2169f6591cb973
+    target["Kontrol frekuensi dual-pill, lock clock, dan grafik beban OPP"] = R.string.legacy_ui_0ccdfe73dc761c
+    target["Koreksi temperatur warna tampilan untuk kenyamanan visual"] = R.string.legacy_ui_bbc745e094dbf8
+    target["Korelasi timestamp frame drop terhadap clock, thermal, & CPU queue"] = R.string.legacy_ui_701c0ffd91d456
+    target["Kunci Afinitas Kluster Core (Taskset Seluruh Thread)"] = R.string.legacy_ui_730dffc0315ab4
+    target["Kunci Frekuensi"] = R.string.legacy_ui_e42e9eab9ea1f8
+    target["Kunci Port"] = R.string.legacy_ui_0d033cefa44d1c
+    target["Kunci Refresh Rate Layar"] = R.string.legacy_ui_d0468e90026ae3
+    target["Kunci jalur DDR memory bus Adreno tetap aktif mencegah micro-stutter saat game"] = R.string.legacy_ui_3133b87f039cbd
+    target["Kunci plafon msm_performance (cpu_max_freq) & tahan core_ctl kluster Big"] = R.string.legacy_ui_45e3873d67a4a3
+    target["Kurva voltase & agresivitas tabel frekuensi hardware (/proc/cpufreq & perf)"] = R.string.legacy_ui_ad80adf2eab5da
+    target["Kustom"] = R.string.legacy_ui_5dbf28b63d4434
+    target["Kustomisasi"] = R.string.legacy_ui_0a654e08ba2dfa
+    target["Kustomisasi C-States & Latensi"] = R.string.legacy_ui_c7fe7df4d23244
+    target["LATENSI TRANSISI"] = R.string.legacy_ui_45f21d2a11b72f
+    target["LIVE BENCHMARK STUDIO"] = R.string.legacy_ui_bcc82bea8c8410
+    target["LIVE PRECISION"] = R.string.legacy_ui_e169522d058357
+    target["LMK Minfree & Entropy Tuner"] = R.string.legacy_ui_e7fc8c74ef76b9
+    target["LMK tidak didukung — kernel ini menggunakan LMKD userspace"] = R.string.legacy_ui_e044623497bfbc
+    target["LMK — Low Memory Killer"] = R.string.legacy_ui_45b3ae4638a29e
+    target["LOCKED"] = R.string.legacy_ui_bfc160483cb0e2
+    target["LOG EKSEKUSI TERAKHIR:"] = R.string.legacy_ui_853a5e48e1c83a
+    target["LYNX GAME BAR"] = R.string.legacy_ui_4b1759b5da5fe6
+    target["LYNX QUAD-TILES"] = R.string.legacy_ui_b4bd98b432431d
+    target["LYNX TELEMETRY"] = R.string.legacy_ui_26dd7953d46536
+    target["Laju Konsumsi Saat Layar Aktif"] = R.string.legacy_ui_0db254bfa01ca9
+    target["Lanjutkan"] = R.string.legacy_ui_bae9e3381b9043
+    target["Latensi Standar OEM"] = R.string.legacy_ui_a291fad4fb2b6a
+    target["Layanan Otomasi Latar Belakang"] = R.string.legacy_ui_b602da4e1db474
+    target["Layar Aktif"] = R.string.legacy_ui_6d3cafd359c453
+    target["Layar utama perangkat. Diizinkan tuning dengan peringatan stabilitas."] = R.string.legacy_ui_fba3e2dcfd9f0f
+    target["Level 2 (Optimal), Level 3 (Maksimal)"] = R.string.legacy_ui_c846352b36f02f
+    target["Level 2 atau 3 untuk game berat 90/120 FPS"] = R.string.legacy_ui_e81bbcda92b7d4
+    target["Level akselerasi driver GED: 0=Mati (Hemat), 1=Normal Boost, 2=Hardcore Boost"] = R.string.legacy_ui_d25f8d1510a838
+    target["Linux Kernel Random Entropy"] = R.string.legacy_ui_a43229c702e13a
+    target["Lit"] = R.string.legacy_ui_d587e23e3064b7
+    target["Live Benchmark & Hardware Frame Profiler"] = R.string.legacy_ui_71f877a462792c
+    target["Live Hardware Benchmark & Frame Pacing"] = R.string.legacy_ui_84b4a6bf814133
+    target["Live Stream"] = R.string.legacy_ui_7975f2a611d0a2
+    target["Lonjakan frekuensi CPU seketika saat jari menyentuh panel layar (Input Boost)"] = R.string.legacy_ui_6d4a7f282bec8f
+    target["Lonjakan instan frekuensi CPU & sensitivitas panel saat jari menyentuh layar"] = R.string.legacy_ui_2455a5471a79ef
+    target["Low Memory Killer (LMK)"] = R.string.legacy_ui_44648d12a9f0d4
+    target["Low-Latency Audio MMAP"] = R.string.legacy_ui_772988171935ff
+    target["Lumpuhkan software throttling • Proteksi silikon & baterai tetap aktif (Phone Cooler Disarankan)"] = R.string.legacy_ui_ef7e5c6f054db6
+    target["Lynx App Icon"] = R.string.legacy_ui_ecd3f4b5ec296f
+    target["Lynx Kernel"] = R.string.legacy_ui_42be3c3801a9d8
+    target["Lynx Override Aktif"] = R.string.legacy_ui_b0657ddec2450d
+    target["Lynx Performance Lab mengukur frame presentation timestamps langsung dari SurfaceFlinger untuk mendeteksi micro-stutter, jank, variansi frame-time, serta korelasi drop frekuensi GPU dan thermal throttling secara presisi."] = R.string.legacy_ui_23bfe1edbd7de9
+    target["Lynx mengambil alih kontrol penjadwalan CPU, daya, dan performa dari OEM"] = R.string.legacy_ui_02947bdf68ac6c
+    target["MATRIKS SENSOR THERMAL ZONE"] = R.string.legacy_ui_29fb95c0c60faa
+    target["MEDIAN FRAMETIME"] = R.string.legacy_ui_fa2d1d8d1a0437
+    target["MEM & POWER"] = R.string.legacy_ui_fde54abd49b386
+    target["MHz"] = R.string.legacy_ui_3a656920cb56af
+    target["MODE KERNEL"] = R.string.legacy_ui_89654072314e89
+    target["MODE PENGISIAN DAYA"] = R.string.legacy_ui_9e5f5b73830b15
+    target["MODEL CHIPSET"] = R.string.legacy_ui_9f3a7ed9f96ca4
+    target["MODEL GPU"] = R.string.legacy_ui_a70238c6eadc26
+    target["MTK GPU Power Mode"] = R.string.legacy_ui_f883a0bd7146fa
+    target["Maksimal"] = R.string.legacy_ui_eb968d576bab9f
+    target["Mali GED DVFS Margin (Sensitivitas Boost)"] = R.string.legacy_ui_869457d3611de2
+    target["Managed by System (OEM)"] = R.string.legacy_ui_967756c668861d
+    target["Manajemen Rendering Per-Aplikasi"] = R.string.legacy_ui_911067ab926380
+    target["Manajemen Warna Layar (Color Engine)"] = R.string.legacy_ui_a0c60423ac47d0
+    target["Manajemen hotplug core CPU performa Qualcomm."] = R.string.legacy_ui_6f6b330326c71e
+    target["Manajer inti layanan Android (ActivityManager, WindowManager, PowerManager)."] = R.string.legacy_ui_1f447097eff4e9
+    target["Manipulasi Identitas SoC / GPU Terdeteksi"] = R.string.legacy_ui_f325fcfbe2b460
+    target["Master GPU Tuner & Telemetri"] = R.string.legacy_ui_bcf65bac9db0b6
+    target["Master Sakelar Game HUD"] = R.string.legacy_ui_8b7e8d765a0ce0
+    target["Master Sakelar Lynx Engine"] = R.string.legacy_ui_8b7e8d765a0ce0
+    target["Matikan PLL clock generator saat seluruh core dalam kluster berada di status idle."] = R.string.legacy_ui_e008b49696271c
+    target["Matikan seluruh intervensi CPU seketika tanpa perlu reboot."] = R.string.legacy_ui_15f50112a6abd3
+    target["Matriks Alokasi Core (CPU Sets)"] = R.string.legacy_ui_8fbd3633b62c5c
+    target["Matriks Core"] = R.string.legacy_ui_f635ea316c7b4f
+    target["Matriks Sensor Termal Hardware"] = R.string.legacy_ui_0927aabc3ea603
+    target["Matriks warna aktif diterapkan ke SurfaceFlinger & sistem."] = R.string.legacy_ui_0f06c34fcd30bc
+    target["Max"] = R.string.legacy_ui_a1a5936d3b0f8a
+    target["Max Virtual Memory Maps"] = R.string.legacy_ui_f4d7820fc5608d
+    target["MediaTek DVFS, CCI Interconnect, DVFSRC DRAM & PPM"] = R.string.legacy_ui_ea030d17687d2e
+    target["MediaTek FPSGO Frame Pacing"] = R.string.legacy_ui_61ff98848cb850
+    target["MediaTek FPSGO Game Engine"] = R.string.legacy_ui_063893241757e0
+    target["MediaTek GED Game Mode (GX)"] = R.string.legacy_ui_2442ef4ba08b2c
+    target["MediaTek GED Smart Boost"] = R.string.legacy_ui_2af6aca7789375
+    target["MediaTek GX Game Engine"] = R.string.legacy_ui_2e196b69761b40
+    target["MediaTek GX Instant Boost"] = R.string.legacy_ui_61e739e404c510
+    target["MediaTek HPS Hotplug Switch"] = R.string.legacy_ui_efa674219a9e53
+    target["MediaTek PPM Master Switch"] = R.string.legacy_ui_75f605ea247ba3
+    target["MediaTek Pump Express"] = R.string.legacy_ui_e3bdacb05603b2
+    target["Mekanisme pengacakan alamat memori sistem untuk proteksi keamanan kernel."] = R.string.legacy_ui_668a0613489d22
+    target["Memaksa sistem Android memuat driver GPU terpisah yang dioptimalkan untuk performa game"] = R.string.legacy_ui_0510cabb1ee78b
+    target["Memeriksa 9 subsistem hardware..."] = R.string.legacy_ui_4269df5cad2a2e
+    target["Memindahkan timer kernel ke CPU hemat daya saat idle."] = R.string.legacy_ui_8c981344097e3d
+    target["Memindai Sysfs..."] = R.string.legacy_ui_c2bd5bf6f5a40a
+    target["Memindai thread render SurfaceFlinger & HWUI..."] = R.string.legacy_ui_ff683e5cb4c7d5
+    target["Memindai..."] = R.string.legacy_ui_b662ceeba7c425
+    target["Memori Fisik (RSS)"] = R.string.legacy_ui_14e308fcd89d4b
+    target["Memori Fisik Utama"] = R.string.legacy_ui_f04412dd8723d6
+    target["Memori bebas ekstra yang dipertahankan kernel untuk mencegah lag dan OOM saat membuka aplikasi berat."] = R.string.legacy_ui_188ec41ab94d3d
+    target["Memory & Swappiness Cache"] = R.string.legacy_ui_da1186f803010d
+    target["Memory & VM"] = R.string.legacy_ui_4579f5d79ac010
+    target["Memory Compaction Proactiveness"] = R.string.legacy_ui_c8f3946ab66f8c
+    target["Mempercepat inisiasi koneksi TCP dengan mengirimkan data payload pada SYN packet pertama."] = R.string.legacy_ui_ef671f47dcbb44
+    target["Memprioritaskan thread aplikasi aktif langsung ke CPU core performa."] = R.string.legacy_ui_cc8fb5b637db07
+    target["Memuat daftar aplikasi..."] = R.string.legacy_ui_c0eea6bcfdedc4
+    target["Memulihkan..."] = R.string.legacy_ui_a18367b35feac8
+    target["Menahan frekuensi CPU agar tidak drop di bawah persentase ini saat game aktif"] = R.string.legacy_ui_48d7b0f8ca5b29
+    target["Menahan frekuensi CPU agar tidak turun di bawah persentase ini saat aplikasi atau game sedang berjalan di foreground."] = R.string.legacy_ui_d2a4256ac8e2e5
+    target["Menaikkan batas frekuensi bawah dan mempercepat responsivitas untuk gaming stabil dengan perlindungan termal aktif."] = R.string.legacy_ui_7f9c6d6b03c5e0
+    target["Menaikkan sampling rate touch digitizer layar untuk respon sentuhan instan."] = R.string.legacy_ui_e0f7a8b20b92f8
+    target["Menaikkan sensitivitas GPU agar instan melompat ke clock tinggi"] = R.string.legacy_ui_a3e0917570e244
+    target["Menaikkan sensitivitas GPU agar instan melompat ke clock tinggi saat beban naik"] = R.string.legacy_ui_d868f0e770d430
+    target["Menampilkan FPS, Frame Time, GPU Load, & Suhu di layar"] = R.string.legacy_ui_2161c0249964a7
+    target["Mencegah GPU masuk ke status nap/slumber di sela komposisi frame"] = R.string.legacy_ui_eaf701ce362cae
+    target["Mencegah penurunan clock GPU tiba-tiba saat jeda frame antar render"] = R.string.legacy_ui_633ff1e329826d
+    target["Mencegah penurunan clock GPU tiba-tiba saat jeda frame game"] = R.string.legacy_ui_025f37bfc30d04
+    target["Mendeteksi driver & thread yang menahan CPU dari mode deep sleep"] = R.string.legacy_ui_e372b6a6fe99e2
+    target["Mengaktifkan akselerasi sentuhan langsung di tingkat driver kernel. Pada MediaTek mengonfigurasi PerfMgr Touch Boost (/proc/perfmgr/tchbst/user/usrtch: eas_boost=100, touch_opp=0, deboost_when_render=0) serta mengaktifkan Game Mode pada IC digitizer layar (goodix_ts/tp_wake_switch). Pada Snapdragon mengaktifkan MSM Performance Touchboost, CPU Input Boost, serta devfreq bus wake."] = R.string.legacy_ui_8dadeaea1fef75
+    target["Mengaktifkan penjadwalan hemat energi CPU ARM big.LITTLE."] = R.string.legacy_ui_7bb6256f3cc852
+    target["Mengalirkan arus charger langsung ke motherboard tanpa mengisi baterai saat bermain game."] = R.string.legacy_ui_125561483bea01
+    target["Mengarahkan antrian tugas sistem ke CPU hemat daya saat idle."] = R.string.legacy_ui_e5d333abd3a4d5
+    target["Mengarahkan eksekusi task frame ke core idle guna memangkas latensi rendering."] = R.string.legacy_ui_c19b5d58697c52
+    target["Mengatur arsitektur penjadwalan inti, batas bawah kapasitas CPU (Uclamp/Schedtune), dan distribusi antrean kernel."] = R.string.legacy_ui_886aa62136a4ad
+    target["Mengatur kebijakan bandwidth interkoneksi antara GPU Adreno dan RAM LPDDR"] = R.string.legacy_ui_7db77a9dbe12e7
+    target["Mengerti"] = R.string.legacy_ui_662f5fa229a91d
+    target["Menggabungkan perlindungan plafon frekuensi silikon secara menyeluruh: menonaktifkan Dynamic Low Power Throttling (PPM_POLICY_DLPT [2]), Power Throttling baterai lemah (PPM_POLICY_PWR_THRO [3]), Force Limit [5], CPU Ceiling Frequency Protection (/proc/perfmgr/boost_ctrl/cpu_ctrl/cfp_enable), Syslimiter, dan pembatas arus puncak Imax, sekaligus mengaktifkan SYS_BOOST [9]."] = R.string.legacy_ui_ad3e48a261ce0b
+    target["Menggunakan daya baterai"] = R.string.legacy_ui_47216f64453609
+    target["Menginisialisasi Kernel Root Engine..."] = R.string.legacy_ui_d5494ad46f2986
+    target["Mengontrol integrasi sensor suhu terhadap tabel frekuensi di tiga titik kernel sekaligus: PPM_POLICY_THERMAL [4], EARA Thermal AI (/sys/kernel/eara_thermal/enable), serta batas suhu CPU pada FPSGO (/sys/kernel/fpsgo/fbt/thrm_limit_cpu)."] = R.string.legacy_ui_ab46a155f58d1c
+    target["Mengontrol modul pembatas suhu kernel Qualcomm secara langsung (/sys/module/msm_thermal/parameters/enabled [Y/N], /sys/module/msm_thermal/core_control/enabled [1/0], dan /sys/module/msm_thermal/vdd_restriction/enabled)."] = R.string.legacy_ui_03686dcc0eb5b2
+    target["Mengoptimalkan frekuensi untuk daya tahan baterai maksimal dan suhu tetap dingin."] = R.string.legacy_ui_2aab52faa987ee
+    target["Mengunci batas plafon atas di /sys/module/msm_performance/parameters/cpu_max_freq ke frekuensi perangkat keras tertinggi pada seluruh core (0-7), sekaligus menahan seluruh core kluster Big tetap aktif melalui core_ctl (min_cpus = max_cpus, offline_delay_ms = 500, busy_up_thres = 0)."] = R.string.legacy_ui_3c9b651276a4d3
+    target["Mengunci port TCP adbd secara permanen (persist.adb.tcp.port + Doze Whitelist) agar tidak pernah reset atau terputus saat layar mati maupun setelah reboot."] = R.string.legacy_ui_c01b985e9e10c0
+    target["Meningkatkan batas kecerahan panel display di luar slider standar"] = R.string.legacy_ui_10786c8febcdb4
+    target["Menjaga perangkat tetap dingin untuk keawetan baterai"] = R.string.legacy_ui_817e9c33e7b14a
+    target["Menjalankan child process terlebih dahulu saat proses melakukan fork."] = R.string.legacy_ui_a94989e28d956a
+    target["Menonaktifkan status tidur dalam (Deep C-States) akan memangkas micro-stuttering dan latensi bangun prosesor, namun sedikit meningkatkan konsumsi daya siaga."] = R.string.legacy_ui_4b546aa5d57d7d
+    target["Menunggu snapshot proses awal..."] = R.string.legacy_ui_d8e08c8ab0129a
+    target["Menyeimbangkan efisiensi daya harian dengan akselerasi cerdas saat aplikasi dibuka."] = R.string.legacy_ui_68bd35193f4cd2
+    target["Merah (Red)"] = R.string.legacy_ui_d783059a01dfea
+    target["Merekam Presentation Timestamps..."] = R.string.legacy_ui_c7731a043dabaa
+    target["Mesin Anti-Throttling & Trip Points"] = R.string.legacy_ui_d817db976ab5ca
+    target["Mesin pemindai adaptif universal. Membaca seluruh file konfigurasi kernel, OEM, CPU, GPU, & ROM. Petunjuk internal (#) dikonversi otomatis menjadi widget interaktif (toggle, slider, dropdown pilihan)."] = R.string.legacy_ui_8ac592916f92b5
+    target["Min"] = R.string.legacy_ui_dea79332147ffe
+    target["Min Free Kbytes Reserve"] = R.string.legacy_ui_acf1f0ababa209
+    target["Mode Auto Dinamis: Panel menyesuaikan clock instan saat layar disentuh"] = R.string.legacy_ui_dc0f063ef3d677
+    target["Mode Baterai (Hemat Daya)"] = R.string.legacy_ui_1fd84337123fcb
+    target["Mode Daya Silikon (Hardware DVFS)"] = R.string.legacy_ui_a44021e828a893
+    target["Mode Ekstrem (100% Clock Max)"] = R.string.legacy_ui_38cd91a8c7cab0
+    target["Mode Ekstrem akan mengunci seluruh core CPU pada frekuensi clock tertinggi dan menonaktifkan idle downclock. Suhu baterai dan SoC akan meningkat cepat. Disarankan menggunakan pendingin eksternal (phone cooler). Apakah Anda yakin?"] = R.string.legacy_ui_ffedeb36596ad6
+    target["Mode Ekstrem aktif: Seluruh core terkunci pada frekuensi puncak 100% tanpa batas daya OEM. Disarankan memakai cooler eksternal."] = R.string.legacy_ui_6d4981952176a7
+    target["Mode Extreme mengunci CPU & GPU pada frekuensi maksimum mutlak dan menonaktifkan "] = R.string.legacy_ui_078b1d2b0e4c9f
+    target["Mode Extreme — Peringatan Bahaya"] = R.string.legacy_ui_dd3bf35370433e
+    target["Mode Hardware Safety Dominant: Seluruh software throttling OEM dinonaktifkan. Proteksi kritis baterai (cutoff 45°C) & PMIC tetap aktif. Gunakan pendingin eksternal saat gaming berat!"] = R.string.legacy_ui_6d19aabea89bb3
+    target["Mode Hyper"] = R.string.legacy_ui_fb2381592c0624
+    target["Mode Hyper Aktif • Daya Penuh"] = R.string.legacy_ui_7785aedfa8d663
+    target["Mode Interaksi OSD"] = R.string.legacy_ui_1f2fc640be93e4
+    target["Mode Kernel Overclock diaktifkan"] = R.string.legacy_ui_adc0dc2042638f
+    target["Mode Kernel Overclock dinonaktifkan"] = R.string.legacy_ui_b3e91effcdddd1
+    target["Mode Kontrol CPU"] = R.string.legacy_ui_230d1ec320f059
+    target["Mode Pengisian Daya"] = R.string.legacy_ui_48c85f78db5c46
+    target["Mode Performa Kernel"] = R.string.legacy_ui_eedd784de630b3
+    target["Mode Permissive aktif (Debugging / Modifikasi)"] = R.string.legacy_ui_44d3300595a1cc
+    target["Mode Refresh Rate Auto Dinamis diaktifkan"] = R.string.legacy_ui_b014272ed2a4dd
+}
+
+private fun putLegacyUiChunk1(target: MutableMap<String, Int>) {
+    target["Mode Refresh Rate Panel (Kontrol di Tab Tuning)"] = R.string.legacy_ui_50f3e918abe1da
+    target["Mode Seimbang (Optimal)"] = R.string.legacy_ui_9de44bea1a7d04
+    target["Mode Sejuk"] = R.string.legacy_ui_a4c3761e5e39d8
+    target["Mode Sejuk Aktif • Dibatasi ~2.0A"] = R.string.legacy_ui_e81f63907b2378
+    target["Mode Standar"] = R.string.legacy_ui_65a0a326112e17
+    target["Mode Standar Aktif • Regulasi OEM"] = R.string.legacy_ui_f48432320e0218
+    target["Mode Tidur Daya"] = R.string.legacy_ui_7221cd57c20908
+    target["Mode arus maksimum OEM dipilih; proteksi perangkat tetap aktif."] = R.string.legacy_ui_097a72267d3c5b
+    target["Mode pengisian cepat OEM maksimal aktif; proteksi perangkat tetap bekerja."] = R.string.legacy_ui_70097d62513874
+    target["Modul Lynx Deity Belum Terpasang"] = R.string.legacy_ui_0768febb968cc3
+    target["Modul Lynx Deity berhasil diinstal!"] = R.string.legacy_ui_5e32a1260d2bbd
+    target["Modul eksternal memalsukan getprop userspace. Lynx secara otomatis mengisolasi driver kernel fisik demi menjaga kestabilan dan keamanan hardware."] = R.string.legacy_ui_1aa0e15674bc4e
+    target["Monitor Sensor Thermal Hardware"] = R.string.legacy_ui_317206e766912a
+    target["Muat Ulang Berkas"] = R.string.legacy_ui_ecf2f53280c8dd
+    target["Muat Ulang Sensor"] = R.string.legacy_ui_059cd1205a3db5
+    target["Mulai Benchmark 60s"] = R.string.legacy_ui_1a0632749856c2
+    target["Mulai Live Benchmark"] = R.string.legacy_ui_71f63379bf0721
+    target["Mulai Perekaman Sesi Baru"] = R.string.legacy_ui_b41438ef53d60e
+    target["NONAKTIF"] = R.string.legacy_ui_4d355164d3a520
+    target["NONAKTIF (By-passed)"] = R.string.legacy_ui_ed863c543e6537
+    target["Nama Skrip"] = R.string.legacy_ui_8c9bb4f8048323
+    target["Nama profil"] = R.string.legacy_ui_f3a92beb848be0
+    target["Navigasi gesture, status bar, quick settings, dan notifikasi."] = R.string.legacy_ui_cf8b42b327a521
+    target["Netralisasi Daemon Termal OEM"] = R.string.legacy_ui_52e1f4893a7070
+    target["Netralkan Joyose / GOS Throttling"] = R.string.legacy_ui_0f92ecd8fa2eac
+    target["Network & Ping"] = R.string.legacy_ui_a0d07a8281a428
+    target["Night Sleep Guard Aktif (Auto-Bypass 80% pada 23:00 - 06:00)"] = R.string.legacy_ui_fabf36be60857d
+    target["Night Sleep Guard Dinonaktifkan"] = R.string.legacy_ui_75719a8ebaf946
+    target["Nilai Parameter:"] = R.string.legacy_ui_23f2e695890666
+    target["Nilai Terbaca:"] = R.string.legacy_ui_25b01891cba600
+    target["Nilai bawaan asli dapat dipulihkan dari kartu profil."] = R.string.legacy_ui_ed0e0e15d206cc
+    target["Node Kernel GPU & Sysfs"] = R.string.legacy_ui_27d92bebbd3427
+    target["Node berhasil diinspeksi!"] = R.string.legacy_ui_fb64795164b154
+    target["Nonaktif (0 MB)"] = R.string.legacy_ui_dccd8214c5fb92
+    target["Nonaktif (0) agar frekuensi tidak tercekik."] = R.string.legacy_ui_f53d719299cb21
+    target["Nonaktif (0) jika memakai cooler eksternal."] = R.string.legacy_ui_6b5bc014fe37b1
+    target["Nonaktif (0) saat game berat."] = R.string.legacy_ui_d3802e482ab02f
+    target["Nonaktif (0) untuk performa konstan."] = R.string.legacy_ui_529d1c4d7624bc
+    target["Nonaktif saat gaming kompetitif."] = R.string.legacy_ui_b1c32fa9a41584
+    target["Nonaktifkan Semua Tweak Darurat"] = R.string.legacy_ui_55560ce670e21c
+    target["Nonaktifkan penurunan paksa OPP GPU oleh tabel limiter THERMAL, BATT_LOW, dan PBM"] = R.string.legacy_ui_10fa390c898387
+    target["Notifikasi kemacetan jaringan tanpa perlu menjatuhkan paket (packet loss prevention)."] = R.string.legacy_ui_74f6cc7f66cced
+    target["OEM Locked (Tidak didukung hardware/kernel ini)"] = R.string.legacy_ui_bf8fafef76b5df
+    target["OEM Neutralizer diaktifkan"] = R.string.legacy_ui_06346e4ddd9bd0
+    target["OEM Neutralizer dinonaktifkan"] = R.string.legacy_ui_adf6f8c4ea1f98
+    target["OFF"] = R.string.legacy_ui_38cca6bea010af
+    target["OSD"] = R.string.legacy_ui_e8db9f714e931b
+    target["Octa-Core SoC Topology"] = R.string.legacy_ui_daaa10bb848865
+    target["Off"] = R.string.legacy_ui_ca7981b46ecf2c
+    target["Optimal (Unthrottled)"] = R.string.legacy_ui_1ae4c7a6572e9c
+    target["Optimal: 500 cs (5 detik)"] = R.string.legacy_ui_a1cea8d6164704
+    target["Optimal: 8192 - 32768 KB"] = R.string.legacy_ui_32a24cc5903af6
+    target["Optimasi SQLite & FSTRIM Storage"] = R.string.legacy_ui_d290a777a63dba
+    target["Optimasi driver produksi game, backend Vulkan, dan latency render"] = R.string.legacy_ui_538b21db8b70cc
+    target["Optimasi protokol jaringan untuk respon dan latency data real-time."] = R.string.legacy_ui_9e3a161e36fbe9
+    target["Otomasi Profil Dinonaktifkan"] = R.string.legacy_ui_eded766856d48d
+    target["Otomasi Profil Per-Aplikasi"] = R.string.legacy_ui_b74a55cf5b2e47
+    target["Otomasi Profil Per-App Diaktifkan"] = R.string.legacy_ui_1a72dfde05c311
+    target["Otomatis beban tugas"] = R.string.legacy_ui_464c7d1c2accbc
+    target["Overlay Game HUD Real-Time"] = R.string.legacy_ui_6676ca1583e009
+    target["Overlay Lynx Engine Real-Time"] = R.string.legacy_ui_6676ca1583e009
+    target["Overlay performa mengambang real-time di atas game fullscreen"] = R.string.legacy_ui_77cdd2a46775f7
+    target["Override CPU kustom tidak dapat dibaca; pilih hapus override untuk mengganti profil dengan aman"] = R.string.legacy_ui_f647caca7fdd7c
+    target["Override GPU kustom tidak dapat dibaca; pilih hapus override untuk mengganti profil dengan aman"] = R.string.legacy_ui_2fb213543d8b8b
+    target["Override tweak aktif"] = R.string.legacy_ui_b7d9874de51c11
+    target["PEAK CLOCK"] = R.string.legacy_ui_fe63abdc2f043b
+    target["PENTING"] = R.string.legacy_ui_fb44ed10ab5c5e
+    target["PERFORMA CPU & KLUSTER"] = R.string.legacy_ui_6d332de0d68104
+    target["PETUNJUK KERNEL (#):"] = R.string.legacy_ui_124f02058dca4d
+    target["PILIH DURASI PENGUJIAN"] = R.string.legacy_ui_b64d3cf2dc3619
+    target["PILIH PROFIL PERFORMA"] = R.string.legacy_ui_cb4c9843ef7518
+    target["PILIH TINDAKAN PEMULIHAN"] = R.string.legacy_ui_b9ab25cbc52ba1
+    target["PPM DLPT Power Limit"] = R.string.legacy_ui_2519d0a5288611
+    target["PPM Force Limit"] = R.string.legacy_ui_6cf88984dcfb8d
+    target["PPM Hard User Limit"] = R.string.legacy_ui_95e9792c75c39a
+    target["PPM LCM Off Power Save"] = R.string.legacy_ui_8a36de36ef3ad4
+    target["PPM PTPOD Throttle"] = R.string.legacy_ui_2a6f2cae880b2c
+    target["PPM Power Throttle"] = R.string.legacy_ui_f001a9c7d8bad7
+    target["PPM Re-Online • Siaga Parkir"] = R.string.legacy_ui_0a94720fbf343d
+    target["PPM System Boost"] = R.string.legacy_ui_9c0fb3bed6edb9
+    target["PPM Thermal Throttle"] = R.string.legacy_ui_453b035899773e
+    target["PPM User Limit"] = R.string.legacy_ui_327e9be25f02bc
+    target["PPM User Tuning (UT)"] = R.string.legacy_ui_abc418ae9486a3
+    target["PRESET EFISIENSI TERPADU"] = R.string.legacy_ui_7cd7554f6bb0ef
+    target["PROFIL ISOLASI CORE"] = R.string.legacy_ui_05333cfad85c8d
+    target["PROFIL PERFORMA CPU"] = R.string.legacy_ui_1dbea56b79890d
+    target["PROSES CPU AKTIF (SNAPSHOT)"] = R.string.legacy_ui_002ba4269ddbfc
+    target["Pages to Scan per Cycle"] = R.string.legacy_ui_53b6d9cb3e765a
+    target["Paging Disk File"] = R.string.legacy_ui_72a332c8aac20c
+    target["Pakar"] = R.string.legacy_ui_5f39ec0bc9adc2
+    target["Paksa 4x Multisample Anti-Aliasing (MSAA)"] = R.string.legacy_ui_f6d6a260c02cbb
+    target["Paksa jalur daya power rail GPU aktif bertenaga selama gaming"] = R.string.legacy_ui_d3cf3e9cdd8c72
+    target["Paksa refresh rate panel saat aplikasi berjalan di layar"] = R.string.legacy_ui_0ddb8b17adbc9e
+    target["Paksa seluruh unit komputasi shader core aktif tanpa pemadaman termal OEM"] = R.string.legacy_ui_42a8cab1dec058
+    target["Panel Layar & Engine Visual"] = R.string.legacy_ui_d52c1f8f543f2f
+    target["Panel Touch Gaming Mode"] = R.string.legacy_ui_3aa6718c245902
+    target["Panel dikunci tetap pada frekuensi stabil"] = R.string.legacy_ui_c73246bc70082f
+    target["Pangkas jeda penantian sinkronisasi 3D fence untuk latensi antrean frame lebih cepat"] = R.string.legacy_ui_5790bf37439be3
+    target["Pantau FPS hardware, clock CPU/GPU, daya baterai (Watt), dan pengalih profil instan langsung di atas game Anda."] = R.string.legacy_ui_45fe1cb8224b45
+    target["Pantau aplikasi aktif dan alihkan profil CPU/GPU seketika (0ms boost saat launch)"] = R.string.legacy_ui_4ce4c18e2c7a2a
+    target["Parameter antrian penyimpanan internal kernel."] = R.string.legacy_ui_2fe9d16a50d3d5
+    target["Parameter disesuaikan manual"] = R.string.legacy_ui_f491971c2db46b
+    target["Pasang Modul Lynx Deity Sekarang"] = R.string.legacy_ui_89554ce3c0393b
+    target["Path"] = R.string.legacy_ui_62fa5a5b0d3c31
+    target["Path File ZIP Kernel"] = R.string.legacy_ui_018aa68d5f5eb1
+    target["Pembatasan performa CPU untuk penghematan daya."] = R.string.legacy_ui_bb415abcb6c34b
+    target["Pemeliharaan & Diagnostik 1-Klik"] = R.string.legacy_ui_8abdc9e91b4641
+    target["Pemeriksaan node kernel langsung, status perizinan, dan kendali clock"] = R.string.legacy_ui_d6588dc8ee5b61
+    target["Pengaturan Anti-Throttling OEM (Joyose/GOS) kini dipusatkan pada modul Thermal & Anti-Throttling."] = R.string.legacy_ui_b4ab8f53055f3a
+    target["Pengaturan Lanjutan"] = R.string.legacy_ui_092f4f97ea4ab0
+    target["Pengaturan boot diperbarui"] = R.string.legacy_ui_cdcf965cf5ed07
+    target["Pengaturan engine grafis & frame MediaTek FPSGO."] = R.string.legacy_ui_a6f2c0bcf06365
+    target["Pengaturan profil per-aplikasi dan game kini dipusatkan di sub-halaman Profil Performa Kernel."] = R.string.legacy_ui_7f29661d2ea5c9
+    target["Pengaturan sakelar status kernel (1=Aktif, 0=Nonaktif)."] = R.string.legacy_ui_ec9ea49987ce4f
+    target["Pengontrol driver sentuhan layar dan responsivitas touch input."] = R.string.legacy_ui_5c821297861f6e
+    target["Penjadwal Kernel berhasil dikembalikan ke default OEM."] = R.string.legacy_ui_5766dcd639e0c1
+    target["Penyelamat darurat frame rate: mendeteksi stutter berat dan langsung memacu hardware."] = R.string.legacy_ui_fc6b39c9b131a5
+    target["Penyesuaian Gain RGB Individual"] = R.string.legacy_ui_1b24d3941ed6d6
+    target["Penyesuaian kanal warna Red, Green, Blue tingkat sistem Android"] = R.string.legacy_ui_bf02168a08dec4
+    target["Perekam frame-pacing real-time untuk game & aplikasi aktif"] = R.string.legacy_ui_7468eeafb00a94
+    target["Perekaman statistik penjadwal kernel. Mematikan fitur ini mengurangi overhead CPU."] = R.string.legacy_ui_9f054305b1ad05
+    target["Performa"] = R.string.legacy_ui_f091e345c2f009
+    target["Performa Kompetitif"] = R.string.legacy_ui_315e89833ec142
+    target["Performance Lab — Frame Recorder"] = R.string.legacy_ui_116eb77f982796
+    target["Perhatian: 'disabled' hanya disarankan dengan pendingin eksternal"] = R.string.legacy_ui_8d0daa6e8e7b8b
+    target["Peringatan Konflik"] = R.string.legacy_ui_b2ce871ed02569
+    target["Perintah Shell (Root)"] = R.string.legacy_ui_f4fe03fa3e4c77
+    target["Periode rotasi pengeksekusian seluruh task yang siap berjalan di kernel CFS."] = R.string.legacy_ui_e578564c82e08f
+    target["Perlindungan keamanan kernel aktif (Enforcing)"] = R.string.legacy_ui_929b004146c462
+    target["Permissive"] = R.string.legacy_ui_3bd46607616397
+    target["Persentase maksimal RAM yang menampung dirty data sebelum kernel memaksa proses menulis ke storage."] = R.string.legacy_ui_a30bae895ed560
+    target["Persentil Frame Time (p50 / p95 / p99)"] = R.string.legacy_ui_dc5f3c751f8cbf
+    target["Pertahankan"] = R.string.legacy_ui_7c0989eabecd55
+    target["Pertahankan Plafon Clock Puncak (Anti-Throttling)"] = R.string.legacy_ui_a828417740961f
+    target["Pertahankan Port ADB Saat Layar Mati"] = R.string.legacy_ui_0a25520273d052
+    target["Pertahankan kustomisasi subsistem saat mengganti profil global, atau reset semua subsistem mengikuti profil baru?"] = R.string.legacy_ui_101ac389806a01
+    target["Pertahankan override lokal saat mengganti profil induk, atau hapus agar semua domain mengikuti profil baru?"] = R.string.legacy_ui_101ac389806a01
+    target["Pilih Aplikasi / Game"] = R.string.legacy_ui_510dd3ed16c46b
+    target["Pilih Frekuensi Maksimum GPU"] = R.string.legacy_ui_9d370e0f8a4a12
+    target["Pilih Frekuensi Minimum GPU"] = R.string.legacy_ui_83b1a3b54a1032
+    target["Pilih Respon CPU (Governor)"] = R.string.legacy_ui_86a7a93b9e59cb
+    target["Pilih Tema Aksen"] = R.string.legacy_ui_b7a376dbdf29b1
+    target["Pilih gaya umpan balik visual saat profil performa kernel diubah melalui header, katalog, atau otomasi aplikasi."] = R.string.legacy_ui_a53aec4690a725
+    target["Pilih konfigurasi termal instan sesuai kebutuhan penggunaan:"] = R.string.legacy_ui_a1f467daf2f5f6
+    target["Pilih mekanisme tampilan overlay di layar saat game atau aplikasi dibuka:"] = R.string.legacy_ui_238acf483e0341
+    target["Pilih modul subsistem untuk konfigurasi hardware & kernel"] = R.string.legacy_ui_3421ace0ba152d
+    target["Pilih pipeline compositing antarmuka sistem dan render canvas"] = R.string.legacy_ui_8733646eaebe2f
+    target["Pilih prioritas kecepatan dan kontrol termal"] = R.string.legacy_ui_091b4fd79c6f38
+    target["Pilih profil CPU/GPU saat aplikasi berada di foreground"] = R.string.legacy_ui_e97ebe6cb024f4
+    target["Pilih salah satu dari 6 preset tata letak grafis telemetri:"] = R.string.legacy_ui_cf3110739c6559
+    target["Pilih varian driver GPU yang dialokasikan Android untuk game ini"] = R.string.legacy_ui_0c0d45d8ccb017
+    target["Pilihan Gaya Tampilan OSD"] = R.string.legacy_ui_e8cdf22fd02a82
+    target["Pilihan Tersedia:"] = R.string.legacy_ui_1136fd0e17f422
+    target["Pin FPS"] = R.string.legacy_ui_d0d31452ee4548
+    target["Pin Mini FPS di Samping Bilah"] = R.string.legacy_ui_639d9f197549df
+    target["Pipeline Komposisi Grafis"] = R.string.legacy_ui_e1d3b23b1d6f65
+    target["Pita memori DRAM (DVFSRC & CM_MGR) serta interkoneksi L3 Cache CCI"] = R.string.legacy_ui_aa8e4c36b3e063
+    target["Port tidak valid! Masukkan angka antara 1024 hingga 65535 (contoh: 5555)"] = R.string.legacy_ui_fe3663db50c53e
+    target["Power & Thermal"] = R.string.legacy_ui_f3c3b80be8ad46
+    target["Power Efficient Workqueue"] = R.string.legacy_ui_ae7fb8868c0c01
+    target["Power-Thermal Prediction On Demand CPU policy."] = R.string.legacy_ui_ac6a795b58e69f
+    target["Preset Cepat 1-Klik"] = R.string.legacy_ui_2e66d2ad34782e
+    target["Preset Cepat GPU (One-Click Profiles)"] = R.string.legacy_ui_0015b1958aa2d4
+    target["Preset Profil Warna Universal"] = R.string.legacy_ui_25b6122fc0e7ad
+    target["Preset Rekomendasi Virtual Memory"] = R.string.legacy_ui_0c7694e7af7a4c
+    target["Preset Termal Cepat"] = R.string.legacy_ui_5092731272dadd
+    target["Prioritas (Nice)"] = R.string.legacy_ui_11b5f816cdce7e
+    target["Prioritas Core Menganggur (Top-App Prefer Idle)"] = R.string.legacy_ui_50c55c444989fc
+    target["Prioritas Frekuensi Minimum (Top-App Boost)"] = R.string.legacy_ui_936aefa4ab2f22
+    target["Prioritas Penjadwalan CPU (Renice Seluruh Thread)"] = R.string.legacy_ui_7f312f220ea8f4
+    target["Prioritaskan alokasi resource frame buffer FBT untuk aplikasi atau game aktif di layar"] = R.string.legacy_ui_67a82fe309d777
+    target["Production Game Driver (AOSP)"] = R.string.legacy_ui_5cf46598b6e8a7
+    target["Profil Baru"] = R.string.legacy_ui_7c089d6a539f69
+    target["Profil GPU Diterapkan"] = R.string.legacy_ui_0c14efa8d51699
+    target["Profil GPU Ekstrem Aktif"] = R.string.legacy_ui_3b1b6ea5fc3da4
+    target["Profil GPU Esports Aktif"] = R.string.legacy_ui_28fc57a22fe67c
+    target["Profil GPU Hemat Daya Aktif"] = R.string.legacy_ui_4ec132a0fb69b4
+    target["Profil GPU Seimbang Aktif"] = R.string.legacy_ui_92acf081a241cb
+    target["Profil Kernel"] = R.string.legacy_ui_f5c3ad15db8b50
+    target["Profil OEM D65 aktif. Seluruh slider terkunci rapat dari sentuhan tidak sengaja."] = R.string.legacy_ui_648a151114ae51
+    target["Profil Performa Kernel"] = R.string.legacy_ui_6bbc83c0c44dbe
+    target["Profil Terakhir:"] = R.string.legacy_ui_9086fc68a23c65
+    target["Profil bawaan Lynx"] = R.string.legacy_ui_9ce1f0c5361eee
+    target["Profil bawaan dipulihkan"] = R.string.legacy_ui_7567c2b689031f
+    target["Profil bawaan tidak dapat dihapus"] = R.string.legacy_ui_eb3f089320f173
+    target["Profil dasar Extreme"] = R.string.legacy_ui_78aef2f65580d6
+    target["Profil disalin"] = R.string.legacy_ui_abff0cccd68eac
+    target["Profil ini menggunakan kebijakan dasar Extreme. Pilih Lanjutkan untuk menerapkannya."] = R.string.legacy_ui_a62d5c608f760a
+    target["Profil khusus diterapkan otomatis saat aplikasi berada di foreground"] = R.string.legacy_ui_5c2cd5aa473053
+    target["Profil kustom ini akan dihapus dari perangkat."] = R.string.legacy_ui_26d04fab976607
+    target["Profil mode daya GPU MediaTek driver."] = R.string.legacy_ui_bd8135e57c11db
+    target["Profil tidak ditemukan"] = R.string.legacy_ui_6f0ea5a0c65350
+    target["Proporsi Gabungan Waktu Berjalan"] = R.string.legacy_ui_7a974e9ef3c769
+    target["Proses Render Grafis Aktif"] = R.string.legacy_ui_f049f881a999fb
+    target["Proses Sistem Dilindungi"] = R.string.legacy_ui_f42a420279e648
+    target["Proses induk yang melahirkan seluruh aplikasi di ekosistem Android."] = R.string.legacy_ui_ba69dbba92f92c
+    target["Proses-proses berikut diproteksi secara permanen oleh Lynx Safety Guard. Mereka tidak dapat dibatasi ke Little Core saja demi mencegah crash, lag gesture, atau freeze UI."] = R.string.legacy_ui_5659eacfcd18bb
+    target["Protected Tasks Guard"] = R.string.legacy_ui_c994b975574a7e
+    target["Proteksi Standar Pabrik • OEM Throttling Aktif"] = R.string.legacy_ui_18426486b04767
+    target["Proteksi termal charging berbasis standar baterai JEITA."] = R.string.legacy_ui_86419538e852fb
+    target["Protokol fast charging MediaTek Pump Express."] = R.string.legacy_ui_f796d0f5531542
+    target["Pulihkan"] = R.string.legacy_ui_1b97a4e06a8b5b
+    target["Pulihkan Konfigurasi Terakhir"] = R.string.legacy_ui_78845032c8a6e9
+    target["Pulihkan Partisi Kernel?"] = R.string.legacy_ui_b2fee5913ced90
+    target["Pulihkan bawaan"] = R.string.legacy_ui_e0d09c82ae0b7b
+    target["Pulihkan profil bawaan?"] = R.string.legacy_ui_1e06b0aef9e02b
+    target["Pulihkan snapshot trip point cold-boot • Driver proteksi pabrik aktif"] = R.string.legacy_ui_de66944d2aa034
+    target["Puncak:"] = R.string.legacy_ui_f25dc1d8a04e05
+    target["Pusat Pemulihan CPU"] = R.string.legacy_ui_b9feccc0ffd43c
+    target["Pusat Tuning"] = R.string.legacy_ui_358dc031d633e4
+    target["Qualcomm Core Control Switch"] = R.string.legacy_ui_08645cd18176c0
+    target["Qualcomm Input Boost diperbarui"] = R.string.legacy_ui_8587a2afb3b712
+    target["RAM"] = R.string.legacy_ui_bf4b0c03c646ad
+    target["RAM Fisik"] = R.string.legacy_ui_b1073c70b215fd
+    target["RAM Hemat"] = R.string.legacy_ui_5b1985643a4589
+    target["RATA-RATA FPS"] = R.string.legacy_ui_964526a324d431
+    target["READ-ONLY"] = R.string.legacy_ui_573b42062455d6
+    target["REAL-TIME"] = R.string.legacy_ui_edaaae94f3dbbd
+    target["REGISTER CHARGER & ADC PHYSICAL"] = R.string.legacy_ui_6553c9a8c93305
+    target["RENDERER KANVAS HWUI"] = R.string.legacy_ui_3e361aa53ffcf8
+    target["RENTANG DINAMIS (HDR)"] = R.string.legacy_ui_4f68c5760d8450
+    target["RESOLUSI FISIK PANEL"] = R.string.legacy_ui_33f58a75c46fed
+    target["RIWAYAT BACKUP TERSIMPAN"] = R.string.legacy_ui_f77b892ed677ed
+    target["ROM Bersih: Tidak ditemukan background daemon throttling agresif vendor OEM"] = R.string.legacy_ui_26b7eed4a2875b
+    target["Rata-rata:"] = R.string.legacy_ui_7f8a783d8b33e9
+    target["Read-Ahead Buffer"] = R.string.legacy_ui_8bc50188c28a45
+    target["Read-Only"] = R.string.legacy_ui_fd523668f3222a
+    target["Real-Time Gaming Telemetry & OSD"] = R.string.legacy_ui_6ad7db30fad490
+    target["Recovery"] = R.string.legacy_ui_48f6a8d5688b0c
+    target["Recovery Center & Safety Layer"] = R.string.legacy_ui_f427b4ab3283ac
+    target["Recovery Point:"] = R.string.legacy_ui_d0a96441ca3a8d
+    target["Rekomendasi Optimasi Lynx"] = R.string.legacy_ui_739692abaf8569
+    target["Reset"] = R.string.legacy_ui_daee7606b339f3
+    target["Reset Aman Kernel ke Bawaan (Stock Safe)"] = R.string.legacy_ui_ca51a267c21e57
+    target["Reset Standar (1.0)"] = R.string.legacy_ui_cd227c5036fafe
+    target["Reset Standar D65"] = R.string.legacy_ui_669a6639860aa5
+    target["Reset ke Default"] = R.string.legacy_ui_d16d1d3164ab08
+    target["Respon Instan (performance)"] = R.string.legacy_ui_d2dc6ef4cf7238
+    target["Restore"] = R.string.legacy_ui_a76e13b9839270
+    target["Riwayat Beban (30 Detik)"] = R.string.legacy_ui_c78b71758df5e1
+    target["Rotasi task berat antar core performa untuk mendistribusikan panas secara merata."] = R.string.legacy_ui_e85eda05fcd646
+    target["Rotational Storage Flag"] = R.string.legacy_ui_62d348307d4d04
+    target["Run on boot"] = R.string.legacy_ui_d04814b5f7f957
+    target["S1 ▾"] = R.string.legacy_ui_909229b4f6132b
+    target["S2 ▾"] = R.string.legacy_ui_7cbd1f8df11ee1
+    target["S3 ▾"] = R.string.legacy_ui_b515d8244a15b3
+    target["S4 ▾"] = R.string.legacy_ui_7b2cc8b5b84598
+    target["S5 ▾"] = R.string.legacy_ui_ff0275a8eea640
+    target["SEDANG MEREKAM SESI AKTIF"] = R.string.legacy_ui_2bb155b73540e0
+    target["SELinux & Kernel Printk Logging"] = R.string.legacy_ui_56938e9f52081d
+    target["STATUS CHECKPOINT"] = R.string.legacy_ui_2a4fdf2a14255f
+    target["STATUS DAYA & BATERAI"] = R.string.legacy_ui_355f28e417b1ef
+    target["STATUS PERFORMA & DAYA"] = R.string.legacy_ui_f4e0b8f6feb99a
+    target["STATUS PROFIL SISTEM"] = R.string.legacy_ui_72ee2dcca0ebdf
+    target["SUHU CPU"] = R.string.legacy_ui_1822aed79826b0
+    target["SUKSES (Read-back Verified)"] = R.string.legacy_ui_735159687ac42a
+    target["SUPPORTED"] = R.string.legacy_ui_7a931e4ad48d86
+    target["SUSUNAN INTI"] = R.string.legacy_ui_36b24972c48aa5
+    target["Sakelar CPU Hotplug System MediaTek."] = R.string.legacy_ui_c7227f17627b18
+    target["Sakelar fitur pengisian daya pintar OEM untuk mengontrol proteksi suhu dan pengisian."] = R.string.legacy_ui_7b3c2fc8d71cc9
+    target["Sakelar utama Performance and Power Management (PPM) MediaTek."] = R.string.legacy_ui_efa16dd9ab9206
+    target["Sakelar utama engine penstabil frame rate & governor MediaTek."] = R.string.legacy_ui_4ec640828fb53e
+    target["Salin"] = R.string.legacy_ui_c56b3c6c123243
+    target["Sampel Kejadian Frame Drop Terparah"] = R.string.legacy_ui_3895d383699911
+    target["Satukan alokasi bandwidth bus GPU-DDR penuh tanpa pemisahan kanal hemat daya"] = R.string.legacy_ui_cd7fd81246e4ae
+    target["Saturasi Tampilan"] = R.string.legacy_ui_42a9e662aa21b3
+    target["Scheduler"] = R.string.legacy_ui_d3a27d96cd0791
+    target["Schedutil Down Rate Limit"] = R.string.legacy_ui_4d34df8c3e94e8
+    target["Schedutil Rate Limit"] = R.string.legacy_ui_ae3fdf2cbaf18a
+    target["Schedutil Up Rate Limit"] = R.string.legacy_ui_94567036aae823
+    target["Seberapa proaktif kernel mendefrag memori RAM di background."] = R.string.legacy_ui_a31e4cc86a5d9c
+    target["Segarkan"] = R.string.legacy_ui_a96e9f52cb114b
+    target["Seimbang"] = R.string.legacy_ui_2c5bf5b63d987e
+    target["Seimbang (schedutil)"] = R.string.legacy_ui_8417b834768e27
+    target["Selaras dengan Tab Performa"] = R.string.legacy_ui_3e0ff75a3f7e51
+    target["Selesai & Tutup"] = R.string.legacy_ui_220f10ef552b05
+    target["Seluruh 8 inti dialokasikan secara dinamis oleh penjadwal kernel."] = R.string.legacy_ui_cfda9e593ee0be
+    target["Seluruh core siaga"] = R.string.legacy_ui_279c018b2104c2
+    target["Seluruh frame dikomposisikan langsung oleh Hardware Composer tanpa membebani GPU."] = R.string.legacy_ui_2f1e6b5a95b99f
+    target["Seluruh inti prosesor aktif tanpa jeda tidur. Deep C-States dinonaktifkan agar bebas micro-stutter."] = R.string.legacy_ui_46d2b401ed36b5
+    target["Seluruh setelan CPU dikembalikan ke baseline pabrik (OEM)."] = R.string.legacy_ui_3a25647b9fce36
+    target["Sembunyikan Daftar Node Fisik"] = R.string.legacy_ui_fc8032bd02d1d7
+    target["Semua Core CPU berhasil diaktifkan!"] = R.string.legacy_ui_9accc9847de66a
+    target["Semua Inti Unparked"] = R.string.legacy_ui_d9090a2438a90e
+    target["Sentuh sakelar untuk mematikan"] = R.string.legacy_ui_6364003202aa82
+    target["Sentuh sakelar untuk mengaktifkan"] = R.string.legacy_ui_1fcc4980bc3cf8
+    target["Sesuaikan domain CPU, GPU, Thermal, dan Pengisian Daya per-profil serta tautkan ke game/aplikasi favorit Anda."] = R.string.legacy_ui_89c2344e27f93a
+    target["Setelah menekan Mulai, beralihlah ke game dan gerakkan karakter untuk menguji kestabilan frame pacing nyata."] = R.string.legacy_ui_6258f8f7e2a75f
+    target["Shared L3 / DSU Bus"] = R.string.legacy_ui_f459b837a6f99b
+    target["Siaga Bangun"] = R.string.legacy_ui_0de46ac2aa3f95
+    target["Siaga Instan (0µs)"] = R.string.legacy_ui_c9e041670680e5
+    target["Siklus tidur inti & latensi bangun"] = R.string.legacy_ui_e398ba056b5396
+    target["Silakan beralih ke game dan gerakkan kamera 3D, eksplorasi, atau rotasi layar secara intensif."] = R.string.legacy_ui_79abeb7290155c
+    target["Simpan"] = R.string.legacy_ui_051093df9158bd
+    target["Simpan Konfigurasi"] = R.string.legacy_ui_2d5cb76271d28b
+    target["Simpan Pengaturan Gain Audio"] = R.string.legacy_ui_e226096976e585
+    target["Simpan Skrip"] = R.string.legacy_ui_6b512ad3f3cee4
+    target["Simpan baru"] = R.string.legacy_ui_deb0259b2adf1d
+    target["Simpan kondisi saat ini"] = R.string.legacy_ui_37aa3af7300a9e
+    target["Simpan nilai kondisi saat ini per domain:"] = R.string.legacy_ui_430020f879af45
+    target["Simpan perubahan profil bawaan?"] = R.string.legacy_ui_e7d9be423c3834
+    target["Sinkronisasi Morpher Header Bersamaan"] = R.string.legacy_ui_188d1e31a3b6f2
+    target["Sinkronisasi Thermal Policy Hardware"] = R.string.legacy_ui_4bfa6d7ea6fb30
+    target["Sinkronisasi buffer frame real-time untuk frametime gameplay datar"] = R.string.legacy_ui_0267f52f89df1e
+    target["Sistem Android/OEM sepenuhnya mengontrol penjadwalan & daya"] = R.string.legacy_ui_68a61f1e3bbbbb
+    target["Skrip dihapus"] = R.string.legacy_ui_6c7fb8a7028e13
+    target["Smart Charging Switch"] = R.string.legacy_ui_fcef1d3cc45b1a
+    target["Snapdragon QTI HAL, Devfreq LLCC-DDR & Input Boost"] = R.string.legacy_ui_6f158b1c57a5a7
+    target["Software JEITA Protection"] = R.string.legacy_ui_5b52becd5b4346
+    target["Software Throttling"] = R.string.legacy_ui_58d57fdefd189c
+    target["Software Throttling Dimatikan • Proteksi Silikon & Baterai Aktif"] = R.string.legacy_ui_22e579bf9549d6
+    target["Sound Control (Audio Gain Booster)"] = R.string.legacy_ui_c2a099f2f0e21f
+    target["Sound Control tidak didukung oleh kernel perangkat ini"] = R.string.legacy_ui_f1ae7ac94ae939
+    target["Spoofer Terdeteksi"] = R.string.legacy_ui_91eeb4246a8f5d
+    target["Stabilisasi Kurva OPP • Menahan FPS Drop • Trip 52-55°C"] = R.string.legacy_ui_8e8d33567e83f4
+    target["Status CPU:"] = R.string.legacy_ui_e1abbb50567f09
+    target["Status Mode SELinux"] = R.string.legacy_ui_2fb435ded5b0f8
+    target["Status Otomasi Aplikasi"] = R.string.legacy_ui_d6213064125f46
+    target["Status keaslian node kernel & perizinan hardware"] = R.string.legacy_ui_58730972c4dcbc
+    target["Status: Aktif (1)"] = R.string.legacy_ui_aa6e4164a56077
+    target["Status: Nonaktif (0)"] = R.string.legacy_ui_4a6366afb63fdb
+    target["Status: Standby (Siap Merekam)"] = R.string.legacy_ui_1a4b246df45dd3
+    target["Storage & I/O"] = R.string.legacy_ui_0e68cffebb0034
+    target["Storage Entropy Contribution"] = R.string.legacy_ui_98bfbd2f44dfc2
+    target["Studio Benchmark & Frametime Jitter"] = R.string.legacy_ui_efb7124ca9c222
+    target["Subsystem Audio & Wi-Fi Enhancer"] = R.string.legacy_ui_8bb731c800d8c0
+    target["Suhu Baterai"] = R.string.legacy_ui_8639cc19a7d4a9
+    target["Suhu GPU Puncak / Rata-rata"] = R.string.legacy_ui_6fbdbbad67db53
+    target["Suhu:"] = R.string.legacy_ui_0c51cc56e1bc67
+    target["SurfaceFlinger"] = R.string.legacy_ui_3a57e41046b9bd
+    target["SurfaceFlinger BLAST"] = R.string.legacy_ui_f4cbbd500475ee
+    target["SurfaceFlinger Color Matrix 1015, D65 White Point, & KCAL"] = R.string.legacy_ui_6e4135f65ffb58
+    target["SurfaceFlinger Latch Unsignaled"] = R.string.legacy_ui_56d43aea959de5
+    target["Swap Virtual Disk"] = R.string.legacy_ui_572801245e92b3
+    target["System Launcher / Beranda"] = R.string.legacy_ui_8be6356a830cff
+    target["TASK PRIORITY BOOST (PENJADWAL EAS)"] = R.string.legacy_ui_28537e11f1cddd
+    target["TCP Congestion Algorithm"] = R.string.legacy_ui_1746870c4ea846
+    target["TCP Congestion Control"] = R.string.legacy_ui_212cd9975ccf94
+    target["TCP Fast Open (TFO)"] = R.string.legacy_ui_d4d82fe1831991
+    target["TCP Low Latency Mode"] = R.string.legacy_ui_dc354d10dcadd2
+    target["TCP Selective Acknowledgment (SACK)"] = R.string.legacy_ui_131309d8cee5ab
+    target["TCP TIME_WAIT Socket Reuse"] = R.string.legacy_ui_0b0a6020578d23
+    target["TCP Timestamps Verification"] = R.string.legacy_ui_4845f72804a33c
+    target["TCP Window Scaling"] = R.string.legacy_ui_962a2ae91dee6e
+    target["TELEMETRI HARDWARE SAAT PENGUJIAN"] = R.string.legacy_ui_93ab6819a0985c
+    target["TEMA AKSEN"] = R.string.legacy_ui_4c448542911326
+    target["TERBATAS"] = R.string.legacy_ui_5c3121514df7cf
+    target["TERKUNCI"] = R.string.legacy_ui_bfc472f52dea2d
+    target["THROTTLE"] = R.string.legacy_ui_b7a1382f0204d9
+    target["TOPOLOGI SILIKON & LEVEL FREKUENSI"] = R.string.legacy_ui_71ca3fc8ef682d
+    target["TOTAL TRANSISI"] = R.string.legacy_ui_ad878a6bb0781b
+    target["TURBO CHARGE DISPLAY"] = R.string.legacy_ui_fc0233a0b8e606
+    target["Tambah"] = R.string.legacy_ui_ba19469d3373ea
+    target["Tambah Aplikasi / Game"] = R.string.legacy_ui_2f11dfcdec07d9
+    target["Tambah Skrip Shell Baru"] = R.string.legacy_ui_00bf52859da804
+    target["Tambah profil"] = R.string.legacy_ui_d00894842a26e3
+    target["Tampilkan tag angka FPS kecil saat bilah samping tertutup"] = R.string.legacy_ui_68ae4a74468922
+    target["Target frame rate display saat game ini berada di layar depan"] = R.string.legacy_ui_0c8c16259d892e
+    target["Task Migration Cost"] = R.string.legacy_ui_bb2cfacaa32876
+    target["Tegangan"] = R.string.legacy_ui_c32167a854dbd5
+    target["Tegangan terkunci: Driver undervolt tidak didukung oleh kernel ini"] = R.string.legacy_ui_d4118d00d4afff
+    target["Tekan tombol 'Pindai Kernel' di atas untuk memulai penemuan parameter secara dinamis pada perangkat Anda."] = R.string.legacy_ui_de38cf53fec0bd
+    target["Teks 'Codename: Deity' ikut bertransisi serasi saat Jewel Toast aktif"] = R.string.legacy_ui_894f565f0286f5
+    target["Telemetri & Clock Hardware"] = R.string.legacy_ui_ea64ba14587222
+    target["Temperatur Warna (Kelvin)"] = R.string.legacy_ui_9dc5e619ab42e1
+    target["Templat Cepat:"] = R.string.legacy_ui_fcb98f2a4db16d
+    target["Terakhir Diterapkan"] = R.string.legacy_ui_7c34a9cd8156ba
+    target["Terapkan"] = R.string.legacy_ui_3b78250c7f3a89
+    target["Terapkan KCAL"] = R.string.legacy_ui_9279427d632155
+    target["Terapkan Saat Boot"] = R.string.legacy_ui_d1d9ef2c1a4ea7
+    target["Terapkan Threshold Entropi"] = R.string.legacy_ui_659940ad936835
+    target["Terkustomisasi"] = R.string.legacy_ui_e8b72f2bd079e6
+    target["Tersambung"] = R.string.legacy_ui_1bbc34daebff3d
+    target["Tersimpan rapi di tepi layar. Swipe untuk membuka bilah kontrol."] = R.string.legacy_ui_ce61b760bce4ec
+    target["Tetap Aktifkan"] = R.string.legacy_ui_8578fcefe1b43e
+    target["Thermal Bypass diaktifkan (Unrestricted)"] = R.string.legacy_ui_862a514f461379
+    target["Thermal Bypass dinonaktifkan"] = R.string.legacy_ui_39a8bcd56898dd
+    target["Thermal Stabil (Sustained)"] = R.string.legacy_ui_ea4485472927bf
+    target["Thread Aktif"] = R.string.legacy_ui_a2e01ab367a0d1
+    target["Throttled"] = R.string.legacy_ui_d0eba819f2bc22
+    target["Throttling suhu CPU MediaTek (PPM Thermal Protection)."] = R.string.legacy_ui_94c92d9fbc6d69
+    target["Tidak Didukung"] = R.string.legacy_ui_d7961604e5fb08
+    target["Tidak Terdeteksi Stutter Signifikan"] = R.string.legacy_ui_2d119bc04d1ad4
+    target["Tidak ada aplikasi yang cocok."] = R.string.legacy_ui_41b2a22befc6f9
+    target["Tidak ada data thermal zone."] = R.string.legacy_ui_6ce9b24654a124
+    target["Tidak ada register ADC terdeteksi."] = R.string.legacy_ui_666ec1367e1fb9
+    target["Tidak ada sensor termal terdeteksi"] = R.string.legacy_ui_adbd237c96df20
+    target["Tidak ada status idle spesifik yang diekspos oleh driver kernel saat ini."] = R.string.legacy_ui_9942499166aa3f
+    target["Tidak ada sumber wakeup yang aktif menahan sistem. Deep sleep berfungsi optimal."] = R.string.legacy_ui_695b0e34c4184f
+    target["Tidak ada tunable yang diekspos kernel."] = R.string.legacy_ui_f8bf8bb6320034
+    target["Tidak didukung pada OS/Hardware ini"] = R.string.legacy_ui_cef4c784b64015
+    target["Tidak tersedia pada kernel ini.\n✓ CPU terdeteksi\n✕ Frequency override dibatasi kernel OEM."] = R.string.legacy_ui_26b1568699d2c2
+    target["Tidur Adaptif"] = R.string.legacy_ui_4e28db0cfd4ca5
+    target["Tidur Nyenyak Aktif"] = R.string.legacy_ui_b82e66dfcfa145
+    target["Timer CPU Migration"] = R.string.legacy_ui_f101b5d6fe1ee6
+    target["Timpa bawaan"] = R.string.legacy_ui_bbc2c586a5c0db
+    target["Tingkat Level:"] = R.string.legacy_ui_02f4c3f0e54006
+    target["Tingkat MTK GED Boost"] = R.string.legacy_ui_7b8d7978bf0271
+    target["Tingkat agresivitas devfreq GPU Qualcomm Adreno menaikkan clock."] = R.string.legacy_ui_2e6eec9824a83f
+    target["Tingkat agresivitas devfreq boost Adreno untuk transisi beban instan"] = R.string.legacy_ui_7820854978e4e2
+    target["Tingkat dorongan performa GPU level driver MediaTek (-1=Auto, 0=Off, 1=Boost, 2=Max)."] = R.string.legacy_ui_51888ddc8179e0
+    target["Tingkat pencatatan log kernel sistem. Mengurangi log membebaskan siklus CPU saat gaming."] = R.string.legacy_ui_2a48a232f88343
+    target["Tipe Driver GPU (AOSP)"] = R.string.legacy_ui_2c9e2a2b5e9769
+    target["Toggle"] = R.string.legacy_ui_3d03a1dea561d0
+    target["Toleransi Panas Tinggi • Kunci Clock Maksimal"] = R.string.legacy_ui_f21fda6b90b9dd
+    target["Topologi Arsitektur Octa-Core"] = R.string.legacy_ui_b43c1c39be10d5
+    target["Total"] = R.string.legacy_ui_c9b3c38247f744
+    target["Total Frame Jank (Drop > 16.7ms)"] = R.string.legacy_ui_6078c6009f53db
+    target["Total Waktu Layar Mati (Deep Sleep + Bangun)"] = R.string.legacy_ui_404135118b38a1
+    target["TouchBoost & Responsivitas Sentuh"] = R.string.legacy_ui_3e93efb4c2c56c
+    target["TouchBoost diaktifkan"] = R.string.legacy_ui_b17c7384b8f236
+    target["TouchBoost dinonaktifkan"] = R.string.legacy_ui_62a16d2bf23759
+    target["Transaction ID"] = R.string.legacy_ui_be8c6227042336
+    target["Transaksi Tulis Terakhir:"] = R.string.legacy_ui_447df3e4751495
+    target["Translasi ANGLE (OpenGL → Vulkan)"] = R.string.legacy_ui_cf12902b4ca377
+    target["Trip 52-55°C • Floor 70% OPP Table • Schedutil 10ms • Bebas Drop FPS"] = R.string.legacy_ui_2a727a1349ff4b
+    target["Trip 58°C • Floor 80% OPP • Kunci Clock Maksimal • Anti-Joyose"] = R.string.legacy_ui_4420671513be1b
+    target["Trustzone TZ Governor Target Load"] = R.string.legacy_ui_170058a361e8b1
+    target["Trustzone TZ Target Load"] = R.string.legacy_ui_c329ff8e2cd259
+    target["Tulis perintah sysfs atau shell kustom Anda sendiri. Skrip disimpan di /data/adb/modules/Lynx/custom_rules.sh dan dieksekusi otomatis saat boot oleh service.sh."] = R.string.legacy_ui_d2050538981012
+    target["Tunables"] = R.string.legacy_ui_1ec5bf5c8b038e
+    target["TuningHubTransition"] = R.string.legacy_ui_5db9d6c9b1ef66
+    target["Tutup"] = R.string.legacy_ui_c2321fe2ff9c12
+    target["Tutup Kustomisasi"] = R.string.legacy_ui_00a68defeb9a40
+    target["Tutup Verifikasi"] = R.string.legacy_ui_d19f1bd59c4d02
+    target["Tutup pengaturan terperinci"] = R.string.legacy_ui_951940ab58cbb3
+    target["Tutup tabel MHz"] = R.string.legacy_ui_92ddfa99499da7
+    target["UFS Storage: 'none' atau 'mq-deadline'"] = R.string.legacy_ui_9d2b788de119c5
+    target["UI Rendering Engine (HWUI)"] = R.string.legacy_ui_7532de338fbef5
+    target["UNAVAILABLE"] = R.string.legacy_ui_eb0be6d636d527
+    target["UNSUPPORTED"] = R.string.legacy_ui_8282430b9198c2
+    target["Uji"] = R.string.legacy_ui_bb9046a72b0321
+    target["Uji Coba Animasi Toast (Live Test)"] = R.string.legacy_ui_ddb8d357485edb
+    target["Uji Node"] = R.string.legacy_ui_461c58f4b7edc3
+    target["Uji Ulang"] = R.string.legacy_ui_4791ccd460ef4b
+    target["Uji kestabilan frame pacing, 1% Low FPS, & hardware presentation timestamp via SurfaceFlinger saat HUD aktif."] = R.string.legacy_ui_c17ef32d6626e7
+    target["Uji kestabilan frame pacing, 1% Low FPS, & hardware presentation timestamp via SurfaceFlinger saat Lynx Engine aktif."] = R.string.legacy_ui_c17ef32d6626e7
+    target["Ukuran cache read-ahead storage internal sebelum data dibaca oleh aplikasi."] = R.string.legacy_ui_2da0ce63b15193
+    target["Ultra-Low Touch Latency (VSync Early Offset)"] = R.string.legacy_ui_a1280beea8bd77
+    target["Uncertain"] = R.string.legacy_ui_4e313210bf91f4
+    target["Unified Bus Bandwidth (Nonaktifkan Bus Split)"] = R.string.legacy_ui_2382889f763d4d
+    target["Universal Silicon Interconnect & Power Guard"] = R.string.legacy_ui_6994f8494163dd
+    target["Unmask Semua Shader Cores"] = R.string.legacy_ui_57d46564a86eed
+    target["Unthrottled (Warm)"] = R.string.legacy_ui_fa314bc3833e35
+    target["VENDOR IMPLEMENTER"] = R.string.legacy_ui_4466bc08ffa517
+    target["VFS Cache Pressure"] = R.string.legacy_ui_ba34fc0d89fffd
+    target["VFS Cache Pressure (Reclaim Rate)"] = R.string.legacy_ui_8667fe3ea5622d
+    target["VM Dirty Background Ratio"] = R.string.legacy_ui_8d1af397169b13
+    target["VM Dirty Expire Time"] = R.string.legacy_ui_2a7fbea36fbf40
+    target["VM Dirty Ratio (Batas Writeback)"] = R.string.legacy_ui_6dce8fa9ac9201
+    target["VM Dirty Writeback Interval"] = R.string.legacy_ui_3ea85b926157a7
+    target["VM Stat Interval"] = R.string.legacy_ui_78847d8da479f5
+    target["VM Stat Interval (Pembaruan Statistik)"] = R.string.legacy_ui_a56d9bc18d4b25
+    target["VPROC / VSRAM"] = R.string.legacy_ui_b1bf5c78730845
+    target["Variansi Frame Time (Deviasi)"] = R.string.legacy_ui_acf57be3a40ab9
+    target["Verified HAL"] = R.string.legacy_ui_0238f7ef0476ba
+    target["Verifikasi Pengembang (Sysfs)"] = R.string.legacy_ui_cfdd5274ddbe55
+    target["Verifikasi ground truth kernel dan subsistem grafis"] = R.string.legacy_ui_9e02fb2c27ac02
+    target["Virtual Memory Swappiness"] = R.string.legacy_ui_b1637d6ca38fbe
+    target["Voltage Control (Undervolting)"] = R.string.legacy_ui_22558ed5931a31
+    target["Wakelock Blocker & Deep Sleep Audit"] = R.string.legacy_ui_e04bfe6df5e530
+    target["Waktu minimum task harus diam sebelum kernel memutuskan memindahkannya ke inti CPU lain (menjaga cache L1/L2)."] = R.string.legacy_ui_69c81258564c02
+    target["Waktu tunggu (dalam seperseratus detik) sebelum data kotor di RAM dianggap kadaluarsa dan harus ditulis ke disk."] = R.string.legacy_ui_e7c693045006c5
+    target["Waktu tunggu minimum CPU schedutil sebelum menaikkan frekuensi ke tingkat lebih tinggi."] = R.string.legacy_ui_bde8a167bc6913
+    target["Waktu tunggu minimum CPU schedutil sebelum menurunkan frekuensi saat beban berkurang."] = R.string.legacy_ui_9c6f390229c40a
+    target["Watermark Scale Factor"] = R.string.legacy_ui_9020ec1f9d9f2e
+    target["Wi-Fi Ping Stabilizer & FQ-CoDel"] = R.string.legacy_ui_7d22d33d664eb5
+    target["Wi-Fi Ping Stabilizer diaktifkan"] = R.string.legacy_ui_43d0d974b3b889
+    target["Wi-Fi Ping Stabilizer dinonaktifkan"] = R.string.legacy_ui_d90c8fe3a413ec
+    target["Writable Zones"] = R.string.legacy_ui_dc3cba824f654e
+    target["Ya, Bersihkan"] = R.string.legacy_ui_b4edcb99068877
+    target["ZRAM Swap"] = R.string.legacy_ui_fce48fec2d7da4
+    target["ZRAM Swappiness"] = R.string.legacy_ui_fffd4272aec994
+    target["ZRAM aktif: 100-160, Tanpa ZRAM: 60"] = R.string.legacy_ui_72badae277c2d5
+    target["Zero Hardcoding"] = R.string.legacy_ui_218d6b1063182b
+    target["Zygote Init Daemon"] = R.string.legacy_ui_f277eefd563436
+    target["adreno_idle_timer"] = R.string.legacy_ui_19d265700c9458
+    target["adreno_tz_target_load"] = R.string.legacy_ui_da1aa27b20b28d
+    target["adrenoboost_level"] = R.string.legacy_ui_fcb60e92c1ce87
+    target["always_on"] = R.string.legacy_ui_0bf404069fa005
+    target["balanced"] = R.string.legacy_ui_c0905088ba5b80
+    target["battery"] = R.string.legacy_ui_f3d1701e1d575e
+    target["battery_soc_ring"] = R.string.legacy_ui_b4bb58b7242863
+    target["busy_up_thres"] = R.string.legacy_ui_5255b7decac4ca
+    target["charge_orbit"] = R.string.legacy_ui_26fb1fdfa97b4d
+    target["charging_glow_ring"] = R.string.legacy_ui_1cff6b4bd9b987
+    target["clusterChevron"] = R.string.legacy_ui_39a2241006e23a
+    target["coarse_demand"] = R.string.legacy_ui_368930a6d0de29
+    target["cool"] = R.string.legacy_ui_c34045c1a1db8d
+    target["cpu_extreme_bg"] = R.string.legacy_ui_2d3b93874d14c3
+    target["cpu_extreme_border"] = R.string.legacy_ui_e1f64d5a9cfe30
+    target["cpu_pill_bg"] = R.string.legacy_ui_d864526243ffaf
+    target["cpu_pill_border"] = R.string.legacy_ui_985dee44b5952f
+    target["custom"] = R.string.legacy_ui_6cdfd271da635d
+    target["custom_boost_gpu_freq"] = R.string.legacy_ui_c3c2b808bb3ecf
+    target["devfreq_polling_interval"] = R.string.legacy_ui_c0a5719f723b15
+    target["disabled - Nonaktif (Bypass)"] = R.string.legacy_ui_4e5a05d9979065
+    target["dvfs_margin_value"] = R.string.legacy_ui_21251d0b23d5a2
+    target["enable"] = R.string.legacy_ui_e97166b54500da
+    target["enabled - Aktif (OEM)"] = R.string.legacy_ui_9329b9930f7e5f
+    target["esports"] = R.string.legacy_ui_60df88c25ded6c
+    target["extreme"] = R.string.legacy_ui_3393b41eeeea1c
+    target["gaming"] = R.string.legacy_ui_8517b64a7dfada
+    target["gpu_quick_bg"] = R.string.legacy_ui_faece607c43865
+    target["gpu_quick_border"] = R.string.legacy_ui_5afab1f07d840b
+    target["hyper"] = R.string.legacy_ui_91e235e3f81688
+    target["mali_dvfs_period"] = R.string.legacy_ui_2522fe99ddf415
+    target["mali_power_policy"] = R.string.legacy_ui_5ec6f445160db2
+    target["min_cpus"] = R.string.legacy_ui_99a14d737e43b8
+    target["mtk_dvfs_margin"] = R.string.legacy_ui_6f5b691dda70b8
+    target["mtk_ged_boost_level"] = R.string.legacy_ui_75e0b514ceedd9
+    target["park_big"] = R.string.legacy_ui_a08373a55b1528
+    target["performance"] = R.string.legacy_ui_4a1898716ef677
+    target["power_allocator (Intelligent)"] = R.string.legacy_ui_026821e0caa668
+    target["powersave"] = R.string.legacy_ui_f0008346e16501
+    target["profile_grid_bg"] = R.string.legacy_ui_7da21da81f954c
+    target["profile_grid_border"] = R.string.legacy_ui_c47cec2980ebc0
+    target["pulse"] = R.string.legacy_ui_41b589ea15f2d9
+    target["pulseAlpha"] = R.string.legacy_ui_45bbca6e9433ac
+    target["quick_card_bg"] = R.string.legacy_ui_acc9b583425406
+    target["quick_card_border"] = R.string.legacy_ui_a40e52c8ed7ca3
+    target["ring_pulse"] = R.string.legacy_ui_f00653079849b0
+    target["rotational"] = R.string.legacy_ui_4b311ebf43f385
+    target["schedutil"] = R.string.legacy_ui_93df7d4ab97de0
+    target["standard"] = R.string.legacy_ui_fe6d3468cf5c74
+    target["step_wise (Default OEM)"] = R.string.legacy_ui_ab3dd1cd5c44bc
+    target["unpark_all"] = R.string.legacy_ui_8d609ae01ba8ba
+    target["user_space (Manual)"] = R.string.legacy_ui_0d1a500796a3b0
+    target["|"] = R.string.legacy_ui_cbe5cfdf7c2118
+    target["•"] = R.string.legacy_ui_4f8865abeddbfa
+    target["⏱"] = R.string.legacy_ui_53f34cfb66804a
+    target["◄ Kunci ke Tepi (Drawer)"] = R.string.legacy_ui_d93d4e115742f3
+    target["○ STANDBY"] = R.string.legacy_ui_8df9858c458dd6
+    target["⚡ BYPASS"] = R.string.legacy_ui_fc3afee34a0eb4
+    target["⚡ BYPASS CHARGING"] = R.string.legacy_ui_aefacda3d03efa
+    target["⚡ COOL"] = R.string.legacy_ui_e25f8377656911
+    target["⚡ CUSTOM"] = R.string.legacy_ui_f0020d0833dc7b
+    target["⚡ HYPER"] = R.string.legacy_ui_35f63b864f1376
+    target["⚡ STANDARD"] = R.string.legacy_ui_c65006d4d4d7b9
+    target[" Audio"] = R.string.legacy_ext_3d2ecc83223f28
+    target["%.1f%% / jam"] = R.string.legacy_ext_d104ccfa08683d
+    target["%.1f%% / jam (%d mA)"] = R.string.legacy_ext_a89e13242afb52
+    target["*Dihasilkan secara otomatis oleh Lynx Universal Hardware Profiler Engine.*"] = R.string.legacy_ext_76f37f1c026ba7
+    target["*Dihasilkan secara otomatis oleh Lynx Universal Lab Engine.*"] = R.string.legacy_ext_020ff71561c62f
+    target["+ Jam Sekarang"] = R.string.legacy_ext_8d860a9b05ad82
+    target["+10% (Responsif)"] = R.string.legacy_ext_ea2785e2c8619f
+    target["+4°C headroom pada CPU Silver/Gold & GPU set_point mencegah FPS drop mendadak saat sesi game panjang."] = R.string.legacy_ext_092a6c71ef6706
+    target["- **Status Baterai**: ⚠️ **TERDETEKSI DEGRADASI TINGGI / KAPASITAS DI BAWAH STANDAR**"] = R.string.legacy_ext_301bb470ced222
+    target["- *Belum ada milestone tercatat selama sesi ini.*"] = R.string.legacy_ext_60cf671ef6f494
+    target["- *Tidak ada data milestone terpisah untuk sesi ini.*"] = R.string.legacy_ext_31e6a75dd4dacb
+    target["0 - Heuristik Aman (Default OEM)"] = R.string.legacy_ext_91f4c0c37ca7c1
+    target["0 = 4KB per transfer (Latensi Terendah), 3 = 32KB per transfer"] = R.string.legacy_ext_da2436c7c24d5b
+    target["0 = baca 1 halaman per waktu (paling cepat untuk ZRAM), 3 = baca 8 halaman sekaligus."] = R.string.legacy_ext_246055a5dc4e51
+    target["0 px (Mati)"] = R.string.legacy_ext_570c48feb173a4
+    target["0 µs (Instan / Seimbang)"] = R.string.legacy_ext_90b1053094afa3
+    target["0 µs (Responsif)"] = R.string.legacy_ext_d70ede2f459cba
+    target["0 µs = akselerasi instan tanpa jeda"] = R.string.legacy_ext_eb1bf69cb95b3a
+    target["0 • Mati"] = R.string.legacy_ext_45395e2a41cee1
+    target["0% (Bawaan)"] = R.string.legacy_ext_597b213e0a3ff3
+    target["0% – 85% • Pengisian optimal sesuai batas daya charger"] = R.string.legacy_ext_8d2cd4330cfd79
+    target["0.0 GB (Nonaktif)"] = R.string.legacy_ext_419b270253de7e
+    target["0.0% / jam (0 mAh)"] = R.string.legacy_ext_cf9c2bde47dfb4
+    target["0.5 ms (Hemat Daya)"] = R.string.legacy_ext_d788af89b50b47
+    target["0.5x (Cepat)"] = R.string.legacy_ext_14429ff0c227fe
+    target["1 = Aktif (Proteksi Aman)"] = R.string.legacy_ext_be3a08700c02a2
+    target["1 Menit"] = R.string.legacy_ext_86e2bf236251ae
+    target["1 ms (Hemat Daya)"] = R.string.legacy_ext_d77d8cd1b4104a
+    target["1 ms (Seimbang)"] = R.string.legacy_ext_b17f8d00607394
+    target["1 • Kluster Sama"] = R.string.legacy_ext_4e1b59947810c4
+    target["1 • Rendah"] = R.string.legacy_ext_f6cfef01e376f3
+    target["10 dtk • Cepat"] = R.string.legacy_ext_adf119a55ca733
+    target["10 ms (Hemat Daya)"] = R.string.legacy_ext_18ebd1f60db816
+    target["10 ms (Responsif)"] = R.string.legacy_ext_b36e44439bb0e5
+    target["10 ms (Seimbang)"] = R.string.legacy_ext_1ed5eaeaf0bcfd
+    target["10% • Rendah"] = R.string.legacy_ext_be2eea6fac42f8
+    target["10% • Standar"] = R.string.legacy_ext_2adf01db8f7387
+    target["100 hal • Ringan"] = R.string.legacy_ext_8d221c467f912d
+    target["100 ms • Standar"] = R.string.legacy_ext_ce63243e358e76
+    target["100 • Aktif ZRAM"] = R.string.legacy_ext_294aec5eecb51f
+    target["100% (Penuh)"] = R.string.legacy_ext_de0ba6460558df
+    target["100% (Standar)"] = R.string.legacy_ext_8b6adad40afa7b
+    target["100% • Arus diputus saat penuh untuk mencegah overcharge"] = R.string.legacy_ext_3d6491ac89a9f5
+    target["100% • Standar"] = R.string.legacy_ext_9d76202f115d92
+    target["1024 KB • Tinggi"] = R.string.legacy_ext_34fbed7bfe77fe
+    target["128 KB • Ringan"] = R.string.legacy_ext_50ba71ff56d148
+    target["128 KB • Seimbang"] = R.string.legacy_ext_6bb47e8cc5db97
+    target["128 • Standar"] = R.string.legacy_ext_7a414e6bf215cb
+    target["15 dtk • Hemat"] = R.string.legacy_ext_a20f7669172d1f
+    target["15% • Seimbang"] = R.string.legacy_ext_9eed173513a510
+    target["15-30 detik untuk mempercepat daur ulang port jaringan"] = R.string.legacy_ext_128fc5d13f2d0c
+    target["150% • Hemat RAM"] = R.string.legacy_ext_11d9ced652f97f
+    target["16 KB • Ringan"] = R.string.legacy_ext_950a53a7d753a2
+    target["16 Mbps • Tinggi (~120 MB/mnt)"] = R.string.legacy_ext_4150b85d0cf86d
+    target["160 • Maksimal"] = R.string.legacy_ext_31f3f6e06ca519
+    target["2 = Performa I/O tertinggi & bebas cache-miss"] = R.string.legacy_ext_8a57447d0b7666
+    target["2 • Ekstrem"] = R.string.legacy_ext_24c715eb1793b6
+    target["2 • Inti Sama"] = R.string.legacy_ext_479613a750fa2c
+    target["2 • Sedang"] = R.string.legacy_ext_9d587324c11a27
+    target["20 ms (Hemat Daya)"] = R.string.legacy_ext_4358f3c03c1d96
+    target["20 ms (Seimbang)"] = R.string.legacy_ext_e360ae7b2c742e
+    target["20 ms • Cepat"] = R.string.legacy_ext_5cb63a89364a97
+    target["20% • Standar"] = R.string.legacy_ext_5f8ec3f936f53f
+    target["25% • Responsif"] = R.string.legacy_ext_d7884bd853c133
+    target["250 ms • Cepat"] = R.string.legacy_ext_e490e28fc91d37
+    target["250 ms • Hemat"] = R.string.legacy_ext_5bbdd78b820a08
+    target["256 KB • Aman"] = R.string.legacy_ext_fc95c1bbc834ed
+    target["256 KB • Standar"] = R.string.legacy_ext_313bd51a4ecf18
+    target["256 hal • Standar"] = R.string.legacy_ext_4efeb4323c3e2e
+    target["256 • Tinggi"] = R.string.legacy_ext_7a940cea5139f0
+    target["3 Menit"] = R.string.legacy_ext_e533fab06d8992
+    target["3 dtk • Responsif"] = R.string.legacy_ext_dd2004e9467a0f
+    target["30 dtk • Standar"] = R.string.legacy_ext_1650e22d577dee
+    target["30 • Responsif"] = R.string.legacy_ext_5e31516d1094fd
+    target["30% (Stabil)"] = R.string.legacy_ext_06ad1a596e02b2
+    target["30% • Seimbang"] = R.string.legacy_ext_902ef800565d93
+    target["300 s/d 600 detik untuk mencegah koneksi game online terputus tiba-tiba"] = R.string.legacy_ext_9c7fbeb8204698
+    target["32 • Aman"] = R.string.legacy_ext_6c8b05f7b193fb
+    target["32 • Rendah"] = R.string.legacy_ext_ef6283141a772f
+    target["4 MODE"] = R.string.legacy_ext_1b86396f43c316
+    target["4 Mbps • Hemat (~30 MB/mnt)"] = R.string.legacy_ext_8a5b9b3ee8d36f
+    target["4 Pilihan"] = R.string.legacy_ext_a3272a85acac1c
+    target["40ms (Responsif)"] = R.string.legacy_ext_741b6c76a9249b
+    target["45°C (Aman)"] = R.string.legacy_ext_5c8666b91d6037
+    target["48MB (Hemat RAM)"] = R.string.legacy_ext_da994b494bbf1a
+    target["4x (Stabil)"] = R.string.legacy_ext_838a2994857650
+    target["5 detik"] = R.string.legacy_ext_1d3557e52a7eb5
+    target["5 dtk • Standar"] = R.string.legacy_ext_93b0059526f5f1
+    target["5 ms (Responsif)"] = R.string.legacy_ext_834a130efebcd7
+    target["5% • Cepat"] = R.string.legacy_ext_e190643cd3a2a1
+    target["50% • Seimbang"] = R.string.legacy_ext_9a5e8f81e15607
+    target["500 hal • Aktif"] = R.string.legacy_ext_7ba167cb89b0f7
+    target["500 ms • Seimbang"] = R.string.legacy_ext_4a85ec5039031b
+    target["512 KB • Seimbang"] = R.string.legacy_ext_bf788066da45eb
+    target["52° Stabil"] = R.string.legacy_ext_a8b663020f583f
+    target["55°C (Ekstrem)"] = R.string.legacy_ext_b531975b68cd65
+    target["58° Performa"] = R.string.legacy_ext_8c9ae409b0bf4f
+    target["60 dtk • Hemat"] = R.string.legacy_ext_3b750a176c3f15
+    target["60 • Standar"] = R.string.legacy_ext_8e0eb8e29b830a
+    target["60% (Hemat)"] = R.string.legacy_ext_f9375c989ae9c0
+    target["64 KB • Responsif"] = R.string.legacy_ext_867ec3cbea65b2
+    target["64 • Cepat"] = R.string.legacy_ext_456d583371e753
+    target["64 • Responsif"] = R.string.legacy_ext_7c7841d653c7b0
+    target["64ms (Bawaan)"] = R.string.legacy_ext_c0b56d2f3655bf
+    target["70% (Responsif)"] = R.string.legacy_ext_8d1aaece608e7b
+    target["72MB (Standar)"] = R.string.legacy_ext_1d75af10956be1
+    target["8 Inti Heterogen"] = R.string.legacy_ext_b09d2a00b340e8
+    target["8 Mbps • Standar (~60 MB/mnt)"] = R.string.legacy_ext_572c2cbb1f0b4f
+    target["80% (Bawaan)"] = R.string.legacy_ext_d08da640479d7e
+    target["80% (Seimbang)"] = R.string.legacy_ext_c8045c8a4e47f9
+    target["85% – 92% • Penyesuaian suhu dan beban termal sel"] = R.string.legacy_ext_5a54159bba30bf
+    target["90% (Hemat)"] = R.string.legacy_ext_f34979c58169eb
+    target["92% – 100% • Penurunan arus bertahap demi keawetan baterai"] = R.string.legacy_ext_6e05c0c2632e7c
+    target["96MB (Tinggi)"] = R.string.legacy_ext_78becef764de9f
+    target["> Diuji melalui **Lynx Kernel Manager — Lab Baterai & Daya**"] = R.string.legacy_ext_c80a9e16283058
+    target["AAudio MMAP dikembalikan ke Standard Mixer"] = R.string.legacy_ext_c33647c479b85f
+    target["ADB Install Verifier diaktifkan."] = R.string.legacy_ext_bee559e7f9ee93
+    target["ADB Install Verifier dinonaktifkan."] = R.string.legacy_ext_16202063383370
+    target["ADPF Hint Manager tidak didukung HWUI ROM ini"] = R.string.legacy_ext_ccddce0c509ef6
+    target["AKSELERASI HARDWARE ENCODER"] = R.string.legacy_ext_4c9366bf82f680
+    target["AKTIF • SIAP DI TEPI LAYAR"] = R.string.legacy_ext_ef71bad4d01e86
+    target["AKTIF • Siap Diluncurkan dari Dock"] = R.string.legacy_ext_4d1a6c8090a0ef
+    target["AKTIF: FREEFORM ROM"] = R.string.legacy_ext_120b0895e47c6b
+    target["AKTIF: LYNX VIRTUAL"] = R.string.legacy_ext_6ad4476cdc276e
+    target["ALUR REGULASI PENGISIAN DAYA"] = R.string.legacy_ext_d43665b3b00630
+    target["APLIKASI DOCK TERPILIH"] = R.string.legacy_ext_a54a04e0330a27
+    target["ASoC Codec Idle Power-Down dikembalikan ke standar"] = R.string.legacy_ext_0fd695b7fbb1eb
+    target["AUTO (AI) ENGINE AKTIF"] = R.string.legacy_ext_ac7543a5ec43c6
+    target["Abaikan batas pwrlevel thermal throttling kernel Qualcomm"] = R.string.legacy_ext_d238a9c7e5bbc5
+    target["Adaptif otomatis • Seimbang di app biasa, boost saat gaming"] = R.string.legacy_ext_0266e50aa4ca6f
+    target["Adaptif seimbang, responsif saat interaksi dan hemat daya siaga saat idle"] = R.string.legacy_ext_beaae895b79704
+    target["Adaptor Cepat (Fast)"] = R.string.legacy_ext_77e4dbe54fffe5
+    target["Adaptor Daya Eksternal"] = R.string.legacy_ext_33236c80fab8d4
+    target["Adaptor Standar (DCP)"] = R.string.legacy_ext_39f3fca716c80b
+    target["Aggressive Doze (Siaga Hemat Daya)"] = R.string.legacy_ext_2c9d3c12470540
+    target["Agresif & latensi rendah"] = R.string.legacy_ext_805395dd68c8d7
+    target["Akselerasi Driver Radio Hardware"] = R.string.legacy_ext_c49f626f2e8945
+    target["Akselerasi Grafis (GPU)"] = R.string.legacy_ext_fe98ae594ab7c5
+    target["Akselerasi Hardware"] = R.string.legacy_ext_199e19696cf55d
+    target["Akselerasi Hardware GPU"] = R.string.legacy_ext_dfd567df673738
+    target["Akselerasi Hardware Tethering"] = R.string.legacy_ext_79389ad0b9d714
+    target["Akselerasi Hardware Tethering tidak didukung pada level SDK perangkat ini."] = R.string.legacy_ext_81a971c078caa5
+    target["Akselerasi Qualcomm Adreno"] = R.string.legacy_ext_3099d494712e54
+    target["Akselerasi VSync Hardware Layar"] = R.string.legacy_ext_595c0de83c4fe0
+    target["Akselerasi Video & Codec"] = R.string.legacy_ext_8b724c3ed45eb8
+    target["Akselerasi sampling sentuhan layar"] = R.string.legacy_ext_40c9785711a812
+    target["Akselerasi silikon SoC, preemption, power collapse & scheduling"] = R.string.legacy_ext_72555aa85543ea
+    target["Akses internet aplikasi Lynx diblokir oleh pengaturan sistem. Aktifkan 'Izinkan akses jaringan' di Setelan Aplikasi."] = R.string.legacy_ext_d3abf306111224
+    target["Akses root belum diberikan ke LynxCompanion"] = R.string.legacy_ext_480573409afa76
+    target["Aktif (1) • Parameter kernel saat ini diaktifkan."] = R.string.legacy_ext_93b2e7f8bfa692
+    target["Aktif (Disarankan)"] = R.string.legacy_ext_67743aa230d001
+    target["Aktif (Linux 6.1+ memory manager)"] = R.string.legacy_ext_0f4772f65d68a0
+    target["Aktif (Schedutil governor didukung)"] = R.string.legacy_ext_ac86d5a53708af
+    target["Aktif saat aplikasi di foreground"] = R.string.legacy_ext_8501a33d7e4cf4
+    target["Aktif — gunakan waktu akses penyimpanan untuk data acak"] = R.string.legacy_ext_ae88834c459145
+    target["Aktif — mencatat aktivitas baca/tulis penyimpanan"] = R.string.legacy_ext_19120d8c39ccd5
+    target["Aktif • Menggabungkan halaman RAM identik (hemat %.1f MB / %d halaman)"] = R.string.legacy_ext_1102908cff4056
+    target["Aktifkan GPU Adreno seketika saat jari menyentuh layar, sebelum frame pertama dirender — memangkas input-to-display latency"] = R.string.legacy_ext_83d2db97a01c72
+    target["Aktifkan Inti"] = R.string.legacy_ext_0c320516cb9693
+    target["Aktifkan Layar Tetap Menyala?"] = R.string.legacy_ext_30e5ad88f8bd24
+    target["Aktifkan Otomasi Profil?"] = R.string.legacy_ext_8463fbb3cbc440
+    target["Aktifkan Wi-Fi atau Data Seluler untuk telemetri tautan"] = R.string.legacy_ext_3f2309b0c3139a
+    target["Aktifkan mode boost GPU skenario untuk mencegah downclocking agresif pada game berat"] = R.string.legacy_ext_bb5537f8a88998
+    target["Aktifkan mode performa tinggi pada chip Wi-Fi Broadcom"] = R.string.legacy_ext_c5b014d17e9fae
+    target["Aktifkan sakelar di atas untuk membuka aplikasi pendukung (WhatsApp, YouTube, Kalkulator, Browser) dalam jendela mini melayang di atas game tanpa perlu keluar."] = R.string.legacy_ext_b9729c21fc96ac
+    target["Akumulasi Siklus Sejak Reset Penuh"] = R.string.legacy_ext_aa1faf680b5cf0
+    target["Algoritma DVFS penskalaan frekuensi GPU pada platform Unisoc"] = R.string.legacy_ext_31d0e776c9b2ee
+    target["Algoritma Kompresi"] = R.string.legacy_ext_0650086e5030b6
+    target["Algoritma Kompresi ZRAM"] = R.string.legacy_ext_8026f7cb3eee44
+    target["Algoritma ZRAM standar"] = R.string.legacy_ext_ffcd3fdb84cdee
+    target["Algoritma pemilah RAM generasi baru aktif — menjaga aplikasi yang sering dipakai agar tidak tertutup"] = R.string.legacy_ext_5b4d97fdda5167
+    target["Algoritma penskalaan frekuensi GPU AMD RDNA Xclipse pada Exynos 2200/2400"] = R.string.legacy_ext_816205fa6da3d3
+    target["Algoritma penskalaan frekuensi Samsung OneUI/Exynos yang kompatibel dengan GKI"] = R.string.legacy_ext_715110b6585130
+    target["Algoritma virtual governor penyeimbang beban core"] = R.string.legacy_ext_9dd395a9db64b8
+    target["Alirkan daya langsung ke mesin (0 mA ke sel baterai)"] = R.string.legacy_ext_ab3857593110a0
+    target["Alokasi Memori Cache Tekstur"] = R.string.legacy_ext_83628f13e25a7a
+    target["Alokasi Memori Sistem (RAM)"] = R.string.legacy_ext_cb16d9ab9d78cb
+    target["Alternate CAF / Vendor Audio Policy"] = R.string.legacy_ext_29bc1d5f277613
+    target["Alternate CAF / Vendor Audio Policy diaktifkan"] = R.string.legacy_ext_cedbbe71fa8c8c
+    target["Always-On (Performa Maksimum)"] = R.string.legacy_ext_83c7bff6eb9c28
+    target["Amankan koneksi DNS, saring iklan, atau pilih server tercepat"] = R.string.legacy_ext_f9abe617686922
+    target["Ambang Batas Power Level (Min & Max)"] = R.string.legacy_ext_bf2abe60bb1c0e
+    target["Ambang batas mitigasi thermal daemon kernel & vendor"] = R.string.legacy_ext_e7c2117802947e
+    target["Ambang batas timeout pemulihan shader hang. Mencegah force close emulator berat saat kompilasi shader panjang"] = R.string.legacy_ext_a239257553b9bf
+    target["Ambang saat sistem mulai menulis data dari RAM ke penyimpanan tanpa mengganggu aplikasi."] = R.string.legacy_ext_f575505f029ff6
+    target["Anda akan menuliskan berkas langsung ke partisi fisik hardware. Pastikan perangkat memiliki daya baterai mencukupi."] = R.string.legacy_ext_92a852471cd43f
+    target["Android Dropbox berfungsi sebagai perekam sistemik saat terjadi kegagalan eksekusi aplikasi atau watchdog timeout. Saat ini sistem Anda bersih tanpa riwayat crash."] = R.string.legacy_ext_6ae8b853b61ab2
+    target["Animasi & Komposisi UI"] = R.string.legacy_ext_7ab4808f84b7c6
+    target["Animasi Dual-Morph Kapsul"] = R.string.legacy_ext_4830cb49c7b6b9
+    target["Antarmuka lengkap dalam Bahasa Indonesia"] = R.string.legacy_ext_75bad023449582
+    target["Anti-Dimming Termal diaktifkan"] = R.string.legacy_ext_513efb5e6fb999
+    target["Anti-Dimming Termal dinonaktifkan"] = R.string.legacy_ext_3b659e3e05cb87
+    target["Anti-stutter video 1080p/4K YouTube, Reels & TikTok. Menjaga refresh rate 60/90Hz dan stabilisasi decoder."] = R.string.legacy_ext_37fcbba091b667
+    target["Antrean Kernel Hemat Daya (Power-Efficient WQ)"] = R.string.legacy_ext_488c737fac10ca
+    target["Anycast ringan bebas log & ramah koneksi Asia/Eropa"] = R.string.legacy_ext_646c56c83c6c13
+    target["Aplikasi"] = R.string.legacy_ext_8fba8e8256dd6e
+    target["Aplikasi Tidak Ditemukan"] = R.string.legacy_ext_0eb896f9195c5b
+    target["Aplikasi berjalan lewat display virtual root mandiri. Sangat stabil untuk semua ROM (AOSP, MIUI, HyperOS, ColorOS) tanpa perlu modul eksternal."] = R.string.legacy_ext_91030080692ced
+    target["Aplikasi dan thread dengan beban tertinggi"] = R.string.legacy_ext_0f5271f146cc60
+    target["Aplikasi dengan tanda centang akan muncul di bilah dock Lynx. Anda dapat meluncurkannya langsung sebagai jendela mengambang saat game aktif."] = R.string.legacy_ext_195b7405e1a919
+    target["Arahkan tugas aplikasi utama langsung ke core bebas antrean"] = R.string.legacy_ext_e874c136d6d576
+    target["Area luas untuk uji multi-finger swipe & tap gesture"] = R.string.legacy_ext_955fe4df97e4a8
+    target["Arsitektur Chipset"] = R.string.legacy_ext_56362710f6b316
+    target["Arsitektur mikro, bus data, dan level frekuensi"] = R.string.legacy_ext_d04934c3746888
+    target["Arsitektur perangkat ini menggunakan Generic Linux CPUFreq governor tanpa berkas konfigurasi termal vendor eksternal."] = R.string.legacy_ext_901a0f55167ee5
+    target["Arus Baterai"] = R.string.legacy_ext_484709264c82d7
+    target["Arus Keluar Sistem"] = R.string.legacy_ext_217990ec167392
+    target["Arus Maksimal"] = R.string.legacy_ext_13866f0e07daba
+    target["Arus Masuk Sel"] = R.string.legacy_ext_f5945f8ab6f9bd
+    target["Arus Pengisian"] = R.string.legacy_ext_4fb0b6b2a02d01
+    target["Arus Puncak"] = R.string.legacy_ext_a6b4d941930f9c
+}
+
+private fun putLegacyUiChunk2(target: MutableMap<String, Int>) {
+    target["Arus Puncak Cepat (Rapid CC)"] = R.string.legacy_ext_b5d3db7804bbe1
+    target["Arus Rata-rata BMS"] = R.string.legacy_ext_ae227c93a85f0d
+    target["Arus fase Constant Current (CC) dialirkan dalam batas termal hardware optimal."] = R.string.legacy_ext_579d7128e890c9
+    target["Arus fast charging & mitigasi panas baterai"] = R.string.legacy_ext_c8057db6a36fa4
+    target["Arus masuk maksimal"] = R.string.legacy_ext_e379448a68e126
+    target["Atasi audio lag & glitch"] = R.string.legacy_ext_34c500f0c9e445
+    target["Atasi jeda loading pada Wi-Fi atau operator yang jaringan IPv6-nya kurang stabil"] = R.string.legacy_ext_a309e22861cc8c
+    target["Atau Ketik Ukuran Kustom"] = R.string.legacy_ext_64226fa4f32ede
+    target["Atur Bypass Charging, batas arus mA, & AutoCut di Tab Tuning ↗"] = R.string.legacy_ext_078e951f7aa24f
+    target["Atur Manual (mA)"] = R.string.legacy_ext_e67f5098e8488a
+    target["Atur Manual 6 Tier Minfree (Aktif)"] = R.string.legacy_ext_c24a5eb621c2e6
+    target["Atur Manual 6 Tier Minfree (MB)"] = R.string.legacy_ext_9c25bdd512a5e7
+    target["Atur algoritma kecepatan, antrean paket & kapasitas memori jaringan"] = R.string.legacy_ext_e7612ee0cff170
+    target["Atur penjadwal, ukuran baca-awal (Read-Ahead) & kapasitas antrean"] = R.string.legacy_ext_9ed71f1f59a49a
+    target["Atur prioritas scheduling thread kernel Adreno KGSL. Nilai negatif (-20 s/d -1) memberikan prioritas sangat tinggi."] = R.string.legacy_ext_f161732a1c1c13
+    target["Atur seberapa sering data dipindahkan ke ZRAM"] = R.string.legacy_ext_19ae6bc5db7c7b
+    target["Atur ukuran memori cache grafis untuk rendering antarmuka."] = R.string.legacy_ext_a198f40c134a74
+    target["Aturan Aplikasi"] = R.string.legacy_ext_637a50051a9007
+    target["Aturan alokasi virtual memory kernel saat proses meminta RAM lebih besar dari fisik yang tersedia."] = R.string.legacy_ext_530317c5ec5173
+    target["Aturan dinonaktifkan sementara"] = R.string.legacy_ext_dd6460cf7c4022
+    target["Audio"] = R.string.legacy_ext_acdac205f5e24c
+    target["Audio & Haptic"] = R.string.legacy_ext_935a9016968596
+    target["Audio & Suara"] = R.string.legacy_ext_e99677eb656371
+    target["Audio Game Murni (Internal)"] = R.string.legacy_ext_bbdec0c3b9acd8
+    target["Audio HAL"] = R.string.legacy_ext_726a0de7b74561
+    target["Audio Policy dikembalikan ke konfigurasi default"] = R.string.legacy_ext_a2efc6660c905d
+    target["Audio Server"] = R.string.legacy_ext_0176ef538da02f
+    target["Audio Subsystem & Output Monitor"] = R.string.legacy_ext_1aa16b0e57a5d4
+    target["AudioFlinger Resampler dikembalikan ke standar"] = R.string.legacy_ext_1d46f16df43ebf
+    target["AudioServer & Vendor Audio HAL berhasil dimuat ulang tanpa reboot"] = R.string.legacy_ext_bd7dcae6878df1
+    target["Audit selesai."] = R.string.legacy_ext_25797ff595adc1
+    target["Auto Pre-Flash Backup Terpasang: Partisi lama selalu dicadangkan otomatis sebelum proses penulisan blok dimulai."] = R.string.legacy_ext_d315c15a3f5a16
+    target["BASELINE AKTIF"] = R.string.legacy_ext_63dd22662ee8df
+    target["BATAS KAPASITAS AUTOCUT"] = R.string.legacy_ext_642c46d39860c7
+    target["BATAS MAX (TURBO)"] = R.string.legacy_ext_0d307c3a4b0f22
+    target["BATAS MIN (IDLE)"] = R.string.legacy_ext_b10f291aaefb17
+    target["BATAS SUHU MAKSIMUM"] = R.string.legacy_ext_d3b92d748fd70b
+    target["BATERAI"] = R.string.legacy_ext_22cf32090a3ff0
+    target["BATERAI AWET"] = R.string.legacy_ext_d7ec989ba6291d
+    target["BAWAAN"] = R.string.legacy_ext_6d5f2a71360029
+    target["BERHASIL"] = R.string.legacy_ext_2b204869f86c51
+    target["BERJALAN AKTIF"] = R.string.legacy_ext_a8aea48de1d601
+    target["BERKAS TERDETEKSI DI /SDCARD/DOWNLOAD"] = R.string.legacy_ext_acc59782ec4ec3
+    target["BITRATE VIDEO"] = R.string.legacy_ext_8ababf12bb55c2
+    target["BOOT ULANG TIDAK WAJAR"] = R.string.legacy_ext_52c7a2628780f7
+    target["BYPASS AKTIF"] = R.string.legacy_ext_ab350e916f055e
+    target["Background Scan Guard dipulihkan"] = R.string.legacy_ext_f8163f12d6eed1
+    target["Bagikan Cadangan Partisi"] = R.string.legacy_ext_483fe933c7cfcd
+    target["Bagikan Laporan Diagnostik Lynx"] = R.string.legacy_ext_14178de304a219
+    target["Bahasa Antarmuka"] = R.string.legacy_ext_c68317018eb8cb
+    target["Bahasa Indonesia"] = R.string.legacy_ext_d33f31ad3d905a
+    target["Bangun Latensi Rendah (C-State Aware)"] = R.string.legacy_ext_6a717807e6ddf7
+    target["Banyaknya halaman RAM yang dipindai KSM setiap siklus penggabungan"] = R.string.legacy_ext_73d4d7310b4d49
+    target["Baru saja"] = R.string.legacy_ext_aac8eb7439e8fc
+    target["Baseline Audio OEM berhasil dipulihkan"] = R.string.legacy_ext_11ccd7005224bc
+    target["Baseline Pabrik OEM dipulihkan"] = R.string.legacy_ext_83bbde695258f4
+    target["Baseline Speedtest disimpan untuk perbandingan tuning"] = R.string.legacy_ext_05e7076697d49c
+    target["Baseline partisi vendor dipulihkan."] = R.string.legacy_ext_0421610b5a52f5
+    target["Batal Pilih"] = R.string.legacy_ext_6502b928e1626e
+    target["Batalkan Uji"] = R.string.legacy_ext_0a886dd2e4c3e6
+    target["Batas 60% • Irit baterai"] = R.string.legacy_ext_a5df291702f1ea
+    target["Batas Atas (Max)"] = R.string.legacy_ext_dfc85b4a509c9b
+    target["Batas Atas Power Level (Max)"] = R.string.legacy_ext_6d3918a234c164
+    target["Batas Bawah (Min)"] = R.string.legacy_ext_fa05555885daea
+    target["Batas Bawah Power Level (Min)"] = R.string.legacy_ext_18350a7140ed41
+    target["Batas Bawah Utilitas (Top-App Boost)"] = R.string.legacy_ext_74c2ac440faaba
+    target["Batas File Deskriptor Sistem (file-max)"] = R.string.legacy_ext_8d8a57d1e1271f
+    target["Batas Maksimum PID Proses"] = R.string.legacy_ext_c06cbf55e6bb0f
+    target["Batas Pengisian Baterai"] = R.string.legacy_ext_8d1e26bb3bb5e7
+    target["Batas Pengisian Cerdas dinonaktifkan (Pengisian normal hingga 100%)."] = R.string.legacy_ext_f270bf07f4b76b
+    target["Batas Suhu Thermal (Trip Point)"] = R.string.legacy_ext_6a2fde8d10c798
+    target["Batas Thread Sistem (threads-max)"] = R.string.legacy_ext_f0fc052872c83c
+    target["Batas aman: 0 s/d 50.000 µs"] = R.string.legacy_ext_80f184ed00237e
+    target["Batas aman: 100 s/d 100.000 µs"] = R.string.legacy_ext_c645317a20442d
+    target["Batas arus profil harus 500–6000 mA"] = R.string.legacy_ext_7607c1263f2edd
+    target["Batas bawah (Min) cegah underclock, batas atas (Max) batasi clock puncak"] = R.string.legacy_ext_b5baa7d1c2d850
+    target["Batas bit minimum sebelum proses sistem membangunkan generator angka acak baru"] = R.string.legacy_ext_5b97d76b3ded41
+    target["Batas cut-off darurat agar hardware tetap aman"] = R.string.legacy_ext_c290dfc4a21dda
+    target["Batas maksimal data yang ditampung di RAM sebelum ditulis ke penyimpanan internal."] = R.string.legacy_ext_ab9d6dd114b6c7
+    target["Batas maksimum file descriptor yang dapat dibuka secara bersamaan oleh seluruh proses di sistem Android. Mencegah error 'Too many open files' pada game besar atau multi-tasking berat."] = R.string.legacy_ext_2f4d0f4648518f
+    target["Batas nilai ID proses unik yang dapat dialokasikan kernel Linux sebelum melakukan daur ulang angka PID."] = R.string.legacy_ext_59de657e89e5ec
+    target["Batas termal harus 35–85°C"] = R.string.legacy_ext_75aedbd5bef478
+    target["Batas total thread eksekusi yang dapat dibuat kernel di seluruh sistem Android."] = R.string.legacy_ext_de25e4e4120343
+    target["Batas waktu minimum halaman aplikasi aktif dilindungi di RAM sebelum boleh dipindah ke ZRAM"] = R.string.legacy_ext_61de2c3088bd8d
+    target["Batasi arus ~1.5A otomatis pada pukul 23:00 – 06:00"] = R.string.legacy_ext_734b4611249c7a
+    target["Baterai Internal"] = R.string.legacy_ext_887fd62645dd56
+    target["Baterai Internal (Li-Ion)"] = R.string.legacy_ext_1e26e039913ce1
+    target["Baterai Penuh (100%)"] = R.string.legacy_ext_2f9592336df30d
+    target["Baterai jenuh 100%. Modul memutus arus pengisian penuh untuk menjaga anoda baterai."] = R.string.legacy_ext_a6125616ddd700
+    target["Bawaan"] = R.string.legacy_ext_f32b0de14d444d
+    target["Bawaan AOSP"] = R.string.legacy_ext_1824e6c6cbc902
+    target["Bawaan OEM"] = R.string.legacy_ext_546b83d7c61951
+    target["Bawaan Sistem"] = R.string.legacy_ext_a5a68bfa4f909d
+    target["Bawaan Terkunci"] = R.string.legacy_ext_3128806c2c174f
+    target["Beban"] = R.string.legacy_ext_a6ac1e62427d84
+    target["Beban CPU"] = R.string.legacy_ext_3e96cf5b626c67
+    target["Beban Daya Standby"] = R.string.legacy_ext_4a8e728a8b519e
+    target["Beban GPU"] = R.string.legacy_ext_6ef1197b319fd9
+    target["Beban Grafis Penuh"] = R.string.legacy_ext_5c61ad56cc3bfd
+    target["Beban Grafis Penuh (%d%% GPU Utilization - Render Queue Stalled)"] = R.string.legacy_ext_d3640f53e7d7a4
+    target["Beban Optimal"] = R.string.legacy_ext_5df780c3cd8a4e
+    target["Beban Puncak"] = R.string.legacy_ext_c81da21cd53a49
+    target["Beban Ringan"] = R.string.legacy_ext_f2e1448cf1fd45
+    target["Beban Sistem Real-Time"] = R.string.legacy_ext_0dc7af4deae834
+    target["Beban Tinggi"] = R.string.legacy_ext_67e3196c9c1e7c
+    target["Beban memori adaptif"] = R.string.legacy_ext_89312ede87fb38
+    target["Bebaskan kombinasi governor CPU dan profil grafis GPU"] = R.string.legacy_ext_f32da22654006c
+    target["Belum Ada Aturan Aplikasi"] = R.string.legacy_ext_93dfd4f2837077
+    target["Belum Ada Sesi Benchmark Tersimpan"] = R.string.legacy_ext_b7447c21629c29
+    target["Belum Ada Sesi Pengujian Tersimpan"] = R.string.legacy_ext_968333467eab58
+    target["Belum Diterapkan"] = R.string.legacy_ext_31460001b65696
+    target["Belum Diuji"] = R.string.legacy_ext_00ecd826e90d9a
+    target["Belum ada cadangan partisi tersimpan."] = R.string.legacy_ext_82c851039f3390
+    target["Belum ada checkpoint"] = R.string.legacy_ext_de0507d3f3d67c
+    target["Belum ada data interface. Ketuk refresh pada kartu monitor."] = R.string.legacy_ext_90352250398abd
+    target["Belum ada metrik yang dipilih. Pilih metrik di bawah untuk mengaktifkan telemetri."] = R.string.legacy_ext_28b9cb045ece3d
+    target["Belum ada perubahan Opsi Pengembang — snapshot otomatis dibuat sebelum edit pertama"] = R.string.legacy_ext_fcc9a266cd5a86
+    target["Belum ada sesi pengisian tercatat"] = R.string.legacy_ext_660dbaf4688319
+    target["Belum ada skrip kustom tersimpan"] = R.string.legacy_ext_b0ebe201c7f95c
+    target["Belum didukung oleh kernel ini"] = R.string.legacy_ext_2976bec469d1cd
+    target["Bench Pengisian, Stopwatch & Uji Kapasitas Nyata"] = R.string.legacy_ext_9729e8620fe277
+    target["Berhasil diuji secara Live! Daemon vendor thermal telah dimuat ulang tanpa reboot."] = R.string.legacy_ext_fc0918a7944f40
+    target["Berkas ZIP tidak memiliki 'anykernel.sh' atau 'update-binary'. Flashing mungkin gagal jika bukan paket installer kernel."] = R.string.legacy_ext_617fd2863c0452
+    target["Berkas target tidak ditemukan pada penyimpanan."] = R.string.legacy_ext_d8cb11e72183b7
+    target["Bersihkan & Rebuild Shader Cache"] = R.string.legacy_ext_c853c0affb0ca7
+    target["Bersihkan Cache & Buffer RAM"] = R.string.legacy_ext_16969318840e87
+    target["Bersihkan Cache RAM"] = R.string.legacy_ext_1328c0b3cbb087
+    target["Bersihkan Seluruh Riwayat?"] = R.string.legacy_ext_d865acd6028193
+    target["Bersihkan shader blob corrupt setelah ubah renderer/update"] = R.string.legacy_ext_fba773478e2100
+    target["Bilah navigasi 3-tombol dimatikan"] = R.string.legacy_ext_732a707d896da7
+    target["Bilah navigasi 3-tombol dipaksa aktif (Reboot mungkin diperlukan)"] = R.string.legacy_ext_97acf1ebfdbd2b
+    target["Biner engine lynxd belum tersedia pada sistem ini."] = R.string.legacy_ext_55ce1fcf34a8ca
+    target["Biner engine lynxd tidak ditemukan."] = R.string.legacy_ext_7c98a6e9a4a97b
+    target["Bitrate LDAC/SBC HD, aptX, LE Audio & protokol media"] = R.string.legacy_ext_49bb10f646a7c3
+    target["Blok ini dilindungi oleh MountX. Aktifkan Override Lanjutan untuk mengedit langsung."] = R.string.legacy_ext_43594d6a4f5d7f
+    target["Blok virtual kernel; perubahan diterapkan ke blok yang mendukung penyesuaian."] = R.string.legacy_ext_653122ceafc64c
+    target["Blokir iklan dalam aplikasi, tracker & domain analitik"] = R.string.legacy_ext_29867b4775fb72
+    target["Blokir iklan, konten dewasa & paksa SafeSearch aktif"] = R.string.legacy_ext_d5aec2beac6500
+    target["Blokir malware + konten dewasa untuk keamanan keluarga"] = R.string.legacy_ext_ce916420d90487
+    target["Blokir malware, ransomware & phishing tanpa filter umum"] = R.string.legacy_ext_dbf1ccc85da9fa
+    target["Bluetooth A2DP Hardware Offload dikembalikan ke DSP Vendor"] = R.string.legacy_ext_ae2efbcd6ac31a
+    target["Bluetooth A2DP Hardware Offload dinonaktifkan (Host Stack Aktif)"] = R.string.legacy_ext_8626120aae9452
+    target["Bluetooth Absolute Volume diaktifkan kembali"] = R.string.legacy_ext_b711c150504e18
+    target["Bluetooth Absolute Volume tidak tersedia — hardware Bluetooth tidak terdeteksi pada perangkat ini."] = R.string.legacy_ext_7f3b2a320c347f
+    target["Bluetooth HFP Voice & NREC dikembalikan ke standar"] = R.string.legacy_ext_2c8a1eac1b42bc
+    target["Bluetooth LE Audio (LC3 Unicast BAP)"] = R.string.legacy_ext_8f7830f531d535
+    target["Bluetooth LE Audio (LC3 Unicast BAP) diaktifkan"] = R.string.legacy_ext_accab780a95b84
+    target["Bluetooth LE Audio (LC3 Unicast BAP) dinonaktifkan"] = R.string.legacy_ext_ead8aac3b5204b
+    target["Boost I/O Penyimpanan (I/O Wait Boost)"] = R.string.legacy_ext_b8b4430259befd
+    target["Buat Cadangan Partisi"] = R.string.legacy_ext_4dd1de34ecf528
+    target["Buat Cadangan Partisi Baru"] = R.string.legacy_ext_8f8634e877d88c
+    target["Buffer log kernel/logd, verifikasi instalasi ADB & opsi layar pengisian daya"] = R.string.legacy_ext_c6fb151fc99219
+    target["Buka Detail"] = R.string.legacy_ext_2d51d7e0f7bd52
+    target["Buka Izin Jaringan Aplikasi (Setelan)"] = R.string.legacy_ext_f564b0977495aa
+    target["Buka Kunci / Override Lanjutan"] = R.string.legacy_ext_153d574136f963
+    target["Buka Kunci Clock"] = R.string.legacy_ext_0715c748a85cc5
+    target["Buka Override (Konfirmasi Lanjutan)"] = R.string.legacy_ext_a72ccac5ecc989
+    target["Buka Override (Konfirmasi)"] = R.string.legacy_ext_36e51730edd8c9
+    target["Buka aplikasi dock sebagai jendela mini tanpa menutup game"] = R.string.legacy_ext_730a6562bbfa27
+    target["Bus Memori & Power"] = R.string.legacy_ext_ffe103b59c5d06
+    target["Bypass Antrean Frame Layar"] = R.string.legacy_ext_edb4fa8ebbf2aa
+    target["Bypass Termal"] = R.string.legacy_ext_6c49727254f0ee
+    target["Bypass Termal Hardware Aktif"] = R.string.legacy_ext_61982189374610
+    target["Bypass batasan termal, clock maksimal tanpa batas untuk gaming berat"] = R.string.legacy_ext_e3aff199124009
+    target["Bypass pengisian atau proteksi termal tidak boleh dimasukkan ke profil"] = R.string.legacy_ext_5da9e9237db91b
+    target["CHARGING AKTIF"] = R.string.legacy_ext_299a96e3d7e6be
+    target["CLOCK AKTIF"] = R.string.legacy_ext_98d9fc493d1ea9
+    target["COBA MULAI PEREKAMAN LAGI"] = R.string.legacy_ext_bd6a275cff7c4f
+    target["CPU Performa"] = R.string.legacy_ext_b8a171fffb80e8
+    target["Cadangan bit acak kriptografi untuk mempercepat enkripsi & pembukaan sesi aplikasi"] = R.string.legacy_ext_11c3387ac8df84
+    target["Cadangan dihapus."] = R.string.legacy_ext_9730e5b4dfabde
+    target["Cadangan disimpan ke /sdcard/Lynx/lynx_config_backup.json"] = R.string.legacy_ext_ed5bbe9d08fbc5
+    target["Cadangan kondisi awal pabrik sebelum modifikasi Opsi Pengembang"] = R.string.legacy_ext_ffb0472bc73296
+    target["Cadangan konfigurasi berhasil dipulihkan."] = R.string.legacy_ext_6c8388756855e6
+    target["Cadangan otomatis dibuat saat Anda melakukan flashing kernel baru."] = R.string.legacy_ext_22115595981b2a
+    target["Cadangkan Konfigurasi Lynx"] = R.string.legacy_ext_46c77d42928ee6
+    target["Cadangkan Sekarang"] = R.string.legacy_ext_125015d26e0fd0
+    target["Cadangkan partisi aktif secara otomatis sebelum penulisan"] = R.string.legacy_ext_8682c369bc9120
+    target["Cari aplikasi..."] = R.string.legacy_ext_85e250b9fb953a
+    target["Cari nama aplikasi atau package..."] = R.string.legacy_ext_06c161e23ee89c
+    target["Cari nama atau paket aplikasi..."] = R.string.legacy_ext_e52dd28dfb5628
+    target["Cari nama parameter, path, atau deskripsi..."] = R.string.legacy_ext_59e6447869d2be
+    target["Cegah Layar Meredup (Anti-Dimming)"] = R.string.legacy_ext_df314e6ae6203c
+    target["Cegah chip Wi-Fi masuk mode tidur agar ping tetap stabil saat layar aktif"] = R.string.legacy_ext_4fed436e9a2530
+    target["Cegah lonjakan ping akibat scan Wi-Fi & Bluetooth otomatis di latar belakang"] = R.string.legacy_ext_c846138cd05315
+    target["Cegah pembatasan frame rate otomatis dari vendor OEM saat bermain game"] = R.string.legacy_ext_aae3b939c7d649
+    target["Cegah pemotongan refresh rate dan resolusi buatan pabrik"] = R.string.legacy_ext_114fac2c4aae4e
+    target["Cgroup freezer tidak didukung kernel/OS ini."] = R.string.legacy_ext_cd973779099294
+    target["Charger Belum Terhubung"] = R.string.legacy_ext_747b57fb74a8f0
+    target["Citra Boot (.IMG) Tersimpan"] = R.string.legacy_ext_f4c7a74f3e1c8f
+    target["Clock CPU melompat instan tanpa jeda (0 µs ramp-up), latensi task 4 ms, preemption 0.75 ms, migrasi 200 µs, uclamp 128. Sangat stabil untuk gaming tanpa panas berlebih."] = R.string.legacy_ext_34d2667325efee
+    target["Clock Frekuensi Aktif"] = R.string.legacy_ext_5bff0151b0ddc3
+    target["Clock GPU maksimum terkunci tanpa downclock"] = R.string.legacy_ext_1e72d516a37c4e
+    target["Clock GPU menengah-tinggi untuk frame rate stabil"] = R.string.legacy_ext_4f954e948016e4
+    target["Clock GPU minimal, efisiensi termal maksimal"] = R.string.legacy_ext_15ec8adccb1f01
+    target["Clock Maksimal"] = R.string.legacy_ext_ab37ea07db7fc8
+    target["Clock langsung melompat tinggi saat frame aktif untuk menekan drop FPS."] = R.string.legacy_ext_3fd8d2a6ddbef9
+    target["Clock langsung melonjak saat frame aktif untuk menekan drop FPS."] = R.string.legacy_ext_865eb5db8006ae
+    target["Clock naik bertahap berdasarkan beban. Efisiensi baterai maksimal."] = R.string.legacy_ext_22c01539bdd554
+    target["Clock puncak tanpa batas"] = R.string.legacy_ext_1786e9e4d7f9be
+    target["Cloudflare Edge (Hemat Kuota)"] = R.string.legacy_ext_e8c7c679a8a95c
+    target["Coarse Demand (Hemat Daya)"] = R.string.legacy_ext_d479f2766269b9
+    target["Coba gunakan kata kunci lain atau ubah filter kategori."] = R.string.legacy_ext_cedba19dfeedfb
+    target["Coba kata kunci pencarian atau filter lain."] = R.string.legacy_ext_8baa3bcd29d50a
+    target["Coba ubah kata kunci pencarian atau ganti filter kategori."] = R.string.legacy_ext_cfb53bb2bcc70b
+    target["Codec2 (Standar)"] = R.string.legacy_ext_16cfa3aeb7d104
+    target["Codec2 Standar (Default)"] = R.string.legacy_ext_67a66b08eb6987
+    target["Cooldown Reduction dari Ability Haste"] = R.string.legacy_ext_82153d714fce48
+    target["Cubic (Standar)"] = R.string.legacy_ext_f8886f79e4e527
+    target["Cukup Baik — Stutter Ringan"] = R.string.legacy_ext_5e77c432ce6720
+    target["DAPAT DIUBAH"] = R.string.legacy_ext_6d884f97b24166
+    target["DURASI"] = R.string.legacy_ext_1ec6b5391050b7
+    target["DURASI PENGUJIAN AKTIF"] = R.string.legacy_ext_b080900deae269
+    target["DURASI WAKTU"] = R.string.legacy_ext_cac7200cb6bea3
+    target["DVFS Thermal Clamping Aktif"] = R.string.legacy_ext_d812fec21b532f
+    target["Daemon lynxd Aktif"] = R.string.legacy_ext_a05637f165c76b
+    target["Daemon lynxd Tidak Berjalan"] = R.string.legacy_ext_9e7d1724153a51
+    target["Daemon lynxd berhasil dimulai ulang."] = R.string.legacy_ext_12ee668d9dda2b
+    target["Daftar Decoder Terdaftar"] = R.string.legacy_ext_e9119c4d058761
+    target["Daftar Riwayat Sesi Benchmark"] = R.string.legacy_ext_772fc7dba1671e
+    target["Daftar Riwayat Sesi Pengujian"] = R.string.legacy_ext_8663c420c02119
+    target["Daily driver multitasking responsif, anti-dimming 52°C, pengisian daya cerdas dan adem di saku."] = R.string.legacy_ext_a5d3e8d921ca97
+    target["Dapat Diatur (RW)"] = R.string.legacy_ext_88a711dc5eca26
+    target["Data Seluler Aktif"] = R.string.legacy_ext_95acf027adcd6c
+    target["Daya"] = R.string.legacy_ext_f23cd3b44108bb
+    target["Daya & Baterai"] = R.string.legacy_ext_2e25f0cd02860e
+    target["Daya Baterai"] = R.string.legacy_ext_f4f5eb5795a8e2
+    target["Daya Konsumsi"] = R.string.legacy_ext_cf7df2159dda46
+    target["Daya Maksimal"] = R.string.legacy_ext_e7f4da25d5f981
+    target["Daya Maksimal Hardware"] = R.string.legacy_ext_4173dcedeb8ca8
+    target["Daya Pengisian"] = R.string.legacy_ext_a458cc4d773871
+    target["Daya Pengisian Nyata"] = R.string.legacy_ext_2db5440d02409b
+    target["Daya Puncak"] = R.string.legacy_ext_165001a4e89436
+    target["Daya komputasi berat, app launch & gaming"] = R.string.legacy_ext_30216685489f4c
+    target["Daya penuh aktif saat kabel terhubung"] = R.string.legacy_ext_362c71046db65b
+    target["Daya terhubung"] = R.string.legacy_ext_624db5727bd4f2
+    target["Debugging & Efisiensi Sistem"] = R.string.legacy_ext_6fbd3219810cd7
+    target["Deep Buffer Media Bypass diaktifkan (Real-Time Audio)"] = R.string.legacy_ext_97d2f6704c64d0
+    target["Deep Buffer Media dipulihkan ke standar"] = R.string.legacy_ext_dbfbce7aa1fdb9
+    target["Default Linux seimbang"] = R.string.legacy_ext_c865c52172a370
+    target["Degradasi sel: 0% (Kapasitas penuh)"] = R.string.legacy_ext_a724264001c574
+    target["Detail"] = R.string.legacy_ext_7c9a7c0610c1bc
+    target["Detail CPU & GPU"] = R.string.legacy_ext_60c2e5df9d6bc6
+    target["Detail Daya & Baterai"] = R.string.legacy_ext_dd8df4b87de8b2
+    target["Detail FPS"] = R.string.legacy_ext_4202640c7a5a4f
+    target["Detail Memori & Termal"] = R.string.legacy_ext_955e7898b0a0d8
+    target["Detail Speedtest"] = R.string.legacy_ext_47fdcd64524ec6
+    target["Deteksi Treble GSI & Audio HAL"] = R.string.legacy_ext_63c7546bd020c6
+    target["Detik Aktif"] = R.string.legacy_ext_bf3349bc0db02d
+    target["Diagnostik Daya & Doze Subsystem"] = R.string.legacy_ext_0c03dae7bf445f
+    target["Diagnostik ExoPlayer & pemulihan video Twitter/Browser"] = R.string.legacy_ext_c4d57496e23d78
+    target["Dibutuhkan stabilitas driver GPU stock/OEM. Pada kernel yang tidak stabil dapat memicu visual glitch minor."] = R.string.legacy_ext_7bf404c31bf7de
+    target["Didukung (/sys/kernel/mm/ksm/run)"] = R.string.legacy_ext_d6fee78ff79a9e
+    target["Digitizer Game Mode"] = R.string.legacy_ext_61c52351670460
+    target["Dihormati boot script (service.sh & lynxd) tanpa menimpa pilihan Anda"] = R.string.legacy_ext_e24a18ddd727e8
+    target["Dingin Tropis & Baterai Awet"] = R.string.legacy_ext_0d3024608b48eb
+    target["Direct Bypass • Daya ke Motherboard"] = R.string.legacy_ext_ded6108a9e0dde
+    target["Direct DAC Offload dipulihkan ke 64KB standar"] = R.string.legacy_ext_85b16da9ac0c51
+    target["Dirty Background Ratio (Batas Tulis Latar)"] = R.string.legacy_ext_539f07cb4f1db0
+    target["Dirty Expire (Batas Usia Data Tunda)"] = R.string.legacy_ext_a4e583b8185cf6
+    target["Dirty Ratio (Batas Maksimal Tunda Tulis)"] = R.string.legacy_ext_f12dca2a30be3a
+    target["Dirty Writeback (Interval Pemeriksaan Tulis)"] = R.string.legacy_ext_112fb082a7c0bf
+    target["Disable SoundFX & Audio Effects"] = R.string.legacy_ext_ae962b8fcd5f82
+    target["Disable USB Audio Automatic Routing"] = R.string.legacy_ext_a908d8d2957369
+    target["Disarankan kalibrasi fuel gauge jika persentase tidak akurat"] = R.string.legacy_ext_aff5a93d49557a
+    target["Disk Writeback & Dirty Pages (Tunda Tulis)"] = R.string.legacy_ext_4fea65892f84ce
+    target["Disk dikelola MountX. Aktifkan Override Lanjutan terlebih dahulu untuk mengubah dari Lynx."] = R.string.legacy_ext_35966110823507
+    target["Disk target dikunci kembali dan dikembalikan ke MountX"] = R.string.legacy_ext_708880c9a3a059
+    target["Display refresh rate restored to OEM/Auto baseline."] = R.string.legacy_ext_ccd4badd0f55b9
+    target["Ditemukan log ramoops/last_kmsg di pstore. Periksa dmesg untuk analisis."] = R.string.legacy_ext_9b04785df8cda9
+    target["Dock tersembunyi di sisi layar"] = R.string.legacy_ext_db44f74cec0700
+    target["Download selesai (server kustom menolak Upload POST)"] = R.string.legacy_ext_5a324a2ce8f5f7
+    target["Driver & Manajemen Daya"] = R.string.legacy_ext_df53b00ad9f814
+    target["Driver GPU melompat secara diskrit antar level OPP di atas. Batas frekuensi maksimum pada Tab Tuning mengunci frekuensi ke salah satu level hardware ini."] = R.string.legacy_ext_ab698f0ce16db2
+    target["Driver Game (Semua App)"] = R.string.legacy_ext_c17fc07fa39126
+    target["Driver Game Khusus"] = R.string.legacy_ext_ebc654d67b17a0
+    target["Driver KCAL platform tidak terpasang di kernel ini (KCAL node tidak ditemukan)"] = R.string.legacy_ext_a24ae43c597682
+    target["Driver Sound Control (Faux/Franco sound) tidak ditemukan di kernel ini"] = R.string.legacy_ext_9496df76d56946
+    target["Driver kontrol kekuatan haptic/vibrator tidak ditemukan di kernel ini"] = R.string.legacy_ext_611987b14246d1
+    target["Driver manajemen daya dapat menurunkan plafon frekuensi CPU atau mematikan core Big saat beban berfluktuasi."] = R.string.legacy_ext_e8beb728046767
+    target["Driver radio hardware dipulihkan"] = R.string.legacy_ext_c587a33212b97f
+    target["Driver tidak terdeteksi"] = R.string.legacy_ext_0ced81d13a9244
+    target["Duplikasi sebagai profil baru"] = R.string.legacy_ext_e28c048d1d4d39
+    target["Durasi buka/tutup jendela dialog & popup"] = R.string.legacy_ext_4f010fbfe476ee
+    target["Durasi maksimal data mengantre di RAM sebelum wajib segera ditulis ke penyimpanan"] = R.string.legacy_ext_25421a030c0bd4
+    target["Durasi perpindahan antar Activity / layar"] = R.string.legacy_ext_77c221a3516a99
+    target["Durasi tunggu pelepasan soket TCP yang ditutup oleh aplikasi sebelum kernel membersihkan port dari memori."] = R.string.legacy_ext_01f45f135f2cfd
+    target["Durasi waktu tunggu (detik) koneksi idle sebelum kernel mengirimkan paket probe keepalive pertama untuk menjaga soket tetap hidup."] = R.string.legacy_ext_dde9e7400d9bd3
+    target["Dynamic Background Process Limit (Khusus Game)"] = R.string.legacy_ext_743e5d64eff087
+    target["EDITOR PROFIL KUSTOM"] = R.string.legacy_ext_f0f814187ce770
+    target["ENCODER TIDAK DIDUKUNG"] = R.string.legacy_ext_f3a136b386bebb
+    target["Edit Profil"] = R.string.legacy_ext_8b4c86022616fd
+    target["Editor Raw INI"] = R.string.legacy_ext_f302caa4dfa658
+    target["Editor Raw INI Konfigurasi Vendor"] = R.string.legacy_ext_5e25883397d588
+    target["Effective HP (Total Ketahanan Nyata)"] = R.string.legacy_ext_1eeb7f542cb2ac
+    target["Efisiensi Daya"] = R.string.legacy_ext_c4adcc7c1abd42
+    target["Efisiensi Daya & C-States"] = R.string.legacy_ext_7358aa38b50408
+    target["Efisiensi Daya (Hemat Baterai)"] = R.string.legacy_ext_85837f2caa85c5
+    target["Efisiensi baterai maksimal. Clock naik bertahap sesuai beban."] = R.string.legacy_ext_ceb579080edc3a
+    target["Efisiensi daya maksimal untuk penggunaan baterai tahan lama"] = R.string.legacy_ext_974cbb905de689
+    target["Efisiensi daya maksimal, pembatasan frekuensi untuk suhu sejuk dan baterai tahan lama"] = R.string.legacy_ext_9befdecce684be
+    target["Efisiensi ~97% @ high-power direct charge. Arus puncak dialirkan langsung tanpa konversi induktor untuk minim panas."] = R.string.legacy_ext_b4512b3641f199
+    target["Ekosistem & Mesin Lynx"] = R.string.legacy_ext_b6a65b7422d21c
+    target["Ekosistem Terhubung"] = R.string.legacy_ext_c85a427e2a4ad3
+    target["Eksekusi setelah sistem selesai boot"] = R.string.legacy_ext_2af4c389122fd5
+    target["Eksekusi setelah sistem selesai boot via service.sh"] = R.string.legacy_ext_ca3d0bf194b98d
+    target["Ekspor (.ZIP)"] = R.string.legacy_ext_7c9061ad232b69
+    target["Ekspor Laporan Diagnostik (.ZIP)"] = R.string.legacy_ext_4621fb8e1bfc8d
+    target["Ekspor Laporan Telemetri"] = R.string.legacy_ext_fd4b769bd8e982
+    target["Ekspor Laporan ZIP"] = R.string.legacy_ext_db8328972c47d5
+    target["Ekspor Paket Diagnostik (.zip)"] = R.string.legacy_ext_78533e5bf662b0
+    target["Ekspor log, cadangkan konfigurasi, atau reset aman ke bawaan"] = R.string.legacy_ext_f26e9c6414e011
+    target["Ekspor selesai."] = R.string.legacy_ext_b5dd379dc29c8e
+    target["Ekstrem (Extreme)"] = R.string.legacy_ext_96b984b7950711
+    target["Enforcing (Aman)"] = R.string.legacy_ext_83df6efbfa7a2e
+    target["Enforcing: Kebijakan akses wajib Android aktif melindungi partisi sistem dari modifikasi proses tidak sah."] = R.string.legacy_ext_088608556e2380
+    target["Enkripsi DoT aktif otomatis bila server mendukung"] = R.string.legacy_ext_42e9552ed49dd0
+    target["Error: Gagal mencadangkan boot image."] = R.string.legacy_ext_9043e2c4945060
+    target["Esports (Ultra Latensi Rendah)"] = R.string.legacy_ext_e2ac8bf80b9378
+    target["Evaluasi efisiensi baterai saat memilih inti. Matikan untuk throughput CFS murni tanpa batas"] = R.string.legacy_ext_d3008ed06cf80c
+    target["FREKUENSI CLOCK"] = R.string.legacy_ext_401fd8d1482bf5
+    target["FREKUENSI HARDWARE (OPP)"] = R.string.legacy_ext_34ade7590c7787
+    target["Feedback Dinonaktifkan (Hening Total)"] = R.string.legacy_ext_21ae4d08e4f364
+    target["Filter ancaman malware & situs berbahaya berkecepatan tinggi"] = R.string.legacy_ext_1f48d4ed97d312
+    target["Filter iklan, tracker & malware tanpa perlu akun"] = R.string.legacy_ext_5ac84f49a15f1a
+    target["Fitur Audio Internal berjalan langsung pada level kernel AOSP dengan enkoder AAC stereo 48 kHz 192 kbps."] = R.string.legacy_ext_c6dfc7a16dbcfc
+    target["Fitur Jendela Apung Sedang Nonaktif"] = R.string.legacy_ext_5c348f3e3f92b9
+    target["Fitur Stay Awake While Charging (AC/USB) menahan layar terus menyala selama terhubung ke pengisi daya. Pada panel AMOLED/OLED, tampilan statis berkepanjangan dapat memicu burn-in dan meningkatkan suhu pengisian daya."] = R.string.legacy_ext_db48336fe34a66
+    target["Fitur kirim memori langsung (Memory-Mapped DMA) ke chip suara tanpa antrean mixer Android agar suara langkah kaki & tembakan bebas delay."] = R.string.legacy_ext_c7d38bd739d717
+    target["Fitur tidak didukung pada kernel/ROM ini."] = R.string.legacy_ext_11c3744d1850a1
+    target["Flash Citra Partisi (.IMG)"] = R.string.legacy_ext_56601eba343d73
+    target["Flasher & Partisi Boot"] = R.string.legacy_ext_0b0e3129d0e723
+    target["Flashing AnyKernel3 selesai."] = R.string.legacy_ext_e3dfc10b7ad539
+    target["Flashing Berhasil!"] = R.string.legacy_ext_2f023a6634c915
+    target["Flashing gagal."] = R.string.legacy_ext_704012b5028dc5
+    target["Flashing selesai."] = R.string.legacy_ext_0f06f3ec7bc9d3
+    target["Fluktuasi Moderat — Variasi Terdeteksi"] = R.string.legacy_ext_553b1df41665d4
+    target["Fokus gaming • Clock tinggi, GED boost cepat & respons instan"] = R.string.legacy_ext_2fed4cf08c901b
+    target["Fokus gaming • Clock tinggi, devfreq cepat & respons instan"] = R.string.legacy_ext_29c734a5336ad2
+    target["Force Peak FPS Unlocker dimatikan (mode standar)"] = R.string.legacy_ext_5eb4ee62530c5f
+    target["Foreground (Aplikasi Latar Depan)"] = R.string.legacy_ext_f052bd41114d36
+    target["Format penyimpanan EXT4 aktif — stabil untuk penggunaan harian maupun game."] = R.string.legacy_ext_0644b75bf9afbd
+    target["Format penyimpanan F2FS aktif — bekerja optimal dengan Read-Ahead sedang (128–512 KB)."] = R.string.legacy_ext_771386403d1618
+    target["Format swap (mkswap /dev/block/zram0) gagal."] = R.string.legacy_ext_e6f0cbc810539c
+    target["Frame Rate & Layar"] = R.string.legacy_ext_520ba0afa9d53d
+    target["Frame pacing stabil dengan variasi minor. Mengaktifkan SurfaceFlinger Latch Unsignaled dapat memotong input lag sentuh."] = R.string.legacy_ext_8f3d1478745849
+    target["Framework Android & Keamanan OS"] = R.string.legacy_ext_aeff3df021bfe4
+    target["Framework GSI & Kompatibilitas Treble"] = R.string.legacy_ext_7e299b3f773676
+    target["Framework dan partisi sistem siap untuk tuning animasi UI, penjadwalan proses, dan diagnostik daya."] = R.string.legacy_ext_4cb28440f87ca5
+    target["Frekuensi Aktif"] = R.string.legacy_ext_5c7cffa03b9ccf
+    target["Frekuensi CPU hanya naik ketika beban aplikasi meningkat, lebih hemat daya saat membaca konten statis."] = R.string.legacy_ext_4fdd2c6889811d
+    target["Frekuensi Dominan (Time-In-State)"] = R.string.legacy_ext_e8e6ce2c516840
+    target["Frekuensi maksimum tanpa batasan clock CPU"] = R.string.legacy_ext_ca650a33436ac3
+    target["GAGAL"] = R.string.legacy_ext_19d87b1fa20e61
+    target["GAGAL MEREKAM"] = R.string.legacy_ext_db289aab8e8352
+    target["GPS / Lokasi"] = R.string.legacy_ext_5d09daf023a5d2
+    target["GPU & Grafis"] = R.string.legacy_ext_6cbbf557193aa2
+    target["GPU beroperasi pada kapasitas puncak (90%+ load). Aktifkan Level 2 GPU Boost atau kunci frekuensi maksimum untuk menghilangkan stutter grafis."] = R.string.legacy_ext_14116d9e44b63d
+    target["GUBERNUR AKTIF"] = R.string.legacy_ext_6fa4375de7b234
+    target["Gagal membatalkan live bind mount."] = R.string.legacy_ext_975c918a3fbdc7
+    target["Gagal membuat arsip diagnostik ZIP"] = R.string.legacy_ext_73219367e320fc
+    target["Gagal memicu Doze Deep Sleep."] = R.string.legacy_ext_7a5cbb55fd4b3b
+    target["Gagal memicu pulsa getar perangkat keras"] = R.string.legacy_ext_05a1b497216ddb
+    target["Gagal meminta Android membersihkan proses latar. Pastikan akses root aktif."] = R.string.legacy_ext_6158f9f16d5cc2
+    target["Gagal memperoleh sampel RTT yang valid."] = R.string.legacy_ext_6fa4bc50fd18a7
+    target["Gagal memuat ulang layanan AudioServer"] = R.string.legacy_ext_13160f4b90a74e
+    target["Gagal memulai ulang daemon lynxd."] = R.string.legacy_ext_f3fde2bd6d935d
+    target["Gagal memulihkan baseline Audio OEM"] = R.string.legacy_ext_df57f49fc8927e
+    target["Gagal memulihkan status Doze."] = R.string.legacy_ext_d94978853f5873
+    target["Gagal memverifikasi perubahan Private DNS pada sistem"] = R.string.legacy_ext_af8dd20f22e4ea
+    target["Gagal mencadangkan konfigurasi aktif."] = R.string.legacy_ext_4389df2130cc25
+    target["Gagal menerapkan ASoC Codec Pop/Click Guard"] = R.string.legacy_ext_e68fbf469d18ce
+    target["Gagal menerapkan Alternate CAF Audio Policy"] = R.string.legacy_ext_abc28a42775ec6
+    target["Gagal menerapkan Deep Buffer Media Bypass pada sistem"] = R.string.legacy_ext_1d4aa64e72859b
+    target["Gagal menerapkan Direct DAC Offload Buffer"] = R.string.legacy_ext_e691a037c2e8db
+    target["Gagal menerapkan Incoming Call Binder Fix"] = R.string.legacy_ext_5c71a793c21402
+    target["Gagal menerapkan System Bluetooth Audio HAL"] = R.string.legacy_ext_08061453fd9774
+    target["Gagal menerapkan kekuatan getar ke kernel"] = R.string.legacy_ext_10f35f4e58a006
+    target["Gagal menerapkan konfigurasi ZRAM."] = R.string.legacy_ext_043a6919390374
+    target["Gagal menerapkan mode pengisian daya."] = R.string.legacy_ext_671c68ed715648
+    target["Gagal menerapkan tuning Bluetooth A2DP"] = R.string.legacy_ext_14a513213f167f
+    target["Gagal menerapkan tuning Bluetooth HFP Voice"] = R.string.legacy_ext_130b7b6b3ad305
+    target["Gagal mengaktifkan /data/swap."] = R.string.legacy_ext_87c4015beb9615
+    target["Gagal mengaktifkan Super Fast Charging"] = R.string.legacy_ext_61fe21e3b64894
+    target["Gagal mengatur Force FPS Unlocker"] = R.string.legacy_ext_71d87017267963
+    target["Gagal mengatur LDAC Playback Quality"] = R.string.legacy_ext_4609531d03c14b
+    target["Gagal mengatur VSync mode"] = R.string.legacy_ext_997c7c9e5c5033
+    target["Gagal mengatur render scale (wm size/density tidak tersedia)"] = R.string.legacy_ext_9136468ef2ab5d
+    target["Gagal mengatur shader pipeline"] = R.string.legacy_ext_c1fd75cbee5441
+    target["Gagal mengatur texture cache size"] = R.string.legacy_ext_d562372fc15713
+    target["Gagal mengeksekusi skrip: "] = R.string.legacy_ext_71d73bc4c567fd
+    target["Gagal menghapus aturan aplikasi"] = R.string.legacy_ext_6bc0198cb12147
+    target["Gagal mengubah Mode Daya Silikon"] = R.string.legacy_ext_8f84a6a2463666
+    target["Gagal mengubah afinitas core proses"] = R.string.legacy_ext_4247a7173032f8
+    target["Gagal mengubah jumlah langkah volume media"] = R.string.legacy_ext_8ced695f87b76e
+    target["Gagal mengubah kebijakan AAudio MMAP"] = R.string.legacy_ext_65b4cc88f34799
+    target["Gagal mengubah kompensasi VBAT LRA"] = R.string.legacy_ext_124375912572d8
+    target["Gagal mengubah konfigurasi Hi-Res Resampler"] = R.string.legacy_ext_969d1c02118f3d
+    target["Gagal mengubah mode SBC Dual-Channel HD"] = R.string.legacy_ext_4292607ded0dad
+    target["Gagal mengubah pengaturan Bluetooth Absolute Volume"] = R.string.legacy_ext_fd4c52095ccc8a
+    target["Gagal mengubah pengaturan In-Call Voice Routing"] = R.string.legacy_ext_a6decb3eb9aba5
+    target["Gagal mengubah pengaturan Qualcomm Fluence"] = R.string.legacy_ext_4246bc155e644e
+    target["Gagal mengubah pengaturan Spatializer Engine"] = R.string.legacy_ext_38574e50416d01
+    target["Gagal mengubah pengaturan USB Audio Routing"] = R.string.legacy_ext_31b35deb793a07
+    target["Gagal mengubah pengaturan aptX Adaptive"] = R.string.legacy_ext_5859780068bf66
+    target["Gagal mengubah prioritas proses"] = R.string.legacy_ext_5fd21b62bac760
+    target["Gagal mengubah profil Bluetooth LE Audio"] = R.string.legacy_ext_76749163f5244d
+    target["Gagal mengubah status A2DP Hardware Offload"] = R.string.legacy_ext_53f1aaa1032adc
+    target["Gagal mengubah status Audio Effects"] = R.string.legacy_ext_9638017ea781d2
+    target["Gagal mengubah status MediaTek BesLoudness"] = R.string.legacy_ext_fc30e70084b234
+    target["Gagal mengubah status SoundVolume Effect Listener"] = R.string.legacy_ext_671e9abb7906c9
+    target["Gagal mengubah status override MountX"] = R.string.legacy_ext_05cda1c60982bc
+    target["Gagal mengubah versi Bluetooth AVRCP"] = R.string.legacy_ext_3e2bc1db5b2422
+    target["Gagal menjalankan dexopt."] = R.string.legacy_ext_7d01ac2ce6d0a7
+    target["Gagal menjalankan speedtest"] = R.string.legacy_ext_0bb1d8117dce5f
+    target["Gagal menjangkau server uji"] = R.string.legacy_ext_051747197b3979
+    target["Gagal menulis minfree LMK ke sysfs"] = R.string.legacy_ext_020b41694b8401
+    target["Gagal menulis parameter KSM ke sysfs"] = R.string.legacy_ext_be81ad7fbeb2db
+    target["Gagal menyalin ringkasan"] = R.string.legacy_ext_2d77ea342b1b5a
+    target["Gagal menyetel Bias Kapasitas Tugas"] = R.string.legacy_ext_3d951476ab506d
+    target["Gagal menyimpan katalog profil"] = R.string.legacy_ext_4ac1f72c12dc66
+    target["Game background process limit dinonaktifkan (mengikuti standar OEM)."] = R.string.legacy_ext_f732b65ff9beee
+    target["Gaming & Cepat"] = R.string.legacy_ext_2de995f16c103c
+    target["Gaming Responsif"] = R.string.legacy_ext_f455df36e0154a
+    target["Gaming: 0-500 µs (respon instan), Baterai: 1000 µs"] = R.string.legacy_ext_b712ba6b4dd0c3
+    target["Gaming: 20000-40000 µs (tahan clock tinggi), Baterai: 5000 µs"] = R.string.legacy_ext_d556b51047a0ef
+    target["Ganti Profil"] = R.string.legacy_ext_23dc2d6c4555fa
+    target["Gaya Feedback Notifikasi Lynx Engine"] = R.string.legacy_ext_c5de86b35fdb69
+    target["Gaya Notifikasi & Umpan Balik"] = R.string.legacy_ext_e74745f8a26f7f
+    target["Gerakan sentuhan pad tidak akan menggeser halaman"] = R.string.legacy_ext_19ae4cdbdd65b0
+    target["Geser"] = R.string.legacy_ext_c9cc0b33f7aa8d
+    target["Geser Halus"] = R.string.legacy_ext_6f24f97684e423
+    target["Geser pad ke atas/bawah untuk menggulir halaman"] = R.string.legacy_ext_7dcc8968ba6631
+    target["Governor TrustZone Qualcomm QTI: Algoritma cerdas yang memantau utilitas komputasi Adreno via secure kernel enclave."] = R.string.legacy_ext_d38421d855c1eb
+    target["Governor adaptif Schedutil untuk keseimbangan daya & performa harian."] = R.string.legacy_ext_6acb0407d81dab
+    target["Governor hemat daya, batas frekuensi rendah & efisiensi termal."] = R.string.legacy_ext_cba0d6990de670
+    target["Governor maksimum tanpa batasan clock atau throttling OEM."] = R.string.legacy_ext_c357130da0d1d0
+    target["Governor pengatur manajemen daya dan frekuensi GPU saat runtime."] = R.string.legacy_ext_28abfe95fb0784
+    target["Governor performa, frekuensi menengah-tinggi untuk gaming & beban berat."] = R.string.legacy_ext_c70aca994214a2
+    target["Governor termal kernel tidak memangkas clock CPU berdasarkan suhu (disarankan gunakan pendingin eksternal)."] = R.string.legacy_ext_43ab06f2fce3e2
+    target["Grafis"] = R.string.legacy_ext_7c1ebf467f0cad
+    target["Granularitas interupsi rendering grafis kernel KGSL"] = R.string.legacy_ext_75810889264ef9
+    target["Guard Aktif"] = R.string.legacy_ext_70ca79dfb273ab
+    target["Gunakan alamat server uji kecepatan HTTPS pilihan Anda"] = R.string.legacy_ext_ee201e8b45cc77
+    target["Gunakan daftar blok di bawah bila ingin mengatur satu partisi tertentu saja."] = R.string.legacy_ext_c924348e52e52d
+    target["Gunakan enkoder perangkat lunak jika enkoder perangkat keras GPU mengalami crash pada ROM kustom."] = R.string.legacy_ext_3413178da4856c
+    target["Gunakan ranking bawaan sistem Android AOSP. Mengembalikan properti decoding ke kondisi stok."] = R.string.legacy_ext_89a4e65cd3299e
+    target["HENTIKAN & SIMPAN REKAMAN"] = R.string.legacy_ext_7770b1909b275d
+    target["HOTPLUG DIDUKUNG"] = R.string.legacy_ext_fb45809134380b
+    target["Handler /system/bin/phh-prop-handler.sh aktif — perubahan kebijakan GSI langsung mengeksekusi hook native PHH."] = R.string.legacy_ext_c4d72e412cf744
+    target["Handover otomatis ke IC sekunder untuk menjaga voltase sel di bawah batas aman termal."] = R.string.legacy_ext_8805156d611352
+    target["Hanya enkripsi DoT AdGuard tanpa penyaringan iklan/konten"] = R.string.legacy_ext_82f4d4388fc6f9
+    target["Hanya merekam mikrofon eksternal (suara Anda) tanpa suara sistem/game."] = R.string.legacy_ext_8262cbbf9f53bb
+    target["Hanya muncul saat dock aktif"] = R.string.legacy_ext_49d59fefb133d0
+    target["Hapus Cadangan?"] = R.string.legacy_ext_42233ae8026873
+    target["Hapus Patokan"] = R.string.legacy_ext_c4337f96c978ec
+    target["Hapus Permanen"] = R.string.legacy_ext_c8324a4ab67ee6
+    target["Hapus Profil"] = R.string.legacy_ext_eb888f03215e52
+    target["Hapus Profil Kustom?"] = R.string.legacy_ext_36a7d5d43a30e1
+    target["Hapus Semua"] = R.string.legacy_ext_e8410f48f35526
+    target["Hapus Semua Aturan"] = R.string.legacy_ext_51e2cf38fe6013
+    target["Hapus Semua Aturan?"] = R.string.legacy_ext_ff1f4f0fb3c57b
+    target["Hapus Sesi"] = R.string.legacy_ext_1d56d57eccdbe8
+    target["Hapus Skrip"] = R.string.legacy_ext_e2f6bf9505d871
+    target["Hapus Skrip Shell?"] = R.string.legacy_ext_9bf625d305425e
+    target["Hapus pencarian"] = R.string.legacy_ext_455ee30a8595ed
+    target["Hapus permanen dari katalog"] = R.string.legacy_ext_eddedde137c440
+    target["Hardware Safety Dominant Aktif"] = R.string.legacy_ext_cf9bd629dac948
+    target["Hardware cepat"] = R.string.legacy_ext_8ae4495a1d0713
+    target["Hardware video decoding hanya tersedia via OpenMAX (OMX), sementara Codec2 berjalan di software. Mengaktifkan 'Kompatibilitas OMX' menjamin video 1080p/2K/4K hemat baterai & bebas stutter."] = R.string.legacy_ext_16b6d5607a25d9
+    target["Hardware video decoding pada ROM/perangkat ini hanya tersedia via OpenMAX (OMX), sedangkan Codec2 hanya menyediakan decoder software. Mengaktifkan 'Kompatibilitas OMX' sangat direkomendasikan agar video 1080p/2K/4K bebas glitch dan hemat CPU."] = R.string.legacy_ext_4afd689a4a9ad4
+    target["Harian Seimbang"] = R.string.legacy_ext_45a198b1f819be
+    target["Harian Seimbang Pro (Default)"] = R.string.legacy_ext_35766d43b59d6b
+    target["Harian tetap Standar OEM. Jika diaktifkan (1–4), hanya berlaku saat game aktif lalu otomatis pulih ke batas standar OEM saat keluar game."] = R.string.legacy_ext_13124d02a8e1f8
+    target["Harmoni preset performa & kontrol frekuensi clock fisik"] = R.string.legacy_ext_b149ba1511300e
+    target["Hemat (0-15%)"] = R.string.legacy_ext_86cc002a827ef5
+    target["Hemat Baterai"] = R.string.legacy_ext_0af364e6c989cc
+    target["Hemat Baterai (Deep Sleep)"] = R.string.legacy_ext_58498a03ab4fba
+    target["Hemat Daya (Efisiensi)"] = R.string.legacy_ext_3a1c83ab5eb48e
+    target["Hemat Daya (Powersave)"] = R.string.legacy_ext_70af38bcb7d169
+    target["Hemat Ekstrem"] = R.string.legacy_ext_8dca611587cc0b
+    target["Hemat Kuota"] = R.string.legacy_ext_d1eaa4f4285db8
+    target["Hemat [1]"] = R.string.legacy_ext_f9ef0df1ab1322
+    target["Hemat daya baterai • Dibatasi 60 FPS & downclock siaga"] = R.string.legacy_ext_50344dee836b37
+    target["Hening total — tanpa notifikasi atau pop-up visual"] = R.string.legacy_ext_6c9c23db866726
+    target["Hi-Res 990 kbps (Audio Quality)"] = R.string.legacy_ext_c2ded498c23818
+    target["Hi-Res Audio"] = R.string.legacy_ext_038fb98f65488a
+    target["High-Performance Class-AB DAC Mode"] = R.string.legacy_ext_0597c7ca289565
+    target["Host target tidak merespons ICMP saat uji latensi"] = R.string.legacy_ext_f92e0b2e23c11e
+    target["Hostname Kosong"] = R.string.legacy_ext_d8d163f7eb8bfc
+    target["Hubungkan charger dan mulai pengujian lab"] = R.string.legacy_ext_24f7224ff76480
+    target["Hubungkan kabel charger untuk mengaktifkan bypass"] = R.string.legacy_ext_4c2eaac912262d
+    target["ID profil sudah digunakan"] = R.string.legacy_ext_084e4128e2364b
+    target["ID profil sudah digunakan; pilih profil lain atau edit profil tersebut"] = R.string.legacy_ext_4c84314ce85670
+    target["ID profil tidak valid"] = R.string.legacy_ext_0a0f2be23684f8
+    target["INSPEKTOR PARTISI HARDWARE"] = R.string.legacy_ext_e315e2eca32268
+    target["IO Tweaks Nonaktif"] = R.string.legacy_ext_f1dcf7a627b061
+    target["IP aktif"] = R.string.legacy_ext_e9f8ac3ba73cc8
+    target["IPv6 dinonaktifkan (IPv4 priority guard)"] = R.string.legacy_ext_d2abb145e9a21d
+    target["IPv6 dual-stack diaktifkan kembali"] = R.string.legacy_ext_32b9b5cd7ea242
+    target["Ideal harian • Responsif, dingin & efisiensi daya seimbang"] = R.string.legacy_ext_04cbee3cf0a379
+    target["Ikuti Sistem (Default)"] = R.string.legacy_ext_2d22dd9066494a
+    target["Ikuti batas frame dinamis bawaan sistem dan game"] = R.string.legacy_ext_ec516c0b977afe
+    target["In-Call Voice Routing dikembalikan ke standar"] = R.string.legacy_ext_2a006f239b8028
+    target["Incoming Call Binder Thread Fix (GSI Telephony Audio) diaktifkan"] = R.string.legacy_ext_00171fce9f22fd
+    target["Incoming Call Binder Thread dikembalikan ke standar"] = R.string.legacy_ext_b8afb0ecdeb477
+    target["Indikator dinamis melayang di bagian atas layar"] = R.string.legacy_ext_9a282ccb7a7287
+    target["Indikator dinamis melayang di bagian bawah layar"] = R.string.legacy_ext_5ee686d5ba3f5f
+    target["Indikator kapsul melayang di bagian atas layar"] = R.string.legacy_ext_784ad6af66c497
+    target["Indikator kapsul melayang di bagian bawah layar"] = R.string.legacy_ext_e85fe905e088a9
+    target["Inspeksi Interface Jaringan Kernel"] = R.string.legacy_ext_0a657e8db24953
+    target["Inspektur Kesehatan & Pemulihan Video"] = R.string.legacy_ext_dc51156f4dac4e
+    target["Instalasi modul selesai."] = R.string.legacy_ext_be7c533820cc38
+    target["Intensitas Motor Getar"] = R.string.legacy_ext_9e9b5ef1e47570
+    target["Interupsi rendering grafis kernel Linux KGSL"] = R.string.legacy_ext_168181d7a0c23c
+    target["Interval evaluasi beban GPU Unisoc — semakin pendek, semakin responsif boost clock"] = R.string.legacy_ext_58b8c34defa0c2
+    target["Interval pengecekan tulis latar belakang (nilai lebih besar lebih hemat baterai)."] = R.string.legacy_ext_35e7542ec803bb
+    target["Interval sampling beban GPU AMD RDNA — nilai rendah meningkatkan responsivitas boost"] = R.string.legacy_ext_25d9df14e373b9
+    target["Interval waktu sampling beban devfreq. 10ms-20ms membuat GPU melompat seketika ke clock tinggi saat aksi visual mendadak"] = R.string.legacy_ext_cc8dceb59aac61
+    target["Isolasi arus baterai, auto-cut cerdas & pengisian malam"] = R.string.legacy_ext_195abd95c069e4
+    target["Izin 'Tampilkan di atas aplikasi lain' diperlukan."] = R.string.legacy_ext_d8e0f357fd74c0
+    target["Izin Tampilan di Atas Aplikasi Belum Aktif"] = R.string.legacy_ext_71b515bc720d4e
+    target["Izinkan game mendeteksi opsi frame rate tertinggi (90/120/144/240 FPS) tanpa dibatasi oleh sistem Android."] = R.string.legacy_ext_6f4e4a3f4b693c
+    target["JENDELA APUNG (FLOATING APPS)"] = R.string.legacy_ext_7a95cd8c0dedfb
+    target["Jaga sambungan ADB Wi-Fi tetap aktif meski layar ponsel mati"] = R.string.legacy_ext_ee2263d52e8667
+    target["Jalankan FSTRIM"] = R.string.legacy_ext_438efd90e3d3f6
+    target["Jalankan Kompilasi ART Dexopt"] = R.string.legacy_ext_a0fc2d404f0a83
+    target["Jalankan Otomatis Saat Boot"] = R.string.legacy_ext_74f175b9f84402
+    target["Jalankan Purge"] = R.string.legacy_ext_d528007e4406c9
+    target["Jalankan Skrip"] = R.string.legacy_ext_ea87c0d2b4cc6b
+    target["Jalankan benchmark di atas untuk menyimpan data sesi pengujian pertama."] = R.string.legacy_ext_2ec559ca8481ac
+    target["Jalankan pengujian di atas lalu tekan 'Hentikan & Catat Sesi' untuk menyimpan riwayat pengujian pertama Anda."] = R.string.legacy_ext_b18760fb5c8afb
+    target["Jalur memori audio langsung tanpa antrean mixer"] = R.string.legacy_ext_ae68345759ef87
+    target["Jalur offload DSP & sinkronisasi volume TWS"] = R.string.legacy_ext_5df41fb2bbb0ab
+    target["Jaringan & TCP"] = R.string.legacy_ext_be0f9d70bb45a5
+    target["Jaringan Terputus / Offline"] = R.string.legacy_ext_7a9a33fd4a9235
+    target["Jeda Transisi"] = R.string.legacy_ext_96987106b4ff21
+    target["Jeda Waktu Reboot Kernel Panic"] = R.string.legacy_ext_f46bac0e212139
+    target["Jeda istirahat KSM antar pemindaian (nilai lebih besar menghemat baterai & CPU)."] = R.string.legacy_ext_687357c62497e1
+    target["Jendela"] = R.string.legacy_ext_5b426d03ac97e5
+    target["Jendela Klasik"] = R.string.legacy_ext_51f1f61099fe2b
+    target["Jendela Klasik (Floating Window)"] = R.string.legacy_ext_b0d2c2b3184229
+    target["Jumlah halaman ZRAM yang dibaca sekaligus (0 = 1 halaman, paling responsif untuk ZRAM di RAM)"] = R.string.legacy_ext_1dc35c8b3516ba
+    target["Jumlah halaman memori yang ditransfer sekaligus saat swapping (2 pangkat N). Nilai 0 membaca 1 page (4KB) memangkas latensi, nilai 3 membaca 8 pages (32KB) meningkatkan throughput sequential."] = R.string.legacy_ext_a55cc71521c719
+    target["Jumlah halaman yang dipindai KSM setiap siklus pemeriksaan."] = R.string.legacy_ext_a9bb350ee4529d
+    target["Jumlah maksimal antrean baca/tulis dalam satu waktu"] = R.string.legacy_ext_56afd7078ff8d5
+    target["KOMPUTASI INTI BAKU"] = R.string.legacy_ext_eb6684ecf55770
+    target["KONDISI ADAPTIF"] = R.string.legacy_ext_4b926863f091e2
+    target["KONFIRMASI PENGHAPUSAN"] = R.string.legacy_ext_2c0d0ae624adb4
+    target["KONSUMSI SISTEM"] = R.string.legacy_ext_1bc5e044823446
+    target["KSM Pages to Scan (Jumlah Pindai Halaman)"] = R.string.legacy_ext_c89708a50d9e0d
+    target["KSM Sleep Interval (Jeda Istirahat Pindai)"] = R.string.legacy_ext_b8e8310e35d509
+    target["KUNCI"] = R.string.legacy_ext_ba79adb9061cca
+    target["KUNCI REFRESH RATE"] = R.string.legacy_ext_8b3165b5aa220e
+    target["KUSTOM"] = R.string.legacy_ext_ceaeb0ecab6bbc
+    target["KUSTOMISASI PROFIL"] = R.string.legacy_ext_f78bef5751fd1a
+    target["Kabel Pengisi Daya (AC / USB)"] = R.string.legacy_ext_9f46e0e0236db2
+    target["Kalibrasi Fuel Gauge & Reset Statistik?"] = R.string.legacy_ext_f8d0c161731f13
+    target["Kamera"] = R.string.legacy_ext_83008f45ae90fa
+    target["Kapasitas & Kesehatan Penyimpanan"] = R.string.legacy_ext_99aff9e8b122aa
+    target["Kapasitas partisi internal sedang dimuat..."] = R.string.legacy_ext_cf7f7a10769c9e
+    target["Kapasitas tugas dipatok puncak sejak awal. Sangat responsif untuk beban berat."] = R.string.legacy_ext_ce720e18bf6d51
+    target["Kapasitas tugas dipatok puncak sejak awal. Sangat responsif, daya meningkat."] = R.string.legacy_ext_f6886196b9a7c4
+    target["Kartu Memori / MicroSD"] = R.string.legacy_ext_ee7dba26da90b3
+    target["Katalog Profil"] = R.string.legacy_ext_7e5ab121c73642
+    target["Katalog Sysfs Belum Dipindai"] = R.string.legacy_ext_aa092e413adf67
+    target["Keamanan"] = R.string.legacy_ext_4ef2ef9bfe2ae7
+    target["Kebijakan Overcommit Memori"] = R.string.legacy_ext_c72972d5f2b3ed
+    target["Kebijakan Termal"] = R.string.legacy_ext_241e50c7ea55e3
+    target["Kebijakan demand DDK Mali standar untuk penskalaan frekuensi berbasis beban coarse."] = R.string.legacy_ext_0434d5dc5455f7
+    target["Kecepatan Cloudflare + blokir otomatis situs malware"] = R.string.legacy_ext_8c16160321d3f1
+    target["Kecepatan animasi komponen UI & ripple internal"] = R.string.legacy_ext_102858af590597
+    target["Kelancaran animasi visual dan respon sentuhan panel"] = R.string.legacy_ext_b2f13bfa3147ff
+    target["Kelancaran multitasking dasar & efisiensi baterai"] = R.string.legacy_ext_7e252972471b2c
+    target["Kembali"] = R.string.legacy_ext_c43a6e25b7121a
+    target["Kembali ke Pusat Alat"] = R.string.legacy_ext_57f0f02dc4ad60
+    target["Kembalikan CPU, GPU, thermal & I/O ke standar OEM. Tanpa mengubah partisi."] = R.string.legacy_ext_377213bdb1a219
+    target["Kembalikan Opsi Pengembang ke Bawaan OEM"] = R.string.legacy_ext_2f756e329da70c
+    target["Kembalikan Setelan Media ke Stok"] = R.string.legacy_ext_8d8d594c6976f2
+    target["Kembalikan ke Parameter Kernel Stock?"] = R.string.legacy_ext_741b7fc51bbd90
+    target["Kembalikan ke standar OEM"] = R.string.legacy_ext_a1a750c9c702dc
+    target["Kembalikan properti Stagefright, rank codec & swapinterval ke stok pabrik"] = R.string.legacy_ext_e9641402a4578c
+    target["Kembalikan seluruh parameter CPU, GPU, governor, dan I/O scheduler ke konfigurasi awal OEM."] = R.string.legacy_ext_8706acb050f95f
+    target["Kembalikan semua profil, tuning & lock ke standar awal (aman tanpa ubah partisi)"] = R.string.legacy_ext_089e67165e31a4
+    target["Kembalikan setelan pabrik & hemat baterai"] = R.string.legacy_ext_234818749f15dd
+    target["Kernel cgroup freezer tidak tersedia/aktif pada perangkat ini"] = R.string.legacy_ext_85170cd7dc15f1
+    target["Kernel masih mengunci perangkat ZRAM (/sys/block/zram0/reset sibuk)."] = R.string.legacy_ext_275fe090bdbae3
+    target["Kernel mencatat kejadian crash/panic sebelum boot ulang. Log forensik telah diarsipkan untuk analisis."] = R.string.legacy_ext_9092c3b652672d
+    target["Kernel mengelola C-States otomatis saat layar dimatikan untuk mencegah penurunan persentase baterai saat standby."] = R.string.legacy_ext_d616c39630ddc1
+    target["Kernel menggunakan userspace lmkd / PSI (Pressure Stall Information) modern (sysfs minfree legacy tidak tersedia)"] = R.string.legacy_ext_723e29b1ebc893
+    target["Kernel mengunci status MGLRU"] = R.string.legacy_ext_da997cc40b603a
+    target["Kernel menurunkan frekuensi CPU secara bertahap saat suhu melewati ambang aman demi menjaga perangkat tetap dingin."] = R.string.legacy_ext_23f49fb8345f6b
+    target["Kernel perangkat ini tidak mengekspos pemilihan algoritma TCP dinamis (/proc/sys/net/ipv4/tcp_available_congestion_control)."] = R.string.legacy_ext_a583b881dd18fa
+    target["Kernel tidak mendukung/mengizinkan penulisan MGLRU min_ttl_ms"] = R.string.legacy_ext_6b0b15d130eeaa
+    target["Kernel tidak mendukung/mengizinkan perubahan status KSM"] = R.string.legacy_ext_299b451b28f268
+    target["Kernel tidak mengekspos node /proc/sys/net/core/default_qdisc."] = R.string.legacy_ext_ddba061d4cca0b
+    target["Kernel tidak mengekspos sysfs vdd_levels atau CPR voltage table locked oleh OEM (Driver undervolt tidak terpasang di kernel ini)"] = R.string.legacy_ext_18d2bac41b75ea
+    target["Kesehatan Sel Baterai (State of Health)"] = R.string.legacy_ext_30534fe280ad5e
+    target["Kesehatan sel (SoH), kapasitas BMS & diagnostik sensor fisik"] = R.string.legacy_ext_635727fddb24a6
+    target["Keterikatan Inti CPU (RQ Affinity)"] = R.string.legacy_ext_046462c09317ca
+    target["Keterlambatan Penyerahan Buffer Frame ke SurfaceFlinger"] = R.string.legacy_ext_9f6b14ea40fe01
+    target["Ketik angka manual untuk presisi tingkat tinggi"] = R.string.legacy_ext_5366a1e975350c
+    target["Ketik path node kernel lengkap untuk diperiksa dan diubah secara langsung oleh Lynx Engine:"] = R.string.legacy_ext_56a732364f42a0
+    target["Ketuk Mulai Ulang untuk menghidupkan layanan adaptif"] = R.string.legacy_ext_436075a1d06020
+    target["Ketuk Uji Ping"] = R.string.legacy_ext_99772f54d048ea
+    target["Ketuk inti untuk kelola daya"] = R.string.legacy_ext_16518b69e6017c
+    target["Ketuk layar secara alami untuk merekam urutan & jeda waktu kombo"] = R.string.legacy_ext_690cd0e493fc84
+    target["Ketuk tombol '-' pada bilah judul untuk menyembunyikan jendela kembali ke dock tanpa mematikan proses aplikasi."] = R.string.legacy_ext_d289611dec11fe
+    target["Ketuk tombol 'Mulai Perekaman Sesi Baru' saat bermain game untuk merekam frame pacing & analisis micro-stutter."] = R.string.legacy_ext_eddcecee307db3
+    target["Ketuk tombol 'X' merah pada sudut bilah judul untuk menutup aplikasi dan membebaskan alokasi memori virtual display."] = R.string.legacy_ext_7f6a7d0d300cb2
+    target["Ketuk untuk memberikan izin agar overlay dapat tampil."] = R.string.legacy_ext_d467163b39ec2c
+    target["Ketuk untuk membuka 4 mikro-tweak lanjutan"] = R.string.legacy_ext_211c909355440f
+    target["Ketuk untuk membuka kontrol hardware terperinci"] = R.string.legacy_ext_ad61e65dcd2380
+    target["Ketuk untuk membuka panel pengaturan"] = R.string.legacy_ext_4a60e5e23873c7
+    target["Ketuk untuk memilih kapasitas GB"] = R.string.legacy_ext_ff80d0cf1115eb
+    target["Kirim pulsa langsung ke driver motor untuk merasakan hasil tuning saat ini secara instan."] = R.string.legacy_ext_141942f2b75164
+    target["Klasik ringan & stabil"] = R.string.legacy_ext_da240177bec45c
+    target["Kluster, Respon Daya & Penjadwal"] = R.string.legacy_ext_0de0c6024ecb17
+    target["Kombo Cepat 1"] = R.string.legacy_ext_8de7e9f044f639
+    target["Kompatibilitas OpenMAX (OMX)"] = R.string.legacy_ext_b260d740089916
+    target["Kompensasi Tegangan Baterai (VBAT)"] = R.string.legacy_ext_3a105b0f798cc7
+    target["Kompilasi ART / Dexopt Cepat (Speed-Profile)"] = R.string.legacy_ext_aae50a8af429b3
+    target["Kompilasi ringkasan dmesg, logcat, sysfs kernel, dan konfigurasi modul ke direktori /sdcard/Lynx/."] = R.string.legacy_ext_40c5741ed8e344
+    target["Komposisi Layar Hardware"] = R.string.legacy_ext_a64e138ebc0384
+    target["Kompresi Kernel ZRAM"] = R.string.legacy_ext_2fe798249dc245
+    target["Kompresi Tekstur ASTC (LDR/HDR)"] = R.string.legacy_ext_cf215fa34e6a7f
+    target["Kompresi klasik"] = R.string.legacy_ext_ef5fbd1065da93
+    target["Kondisi Baterai Sangat Prima"] = R.string.legacy_ext_a00176b02eade9
+    target["Kondisi Baterai Sehat Normal"] = R.string.legacy_ext_b71e29d76672a3
+    target["Koneksi Sumber Daya Fisik"] = R.string.legacy_ext_4f24d7b0eb6bb3
+    target["Konfigurasi Lynx aktif saat ini akan digantikan oleh berkas cadangan di /sdcard/Lynx/lynx_config_backup.json dan profil akan disinkronkan ulang."] = R.string.legacy_ext_05344d0af7acf5
+    target["Konfigurasi Lynx telah direset ke standar default (Seimbang)."] = R.string.legacy_ext_505fe3ab98d9be
+    target["Konfigurasi Termal Vendor"] = R.string.legacy_ext_39986641c1411c
+    target["Konfigurasi ZRAM berhasil diperbarui."] = R.string.legacy_ext_65509df2f16082
+    target["Konfigurasi aktif secara Live via Bind Mount (Tanpa Reboot)"] = R.string.legacy_ext_1ca2e3ca4805d5
+    target["Konfigurasi daemon termal vendor"] = R.string.legacy_ext_e19615496b85cb
+    target["Konfigurasi disimpan dan aktif otomatis setiap booting"] = R.string.legacy_ext_0a546eb8e9cced
+    target["Konfigurasi driver grafis & refresh rate spesifik per-paket"] = R.string.legacy_ext_1630219c47d793
+    target["Konfigurasi server tidak valid"] = R.string.legacy_ext_13758cd57d42bd
+    target["Konfirmasi Kapasitas ZRAM"] = R.string.legacy_ext_e2461ea80a6f54
+    target["Konfirmasi Lanjutan: Override MountX"] = R.string.legacy_ext_028b4f56d50d7d
+    target["Konfirmasi Penulisan Partisi"] = R.string.legacy_ext_a62dd5f61f45bf
+    target["Konsentrasikan kworker ke core efisiensi [ON] atau eksekusi lokal latensi rendah [OFF]"] = R.string.legacy_ext_d2bf14fe67ef79
+    target["Konsentrasikan kworker ke core hemat daya untuk efisiensi"] = R.string.legacy_ext_6b1b38281b77f8
+    target["Konsumsi daya idle sedikit meningkat saat layar menyala tanpa interaksi grafis."] = R.string.legacy_ext_384d7c78be024d
+    target["Kontrol Kluster CPU"] = R.string.legacy_ext_e90b5b9914a0c4
+    target["Kontrol haptic tidak didukung oleh kernel perangkat ini"] = R.string.legacy_ext_546622e3d2bb78
+    target["Kontrol langsung parameter warna panel melalui driver kernel hardware"] = R.string.legacy_ext_a09954c0ce778d
+    target["Kontrol pengalihan jalur audio port USB Type-C"] = R.string.legacy_ext_3a6f726a456204
+    target["Kontrol terpisah skala jendela, transisi, animator & efek blur sistem"] = R.string.legacy_ext_e5eb71206a4398
+    target["Koreksi warna pada tingkat kernel driver panel fisik"] = R.string.legacy_ext_2a4346207ddd39
+    target["Kumpulkan config.json, log daemon, dmesg & logcat untuk laporan bug"] = R.string.legacy_ext_ac285b23614a63
+    target["Kunci"] = R.string.legacy_ext_fea179aaf956a8
+    target["Kunci Batas Atas Clock GPU (Max PwrLevel)"] = R.string.legacy_ext_0b44de97109975
+    target["Kunci Halaman Saat Uji"] = R.string.legacy_ext_f3391633e477a9
+    target["Kunci Kembali (Serahkan ke MountX)"] = R.string.legacy_ext_cf33cc2557ca08
+    target["Kunci Koneksi ADB Nirkabel"] = R.string.legacy_ext_5da8f11432f1fe
+    target["Kunci batas bawah power level agar tidak downclock berlebih saat beban dinamis"] = R.string.legacy_ext_87bbee65bf693d
+    target["Kunci jalur DDR bus Adreno tetap aktif mencegah micro-stutter frame drop"] = R.string.legacy_ext_f733095dd2a22e
+    target["Kunci ke MountX"] = R.string.legacy_ext_01f372eebb3f3e
+    target["Kunci refresh rate & respon sentuhan kustom"] = R.string.legacy_ext_34ec23599a6bfb
+    target["Kunci refresh rate display saat aplikasi aktif"] = R.string.legacy_ext_0326d9e3c81fa4
+    target["Kunci yang aslinya bernilai null di ROM pabrik akan dihapus bersih (settings delete) saat pemulihan maupun saat modul di-uninstall."] = R.string.legacy_ext_407a5a412bf4ea
+    target["Kurangi jeda saat pertama membuka web, aplikasi, atau berpindah server"] = R.string.legacy_ext_4f4fce432fd77f
+    target["Kurangi jeda tidur radio Wi-Fi pada chip Exynos / Tensor"] = R.string.legacy_ext_8219e206bc0caa
+    target["Kustom Angka Bias"] = R.string.legacy_ext_bfa8a777ba3b9a
+    target["Kustom Bias Kapasitas Tugas"] = R.string.legacy_ext_9a7373b6cd1bf3
+    target["Kustom LMK Minfree (6-Tier MB)"] = R.string.legacy_ext_5ce360fded9e23
+    target["Kustom µs"] = R.string.legacy_ext_9527471b0ec7b7
+    target["LATENSI RTT"] = R.string.legacy_ext_fa001a364efe14
+    target["LDAC Playback Quality & Bitrate Mode"] = R.string.legacy_ext_c831a38722be33
+    target["LE Audio LC3"] = R.string.legacy_ext_eb94c876974150
+    target["LLCC-DDR Puncak"] = R.string.legacy_ext_da01575c0b92d0
+    target["LMK Minfree (6 Kategori Prioritas Aplikasi)"] = R.string.legacy_ext_61128afefe7aed
+    target["LMK tidak didukung — kernel ini menggunakan LMKD userspace"] = R.string.legacy_ext_5bf71a82d47a3f
+    target["LOKASI PENYIMPANAN VIDEO"] = R.string.legacy_ext_b79f65fd8dda1a
+    target["LOW-LATENCY MMAP AUDIO"] = R.string.legacy_ext_222eb6b426f9b1
+    target["Lab Baterai & Daya"] = R.string.legacy_ext_f841ebc12f2817
+    target["Lainnya"] = R.string.legacy_ext_844f8a723473b9
+    target["Laju Drain Layar Aktif"] = R.string.legacy_ext_aa3f3a1bd6e325
+    target["Laporan Pengujian Lynx"] = R.string.legacy_ext_3224bca767f891
+    target["Laporan error aplikasi yang tercatat oleh Android Dropbox"] = R.string.legacy_ext_c6f4d602ccd009
+    target["Laporan pengujian disalin ke clipboard!"] = R.string.legacy_ext_08689bd1a9db8f
+    target["Laporkan anggaran waktu render ke scheduler kernel agar frame rate antarmuka stabil"] = R.string.legacy_ext_da41d0aa3f2edb
+    target["Latensi Transisi"] = R.string.legacy_ext_50212b7c0e5476
+    target["Latensi di bawah beban tidak merespons penuh"] = R.string.legacy_ext_a5e8bf724ccf91
+    target["Latensi rendah • Stabil"] = R.string.legacy_ext_6078549e263be1
+    target["Latensi tercepat"] = R.string.legacy_ext_53397abcba225b
+    target["Latensi ultra-rendah global tanpa filter konten"] = R.string.legacy_ext_3bdf52a9c1b3bc
+    target["Layanan Otomasi Profil dimuat di layar utama."] = R.string.legacy_ext_99063053a2aa70
+    target["Layanan Sistem"] = R.string.legacy_ext_76db470f287aae
+    target["Layanan akan otomatis menerapkan profil performa saat aplikasi dibuka dan kembali ke profil sistem saat ditutup."] = R.string.legacy_ext_dc00be40efd28b
+    target["Layar"] = R.string.legacy_ext_45036c0925e958
+    target["Layar & Sentuh"] = R.string.legacy_ext_79d5aefae65d32
+    target["Layar & Sentuhan"] = R.string.legacy_ext_8fa14c88453072
+    target["Layar Mati:"] = R.string.legacy_ext_39aa042ac49318
+    target["Layar Tetap Menyala Saat Mengisi Daya"] = R.string.legacy_ext_ce0a6836f6b655
+    target["Lebar Jendela"] = R.string.legacy_ext_7b410dad9ad381
+    target["Lebar Jendela (Horizontal)"] = R.string.legacy_ext_953af13a9b01dd
+    target["Lega Maksimal"] = R.string.legacy_ext_8f32b72a70c864
+    target["Level 0 = clock GPU maksimum penuh. Level tinggi = pembatasan atas frekuensi GPU (hemat daya, batas termal)"] = R.string.legacy_ext_60ccf055edfe7c
+    target["Level Baterai"] = R.string.legacy_ext_f749a601507106
+    target["Lewati Redraw Kosong (Skip Empty Damage)"] = R.string.legacy_ext_9e6fdd66cfc12b
+    target["Lihat Detail ▼"] = R.string.legacy_ext_17aab4f79a8e7b
+    target["Lihat Properti Audio & Bluetooth HAL"] = R.string.legacy_ext_88783cc35773b0
+    target["Limit Arus ~1.0A"] = R.string.legacy_ext_0f784ef2c1e199
+    target["Live Latensi: "] = R.string.legacy_ext_a47a57a781bf65
+    target["Live bind mount dibatalkan. Daemon kembali ke konfigurasi normal."] = R.string.legacy_ext_9c7224b43aaea1
+    target["Low-Latency Gaming Audio (MMAP)"] = R.string.legacy_ext_c922fd5f23d293
+    target["Lynx mengunci pengubahan otomatis agar pengaturan I/O MountX tidak tertimpa. Anda tetap bisa membuka override manual jika ingin menguji dari Lynx."] = R.string.legacy_ext_1213f9e49a1f4a
+    target["Lynx: Mode Seimbang"] = R.string.legacy_ext_f2d5fcb1a79e4a
+    target["MANAJEMEN PENYIMPANAN"] = R.string.legacy_ext_b5d231b2cb0341
+    target["MEMORI & PIPELINE RENDER"] = R.string.legacy_ext_e87bad53fb9b82
+    target["MEMPROSES & MENYIMPAN VIDEO..."] = R.string.legacy_ext_f389e343120e8d
+    target["MGLRU AKTIF"] = R.string.legacy_ext_4513327bc6ad32
+    target["MGLRU Min TTL (Waktu Lindung Aplikasi)"] = R.string.legacy_ext_6b249113ec67ec
+    target["MINFREE AKTIF"] = R.string.legacy_ext_9096b051e8ae66
+    target["MMAP Bypass Aktif"] = R.string.legacy_ext_df93785c387b69
+    target["MODE MITIGASI TERMAL"] = R.string.legacy_ext_981b2270dfc183
+    target["MODUL + APP"] = R.string.legacy_ext_2fc994a3e6d1e5
+    target["MODUL ROOT"] = R.string.legacy_ext_6f23ebdb432861
+    target["MULAI PEREKAMAN GAME"] = R.string.legacy_ext_32abfea8f88781
+    target["MULAI ULANG KE"] = R.string.legacy_ext_a52cbe02c3b197
+    target["Maksimal (76-100%)"] = R.string.legacy_ext_e6bcddf2ff1980
+    target["Maksimal sesi ini"] = R.string.legacy_ext_403ad6f7649feb
+    target["Manajemen Arus Cerdas Multi-Tahap"] = R.string.legacy_ext_54466ec01d4843
+    target["Manajemen Daya"] = R.string.legacy_ext_8211bc34663d1a
+    target["Manajemen Daya & Core"] = R.string.legacy_ext_8fdbd2be027123
+    target["Manajemen Daya & Proteksi Termal"] = R.string.legacy_ext_dca82a17124cb2
+    target["Manajemen Daya Mode Layar Mati"] = R.string.legacy_ext_bce8d17c05f3e3
+    target["Manajemen Profil & Otomasi Per-Aplikasi"] = R.string.legacy_ext_19bdd4df6b5828
+    target["Manajemen Proses & Memori"] = R.string.legacy_ext_7674f2c9deb99a
+    target["Manajemen Termal Hardware"] = R.string.legacy_ext_7d1e9538cc8fa5
+    target["Masuk ke Fastboot?"] = R.string.legacy_ext_6a054eff85153f
+    target["Masuk ke Recovery?"] = R.string.legacy_ext_335b49a91ce795
+    target["Masukkan alamat TLS pribadi (NextDNS ID, ControlD kustom, atau server sendiri)"] = R.string.legacy_ext_92ee3b64de9378
+    target["Mati"] = R.string.legacy_ext_23c36519ae2701
+    target["Mati (Instan)"] = R.string.legacy_ext_931ba65a626d48
+    target["Matikan (Hemat)"] = R.string.legacy_ext_24e10f3b731969
+    target["Matikan Pembunuh Proses Phantom"] = R.string.legacy_ext_3abe7b0c322ac0
+    target["Matikan clock gating dinamis internal ALU saat gaming agar gerbang komputasi grafis selalu terbuka tanpa jeda switching"] = R.string.legacy_ext_0621e810632a59
+    target["Matikan crash snapshot dumper GPU agar tidak memicu freeze 1-2 detik saat game mengalami shader glitch kecil"] = R.string.legacy_ext_f6dc90f9f42478
+    target["Matikan mode tidur driver Wi-Fi Qualcomm agar respon lebih instan"] = R.string.legacy_ext_45c15222f8cdc9
+    target["Matikan penghemat daya radio pada chip Wi-Fi Unisoc"] = R.string.legacy_ext_5263baf53611b5
+    target["Matikan phase-locked loop saat perangkat tidur lelap"] = R.string.legacy_ext_e42aa1db5a42b9
+    target["Matikan siklus tidur mikro (IFPC) di sela render frame agar GPU selalu aktif dan bebas drop frame saat adegan game berat"] = R.string.legacy_ext_8b8687ef5ac0d1
+    target["Matriks Alokasi Inti Manual"] = R.string.legacy_ext_4d74638b37a533
+    target["Matriks Sensor Suhu Hardware"] = R.string.legacy_ext_05c8b1c9b57e8c
+    target["Media Eksternal: Tidak ada MicroSD / USB OTG yang terpasang saat ini."] = R.string.legacy_ext_c3367c061eada4
+    target["Media Penyimpanan Utama"] = R.string.legacy_ext_7b27d73157a4a0
+}
+
+private fun putLegacyUiChunk3(target: MutableMap<String, Int>) {
+    target["Media Volume Steps dikembalikan ke 15-Step standar"] = R.string.legacy_ext_87b355a389f794
+    target["MediaTek BesLoudness Audio Enhancer"] = R.string.legacy_ext_f2d58333d349b7
+    target["MediaTek BesLoudness Audio Enhancer diaktifkan"] = R.string.legacy_ext_55e96d24ea4f2d
+    target["MediaTek BesLoudness Audio Enhancer dinonaktifkan (Bypass)"] = R.string.legacy_ext_b70857f12843f8
+    target["Melepaskan pagecache, dentries, dan inodes bersih dari RAM untuk mengosongkan memori secara instan."] = R.string.legacy_ext_b12087e0a2651a
+    target["Melewati Batas Umur"] = R.string.legacy_ext_51b709cf8ce76f
+    target["Melindungi aplikasi yang sedang dipakai agar tidak langsung dipindah ke ZRAM (0–5000 ms)."] = R.string.legacy_ext_28be525948cb3c
+    target["Memaksa InputReader ke prioritas real-time (RT) untuk memangkas latensi input."] = R.string.legacy_ext_4f01e94cc1e956
+    target["Memaksa osilator gerbang clock GPU tetap aktif (force_clk_on) mencegah clock drop ke 0 MHz di sela pergantian frame (bukan pengunci MHz frekuensi)"] = R.string.legacy_ext_bdfd90fa85d33d
+    target["Memaksa sistem memasuki status deep sleep segera setelah layar dimatikan"] = R.string.legacy_ext_27787e65e5e94c
+    target["Memaksa sistem reboot saat driver atau modul kernel mengalami error oops ringan."] = R.string.legacy_ext_86977da6d95a13
+    target["Memanfaatkan multi-window freeform bawaan sistem Android. Memerlukan dukungan fitur freeform dari vendor ROM atau bantuan LMO."] = R.string.legacy_ext_720c59bfefed96
+    target["Memangkas jeda respon sentuhan hingga 1 frame untuk interaksi langsung"] = R.string.legacy_ext_aa24a3396b1317
+    target["Memasang konfigurasi audio_policy_configuration.xml alternatif dari partisi vendor (persist.sys.phh.caf.audio_policy) untuk memperbaiki rute speaker/headset di GSI."] = R.string.legacy_ext_cc3bfc487028ab
+    target["Mematikan SPTP PC (OFF) dapat menaikkan suhu idle GPU sekitar 1-2°C."] = R.string.legacy_ext_9e7476e6b24e8b
+    target["Mematikan antrean buffer besar (audio.deep_buffer.media=false) agar pemrosesan suara game dan video langsung diputar secara real-time."] = R.string.legacy_ext_4515936dbe84c5
+    target["Mematikan efek blur Gaussian pada notification shade dan app switcher di Android 12+. Sangat efektif menghilangkan micro-stutter pada GPU."] = R.string.legacy_ext_98ff9fcebc757e
+    target["Mematikan pemrosesan dual-mic Fluence Qualcomm (ro.qc.sdk.audio.fluencetype=none) jika suara rekaman/telepon terdengar robotik atau tertutup."] = R.string.legacy_ext_d7dcbe11acce29
+    target["Membekukan aplikasi cached di cgroup freezer agar 0% CPU wakeups"] = R.string.legacy_ext_4510a086de3ce8
+    target["Membuka blokir thread binder panggilan masuk (persist.sys.phh.allow_binder_thread_on_incoming_calls) agar telepon masuk tidak membeku atau bisu di GSI."] = R.string.legacy_ext_a5cce63db41d21
+    target["Memeriksa integritas berkas & ukuran partisi..."] = R.string.legacy_ext_4af8401ef490ec
+    target["Memindahkan Jendela (Move)"] = R.string.legacy_ext_9f4118cc9f6d27
+    target["Memindahkan pemrosesan audio Bluetooth dari DSP vendor ke sistem utama Android (persist.bluetooth.a2dp_offload.disabled) — solusi utama mengatasi TWS bisu atau putus-putus di Custom ROM & GSI."] = R.string.legacy_ext_3163f3ce5aa58a
+    target["Memindai aplikasi launcher Android..."] = R.string.legacy_ext_5c54b33c313ffa
+    target["Memindai tabel partisi kernel..."] = R.string.legacy_ext_567318c73c6ce3
+    target["Memisahkan pengatur volume ponsel dan volume internal TWS/speaker Bluetooth (persist.bluetooth.disableabsvol) agar kenaikan volume lebih halus dan tidak terlalu keras di level rendah."] = R.string.legacy_ext_362af765001c77
+    target["Memori & Jalur Koneksi Lanjutan"] = R.string.legacy_ext_bbce3c02591acf
+    target["Memori & RAM (VM)"] = R.string.legacy_ext_3b39344b972fdf
+    target["Memori & Suhu"] = R.string.legacy_ext_4ed1c67a7d3204
+    target["Memori & ZRAM"] = R.string.legacy_ext_abc3026bb55b81
+    target["Memori internal, kartu MicroSD & penyimpanan eksternal"] = R.string.legacy_ext_2966657f88917f
+    target["Mempercepat instalasi APK lokal/debug via ADB tanpa jeda pemindaian Play Protect"] = R.string.legacy_ext_16d1cd3f7995a9
+    target["Memperkecil paket pengiriman data langsung ke chip konverter suara (DAC Offload 32KB) agar detail musik lebih presisi dan bebas patah-patah (jitter)."] = R.string.legacy_ext_f0b788184a79ab
+    target["Memuat Status Media..."] = R.string.legacy_ext_6008d11991c673
+    target["Memuat aturan..."] = R.string.legacy_ext_37d25e2946cf1e
+    target["Memuat daftar cadangan..."] = R.string.legacy_ext_f0bc88e8e4063f
+    target["Memulai pemulihan partisi dari cadangan..."] = R.string.legacy_ext_c57a1e7dac3967
+    target["Memutus pustaka efek libvolumelistener.so Qualcomm (persist.sys.phh.disable_soundvolume_effect) yang sering menyebabkan volume melonjak atau distorsi saat berganti aplikasi."] = R.string.legacy_ext_cab2475a966ab2
+    target["Menaikkan batas frekuensi bawah dan mempercepat responsivitas untuk gaming stabil."] = R.string.legacy_ext_bc2d0715d8fb82
+    target["Menaikkan frekuensi seketika saat ada beban grafis dan turun saat idle secara responsif."] = R.string.legacy_ext_3a8e1574edb892
+    target["Menaikkan limit proses phantom menjadi tak terbatas (2.147.483.647). Mencegah Termux, daemon Lynx, dan server lokal dibunuh paksa oleh Android 12+."] = R.string.legacy_ext_9266f98270f154
+    target["Menaikkan touch reporting rate digitizer ke batas maksimal."] = R.string.legacy_ext_a4106160492e93
+    target["Menambah sedikit interrupt overhead pada GPU kelas entry jika game sangat ringan."] = R.string.legacy_ext_541a4a5f224e62
+    target["Menampung seluruh parameter kernel & vendor yang tidak ada di halaman tuning khusus."] = R.string.legacy_ext_1cce3bb111bde5
+    target["Mencadangkan partisi..."] = R.string.legacy_ext_291fd02040d379
+    target["Mencegah Android 12+ membunuh paksa proses latar/Termux/daemon (>32 sub-proses)"] = R.string.legacy_ext_a6a943009a74c2
+    target["Mencegah GPU drop ke frekuensi terendah saat scene game dinamis."] = R.string.legacy_ext_d33b7ae23307dd
+    target["Mencegah chip codec ALSA/ASoC tidur terlalu cepat saat jeda suara (pmdown_time=0) agar tidak muncul bunyi 'pop/klik' atau awal suara terpotong."] = R.string.legacy_ext_cbf6817c55dbd0
+    target["Mencegah layar meredup otomatis saat ponsel hangat"] = R.string.legacy_ext_490be159ace4ea
+    target["Mencegah lonjakan frekuensi singkat yang boros daya (4000 µs ramp-up), latensi santai 20 ms, migrasi 1000 µs, uclamp cap 640. Menghemat konsumsi baterai maksimal."] = R.string.legacy_ext_06328d0fe17147
+    target["Mencegah penurunan performa saat beralih aplikasi sementara."] = R.string.legacy_ext_e714e664eb1c47
+    target["Mencegah ping melonjak saat jaringan sedang dipakai mengunduh atau mengunggah"] = R.string.legacy_ext_abf84010c6888d
+    target["Mencegah sistem mengalihkan suara otomatis ke port USB-C (usb_audio_automatic_routing_disabled) saat memasang kipas pendingin (cooler), hub, atau dock non-audio."] = R.string.legacy_ext_a574a0955ba037
+    target["Menetapkan batas bawah kapasitas tugas aktif agar CPU langsung merespons saat layar disentuh atau frame berjalan tanpa menunggu beban menumpuk."] = R.string.legacy_ext_83416f16b25bbe
+    target["Mengabaikan pustaka efek DSP vendor (persist.sys.phh.disable_audio_effects / ro.audio.ignore_effects=true) untuk mengatasi suara pecah, sember, atau aplikasi musik crash di GSI."] = R.string.legacy_ext_d889bf9feacfd4
+    target["Mengaktifkan Super-Wideband 32kHz Voice (bluetooth.hfp.swb.supported) & mematikan NREC vendor (bt_headset_nrec_on=0) agar suara game tidak mendem saat mikrofon TWS menyala."] = R.string.legacy_ext_2fc4bac255deed
+    target["Mengaktifkan akselerasi sentuhan langsung di tingkat driver kernel. Pada MediaTek mengonfigurasi PerfMgr Touch Boost serta mengaktifkan Game Mode pada IC digitizer layar. Pada Snapdragon mengaktifkan MSM Performance Touchboost, CPU Input Boost, serta devfreq bus wake."] = R.string.legacy_ext_64610416af3ebd
+    target["Mengaktifkan ekstensi aptX Adaptive R2.2 & dual-stream TWS+ (persist.vendor.qcom.bluetooth.aptxadaptiver2_2_support) untuk menekan delay suara pada perangkat yang mendukung."] = R.string.legacy_ext_edbaca639656ae
+    target["Mengaktifkan interpolasi resampler presisi tertinggi AudioFlinger (af.resampler.quality=7) serta offload PCM 24-bit langsung ke DAC."] = R.string.legacy_ext_33758d8797e450
+    target["Mengaktifkan mekanisme SYN cookies untuk mencegah server socket kehabisan antrian akibat serangan SYN flood atau koneksi gantung."] = R.string.legacy_ext_659930985c000a
+    target["Mengaktifkan mode daya penuh (Class-AB) pada amplifier internal DAC untuk mengurangi distorsi harmonik pada volume tinggi."] = R.string.legacy_ext_3bae178d7df660
+    target["Mengaktifkan pipeline Spatializer Android (ro.audio.spatializer_enabled) & alokasi uClamp efek suara 3D untuk separasi arah suara yang lebih luas."] = R.string.legacy_ext_4baa8876190ff1
+    target["Mengalihkan audio Bluetooth dari HAL vendor ke System BT Audio HAL (persist.bluetooth.system_audio_hal.enabled) dan mematikan A2DP offload untuk memperbaiki TWS bisu di GSI."] = R.string.legacy_ext_54ba33e48f00dd
+    target["Mengarahkan penanganan interupsi penyelesaian I/O storage ke core CPU yang meminta data (mempertahankan L1/L2 cache locality)."] = R.string.legacy_ext_874556b579973d
+    target["Mengatur banyaknya antrean permintaan baca/tulis yang dapat diproses sekaligus."] = R.string.legacy_ext_5e1cb8402d1fd7
+    target["Mengatur cara pengiriman data agar cepat dan tahan gangguan sinyal"] = R.string.legacy_ext_92fcd4861c188a
+    target["Mengatur durasi ketiga parameter animasi sistem secara instan dan harmonis."] = R.string.legacy_ext_a02874db4d692d
+    target["Mengatur seberapa lama struktur folder & berkas disimpan di RAM (rendah = buka aplikasi cepat)"] = R.string.legacy_ext_16978b27291bc7
+    target["Mengatur target bitrate codec Sony LDAC (vendor.bluetooth.ldac.abr) antara kestabilan sinyal vs detail audio"] = R.string.legacy_ext_1fc3ebba71704f
+    target["Mengembalikan..."] = R.string.legacy_ext_56415df24d25c7
+    target["Menggabungkan blok data identik di RAM menjadi satu salinan untuk menghemat kapasitas memori"] = R.string.legacy_ext_95d6d962e785c4
+    target["Menggabungkan perlindungan plafon frekuensi silikon secara menyeluruh: menonaktifkan Dynamic Low Power Throttling (PPM_POLICY_DLPT), Power Throttling baterai lemah, Force Limit, CPU Ceiling Frequency Protection, Syslimiter, dan pembatas arus puncak Imax, sekaligus mengaktifkan SYS_BOOST."] = R.string.legacy_ext_c2b33989b55fce
+    target["Menggabungkan suara game dan komentar mic secara bersamaan untuk video konten YouTube/TikTok."] = R.string.legacy_ext_5b8bc0eaf8d2cf
+    target["Menggandakan tingkat kehalusan tombol volume media dari 15 langkah menjadi 30 langkah (ro.config.media_vol_steps=30)."] = R.string.legacy_ext_8351d17ba4570d
+    target["Menggunakan Daya Baterai"] = R.string.legacy_ext_353f7104c59ffa
+    target["Menggunakan akselerasi hardware internal SoC (/system/bin/screenrecord) secara langsung via root. Perekaman berjalan di thread GPU mandiri tanpa membebani core CPU game (zero jank)."] = R.string.legacy_ext_6fc12c6befe809
+    target["Menggunakan encoder software (c2.android.avc.encoder) dengan batasan bitrate 2 Mbps untuk kestabilan sistem."] = R.string.legacy_ext_da16484aa5cbb0
+    target["Menggunakan konfigurasi bawaan pabrik OEM"] = R.string.legacy_ext_157603324083d8
+    target["Menggunakan resolver standar Wi-Fi atau operator"] = R.string.legacy_ext_2baac552e3ecf3
+    target["Menghilangkan jeda bangun GPU (wake latency), rendering frame pertama langsung instan."] = R.string.legacy_ext_fb58ec9eaf78cf
+    target["Mengikuti kebijakan OEM/sistem saat ini"] = R.string.legacy_ext_711548bed4e5eb
+    target["Mengikuti konfigurasi sistem saat ini (tidak diubah)"] = R.string.legacy_ext_eb45c0a4c505f3
+    target["Mengikuti setelan pengisian sistem saat ini"] = R.string.legacy_ext_4ddcad0e9cb4b7
+    target["Mengikuti setelan sistem saat ini (tidak diubah)"] = R.string.legacy_ext_469a7d5d3e882f
+    target["Mengisi Daya"] = R.string.legacy_ext_ff7dab9d3990ef
+    target["Mengompilasi bytecode aplikasi ke native code secara offline. Mempercepat pembukaan aplikasi dan melenyapkan micro-stutter saat baru berganti ROM."] = R.string.legacy_ext_e75cb08e709739
+    target["Mengonfigurasi Ulang ZRAM..."] = R.string.legacy_ext_a0f75749840797
+    target["Mengontrol integrasi sensor suhu terhadap tabel frekuensi di tiga titik kernel: PPM_POLICY_THERMAL, EARA Thermal AI, serta batas suhu CPU pada FPSGO."] = R.string.legacy_ext_4c0eacc4a06d92
+    target["Mengontrol kemunculan tombol navigasi software (Back, Home, Recents) pada ROM GSI. Memperbaiki tombol navigasi yang hilang atau dobel."] = R.string.legacy_ext_ddcbad0aaf56bd
+    target["Mengontrol modul pembatas suhu kernel Qualcomm secara langsung (/sys/module/msm_thermal)."] = R.string.legacy_ext_2655399f6e4e59
+    target["Mengontrol post-processing kekerasan suara speaker internal pada HAL MediaTek (persist.vendor.audiohal.besloudness_state); matikan jika suara terdengar tertekan (pumping)."] = R.string.legacy_ext_bba0ffbddd1ea2
+    target["Mengontrol profil Bluetooth Low-Energy Audio generasi baru (bluetooth.profile.bap.unicast.client.enabled); matikan jika TWS LE Audio mengalami putus-nyambung di GSI."] = R.string.legacy_ext_7187a3be9ca850
+    target["Mengubah Ukuran Jendela (Resize)"] = R.string.legacy_ext_93297eba75617f
+    target["Mengunci batas plafon atas di /sys/module/msm_performance/parameters/cpu_max_freq ke frekuensi tertinggi pada seluruh core, sekaligus menahan seluruh core kluster Big tetap aktif melalui core_ctl."] = R.string.legacy_ext_dca300116f8bc4
+    target["Mengunci clock GPU pada level minimum untuk menghemat konsumsi baterai ekstrem."] = R.string.legacy_ext_50f827af8ee075
+    target["Mengunci frekuensi GPU pada clock tertinggi yang diizinkan tanpa downclocking idle."] = R.string.legacy_ext_326427e70b6c64
+    target["Mengurangi antrean buffer tampilan untuk respon visual langsung"] = R.string.legacy_ext_b0dc47f8e83df3
+    target["Mengurangi kedipan layar pada kecerahan rendah demi kenyamanan mata"] = R.string.legacy_ext_30fd50d27b2ddb
+    target["Meningkatkan bandwidth codec standar SBC ke mode Dual-Channel bitrate tinggi (~452–551 kbps) setara kualitas aptX HD pada TWS yang tidak mendukung LDAC."] = R.string.legacy_ext_68e02b1413f084
+    target["Meningkatkan ketajaman tepi visual pada game 3D"] = R.string.legacy_ext_108cc9682e5f53
+    target["Menjaga kecerahan layar tetap stabil saat suhu meningkat"] = R.string.legacy_ext_4f0ac34cf6b06f
+    target["Menjaga kelancaran render game & animasi UI"] = R.string.legacy_ext_cd9d165c02ee3e
+    target["Menjaga kestabilan sinkronisasi sinyal audio nirkabel (A2DP) dan menaikkan prioritas proses Bluetooth pada TWS/headset agar suara tidak kresek atau tertinggal."] = R.string.legacy_ext_a45c11132fd901
+    target["Menjaga tenaga getar tetap konsisten saat baterai rendah."] = R.string.legacy_ext_f0b7fc663a0b9e
+    target["Menonaktifkan rute voice_call_in bermasalah (persist.sys.phh.disable_voice_call_in) saat suara panggilan telepon atau mikrofon tidak terdengar di GSI/Custom ROM."] = R.string.legacy_ext_15443e5ca2e00c
+    target["Menutup Jendela (Close)"] = R.string.legacy_ext_3eab4d0f736d63
+    target["Meredam pencatatan log debug konsol kernel (0 0 0 0) saat sistem berjalan. Mencegah CPU sering terbangun dari Deep Sleep dan menghemat baterai standby."] = R.string.legacy_ext_9bb74668944371
+    target["Merekam Alur Daya Real-time"] = R.string.legacy_ext_94781cf1a00c15
+    target["Merekam suara in-game 100% digital tanpa menangkap kebisingan lingkungan luar."] = R.string.legacy_ext_122c315a0a4746
+    target["Merekam video tanpa trek audio. Ukuran berkas paling kecil & hemat storage."] = R.string.legacy_ext_aba35d2ffb9dd0
+    target["Mesin Native Daemon (lynxd)"] = R.string.legacy_ext_99640f07549f42
+    target["Mesin Otomatis Adaptif"] = R.string.legacy_ext_f3c4a079ce1c18
+    target["Mesin Render Antarmuka (HWUI)"] = R.string.legacy_ext_29fd6d2b5913cf
+    target["Minfree LMK kustom diterapkan"] = R.string.legacy_ext_ff7b57f2249b20
+    target["Minimalkan Jendela (Minimize)"] = R.string.legacy_ext_e86d633cd910e0
+    target["Mitigasi termal dikustomisasi mandiri oleh pengguna"] = R.string.legacy_ext_cd159a02898a0d
+    target["Mode"] = R.string.legacy_ext_a7b93d2128e820
+    target["Mode "] = R.string.legacy_ext_1ad3ed22b922be
+    target["Mode & Proteksi"] = R.string.legacy_ext_0c21639c51fd44
+    target["Mode AI Otomatis aktif: sistem menyesuaikan profil secara dinamis."] = R.string.legacy_ext_5ac8e19a84fc0f
+    target["Mode Bilah Samping: Menyediakan strip sentuh di tepi layar yang dapat di-swipe untuk membuka dock telemetri & aplikasi favorit tanpa menutupi pandangan game."] = R.string.legacy_ext_a2260689cfc52d
+    target["Mode Cepat"] = R.string.legacy_ext_af66c39d796a98
+    target["Mode Daya Silikon"] = R.string.legacy_ext_3d8636bc6399ef
+    target["Mode Daya Silikon (Hardware Devfreq)"] = R.string.legacy_ext_1f519fb9a1849f
+    target["Mode Efisiensi diterapkan: hemat daya maksimal."] = R.string.legacy_ext_07addb0acf9c36
+    target["Mode Ekstrem Unrestricted"] = R.string.legacy_ext_30e933c21a6929
+    target["Mode Ekstrem akan mengunci seluruh core CPU pada frekuensi clock tertinggi dan menonaktifkan idle downclock. Suhu baterai dan SoC akan meningkat cepat. Disarankan memakai pendingin eksternal (phone cooler). Apakah Anda yakin?"] = R.string.legacy_ext_1952414623e954
+    target["Mode Ekstrem aktif: Seluruh core terkunci pada frekuensi puncak 100% tanpa batas daya OEM."] = R.string.legacy_ext_23a06c063d9aeb
+    target["Mode Ekstrem diterapkan: frekuensi puncak terkunci tanpa batas."] = R.string.legacy_ext_9fe282d893e1e5
+    target["Mode Extreme — Peringatan Bahaya"] = R.string.legacy_ext_96998c5e8c5782
+    target["Mode Gaming"] = R.string.legacy_ext_19894e4607ba76
+    target["Mode Hardware Safety Dominant diaktifkan"] = R.string.legacy_ext_7bdf0ee14f689d
+    target["Mode Hemat Daya"] = R.string.legacy_ext_2aa489e9d60991
+    target["Mode Hyper diaktifkan! Batas arus dibuka penuh mengikuti potensi adaptor."] = R.string.legacy_ext_cbefe54086d53c
+    target["Mode Jaringan Cepat"] = R.string.legacy_ext_5dec18c3eab540
+    target["Mode Jendela Klasik: Menampilkan kotak telemetri ringkas melayang di atas game dengan ukuran dan posisi yang dapat digeser bebas."] = R.string.legacy_ext_9e133179d7b8e5
+    target["Mode Otomatis (Opportunistic)"] = R.string.legacy_ext_a6f3c3005b62ec
+    target["Mode Otomatis: Menyesuaikan sentuhan dan konten secara adaptif"] = R.string.legacy_ext_57413ccbed2426
+    target["Mode Pengisian Lynx"] = R.string.legacy_ext_db901a4928c0af
+    target["Mode Performa Gaming"] = R.string.legacy_ext_07bbe10e9b5121
+    target["Mode Performa Termal diaktifkan"] = R.string.legacy_ext_b353173b90aca4
+    target["Mode Performa diterapkan: responsivitas tinggi & gaming stabil."] = R.string.legacy_ext_6af15bbdb59bbb
+    target["Mode SELinux & Keamanan Kernel"] = R.string.legacy_ext_ef1a5346c413d7
+    target["Mode Seimbang Optimal"] = R.string.legacy_ext_cc80413fb6ca93
+    target["Mode Seimbang diterapkan: boost latar dikurangi, akselerasi dinamis tetap tersedia saat dibutuhkan."] = R.string.legacy_ext_f0c512734d5b68
+    target["Mode Sejuk diaktifkan (~1.0A). Suhu minimal & menjaga keawetan baterai."] = R.string.legacy_ext_d061e59539589a
+    target["Mode Siaga (Standby)"] = R.string.legacy_ext_2ecc915b0b2a78
+    target["Mode Standar OEM diaktifkan. Regulasi pabrik diterapkan."] = R.string.legacy_ext_8e93f4f5c90b6d
+    target["Mode Tetap: Terkunci pada frekuensi pilihan"] = R.string.legacy_ext_8a66a2e115368e
+    target["Mode Thermal Stabil diaktifkan (Sustained FPS)"] = R.string.legacy_ext_d3eddfe5a1aa38
+    target["Mode Window Blurs Adaptif"] = R.string.legacy_ext_2e5df98c878c57
+    target["Mode daya GPU: 0=Hemat Daya, 1=Balanced, 2=Performance Maksimum"] = R.string.legacy_ext_86859071037bdf
+    target["Mode fisik panel HWC, Auto Dynamic, FPS Unlocker & Render Scale"] = R.string.legacy_ext_941ea44fcdc05e
+    target["Mode hemat konsumsi daya, batas frekuensi rendah"] = R.string.legacy_ext_2908a21cc990c6
+    target["Mode pengisian diperbarui."] = R.string.legacy_ext_4fec7f2806b79a
+    target["Mode penskalaan frekuensi platform scene Unisoc (powersave / performance)"] = R.string.legacy_ext_1ef546e9f10e05
+    target["Mode termal profil tidak dikenal"] = R.string.legacy_ext_104e9d21bd8b42
+    target["Model Chipset"] = R.string.legacy_ext_65195eae6f8c83
+    target["Modul + App Standalone Aktif"] = R.string.legacy_ext_e1ce204d30434c
+    target["Modul MountX tidak terpasang — seluruh optimasi penyimpanan dikendalikan langsung oleh Lynx."] = R.string.legacy_ext_a7623ca85e5eca
+    target["Modul Root Aktif"] = R.string.legacy_ext_a0c8e3125e6181
+    target["Modul kernel sound_control tidak tersedia; penguatan sinyal amplifier (dB Gain) diatur otomatis oleh driver codec bawaan."] = R.string.legacy_ext_e8322339498899
+    target["MountX terpasang dalam mode siaga (belum ada partisi/bind-mount target yang dikonfigurasi di MountX). Kontrol penyimpanan Lynx bebas digunakan tanpa konflik."] = R.string.legacy_ext_47092feeb95370
+    target["Muat ulang layanan audio atau reset ke standar pabrik"] = R.string.legacy_ext_49039574969a5f
+    target["Mulai Benchmark"] = R.string.legacy_ext_187e774269b4b2
+    target["Mulai Benchmark 60s In-Game"] = R.string.legacy_ext_3f8d004f7b6ef2
+    target["Mulai Sesi Uji Lab"] = R.string.legacy_ext_88ceca8960259a
+    target["Mulai Speedtest"] = R.string.legacy_ext_c1a9001a82a3f0
+    target["Mulai Ulang"] = R.string.legacy_ext_930bd6525e63d6
+    target["Mulai Ulang Perangkat?"] = R.string.legacy_ext_93fc608b2d1959
+    target["Mulai ulang"] = R.string.legacy_ext_50ce961a2f5b56
+    target["Mulai ulang ke mode tertentu atau kembalikan tuning bawaan"] = R.string.legacy_ext_971f95117d33ef
+    target["Multimedia & Video Lancar"] = R.string.legacy_ext_5ca965d3c09509
+    target["Naikkan frekuensi CPU seketika saat proses membaca storage untuk memangkas waktu loading game"] = R.string.legacy_ext_affb113e3420fc
+    target["Nama Profil Kustom"] = R.string.legacy_ext_d8af20ab661dde
+    target["Nama profil harus 1–40 karakter"] = R.string.legacy_ext_dea725a76d0bf1
+    target["Nilai <100 menahan struktur direktori di RAM agar navigasi file instan; >100 lebih cepat melepas cache."] = R.string.legacy_ext_f0cccb85706c44
+    target["Nilai Terbaca Saat Ini:"] = R.string.legacy_ext_25cd23bccf8670
+    target["Nilai bawaan asli Lynx tetap tersimpan aman dan dapat dipulihkan kapan saja melalui opsi 'Pulihkan Bawaan' pada tombol titik tiga."] = R.string.legacy_ext_cbdd96e9f0b930
+    target["Nilai ekstrem (-20) dapat sedikit menahan tugas background CPU jika seluruh core sedang tersaturasi 100%."] = R.string.legacy_ext_60e00af97f42db
+    target["Nilai kecil cocok untuk buka aplikasi cepat; nilai besar mempercepat pemuatan file & game besar."] = R.string.legacy_ext_4dfd478df56b77
+    target["Nilai kustom"] = R.string.legacy_ext_3585b37d65f301
+    target["Nilai profil berisi karakter yang tidak didukung"] = R.string.legacy_ext_b34add663b60ea
+    target["Nilai sched_load_boost (-100 s/d +100). Nilai positif pada core Big memprioritaskan penjadwalan thread render berat pada kluster performa."] = R.string.legacy_ext_9966717fffce2a
+    target["Nilai toggle profil harus true atau false"] = R.string.legacy_ext_6af0e87989d235
+    target["Node /proc/sys/vm/compact_memory tidak didukung oleh kernel ini."] = R.string.legacy_ext_edd791fdeb5390
+    target["Node /sys/block/zram0/comp_algorithm tidak ditemukan pada kernel ini."] = R.string.legacy_ext_03c17372300edf
+    target["Node LMK minfree dikunci hanya-baca (read-only) oleh kernel."] = R.string.legacy_ext_e36c2bbbcfa33c
+    target["Node blok ini bersifat Read-Only (ro=1, biasanya sistem/verity) sehingga kernel tidak menerima penulisan I/O."] = R.string.legacy_ext_b75db02e33fde8
+    target["Node kontrol kekuatan getar/haptic (vmax_mv, strength, gain, vtg_level, intensity) tidak ditemukan di kernel perangkat ini"] = R.string.legacy_ext_fb06b623d1b7fc
+    target["Nonaktif"] = R.string.legacy_ext_609449ca31c3ff
+    target["Nonaktif (0) • Parameter kernel saat ini dimatikan."] = R.string.legacy_ext_262a21faf36998
+    target["Nonaktif (DNS Bawaan ISP / DHCP)"] = R.string.legacy_ext_fa3a5ca061b7e7
+    target["Nonaktif — kurangi beban tambahan di setiap aktivitas baca/tulis"] = R.string.legacy_ext_0db02bf7e9aa57
+    target["Nonaktif — lebih ringan tanpa beban pencatatan statistik"] = R.string.legacy_ext_83aebbcca42192
+    target["Nonaktif — memakai pemilah halaman memori standar Linux"] = R.string.legacy_ext_336acd02287ebd
+    target["Nonaktifkan Codec2 software fallback & paksa decoding hardware OMX murni untuk efisiensi CPU maksimal."] = R.string.legacy_ext_77366cf772f5ed
+    target["Nonaktifkan Inti"] = R.string.legacy_ext_18826681d883b2
+    target["Nonaktifkan Window Blurs Sistem"] = R.string.legacy_ext_f9b4bd97a058fe
+    target["Nonaktifkan pembatasan frekuensi otomatis akibat suhu GPU yang tinggi"] = R.string.legacy_ext_0151e03e95ff9c
+    target["Nonaktifkan seluruh notifikasi pergantian profil"] = R.string.legacy_ext_dcc2b904a40211
+    target["Notifikasi & Feedback Profil"] = R.string.legacy_ext_a3c8ccff68d1e9
+    target["Notifikasi ringkas di bilah status tanpa pop-up"] = R.string.legacy_ext_71e8cb088411ca
+    target["Notifikasi teks bawaan Android"] = R.string.legacy_ext_c84a5b8a8e8eec
+    target["Notifikasi teks bawaan sistem operasi"] = R.string.legacy_ext_10f8be3d32a3e1
+    target["OEM Default (Standar Pabrik)"] = R.string.legacy_ext_76545f424fd973
+    target["OFF: Menghilangkan jeda bangun shader (zero wakeup latency). ON: Hemat daya ALU saat scene idle."] = R.string.legacy_ext_a2a1ae96fb1897
+    target["OFF: Prosedur standar register save/restore"] = R.string.legacy_ext_e33181d9b5747e
+    target["ON: Alokasikan dedicated System Cache (LLC), hemat daya DRAM"] = R.string.legacy_ext_a4a35aee7998a7
+    target["ON: Efisiensi sub-pipeline ALU saat idle"] = R.string.legacy_ext_9e16ee47f238c8
+    target["ON: Pangkas 2-4ms frame spike saat transisi idle cepat"] = R.string.legacy_ext_9f7bfff1e93e4c
+    target["OS Vendor Stabil"] = R.string.legacy_ext_43f3583b423b4d
+    target["OTOMASI PROFIL SIAGA"] = R.string.legacy_ext_1189600168180f
+    target["OTOMATIS"] = R.string.legacy_ext_f021289a58fd44
+    target["OVERLAY AKTIF"] = R.string.legacy_ext_2f89f7fa937b9e
+    target["OVERRIDE AKTIF"] = R.string.legacy_ext_776b26e3dda5b3
+    target["OVERRIDE OTOMASI AKTIF"] = R.string.legacy_ext_824921576feff8
+    target["OVERRIDE SESI AKTIF"] = R.string.legacy_ext_bf4da42de54f5c
+    target["Off (Bawaan ISP)"] = R.string.legacy_ext_0491d4255bc76a
+    target["Offload paket hotspot/USB tethering langsung ke hardware modem untuk mengurangi beban CPU"] = R.string.legacy_ext_b73d56f26b93d3
+    target["OpenGL ES Backend Aktif"] = R.string.legacy_ext_62b46c06e2a6c2
+    target["Operasi gagal dijalankan."] = R.string.legacy_ext_dde240004ef682
+    target["Opsi Lainnya"] = R.string.legacy_ext_bb01db2675063c
+    target["Opsi pengembang dikembalikan ke bawaan OEM."] = R.string.legacy_ext_69dc2c22e99474
+    target["Optimalisasi performa game, backend Vulkan, dan respon grafis"] = R.string.legacy_ext_237b2b448d2a60
+    target["Optimasi Buffer Memori Jaringan"] = R.string.legacy_ext_98570bd7180e4c
+    target["Optimasi Kecepatan Baca/Tulis"] = R.string.legacy_ext_3863e3c13e4a87
+    target["Optimasi Protokol & Jalur Data"] = R.string.legacy_ext_dc900f957c9544
+    target["Optimasi cepat dan pemulihan instan subsistem kernel tanpa perlu me-reboot perangkat."] = R.string.legacy_ext_936d2d06ddcd01
+    target["Optimasi durasi animasi, rendering SurfaceFlinger, dan manajemen proses Android."] = R.string.legacy_ext_a215604ed0807e
+    target["Optimasi lossless yang mencegah render ulang area statis tanpa ubah presisi piksel"] = R.string.legacy_ext_54350904a44226
+    target["Optimasi radio sudah dikelola otomatis oleh sistem Android"] = R.string.legacy_ext_c37245881c45e9
+    target["Otomasi Aktif"] = R.string.legacy_ext_df6d3baf383150
+    target["Otomasi Aplikasi"] = R.string.legacy_ext_25d264944e67b2
+    target["Otomatis"] = R.string.legacy_ext_33a0b2365d00be
+    target["Otomatis (Opportunistic DoT)"] = R.string.legacy_ext_b6cd2465b800e3
+    target["Otomatis beralih ke profil performa saat aplikasi dibuka."] = R.string.legacy_ext_43460fb49cf5a4
+    target["Otomatis berpindah profil performa saat bermain game dan kembali ke profil dasar"] = R.string.legacy_ext_5b1d3a0ed959e7
+    target["Otomatis menerapkan perisai isolasi saat startup perangkat"] = R.string.legacy_ext_a90faeb5d65706
+    target["Otomatis mengaktifkan profil efisiensi setiap perangkat menyala"] = R.string.legacy_ext_86e189e67888b3
+    target["Otomatis mengikuti bahasa perangkat Android"] = R.string.legacy_ext_2f7e5478d830f3
+    target["Otomatis nonaktif saat Balance Wi-Fi agar hemat baterai; aktif siaga failover saat Game"] = R.string.legacy_ext_48e65b7639d797
+    target["Output skrip disalin ke papan klip"] = R.string.legacy_ext_69596c1e6a7564
+    target["Overlay Lynx Magic Mount aktif di direktori modul"] = R.string.legacy_ext_38a124354b34a0
+    target["Overlay berhasil dihapus. Sistem akan kembali ke stock baseline setelah Reboot."] = R.string.legacy_ext_947b439404a3a0
+    target["Overlay berhasil dipasang ke modul Lynx. Memerlukan Reboot untuk aktif permanen."] = R.string.legacy_ext_dcc66234a78e34
+    target["Override Aktif"] = R.string.legacy_ext_e4e68aca6541da
+    target["Override MountX diaktifkan untuk sesi ini"] = R.string.legacy_ext_39973ed21210bf
+    target["Override manual sedang terbuka untuk sesi berjalan. Perubahan berlaku langsung di kernel sysfs dan bisa dikunci kembali kapan saja."] = R.string.legacy_ext_953a3222704c79
+    target["Override pembatasan throttling thermal daemon MediaTek saat beban berat"] = R.string.legacy_ext_77bd8a097d2078
+    target["Override setelan satu node blok saja bila dibutuhkan"] = R.string.legacy_ext_39870b32215a76
+    target["PEMULIHAN PROFIL"] = R.string.legacy_ext_4d73bd466c9b7e
+    target["PENGATURAN PRIVASI & ENCODER"] = R.string.legacy_ext_a2f1eab37dc354
+    target["PENGISIAN AKTIF"] = R.string.legacy_ext_fb0599ac6b5091
+    target["PENYESUAIAN MANUAL UKURAN JENDELA"] = R.string.legacy_ext_2dd366b6b1c030
+    target["PERINGATAN"] = R.string.legacy_ext_562f5a9713e3f6
+    target["PERINGATAN PERFORMA"] = R.string.legacy_ext_36a1aca6ad8fee
+    target["PILIH DURASI PENGUJIAN BENCHMARK"] = R.string.legacy_ext_47dbb6e253b8ae
+    target["PILIH PARTISI TARGET PENULISAN:"] = R.string.legacy_ext_f0be5117dbd137
+    target["PILIH PRESET CPU"] = R.string.legacy_ext_8566e26c0a06d6
+    target["PILIH PRESET GPU"] = R.string.legacy_ext_3fb9a563fe548e
+    target["PRATINJAU UKURAN JENDELA"] = R.string.legacy_ext_0f468cf665fa6b
+    target["PROFIL AKSELERASI DECODER VIDEO"] = R.string.legacy_ext_9569d4cf4e2d3c
+    target["PSI Memory Stall (10 Detik)"] = R.string.legacy_ext_e19a122d072b0d
+    target["PStore & console-ramoops bersih, kernel berjalan tanpa kegagalan kritis."] = R.string.legacy_ext_e8732a4964ac02
+    target["PUNCAK"] = R.string.legacy_ext_dffb65b0799407
+    target["Paket Game Driver / Updatable Driver tidak terpasang di ROM ini."] = R.string.legacy_ext_cb3fc999ee5557
+    target["Paket Game/Prerelease Driver tidak terpasang pada ROM ini — tetap menggunakan driver bawaan sistem."] = R.string.legacy_ext_f7483aa437d1d1
+    target["Paket Terdeteksi"] = R.string.legacy_ext_c01d9a02e8b4cf
+    target["Paksa Bilah Navigasi Layar (QEMU Mainkeys)"] = R.string.legacy_ext_2b11afb86c79ca
+    target["Paksa Deep Sleep"] = R.string.legacy_ext_e4d34b4cf888dc
+    target["Paksa decoder software jika driver video hardware mengalami artefak atau glitch grafis."] = R.string.legacy_ext_0ba16b893ab6cd
+    target["Paksa jalur daya power rail GPU aktif bertenaga selama game"] = R.string.legacy_ext_b220c37319b00e
+    target["Panel Display & Output Layar"] = R.string.legacy_ext_74dbfef246701d
+    target["Panel display terkalibrasi dengan proteksi refresh rate & responsivitas sentuh."] = R.string.legacy_ext_8af03e4dd530a1
+    target["Pangkas 2-4ms frame spike saat transisi beban idle cepat."] = R.string.legacy_ext_76bbf6ffa9d0b8
+    target["Panic Saat Kernel Oops Terjadi"] = R.string.legacy_ext_c55a1d810fe343
+    target["Parameter blok ini dijaga agar tidak menimpa setting I/O MountX. Buka Override Lanjutan untuk mengaturnya dari Lynx."] = R.string.legacy_ext_9d30df6750d0df
+    target["Park Big Core (Hemat Daya)"] = R.string.legacy_ext_188cae044a90b9
+    target["Partisi & Titik Mount"] = R.string.legacy_ext_9ee7aeb7737f05
+    target["Partisi Boot & RPMB Hardware"] = R.string.legacy_ext_0cf6f565bc45c3
+    target["Partisi SD Card, USB OTG, atau mount eksternal aktif"] = R.string.legacy_ext_8723afdf69245c
+    target["Partisi Sistem & Virtual (Lanjutan)"] = R.string.legacy_ext_3c25ff9e69d60d
+    target["Partisi boot perangkat keras; hanya untuk informasi dan tidak digunakan aplikasi."] = R.string.legacy_ext_73697c37d51a2d
+    target["Partisi hardware telah berhasil diperbarui dan disinkronkan ke flash memory. Disarankan untuk me-reboot perangkat agar kernel atau citra baru aktif."] = R.string.legacy_ext_982c1f433c91fa
+    target["Partisi kontainer modul sistem (APEX). Perubahan berlaku ke seluruh slot yang aktif."] = R.string.legacy_ext_beb862021fa3d2
+    target["Partisi sistem terenkripsi; pengaturan hanya diterapkan pada blok yang mengizinkan perubahan."] = R.string.legacy_ext_45cd97029398fa
+    target["Partisi terenkripsi, ZRAM swap & blok sistem internal"] = R.string.legacy_ext_85842b03e750ea
+    target["Pasokan Adaptor Aktif"] = R.string.legacy_ext_00a98175f22201
+    target["Pasokan daya langsung tanpa panas baterai"] = R.string.legacy_ext_0602fecb90cf1a
+    target["Path disalin ke clipboard"] = R.string.legacy_ext_9d3a68392674d8
+    target["Pelaporan status panas ke Android framework"] = R.string.legacy_ext_61b8edc312d78f
+    target["Pemantauan batas termal panel display"] = R.string.legacy_ext_2d7c9b807cb040
+    target["Pemantauan live frekuensi dan beban inti"] = R.string.legacy_ext_d87973c603ee7b
+    target["Pembanding Tuning (Sebelum vs Sesudah)"] = R.string.legacy_ext_e9cffdece571bb
+    target["Pembatas Arus & Daya OEM Aktif"] = R.string.legacy_ext_ef06522b6fbd92
+    target["Pembekuan aplikasi cached, batas proses game & penjaga proses background"] = R.string.legacy_ext_816eb71d8a7d11
+    target["Pemberitahuan senyap di bilah status tanpa overlay pop-up"] = R.string.legacy_ext_0a6b31fc43ab97
+    target["Pembersih Cache Memori Kernel"] = R.string.legacy_ext_2d1776f3bfc673
+    target["Pembersihan Memori (CCleaner Purge)"] = R.string.legacy_ext_8243fcf85870bd
+    target["Pembersihan aplikasi latar dikelola otomatis oleh daemon LMKD userspace berbasis tekanan memori (PSI)."] = R.string.legacy_ext_0ef2efa267f753
+    target["Pembersihan memori fisik, defragmentasi database aplikasi Android, dan pemulihan parameter kernel secara aman."] = R.string.legacy_ext_6d0ae014983fa6
+    target["Pembersihan proses latar aman selesai."] = R.string.legacy_ext_7abee692b8742f
+    target["Pembersihan proses latar selesai. Memori tersedia tidak bertambah pada pengukuran ini."] = R.string.legacy_ext_7b1840b985c306
+    target["Pemeliharaan selesai via lynxd."] = R.string.legacy_ext_3f2d3133055148
+    target["Pemerataan Beban Jaringan CPU"] = R.string.legacy_ext_86401c5a53c587
+    target["Pemerataan beban prosesor, kapasitas buffer & prioritas koneksi"] = R.string.legacy_ext_0b73470ae81831
+    target["Pemulihan saat keluar app:"] = R.string.legacy_ext_4bcc55908daa13
+    target["Pemutar Audio"] = R.string.legacy_ext_c6540e16e43076
+    target["Pemutar Video"] = R.string.legacy_ext_063f699c22ec8c
+    target["Pemutusan Otomatis (AutoCut)"] = R.string.legacy_ext_ab49c9acd4f64c
+    target["Pendinginan dini & proteksi degradasi baterai di iklim terik tropis."] = R.string.legacy_ext_209359bbe079c0
+    target["Penegakan Akses SELinux"] = R.string.legacy_ext_81fa2c921b15ad
+    target["Penempatan inti CPU & pengurangan beban pencatatan latar belakang"] = R.string.legacy_ext_12ec97f7281f8f
+    target["Pengalihan Profil"] = R.string.legacy_ext_36402fe1d2b577
+    target["Pengatur Antrean Paket (Anti-Lag)"] = R.string.legacy_ext_27fae5751bcd09
+    target["Pengatur batas penutupan aplikasi latar saat RAM hampir penuh"] = R.string.legacy_ext_2d552e033fda05
+    target["Pengaturan & Preferensi"] = R.string.legacy_ext_87526f883e1a95
+    target["Pengaturan Antrean Baca/Tulis"] = R.string.legacy_ext_c3e357f1ca435f
+    target["Pengaturan Grafis & Driver Game"] = R.string.legacy_ext_5981d9f5df634e
+    target["Pengaturan Per-Aplikasi"] = R.string.legacy_ext_934605de323080
+    target["Pengaturan RAM Virtual (ZRAM)"] = R.string.legacy_ext_72f8689084bb13
+    target["Pengaturan VFS cache, pelindung aplikasi aktif (MGLRU) & tunda tulis (writeback)"] = R.string.legacy_ext_d6841dbaafb2f9
+    target["Pengaturan baterai/termal sensitif harus dipilih secara eksplisit"] = R.string.legacy_ext_06451f7aa40e4c
+    target["Pengaturan ukuran aplikasi"] = R.string.legacy_ext_296a804084eef5
+    target["Penggunaan Daya"] = R.string.legacy_ext_c9253af28fbdf7
+    target["Penggunaan tanpa pendingin aktif dapat memicu degradasi baterai permanen dan komponen SoC."] = R.string.legacy_ext_16513c1d93b1e5
+    target["Penghalus Grafis 3D (4x MSAA)"] = R.string.legacy_ext_49f915e2ebfb38
+    target["Pengisian Daya Terhubung"] = R.string.legacy_ext_f00168871a0bb4
+    target["Pengisian cepat OEM aktif; arus mengikuti adaptor, perangkat, suhu, dan level baterai."] = R.string.legacy_ext_54d9bf04af55fe
+    target["Pengujian gagal"] = R.string.legacy_ext_6de4a08d1610d3
+    target["Pengujian status tidur lelap Android (Doze) untuk memastikan konsumsi baterai standby saat layar mati berada dalam tingkat paling efisien."] = R.string.legacy_ext_5682ca1dbb6bc4
+    target["Pengujian status tidur lelap Android (Doze) untuk mengevaluasi efisiensi baterai."] = R.string.legacy_ext_f0e937bb518981
+    target["Penjadwal Energy Aware Scheduling (EAS) biasanya menunggu akumulasi beban sebelum menaikkan frekuensi CPU. "] = R.string.legacy_ext_1785c06e421fc4
+    target["Penuh"] = R.string.legacy_ext_19c2c0def1871c
+    target["Penulisan algoritma ZRAM gagal."] = R.string.legacy_ext_8f9aded45d68e9
+    target["Penurunan Frekuensi"] = R.string.legacy_ext_def163d1fa05d2
+    target["Penurunan Frekuensi GPU (%d MHz → %d MHz oleh governor)"] = R.string.legacy_ext_e80adecee21474
+    target["Penyesuaian Ambang Suhu & Mitigasi"] = R.string.legacy_ext_71642ed97587ef
+    target["Penyesuaian Suhu: Frekuensi disesuaikan demi kestabilan perangkat"] = R.string.legacy_ext_8dd00528a5f371
+    target["Penyesuaian pustaka efek & penguat audio chipset"] = R.string.legacy_ext_90878c3727ea59
+    target["Penyimpanan"] = R.string.legacy_ext_7f6a6e5c7c04a8
+    target["Penyimpanan & I/O"] = R.string.legacy_ext_efabe88b6a3b5f
+    target["Penyimpanan Eksternal Lain"] = R.string.legacy_ext_676769b6bac57e
+    target["Penyimpanan Internal"] = R.string.legacy_ext_673a8c678737fa
+    target["Penyusupan drawcall instan tanpa menunggu command buffer selesai, frame time lebih rata."] = R.string.legacy_ext_3f1f6b65ed6572
+    target["Perangkat /sys/block/zram0 tidak tersedia pada kernel ini."] = R.string.legacy_ext_4a32d2ec93fd72
+    target["Perangkat Hanya OpenGL ES"] = R.string.legacy_ext_f9cad6f9115f20
+    target["Perangkat akan dimulai ulang ke bootloader (fastboot). Hubungkan kabel USB ke komputer untuk perintah fastboot, atau tekan tombol daya untuk kembali."] = R.string.legacy_ext_86463a7082764d
+    target["Perangkat akan dimulai ulang ke mode recovery. Gunakan tombol volume dan daya untuk navigasi jika layar sentuh tidak aktif."] = R.string.legacy_ext_4801185d74d63f
+    target["Perangkat akan dimulai ulang ke sistem Android. Simpan pekerjaan yang belum tersimpan terlebih dahulu."] = R.string.legacy_ext_49ceea3cd94b81
+    target["Percepat kompilasi shader OpenGL ES antar aplikasi tanpa mengorbankan kualitas gambar"] = R.string.legacy_ext_dffa7badee727e
+    target["Peredam Kedipan Layar (DC Dimming)"] = R.string.legacy_ext_bbf2c9610ae8f6
+    target["Performa Big"] = R.string.legacy_ext_ca363def335ec2
+    target["Performa Mid"] = R.string.legacy_ext_34301f3ca6890e
+    target["Performa Puncak"] = R.string.legacy_ext_bb4f9ec2c51894
+    target["Performa Tinggi"] = R.string.legacy_ext_dcf8a2c666b0d6
+    target["Performa Tinggi (Performance)"] = R.string.legacy_ext_39ac7282fbab1e
+    target["Performa [3]"] = R.string.legacy_ext_4bf0d0011d30a9
+    target["Performa dibatasi sistem"] = R.string.legacy_ext_be762a75bc0171
+    target["Performa puncak tanpa kompromi: Latensi CFS ditekan ke 3 ms, migrasi instan 50 µs, uclamp 512, RT throttling dimatikan (-1), dan C-State sleep disabled."] = R.string.legacy_ext_553810e2e199a0
+    target["Performa rendering sangat optimal dan stabil. Tidak diperlukan modifikasi frekuensi atau profil khusus."] = R.string.legacy_ext_0c98ce0f181ea3
+    target["Performa tanpa batas • Bypass termal penuh (wajib pendingin)"] = R.string.legacy_ext_d313c47830bb7f
+    target["Periksa Node"] = R.string.legacy_ext_ebf4af0fb9977a
+    target["Periksa Ulang Izin Root"] = R.string.legacy_ext_4cc050d16018a5
+    target["Peringatan"] = R.string.legacy_ext_b7c6096fdd8bd0
+    target["Peringatan Izin"] = R.string.legacy_ext_6c730af173674a
+    target["Peringatan Keamanan SELinux"] = R.string.legacy_ext_ce4065bda089a2
+    target["Peringatan OLED: Hindari membiarkan gambar statis menyala terlalu lama saat charging"] = R.string.legacy_ext_a13b334d02e508
+    target["Peringatan:"] = R.string.legacy_ext_b5ec9204dd13e3
+    target["Perkecil atau matikan buffer log untuk mengurangi write overhead I/O saat gaming"] = R.string.legacy_ext_627f086bee02db
+    target["Permissive: SELinux mengizinkan seluruh modul root berjalan tanpa batasan kebijakan keamanan (Akses Bebas)."] = R.string.legacy_ext_a30db5d9e26358
+    target["Persentase RAM saat kernel mulai mencicil tulis data ke penyimpanan di latar belakang"] = R.string.legacy_ext_88b0db3c60b9d0
+    target["Persentase maksimal RAM untuk menampung data baru sebelum aplikasi wajib menunggu penyimpanan"] = R.string.legacy_ext_e5df4cdcc1be85
+    target["Persentase memori fisik yang diizinkan untuk overcommit saat overcommit_memory diset ke mode 2."] = R.string.legacy_ext_ed6d0543c2f656
+    target["Persentase waktu aplikasi tertahan menunggu alokasi RAM"] = R.string.legacy_ext_539a67a75add20
+    target["Pertahankan ADB Saat Layar Mati"] = R.string.legacy_ext_95daa331d90d57
+    target["Pertahankan clock GPU pada level tinggi saat aplikasi foreground aktif membutuhkan burst grafis"] = R.string.legacy_ext_0a2876add5f7b9
+    target["Perubahan berhasil diterapkan secara Live Bind Mount!"] = R.string.legacy_ext_2f3629d9b8748e
+    target["Phantom Process Guard diaktifkan."] = R.string.legacy_ext_0eb01e2126ddca
+    target["Phantom Process Guard dinonaktifkan."] = R.string.legacy_ext_562c35c41fe913
+    target["Phantom Process Guard hanya berlaku pada Android 12+ (SDK 31)."] = R.string.legacy_ext_60deb3e708c349
+    target["Phantom Process Killer hanya relevan pada Android 12+."] = R.string.legacy_ext_f4fa86c2f01521
+    target["Piksel 1:1 sesuai resolusi fisik layar. Kejernihan maksimal tanpa kompresi skala."] = R.string.legacy_ext_7c01e9a1aa0980
+    target["Pilih"] = R.string.legacy_ext_e137919915b526
+    target["Pilih 3 untuk mengosongkan RAM sebelum membuka game berat"] = R.string.legacy_ext_35facfa58c4a0d
+    target["Pilih Aplikasi"] = R.string.legacy_ext_e13e29e4335760
+    target["Pilih Berkas Kernel (.ZIP / .IMG)"] = R.string.legacy_ext_56c5806c8f0e1c
+    target["Pilih Opsi..."] = R.string.legacy_ext_eefc5708f43a7b
+    target["Pilih Ukuran"] = R.string.legacy_ext_cd75b64bd3ecbf
+    target["Pilih aplikasi untuk konfigurasi profil"] = R.string.legacy_ext_c8090f7d2b9174
+    target["Pilih backend pemrosesan grafis untuk antarmuka sistem"] = R.string.legacy_ext_938cde3706bc2b
+    target["Pilih berkas kernel .ZIP untuk diekstrak langsung via AnyKernel3, atau berkas .IMG untuk dituliskan secara presisi ke partisi boot target."] = R.string.legacy_ext_7506f23fc61d3f
+    target["Pilih indikator visual saat profil performa beralih"] = R.string.legacy_ext_a2668f723f4e70
+    target["Pilih kategori penyimpanan untuk mengatur kecepatan antrean data"] = R.string.legacy_ext_f02dd71310bbbe
+    target["Pilih kombinasi konfigurasi pipeline audio instan"] = R.string.legacy_ext_e55758eabc958e
+    target["Pilih metode kompresi & kapasitas tambahan RAM"] = R.string.legacy_ext_268c12a9c0fe39
+    target["Pilih modul utilitas untuk pengujian lab, benchmark, flasher & audit kernel"] = R.string.legacy_ext_001508812ddb35
+    target["Pilih partisi fisik yang ingin Anda cadangkan ke berkas .img di folder /sdcard/Lynx/backups/."] = R.string.legacy_ext_292a901a7a8225
+    target["Pilih port standar atau masukkan nomor port khusus"] = R.string.legacy_ext_ed6e2d7b75c3c7
+    target["Pilih profil optimasi instan sesuai aktivitas Anda"] = R.string.legacy_ext_b3bbce8469d4d4
+    target["Pilihan Mode Pengisian Daya"] = R.string.legacy_ext_069903f12aa70c
+    target["Pilihan Mode Proteksi Termal"] = R.string.legacy_ext_7959677fff62c8
+    target["Pilihan Parameter:"] = R.string.legacy_ext_dbd474b434a504
+    target["Pilihan Penyimpanan Profil"] = R.string.legacy_ext_7269d68138c2e6
+    target["Pilihan Port ADB (1024 – 65535)"] = R.string.legacy_ext_6bb9b6435db89f
+    target["Pilihan Preset KCAL:"] = R.string.legacy_ext_662dfee9f566f7
+    target["Pilihan pengaturan sensitif tidak valid"] = R.string.legacy_ext_4d2e7c37fd6edf
+    target["Pindai"] = R.string.legacy_ext_e1aa3d4530873a
+    target["Pindai Game"] = R.string.legacy_ext_a228bb028dfb5d
+    target["Pindai Sysfs"] = R.string.legacy_ext_cfe60f522b1b1c
+    target["Pindai Ulang"] = R.string.legacy_ext_12cdc9a98dccdd
+    target["Pindai Ulang Seluruh Game"] = R.string.legacy_ext_819fe6ea34ae14
+    target["Pindai..."] = R.string.legacy_ext_362765e6eed6fb
+    target["Pita horizontal atas layar"] = R.string.legacy_ext_388b8d60ef8705
+    target["Pita memori DRAM (DVFSRC) serta interkoneksi L3 Cache CCI"] = R.string.legacy_ext_dd2ae4bf898f48
+    target["Plafon Clock Terkunci Stabil (Bypass Aktif)"] = R.string.legacy_ext_e870ea181ef791
+    target["Power Level Floor (Batas Bawah Clock)"] = R.string.legacy_ext_b7e5a58755c4cf
+    target["Preferensi bahasa otomatis memuat ulang tampilan tanpa mereset tema"] = R.string.legacy_ext_91243e33c100af
+    target["Preset Alokasi Tugas Cepat"] = R.string.legacy_ext_0347321bc15c20
+    target["Preset Cepat (1-Tap)"] = R.string.legacy_ext_d1c0f8cf34b886
+    target["Preset Cepat Semua Skala Animasi"] = R.string.legacy_ext_1db35bf908b49d
+    target["Preset Cepat:"] = R.string.legacy_ext_94cc95ce81b2cd
+    target["Preset domain tidak dikenal"] = R.string.legacy_ext_e9110078d44576
+    target["Preset mitigasi hardware, toleransi throttling & performa berkelanjutan"] = R.string.legacy_ext_8e9eefc83e551f
+    target["Preset regulasi arus charger & batas panas pengisian"] = R.string.legacy_ext_2bbafc976c6ad8
+    target["Prioritas Core Performa"] = R.string.legacy_ext_23c413a68fa7c0
+    target["Prioritas FPS stabil, hemat RAM & baterai. Disarankan untuk turnamen dan game berat."] = R.string.legacy_ext_b62c7309a74255
+    target["Prioritas Frekuensi (EAS Boost)"] = R.string.legacy_ext_50f64183f594b7
+    target["Prioritas Tinggi"] = R.string.legacy_ext_eec4a69dd6b400
+    target["Prioritas clock tinggi, devfreq responsif, dan frame rate stabil"] = R.string.legacy_ext_c2e7b6aec2e906
+    target["Prioritas latensi instan 0µs, isolasi Big Cores untuk game, dan boost penjadwal aktif."] = R.string.legacy_ext_12fd1c7f770f2f
+    target["Prioritaskan Jalur IPv4 Stabil"] = R.string.legacy_ext_6877dc0fbecb44
+    target["Prioritaskan antrean rendering SurfaceFlinger dan sentuhan layar di atas komputasi berat untuk memangkas latensi input sentuh"] = R.string.legacy_ext_519af46a5dc64a
+    target["Prioritaskan bangun di inti dengan sleep dangkal untuk memotong jeda latensi respon sentuhan"] = R.string.legacy_ext_20080c3f0d5df7
+    target["Prioritaskan status tidur lelap mikroprosesor, park core performa, dan kurangi alokasi daya."] = R.string.legacy_ext_61556f63a95a97
+    target["Profil"] = R.string.legacy_ext_669fe25a324eff
+    target["Profil & Clock OPP"] = R.string.legacy_ext_544fa5e7fbcb4f
+    target["Profil Acuan Ekstrem"] = R.string.legacy_ext_fe847d78a2c496
+    target["Profil Dasar:"] = R.string.legacy_ext_9e6827541d182b
+    target["Profil I/O MountX"] = R.string.legacy_ext_332c0267d978c4
+    target["Profil Performa"] = R.string.legacy_ext_7beccffb16da55
+    target["Profil Performa CPU"] = R.string.legacy_ext_792731da7a08b8
+    target["Profil Sistem Aktif"] = R.string.legacy_ext_e817efc022d557
+    target["Profil Switch"] = R.string.legacy_ext_d586f1cdb1f6cc
+    target["Profil Warna Terkalibrasi"] = R.string.legacy_ext_13691f6e856ce2
+    target["Profil aktif saat ini"] = R.string.legacy_ext_94b11e5a2e0567
+    target["Profil bawaan perlu konfirmasi penggantian"] = R.string.legacy_ext_150b07e3c5077e
+    target["Profil berisi pengaturan yang tidak didukung"] = R.string.legacy_ext_67160136937882
+    target["Profil dasar acuan untuk kebijakan kernel & termal"] = R.string.legacy_ext_f2322d71597ce3
+    target["Profil dasar tidak dikenal"] = R.string.legacy_ext_59644f29dfef0d
+    target["Profil ini menggunakan templat acuan Ekstrem dengan pelepasan batas termal. Pastikan perangkat Anda memiliki pendinginan eksternal yang cukup guna mencegah overheat."] = R.string.legacy_ext_ad39a5eaeeb700
+    target["Profil kustom ini akan dihapus permanen dari konfigurasi Lynx dan tidak dapat dipulihkan."] = R.string.legacy_ext_ad328eeb02f457
+    target["Properti EGL Multi-File Cache tidak didukung ROM ini"] = R.string.legacy_ext_c43b50bed4f7c5
+    target["Properti debug.stagefright.ccodec, media.stagefright.omx-codec, dan debug.egl.swapinterval akan dihapus serta layanan mediaserver akan dimulai ulang."] = R.string.legacy_ext_dd8e650c57631b
+    target["Proporsi Waktu Siklus Berjalan"] = R.string.legacy_ext_bd57d2f4b45c76
+    target["Proses CPU Aktif"] = R.string.legacy_ext_a8f1e0387484c2
+    target["Proses backup selesai."] = R.string.legacy_ext_345801d8929bfd
+    target["Prosesor & Grafis"] = R.string.legacy_ext_d1ee6f0c9e960b
+    target["Proteksi Aktif"] = R.string.legacy_ext_1a03fbe080c519
+    target["Proteksi Penuh"] = R.string.legacy_ext_a7909c47e0535c
+    target["Proteksi Termal"] = R.string.legacy_ext_fba44d4e526cf3
+    target["Proteksi Termal Hardware Aktif"] = R.string.legacy_ext_d379b2b53fd2d2
+    target["Proteksi pabrik aktif"] = R.string.legacy_ext_a359f8d3836c3a
+    target["Proteksi silikon kernel & batas cutoff baterai tetap aktif menjaga hardware."] = R.string.legacy_ext_4e430d6fcd744d
+    target["Proteksi standar pabrik • OEM throttling aktif"] = R.string.legacy_ext_2a9fb0d7ce3b2d
+    target["Proteksi termal amplifier speaker"] = R.string.legacy_ext_d43dceb9de9e76
+    target["Protokol & VBUS Aktif"] = R.string.legacy_ext_7dcdd00016498a
+    target["Pulihkan (Restore)"] = R.string.legacy_ext_fb05c1b1f25d0d
+    target["Pulihkan Bawaan"] = R.string.legacy_ext_b773fe4bf9b1e8
+    target["Pulihkan Cadangan Konfigurasi"] = R.string.legacy_ext_1dfcd04dbf8b5a
+    target["Pulihkan Cadangan Konfigurasi?"] = R.string.legacy_ext_d1e72f9006e865
+    target["Pulihkan Cadangan Partisi?"] = R.string.legacy_ext_f14cfdcb1ec7b4
+    target["Pulihkan Decoder (One-Click Self-Heal)"] = R.string.legacy_ext_a1fba1240ed897
+    target["Pulihkan Layanan Media"] = R.string.legacy_ext_a3df2a8534fd32
+    target["Pulihkan Normal"] = R.string.legacy_ext_72a8421844a3f4
+    target["Pulihkan OEM"] = R.string.legacy_ext_b05f5e1cd35bdf
+    target["Pulihkan Opsi Pengembang ke OEM?"] = R.string.legacy_ext_5fd7f2cdc5fff5
+    target["Pulihkan Profil Bawaan?"] = R.string.legacy_ext_361e6575fec400
+    target["Pulihkan Sekarang"] = R.string.legacy_ext_6ee88c884fe335
+    target["Pulihkan ke Stock"] = R.string.legacy_ext_3ae8ed577b9893
+    target["Pulihkan otomatis jika sistem Android memutus port ADB saat ponsel terkunci"] = R.string.legacy_ext_219079c43ab5d7
+    target["Puncak"] = R.string.legacy_ext_70beb3c7ac1243
+    target["Pusat Log & Forensik Sistem"] = R.string.legacy_ext_ab91b8519b4fbd
+    target["Pusat Telemetri & Frekuensi GPU"] = R.string.legacy_ext_50a63b90e97807
+    target["Qdisc & RPS dikembalikan ke baseline"] = R.string.legacy_ext_15cd9ba68a26a2
+    target["Qualcomm Fluence Dual-Mic diaktifkan kembali"] = R.string.legacy_ext_15f02832c3cd56
+    target["Qualcomm aptX Adaptive R2.2 & TWS+ Low-Latency Mode diaktifkan"] = R.string.legacy_ext_664bd77bc978fb
+    target["Quick Audio Profile (1-Tap Preset)"] = R.string.legacy_ext_4776e99f834f5e
+    target["REKAMAN TERSIMPAN"] = R.string.legacy_ext_df4db7fa6f1d94
+    target["RESOLUSI VIDEO"] = R.string.legacy_ext_299fb6e9f7f1d3
+    target["RESPON DAYA & GUBERNUR"] = R.string.legacy_ext_892eb774d522a3
+    target["ROM ini menggunakan Audio HAL Treble standar (non-PHH GSI). Perbaikan properti universal tetap tersedia."] = R.string.legacy_ext_52e77c7a862cd8
+    target["Radar Sensor Temperatur"] = R.string.legacy_ext_49c03940b06269
+    target["Ramp-up: 0 µs • Latensi: 3 ms • RT Throttling: Off • Uclamp: 512"] = R.string.legacy_ext_0c6f679db94c89
+    target["Ramp-up: 0 µs • Latensi: 4 ms • Uclamp: 128"] = R.string.legacy_ext_8954c95900f94f
+    target["Ramp-up: 1000 µs • Latensi: 10 ms • Uclamp: 0"] = R.string.legacy_ext_f97cdd282fe361
+    target["Ramp-up: 4000 µs • Latensi: 20 ms • Uclamp Cap: 640"] = R.string.legacy_ext_28c6a72f5d17c7
+    target["Rasio efisiensi & respon standar harian"] = R.string.legacy_ext_5536d65124f137
+    target["Rasio hemat RAM"] = R.string.legacy_ext_84ba2663d0c0b3
+    target["Rata-rata / 1% (Layar Aktif)"] = R.string.legacy_ext_897c2b31531eb1
+    target["Rata-rata / 1% (Layar Mati)"] = R.string.legacy_ext_910e4fc8d54b0d
+    target["Rata-rata Frame"] = R.string.legacy_ext_1704bfcdfd2444
+    target["Ratakan suhu & cegah thermal hotspot dengan merotasi thread intensif antar-inti Big"] = R.string.legacy_ext_76b44b63562132
+    target["Read Wakeup Threshold (Batas Minimum Baca)"] = R.string.legacy_ext_3504c6d161e696
+    target["Reboot ke Sistem"] = R.string.legacy_ext_209df2218750fd
+    target["Refresh Rate & Respon Layar"] = R.string.legacy_ext_92a2b180d50665
+    target["Refresh Rate & Skala Render"] = R.string.legacy_ext_60790226c681dc
+    target["Regulasi Hemat Daya"] = R.string.legacy_ext_fc50e1a1c0e150
+    target["Regulasi arus fase Constant Current (CC) dikontrol langsung oleh kernel PMIC."] = R.string.legacy_ext_257eed12afed93
+    target["Regulasi fase Constant Current (CC) arus tinggi dikontrol langsung oleh kernel Qualcomm PMIC."] = R.string.legacy_ext_e05db167743f99
+    target["Regulasi modulasi arus aktif oleh PMIC untuk menjaga kestabilan voltase sel dan suhu kerja."] = R.string.legacy_ext_ad51e185872ad3
+    target["Regulasi modulasi arus aktif oleh Qualcomm PMIC untuk menjaga kestabilan voltase sel dan suhu kerja."] = R.string.legacy_ext_38dfe53f2d74ed
+    target["Regulasi ~1.0A aktif saat terhubung"] = R.string.legacy_ext_4bb1eb55a5beac
+    target["Rekomendasi Cerdas: Asimetri Codec Terdeteksi"] = R.string.legacy_ext_c974947202ab85
+    target["Rekomendasi: 524288 s/d 2097152 untuk stabilitas game berat"] = R.string.legacy_ext_8fc74305233054
+    target["Reload AudioServer & Bluetooth HAL (Tanpa Reboot)"] = R.string.legacy_ext_cba35a608b9547
+    target["Rendah = utamakan RAM fisik • Tinggi = aktif gunakan ZRAM"] = R.string.legacy_ext_09b923e2c85729
+    target["Render scale diatur"] = R.string.legacy_ext_3bfed1fe0af087
+    target["Rentang Kontras Standar"] = R.string.legacy_ext_95806d376ff20e
+    target["Rentang frekuensi clock dan beban kerja GPU real-time"] = R.string.legacy_ext_8a81db6228024b
+    target["Rentang operasi aman"] = R.string.legacy_ext_41d470aeac84f0
+    target["Reset 0 dB"] = R.string.legacy_ext_e31060c19426db
+    target["Reset Aman"] = R.string.legacy_ext_f12ed4a118570c
+    target["Reset Aman Konfigurasi Kernel"] = R.string.legacy_ext_d5b1ebc32db454
+    target["Reset Baseline"] = R.string.legacy_ext_be2ee75f0f5712
+    target["Reset Default"] = R.string.legacy_ext_c46b7af4eba2b7
+    target["Reset Filter"] = R.string.legacy_ext_427e22eb292b69
+    target["Reset Kernel"] = R.string.legacy_ext_06ff467e594fd8
+    target["Reset Kernel Stock"] = R.string.legacy_ext_382ef0f15ed68d
+    target["Reset Kernel ke Bawaan?"] = R.string.legacy_ext_c513b4567c6e12
+    target["Reset Kernel ke Standar OEM?"] = R.string.legacy_ext_adcda162eb0286
+    target["Reset Konfigurasi Lynx ke Default"] = R.string.legacy_ext_cfb28c2b0a04cc
+    target["Reset Konfigurasi ke Default?"] = R.string.legacy_ext_c1635d8fa18fac
+    target["Reset OEM"] = R.string.legacy_ext_fdaf6c2793d38c
+    target["Reset Override"] = R.string.legacy_ext_3a0a908b75a127
+    target["Reset Pencarian"] = R.string.legacy_ext_9bbfb102fb21c8
+    target["Reset Semua"] = R.string.legacy_ext_1971d13f3695ba
+    target["Reset Tuning ke Bawaan"] = R.string.legacy_ext_e9ac71adcce3a0
+    target["Reset dmesg & logcat"] = R.string.legacy_ext_23302c04daf37f
+    target["Resolusi Penuh"] = R.string.legacy_ext_b110a4d22bdfff
+    target["Resolusi otomatis dikembalikan ke normal saat reboot. Tekan tombol Native untuk reset kapan saja."] = R.string.legacy_ext_1581a655e07b30
+    target["Resolver Anycast cepat tanpa blokir untuk bebas akses penuh"] = R.string.legacy_ext_2c82cab646e57b
+    target["Resolver cepat Cisco dengan proteksi phishing dasar"] = R.string.legacy_ext_4e3589cb980e1b
+    target["Respon Sentuhan Cepat (Latch Unsignaled)"] = R.string.legacy_ext_21b69a03106fdc
+    target["Respon instan, frekuensi tinggi untuk multitasking"] = R.string.legacy_ext_efb5477c657063
+    target["Respon sentuhan instan dan animasi 90/120Hz mulus tanpa membebani baterai."] = R.string.legacy_ext_f1a63f8fb54f6e
+    target["Respon sentuhan instan dan animasi 90/120Hz mulus tanpa membebani daya."] = R.string.legacy_ext_2c781a2ff342f3
+    target["Respons Wi-Fi Cepat (Anti-Delay)"] = R.string.legacy_ext_013b77625f4fab
+    target["Respons clock instan, devfreq reaktif, dan frekuensi minimum ditingkatkan"] = R.string.legacy_ext_bd9da5f81e4c0a
+    target["Responsif"] = R.string.legacy_ext_b9e506060fe8d7
+    target["Responsif (Agresif)"] = R.string.legacy_ext_db76e7a37b3e91
+    target["Responsif (Gaming Stabil)"] = R.string.legacy_ext_9027869b4b0523
+    target["Responsif (Gaming)"] = R.string.legacy_ext_467afb2269be5f
+    target["Responsif harian seimbang"] = R.string.legacy_ext_46fa06ddfa4ea9
+    target["Responsif, dingin, dan optimal untuk seluruh aktivitas harian"] = R.string.legacy_ext_74c62c8815a8c9
+    target["Restore OEM Audio Baseline (Reset Standar Pabrik)"] = R.string.legacy_ext_983676b309a7f7
+    target["Restore selesai."] = R.string.legacy_ext_00dbf041ed9438
+    target["Rincian konsumsi daya baterai per-aplikasi & komponen"] = R.string.legacy_ext_f0f8b1bbdb61ea
+    target["Ring buffer kernel real-time untuk mendiagnosis crash, driver, dan stabilitas sistem."] = R.string.legacy_ext_2cce1b6f36c09e
+    target["Ringan"] = R.string.legacy_ext_f317701c4fbd50
+    target["Ringan (720p)"] = R.string.legacy_ext_dea01942aff4f5
+    target["Ringkasan diagnostik berhasil disalin ke papan klip"] = R.string.legacy_ext_89816d55ab2009
+    target["Root Aktif"] = R.string.legacy_ext_573387c2e742a9
+    target["Root Tidak Tersedia"] = R.string.legacy_ext_1e2dde50ddf0ce
+    target["Rotasi Inti Tugas Berat (Big Task Rotation)"] = R.string.legacy_ext_f45007ed2f9b8b
+    target["Routing Anycast global stabil & kompatibel luas"] = R.string.legacy_ext_e4b539a2183aba
+    target["Ruang memori internal, umur chip & kartu eksternal"] = R.string.legacy_ext_3a3520f9c0e402
+    target["Rute aktif"] = R.string.legacy_ext_edc179101d6d2c
+    target["Rute panggilan draw GL melalui backend Vulkan berkecepatan tinggi"] = R.string.legacy_ext_5e58cefbab0b6c
+    target["SBC Dual-Channel HD Audio (SBC XQ)"] = R.string.legacy_ext_c5731e043969bf
+    target["SDR (Standar)"] = R.string.legacy_ext_950ade1908b00c
+    target["SEDANG MEREKAM GAME"] = R.string.legacy_ext_04c6e09f10187c
+    target["SHA-256 tidak dapat dihitung"] = R.string.legacy_ext_508e8a460198db
+    target["SIAGA • NONAKTIF"] = R.string.legacy_ext_24698cbb1b61ed
+    target["SIMPAN PERUBAHAN"] = R.string.legacy_ext_1f7e87057a7ac3
+    target["SIMULASI TAMPILAN MINI OVERLAY"] = R.string.legacy_ext_89aa1498629e2d
+    target["SISTEM AOSP/MIUI"] = R.string.legacy_ext_b229df93fc2256
+    target["SISTEM INTI"] = R.string.legacy_ext_dbc33bf56de06f
+    target["SMART TAPERING ARUS"] = R.string.legacy_ext_4f99fbac13dff5
+    target["STABIL"] = R.string.legacy_ext_943e7cf3ecd3c0
+    target["STANDAR LINUX"] = R.string.legacy_ext_9500a188acb4a8
+    target["STATUS / PERFORMA"] = R.string.legacy_ext_8a8012251c8250
+    target["STATUS CRASH"] = R.string.legacy_ext_c7633cf26bd67a
+    target["STATUS OS"] = R.string.legacy_ext_496743b4bfce8f
+    target["STATUS REGULASI AKTIF:"] = R.string.legacy_ext_3859b896c961ef
+    target["SUITE PEMELIHARAAN SISTEM"] = R.string.legacy_ext_61ecf45c4a2ae4
+    target["SUKSES"] = R.string.legacy_ext_767a24342c049d
+    target["SUMBER SUARA REKAMAN"] = R.string.legacy_ext_73f99313748d74
+    target["Saat tenang"] = R.string.legacy_ext_77fdeadcf77ae9
+    target["Safe baseline mode"] = R.string.legacy_ext_78fee12ccb1d73
+    target["Salin Hash"] = R.string.legacy_ext_ff7e6bd064fc24
+    target["Salin Laporan"] = R.string.legacy_ext_389357e23ccd7d
+    target["Salin Log"] = R.string.legacy_ext_2dbe624d52a6ea
+    target["Salin Path"] = R.string.legacy_ext_213d179f819dd2
+    target["Salin Profil"] = R.string.legacy_ext_c1414f6deeec65
+    target["Salin Ringkasan"] = R.string.legacy_ext_fb7671edca9d59
+    target["Salin Ringkasan Diagnostik"] = R.string.legacy_ext_0eec40a0dfd538
+    target["Salin Stack Trace"] = R.string.legacy_ext_e03fa5593b3d04
+    target["Salin profil aktif, SoC, versi modul & status sistem ke papan klip"] = R.string.legacy_ext_0231b384711b5b
+    target["Salin ringkasan daya, tegangan & audit kapasitas ke clipboard (format Markdown rapi)"] = R.string.legacy_ext_3005eed9c3be90
+    target["Samsung Exynos MFC Video Engine"] = R.string.legacy_ext_201727e2b94a52
+    target["Samsung Store Mode Bypass"] = R.string.legacy_ext_db34597c53c13f
+    target["Sangat Baik — Stabilitas Tinggi"] = R.string.legacy_ext_2d53cdf8ff56a1
+    target["Sangat Kuat"] = R.string.legacy_ext_31454964b0c0b2
+    target["Sangat Sehat (Sisa 90–100%)"] = R.string.legacy_ext_1ea0f5ad5575f0
+    target["Saturasi tegangan konstan (CV). Arus diturunkan bertahap untuk mencegah lithium plating pada anoda."] = R.string.legacy_ext_f8828b5abd330d
+    target["Saya paham dan izinkan Lynx membuka kontrol manual sementara"] = R.string.legacy_ext_4135890e72fe51
+    target["Scanner Properti Audio & BT HAL"] = R.string.legacy_ext_ba591084fe6c9f
+    target["Schedstats Mati"] = R.string.legacy_ext_1760cd5dfb85a6
+    target["Scroll Halaman Aktif"] = R.string.legacy_ext_a1da58b606a0b8
+    target["Sebagian besar frame drop (%d kali) dipicu oleh clock GPU yang turun saat gameplay. Disarankan mengunci Frekuensi Min ke level ~%d MHz di profil game ini agar frekuensi tidak kolaps."] = R.string.legacy_ext_59b788eb185517
+    target["Sebagian besar stutter terjadi saat beban GPU rendah (%d kali). Penyebab berasal dari CPU thread game atau I/O storage, bukan dari subsistem GPU."] = R.string.legacy_ext_2ff256cf02c540
+    target["Sebarkan pemrosesan paket data ke seluruh inti prosesor agar lebih lancar"] = R.string.legacy_ext_3bdce1c7f95870
+    target["Seberapa sering thread kernel memeriksa data di RAM yang belum disimpan ke memori internal"] = R.string.legacy_ext_93130edf569591
+    target["Sedang Mengompilasi Bytecode Aplikasi..."] = R.string.legacy_ext_c8be0b81685a52
+    target["Sedang Menguji..."] = R.string.legacy_ext_153973ffa94d03
+    target["Sedang Menulis Partisi..."] = R.string.legacy_ext_cb77045cf842e5
+    target["Segarkan Ringkasan"] = R.string.legacy_ext_abbb6e2af042b1
+    target["Segarkan Status"] = R.string.legacy_ext_6fffb06a1b8d82
+    target["Segarkan status haptic"] = R.string.legacy_ext_7ebf851edcc558
+    target["Seimbang (1080p)"] = R.string.legacy_ext_2d55016ca01daa
+    target["Seimbang (16-40%)"] = R.string.legacy_ext_d613bf3403ba5b
+    target["Seimbang (Balance)"] = R.string.legacy_ext_bcd8f248f03c2d
+    target["Seimbang (Rekomendasi Harian)"] = R.string.legacy_ext_0cb15eb521b7e3
+    target["Seimbang (Standar)"] = R.string.legacy_ext_eae8292b726328
+    target["Seimbang +20% FPS"] = R.string.legacy_ext_e527ee129eda18
+    target["Seimbang Default"] = R.string.legacy_ext_78efb34e49aa07
+    target["Seimbang ringan"] = R.string.legacy_ext_340b27216dec0b
+    target["Sejuk & Stabil"] = R.string.legacy_ext_117a765387ac8b
+    target["Selalu mengapung saat panel dock ditutup"] = R.string.legacy_ext_da036b4fc3c3fb
+    target["Selama beban"] = R.string.legacy_ext_64a0b8f2408d62
+    target["Selesai"] = R.string.legacy_ext_94388531abcfce
+    target["Seluruh aplikasi terpasang telah memiliki konfigurasi profil."] = R.string.legacy_ext_7830b726426db5
+    target["Seluruh cadangan partisi disimpan di folder /sdcard/Lynx/backups/. Anda dapat memulihkan (restore) citra kernel kapan saja secara langsung tanpa PC."] = R.string.legacy_ext_a319b000a95028
+    target["Seluruh setelan pada config.json akan diatur ulang ke standar Seimbang (Balance) yang aman. Partisi sistem dan cadangan di /sdcard/Lynx/ tidak akan dihapus."] = R.string.legacy_ext_70d8efec9e1aa8
+    target["Seluruh skala animasi, mode blur, cached apps freezer, buffer logd, batas proses game, dan pengaturan ADB akan dikembalikan persis ke nilai baseline sebelum diubah oleh Lynx."] = R.string.legacy_ext_77231724bcf933
+    target["Seluruh subsistem dikonfigurasi secara manual sesuai kebutuhan pengguna."] = R.string.legacy_ext_0cc998ee26e9f6
+    target["Seluruh thread CPU dalam batas normal"] = R.string.legacy_ext_464a1231cf0502
+    target["Sembunyikan Daftar Properti HAL"] = R.string.legacy_ext_6ddef5ddb9dabe
+    target["Sembunyikan Partisi Sistem & Virtual"] = R.string.legacy_ext_b304b2c5d4c5fb
+    target["Sembunyikan jendela apung, dock, dan HUD telemetri dari hasil rekaman video agar layar tetap bersih."] = R.string.legacy_ext_1cc8bccf34f74c
+    target["Semua"] = R.string.legacy_ext_42c76592cdc17c
+    target["Semua Aplikasi Berjalan Stabil"] = R.string.legacy_ext_3afe366092bae0
+    target["Semua Aplikasi Terdaftar"] = R.string.legacy_ext_94ef643a9dd687
+    target["Semua Cluster"] = R.string.legacy_ext_e5f834f3d025e6
+    target["Semua Kluster"] = R.string.legacy_ext_ac3dda5a175260
+    target["Semua aturan profil aplikasi berhasil dihapus"] = R.string.legacy_ext_4e2c0740b80b05
+    target["Semua berkas SWAP berhasil dinonaktifkan."] = R.string.legacy_ext_70d0b6c43de984
+    target["Semua game terpasang sudah terdaftar"] = R.string.legacy_ext_8f460aa992d75b
+    target["Semua parameter CPU, GPU, governor, thermal, dan I/O tuning akan dikembalikan secara aman ke konfigurasi bawaan pabrik OEM tanpa memodifikasi partisi flash."] = R.string.legacy_ext_1fd785d0237b40
+    target["Semua parameter CPU, GPU, governor, thermal, dan I/O tuning akan dikembalikan secara aman ke konfigurasi bawaan pabrik OEM."] = R.string.legacy_ext_7eb36be53bd5e4
+    target["Semua parameter CPU/GPU dipulihkan ke profil aman bawaan pabrik (Stock)."] = R.string.legacy_ext_ffe75eff79bc9d
+    target["Sensor Perangkat"] = R.string.legacy_ext_fa74d41166ef17
+    target["Sensor Termal Hardware Terdeteksi"] = R.string.legacy_ext_c17f8718aef9a9
+    target["Sensor fuel gauge kernel"] = R.string.legacy_ext_3a26479c58a034
+    target["Sensor siklus tidak tersedia pada kernel ini"] = R.string.legacy_ext_04dfc53ed765f0
+    target["Sentuh dan tahan bilah judul (header bar) di bagian atas jendela aplikasi, lalu geser ke posisi layar yang diinginkan."] = R.string.legacy_ext_dfc12bc6a7a12a
+    target["Sentuh tombol 'Pindai Sysfs' di atas untuk mendeteksi seluruh parameter kernel, OEM, dan vendor yang tersedia secara adaptif di perangkat Anda."] = R.string.legacy_ext_71fe4fa7550aaa
+    target["Server Kustom"] = R.string.legacy_ext_33c697a214fce6
+    target["Server menggunakan http:// tanpa enkripsi. Gunakan alamat https://."] = R.string.legacy_ext_02e71a7307cb67
+    target["Server tidak merespons uji ping"] = R.string.legacy_ext_a950bc81827a0e
+    target["Sesi benchmark berhasil dihapus"] = R.string.legacy_ext_0473d39eb9f158
+    target["Sesi pengujian berhasil dihapus"] = R.string.legacy_ext_8327f0cdbe149f
+    target["Sesuaikan batas kill memori per kategori proses (4 – 4096 MB)."] = R.string.legacy_ext_448b10f935dfab
+    target["Sesuaikan kapasitas memori transfer data otomatis mengikuti ukuran RAM"] = R.string.legacy_ext_0bc87a0a37b5a7
+    target["Sesuaikan parameter profil"] = R.string.legacy_ext_918f13e975f431
+    target["Setelan media berhasil dikembalikan ke bawaan stok!"] = R.string.legacy_ext_e2c6e83acfea38
+    target["Setiap pengujian charging yang dihentikan otomatis tersimpan secara lokal. Anda dapat membuka detail riwayat atau menghapus sesi kapan saja."] = R.string.legacy_ext_1e15f41b4f08bd
+    target["Setiap sesi benchmark yang selesai otomatis tersimpan secara lokal. Anda dapat membuka detail analitik atau menghapus sesi kapan saja."] = R.string.legacy_ext_8e4409dbfe48cd
+    target["Shader Pipeline dikembalikan ke mode standar"] = R.string.legacy_ext_d76f0d893fda0c
+    target["Shader cache lama yang rusak atau tidak cocok dengan driver grafis aktif dapat menyebabkan lag scroll di Chrome/Facebook dan stutter rendering pada game. Fitur ini membersihkan cache lama agar GPU mengompilasi ulang shader yang bersih."] = R.string.legacy_ext_d4bd3d41187bde
+    target["Siaga Data Seluler Cepat"] = R.string.legacy_ext_628e57decfdbf2
+    target["Siaga Penuh"] = R.string.legacy_ext_1e6d720068cf88
+    target["Siap Uji"] = R.string.legacy_ext_e353f821e5277b
+    target["Siapkan shader di latar belakang agar rendering game tetap lancar"] = R.string.legacy_ext_bbf17c998692b3
+    target["Siklus Aktif"] = R.string.legacy_ext_8baad49c74943f
+    target["Silakan beralih ke game dan lakukan rotasi kamera 3D atau pertempuran intensif."] = R.string.legacy_ext_6569f20fc8a6a6
+    target["Silakan reboot perangkat untuk memuat kernel/partisi baru."] = R.string.legacy_ext_c042f4a85b167c
+    target["Silakan reboot perangkat untuk menerapkan perubahan."] = R.string.legacy_ext_022089581abb3e
+    target["Simpan Baru"] = R.string.legacy_ext_0a1e866db272ad
+    target["Simpan Hasil Ini Sebagai Baseline Tuning"] = R.string.legacy_ext_0375a3771b9aa4
+    target["Simpan Kustomisasi"] = R.string.legacy_ext_03591de77d9545
+    target["Simpan Profil"] = R.string.legacy_ext_f7952d13e04fa3
+    target["Simpan Profil Kustom"] = R.string.legacy_ext_c733a541c00c5f
+    target["Simpan config.json & aturan per-aplikasi ke /sdcard/Lynx/"] = R.string.legacy_ext_2e30133fc70c0d
+    target["Simpan hasil saat ini sebagai patokan sebelum mengubah TCP/Qdisc"] = R.string.legacy_ext_e68245d59ecef5
+    target["Simpan kekuatan getar pilihan agar tetap aktif setelah restart."] = R.string.legacy_ext_df954cb4ea4667
+    target["Simpan snapshot profil aktif & jalankan health-check saat booting"] = R.string.legacy_ext_f8f6713bfc2480
+    target["Sinkron (Aman)"] = R.string.legacy_ext_0315a4b8e34b4f
+    target["Sinkronisasi animasi langsung ke panel fisik layar untuk mencegah tearing"] = R.string.legacy_ext_fd9e49b2812c3a
+    target["Sinkronisasi sensor termal kernel..."] = R.string.legacy_ext_d79f98f4cdd6ef
+    target["Sisipkan Pola Cepat (Snippet):"] = R.string.legacy_ext_15677035db8315
+    target["Sistem"] = R.string.legacy_ext_991f31a64b521d
+    target["Sistem & Daya"] = R.string.legacy_ext_793d09d9541de9
+    target["Sistem & Hardware"] = R.string.legacy_ext_6778a1cfd22dbf
+    target["Sistem & Keamanan"] = R.string.legacy_ext_1fcf906b109544
+    target["Sistem & Penjadwal Inti"] = R.string.legacy_ext_3187833d284b96
+    target["Sistem Android"] = R.string.legacy_ext_65929f882be966
+    target["Sistem Android bawaan mengontrol penuh seluruh penjadwalan dan daya."] = R.string.legacy_ext_30dd409e8f8a34
+    target["Sistem Bersih: Tidak ada daemon pembatas performa vendor aktif"] = R.string.legacy_ext_eb3e6c663c3b5f
+    target["Sistem Boot Normal & Bebas Panic"] = R.string.legacy_ext_920375272a9a5c
+    target["Sistem Stabil (Bebas Panic)"] = R.string.legacy_ext_d7d1d9e74c56a1
+    target["Sistem Stabil (Bebas Panic/Crash)"] = R.string.legacy_ext_f4c77ad3aa052d
+    target["Sistem Wakelock"] = R.string.legacy_ext_5ac66c129ece39
+    target["Sistem berjalan normal (Tidak ada rekaman Panic)"] = R.string.legacy_ext_00c6f2db6e4642
+    target["Sistem dipaksa masuk ke status Doze Deep Sleep."] = R.string.legacy_ext_188ebb4117c85a
+    target["Sistem sudah menggunakan konfigurasi bawaan OEM."] = R.string.legacy_ext_6239cfcdf4d966
+    target["Skala Animasi Sistem (Window, Transition, Animator)"] = R.string.legacy_ext_af7f3270d16af4
+    target["Skala Kepadatan %.2fx (xxhdpi)"] = R.string.legacy_ext_dd3738bd351fc9
+    target["Skala dinamis seimbang sesuai beban grafis"] = R.string.legacy_ext_7d955996c664c5
+    target["Skala linear 0–100% sesuai kapasitas driver kernel"] = R.string.legacy_ext_080f92fc395376
+    target["Skip Empty Damage (lossless) aktif"] = R.string.legacy_ext_c4ef791234aad9
+    target["Skip Empty Damage tidak didukung HWUI ROM ini"] = R.string.legacy_ext_afb7c55faf3a9b
+    target["Skrip akan dieksekusi dengan hak akses root (su). Perintah dapat dijalankan otomatis saat boot selesai."] = R.string.legacy_ext_668b8b3c57a273
+    target["Skrip berhasil dieksekusi tanpa error."] = R.string.legacy_ext_13c6f52db89a09
+    target["Skrip berhasil ditambahkan"] = R.string.legacy_ext_c6628099aaca50
+    target["Smart Tapering Aktif"] = R.string.legacy_ext_6b8b6eb98a0919
+    target["Socket Buffers adaptif RAM diterapkan"] = R.string.legacy_ext_956fa8e3d8eb18
+    target["Socket Buffers dipulihkan ke baseline OEM"] = R.string.legacy_ext_73fab68202c60e
+    target["Software throttling OEM dinonaktifkan untuk menjaga stabilitas FPS. Batas proteksi termal silikon kernel dan cutoff pengisian daya tetap aktif menjaga hardware."] = R.string.legacy_ext_4005f170102e2f
+    target["Software throttling dinonaktifkan • Proteksi silikon & baterai aktif"] = R.string.legacy_ext_98b7abf55c878c
+    target["Sound & Audio DAC"] = R.string.legacy_ext_424edf2b8c5459
+    target["SoundFX & Audio Effects Offload dinonaktifkan (ro.audio.ignore_effects=true)"] = R.string.legacy_ext_8ed33634614203
+    target["SoundFX & Audio Effects dikembalikan ke standar"] = R.string.legacy_ext_b3f6723db10df3
+    target["SoundVolume Effect Listener diaktifkan kembali"] = R.string.legacy_ext_d563cc698c9f2b
+    target["Spatial Audio & Multi-Channel Surround Engine diaktifkan"] = R.string.legacy_ext_424605b9b5a01f
+    target["Spatial Audio & Surround Engine"] = R.string.legacy_ext_043032e8baedf1
+    target["Spatial Audio Engine dinonaktifkan"] = R.string.legacy_ext_5c8043642410a3
+    target["Stabil"] = R.string.legacy_ext_9758a42dcfdb5f
+    target["Stabil & Dingin"] = R.string.legacy_ext_63af598fed8213
+    target["Stabil & Optimal"] = R.string.legacy_ext_35599fd1a79413
+    target["Stabil Dingin"] = R.string.legacy_ext_c0633aca0233ce
+    target["Stabilizer Aktif"] = R.string.legacy_ext_55a884ed12a14f
+    target["Standar"] = R.string.legacy_ext_f7c608d08a83df
+    target["Standar (Limit Sistem Android)"] = R.string.legacy_ext_7ce5dce311036b
+    target["Standar (Off)"] = R.string.legacy_ext_473460fda72779
+    target["Standar Adaptif OEM"] = R.string.legacy_ext_169a8463f63379
+    target["Standar Aman"] = R.string.legacy_ext_a4741754a4bd05
+    target["Standar Android"] = R.string.legacy_ext_2b774214a04b67
+    target["Standar Auto"] = R.string.legacy_ext_68604ad6c5abfb
+    target["Standar Bawaan"] = R.string.legacy_ext_5474b5f339c3f2
+    target["Standar OEM"] = R.string.legacy_ext_aeeb2eef38602b
+    target["Standar Pabrik"] = R.string.legacy_ext_42f8e2e08da1bb
+    target["Standar Seimbang"] = R.string.legacy_ext_fd7cde36048b63
+    target["Standar pabrik perangkat"] = R.string.legacy_ext_1a4abba4b23a22
+    target["Standar sRGB"] = R.string.legacy_ext_60c3ad24bfe285
+    target["Standar sRGB (Natural)"] = R.string.legacy_ext_4ecfb82aebfdd3
+    target["Standar: 256"] = R.string.legacy_ext_f48e274999665f
+    target["Standby / Baterai"] = R.string.legacy_ext_4cf335109c0249
+}
+
+private fun putLegacyUiChunk4(target: MutableMap<String, Int>) {
+    target["Status Aktif (ON)"] = R.string.legacy_ext_5e1e7ea492006e
+    target["Status Aturan"] = R.string.legacy_ext_e010467bb4b614
+    target["Status Bar"] = R.string.legacy_ext_2cafd599b90b0c
+    target["Status Bar Saja"] = R.string.legacy_ext_cd2d9392903623
+    target["Status Bar Saja (Hening)"] = R.string.legacy_ext_3e91592814424a
+    target["Status Doze dipulihkan ke siklus timer normal."] = R.string.legacy_ext_0944ca8903e73a
+    target["Status Frekuensi CPU"] = R.string.legacy_ext_39459f50fcef22
+    target["Status Integritas Kernel"] = R.string.legacy_ext_63ac386ed46e44
+    target["Status Nilai Parameter"] = R.string.legacy_ext_0c5e27769fd23f
+    target["Status Non-Aktif (OFF)"] = R.string.legacy_ext_c188c25bb01331
+    target["Status Otomasi"] = R.string.legacy_ext_accc1dd5c2cbd0
+    target["Status Slot & Tabel Blok Fisik"] = R.string.legacy_ext_afacff65f26d92
+    target["Status bind-mount & manipulasi file konfigurasi HAL"] = R.string.legacy_ext_faee364a5bdba1
+    target["Status lingkungan ROM, Audio HAL & hook PHH"] = R.string.legacy_ext_843dab7b770f22
+    target["Status runtime daemon, versi modul, root & chipset asli"] = R.string.legacy_ext_51da92d00f8d48
+    target["Status sinyal, kecepatan tautan & uji performa jaringan"] = R.string.legacy_ext_85c876b0bfb78c
+    target["Stay Awake saat charging diaktifkan."] = R.string.legacy_ext_8f400e917f90d4
+    target["Stay Awake saat charging dinonaktifkan."] = R.string.legacy_ext_27a9cc1221a962
+    target["Storage Berhasil Di-TRIM"] = R.string.legacy_ext_aeb1d0cadbc8b3
+    target["Suhu"] = R.string.legacy_ext_9337b98ca09912
+    target["Suhu & Energi"] = R.string.legacy_ext_3a1cb16ba743c4
+    target["Suhu CPU"] = R.string.legacy_ext_152715de754c17
+    target["Suhu GPU"] = R.string.legacy_ext_f35be51dac7945
+    target["Suhu Puncak"] = R.string.legacy_ext_0b1b9cb5bcfe90
+    target["Suhu Sel BMS"] = R.string.legacy_ext_3a579ac84c716e
+    target["Suhu Sensor CPU"] = R.string.legacy_ext_76926aa2e81f15
+    target["Suhu Sensor GPU"] = R.string.legacy_ext_f76edc389fb717
+    target["Suhu SoC"] = R.string.legacy_ext_9d89cbf38424bd
+    target["Suhu meningkat"] = R.string.legacy_ext_00a8f2472e839d
+    target["Suhu perangkat dapat meningkat jika digunakan tanpa pendingin eksternal pada iklim panas."] = R.string.legacy_ext_0e8ba6cea849fd
+    target["Sumbang Waktu Disk ke Entropi"] = R.string.legacy_ext_3422cefcf51d4c
+    target["Sunting langsung berkas konfigurasi termal OEM."] = R.string.legacy_ext_f82d2bcd19eccf
+    target["Super Fast Charging Dinonaktifkan (Mode Standar)"] = R.string.legacy_ext_dd7013d2f5a92a
+    target["Susunan Inti & ISA"] = R.string.legacy_ext_5b532fd69a4ab5
+    target["Swap ZRAM dimatikan (0 GB); halaman swap aktif akan dipindahkan ke RAM."] = R.string.legacy_ext_8e6281afc081b5
+    target["System Bluetooth Audio HAL (GSI A2DP Fix) diaktifkan & AudioServer dimuat ulang"] = R.string.legacy_ext_dd6c4291891406
+    target["System Bluetooth Audio HAL (GSI A2DP)"] = R.string.legacy_ext_acb8a0c3dca288
+    target["System Bluetooth Audio HAL dikembalikan ke Vendor HAL"] = R.string.legacy_ext_dd27733deae606
+    target["System Property Status"] = R.string.legacy_ext_aa6ca2d36ad523
+    target["TCP Fast Open dipulihkan ke baseline OEM"] = R.string.legacy_ext_bfc7a635988f78
+    target["TERDETEKSI REBOOT TIDAK WAJAR / KERNEL PANIC"] = R.string.legacy_ext_9ffd06ac169ad1
+    target["TERHUBUNG"] = R.string.legacy_ext_908a1cb0852008
+    target["TERSEDIA"] = R.string.legacy_ext_acabf631ec3467
+    target["TERSIMPAN"] = R.string.legacy_ext_ea1a382281cd0d
+    target["TERVERIFIKASI AKTIF"] = R.string.legacy_ext_a616b8e8a74e42
+    target["TIDAK TERSEDIA"] = R.string.legacy_ext_3e0eaead913959
+    target["TOTAL NODE"] = R.string.legacy_ext_010269bf3b053a
+    target["TRIM Penyimpanan"] = R.string.legacy_ext_bf1d3096dedfee
+    target["Tabel Frekuensi Kernel OPP (DVFS)"] = R.string.legacy_ext_0e9f70a4df5a3c
+    target["Tambah Manual"] = R.string.legacy_ext_501e2969f0f5ae
+    target["Tambah Skrip Shell Root Baru"] = R.string.legacy_ext_4df7271c57a5e8
+    target["Tambahkan aplikasi atau pindai game untuk mengatur profil performa khusus."] = R.string.legacy_ext_de66d289063ce6
+    target["Tampilan tajam & proporsional untuk konten YouTube / TikTok tanpa membebani sistem."] = R.string.legacy_ext_bac0d0bd344447
+    target["Tampilan, Layanan Ekosistem & Pemeliharaan"] = R.string.legacy_ext_7183d93c8a6c69
+    target["Tampilkan Partisi Sistem & Virtual"] = R.string.legacy_ext_d44f69d172226b
+    target["Tampilkan ikon transisi profil & status singkat sekaligus"] = R.string.legacy_ext_389d78c7b7311c
+    target["Tampilkan overlay FPS, suhu, & daya watt real-time"] = R.string.legacy_ext_ed5aa582ddc300
+    target["Tampilkan seluruh sakelar kompatibilitas PHH Treble GSI secara paksa pada ROM Custom/Porting non-GSI."] = R.string.legacy_ext_fbd5f083de2f56
+    target["Tanpa Suara (Mati)"] = R.string.legacy_ext_aadbd1d6e3749f
+    target["Tanpa boost CPU global yang menetap; governor tetap dinamis dan memberi akselerasi ringan saat aplikasi aktif."] = R.string.legacy_ext_71995593a55036
+    target["Target Batas Pengisian"] = R.string.legacy_ext_74b35670cbef0c
+    target["Target Pengaturan"] = R.string.legacy_ext_96d382505e2658
+    target["Target kapasitas bit saat kernel mengisi ulang cadangan entropi di latar belakang"] = R.string.legacy_ext_7e08bc44c6b83a
+    target["Target pengisian cadangan entropi di latar belakang."] = R.string.legacy_ext_03e0352d7387d7
+    target["Target volume serta profil I/O yang dikelola aktif"] = R.string.legacy_ext_6cd483ede67289
+    target["Tarik ikon sudut kanan bawah jendela untuk memperbesar atau memperkecil ukuran jendela secara bebas."] = R.string.legacy_ext_96de4a6d22ff18
+    target["Tautan latensi tinggi"] = R.string.legacy_ext_6ec9f739b89011
+    target["Tegangan Kerja Stabil"] = R.string.legacy_ext_a139d1cbe8264c
+    target["Teks header ikut bertransisi serasi saat notifikasi aktif"] = R.string.legacy_ext_3231c487a1fa72
+    target["Telemetri real-time 8-zona sensor termal fisik"] = R.string.legacy_ext_a8a0944aa21974
+    target["Tempatkan thread aplikasi utama langsung ke core bebas antrean (schedtune.prefer_idle)"] = R.string.legacy_ext_7ce13d6fd0987c
+    target["Temperatur Sel Baterai"] = R.string.legacy_ext_f2275587ca3a4d
+    target["Tentukan cara Lynx memberi tahu saat profil berpindah otomatis"] = R.string.legacy_ext_f6d43fa4b0ddd6
+    target["Tentukan profil frekuensi & alokasi core CPU"] = R.string.legacy_ext_46d29d1310c0ed
+    target["Tentukan setelan spesifik yang diterapkan saat profil ini aktif"] = R.string.legacy_ext_b15a93a2a3a40a
+    target["Terapkan & Muat Ulang Mediaserver"] = R.string.legacy_ext_3de7f1fe1b7b65
+    target["Terapkan Alokasi CPU Sets saat Boot"] = R.string.legacy_ext_19947c3299e6f8
+    target["Terapkan Efisiensi saat Boot"] = R.string.legacy_ext_5a408e444840e4
+    target["Terapkan Latensi"] = R.string.legacy_ext_242dd354600afd
+    target["Terapkan Otomatis saat Boot"] = R.string.legacy_ext_b3fc60eaad07e9
+    target["Terapkan algoritma TCP & stabilizer kustom"] = R.string.legacy_ext_b17cbf6b61b3a9
+    target["Terapkan batas AutoCut & tapering kustom"] = R.string.legacy_ext_328e2abf260fee
+    target["Terapkan bypass buffer MMAP & proteksi kustom"] = R.string.legacy_ext_ee966c4f7c3403
+    target["Terapkan pilihan saat boot"] = R.string.legacy_ext_aa38b6441fc9c6
+    target["Terapkan profil mitigasi suhu kustom"] = R.string.legacy_ext_f20454b97c1338
+    target["Terapkan rasio swap & MGLRU kustom"] = R.string.legacy_ext_abab6492052b52
+    target["Terdeteksi %d event thermal throttling. Disarankan menggunakan kipas pendingin (cooler) atau menurunkan sedikit refresh rate ke 90Hz/60Hz agar kestabilan frame tetap terjaga tanpa pemanasan berlebih."] = R.string.legacy_ext_99db1fe2cc5c4b
+    target["Terdeteksi Catatan Crash / Panic Kernel Sebelumnya"] = R.string.legacy_ext_f56fd14801c577
+    target["Terjadi kesalahan jaringan saat uji speedtest"] = R.string.legacy_ext_6de8f3678bd9f5
+    target["Terkunci di 2 Mbps (Software Mode)"] = R.string.legacy_ext_b65ad1b672d210
+    target["Termal"] = R.string.legacy_ext_bafab387eacf1b
+    target["Terputus (Baterai Murni)"] = R.string.legacy_ext_2cfd1a6d61a858
+    target["Tersambung (Online)"] = R.string.legacy_ext_f62c837c3e2acd
+    target["Tersedia"] = R.string.legacy_ext_227ffef55dc7d0
+    target["Tersimpan di Galeri & Movies/Lynx/"] = R.string.legacy_ext_f8212f81b84d89
+    target["Tetap Ubah ke Permissive"] = R.string.legacy_ext_a28275e2175a67
+    target["Thermal Stabil"] = R.string.legacy_ext_cadb5cebb3efb6
+    target["Thermal Throttling Aktif (Suhu %.1f°C memicu penurunan clock GPU)"] = R.string.legacy_ext_6716fb38481458
+    target["Thermal governor mengatur clock dinamis sesuai kurva OPP secara otomatis."] = R.string.legacy_ext_20965ca65b4b7a
+    target["Thermal mode restored to OEM Baseline / Balanced."] = R.string.legacy_ext_eb5601c4516bf8
+    target["Thread kernel kgsl_worker diprioritaskan di atas background tasks saat render frame berat."] = R.string.legacy_ext_6e2d8e40926666
+    target["Throughput bandwidth tinggi"] = R.string.legacy_ext_01cb2952b177b5
+    target["Tidak Ada Hasil"] = R.string.legacy_ext_d08d05700a88a8
+    target["Tidak Terhubung"] = R.string.legacy_ext_35e2af54bfa13e
+    target["Tidak Terpasang"] = R.string.legacy_ext_f2ec17dbc22750
+    target["Tidak ada APK Game Driver eksternal"] = R.string.legacy_ext_9e12b941e8b750
+    target["Tidak ada aplikasi pada filter ini"] = R.string.legacy_ext_53c266b6700421
+    target["Tidak ada blok writable di kelompok ini (terkunci MountX atau Read-Only)."] = R.string.legacy_ext_a90aa62916d082
+    target["Tidak ada blok writable yang dapat diubah (terkunci MountX atau Read-Only)."] = R.string.legacy_ext_ae8d7460a3b415
+    target["Tidak ada data sensor zona termal aktif."] = R.string.legacy_ext_aad190ba8e4772
+    target["Tidak ada decoder yang cocok dengan pencarian"] = R.string.legacy_ext_f1f33a7cd79d9c
+    target["Tidak ada error kritis MediaCodec / ExoPlayer terdeteksi."] = R.string.legacy_ext_05258a52c8abf8
+    target["Tidak ada insiden yang cocok dengan filter yang dipilih."] = R.string.legacy_ext_6bdd8bd7093c8d
+    target["Tidak ada kelompok penyimpanan (/sys/block/*/queue) yang tersedia pada kernel ini."] = R.string.legacy_ext_3faeafd0cb38c0
+    target["Tidak ada laporan force close atau freeze di Dropbox sistem"] = R.string.legacy_ext_b6f76606dae24f
+    target["Tidak ada parameter yang cocok dengan kriteria"] = R.string.legacy_ext_cd32fc73cca6ac
+    target["Tidak ada partisi boot yang terdeteksi."] = R.string.legacy_ext_7ce597ef4a4b62
+    target["Tidak ada proses yang menahan sistem. Penggunaan daya siaga berjalan optimal."] = R.string.legacy_ext_5cd06beaae12fb
+    target["Tidak ada snapshot baseline OEM yang tersimpan."] = R.string.legacy_ext_362311fc5830d6
+    target["Tidak dikompilasi di kernel ini"] = R.string.legacy_ext_8bb874830e7b6c
+    target["Tidak ditemukan rekaman kernel panic, ramoops pstore, atau crash kernel pada sesi boot terakhir."] = R.string.legacy_ext_fa4cb6df57a4ac
+    target["Tidak terbaca"] = R.string.legacy_ext_6790bbd9091d88
+    target["Tidak terdeteksi"] = R.string.legacy_ext_7d37dbbc1c9b74
+    target["Tidak terdeteksi di sistem"] = R.string.legacy_ext_6b2d15bec00afe
+    target["Tidak tersedia di kernel ini"] = R.string.legacy_ext_01796f80c72cef
+    target["Timpa Bawaan"] = R.string.legacy_ext_f92505d52fb41e
+    target["Timpa config.json aktif dengan cadangan dari /sdcard/Lynx/"] = R.string.legacy_ext_f148a3fc1de076
+    target["Tindakan ini akan mengembalikan seluruh governor CPU, frekuensi scaling, limit GPU, dan menghapus kunci watchdog darurat kembali ke setelan aman standar pabrik (OEM)."] = R.string.legacy_ext_8dc4653d0e421d
+    target["Tindakan ini akan menyinkronkan ulang pembacaan fuel gauge kernel dan mereset riwayat siklus berjalan (SOT, langkah penurunan 1%, serta statistik konsumsi aplikasi saat ini)."] = R.string.legacy_ext_5f5ac32ff7842e
+    target["Tinggi Jendela"] = R.string.legacy_ext_40f6cb255cee84
+    target["Tinggi Jendela (Vertikal)"] = R.string.legacy_ext_5f79fb4c960af1
+    target["Tinggi [-15]"] = R.string.legacy_ext_f6366fa3c0bc00
+    target["Tingkatkan daya tangkap & kecepatan paket Wi-Fi pada chip MediaTek"] = R.string.legacy_ext_cf53975c0520fc
+    target["Tips BBR: BBR bekerja paling stabil jika dipasangkan dengan qdisc 'fq' atau 'fq_codel', bukan pfifo_fast."] = R.string.legacy_ext_4b2fd3fde689cf
+    target["Tips: Perekaman layar dapat dimulai atau dihentikan kapan saja langsung dari tombol pintas sidebar in-game tanpa perlu keluar ke aplikasi Lynx Companion."] = R.string.legacy_ext_a9e13b8ef76065
+    target["Tips: Setiap jendela aplikasi yang aktif membutuhkan memori RAM sekitar 150-250 MB untuk virtual display. Disarankan untuk meminimalkan atau menutup jendela jika Anda memainkan game kompetitif yang haus memori."] = R.string.legacy_ext_04be4adae668fd
+    target["Toast Sistem"] = R.string.legacy_ext_c639bcbfaceb1c
+    target["Toast Standar Android"] = R.string.legacy_ext_104e8def9e75ba
+    target["Toleransi jeda respon interconnect GPU saat bangun dari idle. 0 µs untuk respon frame instan tanpa lag"] = R.string.legacy_ext_f94bae38dde8af
+    target["Toleransi panas tinggi • Target Trip 58°C"] = R.string.legacy_ext_ae9788d01a75af
+    target["Toleransi tinggi • Clock max"] = R.string.legacy_ext_4a022b45b21091
+    target["Tombol Pemicu"] = R.string.legacy_ext_53e3ccba2aa197
+    target["Top-App (Game & Aplikasi Aktif)"] = R.string.legacy_ext_86bf3033c47b09
+    target["Topologi Silikon & Kluster Inti"] = R.string.legacy_ext_9b4412178db1c6
+    target["Total Armor"] = R.string.legacy_ext_455304613edc0b
+    target["Total Kapasitas RAM"] = R.string.legacy_ext_d60bbf5e183399
+    target["Total Log"] = R.string.legacy_ext_8c1b65b555a9d9
+    target["Total Max HP"] = R.string.legacy_ext_c37747d1f6d037
+    target["Total Sample"] = R.string.legacy_ext_55b10bb5716c91
+    target["Total Transisi"] = R.string.legacy_ext_645a4b94cc4d49
+    target["Total Waktu Layar Mati (Deep Sleep + Siaga)"] = R.string.legacy_ext_ed94de78f2feac
+    target["Total partial wakelock time:"] = R.string.legacy_ext_556e45089e8211
+    target["Touch Boost & Digitizer Game Mode Aktif"] = R.string.legacy_ext_ba44cf2a49bfb5
+    target["TouchBoost Aktif"] = R.string.legacy_ext_3dd257659f4b85
+    target["Transisi frekuensi halus dan dinamis (1000 µs), latensi 10 ms. Sangat stabil, responsif untuk multitasking harian dengan efisiensi daya optimal."] = R.string.legacy_ext_d5721fba666b3f
+    target["Transisi gulir 120Hz, ketikan cepat, dan pergerakan bidikan (aim) merespons seketika tanpa jeda frekuensi."] = R.string.legacy_ext_7fbad2a7f3dead
+    target["Trim blok memori flash NAND yang tidak terpakai dan jalankan VACUUM defragmentasi database SQLite."] = R.string.legacy_ext_4995cd38f6c129
+    target["Trip point kustom & netralisasi pembatasan vendor"] = R.string.legacy_ext_9cbafae9ec2a89
+    target["Trip point kustom, netralisasi Joyose OEM & anti-dimming"] = R.string.legacy_ext_3116076208d029
+    target["Trip point profil harus 35–85°C"] = R.string.legacy_ext_644fbca698bcec
+    target["Tulis Partisi Sekarang"] = R.string.legacy_ext_082f133fe04c13
+    target["Tuning driver radio hardware diterapkan"] = R.string.legacy_ext_f44be98509766e
+    target["Turunkan resolusi render untuk mendongkrak kelancaran game berat secara instan tanpa merusak proporsi layar."] = R.string.legacy_ext_43dce4e99192b0
+    target["Tutup Daftar Blok Individual"] = R.string.legacy_ext_f8ac98abeb2763
+    target["Tutup Log"] = R.string.legacy_ext_b310e331e3136e
+    target["Tutup Panel Interface"] = R.string.legacy_ext_1027ea1f317cc6
+    target["Tutup Peringatan"] = R.string.legacy_ext_372a85329df91d
+    target["Tutup panel"] = R.string.legacy_ext_cc66baa5c85706
+    target["Tutup ▲"] = R.string.legacy_ext_85c6dffe4fd55a
+    target["UI Sistem"] = R.string.legacy_ext_1834ed3e8de082
+    target["URL Server HTTPS (LibreSpeed / File Uji)"] = R.string.legacy_ext_8d69127f6096e7
+    target["URL server kustom belum diisi."] = R.string.legacy_ext_76bf5f20bfae8e
+    target["URL server speedtest tidak valid"] = R.string.legacy_ext_7bcb604179ccf5
+    target["USB Audio Automatic Routing diaktifkan"] = R.string.legacy_ext_a2689631f1b94f
+    target["USB Audio Automatic Routing dinonaktifkan"] = R.string.legacy_ext_be35caaf8c1af5
+    target["USB Audio DAC"] = R.string.legacy_ext_0f80e41a4e458b
+    target["USB Audio DAC & Routing"] = R.string.legacy_ext_e7319980cae3b3
+    target["Ubah"] = R.string.legacy_ext_0d4e86dd43ca42
+    target["Ubah Kapasitas Target ZRAM"] = R.string.legacy_ext_11561c21ae8519
+    target["Ubah nama & parameter"] = R.string.legacy_ext_1d29be0ab3a773
+    target["Uji & Pilih Tercepat"] = R.string.legacy_ext_df97c97085f922
+    target["Uji 60s ➔"] = R.string.legacy_ext_f41c13403438f9
+    target["Uji Download selesai (endpoint hanya Download)"] = R.string.legacy_ext_648ba12889c57c
+    target["Uji Kecepatan & Kestabilan"] = R.string.legacy_ext_019b2154bcb45e
+    target["Uji Latensi"] = R.string.legacy_ext_e0a217999147f8
+    target["Uji Pacing ➔"] = R.string.legacy_ext_5c0070b36caacf
+    target["Uji Path"] = R.string.legacy_ext_60f3c4ddfd588b
+    target["Uji Path Node Sysfs / Procfs"] = R.string.legacy_ext_8e7ef9f4f6ff61
+    target["Uji Ping & Jitter"] = R.string.legacy_ext_f99cfa7df90611
+    target["Uji Respons Getar"] = R.string.legacy_ext_85ac5f8f705306
+    target["Uji Speedtest"] = R.string.legacy_ext_723c0f915f6a86
+    target["Uji Speedtest selesai"] = R.string.legacy_ext_1dd458f53e0b59
+    target["Uji cepat hemat data (~10–20 MB), cocok untuk jaringan seluler"] = R.string.legacy_ext_a4e9addba89064
+    target["Uji kecepatan unduh, unggah & kestabilan ping secara menyeluruh"] = R.string.legacy_ext_aedb3e36024e7d
+    target["Ukuran Baca-Awal (Read-Ahead)"] = R.string.legacy_ext_fab97e7f5ab35c
+    target["Ukuran Khusus Aplikasi Ini"] = R.string.legacy_ext_66afced2d70df8
+    target["Ukuran ZRAM minimal 128 MB (0.13 GB), atau pilih 0 GB untuk menonaktifkan."] = R.string.legacy_ext_2ec0e6dadd60cb
+    target["Ukuran ZRAM tidak valid."] = R.string.legacy_ext_873c8fde26a465
+    target["Ukuran berkas melebihi kapasitas partisi!"] = R.string.legacy_ext_08038929164d22
+    target["Ukuran memori grafis untuk kelancaran scrolling antarmuka."] = R.string.legacy_ext_982bc4f60d14cf
+    target["Ultra Smooth — Frame Pacing Sangat Stabil"] = R.string.legacy_ext_07ab595604b880
+    target["Unduh Cepat"] = R.string.legacy_ext_7a115322f432ba
+    target["Universal Android Video Engine"] = R.string.legacy_ext_042353d82abded
+    target["Unpark Semua Core (Anti-Stutter)"] = R.string.legacy_ext_4636d944daa631
+    target["Untuk ZRAM, 0 KB sangat disarankan agar pembacaan memori tetap instan."] = R.string.legacy_ext_fd7c3d6ce0e78f
+    target["User preferred display mode: null"] = R.string.legacy_ext_16fc581b2271b1
+    target["Utamakan decoder hardware OMX sambil tetap mempertahankan dukungan Codec2 jika tersedia."] = R.string.legacy_ext_9efb4fcf1a3fdb
+    target["Utamakan ping stabil & kurangi jeda saat bermain"] = R.string.legacy_ext_a31ad0fc3f2df9
+    target["Utilitas Pemeliharaan 1-Sentuh"] = R.string.legacy_ext_b08b6b6dee239c
+    target["VAULT CADANGAN & RESTORASI"] = R.string.legacy_ext_ab7b80935b18b1
+    target["VFS Cache Pressure (Penyimpanan Cache File)"] = R.string.legacy_ext_48a476e336b5a6
+    target["VIDEO"] = R.string.legacy_ext_dab2f4fa8539c2
+    target["VSync dikembalikan ke mode hybrid"] = R.string.legacy_ext_7f1622c2e35a04
+    target["Variasi Frametime Terdeteksi"] = R.string.legacy_ext_affe76fcfd8dff
+    target["Vendor & Sensor"] = R.string.legacy_ext_e108a9652753ff
+    target["Versi Mesin Kernel"] = R.string.legacy_ext_e4117742c64fb6
+    target["Versi protokol kontrol media Bluetooth (persist.bluetooth.avrcpversion) untuk kompatibilitas tombol TWS & head-unit mobil"] = R.string.legacy_ext_9d70121f30661c
+    target["Video"] = R.string.legacy_ext_bc17c1f0179a88
+    target["Video hasil rekaman otomatis terindeks ke Galeri / Google Photos dan tersimpan dalam format MP4 (H.264 / AAC)."] = R.string.legacy_ext_1dafc720a99acc
+    target["Visualisasi langkah penurunan daya per-1% dari kernel"] = R.string.legacy_ext_80522b4d99b81b
+    target["Volume dan filesystem aktif dalam kategori ini"] = R.string.legacy_ext_8b1877513d78cb
+    target["Vulkan Backend Aktif"] = R.string.legacy_ext_c52569f09c4e0f
+    target["Waktu Baterai"] = R.string.legacy_ext_211c63d514ce70
+    target["Waktu Jeda TCP Keepalive"] = R.string.legacy_ext_444494fe8262ef
+    target["Waktu Timeout Soket FIN"] = R.string.legacy_ext_2503cb8c054107
+    target["Waktu jeda antar pemindaian halaman KSM agar penggunaan CPU tetap hemat"] = R.string.legacy_ext_221eeffcb64e6b
+    target["Waktu maksimal data baru mengantre di RAM sebelum disimpan ke memori internal."] = R.string.legacy_ext_b052ab54548802
+    target["Waktu penahanan clock tinggi (menjaga FPS stabil)"] = R.string.legacy_ext_71dc7b9d0d4f7b
+    target["Waktu tidak diketahui"] = R.string.legacy_ext_b75dd3ed434609
+    target["Waktu tunggu (dalam detik) sebelum perangkat reboot otomatis saat kernel mengalami panic fatal (0 = jangan reboot)."] = R.string.legacy_ext_19e6bc4fa69f43
+    target["Warna Aksen Antarmuka"] = R.string.legacy_ext_ee87c57d647a15
+    target["Wi-Fi & Jaringan"] = R.string.legacy_ext_3e25428c6dc9ff
+    target["Wi-Fi & Jaringan Sistem"] = R.string.legacy_ext_31c8b555344411
+    target["Wi-Fi Low-Latency HAL dipulihkan"] = R.string.legacy_ext_70a6af897fad97
+    target["Wi-Fi Terhubung"] = R.string.legacy_ext_f5c4dfef916e8a
+    target["Wi-Fi low latency & prioritas paket"] = R.string.legacy_ext_1a824d2a148178
+    target["Window blurs tidak didukung pada Android < 12."] = R.string.legacy_ext_e9e067588f6f9c
+    target["Write Wakeup Threshold (Batas Isi Ulang)"] = R.string.legacy_ext_35872cdf592baa
+    target["ZRAM bekerja di dalam RAM. Ukuran Baca-Awal (Read-Ahead) 0 KB paling disarankan agar tetap responsif."] = R.string.legacy_ext_d37ba53de7281f
+    target["ZRAM berhasil dinonaktifkan."] = R.string.legacy_ext_6787b5b2f8dbe2
+    target["[Dmesg kosong atau tidak ada entri yang cocok dengan filter]"] = R.string.legacy_ext_c09bd733bb9835
+    target["[Log daemon lynxd masih kosong atau file belum dibuat]"] = R.string.legacy_ext_7d4b2447547d5f
+    target["audio/"] = R.string.legacy_ext_dbde7b610ba82d
+    target["kembali ke"] = R.string.legacy_ext_dc7cce66280ee9
+    target["manual select"] = R.string.legacy_ext_cc5c41e83a9796
+    target["mode "] = R.string.legacy_ext_6fb0167eb5706e
+    target["mode=freeform"] = R.string.legacy_ext_1eb3a5f4538394
+    target["swapoff gagal memindahkan halaman ZRAM kembali ke RAM (memori sistem sedang sibuk)."] = R.string.legacy_ext_1fdd3eb3de2fd8
+    target["video/"] = R.string.legacy_ext_65679de1d219f3
+    target["video/av01"] = R.string.legacy_ext_c6ca96901877a0
+    target["video/avc"] = R.string.legacy_ext_6fb227a3df0812
+    target["video/hevc"] = R.string.legacy_ext_596ea2cb8a7100
+    target["video/mp4"] = R.string.legacy_ext_aea6f28cdf71dd
+    target["video/x-vnd.on2.vp9"] = R.string.legacy_ext_9849f16879695b
+    target["| Persentase | Waktu Capai | Daya (W) | Arus (mA) | Suhu (°C) | Tahap IC |"] = R.string.legacy_ext_fcb8a641fd3f6c
+    target["• Akses Notifikasi: Memerlukan izin Notification Listener agar dapat mendeteksi pesan masuk dari aplikasi chat/pesan."] = R.string.legacy_ext_c876381dd40865
+    target["• Dynamic Zero-Latch Downclocking: Lynx secara cerdas menaikkan clock GPU ke \$631 - 950 MHz saat terjadi interaksi sentuh dan langsung menurunkannya ke \$300 MHz saat idle demi menghemat baterai."] = R.string.legacy_ext_e3a064192d39e5
+    target["• Maksimal (76-100%): Akselerasi instan tanpa kompromi daya."] = R.string.legacy_ext_335e80f8ad67f0
+    target["• Motherboard Bypass Charging: Fitur yang menyalurkan listrik dari kabel langsung ke motherboard ponsel saat bermain game, mencegah siklus pengisian baterai berulang dan menjaga suhu tetap dingin."] = R.string.legacy_ext_077a2dcc027c56
+    target["• Pengawasan Suhu Multi-Sensor: Menghindarkan SoC dari penurunan performa mendadak (*thermal throttling*) dengan menjaga batas toleransi panas di bawah ambang batas OEM."] = R.string.legacy_ext_05c81a31bc7251
+    target["• Sampling Rate Boost: Memaksa digitizer IC hardware ke kecepatan baca maksimal (hingga 240Hz/480Hz)."] = R.string.legacy_ext_105c41bae712c4
+    target["• Sampling Rate Boost: Meningkatkan touch report rate hingga batas maksimal hardware digitizer (240Hz - 480Hz)."] = R.string.legacy_ext_7ce9bd86e0029b
+    target["• Stabilitas Frame: Grafik gelombang bezier yang memvisualisasikan konsistensi frame tanpa stuttering."] = R.string.legacy_ext_5d17134fa7ce60
+    target["⚙️ MODE KUSTOM SIAGA"] = R.string.legacy_ext_ee90d5cefe9637
+    target["⚙️ Parameter Kustom"] = R.string.legacy_ext_5e2e5aebb0936a
+    target["⚠️ Colok charger untuk mengaktifkan Bypass"] = R.string.legacy_ext_cb19a13649f7b4
+    target["⚡ Boost RAM & Hapus Cache"] = R.string.legacy_ext_cbf4edf39e1378
+    target["⚡ CPU Big (Performa)"] = R.string.legacy_ext_a50c7458bf475d
+    target["⚡ MODE HYPER SIAGA"] = R.string.legacy_ext_0916600020a694
+    target["⚡ Mengekstrak paket dan menjalankan AnyKernel3 installer..."] = R.string.legacy_ext_9f41b7794b3bd2
+    target["⚡ Menuliskan citra ke partisi fisik via kernel I/O..."] = R.string.legacy_ext_54b30bd9bdf799
+    target["⚡ OTOMATIS"] = R.string.legacy_ext_b6da1a5d3a77ce
+    target["⚡ Override aktif"] = R.string.legacy_ext_72c2f20585d8d3
+    target["⚡ Sedang Membersihkan..."] = R.string.legacy_ext_464c75da5b7d3a
+    target["✅ Decoder video berhasil dipulihkan! Mediaserver telah di-restart bersih tanpa reboot."] = R.string.legacy_ext_a8aa94de4c68cf
+    target["✅ Layanan media berhasil dipulihkan & Mediaserver di-restart!"] = R.string.legacy_ext_0dde995acd7bc7
+    target["✅ Layanan media berhasil dipulihkan!"] = R.string.legacy_ext_6258673e7b62a0
+    target["✅ Pengaturan decoder berhasil diterapkan! Layanan media telah dimuat ulang bersih."] = R.string.legacy_ext_6ee940a71e15a6
+    target["✅ Shader cache berhasil dibersihkan & integritas pipeline GPU direfresh!"] = R.string.legacy_ext_d4bbe16b3be1b8
+    target["✎ Kustom"] = R.string.legacy_ext_7a453d858d1938
+    target["❄️ MODE SEJUK SIAGA"] = R.string.legacy_ext_a27b473933f2cc
+    target["❌ Flashing kernel gagal atau mengalami error."] = R.string.legacy_ext_359cc4e0bded8e
+    target["🌡️ Suhu"] = R.string.legacy_ext_351b3356a3b228
+    target["🎮 Throttling GPU Grafis"] = R.string.legacy_ext_790bb12d55e2bf
+    target["💾 Memori & ZRAM"] = R.string.legacy_ext_8679064d40349c
+    target["📦 Menjalankan Auto Pre-Flash Backup partisi boot aktif..."] = R.string.legacy_ext_1ca93e3ceed1c8
+    target["📦 Menjalankan Auto Pre-Flash Backup untuk pemulihan..."] = R.string.legacy_ext_138737b678a6fb
+    target["📱 Layar & Anti-Dimming"] = R.string.legacy_ext_0bc1ccf6ae415a
+    target["📶 Jaringan (WLAN)"] = R.string.legacy_ext_afbad6b6f7d771
+    target["🔄 Melakukan sinkronisasi memori NAND flash (sync)..."] = R.string.legacy_ext_05e47dc2ff355d
+    target["🔊 Kalibrasi Audio"] = R.string.legacy_ext_5c40f1019df418
+    target["🔋 Baterai"] = R.string.legacy_ext_3ae10e986aec61
+    target["🔋 Daya & Baterai"] = R.string.legacy_ext_d0b2e32d1ce8c9
+    target["🔋 Pengisian Baterai"] = R.string.legacy_ext_74bd0633b2f793
+    target["🔒 TLS AKTIF"] = R.string.legacy_ext_b1fc9bcd22230d
+    target["🔔 Notifikasi Termal"] = R.string.legacy_ext_d257eefe138b6a
+    target["🔥 Suhu & Termal"] = R.string.legacy_ext_54cb7110d0c51d
+    target["🖥️ Monitor Layar"] = R.string.legacy_ext_549689f25234ad
+    target["🛡️ Auto Pre-Flash Backup: AKTIF"] = R.string.legacy_ext_030430ee351e9e
+    target[" (Direkomendasikan)"] = R.string.legacy_ext2_7f36329490810a
+    target[" }}) dikelola otomatis oleh Android"] = R.string.legacy_ext2_d68d69c8296e82
+    target[").uppercase()} (AKTIF)"] = R.string.legacy_ext2_205da329187788
+    target[")}) — Read-Ahead lebih besar membantu mempercepat baca file besar."] = R.string.legacy_ext2_88a777b3f0f6a0
+    target[")}. Paket Game Driver eksternal tidak terpasang di ROM ini."] = R.string.legacy_ext2_fee5bca5612229
+    target["+30% (Agresif)"] = R.string.legacy_ext2_0a8f9275e59e56
+    target["100% Asli"] = R.string.legacy_ext2_ce74ffada1d6b6
+    target["20ms (Agresif)"] = R.string.legacy_ext2_604eb2f982ee61
+    target["24 Mbps • Ultra Studio (~180 MB/mnt)"] = R.string.legacy_ext2_2629469aa28d5c
+    target["256 • Sekuensial"] = R.string.legacy_ext2_be1b55ff94c631
+    target["512 • Besar"] = R.string.legacy_ext2_4ae2568a110919
+    target["512 • Maks"] = R.string.legacy_ext2_04c96ea69e944f
+    target["64 KB • Acak 4K"] = R.string.legacy_ext2_84dfda43ac5043
+    target["AAudio MMAP Direct DMA diaktifkan"] = R.string.legacy_ext2_bcc95f36fee2e8
+    target["ADB Wireless Keep-Alive dinonaktifkan"] = R.string.legacy_ext2_6bf646f432ae95
+    target["ADPF Render Hint Manager diaktifkan"] = R.string.legacy_ext2_a65cfa8f9ec9dc
+    target["ADPF Render Hint Manager dimatikan"] = R.string.legacy_ext2_4ace99a2087d2c
+    target["ALAT GAME"] = R.string.legacy_ext2_7db6c5da76366c
+    target["ALGORITMA TCP CONGESTION"] = R.string.legacy_ext2_421be4fc6033d2
+    target["ANR (MACET)"] = R.string.legacy_ext2_4075a978d8b377
+    target["ASoC Codec Pop/Click Idle Guard (pmdown_time=0) diaktifkan"] = R.string.legacy_ext2_352c3440e24a61
+    target["Adaptif"] = R.string.legacy_ext2_d781cd2d5ce9eb
+    target["Agresivitas ZRAM (Swappiness)"] = R.string.legacy_ext2_57d3f8a5b9fb09
+    target["Aktifkan"] = R.string.legacy_ext2_b2fe94f1043df6
+    target["Aktifkan Engine KCAL Kernel"] = R.string.legacy_ext2_9ba88a69f4161a
+    target["Aktifkan Override"] = R.string.legacy_ext2_5c9756d4d091a9
+    target["Aktivitas CPU Real-Time"] = R.string.legacy_ext2_e7f59947477049
+    target["Alasan Boot (Boot Reason)"] = R.string.legacy_ext2_b4a24a63ddd9ca
+    target["Algoritma Kernel Linux"] = R.string.legacy_ext2_0fb750e02817f0
+    target["Algoritma Transmisi (TCP)"] = R.string.legacy_ext2_bdda3de546e101
+    target["Alokasi Cache Tekstur"] = R.string.legacy_ext2_bd5f03aa0452e0
+    target["Analisis Frame SurfaceFlinger"] = R.string.legacy_ext2_c6c97ac6397c30
+    target["AnyKernel3 Flasher & Backup / Restore Citra Boot"] = R.string.legacy_ext2_c96827040c8c25
+    target["App Standalone (app.mountx)"] = R.string.legacy_ext2_d5fe47d71fb0e1
+    target["Asli (Native)"] = R.string.legacy_ext2_87d34518dfb489
+    target["Asynchronous Shader Pipeline diaktifkan"] = R.string.legacy_ext2_4e9494f385c2fc
+    target["Audit Fuel Gauge Kernel vs Spesifikasi"] = R.string.legacy_ext2_b7cfd27f77c682
+    target["Auto Run Boot"] = R.string.legacy_ext2_9fb215626a1a30
+    target["Auto-Cut 100% • Pengisian Dihentikan"] = R.string.legacy_ext2_fb7857f7f621cf
+    target["BACKEND ENGINE WINDOW"] = R.string.legacy_ext2_8724aff8d84f24
+    target["BASELINE OEM"] = R.string.legacy_ext2_4aa458bf953528
+    target["BENTUK ANTARMUKA UTAMA"] = R.string.legacy_ext2_5188fd02a8d7db
+    target["BUKA LIMIT FPS GAME"] = R.string.legacy_ext2_d3cf34d4fcbea1
+    target["Backend render Vulkan, buffer swapchain & shader cache"] = R.string.legacy_ext2_164e169a482bc3
+    target["Background (Tugas Latar Belakang)"] = R.string.legacy_ext2_1c233f109ff877
+    target["Basis Auto (AI)"] = R.string.legacy_ext2_7e5b6d93312d7e
+    target["Basis Mount"] = R.string.legacy_ext2_4340edabaf41c2
+    target["Batalkan Pengujian"] = R.string.legacy_ext2_3281e7a4c467be
+    target["Bebas"] = R.string.legacy_ext2_aae69c1b50e0cb
+    target["Bench Pengisian Sesi"] = R.string.legacy_ext2_3bde8e11ac1293
+    target["Bersih!"] = R.string.legacy_ext2_34a61eec64bc83
+    target["Besar"] = R.string.legacy_ext2_0370e213f85538
+    target["Bias Big Cores (-100 s/d +100)"] = R.string.legacy_ext2_f45c126686cdb5
+    target["Bias Little Cores (-100 s/d +100)"] = R.string.legacy_ext2_4378bb424a7de0
+    target["Bilah Samping"] = R.string.legacy_ext2_1ad87d67831d93
+    target["Bilah Samping (Edge Drawer)"] = R.string.legacy_ext2_7a71d6b3b41936
+    target["Bisu"] = R.string.legacy_ext2_4133c95e1a4273
+    target["Blok Loopback (loop*)"] = R.string.legacy_ext2_e6257d060beff0
+    target["Blok RAMDisk (ram*)"] = R.string.legacy_ext2_17fbebeecb9c66
+    target["Blok Target"] = R.string.legacy_ext2_f97beba7de873e
+    target["Blok ZRAM Swap (zram*)"] = R.string.legacy_ext2_159a00cdda3b8c
+    target["Bluetooth A2DP Crackle & Drift Guard diaktifkan"] = R.string.legacy_ext2_2f9934d2d9b17e
+    target["Bluetooth A2DP Drift Guard dinonaktifkan"] = R.string.legacy_ext2_d747534b275d3b
+    target["Bluetooth Absolute Volume dinonaktifkan (Volume HP & TWS terpisah)"] = R.string.legacy_ext2_8b79359158a557
+    target["Bluetooth HFP SWB HD Voice & NREC Bypass diaktifkan"] = R.string.legacy_ext2_80f317b6353697
+    target["Buka"] = R.string.legacy_ext2_a82a3cd50dd47b
+    target["Buka Forensik & Analisis Crash"] = R.string.legacy_ext2_f5f144f07d68da
+    target["Buka Ookla"] = R.string.legacy_ext2_03e972c82182ae
+    target["Buka Overlay"] = R.string.legacy_ext2_25e0b64024ed9a
+    target["Bypass (Rawan Error)"] = R.string.legacy_ext2_75a04470dcca3a
+    target["C-States Terintegrasi"] = R.string.legacy_ext2_4a6e7a592b15b5
+    target["CATATAN KARAKTERISTIK"] = R.string.legacy_ext2_0c24cc4b3c6172
+    target["COLOK CHARGER"] = R.string.legacy_ext2_8b69265d455300
+    target["COUNTDOWN TAKTIS REAL-TIME"] = R.string.legacy_ext2_6ae542687eeb88
+    target["CPU & Penjadwal"] = R.string.legacy_ext2_134b64f349a14e
+    target["Campuran (Game + Mikrofon)"] = R.string.legacy_ext2_787570dc091b2f
+    target["Cari"] = R.string.legacy_ext2_3f2275d79afbaf
+    target["Cari codec (mis. avc, hevc, vp9, mtk)..."] = R.string.legacy_ext2_2b6872774695e5
+    target["Cari keyword teks di dmesg..."] = R.string.legacy_ext2_c9445e7ca86d5b
+    target["Cari nama DNS, AdBlock, Quad9, Mullvad..."] = R.string.legacy_ext2_30348d143cea16
+    target["Clock Terkunci"] = R.string.legacy_ext2_c337c2e5bb3430
+    target["Codec Bluetooth, LDAC & AVRCP"] = R.string.legacy_ext2_429a273bf7e442
+    target["Compatibility Override (Kontrol PHH GSI)"] = R.string.legacy_ext2_baebb749c008b4
+    target["Compositor & Pipeline HWUI"] = R.string.legacy_ext2_7ed2905169229d
+    target["Contoh: Optimasi Cache I/O"] = R.string.legacy_ext2_92dbac5bbea0cb
+    target["Custom Hostname DoT"] = R.string.legacy_ext2_5f00dce732480a
+    target["DEEP SLEEP OPTIMAL"] = R.string.legacy_ext2_7deb15db364e32
+    target["DIBATALKAN"] = R.string.legacy_ext2_ac478810e4922d
+    target["DIBATASI"] = R.string.legacy_ext2_3de859a3a95734
+    target["DILINDUNGI"] = R.string.legacy_ext2_c4899f944f55d5
+    target["DIREKOMENDASIKAN"] = R.string.legacy_ext2_0f1605813e259e
+    target["DISTRIBUSI FRAMETIME LENGKAP"] = R.string.legacy_ext2_e3e409ff43a516
+    target["DISTRIBUSI FRAMETIME REAL-TIME"] = R.string.legacy_ext2_97f287efbc04d6
+    target["Dampak & Analisis Risiko Silikon"] = R.string.legacy_ext2_7f89500ae05067
+    target["Deteksi Crash, Last Kmsg, Dropbox & Daemon"] = R.string.legacy_ext2_2910a5d5b307c7
+    target["Dibatasi"] = R.string.legacy_ext2_7d49f28b648cee
+    target["Dicabut"] = R.string.legacy_ext2_d58300453525dd
+    target["Dinamis"] = R.string.legacy_ext2_d734932cd34e88
+    target["Dinamis (OEM Default)"] = R.string.legacy_ext2_08a4cda44d019e
+    target["Dinamis Auto"] = R.string.legacy_ext2_31171deca3708e
+    target["Direct DAC 32KB Offload Buffer diaktifkan"] = R.string.legacy_ext2_035d7e83b79586
+    target["Disk Dijaga"] = R.string.legacy_ext2_b6783393c55393
+    target["Disk Target"] = R.string.legacy_ext2_4a6b14b91a7e6d
+    target["Driver Hardware Kernel"] = R.string.legacy_ext2_b7a7c2afcc0e0f
+    target["Dua kolom kompak pro gaming"] = R.string.legacy_ext2_d04a689d9e6c85
+    target["EFISIENSI SIAGA & DEEP SLEEP"] = R.string.legacy_ext2_c4f9f757708c42
+    target["EGL Multi-File Shader Cache dimatikan"] = R.string.legacy_ext2_91aefefa3278c4
+    target["ENERGI MASUK"] = R.string.legacy_ext2_50e839c1b82c9d
+    target["Edit Skrip Shell"] = R.string.legacy_ext2_2cc2c7072c6d81
+    target["Efisien"] = R.string.legacy_ext2_537f9da0ab746d
+    target["Efisiensi"] = R.string.legacy_ext2_5e86dca0ac4fe3
+    target["Efisiensi Little"] = R.string.legacy_ext2_f9d1eb3f4f6cfa
+    target["Efisiensi Pemrosesan Antrean"] = R.string.legacy_ext2_29155a3144ed00
+    target["Eksternal"] = R.string.legacy_ext2_1afb97ed68984a
+    target["Ekstra"] = R.string.legacy_ext2_af94688a1e2129
+    target["Empat blok grid simetris"] = R.string.legacy_ext2_0a01a88d859fb4
+    target["Fine Media Volume Steps (30-Step Precision) diaktifkan"] = R.string.legacy_ext2_44bc87dd358551
+    target["Fitur Unggulan"] = R.string.legacy_ext2_c90beafb618a2d
+    target["Flush Buffer Log"] = R.string.legacy_ext2_390a9b7c3a4a8b
+    target["Freeform ROM Native"] = R.string.legacy_ext2_289a5e522f3807
+    target["GPU Wake Nice Priority (-20 s/d 19)"] = R.string.legacy_ext2_7b54d31d56901a
+    target["Game Murni"] = R.string.legacy_ext2_1ab6ea1373634a
+    target["Game Target"] = R.string.legacy_ext2_95f069b1ca0a1b
+    target["Ganti"] = R.string.legacy_ext2_0dfd02112e86f5
+    target["Gaya"] = R.string.legacy_ext2_d0a2b8720f8ca9
+    target["Gaya HUD konsol genggam"] = R.string.legacy_ext2_7e495b07c57635
+    target["Halus"] = R.string.legacy_ext2_d90ccd9a5797f2
+    target["Hening"] = R.string.legacy_ext2_29490cafcbc3b7
+    target["Hentikan & Catat Sesi"] = R.string.legacy_ext2_c0048b33dbab8f
+    target["Hi-Res 24-Bit PCM Offload & Sinc Resampler (Quality 7) diaktifkan"] = R.string.legacy_ext2_01cfb2b3bc93a0
+    target["Histori Benchmarking Siap"] = R.string.legacy_ext2_865c177fdd0da8
+    target["Identitas Kernel & Stabilitas Crash"] = R.string.legacy_ext2_efd80eb05272f4
+    target["Ikuti OEM"] = R.string.legacy_ext2_27e703e11a084c
+    target["In-Call Voice & Fluence Routing Fix diaktifkan"] = R.string.legacy_ext2_f6f462bfdfed25
+    target["Info Teknis & Path"] = R.string.legacy_ext2_a23f1aa99d3b49
+    target["Inspeksi Blok Individual (Lanjutan)"] = R.string.legacy_ext2_a944350466200b
+    target["Instan"] = R.string.legacy_ext2_745bc3fb144557
+    target["Integrasi MountX"] = R.string.legacy_ext2_6a5bff84d72c7d
+    target["Interkoneksi Bus"] = R.string.legacy_ext2_058e98c771b55a
+    target["Isolasi Tugas & CPU Sets"] = R.string.legacy_ext2_142fcc3fe8e27e
+    target["Jangan tampilkan lagi"] = R.string.legacy_ext2_638021bed95254
+    target["KATEGORI"] = R.string.legacy_ext2_71dd91c82519f3
+    target["KEKUATAN"] = R.string.legacy_ext2_e0eefd0bf1efff
+    target["KESEHATAN & KAPASITAS SEL"] = R.string.legacy_ext2_729c49dd9d3c9b
+    target["KESEHATAN FLASH (WEAR LEVEL)"] = R.string.legacy_ext2_02e04b73209f7e
+    target["KOMPILATOR"] = R.string.legacy_ext2_4303bffe6c5b28
+    target["Kalibrasi Hardware Panel (KCAL)"] = R.string.legacy_ext2_f1db1383f7e202
+    target["Kalibrasi Sekarang"] = R.string.legacy_ext2_f2bd2e23a6c73a
+    target["Kalkulator"] = R.string.legacy_ext2_617f3f74f3c613
+    target["Kapasitas Antrean Data"] = R.string.legacy_ext2_929a17aaa927f1
+    target["Kapasitas Desain OEM"] = R.string.legacy_ext2_c086089d6d49dc
+    target["Kapasitas EAS"] = R.string.legacy_ext2_1c3eacf893a5db
+    target["Kapasitas Fisik Aktual"] = R.string.legacy_ext2_c5a2269c727885
+    target["Kapasitas Sel Beroperasi Adaptif"] = R.string.legacy_ext2_7db781531fce61
+    target["Kapasitas Target ZRAM (GB)"] = R.string.legacy_ext2_fd611f01e80c73
+    target["Kapasitas Terserap"] = R.string.legacy_ext2_6f81f7816ca7a8
+    target["Kapsul Melayang (Atas)"] = R.string.legacy_ext2_74c7b6135dca4b
+    target["Kapsul Melayang (Bawah)"] = R.string.legacy_ext2_de9fda101c2854
+    target["Katalog Private DNS (DoT)"] = R.string.legacy_ext2_369dd868a773a6
+    target["Katalog Sysfs Dinamis Universal"] = R.string.legacy_ext2_5f078165680f07
+    target["Kategori Dikunci oleh MountX"] = R.string.legacy_ext2_426f1e396b6e15
+    target["Kebijakan Hotplug & Core Parking"] = R.string.legacy_ext2_47acc129cc3c8c
+    target["Kecepatan Unduh"] = R.string.legacy_ext2_83eec2d9228c91
+    target["Kecepatan Unduh, Unggah & Kestabilan Ping"] = R.string.legacy_ext2_5ed70d7dfa55d9
+    target["Kecepatan Unggah"] = R.string.legacy_ext2_7c47ad9df96315
+    target["Kembalikan"] = R.string.legacy_ext2_730165921e59b9
+    target["Kembalikan Setelan Media?"] = R.string.legacy_ext2_568e0a9e714686
+    target["Kernel Panic, Dropbox Crash, Log Daemon & Ring Buffer Dmesg"] = R.string.legacy_ext2_3016712d2c2fd0
+    target["Kernel menolak perubahan VM page-cluster"] = R.string.legacy_ext2_1fc442a27da9b5
+    target["Kernel menolak perubahan ambang entropi"] = R.string.legacy_ext2_7c39323b197b10
+    target["Ketik nilai..."] = R.string.legacy_ext2_04795e1fd893c1
+    target["Klik Singkat (25ms)"] = R.string.legacy_ext2_d0837b4e9365a7
+    target["Kompak"] = R.string.legacy_ext2_596f17613ef88d
+    target["Kompaksi RAM"] = R.string.legacy_ext2_919c482f5d7fc9
+    target["Kompensasi VBAT LRA diaktifkan"] = R.string.legacy_ext2_ddce13ccebeaae
+    target["Kompensasi VBAT LRA dinonaktifkan"] = R.string.legacy_ext2_43fbe2dfbdbaee
+    target["Koneksi Kabel / Ethernet"] = R.string.legacy_ext2_726fa09d1a9ade
+    target["Konfigurasi & Diagnostik"] = R.string.legacy_ext2_872e52a345fdf3
+    target["Konfigurasi Granular C-States Kernel"] = R.string.legacy_ext2_ed11fe3ff37964
+    target["Konfigurasi Parameter Charging di Tuning Engine"] = R.string.legacy_ext2_be8827e0d01729
+    target["Konfigurasi Vendor OEM"] = R.string.legacy_ext2_0367f091b78f5a
+    target["Konfigurasi komputasi CPU & GPU"] = R.string.legacy_ext2_8d3328181a70f3
+    target["Konsol Log Kernel (dmesg)"] = R.string.legacy_ext2_e1c303a61e1f9b
+    target["Kontrol Hardware"] = R.string.legacy_ext2_7f21291e52c5d0
+    target["LANGKAH OPP"] = R.string.legacy_ext2_f3939bc256185f
+    target["LEVEL OPP / POWER"] = R.string.legacy_ext2_53c9ba8c93003c
+    target["LLCC-DDR Dinamis"] = R.string.legacy_ext2_b5f252aafdefb6
+    target["LOG RIWAYAT PENGUJIAN"] = R.string.legacy_ext2_e350dc6a09a3d5
+    target["LOG TERMINAL FLASHING REAL-TIME"] = R.string.legacy_ext2_eccc06813e1037
+    target["Lab Benchmark & Optimasi"] = R.string.legacy_ext2_d29347f36a5e06
+    target["Langkah clock hardware fisik GPU & pemetaan Power Level driver"] = R.string.legacy_ext2_1b88385e1dc9d4
+    target["Lanjutan"] = R.string.legacy_ext2_4bf84aed5c7f69
+    target["Latar Belakang"] = R.string.legacy_ext2_6fa312a0722174
+    target["Latar Depan"] = R.string.legacy_ext2_63f1c4a3d9faad
+    target["Latar [+10]"] = R.string.legacy_ext2_d95203effc8a4d
+    target["Lemah"] = R.string.legacy_ext2_ae7a1049c11944
+    target["Lengkap"] = R.string.legacy_ext2_fd1f28e18dec89
+    target["Lihat Buffer Mentah Kmsg / Dropbox"] = R.string.legacy_ext2_e45ff05a43af5d
+    target["Log Diagnostik Decoder Terakhir:"] = R.string.legacy_ext2_eb9cbeb7c2df49
+    target["MATRIKS KAPABILITAS VULKAN & HARDWARE"] = R.string.legacy_ext2_66609a0f5725ad
+    target["MEMERIKSA ENCODER..."] = R.string.legacy_ext2_5711b89f92110b
+    target["METADATA SESI REBOOT TERAKHIR"] = R.string.legacy_ext2_6eb5ed71f5e31c
+    target["METRIK ANALITIK SURFACEFLINGER"] = R.string.legacy_ext2_bc58a96a31866b
+    target["MONITOR STABILITAS ANDROID"] = R.string.legacy_ext2_9d116951ddf965
+    target["Maks 60 FPS"] = R.string.legacy_ext2_42efae5cf814e0
+    target["Maks Clock"] = R.string.legacy_ext2_884794c6da0a9f
+    target["Maks OPP"] = R.string.legacy_ext2_e32d9379e2c1eb
+    target["Maksimalkan kecepatan unduh & streaming"] = R.string.legacy_ext2_39b7063a58514f
+    target["Maksimum"] = R.string.legacy_ext2_2b16b5a5f7ef60
+    target["Manajer Root"] = R.string.legacy_ext2_94d94a06bfc870
+    target["Media Eksternal Terpasang"] = R.string.legacy_ext2_7a83e3ec6a1b8f
+    target["Memadatkan ZRAM swap, membersihkan cache kernel L1/L2/L3 (drop_caches 3), dan merapikan log crash."] = R.string.legacy_ext2_21fe37f44d3e76
+    target["Memantau penggunaan RAM"] = R.string.legacy_ext2_ef75e1f2e369fb
+    target["Membaca ring buffer kernel..."] = R.string.legacy_ext2_5bae07c567aeef
+    target["Membersihkan Cache Latar..."] = R.string.legacy_ext2_14301d9d60e2fa
+    target["Membersihkan Shader..."] = R.string.legacy_ext2_e34ff057f99b80
+    target["Membersihkan..."] = R.string.legacy_ext2_46bcf900f93306
+    target["Membuat Arsip Diagnostik..."] = R.string.legacy_ext2_2eef738e290dbe
+    target["Memeriksa..."] = R.string.legacy_ext2_2e34c11916658a
+    target["Memerlukan Penyelidikan"] = R.string.legacy_ext2_09f921b10f4a7f
+    target["Memilih..."] = R.string.legacy_ext2_010316b541e2c6
+    target["Memproses..."] = R.string.legacy_ext2_5f2061cbdf8fe6
+    target["Memulihkan Decoder..."] = R.string.legacy_ext2_488935689f1db7
+    target["Menerapkan..."] = R.string.legacy_ext2_18859b5b24f963
+    target["Mengekspor..."] = R.string.legacy_ext2_53aaace7dec924
+    target["Menguji Ping..."] = R.string.legacy_ext2_ebabd3ef04d3d4
+    target["Menguji..."] = R.string.legacy_ext2_5af5f43738983c
+    target["Merestart Layanan Media..."] = R.string.legacy_ext2_ac2b2180f08f83
+    target["Metrik"] = R.string.legacy_ext2_b3750f4e13abcc
+    target["Mikro-Tweak Penjadwal Silikon"] = R.string.legacy_ext2_1ae0aa5a96fc62
+    target["Mikrofon Saja"] = R.string.legacy_ext2_4b6e6afc12042d
+    target["Monitor Tautan & Radio"] = R.string.legacy_ext2_f33f13ee85d94a
+    target["Naik"] = R.string.legacy_ext2_6614c11e559be2
+    target["Nama / Label Skrip"] = R.string.legacy_ext2_be59c9e2bf87ce
+    target["Nama: "] = R.string.legacy_ext2_2c738c93e27d4d
+    target["Netralkan Pembatasan OEM (Joyose / GOS)"] = R.string.legacy_ext2_2dfd629d726891
+    target["Nilai Armor / Resist"] = R.string.legacy_ext2_ca8b5b64963067
+    target["Nilai Parameter"] = R.string.legacy_ext2_5e767c638a6c14
+    target["Nonaktifkan Feedback"] = R.string.legacy_ext2_d0073e758fd868
+    target["Nonaktifkan Phantom Process Guard"] = R.string.legacy_ext2_bdd52b0ba8cc32
+    target["Nonaktifkan Verifier Install APK via ADB"] = R.string.legacy_ext2_457b91aed794d7
+    target["Nonaktifkan ZRAM (0 GB)"] = R.string.legacy_ext2_581ae60526943e
+    target["Nonaktifkan ZRAM?"] = R.string.legacy_ext2_1e414f66beeb74
+    target["OEM Plafon"] = R.string.legacy_ext2_3245840c1e1dd3
+    target["OFF: Nol latency bangun ALU shader (Esports)"] = R.string.legacy_ext2_d7c2196b7f675f
+    target["OFF: System Cache bersama CPU/DSP"] = R.string.legacy_ext2_fa590cd527dec5
+    target["OUTPUT LOG DEXOPT"] = R.string.legacy_ext2_56ce7bc1c828af
+    target["Opsi"] = R.string.legacy_ext2_69e55a8d5bb165
+    target["Opsi Dev"] = R.string.legacy_ext2_20040b844f842b
+    target["Opsi Lanjutan & Persistensi"] = R.string.legacy_ext2_96b87da6bcaa08
+    target["Optimal (0 Terlewat)"] = R.string.legacy_ext2_99ba8b0282f896
+    target["Optimasi Driver Radio Hardware"] = R.string.legacy_ext2_487b5268169e77
+    target["Optimasi Driver Radio MediaTek"] = R.string.legacy_ext2_d7fe15e7310e93
+    target["Optimasi Driver Radio Qualcomm"] = R.string.legacy_ext2_55990f26504ede
+    target["Optimasi Driver Radio Unisoc"] = R.string.legacy_ext2_010fc87bcf9da8
+    target["Optimasi I/O Storage, RAM & Kernel"] = R.string.legacy_ext2_2e4a7f22fc2ac2
+    target["Optimasi Sinyal & Radio Wi-Fi"] = R.string.legacy_ext2_8eee256c81640c
+    target["Optimasi blok UFS / eMMC"] = R.string.legacy_ext2_e9fbed875f6e72
+    target["Optimasi silikon hardware GPU & respon sentuhan"] = R.string.legacy_ext2_023c2ddee1c957
+    target["Overlay melayang bebas"] = R.string.legacy_ext2_acb208f0b360e4
+    target["PANDUAN & GESTUR PENGGUNAAN"] = R.string.legacy_ext2_7db054c24553b7
+    target["PARAMETER SUBSISTEM TAMBAHAN"] = R.string.legacy_ext2_2cae912d34f5ac
+    target["PENURUN RESOLUSI GAME (BOOSTER FPS)"] = R.string.legacy_ext2_97a12e07f3994a
+    target["PETUNJUK VENDOR KERNEL (#):"] = R.string.legacy_ext2_bf7dd6bbd58bb9
+    target["PING NORMAL"] = R.string.legacy_ext2_25edd182556323
+    target["PING UNDUH"] = R.string.legacy_ext2_9ef7cad8392dd4
+    target["PING UNGGAH"] = R.string.legacy_ext2_8a7832ebbf226e
+    target["PINTASAN PRESET METRIK"] = R.string.legacy_ext2_8b67e6f37a1f67
+    target["PREDIKAT STABILITAS"] = R.string.legacy_ext2_5f467223c6e95a
+    target["PROGRES LEVEL"] = R.string.legacy_ext2_61134d0156e12e
+    target["Panduan"] = R.string.legacy_ext2_d9cef3b0218926
+    target["Parameter & Proteksi MountX"] = R.string.legacy_ext2_d0c3c410955a36
+    target["Parkir Big"] = R.string.legacy_ext2_e72585278b3f06
+    target["Pemulihan & Reboot"] = R.string.legacy_ext2_94ec2c0cfb22e8
+    target["Pemulihan Media Stok & Default"] = R.string.legacy_ext2_6ee3c084d71f1b
+    target["Pencatatan Statistik Disk (I/O Stats)"] = R.string.legacy_ext2_ccbbe27c17561c
+    target["Pengelola Skrip Shell & Boot"] = R.string.legacy_ext2_ae94c868494e5e
+    target["Penggunaan RAM Fisik"] = R.string.legacy_ext2_761d033979043f
+    target["Penguat sinyal register chip codec (dB Gain)"] = R.string.legacy_ext2_991a0867ef26ae
+    target["Pengujian dibatalkan"] = R.string.legacy_ext2_5a03a4222b3374
+    target["Penjadwal"] = R.string.legacy_ext2_5bbcadac3855db
+    target["Penjadwal I/O (Scheduler)"] = R.string.legacy_ext2_e3fd555ed4178c
+    target["Penjadwal Sadar Energi (Energy-Aware EAS)"] = R.string.legacy_ext2_30abcef4a752ea
+    target["Penjenuhan"] = R.string.legacy_ext2_6efd750d4adc99
+    target["Penjenuhan Halus (CV Tapering)"] = R.string.legacy_ext2_2305e433bbc26b
+    target["Penyeimbangan"] = R.string.legacy_ext2_eb74fe76994747
+    target["Penyesuaian Fleksibel & Anti-Throttling"] = R.string.legacy_ext2_7a9e5e7ba1089b
+    target["Penyetelan Framework & Kelancaran UI"] = R.string.legacy_ext2_71838fb2228a57
+    target["Penyetelan bilah navigasi dan optimasi kompilasi Ahead-Of-Time (AOT)."] = R.string.legacy_ext2_3ef7a7ad2b1ad9
+    target["Perbaikan Bluetooth bisu, efek DSP & telepon GSI"] = R.string.legacy_ext2_a2940eb4e37675
+    target["Perbarui Patokan"] = R.string.legacy_ext2_5da5eee7324c7c
+    target["Perbarui Skrip"] = R.string.legacy_ext2_7f1fe640b2b28b
+    target["Percepat Koneksi Awal (Fast Open)"] = R.string.legacy_ext2_9cdc66fad89ef3
+    target["Peredam Log Konsol Kernel (Printk Silent)"] = R.string.legacy_ext2_d2226d711c0536
+    target["Perekam"] = R.string.legacy_ext2_9045c4a27ba763
+    target["Perekam frame BLAST, kalkulasi jank 1% low & log sesi"] = R.string.legacy_ext2_47be51b67980fb
+    target["Perintah Shell (Bash/Sh Root)"] = R.string.legacy_ext2_719144b88eb24e
+    target["Persentase Pengurangan Damage (Armor)"] = R.string.legacy_ext2_9675e07eb548e3
+    target["Platform hardware engine & verifikasi pengembang"] = R.string.legacy_ext2_4049bbf86e2a73
+    target["Policy 0 (Efisiensi) — Clock"] = R.string.legacy_ext2_d684395ae5dfe7
+    target["Port USB"] = R.string.legacy_ext2_fd78f6ea287260
+    target["Pra-Pemuatan Efek Visual (Async Shader)"] = R.string.legacy_ext2_178b24d538dcb5
+    target["Prioritas Core Menganggur (Prefer Idle)"] = R.string.legacy_ext2_2f6403e314a84e
+    target["Prioritas Hardware OMX"] = R.string.legacy_ext2_db0e19c171dd00
+    target["Prioritas RAM vs ZRAM"] = R.string.legacy_ext2_ea25f408743bbf
+    target["Prioritas kgsl_worker (Wake Nice)"] = R.string.legacy_ext2_bb588d101d2c1b
+    target["Prioritas scheduling kernel Linux thread kgsl_worker (-20 s/d 19)"] = R.string.legacy_ext2_d168bef1854569
+    target["Prioritas scheduling thread kernel GPU (-20 tertinggi s/d 19)"] = R.string.legacy_ext2_abb81eec64fe87
+    target["Prioritas scheduling thread kernel kgsl_worker (-20 tertinggi s/d 19 terendah)."] = R.string.legacy_ext2_688c50bac93363
+    target["Private DNS & Pemblokir Iklan"] = R.string.legacy_ext2_0df76ae61391f8
+    target["Proporsi SOT, deep sleep & estimasi sisa pemakaian"] = R.string.legacy_ext2_9f7fd7adba6406
+    target["Pulsa Panjang (200ms)"] = R.string.legacy_ext2_fe8501700994be
+    target["Pure Hardware VSync diaktifkan"] = R.string.legacy_ext2_36a384bf43a80b
+    target["Pusat Alat & Lab"] = R.string.legacy_ext2_c5616d1387b264
+    target["Qualcomm Fluence Dual-Mic Noise Suppression Bypass diaktifkan"] = R.string.legacy_ext2_49f624057668ea
+    target["Qualcomm aptX Adaptive R2.2 & TWS+ dinonaktifkan"] = R.string.legacy_ext2_a1bbc04972f9da
+    target["RAM FISIK"] = R.string.legacy_ext2_7aeaae20b3880d
+    target["RAM Terpakai"] = R.string.legacy_ext2_463cbaa74e32a9
+    target["RASIO SWAPPINESS"] = R.string.legacy_ext2_2d3cc985394724
+    target["REGISTER CHARGER & ADC FISIK"] = R.string.legacy_ext2_60bd3f2e5a27b3
+    target["REKAMAN BUFFER MENTAH (RAW KMSG)"] = R.string.legacy_ext2_2797ca1d40c289
+    target["REKOM"] = R.string.legacy_ext2_8000a669f8c93a
+    target["RESPAWNED / SIAP!"] = R.string.legacy_ext2_325e46bff89403
+    target["RESPON SENTUHAN (TOUCHBOOST)"] = R.string.legacy_ext2_f1fc6ebecc489b
+    target["RIWAYAT SESI BENCHMARK"] = R.string.legacy_ext2_30daace5754c18
+    target["Rasio Integritas Sel Nyata"] = R.string.legacy_ext2_8b9ff96f68f0c5
+    target["Reboot Abnormal"] = R.string.legacy_ext2_45aebaca4499f0
+    target["Redam Gangguan Pemindaian Latar"] = R.string.legacy_ext2_9ef740b96b50c2
+    target["Reduksi fragmentasi kernel"] = R.string.legacy_ext2_29a4bcf39e44ba
+    target["Register hardware, power collapse & scheduling kernel"] = R.string.legacy_ext2_71dc7e37506198
+    target["Regulasi Adaptif (Balanced CC)"] = R.string.legacy_ext2_c366fc86a6a4fe
+    target["Regulasi OEM"] = R.string.legacy_ext2_4631531d5aa0ba
+    target["Rekaman Terakhir Siap Diputar"] = R.string.legacy_ext2_c728f4a361c112
+    target["Rekomendasi"] = R.string.legacy_ext2_2bc288eda676af
+    target["Reload AudioServer & Pemulihan OEM"] = R.string.legacy_ext2_9de2a84050110a
+    target["Resistansi Internal Sel (ESR)"] = R.string.legacy_ext2_7418ebf1b6271b
+    target["Resolusi"] = R.string.legacy_ext2_19165bf777fe5b
+    target["Rotasi WALT, C-State Aware, EAS & I/O Boost"] = R.string.legacy_ext2_1da5e1f1a3c4f2
+    target["SBC Dual-Channel HD (SBC XQ High Bitrate) diaktifkan"] = R.string.legacy_ext2_97c6f1c4a8503a
+    target["SBC Dual-Channel HD dinonaktifkan"] = R.string.legacy_ext2_b7bd3a48e2bc62
+    target["SIAGA"] = R.string.legacy_ext2_2ac52644dc0d24
+    target["SINYAL RSSI"] = R.string.legacy_ext2_7f588a2c143d41
+    target["STOK"] = R.string.legacy_ext2_c751c378b1019e
+    target["STUDIO PENGUJIAN PENGISIAN"] = R.string.legacy_ext2_c7eb05cc337156
+    target["STUDIO PEREKAM GAME LYNX"] = R.string.legacy_ext2_bc37e0d3f746db
+    target["STUDIO PROFILER FRAME PACING"] = R.string.legacy_ext2_06978f3c0d4902
+    target["Seluler"] = R.string.legacy_ext2_9656bc1db8ea76
+    target["Sembunyikan Buffer Mentah"] = R.string.legacy_ext2_8a22e2861f0c99
+    target["Sembunyikan Disk Writeback (Dirty Pages)"] = R.string.legacy_ext2_52fec6169c44a6
+    target["Sembunyikan Info Teknis"] = R.string.legacy_ext2_1a8e7e8d5decca
+    target["Sensitivitas mikro Novatek, pelindung bezel, SPI clock & IRQ Big-Core"] = R.string.legacy_ext2_e1bc598a1c464a
+    target["Siaga"] = R.string.legacy_ext2_e75b9e8d257ab0
+    target["Siaga Pengujian Frame Rate & Jitter"] = R.string.legacy_ext2_680d5533b98aa0
+    target["Siaga Pengujian Laboratorium"] = R.string.legacy_ext2_23359d989cb5e5
+    target["Siap"] = R.string.legacy_ext2_791fdbfcb8c516
+    target["Sinkronisasi ADPF Render Thread (Hint Manager)"] = R.string.legacy_ext2_9878d8b1925de3
+    target["Sinkronisasi Hardware VSYNC"] = R.string.legacy_ext2_24c8b901f3d8a9
+    target["Sinkronisasi Morpher Header"] = R.string.legacy_ext2_57a9ecaf567e1e
+    target["Skip Empty Damage dinonaktifkan"] = R.string.legacy_ext2_65d0d21da11c81
+    target["Snapshot & Pemulihan OEM"] = R.string.legacy_ext2_7ebc14062e541f
+    target["SoundVolume Effect Listener (libvolumelistener.so) dinonaktifkan"] = R.string.legacy_ext2_edca70759c5f40
+    target["Stabilisasi kurva OPP • Menahan FPS drop • Trip 52°C"] = R.string.legacy_ext2_261ad98ee35f22
+    target["Stabilkan respon sinyal, redam gangguan scan & siaga seluler"] = R.string.legacy_ext2_1a502631f05a86
+    target["Stealth Overlay (Anti-Bocor)"] = R.string.legacy_ext2_fe98fc5b3d7b1d
+    target["Sumber Buffer Log"] = R.string.legacy_ext2_631838475bd08a
+    target["SurfaceFlinger Window Blurs membutuhkan Android 12+ (SDK 31)"] = R.string.legacy_ext2_6b3f3a053347e9
+    target["Sustained • Bebas Drop FPS"] = R.string.legacy_ext2_32b623a3018db9
+    target["System Background (Daemon Kernel)"] = R.string.legacy_ext2_a9e46c10b84838
+    target["TAHAPAN REGULASI AKHIR"] = R.string.legacy_ext2_f1ab7ca21b15e8
+    target["TEMA & GAYA VISUAL OVERLAY"] = R.string.legacy_ext2_45ab9a436e13a3
+    target["TEMPLAT ACUAN (BASE TEMPLATE)"] = R.string.legacy_ext2_eded2852db778b
+    target["TERKALIBRASI PRIMA"] = R.string.legacy_ext2_04f75dd6917314
+    target["TERPASANG"] = R.string.legacy_ext2_b7c4821737c212
+    target["TERSERAP"] = R.string.legacy_ext2_4b9c4ad4700d2b
+    target["TERVERIFIKASI"] = R.string.legacy_ext2_b5525acadb8d98
+    target["TERVERIFIKASI MTK"] = R.string.legacy_ext2_08556bda2d8da3
+    target["TERVERIFIKASI QCOM"] = R.string.legacy_ext2_cd18e914229e0e
+    target["Tambah Skrip"] = R.string.legacy_ext2_b19b9c674eb9ba
+    target["Tampilkan Ringkas (5 Teratas)"] = R.string.legacy_ext2_daeac771ddeb43
+    target["Tegangan & Level Sel"] = R.string.legacy_ext2_09aafadb42fe36
+    target["Tegangan Akhir"] = R.string.legacy_ext2_6fb624be32ac3d
+    target["Tegangan Sel"] = R.string.legacy_ext2_633f8759b4afa9
+    target["Teks transparan ultra-minimalis"] = R.string.legacy_ext2_03d3ae38abd208
+    target["Telemetri temperatur real-time per-zona hardware"] = R.string.legacy_ext2_cc7742371003a6
+    target["Tentukan perilaku clock & scaling governor GPU"] = R.string.legacy_ext2_032cd9eae21a88
+    target["Terapkan 6-Tier"] = R.string.legacy_ext2_91bd97587b7242
+    target["Terapkan Live"] = R.string.legacy_ext2_7deceac51282ef
+    target["Terbuka"] = R.string.legacy_ext2_d79b3f5531ebdd
+    target["Terkunci"] = R.string.legacy_ext2_d723775d16911c
+    target["Terpilih"] = R.string.legacy_ext2_ed61c947db6bf0
+    target["Terproteksi"] = R.string.legacy_ext2_709ed9de91ad2f
+    target["Tersuai"] = R.string.legacy_ext2_76e7faf4e5102d
+    target["Touch Micro-Sense & Presisi"] = R.string.legacy_ext2_6140a553fec439
+    target["Treble Siap Tuning"] = R.string.legacy_ext2_21d462b1a5614f
+    target["Tuning Mandiri"] = R.string.legacy_ext2_472432660b1793
+    target["Turun"] = R.string.legacy_ext2_dc6bf6b3177d89
+    target["USB OTG / Drive USB"] = R.string.legacy_ext2_220507e51bc5c0
+    target["Ukuran"] = R.string.legacy_ext2_67d288e1f31907
+    target["Ukuran ZRAM"] = R.string.legacy_ext2_0e67e80a4657db
+    target["Urutan Posisi di Dock"] = R.string.legacy_ext2_09414f761082aa
+    target["VERSI KERNEL"] = R.string.legacy_ext2_8e2911e080e065
+    target["VM & Entropi"] = R.string.legacy_ext2_dfaf4a5a122322
+    target["Verifikasi Integritas Node Sysfs"] = R.string.legacy_ext2_a13f38aede46c1
+    target["Vertikal ala RivaTuner"] = R.string.legacy_ext2_131f7742666f37
+    target["Ya, Terapkan"] = R.string.legacy_ext2_f8b370108944da
+    target["contoh: abcdef.dns.nextdns.io"] = R.string.legacy_ext2_1a6909ad1d20ae
+    target["• Frame Time Pacing: Konsistensi render antar frame. Grafik datar (flat line) menandakan sinkronisasi GPU dan Display HWC sempurna."] = R.string.legacy_ext2_2cd6d6ecbb5543
+    target["≈ %.1f Wh aktual"] = R.string.legacy_ext2_bb0f5a9a2c2e8f
+    target["● KABEL"] = R.string.legacy_ext2_4004177fbd5f8d
+    target["● SELULER"] = R.string.legacy_ext2_68ff77f4bf280a
+    target["⚡ Memproses FSTRIM /data..."] = R.string.legacy_ext2_a7d8ee356c32ee
+    target["⚡ Optimalkan Storage (FSTRIM)"] = R.string.legacy_ext2_24eb98299a19a0
+    target["✓ Sukses (Exit: 0)"] = R.string.legacy_ext2_c3d85b4dfa2344
+    target["⭐ REKOMENDASI LYNX"] = R.string.legacy_ext2_2790450c183168
+    target["0 • 1 hal (ZRAM)"] = R.string.legacy_deep_199f43cb587e80
+    target["0 • Bebas"] = R.string.legacy_deep_f809bf7fb86711
+    target["1 - Selalu Izinkan (Anti-OOM Game Berat)"] = R.string.legacy_deep_15e56f90782c3e
+    target["10 • Utamakan RAM"] = R.string.legacy_deep_dd24904a99b0f0
+    target["> Diuji melalui **Lynx Kernel Manager — Lab Benchmark & Optimasi**"] = R.string.legacy_deep_af6d8f2971cfce
+    target["Adreno Touch-Wake (Bangun GPU via Sentuhan)"] = R.string.legacy_deep_48cc95a61d59a9
+    target["Aktivasi swap (swapon /dev/block/zram0) ditolak kernel."] = R.string.legacy_deep_631442697f8035
+    target["BBR generasi terbaru"] = R.string.legacy_deep_e33face76089ee
+    target["Bebas / Auto"] = R.string.legacy_deep_b1e65a37bdb158
+    target["Booster Memori Cepat:\n\n• Membersihkan cached pagecache, dentries, dan inodes kernel Linux.\n• Mengembalikan RAM bebas ke aplikasi game untuk mencegah micro-stutter."] = R.string.legacy_deep_f833ac77024b53
+    target["Bypass Thermal Throttling GPU Samsung"] = R.string.legacy_deep_f8cd895501e7a7
+    target["Cache dibersihkan via lynxd."] = R.string.legacy_deep_7337c3fb863343
+    target["Catat waktu cooldown, formasi lawan, atau strategi game di sini...\n(Tersimpan otomatis)"] = R.string.legacy_deep_0c6272b8ad3e54
+    target["Clock GPU"] = R.string.legacy_deep_3f3262e459fc9d
+    target["Clock GPU, Driver Boost & Refresh Rate"] = R.string.legacy_deep_62192c0936a74e
+    target["FPS Game"] = R.string.legacy_deep_ef33ab9fb4e1ef
+    target["Filter ketat ramah anak + SafeSearch YouTube/Google"] = R.string.legacy_deep_1939d0d243e303
+    target["Fitur Real Hardware Bypass Charging membutuhkan pasokan daya listrik langsung dari adaptor/kabel charger.\n\nJika bypass diaktifkan saat kabel belum terhubung, baterai akan terisolasi sementara tidak ada pasokan listrik eksternal, sehingga ponsel seketika mengalami brownout (drop daya) dan langsung mati/reboot.\n\nSilakan colokkan kabel charger terlebih dahulu sebelum mengaktifkan fitur ini."] = R.string.legacy_deep_8068e399d574c0
+    target["Fitur ini menetapkan batas bawah utilitas (uclamp / schedtune / perfserv_ta_boost) agar frekuensi langsung melonjak saat aplikasi di layar aktif atau disentuh.\n\n"] = R.string.legacy_deep_05baf945297af8
+    target["Fluktuatif — Perlu Optimasi"] = R.string.legacy_deep_3042d52fdf3d29
+    target["GPU Driver Subsistem"] = R.string.legacy_deep_0c5a22ff84f3b0
+    target["Inisialisasi loop stress test GPU..."] = R.string.legacy_deep_5dc4079317817e
+    target["Kernel mendukung sched_util_clamp"] = R.string.legacy_deep_0c05e24223485a
+    target["Kernel menolak perubahan Dirty Expire"] = R.string.legacy_deep_3fae40816a9c45
+    target["Kernel menolak perubahan VM Stat Interval"] = R.string.legacy_deep_f33bc94a77bc8a
+    target["Kernel menolak perubahan Writeback Interval"] = R.string.legacy_deep_284da5c1700cc6
+    target["Kombo Impor"] = R.string.legacy_deep_3ac21920570b62
+    target["Koneksi USB Host"] = R.string.legacy_deep_f5e7815fc5a851
+    target["Kritis (Sisa <10%)"] = R.string.legacy_deep_88764d866f070f
+    target["Layanan Seluler & Telepon"] = R.string.legacy_deep_e357237dde7b2a
+    target["Mengeksekusi aturan kustom...\n"] = R.string.legacy_deep_342e470b05d901
+    target["Menghubungi server edge..."] = R.string.legacy_deep_430d2aea15eaea
+    target["Menginstal modul Lynx Deity...\n"] = R.string.legacy_deep_9835480f8a8da9
+    target["Mengubah SELinux ke mode Permissive akan menonaktifkan penegakan akses wajib Android. Modul root atau kernel kustom tertentu mungkin membutuhkannya, namun perlindungan partisi sistem terhadap eksploitasi akan menurun.\n\nApakah Anda yakin ingin melanjutkan?"] = R.string.legacy_deep_ffb169a1ff98e3
+    target["Mengukur Idle Ping & Jitter..."] = R.string.legacy_deep_81b7d6350685f5
+    target["Metrik Performa Layar:\n\n"] = R.string.legacy_deep_5207d1a6ca307c
+    target["No-log, bebas filter & mendukung QNAME minimization"] = R.string.legacy_deep_da15b5a61a76c8
+}
+
+private fun putLegacyUiChunk5(target: MutableMap<String, Int>) {
+    target["Node Kernel: /proc/sys/kernel/sched_util_clamp_min & /dev/stune/top-app/schedtune.boost\n\n"] = R.string.legacy_deep_aa80b54b107da4
+    target["Node Kernel: /proc/sys/kernel/sched_util_clamp_min, /dev/stune/top-app/schedtune.boost, & /proc/perfmgr/boost_ctrl/eas_ctrl\n\n"] = R.string.legacy_deep_d9abe3b7bd3c12
+    target["Normal (Bebas Throttling)"] = R.string.legacy_deep_2b558f45db85e0
+    target["Overlay Game, Telemetri Real-Time & Alat Taktis"] = R.string.legacy_deep_19811b7d393daf
+    target["Pad Uji Sentuh Interaktif:\n\nSentuh, ketuk, atau geser beberapa jari bersamaan di dalam area pad untuk menguji responsivitas sampling layar (Hz), latensi interval (ms), dan kehalusan pelacakan posisi multi-touch secara real-time."] = R.string.legacy_deep_c31766175bebfb
+    target["Port USB Laptop / PC"] = R.string.legacy_deep_ff64f6c41575b4
+    target["Putar"] = R.string.legacy_deep_e40012f803acbc
+    target["REKOMENDASI"] = R.string.legacy_deep_15ac64713c479f
+    target["RUTE UTAMA"] = R.string.legacy_deep_4e749305b389df
+    target["Rekomendasi: 65536 s/d 131072"] = R.string.legacy_deep_807b54b5fd4267
+    target["Ring Buffer Kernel Real-Time"] = R.string.legacy_deep_9444812dae27dd
+    target["Seluler Data"] = R.string.legacy_deep_a69e7c388e0e05
+    target["Siap menguji kecepatan & kestabilan ping"] = R.string.legacy_deep_25b405c70c30f0
+    target["Sinyal Seluler"] = R.string.legacy_deep_4c9ae2ebbf0aef
+    target["Storage I/O Flush:\n\n• Menjalankan TRIM pada partisi NAND /data untuk menghapus residu blok.\n• Mencegah micro-stutter saat game me-load asset tekstur besar secara streaming."] = R.string.legacy_deep_9fcce2d18fcc61
+    target["Stutter Non-GPU (%d%% Load - Bottleneck CPU / Thread UI / Garbage Collection)"] = R.string.legacy_deep_cff0ef37124703
+    target["Sysfs Lanjutan, Printk & Kernel Safety"] = R.string.legacy_deep_7880266c63e3c2
+    target["Tahan packet loss Wi-Fi/Seluler"] = R.string.legacy_deep_5ee45ce4da232a
+    target["UTAMA"] = R.string.legacy_deep_54e4b285b105b8
+    target["Ukuran Cluster Swap Page (2^N)"] = R.string.legacy_deep_5e0dd1bb8e474c
+    target["ZRAM dinonaktifkan (0 GB)"] = R.string.legacy_deep_38fb1ca950f99d
+    target["seluruh proteksi termal OEM. Direkomendasikan HANYA dengan phone cooler eksternal.\n\n"] = R.string.legacy_deep_f82617fc355b5a
+    target["• 1% Low: Mengukur persentil 1% frame terlambat. Jika FPS rata-rata 60 namun 1% Low drop ke 25, Anda akan merasakan micro-stuttering yang mengganggu.\n\n"] = R.string.legacy_deep_fc6a68a4ab5abb
+    target["• Animasi Kilau Tepi: Menampilkan garis cahaya animasi di sekeliling bezel layar saat ada notifikasi masuk saat bermain game.\n\n"] = R.string.legacy_deep_f90fc45411d162
+    target["• Esports Low-Latency Touch: Memaksa responsivitas touch event ke prioritas tertinggi di subsistem Android InputReader.\n\n"] = R.string.legacy_deep_ca571f1cf84cab
+    target["• Esports Low-Latency: Prioritas real-time SCHED_FIFO pada thread InputReader & InputDispatcher Android.\n\n"] = R.string.legacy_deep_88dfd47b0ca288
+    target["• FPS (Frames Per Second): Jumlah frame grafis aktual yang berhasil dirender dan disajikan per detik.\n\n"] = R.string.legacy_deep_91ff4f27ac6adc
+    target["• Frame Time (ms): Durasi waktu penyusunan tiap frame (idealnya 16.6ms untuk 60Hz, 11.1ms untuk 90Hz, 8.3ms untuk 120Hz).\n\n"] = R.string.legacy_deep_59905a0e52aedb
+    target["• Gaming (41-75%): Mengunci frekuensi menengah-atas demi stabilitas FPS.\n"] = R.string.legacy_deep_dfeabb3442816d
+    target["• Hemat Daya (0-15%): Standar OEM, efisiensi baterai maksimal.\n"] = R.string.legacy_deep_56b858f394843d
+    target["• Kernel CPU Touch Boost: Memaksa governor CPU melompat ke frekuensi tertinggi seketika jari menyentuh layar.\n\n"] = R.string.legacy_deep_209bcbd1606fbc
+    target["• Kluster BIG / Prime: Inti berperforma tinggi dengan clock frekuensi puncak untuk rendering frame game dan kalkulasi fisika 3D.\n\n"] = R.string.legacy_deep_b58abc6197b9b9
+    target["• Kluster LITTLE: Inti CPU hemat daya yang menangani thread latar belakang sistem operasi dan aplikasi chat.\n\n"] = R.string.legacy_deep_5c38409ece946c
+    target["• Kompresi ZRAM: Linux mengompresi halaman memori yang jarang diakses langsung di RAM menggunakan algoritma LZ4, mencegah ponsel melakukan disk swapping lambat ke penyimpanan internal.\n\n"] = R.string.legacy_deep_616c3de3450611
+    target["• Override hanya mengubah nilai sysfs kernel pada sesi berjalan dan tidak memodifikasi file config.conf maupun database app.mountx.\n• Saat layanan MountX dipicu atau perangkat reboot, aturan MountX akan kembali menjadi default kecuali diubah permanen di MountX."] = R.string.legacy_deep_72e9d081f06131
+    target["• Rekaman otomatis dipecah menjadi beberapa segmen jika batas waktu 3 menit tercapai (pembatasan AOSP).\n• Rekaman yang dihentikan mendadak saat game force-close akan secara otomatis dipulihkan saat Lynx Companion dibuka kembali."] = R.string.legacy_deep_45138734beee8b
+    target["• Seimbang (16-40%): Menghilangkan touch latency & stutter animasi.\n"] = R.string.legacy_deep_3bd477e483400d
+    target["🛡️ Memverifikasi integritas dan batasan ukuran..."] = R.string.legacy_deep_e595320d5b14b2
+    target["0.25x (Kilat)"] = R.string.legacy_polish_43e4b5c9d65802
+    target["Tersimpan permanen lintas sesi"] = R.string.legacy_polish_8d06e2afea2ece
+    target["0% – 85% • Pengisian optimal sesuai batas charger"] = R.string.legacy_md3_8baf200ee4f4c1
+    target["200% (Maks)"] = R.string.legacy_md3_54d62e0a9f7d1a
+    target["Abaikan efek DSP vendor untuk mengatasi suara pecah, sember, atau pemutar musik crash."] = R.string.legacy_md3_08b1dfc1ccf760
+    target["Adreno Frekuensi Aktif"] = R.string.legacy_md3_8373c0b5fcf5bb
+    target["Aktif (1)"] = R.string.legacy_md3_3230cfc8caa2b0
+    target["Aktifkan GPU Mode Ekstrem?"] = R.string.legacy_md3_dc2d9bb654bde2
+    target["Aktifkan Spatializer Android & alokasi uClamp efek 3D untuk separasi arah suara."] = R.string.legacy_md3_d2756b23c78866
+    target["Aktifkan ekstensi aptX Adaptive R2.2 & dual-stream TWS+ untuk menekan delay suara."] = R.string.legacy_md3_abc9d79b9461ba
+    target["Aktifkan resampler AudioFlinger kualitas tertinggi & offload PCM 24-bit ke DAC."] = R.string.legacy_md3_e3eefb3cd26ddb
+    target["Aktifkan suara 32 kHz & matikan NREC vendor agar audio game tidak mendem saat mic aktif."] = R.string.legacy_md3_91edc35323819b
+    target["Anda akan menuliskan berkas langsung ke partisi fisik. Pastikan daya baterai mencukupi."] = R.string.legacy_md3_a698345ab0331f
+    target["Android Dropbox merekam kegagalan eksekusi aplikasi atau watchdog timeout. Saat ini sistem bersih tanpa riwayat crash."] = R.string.legacy_md3_406de9f1bb0236
+    target["Aplikasi / Proses Aktif"] = R.string.legacy_md3_cbc9e12ca79568
+    target["Arus masuk maks"] = R.string.legacy_md3_fa83dc5e0a49dc
+    target["Auto Pre-Flash Backup aktif: partisi lama dicadangkan otomatis sebelum penulisan blok."] = R.string.legacy_md3_0afd6ffdfe25e6
+    target["Batalkan & Tutup"] = R.string.legacy_md3_bb252acb7aff72
+    target["Batalkan Benchmark Berjalan?"] = R.string.legacy_md3_385a5154412fdd
+    target["Batas 75°C mengaktifkan mode Safety Dominant dan menonaktifkan software throttling OEM. Disarankan menggunakan pendingin eksternal."] = R.string.legacy_md3_0be8b25c0e15a5
+    target["Belum ada entri log daemon."] = R.string.legacy_md3_801a1f920ec876
+    target["Belum ada log untuk disalin"] = R.string.legacy_md3_1dba44baba0d09
+    target["Beralihlah ke game dan gerakkan kamera 3D atau gameplay untuk merekam kestabilan frame pacing."] = R.string.legacy_md3_96edcdb44b1e3e
+    target["Beralihlah ke game dan lakukan rotasi kamera 3D atau gameplay intensif."] = R.string.legacy_md3_ea9ca712ad81ea
+    target["Berjalan dalam Mode Root Mandiri. Untuk mengaktifkan Smart-AI daemon & Charging Bypass, pasang modul root Lynx."] = R.string.legacy_md3_005aeb9370ca44
+    target["Bersihkan Buffer Log?"] = R.string.legacy_md3_be4c8eec97665b
+    target["Bersihkan Sekarang"] = R.string.legacy_md3_1fe16780b85d32
+    target["Bersihkan Shader Cache GPU?"] = R.string.legacy_md3_d91b353cc746f5
+    target["Cadangan disimpan di /sdcard/Lynx/backups/ dan dapat dipulihkan langsung tanpa PC."] = R.string.legacy_md3_ae331bd6b67802
+    target["Cadangkan partisi aktif otomatis sebelum penulisan"] = R.string.legacy_md3_8ef58c8a28b18a
+    target["Cegah codec ALSA/ASoC tidur terlalu cepat saat jeda agar bebas bunyi 'pop/klik'."] = R.string.legacy_md3_c79669695ea64f
+    target["Cegah pengalihan suara otomatis ke port USB-C saat memasang cooler, hub, atau dock."] = R.string.legacy_md3_ad29ec1d91caae
+    target["Clock Puncak"] = R.string.legacy_md3_b863af0cf2a2ab
+    target["Daya & Suhu"] = R.string.legacy_md3_b756c307fefacd
+    target["Decoding hardware tersedia via OpenMAX (OMX), sedangkan Codec2 berjalan di software. Pilih 'Kompatibilitas OMX' agar pemutaran video lebih stabil dan hemat daya."] = R.string.legacy_md3_5e28bfe2b0ce65
+    target["Driver GPU melompat secara diskrit antar level OPP di atas. Batas frekuensi maksimum pada Tab Tuning mengunci frekuensi ke level hardware ini."] = R.string.legacy_md3_908a2ef03cd457
+    target["Ekspor"] = R.string.legacy_md3_f0c7ab74f3784e
+    target["Evaluasi efisiensi daya saat memilih inti. Matikan untuk throughput murni"] = R.string.legacy_md3_589985ae479dba
+    target["FPS selalu disematkan sebagai halaman utama. Pilih metrik lain di bawah untuk menambah halaman kapsul."] = R.string.legacy_md3_555c5e132c097c
+    target["Fitur Bypass Charging membutuhkan pasokan daya langsung dari kabel charger.\n\nMengaktifkan bypass saat kabel terlepas dapat menyebabkan drop daya mendadak.\n\nHubungkan kabel charger terlebih dahulu."] = R.string.legacy_md3_4e701d60fc6d73
+    target["Gandakan kehalusan tombol volume media dari 15 menjadi 30 langkah."] = R.string.legacy_md3_a29a27acbe69cf
+    target["Gunakan System BT Audio HAL & nonaktifkan A2DP offload untuk mengatasi TWS bisu di GSI."] = R.string.legacy_md3_b7522bdac25000
+    target["Gunakan decoder software bila driver video hardware mengalami artefak atau glitch."] = R.string.legacy_md3_c06be568ca2af3
+    target["Gunakan kebijakan audio CAF alternatif untuk memperbaiki rute speaker dan headset."] = R.string.legacy_md3_858f86b4b195a1
+    target["Gunakan ranking bawaan Android AOSP dengan mengembalikan properti decoding ke stok."] = R.string.legacy_md3_13100c73436736
+    target["Handler phh-prop-handler.sh aktif — kebijakan GSI langsung memicu hook native PHH."] = R.string.legacy_md3_db15f4dcca87ea
+    target["Hapus Aturan Grafis?"] = R.string.legacy_md3_55a1cc68678a84
+    target["Hash SHA-256 disalin ke papan klip"] = R.string.legacy_md3_4a65a29d81ad20
+    target["Hasil uji saat ini akan menimpa data patokan sebelumnya sebagai acuan pembanding sebelum vs sesudah tuning."] = R.string.legacy_md3_63d7e545dcb90f
+    target["Ikuti batas frame dinamis bawaan sistem"] = R.string.legacy_md3_e59fb3b2ba4626
+    target["Izinkan binder thread pada panggilan masuk agar telepon tidak membeku atau bisu."] = R.string.legacy_md3_5b919e7223b766
+    target["Jaga sinkronisasi sinyal A2DP & naikkan prioritas proses Bluetooth agar suara TWS stabil."] = R.string.legacy_md3_ec7305bb775c5a
+    target["Jalankan"] = R.string.legacy_md3_476e9333f5d99c
+    target["Jalankan benchmark di atas untuk menyimpan hasil pengujian pertama."] = R.string.legacy_md3_b68f524d669736
+    target["Jendela Apung"] = R.string.legacy_md3_5c4da701a62fbc
+    target["Kapsul Atas"] = R.string.legacy_md3_52c14ba8b0fab0
+    target["Kapsul Bawah"] = R.string.legacy_md3_f1f6a389e64c41
+    target["Kembalikan Audio ke Standar OEM?"] = R.string.legacy_md3_3d854f9cf7f703
+    target["Kembalikan CPU, GPU, governor & I/O ke bawaan OEM"] = R.string.legacy_md3_26431dab87db9b
+    target["Kembalikan CPU, GPU, thermal & I/O ke standar OEM tanpa mengubah partisi."] = R.string.legacy_md3_f2657cd28fe180
+    target["Kernel Sound Control Aktif"] = R.string.legacy_md3_fd1831f1172c25
+    target["Kernel mengelola C-States otomatis saat layar mati untuk menekan konsumsi siaga."] = R.string.legacy_md3_d0c4fa1a51a4f0
+    target["Kesehatan Sel Baterai (SoH)"] = R.string.legacy_md3_4e728f0dbe1c00
+    target["Kirim audio langsung ke chip suara tanpa antrean mixer untuk menekan delay game."] = R.string.legacy_md3_f366319f89cd2f
+    target["Kompilasi dmesg, logcat & sysfs ke /sdcard/Lynx/"] = R.string.legacy_md3_df3eeb2b3690be
+    target["Komputasi & Grafis"] = R.string.legacy_md3_d69621963f9358
+    target["Kontrol profil LE Audio LC3; matikan bila TWS mengalami putus-sambung di GSI."] = R.string.legacy_md3_2c71ca352e4d6f
+    target["Laporan benchmark disalin ke papan klip"] = R.string.legacy_md3_b9d96b4e353c5a
+    target["Laporan error aplikasi dari Android Dropbox"] = R.string.legacy_md3_09527b5f6dd726
+    target["Laporan telemetri baterai disalin ke papan klip"] = R.string.legacy_md3_576465cd31d48c
+    target["Layanan audio Android akan dimuat ulang untuk mengatasi lag atau glitch suara. Pemutaran media atau panggilan suara dapat terjeda sesaat."] = R.string.legacy_md3_1eccd8837adfa7
+    target["Layanan audioserver dan HAL Bluetooth akan dimuat ulang agar perubahan properti langsung aktif. Pemutaran media atau panggilan suara dapat terjeda beberapa detik."] = R.string.legacy_md3_d021fbbaa58803
+    target["Layanan media berhasil dipulihkan & mediaserver dimulai ulang."] = R.string.legacy_md3_a4f297a13c3fe6
+    target["Lihat Detail"] = R.string.legacy_md3_a8f9f7a097846a
+    target["Log Kernel Panic disalin ke papan klip"] = R.string.legacy_md3_e5587a9521c9f6
+    target["Log Live Dmesg disalin ke papan klip"] = R.string.legacy_md3_9fb1b3d9c3b1c5
+    target["Log Lynx Daemon disalin ke papan klip"] = R.string.legacy_md3_25852ff8edf003
+    target["Mali GED Frekuensi Aktif"] = R.string.legacy_md3_c05fce765e5a9b
+    target["Manajemen Daya Layar Mati"] = R.string.legacy_md3_b845857adef5b2
+    target["Masuk ke status deep sleep segera setelah layar dimatikan"] = R.string.legacy_md3_a6bc7391e1ee77
+    target["Matikan antrean buffer besar agar suara game dan video diputar secara real-time."] = R.string.legacy_md3_21c35fd438692b
+    target["Matikan pemrosesan dual-mic Fluence bila suara rekaman atau telepon terdengar robotik."] = R.string.legacy_md3_9f75e59f0dcde2
+    target["Matikan rute voice_call_in bermasalah saat suara panggilan atau mikrofon hilang."] = R.string.legacy_md3_7946846a043e1d
+    target["Memulai proses flashing AnyKernel3...\n"] = R.string.legacy_md3_fdfd8ae96c415b
+    target["Merekam Timestamps..."] = R.string.legacy_md3_b501c4d718929f
+    target["Mengubah SELinux ke mode Permissive menonaktifkan penegakan akses wajib Android sehingga perlindungan partisi sistem terhadap eksploitasi menurun.\n\nApakah Anda yakin ingin melanjutkan?"] = R.string.legacy_md3_ed44957e53e886
+    target["Mengukur frame timestamps langsung dari SurfaceFlinger untuk mendeteksi micro-stutter, jank, dan korelasi thermal throttling GPU."] = R.string.legacy_md3_c803fea0b94f0c
+    target["Mode Ekstrem akan mengunci seluruh core CPU pada frekuensi clock tertinggi dan menonaktifkan idle downclock. Disarankan memakai pendingin eksternal (phone cooler)."] = R.string.legacy_md3_9612e093b2057a
+    target["Mode Ekstrem aktif: seluruh core terkunci pada clock puncak tanpa batas daya OEM."] = R.string.legacy_md3_2e7ecc3a736a60
+    target["Mode Ekstrem mengunci GPU pada clock maksimum dan menonaktifkan downclock agresif. Suhu SoC & baterai akan meningkat cepat — gunakan pendingin eksternal."] = R.string.legacy_md3_038af024d895f1
+    target["Mode Ekstrem mengunci GPU pada clock maksimum dengan potensi panas tinggi. Disarankan memakai pendingin eksternal."] = R.string.legacy_md3_0f20f09b7be86e
+    target["Mode Freeform ROM Native aktif: preset & slider lebar/tinggi (%) hanya berlaku untuk Standalone Engine (Lynx Virtual). Freeform ROM menggunakan tata letak bawaan sistem Android."] = R.string.legacy_md3_a3bfa7214ff160
+    target["Mode Refresh Rate (Kontrol di Tab Tuning)"] = R.string.legacy_md3_9cff74875bc5d0
+    target["Mode daya penuh (Class-AB) pada amplifier DAC untuk menekan distorsi di volume tinggi."] = R.string.legacy_md3_1be17a5c9c49a6
+    target["Mode ini menonaktifkan software throttling OEM dan menaikkan batas suhu ke 75°C. Gunakan pendingin eksternal agar suhu baterai dan SoC tetap aman. Proteksi darurat kernel tetap aktif."] = R.string.legacy_md3_c77a1b945b7da2
+    target["Modul kernel sound_control tidak tersedia; penguatan sinyal diatur otomatis oleh driver codec."] = R.string.legacy_md3_b6631fb8c6b005
+    target["Mulai pengujian di atas lalu tekan 'Hentikan & Catat Sesi' untuk menyimpan riwayat."] = R.string.legacy_md3_4af42223104e87
+    target["Naikkan bandwidth codec SBC ke Dual-Channel HD (~452–551 kbps) untuk TWS non-LDAC."] = R.string.legacy_md3_65136327f67922
+    target["Naikkan clock seketika saat membaca storage untuk mempercepat loading"] = R.string.legacy_md3_d21ac33b0f1b14
+    target["Nilai sched_load_boost (-100 s/d +100). Nilai positif pada core Big memprioritaskan thread render berat pada kluster performa."] = R.string.legacy_md3_c044dffddaf185
+    target["Nonaktif (0)"] = R.string.legacy_md3_9bb114034aad3b
+    target["Nonaktifkan fallback software Codec2 dan utamakan hardware OMX untuk efisiensi daya."] = R.string.legacy_md3_730a711ed3b6b1
+    target["Otomasi & Overlay"] = R.string.legacy_md3_8713dc8dfdd376
+    target["Otomasi Siaga • Lynx Deity"] = R.string.legacy_md3_0c3f6ede14e6eb
+    target["Override frekuensi kluster dibatasi oleh kernel OEM perangkat ini."] = R.string.legacy_md3_df4cba8d9a5eea
+    target["Overlay"] = R.string.legacy_md3_249450cb72252d
+    target["PENGISIAN"] = R.string.legacy_md3_417531b30118d4
+    target["Padatkan ZRAM, drop_caches 3 & bersihkan log crash"] = R.string.legacy_md3_115f7416662ab5
+    target["Partisi hardware berhasil diperbarui dan disinkronkan. Reboot perangkat agar kernel atau citra baru aktif."] = R.string.legacy_md3_963965bb2aba74
+    target["Pembersihan cache memori, defragmentasi SQLite, dan pemulihan parameter kernel."] = R.string.legacy_md3_3fff6b098cea3b
+    target["Penguatan Headphone, Speaker, dan Mikrofon pada register kernel akan dikembalikan ke level netral 0 dB."] = R.string.legacy_md3_0d02e68f43f49f
+    target["Perangkat akan dimulai ulang ke bootloader (fastboot). Hubungkan USB ke komputer atau tahan tombol daya untuk kembali."] = R.string.legacy_md3_e5a02302e3a315
+    target["Perangkat akan dimulai ulang ke mode recovery. Gunakan tombol volume dan daya untuk navigasi jika sentuh tidak aktif."] = R.string.legacy_md3_feb4b014b820e1
+    target["Perbarui Patokan Speedtest?"] = R.string.legacy_md3_34a5422f94054e
+    target["Perintah Doze Deep Sleep (force-idle) dikirim ke sistem."] = R.string.legacy_md3_791e6c4add1897
+    target["Perkecil buffer offload DAC (32 KB) agar detail musik lebih presisi dan bebas jitter."] = R.string.legacy_md3_b75583a9e32acf
+    target["Pilih berkas .ZIP (AnyKernel3) atau .IMG untuk ditulis secara aman ke partisi boot target."] = R.string.legacy_md3_6134f8c200e702
+    target["Pilih partisi fisik untuk dicadangkan sebagai .img di /sdcard/Lynx/backups/."] = R.string.legacy_md3_913abdc36825f3
+    target["Pilih versi protokol kontrol media AVRCP untuk kompatibilitas tombol TWS & head-unit."] = R.string.legacy_md3_e72cf152b1d211
+    target["Pindahkan proses audio Bluetooth dari DSP vendor ke host Android; solusi TWS bisu/putus di GSI."] = R.string.legacy_md3_f14fd9ad1b9e9a
+    target["Pisahkan volume ponsel dan volume internal TWS agar kenaikan suara lebih halus."] = R.string.legacy_md3_1ad418ee92d465
+    target["Prioritas efisiensi daya & suhu dingin"] = R.string.legacy_md3_3921512dcb77a1
+    target["Prioritaskan bangun di inti dengan sleep dangkal untuk respon sentuhan cepat"] = R.string.legacy_md3_6e361b4fc181a0
+    target["Profil decoder berhasil diterapkan"] = R.string.legacy_md3_61bd3e9b8011f8
+    target["Profil decoder terpilih akan diterapkan dan layanan mediaserver akan dimuat ulang agar perubahan aktif. Pemutaran media atau rekaman aktif mungkin terhenti sejenak."] = R.string.legacy_md3_ae7617c5c8a507
+    target["Properti decoder media akan disetel ulang dan layanan mediaserver, cameraserver, serta media.swcodec akan dimulai ulang.\n\nPemutaran video, audio, atau kamera yang sedang berjalan akan terhenti sementara."] = R.string.legacy_md3_0910da6a00943b
+    target["Proses Inti Sistem Android"] = R.string.legacy_md3_3ad88bc979ea6a
+    target["Proteksi silikon kernel & cutoff baterai tetap aktif."] = R.string.legacy_md3_2105c50c6477bd
+    target["Pulihkan Layanan Media?"] = R.string.legacy_md3_3ad7ae213b2708
+    target["Purge"] = R.string.legacy_md3_1eea3d5309d2a8
+    target["Putus efek libvolumelistener Qualcomm untuk mencegah lonjakan volume atau distorsi."] = R.string.legacy_md3_5260dcbbf003b1
+    target["Ratakn suhu dengan merotasi thread intensif antar-inti Big"] = R.string.legacy_md3_69ce2dce014832
+    target["Ratakan suhu dengan merotasi thread intensif antar-inti Big"] = R.string.legacy_md3_08fcb1d8d9c44f
+    target["Reboot ke Recovery"] = R.string.legacy_md3_f49c379324733f
+    target["Reload Layanan"] = R.string.legacy_md3_181d961dec69cf
+    target["Rentang aman"] = R.string.legacy_md3_30cba94cf3c7b6
+    target["Reset C-States ke OEM"] = R.string.legacy_md3_0032fc8c699c8a
+    target["Reset CPU Sets ke OEM"] = R.string.legacy_md3_32076d96742911
+    target["Reset Gain Audio ke 0 dB?"] = R.string.legacy_md3_e5cdd9cbd9e210
+    target["Reset Konfigurasi Thermal OEM?"] = R.string.legacy_md3_4e5daf2a918aa6
+    target["Reset Penjadwal ke OEM"] = R.string.legacy_md3_c24982ab2e4b41
+    target["Ring buffer kernel real-time untuk diagnosa stabilitas."] = R.string.legacy_md3_1e760bc2c8b071
+    target["Ringkasan diagnostik disalin ke papan klip"] = R.string.legacy_md3_72a10dda09ca26
+    target["SIMULASI KAPSUL MINI OVERLAY"] = R.string.legacy_md3_c5d07ffcdb2eea
+    target["Salin ringkasan daya, tegangan & audit kapasitas ke papan klip"] = R.string.legacy_md3_5f2e33d277ebd3
+    target["Sangat Disarankan [ON] untuk keamanan suhu harian"] = R.string.legacy_md3_52cee9473365b5
+    target["Sangat Disarankan [ON] untuk mencegah frame drop mendadak"] = R.string.legacy_md3_b794542507650d
+    target["Sangat Disarankan [ON] untuk respons bidikan instan"] = R.string.legacy_md3_e6fbc54c9b0255
+    target["Saya paham risiko flashing tanpa Auto Pre-Flash Backup."] = R.string.legacy_md3_46fd6a5f5dd2cf
+    target["Seimbang adaptif untuk harian & multitasking"] = R.string.legacy_md3_68c351652fd726
+    target["Seluruh governor CPU, frekuensi scaling, limit GPU, dan kunci watchdog darurat akan dikembalikan ke setelan aman standar pabrik (OEM)."] = R.string.legacy_md3_8f77a8ffca6a7e
+    target["Seluruh penyesuaian pipeline audio, Bluetooth A2DP/codec, dan perbaikan GSI HAL dari Lynx akan dihapus dan dikembalikan ke setelan awal pabrik."] = R.string.legacy_md3_993a2a1f7403cb
+    target["Seluruh riwayat log kernel (dmesg) dan buffer logcat saat ini akan dikosongkan. Tindakan ini tidak dapat dibatalkan."] = R.string.legacy_md3_45c0a4cf5ea24c
+    target["Semua file cache shader di aplikasi & driver grafis akan dihapus agar dikompilasi ulang secara bersih. Pembukaan awal game mungkin sedikit lebih lama untuk sesi pertama."] = R.string.legacy_md3_284506290f0a44
+    target["Semua file cache shader di aplikasi & driver grafis akan dihapus dan dibangun ulang saat aplikasi dibuka kembali."] = R.string.legacy_md3_d0873c8e8a2c6b
+    target["Semua parameter CPU, GPU, governor, thermal, dan I/O tuning akan dikembalikan ke konfigurasi bawaan OEM tanpa memodifikasi partisi flash."] = R.string.legacy_md3_8e15730122ee9c
+    target["Semua parameter CPU, GPU, governor, thermal, dan I/O tuning akan dikembalikan ke konfigurasi bawaan OEM."] = R.string.legacy_md3_4872909bd20e33
+    target["Semua penyesuaian bind-mount dan suntingan manual konfigurasi termal vendor akan dihapus dan dikembalikan ke bawaan pabrik."] = R.string.legacy_md3_94218c8e19ed26
+    target["Sesi benchmark tersimpan lokal untuk meninjau analitik dan grafik frametime."] = R.string.legacy_md3_a337be56ce9a40
+    target["Sesi pengujian yang dihentikan tersimpan otomatis secara lokal untuk ditinjau kapan saja."] = R.string.legacy_md3_3a8b042cf037b4
+    target["Setelah menekan Mulai, beralihlah ke game untuk menguji kestabilan frame pacing."] = R.string.legacy_md3_b7dd36835945d0
+    target["Shader cache berhasil dibersihkan & pipeline GPU diperbarui."] = R.string.legacy_md3_1ebf6a08a3404e
+    target["Shader cache lama yang rusak dapat memicu lag scroll dan stutter rendering pada game. Bersihkan cache lama agar GPU mengompilasi ulang shader yang bersih."] = R.string.legacy_md3_1a6ea41ddf8131
+    target["Siaga Frame Rate & Jitter"] = R.string.legacy_md3_5c0a16e5734ab9
+    target["Siaga Pengujian Lab"] = R.string.legacy_md3_83167039536288
+    target["Software throttling OEM dinonaktifkan untuk menjaga stabilitas FPS. Batas proteksi silikon kernel & cutoff pengisian daya tetap aktif."] = R.string.legacy_md3_f03cc5cbfd01e7
+    target["Stack trace crash disalin ke papan klip"] = R.string.legacy_md3_1a796e8040dd0b
+    target["Standar pabrik"] = R.string.legacy_md3_de4b845290e138
+    target["Status Doze dipulihkan ke mode normal (unforce)."] = R.string.legacy_md3_3875cec67d6ce5
+    target["Beban Total"] = R.string.legacy_md3_a5ad768168e99a
+    target["Guard Termal"] = R.string.legacy_md3_2f0bb302cf41b0
+    target["Tampilkan opsi kompatibilitas PHH Treble GSI secara manual pada ROM non-GSI."] = R.string.legacy_md3_8c59b1c901d119
+    target["Terapkan & Muat Ulang"] = R.string.legacy_md3_a99ec241cdc32a
+    target["Terapkan 75°C"] = R.string.legacy_md3_21280a2a3afb24
+    target["Terapkan Profil Decoder?"] = R.string.legacy_md3_1311e001f06157
+    target["Tidak Terdeteksi"] = R.string.legacy_md3_40ba83bad32a0a
+    target["Tidak ada entri dmesg."] = R.string.legacy_md3_760ef621237ec9
+    target["Tidak ada laporan force close di Dropbox sistem"] = R.string.legacy_md3_91adbed62c20f3
+    target["Tidak ada rekaman kernel panic atau crash kernel pada sesi boot terakhir."] = R.string.legacy_md3_2d7e542585bee5
+    target["Tidak ada wakelock yang menahan sistem. Konsumsi daya siaga optimal."] = R.string.legacy_md3_ddf8288810ad67
+    target["Tindakan ini menyinkronkan ulang pembacaan fuel gauge kernel dan mereset riwayat siklus berjalan (SOT, langkah 1%, dan konsumsi aplikasi)."] = R.string.legacy_md3_1e0b78b409d5a8
+    target["Total Layar Mati (Deep Sleep + Siaga)"] = R.string.legacy_md3_963d9948111f89
+    target["Turunkan resolusi render untuk mendongkrak kelancaran game berat tanpa merusak proporsi layar."] = R.string.legacy_md3_9e3e111cdf768a
+    target["Utamakan decoder hardware OMX sambil mempertahankan dukungan Codec2 yang tersedia."] = R.string.legacy_md3_4d2280acabd158
+    target["[OFF] atau [ON] sesuai preferensi kelancaran UI"] = R.string.legacy_md3_1496d38757ff91
+    target["[OFF] dengan cooler eksternal, atau [ON] tanpa cooler"] = R.string.legacy_md3_13cd585472635c
+    target["[OFF] untuk efisiensi daya saat navigasi ringan"] = R.string.legacy_md3_9a86db4ef2005d
+    target["[OFF] untuk manajemen arus standar pabrik"] = R.string.legacy_md3_12b8153210d4f9
+    target["[OFF] untuk menjaga konsumsi puncak baterai"] = R.string.legacy_md3_c3407b2e68d56b
+    target["ekstrem"] = R.string.legacy_md3_4586321041d110
+    target["gagal"] = R.string.legacy_md3_f76a8ce1d16fd5
+    target["hemat"] = R.string.legacy_md3_410dab37a1aa51
+    target["otomatis"] = R.string.legacy_md3_7d4b3bdf206604
+    target["seimbang"] = R.string.legacy_md3_481fe28c093aa4
+    target["Diagnostik ExoPlayer & pemulihan video browser"] = R.string.legacy_md3_4a468c83a26acb
+    target["Aktifkan Safety Dominant (75°C)?"] = R.string.legacy_md3_f17044d84be7e9
+    target["Aktifkan Trip Point 75°C (Dominant)?"] = R.string.legacy_md3_a8cdd90da04d89
+    target["Ambang mitigasi thermal daemon kernel & vendor"] = R.string.legacy_md3_d24753214af0d1
+    target["Inspeksi register charger, keaslian platform & zona termal"] = R.string.legacy_md3_902b23d825a1c7
+    target["Buffer mentah kosong."] = R.string.legacy_md3_97c159e78ecc10
+    target["KONSUMSI"] = R.string.legacy_md3_8f1ca4287b1bd3
+    target["Kekuatan Getar"] = R.string.legacy_md3_4bdf94e8bd5a61
+    target["PRIMA"] = R.string.legacy_md3_37a771b9e48e1d
+    target["Frame Pacing (SurfaceFlinger)"] = R.string.legacy_md3_35a6a6bb6d4136
+    target["PENYESUAIAN UKURAN (KHUSUS STANDALONE ENGINE)"] = R.string.legacy_md3_e4847d19258922
+    target["Semua catatan riwayat benchmark akan dihapus."] = R.string.legacy_md3_e8060da45cb871
+}

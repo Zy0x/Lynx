@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.R
@@ -33,48 +34,53 @@ import com.noir.lynx.designsystem.theme.*
 
 @Composable
 internal fun BatteryHistoryTabSelector(selectedTab: Int, onSelectTab: (Int) -> Unit) {
-    // 2-Segment Switcher: Standardized Obsidian Pill Container
+    val accent = MaterialTheme.colorScheme.primary
+    // 2-Segment Switcher: Unified MD3 Pill Container (>= 48dp touch height)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 12.dp),
-        shape = RoundedCornerShape(10.dp),
-        color = BgSurfaceLowest,
-        border = BorderStroke(0.6.dp, BorderSubtle)
+        shape = RoundedCornerShape(12.dp),
+        color = BgSurfaceLow,
+        border = BorderStroke(0.8.dp, BorderSubtle)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(3.dp),
+                .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             // Segment 0: Timeline chart.
             Surface(
                 onClick = { onSelectTab(0) },
-                shape = RoundedCornerShape(8.dp),
-                color = if (selectedTab == 0) Color(0xFF1E2638) else Color.Transparent,
-                border = if (selectedTab == 0) BorderStroke(0.6.dp, AccentCyan.copy(alpha = 0.45f)) else null,
+                shape = RoundedCornerShape(10.dp),
+                color = if (selectedTab == 0) BgSurfaceHighest else Color.Transparent,
+                border = if (selectedTab == 0) BorderStroke(0.8.dp, accent.copy(alpha = 0.50f)) else null,
                 modifier = Modifier
                     .weight(1f)
-                    .height(42.dp)
+                    .heightIn(min = 48.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Default.Timeline,
                         contentDescription = null,
-                        tint = if (selectedTab == 0) AccentCyan else TextSecondary.copy(alpha = 0.6f),
-                        modifier = Modifier.size(15.dp)
+                        tint = if (selectedTab == 0) accent else TextSecondary,
+                        modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = stringResource(R.string.battery_graph_time_tab),
-                        fontSize = 11.5.sp,
-                        fontWeight = if (selectedTab == 0) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (selectedTab == 0) TextPrimary else TextSecondary.copy(alpha = 0.7f)
+                        fontSize = 12.sp,
+                        fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Medium,
+                        color = if (selectedTab == 0) TextPrimary else TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -82,30 +88,34 @@ internal fun BatteryHistoryTabSelector(selectedTab: Int, onSelectTab: (Int) -> U
             // Segment 1: App usage.
             Surface(
                 onClick = { onSelectTab(1) },
-                shape = RoundedCornerShape(8.dp),
-                color = if (selectedTab == 1) Color(0xFF1E2638) else Color.Transparent,
-                border = if (selectedTab == 1) BorderStroke(0.6.dp, AccentCyan.copy(alpha = 0.45f)) else null,
+                shape = RoundedCornerShape(10.dp),
+                color = if (selectedTab == 1) BgSurfaceHighest else Color.Transparent,
+                border = if (selectedTab == 1) BorderStroke(0.8.dp, accent.copy(alpha = 0.50f)) else null,
                 modifier = Modifier
                     .weight(1f)
-                    .height(42.dp)
+                    .heightIn(min = 48.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Default.Apps,
                         contentDescription = null,
-                        tint = if (selectedTab == 1) AccentCyan else TextSecondary.copy(alpha = 0.6f),
-                        modifier = Modifier.size(15.dp)
+                        tint = if (selectedTab == 1) accent else TextSecondary,
+                        modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = stringResource(R.string.battery_app_usage_tab),
-                        fontSize = 11.5.sp,
-                        fontWeight = if (selectedTab == 1) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (selectedTab == 1) TextPrimary else TextSecondary.copy(alpha = 0.7f)
+                        fontSize = 12.sp,
+                        fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Medium,
+                        color = if (selectedTab == 1) TextPrimary else TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -134,11 +144,14 @@ internal fun BatteryHistoryTimePanel(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        ) {
                             Box(
                                 modifier = Modifier
                                     .size(10.dp)
@@ -150,14 +163,18 @@ internal fun BatteryHistoryTimePanel(
                                 Text(
                                     text = if (scrubbedIndex != null) stringResource(R.string.battery_scrubbed_step_detail) else stringResource(R.string.battery_last_recorded_step),
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontSize = 9.5.sp,
-                                    color = TextSecondary
+                                    fontSize = 11.sp,
+                                    color = TextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = activePoint?.stepDurationText?.ifBlank { "${activePoint.level}%" } ?: "$currentLevel%",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = TextPrimary
+                                    color = TextPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -169,7 +186,7 @@ internal fun BatteryHistoryTimePanel(
                         ) {
                             Text(
                                 text = if (activePoint?.isScreenOn == true) stringResource(R.string.battery_screen_on_tag) else stringResource(R.string.battery_screen_off_tag),
-                                fontSize = 10.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (activePoint?.isScreenOn == true) AccentGreen else AccentCyan,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -220,11 +237,11 @@ internal fun BatteryHistoryTimePanel(
                             modifier = Modifier.weight(1f)
                         ) {
                             Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                                Text("Rata-rata / 1% (Layar Aktif)", fontSize = 9.5.sp, color = TextSecondary, maxLines = 1)
+                                Text("Rata-rata / 1% (Layar Aktif)", fontSize = 11.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = formatStepAvgDuration(avgActiveStepMs),
-                                    fontSize = 12.sp,
+                                    fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = AccentGreen
                                 )
@@ -237,11 +254,11 @@ internal fun BatteryHistoryTimePanel(
                             modifier = Modifier.weight(1f)
                         ) {
                             Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                                Text("Rata-rata / 1% (Layar Mati)", fontSize = 9.5.sp, color = TextSecondary, maxLines = 1)
+                                Text("Rata-rata / 1% (Layar Mati)", fontSize = 11.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = formatStepAvgDuration(avgIdleStepMs),
-                                    fontSize = 12.sp,
+                                    fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = AccentCyan
                                 )
@@ -266,7 +283,10 @@ internal fun BatteryHistoryTimePanel(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        ) {
                             Icon(
                                 imageVector = Icons.Default.History,
                                 contentDescription = null,
@@ -279,14 +299,17 @@ internal fun BatteryHistoryTimePanel(
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (isStepsExpanded) TextPrimary else TextSecondary,
-                                fontSize = 11.5.sp
+                                fontSize = 11.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = "(${steps.size})",
                                 style = MaterialTheme.typography.labelSmall,
-                                fontSize = 10.5.sp,
-                                color = TextSecondary.copy(alpha = 0.7f)
+                                fontSize = 11.sp,
+                                color = TextSecondary
                             )
                         }
 
@@ -318,11 +341,14 @@ internal fun BatteryHistoryTimePanel(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                    ) {
                                         Text(
                                             text = "${step.fromLevel}% ➔ ${step.toLevel}%",
                                             style = MaterialTheme.typography.labelMedium,
@@ -337,9 +363,10 @@ internal fun BatteryHistoryTimePanel(
                                         ) {
                                             Text(
                                                 text = if (step.isScreenOn) stringResource(R.string.battery_screen_on_tag) else if (step.isDeviceIdle) stringResource(R.string.battery_deep_doze_tag) else stringResource(R.string.battery_screen_off_tag),
-                                                fontSize = 9.5.sp,
+                                                fontSize = 11.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = if (step.isScreenOn) AccentGreen else AccentCyan,
+                                                maxLines = 1,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                             )
                                         }

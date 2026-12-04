@@ -78,13 +78,13 @@ internal fun ThermalHeroCard(uiState: LynxUiState) {
 
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF10141F),
+        color = BgHeroSurface,
         border = BorderStroke(
             0.8.dp,
             Brush.verticalGradient(
                 listOf(
                     animatedAccent.copy(alpha = 0.28f),
-                    Color(0x15FFFFFF)
+                    BorderSubtle
                 )
             )
         ),
@@ -99,7 +99,8 @@ internal fun ThermalHeroCard(uiState: LynxUiState) {
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Surface(
@@ -115,9 +116,11 @@ internal fun ThermalHeroCard(uiState: LynxUiState) {
                     }
                     Text(
                         text = "Manajemen Termal Hardware",
-                        color = TextSecondary.copy(alpha = 0.85f),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium
+                        color = TextSecondary,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -137,9 +140,10 @@ internal fun ThermalHeroCard(uiState: LynxUiState) {
                     Text(
                         text = statusText,
                         color = animatedAccent,
-                        fontSize = 9.5.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
             }
@@ -235,18 +239,18 @@ internal fun ThermalHeroCard(uiState: LynxUiState) {
                     tint = if (isDominant) AccentGreen else AccentCyan.copy(alpha = 0.8f),
                     modifier = Modifier.size(13.dp)
                 )
-                Text(
-                    text = if (isDominant) {
-                        "Proteksi silikon kernel & batas cutoff baterai tetap aktif menjaga hardware."
-                    } else {
-                        "Thermal governor mengatur clock dinamis sesuai kurva OPP secara otomatis."
-                    },
-                    color = TextSecondary.copy(alpha = 0.75f),
-                    fontSize = 10.5.sp,
-                    lineHeight = 14.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                    Text(
+                        text = if (isDominant) {
+                            "Proteksi silikon kernel & cutoff baterai tetap aktif."
+                        } else {
+                            "Thermal governor mengatur clock dinamis sesuai kurva OPP."
+                        },
+                        color = TextSecondary,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
             }
         }
     }

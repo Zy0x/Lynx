@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.noir.lynx.designsystem.controls.SafeSlider as Slider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import com.noir.lynx.core.locale.LynxText as Text
@@ -42,7 +43,7 @@ fun LynxSlider(
     steps: Int = 0,
     displayValue: String,
     formatDisplay: ((Float) -> String)? = null,
-    accentColor: Color = AccentCyan,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {

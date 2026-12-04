@@ -62,13 +62,14 @@ fun EngineHeroMasterCard(
     )
 
     val cardShape = RoundedCornerShape(20.dp)
+    val accent = MaterialTheme.colorScheme.primary
     val modeName = if (hudMode == 0) "Bilah Samping (Edge Drawer)" else "Jendela Klasik (Floating Window)"
 
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = cardShape,
         color = BgCard,
-        border = BorderStroke(1.dp, if (isActive) AccentCyan.copy(alpha = 0.6f) else BorderSubtle)
+        border = BorderStroke(1.dp, if (isActive) accent.copy(alpha = 0.6f) else BorderSubtle)
     ) {
         Column(
             modifier = Modifier
@@ -92,14 +93,14 @@ fun EngineHeroMasterCard(
                         modifier = Modifier
                             .size(48.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(if (isActive) AccentCyan.copy(alpha = 0.15f) else BgElevated)
-                            .border(BorderStroke(0.8.dp, if (isActive) AccentCyan.copy(alpha = 0.4f) else BorderSubtle), RoundedCornerShape(14.dp)),
+                            .background(if (isActive) accent.copy(alpha = 0.15f) else BgElevated)
+                            .border(BorderStroke(0.8.dp, if (isActive) accent.copy(alpha = 0.4f) else BorderSubtle), RoundedCornerShape(14.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Tune,
                             contentDescription = "Lynx Engine",
-                            tint = if (isActive) AccentCyan else TextSecondary,
+                            tint = if (isActive) accent else TextSecondary,
                             modifier = Modifier.size(26.dp)
                         )
                     }
@@ -109,7 +110,7 @@ fun EngineHeroMasterCard(
                             text = "LYNX OVERLAY ENGINE",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (isActive) AccentCyan else TextSecondary,
+                            color = if (isActive) accent else TextSecondary,
                             letterSpacing = 0.8.sp
                         )
                         Row(
@@ -136,17 +137,18 @@ fun EngineHeroMasterCard(
                     }
                 }
 
-                // 50dp Tactile Switch
+                // 48dp Tactile Switch
                 Switch(
                     checked = isActive,
                     onCheckedChange = onToggle,
                     colors = SwitchDefaults.colors(
-                        checkedTrackColor = AccentCyan,
-                        checkedThumbColor = Color.White,
+                        checkedTrackColor = accent,
+                        checkedThumbColor = BgDeepOled,
                         uncheckedTrackColor = BgElevated,
-                        uncheckedThumbColor = Color(0xFF9E9E9E)
+                        uncheckedThumbColor = TextSecondary,
+                        uncheckedBorderColor = BorderSubtle
                     ),
-                    modifier = Modifier.height(48.dp)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 )
             }
 
@@ -173,7 +175,7 @@ fun EngineHeroMasterCard(
                         text = modeName,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (isActive) AccentCyan else TextPrimary
+                        color = if (isActive) accent else TextPrimary
                     )
                 }
             }
@@ -186,6 +188,7 @@ fun EngineHeroMasterCard(
                     border = BorderStroke(0.8.dp, AccentRed.copy(alpha = 0.5f)),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                         .clickable {
                             context.startActivity(
                                 Intent(
@@ -244,6 +247,7 @@ fun EngineAppearanceCard(
     context: Context,
     modifier: Modifier = Modifier
 ) {
+    val accent = MaterialTheme.colorScheme.primary
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -265,7 +269,7 @@ fun EngineAppearanceCard(
                     text = "BENTUK ANTARMUKA UTAMA",
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = AccentCyan,
+                    color = accent,
                     letterSpacing = 0.6.sp
                 )
 
@@ -324,7 +328,7 @@ fun EngineAppearanceCard(
                         text = "TEMA & GAYA VISUAL OVERLAY",
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AccentCyan,
+                        color = accent,
                         letterSpacing = 0.6.sp
                     )
 
@@ -379,13 +383,14 @@ private fun ModeSelectTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val accent = MaterialTheme.colorScheme.primary
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(14.dp),
-        color = if (isSelected) AccentCyan.copy(alpha = 0.12f) else BgElevated,
+        color = if (isSelected) accent.copy(alpha = 0.12f) else BgElevated,
         border = BorderStroke(
             1.dp,
-            if (isSelected) AccentCyan else BorderSubtle
+            if (isSelected) accent else BorderSubtle
         ),
         modifier = modifier.heightIn(min = 82.dp)
     ) {
@@ -404,14 +409,14 @@ private fun ModeSelectTile(
                 Icon(
                     imageVector = icon,
                     contentDescription = title,
-                    tint = if (isSelected) AccentCyan else TextSecondary,
+                    tint = if (isSelected) accent else TextSecondary,
                     modifier = Modifier.size(22.dp)
                 )
                 if (isSelected) {
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
                         contentDescription = com.noir.lynx.core.locale.localizedUiText("Dipilih"),
-                        tint = AccentCyan,
+                        tint = accent,
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -425,7 +430,7 @@ private fun ModeSelectTile(
             )
             Text(
                 text = subtitle,
-                fontSize = 10.5.sp,
+                fontSize = 11.sp,
                 color = TextSecondary.copy(alpha = 0.8f),
                 maxLines = 1
             )
@@ -441,13 +446,14 @@ private fun StyleSelectTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val accent = MaterialTheme.colorScheme.primary
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(12.dp),
-        color = if (isSelected) AccentCyan.copy(alpha = 0.12f) else BgElevated,
+        color = if (isSelected) accent.copy(alpha = 0.12f) else BgElevated,
         border = BorderStroke(
             0.8.dp,
-            if (isSelected) AccentCyan else BorderSubtle
+            if (isSelected) accent else BorderSubtle
         ),
         modifier = modifier.heightIn(min = 60.dp)
     ) {
@@ -467,7 +473,7 @@ private fun StyleSelectTile(
                 )
                 Text(
                     text = subtitle,
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     color = TextSecondary.copy(alpha = 0.8f),
                     maxLines = 1
                 )
@@ -476,7 +482,7 @@ private fun StyleSelectTile(
                 Icon(
                     imageVector = Icons.Default.CheckCircle,
                     contentDescription = null,
-                    tint = AccentCyan,
+                    tint = accent,
                     modifier = Modifier.size(16.dp)
                 )
             }

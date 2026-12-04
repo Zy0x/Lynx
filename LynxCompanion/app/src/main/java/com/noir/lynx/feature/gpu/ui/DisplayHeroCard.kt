@@ -40,8 +40,9 @@ fun DisplayHeroCard(
     val isAuto = uiState.isAutoRefreshRate
     val dcDimming = graphics.dcDimmingEnabled
 
+    val primaryColor = MaterialTheme.colorScheme.primary
     val heroAccent = when {
-        curHz >= 120 -> AccentCyan
+        curHz >= 120 -> primaryColor
         curHz >= 90 -> AccentBlue
         else -> AccentGreen
     }
@@ -64,18 +65,18 @@ fun DisplayHeroCard(
     val resolutionLabel = when {
         graphics.activeResolution.isNotBlank() -> graphics.activeResolution
         graphics.nativeResolution.isNotBlank() -> graphics.nativeResolution
-        else -> "1080 × 2340 FHD+"
+        else -> "Tidak Terdeteksi"
     }
 
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF10141F),
+        color = BgHeroSurface,
         border = BorderStroke(
             0.8.dp,
             Brush.verticalGradient(
                 listOf(
                     animatedAccent.copy(alpha = 0.28f),
-                    Color(0x15FFFFFF)
+                    BorderSubtle
                 )
             )
         ),
@@ -122,9 +123,9 @@ fun DisplayHeroCard(
                     Text(
                         text = profileTitle,
                         color = animatedAccent,
-                        fontSize = 9.5.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
             }
@@ -193,26 +194,25 @@ fun DisplayHeroCard(
             Spacer(Modifier.height(13.dp))
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = Color(0xFF0C0F17),
-                border = BorderStroke(0.6.dp, Color(0x18FFFFFF)),
+                color = BgSurfaceLowest,
+                border = BorderStroke(0.6.dp, BorderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(5.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                        .padding(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     val modeText = if (isAuto) "Otomatis" else "Terkunci"
                     val resShort = if (resolutionLabel.contains("x", ignoreCase = true) || resolutionLabel.contains("×")) {
-                        resolutionLabel.substringBefore(" ").take(9)
-                    } else "FHD+"
+                        resolutionLabel.substringBefore(" ")
+                    } else "--"
                     val dcText = if (dcDimming) "Aktif" else "Off"
 
-                    // Refresh, Mode, Resolusi, DC Dimming
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         DisplayMetricTile(
@@ -227,10 +227,16 @@ fun DisplayHeroCard(
                             valueColor = TextPrimary.copy(alpha = 0.9f),
                             modifier = Modifier.weight(1f)
                         )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         DisplayMetricTile(
                             label = "Resolusi",
                             value = resShort,
-                            valueColor = AccentCyan.copy(alpha = 0.95f),
+                            valueColor = primaryColor.copy(alpha = 0.95f),
                             modifier = Modifier.weight(1f)
                         )
                         DisplayMetricTile(
@@ -256,14 +262,14 @@ fun DisplayHeroCard(
                     imageVector = Icons.Default.CheckCircle,
                     contentDescription = null,
                     tint = AccentGreen,
-                    modifier = Modifier.size(12.dp)
+                    modifier = Modifier.size(13.dp)
                 )
                 Text(
                     text = "Panel display terkalibrasi dengan proteksi refresh rate & responsivitas sentuh.",
-                    color = TextSecondary.copy(alpha = 0.7f),
-                    fontSize = 10.sp,
-                    lineHeight = 13.sp,
-                    maxLines = 1,
+                    color = TextSecondary.copy(alpha = 0.78f),
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -280,31 +286,31 @@ private fun DisplayMetricTile(
 ) {
     Surface(
         shape = RoundedCornerShape(8.dp),
-        color = Color(0xFF121622),
-        border = BorderStroke(0.5.dp, Color(0x12FFFFFF)),
+        color = BgCard,
+        border = BorderStroke(0.5.dp, BorderSubtle),
         modifier = modifier
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 5.5.dp),
+                .padding(horizontal = 6.dp, vertical = 7.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Text(
                 text = label.uppercase(),
-                color = TextSecondary.copy(alpha = 0.6f),
-                fontSize = 9.sp,
+                color = TextSecondary.copy(alpha = 0.75f),
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 0.3.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(Modifier.height(1.5.dp))
+            Spacer(Modifier.height(2.dp))
             Text(
                 text = value,
                 color = valueColor,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.1).sp,
                 maxLines = 1,

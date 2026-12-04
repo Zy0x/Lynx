@@ -120,37 +120,21 @@ fun LynxAppContent(uiState: LynxUiState, viewModel: LynxViewModel) {
     val context = LocalContext.current
     var showExtremeDialog by remember { mutableStateOf(false) }
 
-    // Extreme mode confirmation dialog
+    // Extreme mode confirmation dialog (standardized MD3 confirm dialog)
     if (showExtremeDialog) {
-        AlertDialog(
-            onDismissRequest = { showExtremeDialog = false },
-            containerColor = BgCard,
-            titleContentColor = AccentRed,
-            textContentColor = TextSecondary,
-            title = { Text("Mode Extreme — Peringatan Bahaya") },
-            text = {
-                Text(
-                    "Mode Extreme mengunci CPU & GPU pada frekuensi maksimum mutlak dan menonaktifkan " +
-                    "seluruh proteksi termal OEM. Direkomendasikan HANYA dengan phone cooler eksternal.\n\n" +
-                    "Penggunaan tanpa pendingin aktif dapat memicu degradasi baterai permanen dan komponen SoC."
-                )
+        LynxConfirmDialog(
+            title = "Mode Extreme — Peringatan Bahaya",
+            message = "Mode Extreme mengunci CPU & GPU pada frekuensi maksimum mutlak dan menonaktifkan " +
+                "seluruh proteksi termal OEM. Direkomendasikan HANYA dengan phone cooler eksternal.\n\n" +
+                "Penggunaan tanpa pendingin aktif dapat memicu degradasi baterai permanen dan komponen SoC.",
+            confirmLabel = "Aktifkan Extreme",
+            isDestructive = true,
+            icon = Icons.Default.LocalFireDepartment,
+            onConfirm = {
+                viewModel.selectKernelPerformanceProfile("extreme", context, true)
+                showExtremeDialog = false
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.selectKernelPerformanceProfile("extreme", context, true)
-                        showExtremeDialog = false
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = AccentRed),
-                ) {
-                    Text("Aktifkan Extreme", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showExtremeDialog = false }) {
-                    Text("Batal", color = TextSecondary)
-                }
-            },
+            onDismiss = { showExtremeDialog = false }
         )
     }
 
@@ -229,7 +213,7 @@ fun LoadingScreen() {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             CircularProgressIndicator(
-                color = AccentCyan,
+                color = MaterialTheme.colorScheme.primary,
                 strokeWidth = 3.dp,
                 modifier = Modifier.size(42.dp)
             )
@@ -299,24 +283,25 @@ fun ErrorScreen(uiState: LynxUiState, onRetry: () -> Unit = {}) {
                 Surface(
                     onClick = onRetry,
                     shape = RoundedCornerShape(12.dp),
-                    color = AccentCyan.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.5f))
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 11.dp),
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
                             contentDescription = null,
-                            tint = AccentCyan,
-                            modifier = Modifier.size(17.dp)
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
                         )
                         Text(
                             text = "Periksa Ulang Izin Root",
-                            color = AccentCyan,
-                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontSize = 13.5.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }

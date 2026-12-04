@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -13,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import com.noir.lynx.core.locale.LynxText as Text
 import androidx.compose.runtime.Composable
@@ -23,7 +25,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.noir.lynx.designsystem.theme.AccentCyan
+import com.noir.lynx.designsystem.theme.BgElevated
+import com.noir.lynx.designsystem.theme.BgSurfaceLow
 import com.noir.lynx.designsystem.theme.BorderGlass
 import com.noir.lynx.designsystem.theme.BorderSubtle
 import com.noir.lynx.designsystem.theme.TextPrimary
@@ -45,17 +48,18 @@ fun LynxTweakTile(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = Color(0xFF10131B),
+        shape = RoundedCornerShape(14.dp),
+        color = BgSurfaceLow,
         border = BorderStroke(1.dp, BorderSubtle),
         modifier = modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = 52.dp)
             .padding(vertical = 3.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 11.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -66,18 +70,18 @@ fun LynxTweakTile(
             ) {
                 Text(
                     text = title,
-                    fontSize = 12.5.sp,
+                    fontSize = 13.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = TextPrimary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = subtitle,
-                        fontSize = 9.5.sp,
-                        lineHeight = 13.sp,
+                        fontSize = 11.5.sp,
+                        lineHeight = 15.5.sp,
                         color = TextSecondary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -92,25 +96,25 @@ fun LynxTweakTile(
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFF181B26),
+                    color = BgElevated,
                     border = BorderStroke(0.8.dp, BorderGlass)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         if (!statusBadge.isNullOrBlank()) {
                             Text(
                                 text = statusBadge,
-                                fontSize = 9.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = accentColor
                             )
                         }
                         Text(
                             text = displayValue,
-                            fontSize = 11.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )
@@ -141,23 +145,24 @@ fun LynxDualTweakTile(
     val2Label: String = "",
     separator: String = " / ",
     statusBadge: String? = null,
-    accentColor: Color = AccentCyan,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = Color(0xFF10131B),
+        shape = RoundedCornerShape(14.dp),
+        color = BgSurfaceLow,
         border = BorderStroke(1.dp, BorderSubtle),
         modifier = modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = 52.dp)
             .padding(vertical = 3.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 11.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -168,18 +173,18 @@ fun LynxDualTweakTile(
             ) {
                 Text(
                     text = title,
-                    fontSize = 12.5.sp,
+                    fontSize = 13.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = TextPrimary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = subtitle,
-                        fontSize = 9.5.sp,
-                        lineHeight = 13.sp,
+                        fontSize = 11.5.sp,
+                        lineHeight = 15.5.sp,
                         color = TextSecondary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -194,18 +199,18 @@ fun LynxDualTweakTile(
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFF181B26),
+                    color = BgElevated,
                     border = BorderStroke(0.8.dp, BorderGlass)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         if (!statusBadge.isNullOrBlank()) {
                             Text(
                                 text = statusBadge,
-                                fontSize = 9.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = accentColor
                             )
@@ -217,7 +222,7 @@ fun LynxDualTweakTile(
                         }
                         Text(
                             text = displayText,
-                            fontSize = 11.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )

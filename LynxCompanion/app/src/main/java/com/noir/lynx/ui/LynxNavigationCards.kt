@@ -114,34 +114,38 @@ fun SubsystemCategoryCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.Center
             ) {
-                // Title + Subtle Badge Row
+                // Title + Subtle Badge Row (weighted so title & badge never collide on narrow 360dp screens)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = category.title,
                         color = TextPrimary,
-                        fontSize = 15.sp,
+                        fontSize = 15.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
 
                     if (badgeText.isNotBlank()) {
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
+                                .clip(RoundedCornerShape(8.dp))
                                 .background(BgElevated)
-                                .border(BorderStroke(0.8.dp, BorderSubtle), RoundedCornerShape(6.dp))
+                                .border(BorderStroke(0.8.dp, BorderSubtle), RoundedCornerShape(8.dp))
                         ) {
                             Text(
                                 text = badgeText,
                                 color = category.accentColor,
-                                fontSize = 10.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp),
-                                maxLines = 1
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -152,12 +156,13 @@ fun SubsystemCategoryCard(
                 Text(
                     text = category.subtitle,
                     color = TextSecondary,
-                    fontSize = 11.5.sp,
-                    lineHeight = 15.sp,
-                    maxLines = 1
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
 
-                // Clean status row (Option A: no badge clutter, clean inline specs)
+                // Clean status row
                 val localizedDetail1 = detailText1.takeIf { it.isNotBlank() }?.let { com.noir.lynx.core.locale.localizedUiText(it) }
                 val localizedDetail2 = detailText2.takeIf { it.isNotBlank() }?.let { com.noir.lynx.core.locale.localizedUiText(it) }
                 val statusItems = listOfNotNull(localizedDetail1, localizedDetail2)
@@ -166,9 +171,10 @@ fun SubsystemCategoryCard(
                     Text(
                         text = statusItems.joinToString("  •  "),
                         color = TextTertiary,
-                        fontSize = 10.5.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -254,34 +260,38 @@ fun ToolCategoryCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.Center
             ) {
-                // Title + Subtle Badge Row
+                // Title + Subtle Badge Row (weighted so title & badge never collide on narrow 360dp screens)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = category.title,
                         color = TextPrimary,
-                        fontSize = 15.sp,
+                        fontSize = 15.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
 
                     if (badgeText.isNotBlank()) {
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
+                                .clip(RoundedCornerShape(8.dp))
                                 .background(BgElevated)
-                                .border(BorderStroke(0.8.dp, BorderSubtle), RoundedCornerShape(6.dp))
+                                .border(BorderStroke(0.8.dp, BorderSubtle), RoundedCornerShape(8.dp))
                         ) {
                             Text(
                                 text = badgeText,
                                 color = category.accentColor,
-                                fontSize = 10.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp),
-                                maxLines = 1
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -292,9 +302,10 @@ fun ToolCategoryCard(
                 Text(
                     text = category.subtitle,
                     color = TextSecondary,
-                    fontSize = 11.5.sp,
-                    lineHeight = 15.sp,
-                    maxLines = 1
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
 
                 val localizedDetail1 = detailText1.takeIf { it.isNotBlank() }?.let { com.noir.lynx.core.locale.localizedUiText(it) }
@@ -305,9 +316,10 @@ fun ToolCategoryCard(
                     Text(
                         text = statusItems.joinToString("  •  "),
                         color = TextTertiary,
-                        fontSize = 10.5.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

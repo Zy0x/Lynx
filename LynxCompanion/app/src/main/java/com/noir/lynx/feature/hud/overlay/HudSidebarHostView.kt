@@ -197,8 +197,13 @@ internal class HudSidebarHostView(
                     if (completed == Gesture.Drag) {
                         onDragEnd(); return true
                     }
-                    if (!expanded() && (completed == Gesture.Pending || completed == Gesture.Forward)) {
+                    if (!expanded() && completed == Gesture.Pending) {
+                        cancelChild()
+                        onOpen(true)
                         return true
+                    }
+                    if (!expanded() && completed == Gesture.Forward) {
+                        return super.dispatchTouchEvent(event)
                     }
                     return if (cancelled) true else super.dispatchTouchEvent(event)
                 }
@@ -237,9 +242,13 @@ internal class HudSidebarHostView(
                 velocityTracker?.recycle()
                 velocityTracker = null
 
-                if (event.actionMasked == MotionEvent.ACTION_UP && !expanded() &&
-                    (completed == Gesture.Pending || completed == Gesture.Forward)) {
+                if (event.actionMasked == MotionEvent.ACTION_UP && !expanded() && completed == Gesture.Pending) {
+                    cancelChild()
+                    onOpen(true)
                     return true
+                }
+                if (event.actionMasked == MotionEvent.ACTION_UP && !expanded() && completed == Gesture.Forward) {
+                    return super.dispatchTouchEvent(event)
                 }
                 return if (cancelled) true else super.dispatchTouchEvent(event)
             }

@@ -157,6 +157,7 @@ private fun DashboardHeaderCard(
 ) {
     val context = LocalContext.current
     var showThemePalette by remember { mutableStateOf(false) }
+    BackHandler(enabled = showThemePalette) { showThemePalette = false }
 
         // ── Clean Compact Unified All-in-One Header Card ────────────
         Surface(
@@ -254,52 +255,56 @@ private fun DashboardHeaderCard(
                         }
                     }
 
-                    // Right-side actions: theme palette and custom buttons.
+                    // Right-side actions: accessible >= 44-48dp targets
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Surface(
+                        IconButton(
                             onClick = { showThemePalette = !showThemePalette },
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (showThemePalette) currentAccent.copy(alpha = 0.16f) else BgElevated,
-                            border = BorderStroke(0.8.dp, if (showThemePalette) currentAccent else BorderSubtle),
-                            modifier = Modifier.size(30.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Default.Palette,
-                                    contentDescription = localizedUiText("Pilih Tema Aksen"),
-                                    tint = currentAccent,
-                                    modifier = Modifier.size(15.dp)
-                                )
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (showThemePalette) currentAccent.copy(alpha = 0.16f) else BgElevated,
+                                border = BorderStroke(0.8.dp, if (showThemePalette) currentAccent else BorderSubtle),
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.Palette,
+                                        contentDescription = localizedUiText("Pilih Tema Aksen"),
+                                        tint = currentAccent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
 
                         Surface(
                             onClick = onNavigateToProfilesCatalog,
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(10.dp),
                             color = BgElevated,
                             border = BorderStroke(0.8.dp, AccentOrange.copy(alpha = 0.45f)),
-                            modifier = Modifier.defaultMinSize(minHeight = 30.dp)
+                            modifier = Modifier.defaultMinSize(minHeight = 44.dp)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = "Kustom",
                                     color = AccentOrange,
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "liga 0, dlig 0, calt 0")
                                 )
-                                Spacer(Modifier.width(3.dp))
+                                Spacer(Modifier.width(4.dp))
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                                     contentDescription = localizedUiText("Buka Profil Kustom"),
                                     tint = AccentOrange,
-                                    modifier = Modifier.size(12.dp)
+                                    modifier = Modifier.size(14.dp)
                                 )
                             }
                         }
@@ -320,22 +325,22 @@ private fun DashboardHeaderCard(
                             border = BorderStroke(0.8.dp, BorderSubtle),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Row(
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
                                     text = "TEMA AKSEN",
                                     color = TextSecondary,
-                                    fontSize = 10.5.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     letterSpacing = 0.5.sp
                                 )
                                 Row(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     listOf(
@@ -349,7 +354,8 @@ private fun DashboardHeaderCard(
                                         val isSelected = selectedAccent == name
                                         Box(
                                             modifier = Modifier
-                                                .size(26.dp)
+                                                .size(44.dp)
+                                                .clip(CircleShape)
                                                 .clickable { viewModel.setAccentColor(name) },
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -357,7 +363,7 @@ private fun DashboardHeaderCard(
                                                 shape = CircleShape,
                                                 color = color,
                                                 border = if (isSelected) BorderStroke(2.dp, Color.White) else null,
-                                                modifier = Modifier.size(if (isSelected) 16.dp else 12.dp)
+                                                modifier = Modifier.size(if (isSelected) 22.dp else 18.dp)
                                             ) {}
                                         }
                                     }
@@ -459,16 +465,18 @@ private fun DashboardHeaderCard(
                                         Text(
                                             text = pillTitle,
                                             color = pillAccent,
-                                            fontSize = 10.5.sp,
+                                            fontSize = 11.5.sp,
                                             fontWeight = FontWeight.Bold,
                                             letterSpacing = 0.2.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                             style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "liga 0, dlig 0, calt 0")
                                         )
                                     }
                                     Text(
                                         text = pillSubtext,
                                         color = TextSecondary,
-                                        fontSize = 9.sp,
+                                        fontSize = 11.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "liga 0, dlig 0, calt 0")
@@ -480,7 +488,7 @@ private fun DashboardHeaderCard(
                                 Text(
                                     text = "Detail",
                                     color = pillAccent,
-                                    fontSize = 10.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Spacer(Modifier.width(2.dp))
@@ -497,78 +505,88 @@ private fun DashboardHeaderCard(
 
                 // ── BARIS 2: 4-Way Segmented Kernel Performance Profiles ──
                 val standardProfiles = listOf(
-                    HeaderModeItem("powersave", "Hemat", "Efisiensi Daya", Color(0xFF00E676), Icons.Default.BatteryChargingFull),
-                    HeaderModeItem("balance", "Seimbang", if (isAutoProfile) "Basis Auto (AI)" else "Harian Seimbang", if (isAutoProfile) AccentCyan else AccentBlue, Icons.Default.Tune),
-                    HeaderModeItem("performance", "Performa", "Gaming Responsif", AccentOrange, Icons.Default.Speed),
-                    HeaderModeItem("extreme", "Extreme", "Clock Maksimal", AccentRed, Icons.Default.LocalFireDepartment),
+                    HeaderModeItem("powersave", "Hemat", "Efisien", Color(0xFF10B981), Icons.Default.BatteryChargingFull),
+                    HeaderModeItem("balance", "Seimbang", if (isAutoProfile) "Auto (AI)" else "Harian", if (isAutoProfile) currentAccent else AccentBlue, Icons.Default.Tune),
+                    HeaderModeItem("performance", "Performa", "Gaming", AccentOrange, Icons.Default.Speed),
+                    HeaderModeItem("extreme", "Extreme", "Maksimal", AccentRed, Icons.Default.LocalFireDepartment),
                 )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    standardProfiles.forEach { item ->
-                        val isPhysicallyActive = activeProfile.equals(item.id, ignoreCase = true)
-                        val isSelected = if (isAutoProfile) (item.id == "balance") else isPhysicallyActive
-                        val animatedBgColor by animateColorAsState(
-                            targetValue = if (isSelected) item.accentColor.copy(alpha = 0.18f) else BgElevated,
-                            animationSpec = tween(durationMillis = 150),
-                            label = "mode_bg_${item.id}"
-                        )
-                        val animatedBorderColor by animateColorAsState(
-                            targetValue = if (isSelected) item.accentColor else BorderSubtle,
-                            animationSpec = tween(durationMillis = 150),
-                            label = "mode_border_${item.id}"
-                        )
-                        Surface(
-                            onClick = {
-                                if (item.id == "extreme" && !isPhysicallyActive) {
-                                    onExtremeConfirmRequired()
-                                } else {
-                                    viewModel.selectKernelPerformanceProfile(item.id, context, true)
-                                }
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            color = animatedBgColor,
-                            border = BorderStroke(
-                                width = if (isSelected) 1.4.dp else 0.8.dp,
-                                color = animatedBorderColor
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 58.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 4.dp, vertical = 6.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val useTwoByTwo = maxWidth < 340.dp
+                    val rows = if (useTwoByTwo) standardProfiles.chunked(2) else listOf(standardProfiles)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        rows.forEach { rowItems ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(
-                                    imageVector = item.icon,
-                                    contentDescription = localizedUiText(item.label),
-                                    tint = if (isSelected) item.accentColor else TextSecondary,
-                                    modifier = Modifier.size(16.dp)
-                                )
+                                rowItems.forEach { item ->
+                                    val isPhysicallyActive = activeProfile.equals(item.id, ignoreCase = true)
+                                    val isSelected = if (isAutoProfile) (item.id == "balance") else isPhysicallyActive
+                                    val animatedBgColor by animateColorAsState(
+                                        targetValue = if (isSelected) item.accentColor.copy(alpha = 0.18f) else BgElevated,
+                                        animationSpec = tween(durationMillis = 150),
+                                        label = "mode_bg_${item.id}"
+                                    )
+                                    val animatedBorderColor by animateColorAsState(
+                                        targetValue = if (isSelected) item.accentColor else BorderSubtle,
+                                        animationSpec = tween(durationMillis = 150),
+                                        label = "mode_border_${item.id}"
+                                    )
+                                    Surface(
+                                        onClick = {
+                                            if (item.id == "extreme" && !isPhysicallyActive) {
+                                                onExtremeConfirmRequired()
+                                            } else {
+                                                viewModel.selectKernelPerformanceProfile(item.id, context, true)
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = animatedBgColor,
+                                        border = BorderStroke(
+                                            width = if (isSelected) 1.4.dp else 0.8.dp,
+                                            color = animatedBorderColor
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 64.dp)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 4.dp, vertical = 8.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = item.icon,
+                                                contentDescription = localizedUiText(item.label),
+                                                tint = if (isSelected) item.accentColor else TextSecondary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
 
-                                Spacer(Modifier.height(3.dp))
+                                            Spacer(Modifier.height(4.dp))
 
-                                Text(
-                                    text = item.label,
-                                    color = if (isSelected) item.accentColor else TextPrimary,
-                                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                    fontSize = 11.5.sp,
-                                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "liga 0, dlig 0, calt 0"),
-                                    maxLines = 1
-                                )
+                                            Text(
+                                                text = item.label,
+                                                color = if (isSelected) item.accentColor else TextPrimary,
+                                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                                fontSize = 12.sp,
+                                                style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "liga 0, dlig 0, calt 0"),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
 
-                                Text(
-                                    text = item.subtitle,
-                                    color = if (isSelected) item.accentColor.copy(alpha = 0.85f) else TextTertiary,
-                                    fontSize = 8.5.sp,
-                                    maxLines = 1
-                                )
+                                            Text(
+                                                text = item.subtitle,
+                                                color = if (isSelected) item.accentColor.copy(alpha = 0.9f) else TextTertiary,
+                                                fontSize = 11.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -581,32 +599,36 @@ private fun DashboardHeaderCard(
                     Spacer(Modifier.height(8.dp))
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = AccentCyan.copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.5f)),
+                        color = currentAccent.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, currentAccent.copy(alpha = 0.5f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
                                 imageVector = Icons.Default.CheckCircle,
                                 contentDescription = null,
-                                tint = AccentCyan,
-                                modifier = Modifier.size(14.dp)
+                                tint = currentAccent,
+                                modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(8.dp))
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Profil Kustom Aktif: ${activeProfileObj.name}",
                                     color = TextPrimary,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 11.sp
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = "Basis: ${activeProfileObj.baseProfile.uppercase()} • ${activeProfileObj.description.ifBlank { "Kustom Pengguna" }}",
                                     color = TextSecondary,
-                                    fontSize = 9.sp
+                                    fontSize = 11.sp,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }

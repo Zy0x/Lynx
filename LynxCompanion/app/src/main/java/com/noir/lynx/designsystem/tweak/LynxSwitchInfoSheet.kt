@@ -10,8 +10,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
@@ -19,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -74,8 +79,8 @@ fun LynxSwitchInfoSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFA0D1017),
-        scrimColor = Color.Black.copy(alpha = 0.65f),
+        containerColor = com.noir.lynx.designsystem.theme.BgModalSheet,
+        scrimColor = Color.Black.copy(alpha = 0.68f),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = {
             Surface(
@@ -90,8 +95,10 @@ fun LynxSwitchInfoSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 36.dp)
+                .padding(bottom = 24.dp)
         ) {
             // Category Badge & Current Status Pill
             Row(
@@ -106,10 +113,10 @@ fun LynxSwitchInfoSheet(
                 ) {
                     Text(
                         text = info.category.uppercase(),
-                        fontSize = 9.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AccentCyan,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
 
@@ -120,10 +127,10 @@ fun LynxSwitchInfoSheet(
                 ) {
                     Text(
                         text = if (checkedState) stringResource(R.string.status_active) else stringResource(R.string.status_inactive),
-                        fontSize = 9.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (checkedState) AccentGreen else TextSecondary,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
             }
@@ -159,7 +166,7 @@ fun LynxSwitchInfoSheet(
                         )
                         Text(
                             text = stringResource(R.string.switch_status_hint),
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             color = TextSecondary,
                             lineHeight = 14.sp
                         )
@@ -189,7 +196,7 @@ fun LynxSwitchInfoSheet(
             Text(
                 text = stringResource(R.string.header_kernel_function),
                 color = TextSecondary,
-                fontSize = 9.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.8.sp
             )
@@ -197,8 +204,8 @@ fun LynxSwitchInfoSheet(
             Text(
                 text = info.description,
                 color = TextPrimary,
-                fontSize = 12.sp,
-                lineHeight = 17.sp
+                fontSize = 13.sp,
+                lineHeight = 19.sp
             )
 
             Spacer(Modifier.height(14.dp))
@@ -207,7 +214,7 @@ fun LynxSwitchInfoSheet(
             Text(
                 text = stringResource(R.string.header_status_comparison),
                 color = TextSecondary,
-                fontSize = 9.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.8.sp
             )
@@ -217,20 +224,20 @@ fun LynxSwitchInfoSheet(
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = BgElevated,
-                border = BorderStroke(0.8.dp, if (checkedState) AccentCyan.copy(alpha = 0.4f) else BorderSubtle),
+                border = BorderStroke(0.8.dp, if (checkedState) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f) else BorderSubtle),
                 modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
             ) {
-                Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.Top) {
+                Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
                         contentDescription = null,
-                        tint = AccentCyan,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(16.dp).padding(top = 1.dp)
                     )
                     Spacer(Modifier.width(8.dp))
                     Column {
-                        Text(info.onStatusText, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                        Text(info.onEffect, fontSize = 10.5.sp, color = TextSecondary, lineHeight = 14.sp)
+                        Text(info.onStatusText, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                        Text(info.onEffect, fontSize = 11.5.sp, color = TextSecondary, lineHeight = 16.sp)
                     }
                 }
             }
@@ -242,7 +249,7 @@ fun LynxSwitchInfoSheet(
                 border = BorderStroke(0.8.dp, if (!checkedState) AccentOrange.copy(alpha = 0.4f) else BorderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.Top) {
+                Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
                     Icon(
                         imageVector = Icons.Default.Cancel,
                         contentDescription = null,
@@ -251,8 +258,8 @@ fun LynxSwitchInfoSheet(
                     )
                     Spacer(Modifier.width(8.dp))
                     Column {
-                        Text(info.offStatusText, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                        Text(info.offEffect, fontSize = 10.5.sp, color = TextSecondary, lineHeight = 14.sp)
+                        Text(info.offStatusText, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                        Text(info.offEffect, fontSize = 11.5.sp, color = TextSecondary, lineHeight = 16.sp)
                     }
                 }
             }
@@ -263,7 +270,7 @@ fun LynxSwitchInfoSheet(
             Text(
                 text = stringResource(R.string.header_scenario_recommendations),
                 color = TextSecondary,
-                fontSize = 9.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.8.sp
             )
@@ -275,10 +282,10 @@ fun LynxSwitchInfoSheet(
                 border = BorderStroke(0.8.dp, BorderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("• ${stringResource(R.string.label_gaming_heavy)}: ${localizedUiText(info.gamingRecommendation)}", fontSize = 10.5.sp, color = TextPrimary)
-                    Text("• ${stringResource(R.string.label_daily_balanced)}: ${localizedUiText(info.balancedRecommendation)}", fontSize = 10.5.sp, color = TextSecondary)
-                    Text("• ${stringResource(R.string.label_battery_saver)}: ${localizedUiText(info.batteryRecommendation)}", fontSize = 10.5.sp, color = TextSecondary)
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("• ${stringResource(R.string.label_gaming_heavy)}: ${localizedUiText(info.gamingRecommendation)}", fontSize = 11.5.sp, color = TextPrimary)
+                    Text("• ${stringResource(R.string.label_daily_balanced)}: ${localizedUiText(info.balancedRecommendation)}", fontSize = 11.5.sp, color = TextSecondary)
+                    Text("• ${stringResource(R.string.label_battery_saver)}: ${localizedUiText(info.batteryRecommendation)}", fontSize = 11.5.sp, color = TextSecondary)
                 }
             }
 
@@ -287,11 +294,11 @@ fun LynxSwitchInfoSheet(
             // Close button
             Button(
                 onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(containerColor = AccentCyan),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().height(42.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             ) {
-                Text(stringResource(R.string.close_guide), color = BgDeepOled, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text(stringResource(R.string.close_guide), color = BgDeepOled, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
             }
         }
     }

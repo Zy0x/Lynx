@@ -71,7 +71,7 @@ fun formatGpuGovernorShort(gov: String, platform: String): String {
         clean.contains("schedutil", ignoreCase = true) -> "Schedutil"
         clean.contains("simple_ondemand", ignoreCase = true) -> "Ondemand"
         clean.contains("coarse_demand", ignoreCase = true) -> "Coarse"
-        clean.isNotBlank() -> clean.take(10)
+        clean.isNotBlank() -> clean
         else -> "Dynamic"
     }
 }

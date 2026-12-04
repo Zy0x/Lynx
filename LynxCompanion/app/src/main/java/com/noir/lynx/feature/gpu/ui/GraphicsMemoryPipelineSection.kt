@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.*
@@ -49,12 +50,11 @@ fun GraphicsMemoryPipelineSection(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // ── 1. SHADER & PIPELINE CACHE INVENTORY ──
+        // ── 1. SHADER & PIPELINE CACHE INVENTORY (Flat subtle container) ──
         HorizontalDivider(color = BorderGlass, modifier = Modifier.padding(vertical = 4.dp))
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = BgElevated,
-            border = BorderStroke(1.dp, BorderGlass),
+            color = BgSurfaceLowest,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
@@ -86,7 +86,7 @@ fun GraphicsMemoryPipelineSection(
                             Text(
                                 stringResource(R.string.shader_cache_title),
                                 color = TextPrimary,
-                                fontSize = 12.5.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                             val cacheMb = graphics.shaderCacheSizeBytes / (1024f * 1024f)
@@ -102,7 +102,7 @@ fun GraphicsMemoryPipelineSection(
                                     stringResource(R.string.shader_cache_not_detected)
                                 },
                                 color = TextSecondary,
-                                fontSize = 10.5.sp
+                                fontSize = 11.sp
                             )
                         }
                     }
@@ -118,18 +118,18 @@ fun GraphicsMemoryPipelineSection(
                         contentColor = cardAccent
                     ),
                     border = BorderStroke(1.dp, cardAccent.copy(alpha = 0.5f)),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                    modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 44.dp)
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Refresh,
                         contentDescription = null,
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
                         stringResource(R.string.shader_cache_refresh),
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -137,8 +137,8 @@ fun GraphicsMemoryPipelineSection(
                 Text(
                     text = stringResource(R.string.shader_cache_guidance),
                     color = TextTertiary,
-                    fontSize = 10.sp,
-                    lineHeight = 14.sp,
+                    fontSize = 11.sp,
+                    lineHeight = 15.5.sp,
                     modifier = Modifier.padding(top = 8.dp)
                 )
             }
@@ -155,17 +155,16 @@ fun GraphicsMemoryPipelineSection(
         } else {
             Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = BgElevated,
-                border = BorderStroke(1.dp, BorderGlass),
+                color = BgSurfaceLowest,
                 modifier = Modifier.fillMaxWidth().padding(top = 2.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(imageVector = Icons.Default.Verified, contentDescription = null, tint = AccentCyan, modifier = Modifier.size(16.dp))
-                    Text("Sistem Bersih: Tidak ada daemon pembatas performa vendor aktif", color = TextSecondary, fontSize = 11.sp)
+                    Icon(imageVector = Icons.Default.Verified, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                    Text("Sistem Bersih: Tidak ada daemon pembatas performa vendor aktif", color = TextSecondary, fontSize = 11.5.sp)
                 }
             }
         }
@@ -194,9 +193,9 @@ fun GraphicsMemoryPipelineSection(
                     Text(
                         text = "MEMORI & PIPELINE RENDER",
                         color = TextSecondary,
-                        fontSize = 9.5.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.6.sp
+                        letterSpacing = 0.5.sp
                     )
                 }
                 Surface(
@@ -207,7 +206,7 @@ fun GraphicsMemoryPipelineSection(
                     Text(
                         "Universal Android",
                         color = AccentGreen,
-                        fontSize = 9.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
@@ -220,76 +219,102 @@ fun GraphicsMemoryPipelineSection(
                     Text(
                         "Alokasi Memori Cache Tekstur",
                         color = TextPrimary,
-                        fontSize = 12.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         "Ukuran memori grafis untuk kelancaran scrolling antarmuka.",
                         color = TextSecondary,
-                        fontSize = 10.sp,
-                        modifier = Modifier.padding(bottom = 6.dp)
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(bottom = 8.dp)
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        graphics.textureCacheOptions.forEach { (mb, label) ->
-                            val isSelected = graphics.textureCacheMb == mb
-                            Surface(
-                                onClick = { onSetTextureCacheSize(mb) },
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (isSelected) cardAccent.copy(alpha = 0.2f) else BgElevated,
-                                border = BorderStroke(1.2.dp, if (isSelected) cardAccent else BorderGlass),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .defaultMinSize(minHeight = 48.dp)
+                    val allTextureItems: List<Pair<Int?, String>> =
+                        graphics.textureCacheOptions.map { (mb, label) -> mb as Int? to label } + listOf(null to "__custom__")
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        allTextureItems.chunked(3).forEach { chunk ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    Text(
-                                        "${mb}MB",
-                                        color = if (isSelected) cardAccent else TextPrimary,
-                                        fontSize = 11.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                    )
-                                    Text(
-                                        label.substringAfter("(").removeSuffix(")"),
-                                        color = if (isSelected) cardAccent.copy(alpha = 0.8f) else TextSecondary,
-                                        fontSize = 8.sp,
-                                        maxLines = 1
-                                    )
+                                chunk.forEach { (mbOpt, label) ->
+                                    if (mbOpt != null) {
+                                        val isSelected = graphics.textureCacheMb == mbOpt
+                                        Surface(
+                                            onClick = { onSetTextureCacheSize(mbOpt) },
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (isSelected) cardAccent.copy(alpha = 0.2f) else BgElevated,
+                                            border = BorderStroke(1.2.dp, if (isSelected) cardAccent else BorderGlass),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .defaultMinSize(minHeight = 48.dp)
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                Text(
+                                                    "${mbOpt}MB",
+                                                    color = if (isSelected) cardAccent else TextPrimary,
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                                )
+                                                Text(
+                                                    label.substringAfter("(").removeSuffix(")"),
+                                                    color = if (isSelected) cardAccent.copy(alpha = 0.85f) else TextSecondary,
+                                                    fontSize = 11.sp,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        val isPresetTexture = graphics.textureCacheOptions.any { it.first == graphics.textureCacheMb }
+                                        val isCustomTexture = !isPresetTexture && graphics.textureCacheMb > 0
+                                        Surface(
+                                            onClick = { showCustomTextureDialog = true },
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (isCustomTexture) cardAccent.copy(alpha = 0.25f) else BgElevated,
+                                            border = BorderStroke(1.2.dp, if (isCustomTexture) cardAccent else BorderGlass),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .defaultMinSize(minHeight = 48.dp)
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Edit,
+                                                        contentDescription = null,
+                                                        tint = if (isCustomTexture) cardAccent else TextPrimary,
+                                                        modifier = Modifier.size(12.dp)
+                                                    )
+                                                    Text(
+                                                        if (isCustomTexture) "${graphics.textureCacheMb}MB" else "Kustom",
+                                                        color = if (isCustomTexture) cardAccent else TextPrimary,
+                                                        fontSize = 11.5.sp,
+                                                        fontWeight = if (isCustomTexture) FontWeight.Bold else FontWeight.Medium
+                                                    )
+                                                }
+                                                Text(
+                                                    if (isCustomTexture) "Kustom" else "Bebas",
+                                                    color = if (isCustomTexture) cardAccent.copy(alpha = 0.85f) else TextSecondary,
+                                                    fontSize = 11.sp
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
-                            }
-                        }
-
-                        val isPresetTexture = graphics.textureCacheOptions.any { it.first == graphics.textureCacheMb }
-                        val isCustomTexture = !isPresetTexture && graphics.textureCacheMb > 0
-                        Surface(
-                            onClick = { showCustomTextureDialog = true },
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isCustomTexture) cardAccent.copy(alpha = 0.25f) else BgElevated,
-                            border = BorderStroke(1.2.dp, if (isCustomTexture) cardAccent else BorderGlass),
-                            modifier = Modifier.defaultMinSize(minWidth = 70.dp, minHeight = 48.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Text(
-                                    if (isCustomTexture) "${graphics.textureCacheMb}MB" else "✎ Kustom",
-                                    color = if (isCustomTexture) cardAccent else TextPrimary,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (isCustomTexture) FontWeight.Bold else FontWeight.Medium
-                                )
-                                Text(
-                                    if (isCustomTexture) "Kustom" else "Bebas",
-                                    color = if (isCustomTexture) cardAccent.copy(alpha = 0.8f) else TextSecondary,
-                                    fontSize = 8.5.sp
-                                )
+                                if (chunk.size < 3) {
+                                    repeat(3 - chunk.size) {
+                                        Spacer(Modifier.weight(1f))
+                                    }
+                                }
                             }
                         }
                     }

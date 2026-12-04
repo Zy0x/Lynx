@@ -3,8 +3,10 @@ package com.noir.lynx.designsystem.controls
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Tune
@@ -43,7 +45,7 @@ fun LynxNumericPresetRow(
     dialogTitle: String = "Atur $label",
     dialogHint: String = "",
     presets: List<Pair<String, Int>> = emptyList(),
-    accentColor: Color = AccentCyan
+    accentColor: Color = MaterialTheme.colorScheme.primary
 ) {
     val haptic = LocalHapticFeedback.current
     var showOverlay by remember { mutableStateOf(false) }
@@ -94,18 +96,18 @@ fun LynxNumericPresetRow(
             ) {
                 Text(
                     text = label,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = TextPrimary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
-                        fontSize = 10.5.sp,
+                        fontSize = 11.5.sp,
                         color = TextSecondary,
-                        lineHeight = 14.sp,
+                        lineHeight = 15.5.sp,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -154,7 +156,7 @@ fun LynxNumericInputOverlay(
     unit: String = "",
     hint: String = "",
     presets: List<Pair<String, Int>> = emptyList(),
-    accentColor: Color = AccentCyan,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
     onDismiss: () -> Unit,
     onConfirm: (Int) -> Unit
 ) {
@@ -172,8 +174,8 @@ fun LynxNumericInputOverlay(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF10141F),
-        shape = RoundedCornerShape(18.dp),
+        containerColor = com.noir.lynx.designsystem.theme.BgModalSheet,
+        shape = RoundedCornerShape(22.dp),
         icon = {
             Surface(
                 shape = RoundedCornerShape(12.dp),
@@ -200,7 +202,10 @@ fun LynxNumericInputOverlay(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 if (hint.isNotBlank()) {
                     Text(
                         text = hint,
@@ -322,7 +327,7 @@ fun LynxNumericInputOverlay(
                     containerColor = accentColor,
                     contentColor = BgDeepOled
                 ),
-                modifier = Modifier.heightIn(min = 44.dp)
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Text("Terapkan", fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
@@ -330,7 +335,7 @@ fun LynxNumericInputOverlay(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.heightIn(min = 44.dp)
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Text("Batal", color = TextSecondary, fontSize = 13.sp)
             }

@@ -124,13 +124,13 @@ internal fun HudInfoModal(
                     )
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier.size(30.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             Icons.Default.Close,
                             contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup"),
                             tint = HudMuted,
-                            modifier = Modifier.size(17.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -155,7 +155,7 @@ internal fun HudInfoModal(
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(40.dp)
+                        .heightIn(min = 48.dp)
                 ) {
                     Text(
                         text = "Mengerti",
@@ -178,7 +178,7 @@ internal fun HudInfoButton(
     val showInfo = LocalHudInfo.current
     Box(
         modifier = modifier
-            .size(26.dp)
+            .size(36.dp)
             .clip(CircleShape)
             .clickable { showInfo(HudInfoData(title, info, accentColor)) },
         contentAlignment = Alignment.Center
@@ -187,7 +187,7 @@ internal fun HudInfoButton(
             Icons.Outlined.Info,
             contentDescription = "Info $title",
             tint = accentColor.copy(alpha = 0.85f),
-            modifier = Modifier.size(15.dp)
+            modifier = Modifier.size(16.dp)
         )
     }
 }

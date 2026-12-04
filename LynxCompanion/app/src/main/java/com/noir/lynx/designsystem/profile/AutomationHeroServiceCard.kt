@@ -58,23 +58,24 @@ fun AutomationHeroServiceCard(
         else -> "Seimbang"
     }
 
+    val accent = MaterialTheme.colorScheme.primary
     if (showActivationDialog) {
         AlertDialog(
             onDismissRequest = { showActivationDialog = false },
-            containerColor = Color(0xFF10141F),
-            shape = RoundedCornerShape(18.dp),
+            containerColor = BgModalSheet,
+            shape = RoundedCornerShape(20.dp),
             icon = {
                 Surface(
                     shape = CircleShape,
-                    color = AccentCyan.copy(alpha = 0.12f),
-                    border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.35f)),
+                    color = accent.copy(alpha = 0.12f),
+                    border = BorderStroke(0.8.dp, accent.copy(alpha = 0.35f)),
                     modifier = Modifier.size(46.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Default.AutoMode,
                             contentDescription = null,
-                            tint = AccentCyan,
+                            tint = accent,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -84,8 +85,8 @@ fun AutomationHeroServiceCard(
                 Text(
                     text = "Aktifkan Otomasi Profil?",
                     color = TextPrimary,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -97,20 +98,21 @@ fun AutomationHeroServiceCard(
                 ) {
                     Text(
                         text = "Layanan akan otomatis menerapkan profil performa saat aplikasi dibuka dan kembali ke profil sistem saat ditutup.",
-                        color = TextSecondary.copy(alpha = 0.8f),
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
+                        color = TextSecondary,
+                        fontSize = 12.5.sp,
+                        lineHeight = 18.sp,
                         textAlign = TextAlign.Center
                     )
 
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 dontShowAgain = !dontShowAgain
                             }
-                            .padding(top = 4.dp),
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Checkbox(
@@ -120,23 +122,22 @@ fun AutomationHeroServiceCard(
                                 dontShowAgain = it
                             },
                             colors = CheckboxDefaults.colors(
-                                checkedColor = AccentCyan,
+                                checkedColor = accent,
                                 checkmarkColor = BgDeepOled,
-                                uncheckedColor = TextSecondary.copy(alpha = 0.6f)
-                            ),
-                            modifier = Modifier.size(20.dp)
+                                uncheckedColor = TextSecondary
+                            )
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(6.dp))
                         Text(
                             text = "Jangan tampilkan lagi",
-                            color = TextPrimary.copy(alpha = 0.85f),
-                            fontSize = 11.5.sp
+                            color = TextPrimary,
+                            fontSize = 12.sp
                         )
                     }
                 }
             },
             confirmButton = {
-                Surface(
+                Button(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         if (dontShowAgain) {
@@ -145,46 +146,34 @@ fun AutomationHeroServiceCard(
                         showActivationDialog = false
                         viewModel.toggleAppAutomation(context, true)
                     },
-                    shape = RoundedCornerShape(8.dp),
-                    color = AccentCyan.copy(alpha = 0.18f),
-                    border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.5f)),
-                    modifier = Modifier.height(40.dp)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = accent,
+                        contentColor = BgDeepOled
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Box(
-                        modifier = Modifier.padding(horizontal = 14.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Aktifkan",
-                            color = AccentCyan,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp
-                        )
-                    }
+                    Text(
+                        text = "Aktifkan",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    )
                 }
             },
             dismissButton = {
-                Surface(
+                TextButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         showActivationDialog = false
                     },
-                    shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFF0C0F17),
-                    border = BorderStroke(0.6.dp, BorderGlass),
-                    modifier = Modifier.height(40.dp)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Box(
-                        modifier = Modifier.padding(horizontal = 14.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Batal",
-                            color = TextSecondary,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 12.sp
-                        )
-                    }
+                    Text(
+                        text = "Batal",
+                        color = TextSecondary,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.sp
+                    )
                 }
             }
         )
@@ -192,13 +181,13 @@ fun AutomationHeroServiceCard(
 
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF10141F),
+        color = BgHeroSurface,
         border = BorderStroke(
             0.8.dp,
             Brush.verticalGradient(
                 listOf(
-                    (if (isAutomationRunning) AccentCyan else Color(0xFF94A3B8)).copy(alpha = if (isAutomationRunning) 0.28f else 0.12f),
-                    Color(0x10FFFFFF)
+                    (if (isAutomationRunning) accent else TextSecondary).copy(alpha = if (isAutomationRunning) 0.28f else 0.14f),
+                    BorderSubtle
                 )
             )
         ),
@@ -218,56 +207,61 @@ fun AutomationHeroServiceCard(
                     Box(contentAlignment = Alignment.Center) {
                         Surface(
                             shape = CircleShape,
-                            color = (if (isAutomationRunning) AccentCyan else TextSecondary).copy(alpha = 0.18f),
+                            color = (if (isAutomationRunning) accent else TextSecondary).copy(alpha = 0.18f),
                             modifier = Modifier.size(10.dp)
                         ) {}
                         Surface(
                             shape = CircleShape,
-                            color = if (isAutomationRunning) AccentCyan else TextSecondary.copy(alpha = 0.5f),
+                            color = if (isAutomationRunning) accent else TextSecondary.copy(alpha = 0.55f),
                             modifier = Modifier.size(5.dp)
                         ) {}
                     }
                     Text(
                         text = "Status Otomasi",
-                        color = TextSecondary.copy(alpha = 0.75f),
-                        fontSize = 11.sp,
+                        color = TextSecondary,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium
                     )
                 }
 
+                Spacer(Modifier.width(8.dp))
+
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f, fill = false)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(5.dp),
-                        color = if (isAutomationRunning) Color(0x1400E676) else Color(0x1094A3B8),
+                        shape = RoundedCornerShape(6.dp),
+                        color = if (isAutomationRunning) AccentGreenDim else BgElevated,
                         border = BorderStroke(
                             0.5.dp,
-                            if (isAutomationRunning) Color(0x2800E676) else Color(0x15FFFFFF)
+                            if (isAutomationRunning) AccentGreen.copy(alpha = 0.35f) else BorderSubtle
                         )
                     ) {
                         Text(
                             text = if (isAutomationRunning) "Aktif" else "Siaga",
-                            color = if (isAutomationRunning) AccentGreen.copy(alpha = 0.9f) else TextSecondary.copy(alpha = 0.7f),
-                            fontSize = 9.5.sp,
+                            color = if (isAutomationRunning) AccentGreen else TextSecondary,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
                         )
                     }
 
                     if (hasOverride) {
                         Surface(
-                            shape = RoundedCornerShape(5.dp),
-                            color = Color(0x18FF9100),
-                            border = BorderStroke(0.5.dp, Color(0x35FF9100))
+                            shape = RoundedCornerShape(6.dp),
+                            color = AccentOrangeDim,
+                            border = BorderStroke(0.5.dp, AccentOrange.copy(alpha = 0.35f))
                         ) {
                             Text(
-                                text = if (activeGameName != null) "Override: ${activeGameName.take(12)}" else "Override Aktif",
-                                color = AccentOrange.copy(alpha = 0.95f),
-                                fontSize = 9.5.sp,
+                                text = if (activeGameName != null) "Override: $activeGameName" else "Override Aktif",
+                                color = AccentOrange,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
                             )
                         }
                     }
@@ -278,15 +272,17 @@ fun AutomationHeroServiceCard(
 
             // Row 2: Master Switch & Clean Description
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = if (isAutomationRunning) AccentCyan.copy(alpha = 0.12f) else Color(0xFF141824),
+                    color = if (isAutomationRunning) accent.copy(alpha = 0.12f) else BgElevated,
                     border = BorderStroke(
                         0.6.dp,
-                        if (isAutomationRunning) AccentCyan.copy(alpha = 0.28f) else Color(0x16FFFFFF)
+                        if (isAutomationRunning) accent.copy(alpha = 0.28f) else BorderSubtle
                     ),
                     modifier = Modifier.size(40.dp)
                 ) {
@@ -294,7 +290,7 @@ fun AutomationHeroServiceCard(
                         Icon(
                             imageVector = Icons.Default.AutoMode,
                             contentDescription = null,
-                            tint = if (isAutomationRunning) AccentCyan else TextSecondary.copy(alpha = 0.7f),
+                            tint = if (isAutomationRunning) accent else TextSecondary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -302,7 +298,7 @@ fun AutomationHeroServiceCard(
 
                 Spacer(Modifier.width(10.dp))
 
-                Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                     Text(
                         text = "Otomasi Aplikasi",
                         color = TextPrimary,
@@ -310,43 +306,37 @@ fun AutomationHeroServiceCard(
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = (-0.2).sp
                     )
-                    Spacer(Modifier.height(1.dp))
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         text = "Otomatis beralih ke profil performa saat aplikasi dibuka.",
-                        color = TextSecondary.copy(alpha = 0.7f),
-                        fontSize = 11.sp,
-                        lineHeight = 14.5.sp
+                        color = TextSecondary,
+                        fontSize = 11.5.sp,
+                        lineHeight = 15.5.sp
                     )
                 }
 
-                Box(
-                    modifier = Modifier.size(44.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Switch(
-                        checked = uiState.isAppAutomationActive,
-                        onCheckedChange = { enable ->
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            if (enable) {
-                                if (isSuppressed) {
-                                    viewModel.toggleAppAutomation(context, true)
-                                } else {
-                                    showActivationDialog = true
-                                }
+                Switch(
+                    checked = uiState.isAppAutomationActive,
+                    onCheckedChange = { enable ->
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (enable) {
+                            if (isSuppressed) {
+                                viewModel.toggleAppAutomation(context, true)
                             } else {
-                                viewModel.toggleAppAutomation(context, false)
+                                showActivationDialog = true
                             }
-                        },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = BgDeepOled,
-                            checkedTrackColor = AccentCyan,
-                            uncheckedThumbColor = TextSecondary.copy(alpha = 0.6f),
-                            uncheckedTrackColor = Color(0xFF141824),
-                            uncheckedBorderColor = BorderGlass
-                        ),
-                        modifier = Modifier.scale(0.84f)
+                        } else {
+                            viewModel.toggleAppAutomation(context, false)
+                        }
+                    },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = BgDeepOled,
+                        checkedTrackColor = accent,
+                        uncheckedThumbColor = TextSecondary,
+                        uncheckedTrackColor = BgElevated,
+                        uncheckedBorderColor = BorderGlass
                     )
-                }
+                )
             }
 
             Spacer(Modifier.height(10.dp))
@@ -354,55 +344,54 @@ fun AutomationHeroServiceCard(
             // Row 3: Tranquil Baseline Recovery Strip
             Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = Color(0xFF0C0F17),
-                border = BorderStroke(0.5.dp, Color(0x14FFFFFF)),
+                color = BgSurfaceLowest,
+                border = BorderStroke(0.5.dp, BorderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        modifier = Modifier.weight(1f, fill = false)
+                        modifier = Modifier.weight(1f)
                     ) {
                         Text(
                             text = "Profil Dasar:",
-                            color = TextSecondary.copy(alpha = 0.55f),
-                            fontSize = 10.sp,
+                            color = TextTertiary,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Medium
                         )
                         Text(
                             text = baselineDisplayName,
-                            color = AccentCyan.copy(alpha = 0.9f),
-                            fontSize = 10.5.sp,
+                            color = accent,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
 
-                    Text("•", color = TextSecondary.copy(alpha = 0.25f), fontSize = 9.sp)
+                    Text("•", color = TextTertiary, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 4.dp))
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        modifier = Modifier.weight(1f, fill = false)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Text(
                             text = "Layar Mati:",
-                            color = TextSecondary.copy(alpha = 0.55f),
-                            fontSize = 10.sp,
+                            color = TextTertiary,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Medium
                         )
                         Text(
                             text = "Deep Sleep",
-                            color = AccentGreen.copy(alpha = 0.9f),
-                            fontSize = 10.5.sp,
+                            color = AccentGreen,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -410,7 +399,7 @@ fun AutomationHeroServiceCard(
             }
 
             Spacer(Modifier.height(10.dp))
-            HorizontalDivider(color = Color(0x10FFFFFF), thickness = 0.5.dp)
+            HorizontalDivider(color = BorderSubtle, thickness = 0.6.dp)
             Spacer(Modifier.height(8.dp))
 
             // Row 4: Buffer Transisi / Cooldown
@@ -421,9 +410,9 @@ fun AutomationHeroServiceCard(
             ) {
                 Text(
                     text = "Jeda Transisi",
-                    color = TextSecondary.copy(alpha = 0.85f),
+                    color = TextSecondary,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 11.5.sp
+                    fontSize = 12.sp
                 )
 
                 val cooldownLabel = when (uiState.appAutomationCooldownSeconds) {
@@ -434,21 +423,21 @@ fun AutomationHeroServiceCard(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(5.dp),
-                    color = AccentCyan.copy(alpha = 0.10f),
-                    border = BorderStroke(0.5.dp, AccentCyan.copy(alpha = 0.3f))
+                    shape = RoundedCornerShape(6.dp),
+                    color = accent.copy(alpha = 0.12f),
+                    border = BorderStroke(0.5.dp, accent.copy(alpha = 0.3f))
                 ) {
                     Text(
                         text = cooldownLabel,
-                        color = AccentCyan,
+                        color = accent,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 10.sp,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
                     )
                 }
             }
 
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
 
             val cooldownOptions = listOf(
                 5 to "5s",
@@ -458,27 +447,27 @@ fun AutomationHeroServiceCard(
                 0 to "Kunci"
             )
 
-            // Segmented Pills (Anti-Clash, Height 36dp)
+            // Segmented Pills (>= 44dp touch height)
             Surface(
-                shape = RoundedCornerShape(9.dp),
-                color = Color(0xFF0C0F17),
-                border = BorderStroke(0.5.dp, Color(0x16FFFFFF)),
-                modifier = Modifier.fillMaxWidth().height(36.dp)
+                shape = RoundedCornerShape(10.dp),
+                color = BgSurfaceLowest,
+                border = BorderStroke(0.6.dp, BorderSubtle),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxSize().padding(2.5.dp),
+                    modifier = Modifier.fillMaxWidth().padding(3.dp),
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     cooldownOptions.forEach { (sec, label) ->
                         val isSelected = uiState.appAutomationCooldownSeconds == sec
                         val animBg by animateColorAsState(
-                            targetValue = if (isSelected) AccentCyan.copy(alpha = 0.20f) else Color.Transparent,
+                            targetValue = if (isSelected) accent.copy(alpha = 0.20f) else Color.Transparent,
                             animationSpec = tween(150),
                             label = "cd_bg_$sec"
                         )
                         val animText by animateColorAsState(
-                            targetValue = if (isSelected) AccentCyan else TextSecondary.copy(alpha = 0.7f),
+                            targetValue = if (isSelected) accent else TextSecondary,
                             animationSpec = tween(150),
                             label = "cd_txt_$sec"
                         )
@@ -490,17 +479,17 @@ fun AutomationHeroServiceCard(
                                     viewModel.setAppAutomationCooldownSeconds(context, sec)
                                 }
                             },
-                            shape = RoundedCornerShape(7.dp),
+                            shape = RoundedCornerShape(8.dp),
                             color = animBg,
-                            border = if (isSelected) BorderStroke(0.6.dp, AccentCyan.copy(alpha = 0.5f)) else null,
-                            modifier = Modifier.weight(1f).fillMaxHeight()
+                            border = if (isSelected) BorderStroke(0.6.dp, accent.copy(alpha = 0.5f)) else null,
+                            modifier = Modifier.weight(1f).heightIn(min = 42.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
                                     text = label,
                                     color = animText,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                                 )
                             }
                         }
@@ -508,12 +497,12 @@ fun AutomationHeroServiceCard(
                 }
             }
 
-            Spacer(Modifier.height(5.dp))
+            Spacer(Modifier.height(6.dp))
             Text(
                 text = "Mencegah penurunan performa saat beralih aplikasi sementara.",
-                color = TextSecondary.copy(alpha = 0.55f),
-                fontSize = 10.sp,
-                lineHeight = 13.5.sp
+                color = TextTertiary,
+                fontSize = 11.sp,
+                lineHeight = 15.sp
             )
         }
     }

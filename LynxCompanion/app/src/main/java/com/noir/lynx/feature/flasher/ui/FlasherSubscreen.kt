@@ -1,24 +1,21 @@
 package com.noir.lynx.feature.flasher.ui
 
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -29,12 +26,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -42,9 +39,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import com.noir.lynx.core.locale.LynxText as Text
+import com.noir.lynx.core.locale.localizeUiText
+import com.noir.lynx.core.locale.localizedUiText
 import com.noir.lynx.data.LynxUiState
+import com.noir.lynx.designsystem.controls.LynxConfirmDialog
+import com.noir.lynx.designsystem.controls.LynxSwitch
 import com.noir.lynx.designsystem.theme.*
 import com.noir.lynx.feature.flasher.*
 import com.noir.lynx.ui.LynxViewModel
@@ -57,8 +59,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * FlasherSubscreen — Studio Universal Kernel & Partition Image Flasher.
- * Mendukung flashing berkas paket .ZIP (AnyKernel3) dan citra mentah partisi .IMG (Boot, Vendor Boot, DTBO, Init Boot).
- * Dilengkapi proteksi anti-brick multi-tier, inspeksi ukuran fisik, dan backup otomatis sebelum penulisan.
+ * Mendukung flashing paket .ZIP (AnyKernel3) dan citra mentah partisi .IMG
+ * dengan proteksi anti-brick, inspeksi ukuran fisik, dan cadangan pra-flash.
  */
 @Composable
 fun FlasherSubscreen(
@@ -67,8 +69,7 @@ fun FlasherSubscreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val haptic = LocalHapticFeedback.current
-    val clipboard = LocalClipboardManager.current
+    val snackbarHostState = LocalLynxSnackbar.current
     val scope = rememberCoroutineScope()
 
     var activeSlot by remember { mutableStateOf("") }
@@ -95,7 +96,6 @@ fun FlasherSubscreen(
 
     val terminalScrollState = rememberScrollState()
 
-    // Fungsi refresh seluruh data hardware & backup dengan eksekusi background IO tanpa memblokir UI
     suspend fun refreshDataInternal(forceRefresh: Boolean = false) {
         isLoadingData = true
         withContext(Dispatchers.IO) {
@@ -123,14 +123,12 @@ fun FlasherSubscreen(
         reloadAllData(forceRefresh = false)
     }
 
-    // Auto-scroll terminal log ke bawah saat ada pesan baru
     LaunchedEffect(terminalLogs.size) {
         if (terminalLogs.isNotEmpty()) {
             terminalScrollState.animateScrollTo(terminalScrollState.maxValue)
         }
     }
 
-    // Validasi ulang saat berkas atau target partisi berubah
     LaunchedEffect(selectedFile, selectedTargetPartition) {
         val f = selectedFile
         if (f != null) {
@@ -142,7 +140,6 @@ fun FlasherSubscreen(
         }
     }
 
-    // SAF Document Picker Launcher
     val filePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
@@ -181,7 +178,7 @@ fun FlasherSubscreen(
                     selectedFile = picked
                     selectedTargetPartition = PartitionTarget.fromFileName(cacheFile.name)
                 } catch (e: Exception) {
-                    Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Gagal memuat berkas: ${e.message}"), Toast.LENGTH_SHORT).show()
+                    snackbarHostState?.showSnackbar(localizeUiText(context, "Gagal memuat berkas: ${e.message}"))
                 }
             }
         }
@@ -229,6 +226,11 @@ fun FlasherSubscreen(
                 if (validationResult?.isValid == true) {
                     showConfirmFlashDialog = true
                 }
+            },
+            onCopyHashFeedback = {
+                scope.launch {
+                    snackbarHostState?.showSnackbar(localizeUiText(context, "Hash SHA-256 disalin ke papan klip"))
+                }
             }
         )
 
@@ -250,7 +252,9 @@ fun FlasherSubscreen(
                     }
                     context.startActivity(Intent.createChooser(intent, "Bagikan Cadangan Partisi"))
                 } catch (e: Exception) {
-                    Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Gagal membagikan berkas: ${e.message}"), Toast.LENGTH_SHORT).show()
+                    scope.launch {
+                        snackbarHostState?.showSnackbar(localizeUiText(context, "Gagal membagikan berkas: ${e.message}"))
+                    }
                 }
             }
         )
@@ -259,54 +263,130 @@ fun FlasherSubscreen(
         FlasherSafetyToolsCard(
             onReboot = { mode ->
                 val ok = FlasherManager.rebootDevice(mode)
-                if (!ok) Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Gagal memulai ulang ke $mode"), Toast.LENGTH_SHORT).show()
+                if (!ok) {
+                    scope.launch {
+                        snackbarHostState?.showSnackbar(localizeUiText(context, "Gagal memulai ulang ke $mode"))
+                    }
+                }
             },
             onRequestResetStock = { showResetStockConfirm = true }
         )
 
-        Spacer(Modifier.height(115.dp).navigationBarsPadding())
+        Spacer(Modifier.height(8.dp))
     }
 
     // ── Dialog Konfirmasi Keamanan Pra-Flash ──────────────────────────────────
     if (showConfirmFlashDialog && selectedFile != null && validationResult != null) {
         val f = selectedFile!!
         val v = validationResult!!
+        var confirmNoBackupChecked by remember(showConfirmFlashDialog, autoBackupEnabled) {
+            mutableStateOf(false)
+        }
+        val canProceed = autoBackupEnabled || confirmNoBackupChecked
+
         AlertDialog(
             onDismissRequest = { showConfirmFlashDialog = false },
+            properties = DialogProperties(dismissOnClickOutside = false),
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.Warning, contentDescription = null, tint = AccentOrange)
-                    Text("Konfirmasi Penulisan Partisi", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("Konfirmasi Penulisan Partisi", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 }
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Text(
-                        "Anda akan menuliskan berkas langsung ke partisi fisik hardware. Pastikan perangkat memiliki daya baterai mencukupi.",
-                        color = TextSecondary, fontSize = 12.5.sp, lineHeight = 16.sp
+                        "Anda akan menuliskan berkas langsung ke partisi fisik. Pastikan daya baterai mencukupi.",
+                        color = TextSecondary,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp
                     )
 
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = BgElevated,
-                        border = BorderStroke(0.8.dp, BorderGlass),
+                        border = BorderStroke(0.8.dp, BorderSubtle),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Berkas: ${f.name}", fontSize = 11.5.sp, color = TextPrimary, fontWeight = FontWeight.Bold, maxLines = 1)
-                            Text("Target : ${v.targetPartition.title} (${v.targetNodePath})", fontSize = 11.sp, color = AccentCyan)
-                            Text("Ukuran : ${"%.2f".format(v.fileSizeMb)} MB / Partisi ${"%.1f".format(v.targetPartitionSizeMb)} MB", fontSize = 11.sp, color = TextSecondary)
+                            Text("Berkas: ${f.name}", fontSize = 12.sp, color = TextPrimary, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("Target : ${v.targetPartition.title} (${v.targetNodePath})", fontSize = 11.5.sp, color = AccentCyan)
+                            Text("Ukuran : ${"%.2f".format(v.fileSizeMb)} MB / Partisi ${"%.1f".format(v.targetPartitionSizeMb)} MB", fontSize = 11.5.sp, color = TextSecondary)
                             if (autoBackupEnabled) {
-                                Text("🛡️ Auto Pre-Flash Backup: AKTIF", fontSize = 10.5.sp, color = AccentGreen, fontWeight = FontWeight.Bold)
+                                Text("🛡️ Auto Pre-Flash Backup: AKTIF", fontSize = 11.sp, color = AccentGreen, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
 
                     if (v.warnings.isNotEmpty()) {
-                        Text(
-                            "⚠️ Peringatan: ${v.warnings.first()}",
-                            color = AccentOrange, fontSize = 11.sp, lineHeight = 14.sp
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = AccentOrange.copy(alpha = 0.12f),
+                            border = BorderStroke(0.8.dp, AccentOrange.copy(alpha = 0.45f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text("Peringatan Validasi (${v.warnings.size}):", color = AccentOrange, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                v.warnings.forEach { warning ->
+                                    Text(
+                                        "• $warning",
+                                        color = AccentOrange,
+                                        fontSize = 11.5.sp,
+                                        lineHeight = 16.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (!autoBackupEnabled) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = AccentRed.copy(alpha = 0.12f),
+                            border = BorderStroke(0.8.dp, AccentRed.copy(alpha = 0.5f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .toggleable(
+                                    value = confirmNoBackupChecked,
+                                    role = Role.Checkbox,
+                                    onValueChange = { confirmNoBackupChecked = it }
+                                )
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Checkbox(
+                                    checked = confirmNoBackupChecked,
+                                    onCheckedChange = null,
+                                    colors = CheckboxDefaults.colors(
+                                        checkedColor = AccentRed,
+                                        uncheckedColor = AccentRed
+                                    )
+                                )
+                                Text(
+                                    "Saya paham risiko flashing tanpa Auto Pre-Flash Backup.",
+                                    color = AccentRed,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    lineHeight = 16.sp
+                                )
+                            }
+                        }
                     }
                 }
             },
@@ -338,25 +418,31 @@ fun FlasherSubscreen(
                             if (success) {
                                 showPostFlashDialog = true
                             } else {
-                                Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Flashing gagal: $message"), Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, localizeUiText(context, "Flashing gagal: $message"), Toast.LENGTH_LONG).show()
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = AccentCyan)
+                    enabled = canProceed,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (autoBackupEnabled) AccentCyan else AccentRed,
+                        contentColor = if (autoBackupEnabled) BgDeepOled else TextPrimary
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Tulis Partisi Sekarang", color = Color.Black, fontWeight = FontWeight.Bold)
+                    Text("Tulis Partisi Sekarang", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             },
             dismissButton = {
-                OutlinedButton(
+                TextButton(
                     onClick = { showConfirmFlashDialog = false },
-                    border = BorderStroke(0.8.dp, BorderSubtle)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Batal", color = TextSecondary)
+                    Text("Batal", color = TextSecondary, fontSize = 13.sp)
                 }
             },
-            containerColor = BgCard,
-            shape = RoundedCornerShape(16.dp)
+            containerColor = BgModalSheet,
+            shape = RoundedCornerShape(20.dp)
         )
     }
 
@@ -364,47 +450,61 @@ fun FlasherSubscreen(
     if (showPostFlashDialog) {
         AlertDialog(
             onDismissRequest = { showPostFlashDialog = false },
+            properties = DialogProperties(dismissOnClickOutside = false),
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.CheckCircle, contentDescription = null, tint = AccentGreen)
-                    Text("Flashing Berhasil!", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("Flashing Berhasil!", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 }
             },
             text = {
-                Text(
-                    "Partisi hardware telah berhasil diperbarui dan disinkronkan ke flash memory. Disarankan untuk me-reboot perangkat agar kernel atau citra baru aktif.",
-                    color = TextSecondary, fontSize = 13.sp, lineHeight = 17.sp
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        "Partisi hardware berhasil diperbarui dan disinkronkan. Reboot perangkat agar kernel atau citra baru aktif.",
+                        color = TextSecondary,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                showPostFlashDialog = false
+                                FlasherManager.rebootDevice("system")
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = AccentGreen),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                        ) {
+                            Text("Reboot ke Sistem", color = BgDeepOled, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                showPostFlashDialog = false
+                                FlasherManager.rebootDevice("recovery")
+                            },
+                            border = BorderStroke(0.8.dp, AccentOrange.copy(alpha = 0.5f)),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                        ) {
+                            Text("Reboot ke Recovery", color = AccentOrange, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        }
+                    }
+                }
             },
             confirmButton = {
-                Button(
-                    onClick = {
-                        showPostFlashDialog = false
-                        FlasherManager.rebootDevice("system")
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = AccentGreen)
+                TextButton(
+                    onClick = { showPostFlashDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Reboot ke Sistem", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Tutup", color = TextSecondary, fontSize = 13.sp)
                 }
             },
-            dismissButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(
-                        onClick = {
-                            showPostFlashDialog = false
-                            FlasherManager.rebootDevice("recovery")
-                        },
-                        border = BorderStroke(0.8.dp, AccentOrange.copy(alpha = 0.5f))
-                    ) {
-                        Text("Recovery", color = AccentOrange)
-                    }
-                    TextButton(onClick = { showPostFlashDialog = false }) {
-                        Text("Tutup", color = TextSecondary)
-                    }
-                }
-            },
-            containerColor = BgCard,
-            shape = RoundedCornerShape(16.dp)
+            containerColor = BgModalSheet,
+            shape = RoundedCornerShape(20.dp)
         )
     }
 
@@ -415,40 +515,56 @@ fun FlasherSubscreen(
 
         AlertDialog(
             onDismissRequest = { if (!isBackingUpNow) showBackupDialog = false },
+            properties = DialogProperties(dismissOnClickOutside = !isBackingUpNow),
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.Save, contentDescription = null, tint = AccentBlue)
-                    Text("Buat Cadangan Partisi", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("Buat Cadangan Partisi", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 }
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Text(
-                        "Pilih partisi fisik yang ingin Anda cadangkan ke berkas .img di folder /sdcard/Lynx/backups/.",
-                        color = TextSecondary, fontSize = 12.5.sp
+                        "Pilih partisi fisik untuk dicadangkan sebagai .img di /sdcard/Lynx/backups/.",
+                        color = TextSecondary,
+                        fontSize = 12.5.sp,
+                        lineHeight = 17.sp
                     )
 
                     PartitionTarget.values().take(4).forEach { target ->
                         val isSel = selectedBackupTarget == target
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(12.dp),
                             color = if (isSel) AccentBlue.copy(alpha = 0.15f) else BgElevated,
-                            border = BorderStroke(0.8.dp, if (isSel) AccentBlue else BorderGlass),
+                            border = BorderStroke(0.8.dp, if (isSel) AccentBlue else BorderSubtle),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { selectedBackupTarget = target }
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .selectable(
+                                    selected = isSel,
+                                    enabled = !isBackingUpNow,
+                                    role = Role.RadioButton,
+                                    onClick = { selectedBackupTarget = target }
+                                )
                         ) {
                             Row(
-                                modifier = Modifier.padding(10.dp),
+                                modifier = Modifier.padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Column {
-                                    Text(target.title, color = if (isSel) AccentBlue else TextPrimary, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
-                                    Text(target.desc, color = TextSecondary, fontSize = 10.sp)
+                                Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(target.title, color = if (isSel) AccentBlue else TextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text(target.desc, color = TextSecondary, fontSize = 11.sp)
                                 }
                                 if (isSel) {
-                                    Icon(Icons.Default.Check, null, tint = AccentBlue, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Default.Check, null, tint = AccentBlue, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -457,7 +573,7 @@ fun FlasherSubscreen(
                     if (isBackingUpNow) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             CircularProgressIndicator(modifier = Modifier.size(16.dp), color = AccentBlue, strokeWidth = 2.dp)
-                            Text("Mencadangkan partisi...", color = AccentBlue, fontSize = 11.5.sp)
+                            Text("Mencadangkan partisi...", color = AccentBlue, fontSize = 12.sp)
                         }
                     }
                 }
@@ -471,186 +587,105 @@ fun FlasherSubscreen(
                             isBackingUpNow = false
                             showBackupDialog = false
                             refreshDataInternal()
-                            Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, msg), Toast.LENGTH_SHORT).show()
+                            snackbarHostState?.showSnackbar(localizeUiText(context, msg))
+                            if (!ok) Toast.makeText(context, localizeUiText(context, msg), Toast.LENGTH_SHORT).show()
                         }
                     },
                     enabled = !isBackingUpNow,
-                    colors = ButtonDefaults.buttonColors(containerColor = AccentBlue)
+                    colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Cadangkan Sekarang", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Cadangkan Sekarang", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             },
             dismissButton = {
-                OutlinedButton(
+                TextButton(
                     onClick = { showBackupDialog = false },
                     enabled = !isBackingUpNow,
-                    border = BorderStroke(0.8.dp, BorderSubtle)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Batal", color = TextSecondary)
+                    Text("Batal", color = TextSecondary, fontSize = 13.sp)
                 }
             },
-            containerColor = BgCard,
-            shape = RoundedCornerShape(16.dp)
+            containerColor = BgModalSheet,
+            shape = RoundedCornerShape(20.dp)
         )
     }
 
     // ── Dialog Pulihkan Cadangan (Restore) ────────────────────────────────────
     if (backupToRestore != null) {
         val b = backupToRestore!!
-        AlertDialog(
-            onDismissRequest = { backupToRestore = null },
-            title = {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.Restore, contentDescription = null, tint = AccentOrange)
-                    Text("Pulihkan Cadangan Partisi?", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                }
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "Partisi fisik aktif '${b.partitionType.title}' akan ditimpa dengan berkas cadangan ini. Pastikan Anda ingin memulihkan kernel tersebut.",
-                        color = TextSecondary, fontSize = 12.5.sp
+        LynxConfirmDialog(
+            title = "Pulihkan Cadangan Partisi?",
+            message = "Partisi '${b.partitionType.title}' akan ditimpa dengan cadangan '${b.name}' (${"%.1f".format(b.sizeMb)} MB • ${b.dateFormatted}).",
+            confirmLabel = "Pulihkan Sekarang",
+            isDestructive = true,
+            icon = Icons.Default.Restore,
+            onConfirm = {
+                val path = b.path
+                val target = b.partitionType
+                backupToRestore = null
+                isFlashing = true
+                terminalLogs = listOf("Memulai pemulihan partisi dari cadangan...")
+
+                scope.launch {
+                    val (success, msg) = FlasherManager.restoreBackup(
+                        backupPath = path,
+                        target = target,
+                        onLog = { line -> terminalLogs = terminalLogs + line }
                     )
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = BgElevated,
-                        border = BorderStroke(0.8.dp, BorderGlass),
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
-                    ) {
-                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("Berkas: ${b.name}", fontSize = 11.sp, color = TextPrimary, fontWeight = FontWeight.Bold)
-                            Text("Ukuran: ${"%.1f".format(b.sizeMb)} MB  •  Dibuat: ${b.dateFormatted}", fontSize = 10.5.sp, color = TextSecondary)
-                        }
+                    isFlashing = false
+                    reloadAllData()
+                    if (success) {
+                        showPostFlashDialog = true
+                    } else {
+                        snackbarHostState?.showSnackbar(localizeUiText(context, "Gagal memulihkan: $msg"))
                     }
                 }
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val path = b.path
-                        val target = b.partitionType
-                        backupToRestore = null
-                        isFlashing = true
-                        terminalLogs = listOf("Memulai pemulihan partisi dari cadangan...")
-
-                        scope.launch {
-                            val (success, msg) = FlasherManager.restoreBackup(
-                                backupPath = path,
-                                target = target,
-                                onLog = { line -> terminalLogs = terminalLogs + line }
-                            )
-                            isFlashing = false
-                            reloadAllData()
-                            if (success) {
-                                showPostFlashDialog = true
-                            } else {
-                                Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Gagal memulihkan: $msg"), Toast.LENGTH_LONG).show()
-                            }
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = AccentOrange)
-                ) {
-                    Text("Pulihkan Sekarang", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                OutlinedButton(
-                    onClick = { backupToRestore = null },
-                    border = BorderStroke(0.8.dp, BorderSubtle)
-                ) {
-                    Text("Batal", color = TextSecondary)
-                }
-            },
-            containerColor = BgCard,
-            shape = RoundedCornerShape(16.dp)
+            onDismiss = { backupToRestore = null }
         )
     }
 
     // ── Dialog Hapus Cadangan ────────────────────────────────────────────────
     if (backupToDelete != null) {
         val b = backupToDelete!!
-        AlertDialog(
-            onDismissRequest = { backupToDelete = null },
-            title = {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = AccentRed)
-                    Text("Hapus Cadangan?", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        LynxConfirmDialog(
+            title = "Hapus Cadangan?",
+            message = "Berkas cadangan '${b.name}' (${"%.1f".format(b.sizeMb)} MB) akan dihapus permanen dari penyimpanan.",
+            confirmLabel = "Hapus",
+            isDestructive = true,
+            icon = Icons.Default.DeleteOutline,
+            onConfirm = {
+                val path = b.path
+                backupToDelete = null
+                scope.launch {
+                    val ok = FlasherManager.deleteBackup(path)
+                    refreshDataInternal()
+                    if (ok) {
+                        snackbarHostState?.showSnackbar(localizeUiText(context, "Cadangan dihapus."))
+                    }
                 }
             },
-            text = {
-                Text(
-                    "Berkas cadangan '${b.name}' (${"%.1f".format(b.sizeMb)} MB) akan dihapus permanen dari penyimpanan perangkat.",
-                    color = TextSecondary, fontSize = 13.sp
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val path = b.path
-                        backupToDelete = null
-                        scope.launch {
-                            val ok = FlasherManager.deleteBackup(path)
-                            refreshDataInternal()
-                            if (ok) {
-                                Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Cadangan dihapus."), Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = AccentRed)
-                ) {
-                    Text("Hapus", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                OutlinedButton(
-                    onClick = { backupToDelete = null },
-                    border = BorderStroke(0.8.dp, BorderSubtle)
-                ) {
-                    Text("Batal", color = TextSecondary)
-                }
-            },
-            containerColor = BgCard,
-            shape = RoundedCornerShape(16.dp)
+            onDismiss = { backupToDelete = null }
         )
     }
 
     // ── Dialog Reset Kernel Stock ────────────────────────────────────────────
     if (showResetStockConfirm) {
-        AlertDialog(
-            onDismissRequest = { showResetStockConfirm = false },
-            title = {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.Restore, contentDescription = null, tint = AccentGreen)
-                    Text("Reset Kernel ke Standar OEM?", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                }
+        LynxConfirmDialog(
+            title = "Reset Kernel ke Standar OEM?",
+            message = "Semua parameter CPU, GPU, governor, thermal, dan I/O tuning akan dikembalikan ke konfigurasi bawaan OEM tanpa memodifikasi partisi flash.",
+            confirmLabel = "Reset Aman",
+            isDestructive = false,
+            accentColor = AccentGreen,
+            icon = Icons.Default.Restore,
+            onConfirm = {
+                viewModel.resetKernelToStock()
+                showResetStockConfirm = false
             },
-            text = {
-                Text(
-                    "Semua parameter CPU, GPU, governor, thermal, dan I/O tuning akan dikembalikan secara aman ke konfigurasi bawaan pabrik OEM tanpa memodifikasi partisi flash.",
-                    color = TextSecondary, fontSize = 13.sp
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.resetKernelToStock()
-                        showResetStockConfirm = false
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = AccentGreen)
-                ) {
-                    Text("Reset Aman", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                OutlinedButton(
-                    onClick = { showResetStockConfirm = false },
-                    border = BorderStroke(0.8.dp, BorderSubtle)
-                ) {
-                    Text("Batal", color = TextSecondary)
-                }
-            },
-            containerColor = BgCard,
-            shape = RoundedCornerShape(16.dp)
+            onDismiss = { showResetStockConfirm = false }
         )
     }
 }
@@ -666,18 +701,17 @@ private fun ActiveKernelSlotHeroCard(
     onRefresh: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         color = BgCard,
-        border = BorderStroke(1.dp, BorderSubtle),
+        border = BorderStroke(0.8.dp, BorderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -685,7 +719,8 @@ private fun ActiveKernelSlotHeroCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Box(
                         modifier = Modifier
@@ -699,15 +734,14 @@ private fun ActiveKernelSlotHeroCard(
                     }
                     Column {
                         Text("INSPEKTOR PARTISI HARDWARE", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = AccentCyan, letterSpacing = 0.5.sp)
-                        Text("Status Slot & Tabel Blok Fisik", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                        Text("Status Slot & Tabel Blok Fisik", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                     }
                 }
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    // Slot Badge
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = AccentGreen.copy(alpha = 0.15f),
@@ -724,53 +758,53 @@ private fun ActiveKernelSlotHeroCard(
 
                     IconButton(
                         onClick = onRefresh,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
-                            contentDescription = com.noir.lynx.core.locale.localizedUiText("Pindai Ulang"),
+                            contentDescription = localizedUiText("Pindai Ulang"),
                             tint = AccentCyan,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
             }
 
-            // Status Shield
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = BgElevated,
-                border = BorderStroke(0.8.dp, BorderGlass),
+                border = BorderStroke(0.8.dp, BorderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(Icons.Default.Shield, null, tint = AccentGreen, modifier = Modifier.size(16.dp))
                     Text(
-                        "Auto Pre-Flash Backup Terpasang: Partisi lama selalu dicadangkan otomatis sebelum proses penulisan blok dimulai.",
-                        fontSize = 10.5.sp,
+                        "Auto Pre-Flash Backup aktif: partisi lama dicadangkan otomatis sebelum penulisan blok.",
+                        fontSize = 11.5.sp,
                         color = TextSecondary,
-                        lineHeight = 14.sp
+                        lineHeight = 16.sp
                     )
                 }
             }
 
-            // Grid Partisi Terdeteksi
             if (isLoading) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CircularProgressIndicator(modifier = Modifier.size(16.dp), color = AccentCyan, strokeWidth = 2.dp)
                     Spacer(Modifier.width(8.dp))
-                    Text("Memindai tabel partisi kernel...", color = TextSecondary, fontSize = 11.5.sp)
+                    Text("Memindai tabel partisi kernel...", color = TextSecondary, fontSize = 12.sp)
                 }
             } else if (partitions.isEmpty()) {
-                Text("Tidak ada partisi boot yang terdeteksi.", color = TextSecondary, fontSize = 11.sp)
+                Text("Tidak ada partisi boot yang terdeteksi.", color = TextSecondary, fontSize = 11.5.sp)
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     partitions.forEach { part ->
@@ -783,13 +817,16 @@ private fun ActiveKernelSlotHeroCard(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 8.dp)
                                 ) {
                                     Icon(
                                         imageVector = when (part.target) {
@@ -808,22 +845,29 @@ private fun ActiveKernelSlotHeroCard(
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Column {
-                                        Text(part.target.title, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                        Text(part.nodePath, color = TextTertiary, fontSize = 9.5.sp, fontFamily = FontFamily.Monospace)
+                                        Text(part.target.title, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                                        Text(
+                                            part.nodePath,
+                                            color = TextTertiary,
+                                            fontSize = 11.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
 
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
-                                    color = Color.White.copy(alpha = 0.06f),
-                                    border = BorderStroke(0.6.dp, BorderGlass)
+                                    color = BgCard,
+                                    border = BorderStroke(0.6.dp, BorderSubtle)
                                 ) {
                                     Text(
                                         text = "${"%.1f".format(part.sizeMb)} MB",
-                                        fontSize = 10.5.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = TextPrimary,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                                     )
                                 }
                             }
@@ -854,58 +898,51 @@ private fun UniversalFlasherStudioCard(
     onClearSelectedFile: () -> Unit,
     onSelectTargetPartition: (PartitionTarget) -> Unit,
     onToggleAutoBackup: (Boolean) -> Unit,
-    onRequestFlash: () -> Unit
+    onRequestFlash: () -> Unit,
+    onCopyHashFeedback: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
     val clipboard = LocalClipboardManager.current
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         color = BgCard,
-        border = BorderStroke(1.dp, BorderSubtle),
+        border = BorderStroke(0.8.dp, BorderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Header
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(AccentCyan.copy(alpha = 0.15f))
+                        .border(BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.4f)), RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(AccentCyan.copy(alpha = 0.15f))
-                            .border(BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.4f)), RoundedCornerShape(10.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.Bolt, null, tint = AccentCyan, modifier = Modifier.size(20.dp))
-                    }
-                    Column {
-                        Text("UNIVERSAL KERNEL FLASHER", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = AccentCyan, letterSpacing = 0.5.sp)
-                        Text("AnyKernel3 (.ZIP) & Raw Image (.IMG)", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                    }
+                    Icon(Icons.Default.Bolt, null, tint = AccentCyan, modifier = Modifier.size(20.dp))
+                }
+                Column {
+                    Text("UNIVERSAL KERNEL FLASHER", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = AccentCyan, letterSpacing = 0.5.sp)
+                    Text("AnyKernel3 (.ZIP) & Raw Image (.IMG)", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                 }
             }
 
             Text(
-                text = "Pilih berkas kernel .ZIP untuk diekstrak langsung via AnyKernel3, atau berkas .IMG untuk dituliskan secara presisi ke partisi boot target.",
-                fontSize = 11.sp,
+                text = "Pilih berkas .ZIP (AnyKernel3) atau .IMG untuk ditulis secara aman ke partisi boot target.",
+                fontSize = 12.sp,
                 color = TextSecondary,
-                lineHeight = 15.sp
+                lineHeight = 16.sp
             )
 
-            // Tombol Utama File Picker
             Button(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -913,7 +950,7 @@ private fun UniversalFlasherStudioCard(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp),
+                    .heightIn(min = 50.dp),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = BgElevated),
                 border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.4f))
@@ -923,15 +960,14 @@ private fun UniversalFlasherStudioCard(
                 Text("Pilih Berkas Kernel (.ZIP / .IMG)", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
             }
 
-            // Quick Carousel Berkas Terdeteksi di /sdcard/Download
             if (discoveredFiles.isNotEmpty() && selectedFile == null) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         "BERKAS TERDETEKSI DI /SDCARD/DOWNLOAD",
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = TextTertiary,
-                        letterSpacing = 0.8.sp
+                        letterSpacing = 0.6.sp
                     )
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -939,18 +975,19 @@ private fun UniversalFlasherStudioCard(
                     ) {
                         items(discoveredFiles.take(8)) { f ->
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 color = BgElevated,
-                                border = BorderStroke(0.7.dp, if (f.isImg) AccentCyan.copy(alpha = 0.4f) else AccentBlue.copy(alpha = 0.4f)),
+                                border = BorderStroke(0.8.dp, if (f.isImg) AccentCyan.copy(alpha = 0.4f) else AccentBlue.copy(alpha = 0.4f)),
                                 modifier = Modifier
-                                    .width(170.dp)
+                                    .width(176.dp)
+                                    .clip(RoundedCornerShape(12.dp))
                                     .clickable {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                         onSelectDiscoveredFile(f)
                                     }
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(10.dp),
+                                    modifier = Modifier.padding(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Row(
@@ -962,7 +999,7 @@ private fun UniversalFlasherStudioCard(
                                             if (f.isImg) Icons.Default.InsertDriveFile else Icons.Default.FolderZip,
                                             null,
                                             tint = if (f.isImg) AccentCyan else AccentBlue,
-                                            modifier = Modifier.size(14.dp)
+                                            modifier = Modifier.size(16.dp)
                                         )
                                         Surface(
                                             shape = RoundedCornerShape(4.dp),
@@ -970,16 +1007,16 @@ private fun UniversalFlasherStudioCard(
                                         ) {
                                             Text(
                                                 text = if (f.isImg) "IMG" else "ZIP",
-                                                fontSize = 9.sp,
+                                                fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = if (f.isImg) AccentCyan else AccentBlue,
-                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                             )
                                         }
                                     }
                                     Text(
                                         text = f.name,
-                                        fontSize = 11.5.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = TextPrimary,
                                         maxLines = 1,
@@ -987,7 +1024,7 @@ private fun UniversalFlasherStudioCard(
                                     )
                                     Text(
                                         text = "${"%.1f".format(f.sizeMb)} MB",
-                                        fontSize = 10.sp,
+                                        fontSize = 11.sp,
                                         color = TextSecondary
                                     )
                                 }
@@ -997,7 +1034,6 @@ private fun UniversalFlasherStudioCard(
                 }
             }
 
-            // Bento Box Berkas Terpilih & Validasi
             if (selectedFile != null) {
                 val f = selectedFile
                 val v = validationResult
@@ -1012,25 +1048,27 @@ private fun UniversalFlasherStudioCard(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        // Header Berkas Terpilih
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Text(f.name, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("${"%.2f".format(f.sizeMb)} MB  •  ${if (f.isZip) "Paket AnyKernel3 ZIP" else "Citra Mentah Partisi IMG"}", color = TextSecondary, fontSize = 10.5.sp)
+                                Text(f.name, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    "${"%.2f".format(f.sizeMb)} MB  •  ${if (f.isZip) "Paket AnyKernel3 ZIP" else "Citra Mentah Partisi IMG"}",
+                                    color = TextSecondary,
+                                    fontSize = 11.5.sp
+                                )
                             }
                             IconButton(onClick = onClearSelectedFile, modifier = Modifier.size(48.dp)) {
-                                Icon(Icons.Default.Close, com.noir.lynx.core.locale.localizedUiText("Batal Pilih"), tint = TextTertiary, modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.Close, localizedUiText("Batal Pilih"), tint = TextTertiary, modifier = Modifier.size(20.dp))
                             }
                         }
 
-                        // Target Partition Selector (Khusus .IMG)
                         if (f.isImg) {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("PILIH PARTISI TARGET PENULISAN:", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = TextTertiary, letterSpacing = 0.5.sp)
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("PILIH PARTISI TARGET PENULISAN:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextTertiary, letterSpacing = 0.5.sp)
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1038,18 +1076,34 @@ private fun UniversalFlasherStudioCard(
                                     listOf(PartitionTarget.BOOT, PartitionTarget.VENDOR_BOOT, PartitionTarget.DTBO).forEach { part ->
                                         val isSel = selectedTargetPartition == part
                                         Surface(
-                                            shape = RoundedCornerShape(8.dp),
+                                            shape = RoundedCornerShape(10.dp),
                                             color = if (isSel) AccentCyan.copy(alpha = 0.2f) else BgCard,
-                                            border = BorderStroke(0.8.dp, if (isSel) AccentCyan else BorderGlass),
+                                            border = BorderStroke(0.8.dp, if (isSel) AccentCyan else BorderSubtle),
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .clickable { onSelectTargetPartition(part) }
+                                                .defaultMinSize(minHeight = 48.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .selectable(
+                                                    selected = isSel,
+                                                    role = Role.RadioButton,
+                                                    onClick = { onSelectTargetPartition(part) }
+                                                )
                                         ) {
-                                            Column(
-                                                modifier = Modifier.padding(vertical = 6.dp),
-                                                horizontalAlignment = Alignment.CenterHorizontally
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .defaultMinSize(minHeight = 48.dp)
+                                                    .padding(horizontal = 4.dp, vertical = 8.dp),
+                                                contentAlignment = Alignment.Center
                                             ) {
-                                                Text(part.title, fontSize = 11.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal, color = if (isSel) AccentCyan else TextSecondary)
+                                                Text(
+                                                    part.title,
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (isSel) AccentCyan else TextSecondary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
                                             }
                                         }
                                     }
@@ -1057,44 +1111,50 @@ private fun UniversalFlasherStudioCard(
                             }
                         }
 
-                        // Status Validasi Forensik
                         if (isValidating) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                CircularProgressIndicator(modifier = Modifier.size(12.dp), color = AccentCyan, strokeWidth = 1.5.dp)
-                                Text("Memeriksa integritas berkas & ukuran partisi...", color = TextSecondary, fontSize = 11.sp)
+                                CircularProgressIndicator(modifier = Modifier.size(14.dp), color = AccentCyan, strokeWidth = 1.5.dp)
+                                Text("Memeriksa integritas berkas & ukuran partisi...", color = TextSecondary, fontSize = 11.5.sp)
                             }
                         } else if (v != null) {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                // SHA-256 Checksum Row
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("SHA-256: ${v.sha256.take(16)}...", fontSize = 10.sp, color = TextTertiary, fontFamily = FontFamily.Monospace)
                                     Text(
-                                        "Salin Hash",
-                                        fontSize = 10.sp,
-                                        color = AccentCyan,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.clickable {
+                                        "SHA-256: ${v.sha256.take(16)}...",
+                                        fontSize = 11.sp,
+                                        color = TextTertiary,
+                                        fontFamily = FontFamily.Monospace,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TextButton(
+                                        onClick = {
                                             clipboard.setText(AnnotatedString(v.sha256))
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        }
-                                    )
+                                            onCopyHashFeedback()
+                                        },
+                                        modifier = Modifier.heightIn(min = 44.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                    ) {
+                                        Icon(Icons.Default.ContentCopy, null, tint = AccentCyan, modifier = Modifier.size(14.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Salin Hash", fontSize = 11.5.sp, color = AccentCyan, fontWeight = FontWeight.Bold)
+                                    }
                                 }
 
-                                // Safety Checks
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Icon(
                                         if (v.isSizeSafe) Icons.Default.CheckCircle else Icons.Default.Error,
                                         null,
                                         tint = if (v.isSizeSafe) AccentGreen else AccentRed,
-                                        modifier = Modifier.size(14.dp)
+                                        modifier = Modifier.size(16.dp)
                                     )
                                     Text(
                                         if (v.isSizeSafe) "Kapasitas partisi target aman (${"%.1f".format(v.targetPartitionSizeMb)} MB)" else "Ukuran berkas melebihi kapasitas partisi!",
-                                        fontSize = 11.sp,
+                                        fontSize = 11.5.sp,
                                         color = if (v.isSizeSafe) AccentGreen else AccentRed
                                     )
                                 }
@@ -1102,17 +1162,17 @@ private fun UniversalFlasherStudioCard(
                                 if (f.isImg && v.magicHeader.isNotBlank()) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         val isMagicOk = (v.targetPartition == PartitionTarget.BOOT && v.magicHeader.startsWith("ANDROID!")) ||
-                                                (v.targetPartition == PartitionTarget.VENDOR_BOOT && v.magicHeader.startsWith("VNDRBOOT")) ||
-                                                (v.targetPartition == PartitionTarget.DTBO)
+                                            (v.targetPartition == PartitionTarget.VENDOR_BOOT && v.magicHeader.startsWith("VNDRBOOT")) ||
+                                            (v.targetPartition == PartitionTarget.DTBO)
                                         Icon(
                                             if (isMagicOk) Icons.Default.CheckCircle else Icons.Default.Warning,
                                             null,
                                             tint = if (isMagicOk) AccentGreen else AccentOrange,
-                                            modifier = Modifier.size(14.dp)
+                                            modifier = Modifier.size(16.dp)
                                         )
                                         Text(
                                             "Header Magic: '${v.magicHeader.take(8)}' (${if (isMagicOk) "Valid" else "Non-Standar"})",
-                                            fontSize = 11.sp,
+                                            fontSize = 11.5.sp,
                                             color = if (isMagicOk) AccentGreen else AccentOrange
                                         )
                                     }
@@ -1120,28 +1180,14 @@ private fun UniversalFlasherStudioCard(
                             }
                         }
 
-                        // Toggle Auto Pre-Flash Backup
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text("Auto Pre-Flash Backup", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                                Text("Cadangkan partisi aktif secara otomatis sebelum penulisan", fontSize = 10.sp, color = TextSecondary)
-                            }
-                            Switch(
-                                checked = autoBackupEnabled,
-                                onCheckedChange = onToggleAutoBackup,
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = AccentGreen,
-                                    uncheckedTrackColor = BgCard
-                                )
-                            )
-                        }
+                        // Toggle Auto Pre-Flash Backup (LynxSwitch)
+                        LynxSwitch(
+                            label = "Auto Pre-Flash Backup",
+                            subLabel = "Cadangkan partisi aktif otomatis sebelum penulisan",
+                            checked = autoBackupEnabled,
+                            onCheckedChange = onToggleAutoBackup
+                        )
 
-                        // Tombol Eksekusi Flash
                         Button(
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -1150,20 +1196,20 @@ private fun UniversalFlasherStudioCard(
                             enabled = !isFlashing && (validationResult?.isValid == true),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(50.dp),
+                                .heightIn(min = 50.dp),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = AccentCyan)
                         ) {
                             if (isFlashing) {
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.Black, strokeWidth = 2.dp)
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = BgDeepOled, strokeWidth = 2.dp)
                                 Spacer(Modifier.width(8.dp))
-                                Text("Sedang Menulis Partisi...", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text("Sedang Menulis Partisi...", color = BgDeepOled, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             } else {
-                                Icon(Icons.Default.Bolt, null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.Bolt, null, tint = BgDeepOled, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     if (f.isZip) "Flash Kernel AnyKernel3 (.ZIP)" else "Flash Citra Partisi (.IMG)",
-                                    color = Color.Black,
+                                    color = BgDeepOled,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp
                                 )
@@ -1173,17 +1219,16 @@ private fun UniversalFlasherStudioCard(
                 }
             }
 
-            // Terminal Flashing Output Console
             if (terminalLogs.isNotEmpty() || isFlashing) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("LOG TERMINAL FLASHING REAL-TIME", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = TextTertiary, letterSpacing = 0.5.sp)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("LOG TERMINAL FLASHING REAL-TIME", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextTertiary, letterSpacing = 0.5.sp)
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFF07090E),
-                        border = BorderStroke(1.dp, BorderGlass),
+                        color = BgSurfaceLowest,
+                        border = BorderStroke(0.8.dp, BorderSubtle),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 120.dp, max = 220.dp)
+                            .heightIn(min = 140.dp, max = 220.dp)
                     ) {
                         Column(
                             modifier = Modifier
@@ -1193,7 +1238,7 @@ private fun UniversalFlasherStudioCard(
                             terminalLogs.forEach { logLine ->
                                 Text(
                                     text = logLine,
-                                    fontSize = 10.5.sp,
+                                    fontSize = 11.sp,
                                     fontFamily = FontFamily.Monospace,
                                     color = when {
                                         logLine.contains("BERHASIL") || logLine.contains("[OK]") -> AccentGreen
@@ -1227,18 +1272,17 @@ private fun BootBackupVaultCard(
     val haptic = LocalHapticFeedback.current
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         color = BgCard,
-        border = BorderStroke(1.dp, BorderSubtle),
+        border = BorderStroke(0.8.dp, BorderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1246,7 +1290,8 @@ private fun BootBackupVaultCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Box(
                         modifier = Modifier
@@ -1260,11 +1305,10 @@ private fun BootBackupVaultCard(
                     }
                     Column {
                         Text("VAULT CADANGAN & RESTORASI", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = AccentBlue, letterSpacing = 0.5.sp)
-                        Text("Citra Boot (.IMG) Tersimpan", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                        Text("Citra Boot (.IMG) Tersimpan", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                     }
                 }
 
-                // Badge Jumlah Backup
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = AccentBlue.copy(alpha = 0.15f),
@@ -1281,13 +1325,12 @@ private fun BootBackupVaultCard(
             }
 
             Text(
-                text = "Seluruh cadangan partisi disimpan di folder /sdcard/Lynx/backups/. Anda dapat memulihkan (restore) citra kernel kapan saja secara langsung tanpa PC.",
-                fontSize = 11.sp,
+                text = "Cadangan disimpan di /sdcard/Lynx/backups/ dan dapat dipulihkan langsung tanpa PC.",
+                fontSize = 12.sp,
                 color = TextSecondary,
-                lineHeight = 15.sp
+                lineHeight = 16.sp
             )
 
-            // Tombol Buat Cadangan Baru
             Button(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -1295,31 +1338,32 @@ private fun BootBackupVaultCard(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp),
+                    .heightIn(min = 48.dp),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = AccentBlue)
             ) {
-                Icon(Icons.Default.Save, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.Save, null, tint = TextPrimary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Buat Cadangan Partisi Baru", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text("Buat Cadangan Partisi Baru", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
             }
 
-            // List Berkas Cadangan
             if (isLoading) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    CircularProgressIndicator(modifier = Modifier.size(14.dp), color = AccentBlue, strokeWidth = 1.5.dp)
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), color = AccentBlue, strokeWidth = 1.5.dp)
                     Spacer(Modifier.width(8.dp))
-                    Text("Memuat daftar cadangan...", color = TextSecondary, fontSize = 11.sp)
+                    Text("Memuat daftar cadangan...", color = TextSecondary, fontSize = 11.5.sp)
                 }
             } else if (savedBackups.isEmpty()) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = BgElevated,
-                    border = BorderStroke(0.6.dp, BorderGlass),
+                    border = BorderStroke(0.8.dp, BorderSubtle),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -1328,8 +1372,8 @@ private fun BootBackupVaultCard(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(Icons.Default.FolderOpen, null, tint = TextTertiary, modifier = Modifier.size(28.dp))
-                        Text("Belum ada cadangan partisi tersimpan.", fontSize = 12.sp, color = TextSecondary)
-                        Text("Cadangan otomatis dibuat saat Anda melakukan flashing kernel baru.", fontSize = 10.5.sp, color = TextTertiary, textAlign = TextAlign.Center)
+                        Text("Belum ada cadangan partisi tersimpan.", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = TextSecondary)
+                        Text("Cadangan otomatis dibuat saat Anda melakukan flashing kernel baru.", fontSize = 11.5.sp, color = TextTertiary, textAlign = TextAlign.Center)
                     }
                 }
             } else {
@@ -1338,7 +1382,7 @@ private fun BootBackupVaultCard(
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = BgElevated,
-                            border = BorderStroke(0.7.dp, BorderSubtle),
+                            border = BorderStroke(0.8.dp, BorderSubtle),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -1352,7 +1396,8 @@ private fun BootBackupVaultCard(
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.weight(1f)
                                     ) {
                                         Surface(
                                             shape = RoundedCornerShape(6.dp),
@@ -1365,7 +1410,7 @@ private fun BootBackupVaultCard(
                                         ) {
                                             Text(
                                                 text = b.partitionType.title.uppercase(),
-                                                fontSize = 9.sp,
+                                                fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = when (b.partitionType) {
                                                     PartitionTarget.BOOT -> AccentCyan
@@ -1378,12 +1423,11 @@ private fun BootBackupVaultCard(
                                         }
 
                                         Column {
-                                            Text(b.name, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text("${"%.1f".format(b.sizeMb)} MB  •  ${b.dateFormatted}", color = TextSecondary, fontSize = 10.sp)
+                                            Text(b.name, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text("${"%.1f".format(b.sizeMb)} MB  •  ${b.dateFormatted}", color = TextSecondary, fontSize = 11.sp)
                                         }
                                     }
 
-                                    // Tombol Aksi Hapus
                                     IconButton(
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -1391,7 +1435,7 @@ private fun BootBackupVaultCard(
                                         },
                                         modifier = Modifier.size(48.dp)
                                     ) {
-                                        Icon(Icons.Default.DeleteOutline, com.noir.lynx.core.locale.localizedUiText("Hapus"), tint = AccentRed, modifier = Modifier.size(20.dp))
+                                        Icon(Icons.Default.DeleteOutline, localizedUiText("Hapus"), tint = AccentRed, modifier = Modifier.size(20.dp))
                                     }
                                 }
 
@@ -1399,32 +1443,32 @@ private fun BootBackupVaultCard(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    // Tombol Restore
                                     Button(
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                             onRestore(b)
                                         },
-                                        modifier = Modifier.weight(1f).height(48.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp),
                                         shape = RoundedCornerShape(10.dp),
                                         colors = ButtonDefaults.buttonColors(containerColor = AccentOrange)
                                     ) {
-                                        Icon(Icons.Default.Restore, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                        Icon(Icons.Default.Restore, null, tint = BgDeepOled, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(6.dp))
-                                        Text("Pulihkan (Restore)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                        Text("Pulihkan (Restore)", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = BgDeepOled)
                                     }
 
-                                    // Tombol Bagikan
                                     OutlinedButton(
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                             onShare(b)
                                         },
-                                        modifier = Modifier.height(48.dp),
+                                        modifier = Modifier.heightIn(min = 48.dp),
                                         shape = RoundedCornerShape(10.dp),
-                                        border = BorderStroke(0.8.dp, BorderGlass)
+                                        border = BorderStroke(0.8.dp, BorderSubtle)
                                     ) {
-                                        Icon(Icons.Default.Share, null, tint = TextSecondary, modifier = Modifier.size(16.dp))
+                                        Icon(Icons.Default.Share, localizedUiText("Bagikan"), tint = TextSecondary, modifier = Modifier.size(18.dp))
                                     }
                                 }
                             }
@@ -1475,7 +1519,7 @@ private fun FlasherSafetyToolsCard(
                 icon = Icons.Default.Build,
                 accent = AccentOrange,
                 confirmTitle = "Masuk ke Recovery?",
-                confirmBody = "Perangkat akan dimulai ulang ke mode recovery. Gunakan tombol volume dan daya untuk navigasi jika layar sentuh tidak aktif."
+                confirmBody = "Perangkat akan dimulai ulang ke mode recovery. Gunakan tombol volume dan daya untuk navigasi jika sentuh tidak aktif."
             ),
             RebootTarget(
                 mode = "bootloader",
@@ -1484,24 +1528,23 @@ private fun FlasherSafetyToolsCard(
                 icon = Icons.Default.Usb,
                 accent = AccentCyan,
                 confirmTitle = "Masuk ke Fastboot?",
-                confirmBody = "Perangkat akan dimulai ulang ke bootloader (fastboot). Hubungkan kabel USB ke komputer untuk perintah fastboot, atau tekan tombol daya untuk kembali."
+                confirmBody = "Perangkat akan dimulai ulang ke bootloader (fastboot). Hubungkan USB ke komputer atau tahan tombol daya untuk kembali."
             )
         )
     }
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         color = BgCard,
-        border = BorderStroke(1.dp, BorderSubtle),
+        border = BorderStroke(0.8.dp, BorderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Header
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -1527,25 +1570,23 @@ private fun FlasherSafetyToolsCard(
                     )
                     Text(
                         "Mulai ulang ke mode tertentu atau kembalikan tuning bawaan",
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         color = TextSecondary,
-                        lineHeight = 15.sp
+                        lineHeight = 16.sp
                     )
                 }
             }
 
-            // Section label
             Text(
                 "MULAI ULANG KE",
-                fontSize = 10.5.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = TextSecondary,
                 letterSpacing = 0.8.sp
             )
 
-            // Responsive reboot targets: 3 tiles on normal widths, stacked rows on very narrow screens
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val compact = maxWidth < 300.dp
+                val compact = maxWidth < 320.dp
                 if (compact) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         targets.forEach { t ->
@@ -1557,7 +1598,9 @@ private fun FlasherSafetyToolsCard(
                     }
                 } else {
                     Row(
-                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         targets.forEach { t ->
@@ -1572,45 +1615,46 @@ private fun FlasherSafetyToolsCard(
 
             HorizontalDivider(color = BorderSubtle, thickness = 0.8.dp)
 
-            // Reset tuning (list-style row; text wraps naturally, never clipped)
             Surface(
                 onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     onRequestResetStock()
                 },
                 shape = RoundedCornerShape(14.dp),
-                color = AccentGreen.copy(alpha = 0.08f),
-                border = BorderStroke(0.8.dp, AccentGreen.copy(alpha = 0.3f)),
+                color = BgElevated,
+                border = BorderStroke(0.8.dp, AccentGreen.copy(alpha = 0.35f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 60.dp)
+                    .defaultMinSize(minHeight = 56.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(AccentGreen.copy(alpha = 0.16f)),
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(AccentGreen.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.RestartAlt, null, tint = AccentGreen, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Restore, null, tint = AccentGreen, modifier = Modifier.size(18.dp))
                     }
                     Column(Modifier.weight(1f)) {
                         Text(
                             "Reset Tuning ke Bawaan",
-                            fontSize = 13.sp,
+                            fontSize = 13.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )
                         Text(
-                            "Kembalikan CPU, GPU, thermal & I/O ke standar OEM. Tanpa mengubah partisi.",
-                            fontSize = 11.sp,
+                            "Kembalikan CPU, GPU, thermal & I/O ke standar OEM tanpa mengubah partisi.",
+                            fontSize = 11.5.sp,
                             color = TextSecondary,
-                            lineHeight = 14.sp
+                            lineHeight = 15.5.sp
                         )
                     }
                     Icon(Icons.Default.ChevronRight, null, tint = AccentGreen.copy(alpha = 0.8f), modifier = Modifier.size(20.dp))
@@ -1619,41 +1663,21 @@ private fun FlasherSafetyToolsCard(
         }
     }
 
-    // Confirmation before any reboot (prevents accidental taps from restarting the device)
     pendingTarget?.let { t ->
-        AlertDialog(
-            onDismissRequest = { pendingTarget = null },
-            icon = { Icon(t.icon, contentDescription = null, tint = t.accent) },
-            title = {
-                Text(t.confirmTitle, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp, textAlign = TextAlign.Center)
+        LynxConfirmDialog(
+            title = t.confirmTitle,
+            message = t.confirmBody,
+            confirmLabel = "Mulai Ulang",
+            isDestructive = t.mode != "system",
+            accentColor = t.accent,
+            icon = t.icon,
+            onConfirm = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                val targetMode = t.mode
+                pendingTarget = null
+                onReboot(targetMode)
             },
-            text = {
-                Text(t.confirmBody, color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        pendingTarget = null
-                        onReboot(t.mode)
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = t.accent),
-                    modifier = Modifier.heightIn(min = 44.dp)
-                ) {
-                    Text("Mulai Ulang", color = Color.Black, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                OutlinedButton(
-                    onClick = { pendingTarget = null },
-                    border = BorderStroke(0.8.dp, BorderSubtle),
-                    modifier = Modifier.heightIn(min = 44.dp)
-                ) {
-                    Text("Batal", color = TextSecondary)
-                }
-            },
-            containerColor = BgCard,
-            shape = RoundedCornerShape(16.dp)
+            onDismiss = { pendingTarget = null }
         )
     }
 }
@@ -1665,7 +1689,7 @@ private fun RebootTargetTile(target: RebootTarget, modifier: Modifier = Modifier
         shape = RoundedCornerShape(14.dp),
         color = BgElevated,
         border = BorderStroke(0.8.dp, target.accent.copy(alpha = 0.3f)),
-        modifier = modifier.heightIn(min = 92.dp)
+        modifier = modifier.heightIn(min = 96.dp)
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 12.dp),
@@ -1693,11 +1717,11 @@ private fun RebootTargetTile(target: RebootTarget, modifier: Modifier = Modifier
             )
             Text(
                 target.hint,
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 color = TextSecondary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                lineHeight = 12.sp,
+                lineHeight = 14.sp,
                 textAlign = TextAlign.Center
             )
         }
@@ -1711,7 +1735,9 @@ private fun RebootTargetRow(target: RebootTarget, onClick: () -> Unit) {
         shape = RoundedCornerShape(12.dp),
         color = BgElevated,
         border = BorderStroke(0.8.dp, target.accent.copy(alpha = 0.3f)),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -1721,7 +1747,7 @@ private fun RebootTargetRow(target: RebootTarget, onClick: () -> Unit) {
             Icon(target.icon, contentDescription = null, tint = target.accent, modifier = Modifier.size(18.dp))
             Column(Modifier.weight(1f)) {
                 Text(target.label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                Text(target.hint, fontSize = 10.5.sp, color = TextSecondary)
+                Text(target.hint, fontSize = 11.sp, color = TextSecondary)
             }
             Icon(Icons.Default.ChevronRight, null, tint = TextSecondary, modifier = Modifier.size(18.dp))
         }

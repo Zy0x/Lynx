@@ -24,14 +24,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.R
+import com.noir.lynx.designsystem.controls.LynxConfirmDialog
 import com.noir.lynx.designsystem.theme.*
 import com.noir.lynx.data.LynxUiState
-import com.noir.lynx.feature.battery.ui.dialogs.CustomCurrentLimitDialog
 import com.noir.lynx.ui.LynxViewModel
-import com.noir.lynx.ui.closeCustomCurrentDialog
 import com.noir.lynx.ui.openCustomCurrentDialog
 import com.noir.lynx.ui.setChargingMode
-import com.noir.lynx.ui.setCustomCurrentLimit
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.abs
@@ -125,13 +123,13 @@ fun ChargingLiveTelemetryHeroCard(
 
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = Color(0xFF10141F),
+        color = BgHeroSurface,
         border = BorderStroke(
             0.8.dp,
             Brush.verticalGradient(
                 listOf(
                     animatedAccent.copy(alpha = 0.32f),
-                    Color(0x15FFFFFF)
+                    BorderSubtle
                 )
             )
         ),
@@ -185,7 +183,7 @@ fun ChargingLiveTelemetryHeroCard(
                         Text(
                             text = String.format(Locale.US, "%.1f°C", tempC),
                             color = tempColor,
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
@@ -216,9 +214,10 @@ fun ChargingLiveTelemetryHeroCard(
                         Column(modifier = Modifier.padding(10.dp)) {
                             Text(
                                 text = if (isPlugged) "Daya Pengisian" else "Daya Konsumsi",
-                                fontSize = 10.sp,
+                                fontSize = 11.sp,
                                 color = TextSecondary,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Spacer(Modifier.height(2.dp))
                             val wattColor = when {
@@ -245,7 +244,7 @@ fun ChargingLiveTelemetryHeroCard(
                             }
                             Text(
                                 text = subLeft,
-                                fontSize = 10.sp,
+                                fontSize = 11.sp,
                                 color = TextSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -263,9 +262,10 @@ fun ChargingLiveTelemetryHeroCard(
                         Column(modifier = Modifier.padding(10.dp)) {
                             Text(
                                 text = "Tegangan & Level Sel",
-                                fontSize = 10.sp,
+                                fontSize = 11.sp,
                                 color = TextSecondary,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
@@ -276,7 +276,7 @@ fun ChargingLiveTelemetryHeroCard(
                             )
                             Text(
                                 text = "Kapasitas $curLevel%",
-                                fontSize = 10.sp,
+                                fontSize = 11.sp,
                                 color = TextSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -398,73 +398,25 @@ fun FastChargingControlCard(
         }
     }
 
-    // Hyper Confirmation Dialog
+    // Hyper Confirmation Dialog (CustomCurrentLimitDialog is hosted once in ChargingScreenLifecycle)
     if (showHyperConfirmDialog) {
         val maxWattStr = if (battDetails?.adapterWatt != null && battDetails.adapterWatt > 10f) {
             String.format(Locale.US, "%.0fW", battDetails.adapterWatt)
         } else {
             "Daya Maksimal Hardware"
         }
-        AlertDialog(
-            onDismissRequest = { showHyperConfirmDialog = false },
-            containerColor = Color(0xFF10141F),
-            shape = RoundedCornerShape(18.dp),
-            icon = {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = AccentOrange.copy(alpha = 0.14f),
-                    border = BorderStroke(0.8.dp, AccentOrange.copy(alpha = 0.35f)),
-                    modifier = Modifier.size(46.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Bolt, contentDescription = null, tint = AccentOrange, modifier = Modifier.size(22.dp))
-                    }
-                }
+        LynxConfirmDialog(
+            title = stringResource(R.string.battery_hyper_dialog_title),
+            message = stringResource(R.string.battery_hyper_dialog_desc, maxWattStr),
+            confirmLabel = stringResource(R.string.action_apply),
+            dismissLabel = stringResource(R.string.action_cancel),
+            icon = Icons.Default.Bolt,
+            accentColor = AccentOrange,
+            onConfirm = {
+                showHyperConfirmDialog = false
+                viewModel.setChargingMode("hyper")
             },
-            title = {
-                Text(
-                    text = stringResource(R.string.battery_hyper_dialog_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
-                )
-            },
-            text = {
-                Text(
-                    text = stringResource(R.string.battery_hyper_dialog_desc, maxWattStr),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary,
-                    lineHeight = 18.sp
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showHyperConfirmDialog = false
-                        viewModel.setChargingMode("hyper")
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = AccentOrange, contentColor = Color.Black)
-                ) {
-                    Text(stringResource(R.string.action_apply), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showHyperConfirmDialog = false }) {
-                    Text(stringResource(R.string.action_cancel), color = TextSecondary)
-                }
-            },
-            titleContentColor = TextPrimary,
-            textContentColor = TextSecondary
-        )
-    }
-
-    // Custom Current Limit Dialog
-    if (uiState.isCustomCurrentDialogOpen) {
-        CustomCurrentLimitDialog(
-            currentLimitMa = state.charging.limitCurrentMa,
-            onConfirm = { ma -> viewModel.setCustomCurrentLimit(ma) },
-            onDismiss = { viewModel.closeCustomCurrentDialog() }
+            onDismiss = { showHyperConfirmDialog = false }
         )
     }
 }
@@ -539,7 +491,8 @@ private fun ChargingModeCard(
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                         color = if (isSelected) item.accent else TextPrimary,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     if (isSelected) {
                         Surface(
@@ -549,9 +502,10 @@ private fun ChargingModeCard(
                             Text(
                                 "AKTIF",
                                 color = item.accent,
-                                fontSize = 8.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                             )
                         }
                     }
@@ -560,7 +514,7 @@ private fun ChargingModeCard(
                 Text(
                     text = item.sub,
                     style = MaterialTheme.typography.labelSmall,
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     color = if (isSelected) item.accent.copy(alpha = 0.85f) else TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

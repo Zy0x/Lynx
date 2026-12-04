@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.data.AppProfileRule
 import com.noir.lynx.data.LynxUiState
+import com.noir.lynx.designsystem.controls.LynxConfirmDialog
 import com.noir.lynx.designsystem.theme.*
 
 /**
@@ -64,95 +65,20 @@ fun ProfilesAutomationScreen(
     }
 
     if (showClearAllDialog) {
-        AlertDialog(
-            onDismissRequest = { showClearAllDialog = false },
-            containerColor = Color(0xFF10141F),
-            shape = RoundedCornerShape(18.dp),
-            icon = {
-                Surface(
-                    shape = CircleShape,
-                    color = AccentRed.copy(alpha = 0.12f),
-                    border = BorderStroke(0.8.dp, AccentRed.copy(alpha = 0.35f)),
-                    modifier = Modifier.size(46.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Default.DeleteOutline,
-                            contentDescription = null,
-                            tint = AccentRed,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
+        LynxConfirmDialog(
+            title = "Hapus Semua Aturan?",
+            message = "Seluruh konfigurasi profil aplikasi (${uiState.appProfileRules.size} aturan) akan dihapus. Anda dapat memindai ulang game kapan saja.",
+            confirmLabel = "Hapus Semua",
+            icon = Icons.Default.DeleteOutline,
+            isDestructive = true,
+            onConfirm = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                showClearAllDialog = false
+                viewModel.clearAllAppProfileRules(context)
             },
-            title = {
-                Text(
-                    text = "Hapus Semua Aturan?",
-                    color = TextPrimary,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            text = {
-                Text(
-                    text = "Seluruh konfigurasi profil aplikasi (${uiState.appProfileRules.size} aturan) akan dihapus. Anda dapat memindai ulang game kapan saja.",
-                    color = TextSecondary.copy(alpha = 0.8f),
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            confirmButton = {
-                Surface(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        showClearAllDialog = false
-                        viewModel.clearAllAppProfileRules(context)
-                    },
-                    shape = RoundedCornerShape(8.dp),
-                    color = AccentRed.copy(alpha = 0.18f),
-                    border = BorderStroke(0.8.dp, AccentRed.copy(alpha = 0.5f)),
-                    modifier = Modifier.height(40.dp)
-                ) {
-                    Box(
-                        modifier = Modifier.padding(horizontal = 14.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Hapus Semua",
-                            color = AccentRed,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp
-                        )
-                    }
-                }
-            },
-            dismissButton = {
-                Surface(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        showClearAllDialog = false
-                    },
-                    shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFF0C0F17),
-                    border = BorderStroke(0.6.dp, Color(0x18FFFFFF)),
-                    modifier = Modifier.height(40.dp)
-                ) {
-                    Box(
-                        modifier = Modifier.padding(horizontal = 14.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Batal",
-                            color = TextSecondary,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 12.sp
-                        )
-                    }
-                }
+            onDismiss = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                showClearAllDialog = false
             }
         )
     }
@@ -220,7 +146,7 @@ fun ProfilesAutomationScreen(
                 item(key = "auto_loading_rules_card") {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = Color(0xFF10141F),
+                        color = BgHeroSurface,
                         border = BorderStroke(0.6.dp, BorderSubtle),
                         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
                     ) {
@@ -231,7 +157,7 @@ fun ProfilesAutomationScreen(
                         ) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(16.dp),
-                                color = AccentCyan,
+                                color = MaterialTheme.colorScheme.primary,
                                 strokeWidth = 2.dp
                             )
                             Spacer(Modifier.width(10.dp))
@@ -278,9 +204,9 @@ fun ProfilesAutomationScreen(
             }
         }
 
-        // Bottom Navigation Bar spacer
+        // Bottom spacer for subscreen (dock hidden in subscreens)
         item(key = "auto_bottom_nav_spacer") {
-            Spacer(modifier = Modifier.height(110.dp).navigationBarsPadding())
+            Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding())
         }
     }
 }

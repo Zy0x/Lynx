@@ -186,6 +186,17 @@ fun TuningTabContent(
                                     }
                                 }
 
+                                // ── GROUP 1: OTOMASI & OVERLAY ENGINE ──
+                                item(key = "hub_sec_automation") {
+                                    Text(
+                                        text = "Otomasi & Overlay",
+                                        color = TextSecondary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+                                    )
+                                }
+
                                 item(key = "hub_card_profiles") {
                                     SubsystemCategoryCard(
                                         category = TuningCategory.PROFILES,
@@ -218,6 +229,17 @@ fun TuningTabContent(
                                     )
                                 }
 
+                                // ── GROUP 2: KOMPUTASI & GRAFIS ──
+                                item(key = "hub_sec_compute") {
+                                    Text(
+                                        text = "Komputasi & Grafis",
+                                        color = TextSecondary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 6.dp)
+                                    )
+                                }
+
                                 item(key = "hub_card_cpu") {
                                     SubsystemCategoryCard(
                                         category = TuningCategory.CPU,
@@ -237,6 +259,17 @@ fun TuningTabContent(
                                         detailText2 = "${uiState.displayRefreshRate}Hz",
                                         onClick = { onSelectedCategoryChange("gpu") },
                                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)
+                                    )
+                                }
+
+                                // ── GROUP 3: DAYA & TERMAL ──
+                                item(key = "hub_sec_power") {
+                                    Text(
+                                        text = "Daya & Suhu",
+                                        color = TextSecondary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 6.dp)
                                     )
                                 }
 
@@ -265,6 +298,17 @@ fun TuningTabContent(
                                         detailText2 = "${uiState.batteryDetails?.currentMa ?: 0} mA",
                                         onClick = { onSelectedCategoryChange("charging") },
                                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)
+                                    )
+                                }
+
+                                // ── GROUP 4: MEMORI, JARINGAN & SISTEM ──
+                                item(key = "hub_sec_sys") {
+                                    Text(
+                                        text = "Memori, Konektivitas & Sistem",
+                                        color = TextSecondary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 6.dp)
                                     )
                                 }
 
@@ -354,41 +398,23 @@ fun TuningTabContent(
                                     .fillMaxSize()
                                     .statusBarsPadding()
                             ) {
-                                // 1. Sticky Header (Pinned outside scrollable area, never sinks)
-                                Surface(
-                                    color = Color(0xF20B0C10),
-                                    modifier = Modifier.fillMaxWidth()
+                                // Unified MD3 Subscreen TopBar (>= 48dp touch targets)
+                                LynxSubscreenTopBar(
+                                    title = cat.title,
+                                    subtitle = cat.subtitle,
+                                    onBack = {
+                                        android.util.Log.i("LynxNavigation", "header-back category=$selectedCategory")
+                                        onSelectedCategoryChange(null)
+                                    },
+                                    backContentDescription = "Kembali ke Pusat Tuning",
+                                    categoryIcon = cat.icon,
+                                    categoryAccent = cat.accentColor
                                 ) {
-                                    Column(modifier = Modifier.fillMaxWidth()) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    if (currentCategory == "profiles") {
+                                        IconButton(
+                                            onClick = { showProfilesFeedbackSheet = true },
+                                            modifier = Modifier.size(48.dp)
                                         ) {
-                                            // Circular Back Arrow
-                                            Surface(
-                                                onClick = {
-                                                    android.util.Log.i("LynxNavigation", "header-back category=$selectedCategory")
-                                                    onSelectedCategoryChange(null)
-                                                },
-                                                shape = CircleShape,
-                                                color = BgElevated,
-                                                border = BorderStroke(0.8.dp, BorderSubtle),
-                                                modifier = Modifier.size(42.dp)
-                                            ) {
-                                                Box(contentAlignment = Alignment.Center) {
-                                                    Icon(
-                                                        imageVector = Icons.Default.ArrowBack,
-                                                        contentDescription = localizedUiText("Kembali ke Pusat Tuning"),
-                                                        tint = TextPrimary,
-                                                        modifier = Modifier.size(20.dp)
-                                                    )
-                                                }
-                                            }
-
-                                            // Category Icon Tile
                                             Surface(
                                                 shape = RoundedCornerShape(10.dp),
                                                 color = BgElevated,
@@ -397,63 +423,14 @@ fun TuningTabContent(
                                             ) {
                                                 Box(contentAlignment = Alignment.Center) {
                                                     Icon(
-                                                        imageVector = cat.icon,
-                                                        contentDescription = localizedUiText(cat.title),
-                                                        tint = cat.accentColor,
-                                                        modifier = Modifier.size(20.dp)
+                                                        imageVector = Icons.Default.NotificationsActive,
+                                                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Gaya Feedback Notifikasi Lynx Engine"),
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(18.dp)
                                                     )
                                                 }
                                             }
-
-                                            // Category Title & Subtitle
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = cat.title,
-                                                    color = TextPrimary,
-                                                    fontSize = 17.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    letterSpacing = 0.sp,
-                                                    style = androidx.compose.ui.text.TextStyle(
-                                                        fontFeatureSettings = "liga 0, dlig 0"
-                                                    ),
-                                                    maxLines = 1,
-                                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                                                )
-                                                Spacer(Modifier.height(1.dp))
-                                                Text(
-                                                    text = cat.subtitle,
-                                                    color = TextSecondary,
-                                                    fontSize = 11.sp,
-                                                    lineHeight = 14.sp,
-                                                    maxLines = 1,
-                                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                                                )
-                                            }
-
-                                            // Action Button for Profiles: Notification & Feedback HUD Settings
-                                            if (currentCategory == "profiles") {
-                                                Surface(
-                                                    onClick = { showProfilesFeedbackSheet = true },
-                                                    shape = RoundedCornerShape(9.dp),
-                                                    color = Color(0xFF141820),
-                                                    border = BorderStroke(0.7.dp, Color(0xFF2A2E3A)),
-                                                    modifier = Modifier.size(34.dp)
-                                                ) {
-                                                    Box(contentAlignment = Alignment.Center) {
-                                                        Icon(
-                                                            imageVector = Icons.Default.NotificationsActive,
-                                                            contentDescription = com.noir.lynx.core.locale.localizedUiText("Gaya Feedback Notifikasi Lynx Engine"),
-                                                            tint = AccentCyan.copy(alpha = 0.75f),
-                                                            modifier = Modifier.size(17.dp)
-                                                        )
-                                                    }
-                                                }
-                                            }
                                         }
-                                        HorizontalDivider(
-                                            color = Color(0xFF1E2026),
-                                            thickness = 0.8.dp
-                                        )
                                     }
                                 }
 
@@ -538,34 +515,9 @@ fun TuningTabContent(
                                             item(key = "subscreen_top_spacer") {
                                                 Spacer(Modifier.height(8.dp))
                                             }
-                                            when (currentCategory) {
-                                                "audio" -> item(key = "subscreen_audio") {
-                                                    TuningAudioCategory(
-                                                        uiState = uiState,
-                                                        viewModel = viewModel
-                                                    )
-                                                }
-                                                "hud" -> item(key = "subscreen_hud") {
-                                                    TuningGameHudCategory(
-                                                        uiState = uiState,
-                                                        viewModel = viewModel
-                                                    )
-                                                }
-                                                "system" -> item(key = "subscreen_system") {
-                                                    TuningSystemCategory(
-                                                        uiState = uiState,
-                                                        viewModel = viewModel,
-                                                        onAddAppClick = {
-                                                            viewModel.refreshInstalledApps()
-                                                            onAddAppClick()
-                                                        },
-                                                        onEditRuleClick = { onEditRuleClick(it) }
-                                                    )
-                                                }
-                                                else -> item(key = "subscreen_cpu_default") { TuningCpuCategory(uiState = uiState, viewModel = viewModel) }
-                                            }
+                                            item(key = "subscreen_cpu_default") { TuningCpuCategory(uiState = uiState, viewModel = viewModel) }
                                             item(key = "subscreen_bottom_spacer") {
-                                                Spacer(modifier = Modifier.height(130.dp).navigationBarsPadding())
+                                                Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding())
                                             }
                                         }
                                     }

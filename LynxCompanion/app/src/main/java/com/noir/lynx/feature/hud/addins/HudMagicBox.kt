@@ -41,8 +41,6 @@ internal fun canRunMagic(expected: String, actual: String, open: Boolean, screen
 class HudMagicBox(private val context: Context, private val scope: CoroutineScope, private val prefs: SharedPreferences) {
     private val mutableRunning = MutableStateFlow(false)
     val running = mutableRunning.asStateFlow()
-    private val mutablePlacing = MutableStateFlow(false)
-    val isPlacing = mutablePlacing.asStateFlow()
     private val mutablePoints = MutableStateFlow(loadPoints())
     val points = mutablePoints.asStateFlow()
     private val mutableComboName = MutableStateFlow(prefs.getString("magic_name", "Kombo Cepat1") ?: "Kombo Cepat1")
@@ -92,15 +90,6 @@ class HudMagicBox(private val context: Context, private val scope: CoroutineScop
         prefs.edit().putString("magic_name", clean).apply()
     }
 
-    fun startPlacing() {
-        stop()
-        mutablePlacing.value = true
-    }
-
-    fun stopPlacing() {
-        mutablePlacing.value = false
-    }
-
     fun updatePoint(index: Int, x: Int, y: Int) {
         val current = mutablePoints.value.toMutableList()
         if (index in current.indices) {
@@ -130,7 +119,6 @@ class HudMagicBox(private val context: Context, private val scope: CoroutineScop
 
     fun update(pkg: String, hudOpen: Boolean, w: Int, h: Int) {
         if (running.value && (pkg != mutablePackage.value || w != width || h != height)) stop()
-        if (mutablePlacing.value && (pkg != mutablePackage.value && pkg.isNotBlank())) stopPlacing()
         mutablePackage.value = pkg
         open = hudOpen; width = w; height = h
     }

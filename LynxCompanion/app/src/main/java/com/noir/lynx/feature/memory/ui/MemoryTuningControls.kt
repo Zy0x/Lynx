@@ -3,8 +3,10 @@ package com.noir.lynx.feature.memory.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
@@ -190,7 +192,7 @@ internal fun CustomZramGbDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF10141F),
+        containerColor = BgModalSheet,
         shape = RoundedCornerShape(18.dp),
         icon = {
             Surface(
@@ -218,7 +220,13 @@ internal fun CustomZramGbDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .imePadding(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text(
                     text = "Preset Cepat (1-Tap)",
                     fontSize = 11.sp,
@@ -243,7 +251,7 @@ internal fun CustomZramGbDialog(
                                     ),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .heightIn(min = 46.dp)
+                                        .heightIn(min = 48.dp)
                                         .clip(RoundedCornerShape(10.dp))
                                         .clickable {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -264,7 +272,7 @@ internal fun CustomZramGbDialog(
                                         )
                                         Text(
                                             text = presetTag,
-                                            fontSize = 9.5.sp,
+                                            fontSize = 11.sp,
                                             color = if (selected) chipAccent.copy(alpha = 0.85f) else TextTertiary,
                                             maxLines = 1
                                         )
@@ -344,7 +352,7 @@ internal fun CustomZramGbDialog(
                     containerColor = accentColor,
                     contentColor = BgDeepOled
                 ),
-                modifier = Modifier.heightIn(min = 44.dp)
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Text("Pilih Ukuran", fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
@@ -352,7 +360,7 @@ internal fun CustomZramGbDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.heightIn(min = 44.dp)
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Text("Batal", color = TextSecondary, fontSize = 13.sp)
             }

@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,7 +42,6 @@ import com.noir.lynx.designsystem.card.LynxCard
 import com.noir.lynx.designsystem.controls.LynxActionButton
 import com.noir.lynx.designsystem.controls.LynxSwitch
 import com.noir.lynx.designsystem.theme.AccentBlue
-import com.noir.lynx.designsystem.theme.AccentCyan
 import com.noir.lynx.designsystem.theme.AccentGreen
 import com.noir.lynx.designsystem.theme.AccentOrange
 import com.noir.lynx.designsystem.theme.BgElevated
@@ -104,11 +104,13 @@ fun TouchPrecisionCalibrationCard(
     }
     val commitLatest: () -> Unit = { commitLive(latestConfigRef[0]) }
 
+    val primaryAccent = MaterialTheme.colorScheme.primary
+
     LynxCard(
         title = stringResource(R.string.touch_precision_card_title),
         subtitle = stringResource(R.string.touch_precision_card_subtitle),
         icon = Icons.Default.TouchApp,
-        accentColor = AccentCyan,
+        accentColor = primaryAccent,
         modifier = modifier,
         action = {
             Row(
@@ -117,10 +119,10 @@ fun TouchPrecisionCalibrationCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = (if (support.nvtPresent) AccentCyan else AccentBlue).copy(alpha = 0.14f),
+                    color = (if (support.nvtPresent) primaryAccent else AccentBlue).copy(alpha = 0.14f),
                     border = BorderStroke(
                         0.8.dp,
-                        (if (support.nvtPresent) AccentCyan else AccentBlue).copy(alpha = 0.4f),
+                        (if (support.nvtPresent) primaryAccent else AccentBlue).copy(alpha = 0.4f),
                     ),
                 ) {
                     Text(
@@ -128,8 +130,8 @@ fun TouchPrecisionCalibrationCard(
                             if (support.nvtPresent) R.string.touch_precision_hw_detected_badge
                             else R.string.touch_precision_hw_generic_badge,
                         ),
-                        color = if (support.nvtPresent) AccentCyan else AccentBlue,
-                        fontSize = 9.5.sp,
+                        color = if (support.nvtPresent) primaryAccent else AccentBlue,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     )
@@ -222,7 +224,7 @@ fun TouchPrecisionCalibrationCard(
                 text = stringResource(R.string.touch_precision_apply_save_btn),
                 icon = Icons.Default.Check,
                 isLoading = isBusy,
-                accentColor = AccentCyan,
+                accentColor = primaryAccent,
                 modifier = Modifier.weight(1f),
                 onClick = {
                     scope.launch {
@@ -305,7 +307,7 @@ private fun TouchTelemetryBanner(
                         support.nvtMicroMoveCount,
                     ),
                     color = TextSecondary,
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                 )
             }
             if (edgeCustomEnabled || !support.nvtPresent) {
@@ -318,7 +320,7 @@ private fun TouchTelemetryBanner(
                         support.edgeMlThresholdActive,
                     ),
                     color = TextSecondary,
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                 )
             }
         }

@@ -34,6 +34,7 @@ import androidx.compose.material3.*
 import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.designsystem.controls.SafeSlider as Slider
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -68,8 +69,10 @@ fun SessionSummaryCard(
     onExportCsv: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val cardAccent = AccentCyan
+    val cardAccent = MaterialTheme.colorScheme.primary
     val context = LocalContext.current
+    val snackbarHostState = LocalLynxSnackbar.current
+    val scope = rememberCoroutineScope()
     val timeFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
 
     LynxCard(
@@ -79,98 +82,104 @@ fun SessionSummaryCard(
         accentColor = cardAccent,
         modifier = modifier
     ) {
-        // ── 4-Metric Grid ──
-        Row(
+        // ── 2x2 Metric Grid ──
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Avg FPS
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = BgElevated,
-                border = BorderStroke(0.8.dp, BorderSubtle),
-                modifier = Modifier.weight(1f)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = BgElevated,
+                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Text("RATA-RATA FPS", color = TextSecondary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = String.format("%.1f", report.avgFps),
-                        color = cardAccent,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("RATA-RATA FPS", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = String.format("%.1f", report.avgFps),
+                            color = cardAccent,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = BgElevated,
+                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("1% LOW FPS", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = String.format("%.1f", report.low1PctFps),
+                            color = if (report.low1PctFps < 45f) AccentRed else AccentOrange,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
                 }
             }
 
-            // 1% Low FPS
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = BgElevated,
-                border = BorderStroke(0.8.dp, BorderSubtle),
-                modifier = Modifier.weight(1f)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = BgElevated,
+                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Text("1% LOW FPS", color = TextSecondary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = String.format("%.1f", report.low1PctFps),
-                        color = if (report.low1PctFps < 45f) AccentRed else AccentOrange,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("0.1% LOW FPS", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = String.format("%.1f", report.low01PctFps),
+                            color = if (report.low01PctFps < 30f) AccentRed else TextPrimary,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
                 }
-            }
 
-            // 0.1% Low FPS
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = BgElevated,
-                border = BorderStroke(0.8.dp, BorderSubtle),
-                modifier = Modifier.weight(1f)
-            ) {
-                Column(
-                    modifier = Modifier.padding(10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = BgElevated,
+                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Text("0.1% LOW FPS", color = TextSecondary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = String.format("%.1f", report.low01PctFps),
-                        color = if (report.low01PctFps < 30f) AccentRed else TextPrimary,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                }
-            }
-
-            // Stability %
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = BgElevated,
-                border = BorderStroke(0.8.dp, BorderSubtle),
-                modifier = Modifier.weight(1f)
-            ) {
-                Column(
-                    modifier = Modifier.padding(10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text("KESTABILAN", color = TextSecondary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = String.format("%.0f%%", report.stabilityPct),
-                        color = if (report.stabilityPct >= 90f) AccentGreen else AccentOrange,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("KESTABILAN", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = String.format("%.0f%%", report.stabilityPct),
+                            color = if (report.stabilityPct >= 90f) AccentGreen else AccentOrange,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
                 }
             }
         }
@@ -198,7 +207,7 @@ fun SessionSummaryCard(
                     Text("Persentil Frame Time (p50 / p95 / p99)", color = TextSecondary, fontSize = 11.5.sp)
                     Text(
                         "${String.format("%.1f", report.p50Ms)} / ${String.format("%.1f", report.p95Ms)} / ${String.format("%.1f", report.p99Ms)} ms",
-                        color = AccentCyan,
+                        color = cardAccent,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -229,12 +238,17 @@ fun SessionSummaryCard(
             Surface(
                 onClick = {
                     onExportCsv()
-                    Toast.makeText(context, AppLocale.getString(context, R.string.toast_session_exported), Toast.LENGTH_SHORT).show()
+                    val msg = AppLocale.getString(context, R.string.toast_session_exported)
+                    if (snackbarHostState != null) {
+                        scope.launch { snackbarHostState.showSnackbar(msg) }
+                    } else {
+                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                    }
                 },
                 shape = RoundedCornerShape(8.dp),
                 color = BgElevated,
                 border = BorderStroke(1.dp, cardAccent.copy(alpha = 0.5f)),
-                modifier = Modifier.heightIn(min = 44.dp)
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -358,8 +372,8 @@ fun DropAnalysisCard(
                             ) {
                                 Text(
                                     text = "Detik ke-${event.timeOffsetSec}s",
-                                    color = AccentCyan,
-                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
@@ -373,14 +387,14 @@ fun DropAnalysisCard(
                             Text(
                                 text = event.suspectedCause,
                                 color = TextPrimary,
-                                fontSize = 10.5.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Medium
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = "Kondisi: ${event.gpuClockMhz} MHz • ${event.gpuLoadPct}% Load • ${String.format("%.1f", event.tempC)}°C",
                                 color = TextSecondary,
-                                fontSize = 10.sp
+                                fontSize = 11.sp
                             )
                         }
                     }
@@ -447,8 +461,8 @@ fun SessionHistoryList(
                         )
                         Text(
                             text = "Ketuk tombol 'Mulai Perekaman Sesi Baru' saat bermain game untuk merekam frame pacing & analisis micro-stutter.",
-                            fontSize = 10.5.sp,
-                            lineHeight = 14.sp,
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
                             color = TextSecondary
                         )
                     }
@@ -484,22 +498,23 @@ fun SessionHistoryList(
                                 Text(
                                     text = "${timeFormat.format(Date(session.timestamp))} • ${session.sessionDurationSec}s",
                                     color = TextSecondary,
-                                    fontSize = 10.sp
+                                    fontSize = 11.sp
                                 )
                             }
+                            val primaryBadgeAccent = MaterialTheme.colorScheme.primary
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
-                                    color = AccentCyanDim,
-                                    border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.4f))
+                                    color = primaryBadgeAccent.copy(alpha = 0.14f),
+                                    border = BorderStroke(0.8.dp, primaryBadgeAccent.copy(alpha = 0.4f))
                                 ) {
                                     Text(
                                         text = "${String.format("%.1f", session.avgFps)} FPS",
-                                        color = AccentCyan,
-                                        fontSize = 10.5.sp,
+                                        color = primaryBadgeAccent,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
@@ -512,7 +527,7 @@ fun SessionHistoryList(
                                     Text(
                                         text = "1% ${String.format("%.1f", session.low1PctFps)}",
                                         color = AccentOrange,
-                                        fontSize = 10.5.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )

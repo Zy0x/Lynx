@@ -86,15 +86,15 @@ fun AdaptiveGpuHardwareCard(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (gpu.hardwareFeatures.isNotEmpty()) {
-                // Header: Capability & Confidence Summary
+                // Header: Capability & Confidence Summary (flat when inside accordion)
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = BgElevated,
-                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    color = BgSurfaceLowest,
+                    border = if (wrapInCard) BorderStroke(0.8.dp, BorderSubtle) else null,
                     modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -107,12 +107,12 @@ fun AdaptiveGpuHardwareCard(
                                     imageVector = Icons.Default.Memory,
                                     contentDescription = null,
                                     tint = cardAccent,
-                                    modifier = Modifier.size(13.dp)
+                                    modifier = Modifier.size(14.dp)
                                 )
                                 Text(
                                     text = title.uppercase(),
                                     color = TextPrimary,
-                                    fontSize = 10.5.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 0.4.sp
                                 )
@@ -123,7 +123,7 @@ fun AdaptiveGpuHardwareCard(
                             Text(
                                 text = stringResource(R.string.gpu_configurable_parameters, workingCount, totalCount),
                                 color = AccentGreen,
-                                fontSize = 10.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -147,15 +147,15 @@ fun AdaptiveGpuHardwareCard(
                             Text(
                                 text = ratingLabel,
                                 color = ratingColor,
-                                fontSize = 9.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp)
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                             )
                         }
                     }
                 }
 
-                // Dedicated Adreno Silicon Kernel Controls (Consolidated from GpuDeepSiliconCard)
+                // Dedicated Adreno Silicon Kernel Controls
                 if (isAdreno && silicon != null) {
                     HorizontalDivider(
                         color = BorderSubtle.copy(alpha = 0.45f),
@@ -173,22 +173,22 @@ fun AdaptiveGpuHardwareCard(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(width = 3.dp, height = 11.dp)
+                                    .size(width = 3.dp, height = 12.dp)
                                     .clip(RoundedCornerShape(2.dp))
                                     .background(cardAccent)
                             )
                             Text(
                                 text = "SCHEDULING & POWER COLLAPSE",
                                 color = TextSecondary,
-                                fontSize = 9.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.6.sp
+                                letterSpacing = 0.5.sp
                             )
                         }
                         Text(
                             text = "Silicon Direct",
-                            color = AccentCyan,
-                            fontSize = 9.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -255,15 +255,15 @@ fun AdaptiveGpuHardwareCard(
                             Text(
                                 text = category.uppercase(),
                                 color = TextSecondary,
-                                fontSize = 9.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.6.sp
+                                letterSpacing = 0.5.sp
                             )
                         }
                         Text(
                             text = "${features.size} Kontrol",
                             color = TextTertiary,
-                            fontSize = 9.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -305,9 +305,11 @@ fun AdaptiveGpuHardwareCard(
                                     (if (customNumConfig != null) listOf("__custom__" to true) else emptyList())
 
                                 val optionChunks = remember(allOptionItems) {
-                                    if (allOptionItems.size <= 4) listOf(allOptionItems)
+                                    if (allOptionItems.size <= 2) listOf(allOptionItems)
+                                    else if (allOptionItems.size <= 4) allOptionItems.chunked(2)
                                     else allOptionItems.chunked(3)
                                 }
+                                val chunkCols = if (allOptionItems.size <= 2) allOptionItems.size.coerceAtLeast(1) else if (allOptionItems.size <= 4) 2 else 3
 
                                 Column(modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) {
                                     Row(
@@ -315,12 +317,12 @@ fun AdaptiveGpuHardwareCard(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(feat.name, color = TextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(feat.name, color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                         if (!isWritable) {
-                                            Text("Read-Only", color = AccentOrange, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                            Text("Read-Only", color = AccentOrange, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
-                                    Text(feat.description, color = TextSecondary, fontSize = 10.sp, modifier = Modifier.padding(bottom = 6.dp))
+                                    Text(feat.description, color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
                                     Column(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -385,7 +387,7 @@ fun AdaptiveGpuHardwareCard(
                                                                 Text(
                                                                     text = displayOpt,
                                                                     color = if (isSel) cardAccent else (if (isWritable) TextSecondary else TextTertiary),
-                                                                    fontSize = 10.5.sp,
+                                                                    fontSize = 11.sp,
                                                                     fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
                                                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                                                                 )
@@ -394,7 +396,7 @@ fun AdaptiveGpuHardwareCard(
                                                     } else if (customNumConfig != null) {
                                                         val isPresetMatched = feat.options.contains(feat.currentValue)
                                                         val isCustomActive = !isPresetMatched && feat.currentValue.isNotEmpty()
-                                                        val customText = if (isCustomActive) "✎ ${feat.currentValue} ${customNumConfig.unit}" else "✎ Kustom"
+                                                        val customText = if (isCustomActive) "${feat.currentValue} ${customNumConfig.unit}" else "Kustom"
 
                                                         Surface(
                                                             onClick = {
@@ -411,11 +413,22 @@ fun AdaptiveGpuHardwareCard(
                                                                 .weight(1f)
                                                                 .defaultMinSize(minHeight = 48.dp)
                                                         ) {
-                                                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
+                                                            Row(
+                                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                                                                horizontalArrangement = Arrangement.Center,
+                                                                verticalAlignment = Alignment.CenterVertically
+                                                            ) {
+                                                                Icon(
+                                                                    imageVector = Icons.Default.Edit,
+                                                                    contentDescription = null,
+                                                                    tint = if (isCustomActive) cardAccent else (if (isWritable) TextSecondary else TextTertiary),
+                                                                    modifier = Modifier.size(13.dp)
+                                                                )
+                                                                Spacer(Modifier.width(4.dp))
                                                                 Text(
                                                                     text = customText,
                                                                     color = if (isCustomActive) cardAccent else (if (isWritable) TextSecondary else TextTertiary),
-                                                                    fontSize = 10.5.sp,
+                                                                    fontSize = 11.sp,
                                                                     fontWeight = if (isCustomActive) FontWeight.Bold else FontWeight.Normal,
                                                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                                                                 )
@@ -423,8 +436,8 @@ fun AdaptiveGpuHardwareCard(
                                                         }
                                                     }
                                                 }
-                                                if (optionChunks.size > 1 && chunk.size < 3) {
-                                                    repeat(3 - chunk.size) {
+                                                if (optionChunks.size > 1 && chunk.size < chunkCols) {
+                                                    repeat(chunkCols - chunk.size) {
                                                         Spacer(Modifier.weight(1f))
                                                     }
                                                 }
@@ -435,8 +448,8 @@ fun AdaptiveGpuHardwareCard(
                             }
                             FeatureUiType.SLIDER -> {
                                 Column(modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) {
-                                    Text(feat.name, color = TextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
-                                    Text("${feat.description} (Nilai saat ini: ${feat.currentValue})", color = TextSecondary, fontSize = 10.sp)
+                                    Text(feat.name, color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("${feat.description} (Nilai saat ini: ${feat.currentValue})", color = TextSecondary, fontSize = 11.sp)
                                 }
                             }
                         }
@@ -473,8 +486,8 @@ fun AdaptiveGpuHardwareCard(
                     HorizontalDivider(color = BorderGlass.copy(alpha = 0.6f), thickness = 0.6.dp, modifier = Modifier.padding(vertical = 4.dp))
 
                     Column(modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) {
-                        Text("Adreno Idle Timer (Waktu Tahan Clock)", color = TextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Mencegah penurunan clock GPU tiba-tiba saat jeda frame game", color = TextSecondary, fontSize = 10.sp, modifier = Modifier.padding(bottom = 6.dp))
+                        Text("Adreno Idle Timer (Waktu Tahan Clock)", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Mencegah penurunan clock GPU tiba-tiba saat jeda frame game", color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
                         val idleOptions = listOf(
                             Pair(20, "20ms (Agresif)"),
                             Pair(40, "40ms (Responsif)"),
@@ -500,8 +513,8 @@ fun AdaptiveGpuHardwareCard(
                                             border = BorderStroke(1.dp, if (isSel) AccentOrange else BorderGlass),
                                             modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp)
                                         ) {
-                                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
-                                                Text(label, color = if (isSel) AccentOrange else TextSecondary, fontSize = 10.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
+                                                Text(label, color = if (isSel) AccentOrange else TextSecondary, fontSize = 11.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                             }
                                         }
                                     }
@@ -516,28 +529,33 @@ fun AdaptiveGpuHardwareCard(
                     HorizontalDivider(color = BorderGlass.copy(alpha = 0.6f), thickness = 0.6.dp, modifier = Modifier.padding(vertical = 4.dp))
 
                     Column(modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) {
-                        Text("Trustzone TZ Governor Target Load", color = TextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Ambang batas beban sebelum GPU melompat ke frekuensi lebih tinggi", color = TextSecondary, fontSize = 10.sp, modifier = Modifier.padding(bottom = 6.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            listOf(
-                                Pair(50, "50% (Hardcore)"),
-                                Pair(60, "60% (Gaming)"),
-                                Pair(70, "70% (Responsif)"),
-                                Pair(80, "80% (Bawaan)")
-                            ).forEach { (load, label) ->
-                                val isSel = gpu.adrenoTzTargetLoad == load
-                                Surface(
-                                    onClick = { onSetAdrenoTzTargetLoad(load) },
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (isSel) AccentOrange.copy(alpha = 0.2f) else BgElevated,
-                                    border = BorderStroke(1.dp, if (isSel) AccentOrange else BorderGlass),
-                                    modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp)
+                        Text("Trustzone TZ Governor Target Load", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Ambang batas beban sebelum GPU melompat ke frekuensi lebih tinggi", color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
+                        val tzLoadOptions = listOf(
+                            Pair(50, "50% (Hardcore)"),
+                            Pair(60, "60% (Gaming)"),
+                            Pair(70, "70% (Responsif)"),
+                            Pair(80, "80% (Bawaan)")
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            tzLoadOptions.chunked(2).forEach { chunk ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
-                                        Text(label, color = if (isSel) AccentOrange else TextSecondary, fontSize = 10.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                    chunk.forEach { (load, label) ->
+                                        val isSel = gpu.adrenoTzTargetLoad == load
+                                        Surface(
+                                            onClick = { onSetAdrenoTzTargetLoad(load) },
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = if (isSel) AccentOrange.copy(alpha = 0.2f) else BgElevated,
+                                            border = BorderStroke(1.dp, if (isSel) AccentOrange else BorderGlass),
+                                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
+                                                Text(label, color = if (isSel) AccentOrange else TextSecondary, fontSize = 11.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -572,28 +590,33 @@ fun AdaptiveGpuHardwareCard(
                     HorizontalDivider(color = BorderGlass.copy(alpha = 0.6f), thickness = 0.6.dp, modifier = Modifier.padding(vertical = 4.dp))
 
                     Column(modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) {
-                        Text("Mali GED DVFS Margin (Sensitivitas Boost)", color = TextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Menaikkan sensitivitas GPU agar instan melompat ke clock tinggi", color = TextSecondary, fontSize = 10.sp, modifier = Modifier.padding(bottom = 6.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            listOf(
-                                Pair(0, "0% (Bawaan)"),
-                                Pair(10, "+10% (Responsif)"),
-                                Pair(20, "+20% (Gaming)"),
-                                Pair(30, "+30% (Agresif)")
-                            ).forEach { (margin, label) ->
-                                val isSel = gpu.maliDvfsMargin == margin
-                                Surface(
-                                    onClick = { onSetMaliDvfsMargin(margin) },
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (isSel) AccentOrange.copy(alpha = 0.2f) else BgElevated,
-                                    border = BorderStroke(1.dp, if (isSel) AccentOrange else BorderGlass),
-                                    modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp)
+                        Text("Mali GED DVFS Margin (Sensitivitas Boost)", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Menaikkan sensitivitas GPU agar instan melompat ke clock tinggi", color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
+                        val marginOptions = listOf(
+                            Pair(0, "0% (Bawaan)"),
+                            Pair(10, "+10% (Responsif)"),
+                            Pair(20, "+20% (Gaming)"),
+                            Pair(30, "+30% (Agresif)")
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            marginOptions.chunked(2).forEach { chunk ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
-                                        Text(label, color = if (isSel) AccentOrange else TextSecondary, fontSize = 10.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                    chunk.forEach { (margin, label) ->
+                                        val isSel = gpu.maliDvfsMargin == margin
+                                        Surface(
+                                            onClick = { onSetMaliDvfsMargin(margin) },
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = if (isSel) AccentOrange.copy(alpha = 0.2f) else BgElevated,
+                                            border = BorderStroke(1.dp, if (isSel) AccentOrange else BorderGlass),
+                                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
+                                                Text(label, color = if (isSel) AccentOrange else TextSecondary, fontSize = 11.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -610,8 +633,8 @@ fun AdaptiveGpuHardwareCard(
                     HorizontalDivider(color = BorderGlass.copy(alpha = 0.6f), thickness = 0.6.dp, modifier = Modifier.padding(vertical = 4.dp))
 
                     Column(modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) {
-                        Text("Kebijakan Daya GPU (Power Policy)", color = TextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Always-on meniadakan latensi bangun/tidur antara frame rendering", color = TextSecondary, fontSize = 10.sp, modifier = Modifier.padding(bottom = 6.dp))
+                        Text("Kebijakan Daya GPU (Power Policy)", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Always-on meniadakan latensi bangun/tidur antara frame rendering", color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -628,8 +651,8 @@ fun AdaptiveGpuHardwareCard(
                                     border = BorderStroke(1.dp, if (isSel) AccentOrange else BorderGlass),
                                     modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp)
                                 ) {
-                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
-                                        Text(label, color = if (isSel) AccentOrange else TextSecondary, fontSize = 10.5.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
+                                        Text(label, color = if (isSel) AccentOrange else TextSecondary, fontSize = 11.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                     }
                                 }
                             }
@@ -638,10 +661,10 @@ fun AdaptiveGpuHardwareCard(
 
                     if (gpu.availableGovernors.isNotEmpty()) {
                         Column(modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) {
-                            Text("Devfreq Governor", color = TextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Devfreq Governor", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             val govChunks = remember(gpu.availableGovernors) {
-                                if (gpu.availableGovernors.size <= 3) listOf(gpu.availableGovernors)
-                                else gpu.availableGovernors.chunked(3)
+                                if (gpu.availableGovernors.size <= 2) listOf(gpu.availableGovernors)
+                                else gpu.availableGovernors.chunked(2)
                             }
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
@@ -665,15 +688,13 @@ fun AdaptiveGpuHardwareCard(
                                                 border = BorderStroke(1.dp, if (isSel) AccentOrange else BorderGlass),
                                                 modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp)
                                             ) {
-                                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {
-                                                    Text(displayGov, color = if (isSel) AccentOrange else TextSecondary, fontSize = 10.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
+                                                    Text(displayGov, color = if (isSel) AccentOrange else TextSecondary, fontSize = 11.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                                 }
                                             }
                                         }
-                                        if (govChunks.size > 1 && chunk.size < 3) {
-                                            repeat(3 - chunk.size) {
-                                                Spacer(Modifier.weight(1f))
-                                            }
+                                        if (govChunks.size > 1 && chunk.size < 2) {
+                                            Spacer(Modifier.weight(1f))
                                         }
                                     }
                                 }

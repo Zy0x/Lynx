@@ -61,8 +61,8 @@ fun LynxModeToastHud(
     val isVisible = toastData != null && when {
         feedbackStyle == "system_toast" -> false
         !isModeToast -> true
-        feedbackStyle == "jewel_top" || feedbackStyle == "jewel_bottom" -> true
-        else -> false // status_bar, disabled, header_morph
+        feedbackStyle == "jewel_top" || feedbackStyle == "jewel_bottom" || feedbackStyle == "header_morph" -> true
+        else -> false // status_bar, disabled
     }
 
     val isBottom = feedbackStyle == "jewel_bottom"
@@ -70,6 +70,7 @@ fun LynxModeToastHud(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .displayCutoutPadding()
             .then(
                 if (isBottom) {
                     Modifier
@@ -158,9 +159,10 @@ internal fun JewelToastPill(
             },
             label = "JewelToastContentTransition"
         ) { currentToast ->
+            val currentContext = LocalContext.current
             val currentAccent = Color(currentToast.accentColorHex)
             val currentIcon = resolveToastIcon(currentToast)
-            val currentTag = when {
+            val rawTag = when {
                 currentToast.statusTag.isNotBlank() -> currentToast.statusTag
                 currentToast.type == ToastType.ERROR -> "GAGAL"
                 currentToast.type == ToastType.WARNING -> "PERINGATAN"
@@ -168,6 +170,7 @@ internal fun JewelToastPill(
                 currentToast.type == ToastType.PRESET -> "PRESET"
                 else -> "AKTIF"
             }
+            val currentTag = com.noir.lynx.core.locale.localizeUiText(currentContext, rawTag)
             val itemIsLong = currentToast.modeLabel.contains("\n") || (currentToast.type != ToastType.MODE && currentToast.modeLabel.length > 22) || currentToast.modeLabel.length > 35
 
             if (itemIsLong) {
@@ -207,24 +210,30 @@ internal fun JewelToastPill(
                             Text(
                                 text = currentTag,
                                 color = currentAccent,
-                                fontSize = 8.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = 0.4.sp,
-                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
 
                         Spacer(Modifier.weight(1f))
 
-                        // Dismiss cross
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup"),
-                            tint = TextSecondary.copy(alpha = 0.6f),
+                        // Dismiss cross (44dp touch target)
+                        Box(
                             modifier = Modifier
-                                .size(13.dp)
-                                .clickable(onClick = onDismiss)
-                        )
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onDismiss),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup"),
+                                tint = TextSecondary.copy(alpha = 0.75f),
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
 
                     Spacer(Modifier.height(6.dp))
@@ -282,10 +291,10 @@ internal fun JewelToastPill(
                         Text(
                             text = currentTag,
                             color = currentAccent,
-                            fontSize = 8.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.3.sp,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
                 }

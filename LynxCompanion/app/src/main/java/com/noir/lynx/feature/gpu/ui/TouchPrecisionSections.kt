@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -24,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.R
@@ -34,7 +36,6 @@ import com.noir.lynx.designsystem.controls.LynxNumericPresetRow
 import com.noir.lynx.designsystem.controls.LynxSlider
 import com.noir.lynx.designsystem.controls.LynxSwitch
 import com.noir.lynx.designsystem.theme.AccentBlue
-import com.noir.lynx.designsystem.theme.AccentCyan
 import com.noir.lynx.designsystem.theme.AccentOrange
 import com.noir.lynx.designsystem.theme.BgElevated
 import com.noir.lynx.designsystem.theme.BorderGlass
@@ -52,6 +53,7 @@ fun NovatekMicroSensitivitySection(
     onConfigChange: (TouchPrecisionConfig) -> Unit,
     onCommit: (TouchPrecisionConfig) -> Unit,
 ) {
+    val primaryAccent = MaterialTheme.colorScheme.primary
     TouchSubSectionHeader(title = stringResource(R.string.touch_precision_sec_novatek_micro))
 
     val gainDisplay = if (config.nvtMicroGain == 0) {
@@ -64,28 +66,35 @@ fun NovatekMicroSensitivitySection(
         )
     }
 
-    // Quick 1-tap Micro-Sense preset chips (0 / 1 / 2 / 4) fitting evenly with zero clipping
-    Row(
+    // Quick 1-tap Micro-Sense preset chips (2x2 grid for roomy touch targets)
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         listOf(
             "1.0x Raw" to 0,
             "1.5x Arise" to 1,
             "2.0x Pro" to 2,
             "3.0x Max" to 4,
-        ).forEach { (label, level) ->
-            TouchChoiceChip(
-                text = label,
-                selected = config.nvtMicroGain == level,
-                accentColor = if (level > 4) AccentOrange else AccentCyan,
-                modifier = Modifier.weight(1f),
-                onClick = {
-                    val updated = config.copy(nvtMicroGain = level)
-                    onConfigChange(updated)
-                    onCommit(updated)
-                },
-            )
+        ).chunked(2).forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                rowItems.forEach { (label, level) ->
+                    TouchChoiceChip(
+                        text = label,
+                        selected = config.nvtMicroGain == level,
+                        accentColor = if (level > 4) AccentOrange else primaryAccent,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            val updated = config.copy(nvtMicroGain = level)
+                            onConfigChange(updated)
+                            onCommit(updated)
+                        },
+                    )
+                }
+            }
         }
     }
 
@@ -102,7 +111,7 @@ fun NovatekMicroSensitivitySection(
         dialogTitle = stringResource(R.string.touch_precision_nvt_micro_gain_label),
         dialogHint = stringResource(R.string.touch_precision_nvt_micro_gain_sub),
         presets = TouchPrecisionConfig.GAIN_QUICK_PRESETS,
-        accentColor = if (config.nvtMicroGain > 4) AccentOrange else AccentCyan,
+        accentColor = if (config.nvtMicroGain > 4) AccentOrange else primaryAccent,
         onCommitValue = { level ->
             val updated = config.copy(nvtMicroGain = level.coerceIn(0, 12))
             onConfigChange(updated)
@@ -143,7 +152,7 @@ fun NovatekMicroSensitivitySection(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        for (chunk in TouchPrecisionConfig.SPI_PRESETS_HZ.chunked(4)) {
+        for (chunk in TouchPrecisionConfig.SPI_PRESETS_HZ.chunked(2)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -158,7 +167,7 @@ fun NovatekMicroSensitivitySection(
                         TouchChoiceChip(
                             text = stringResource(R.string.touch_precision_nvt_spi_mhz, mhzText),
                             selected = config.nvtSpiSpeedHz == hz,
-                            accentColor = if (hz > 15_000_000) AccentOrange else AccentCyan,
+                            accentColor = if (hz > 15_000_000) AccentOrange else primaryAccent,
                             onClick = {
                                 val updated = config.copy(nvtSpiSpeedHz = hz)
                                 onConfigChange(updated)
@@ -167,6 +176,9 @@ fun NovatekMicroSensitivitySection(
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
+                }
+                if (chunk.size < 2) {
+                    Spacer(modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -218,7 +230,7 @@ fun NovatekMicroSensitivitySection(
     IcLevelSelectorRow(
         title = stringResource(R.string.touch_precision_nvt_jitter_label),
         selectedLevel = config.nvtJitterLevel,
-        accentColor = AccentCyan,
+        accentColor = primaryAccent,
         onSelect = { lvl ->
             val updated = config.copy(nvtJitterLevel = lvl)
             onConfigChange(updated)
@@ -255,19 +267,26 @@ private fun IcLevelSelectorRow(
             fontWeight = FontWeight.Medium,
         )
         Spacer(modifier = Modifier.height(6.dp))
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            (0..3).forEach { lvl ->
-                val label = if (lvl == 0) "0x00 Off" else "0x0$lvl"
-                TouchChoiceChip(
-                    text = label,
-                    selected = selectedLevel == lvl,
-                    accentColor = accentColor,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onSelect(lvl) },
-                )
+            (0..3).chunked(2).forEach { rowLevels ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    rowLevels.forEach { lvl ->
+                        val label = if (lvl == 0) "0x00 Off" else "0x0$lvl"
+                        TouchChoiceChip(
+                            text = label,
+                            selected = selectedLevel == lvl,
+                            accentColor = accentColor,
+                            modifier = Modifier.weight(1f),
+                            onClick = { onSelect(lvl) },
+                        )
+                    }
+                }
             }
         }
     }
@@ -341,7 +360,7 @@ fun InputPipelineKtchSection(
                     unit = "ms",
                     dialogTitle = stringResource(R.string.touch_precision_ktch_duration_label),
                     presets = listOf("120 ms" to 120, "280 ms (Default)" to 280, "500 ms" to 500, "800 ms" to 800),
-                    accentColor = AccentCyan,
+                    accentColor = MaterialTheme.colorScheme.primary,
                     onCommitValue = { ms ->
                         val updated = config.copy(ktchDurationMs = ms.coerceIn(0, 2000))
                         onConfigChange(updated)
@@ -403,6 +422,7 @@ fun EdgeGestureGuardSection(
             )
             Spacer(modifier = Modifier.height(6.dp))
 
+            val primaryAccent = MaterialTheme.colorScheme.primary
             val overlays = listOf(
                 TouchPrecisionConfig.OVERLAY_NARROW to stringResource(R.string.touch_precision_overlay_narrow),
                 TouchPrecisionConfig.OVERLAY_DEFAULT to stringResource(R.string.touch_precision_overlay_default),
@@ -410,23 +430,33 @@ fun EdgeGestureGuardSection(
                 TouchPrecisionConfig.OVERLAY_EXTRA_WIDE to stringResource(R.string.touch_precision_overlay_extra_wide),
             )
 
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                for ((key, label) in overlays) {
-                    Box(modifier = Modifier.weight(1f)) {
-                        TouchChoiceChip(
-                            text = label,
-                            selected = config.backGestureOverlay == key,
-                            accentColor = AccentCyan,
-                            onClick = {
-                                val updated = config.copy(backGestureOverlay = key)
-                                onConfigChange(updated)
-                                onCommit(updated)
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                for (rowItems in overlays.chunked(2)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        for ((key, label) in rowItems) {
+                            Box(modifier = Modifier.weight(1f)) {
+                                TouchChoiceChip(
+                                    text = label,
+                                    selected = config.backGestureOverlay == key,
+                                    accentColor = primaryAccent,
+                                    onClick = {
+                                        val updated = config.copy(backGestureOverlay = key)
+                                        onConfigChange(updated)
+                                        onCommit(updated)
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                        if (rowItems.size < 2) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
                     }
                 }
             }
@@ -538,7 +568,7 @@ private fun TouchSubSectionHeader(title: String) {
     Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp)) {
         Text(
             text = title.uppercase(Locale.US),
-            color = AccentCyan,
+            color = MaterialTheme.colorScheme.primary,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.7.sp,
@@ -567,7 +597,7 @@ private fun TouchChoiceChip(
             .clickable(onClick = onClick),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
@@ -576,6 +606,8 @@ private fun TouchChoiceChip(
                 color = if (selected) accentColor else TextPrimary,
                 fontSize = 12.sp,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

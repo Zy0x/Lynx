@@ -21,7 +21,7 @@ import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.feature.hud.data.HudReading
 
 // Opaque graphite surfaces keep game content separate from the overlay controls.
-internal val HudCyan = Color(0xFFF1F5F9)
+internal val HudCyan = Color(0xFF00F5A0)
 internal val HudBlue = Color(0xFF93C5FD)
 internal val HudBlueBadge = Color(0x3338BDF8)
 internal val HudOrange = Color(0xFFFBBF24)

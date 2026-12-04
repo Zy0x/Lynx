@@ -98,7 +98,7 @@ fun TelemetryCpuTopologyCard(telemetry: TelemetryData?) {
             ) {
                 Text(
                     text = "ARMv8.2-A",
-                    fontSize = 9.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     color = TextSecondary,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -115,7 +115,7 @@ fun TelemetryCpuTopologyCard(telemetry: TelemetryData?) {
         // Cluster 0: Efficiency Cores (0-5)
         Text(
             text = "Cluster 0: Efficiency (6x Cortex-A55)",
-            fontSize = 10.5.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
             color = TextSecondary,
             modifier = Modifier.padding(bottom = 6.dp)
@@ -143,7 +143,7 @@ fun TelemetryCpuTopologyCard(telemetry: TelemetryData?) {
             // Cluster 1: Performance cores (6-7).
         Text(
             text = "Kluster 1: Performa (2x Cortex-A76)",
-            fontSize = 10.5.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
             color = TextSecondary,
             modifier = Modifier.padding(bottom = 6.dp)
@@ -204,7 +204,7 @@ private fun CpuCoreBentoTile(
             ) {
                 Text(
                     text = "CPU $coreIdx",
-                    fontSize = 9.5.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     color = TextSecondary
                 )
@@ -228,7 +228,7 @@ private fun CpuCoreBentoTile(
 
             Text(
                 text = "MHz",
-                fontSize = 8.5.sp,
+                fontSize = 11.sp,
                 color = TextTertiary,
             )
 

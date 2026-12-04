@@ -12,12 +12,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import com.noir.lynx.core.locale.LynxText as Text
@@ -55,8 +59,8 @@ fun LynxSchedulerPresetSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFA0D1017),
-        scrimColor = Color.Black.copy(alpha = 0.65f),
+        containerColor = com.noir.lynx.designsystem.theme.BgModalSheet,
+        scrimColor = Color.Black.copy(alpha = 0.68f),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = {
             Surface(
@@ -68,11 +72,14 @@ fun LynxSchedulerPresetSheet(
             ) {}
         }
     ) {
+        val activeAccent = MaterialTheme.colorScheme.primary
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 36.dp)
+                .padding(bottom = 24.dp)
         ) {
             // Header Tag
             Row(
@@ -82,15 +89,15 @@ fun LynxSchedulerPresetSheet(
             ) {
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = AccentCyan.copy(alpha = 0.12f),
-                    border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.3f))
+                    color = activeAccent.copy(alpha = 0.12f),
+                    border = BorderStroke(0.8.dp, activeAccent.copy(alpha = 0.3f))
                 ) {
                     Text(
                         text = stringResource(R.string.scheduler_kernel),
-                        fontSize = 9.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AccentCyan,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        color = activeAccent,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
 
@@ -101,10 +108,10 @@ fun LynxSchedulerPresetSheet(
                 ) {
                     Text(
                         text = if (activePreset.equals("custom", true)) stringResource(R.string.scheduler_custom_mode_active) else stringResource(R.string.scheduler_4_tested_profiles),
-                        fontSize = 9.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         color = if (activePreset.equals("custom", true)) AccentPurple else TextSecondary,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
             }
@@ -118,9 +125,9 @@ fun LynxSchedulerPresetSheet(
             Spacer(Modifier.height(4.dp))
             Text(
                 text = stringResource(R.string.scheduler_profile_response_desc),
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 color = TextSecondary,
-                lineHeight = 15.sp
+                lineHeight = 16.sp
             )
 
             Spacer(Modifier.height(14.dp))
@@ -153,7 +160,7 @@ fun LynxSchedulerPresetSheet(
                             Text(
                                 text = stringResource(R.string.scheduler_custom_alert_desc),
                                 color = TextSecondary,
-                                fontSize = 10.sp,
+                                fontSize = 11.sp,
                                 lineHeight = 13.5.sp
                             )
                         }
@@ -234,7 +241,7 @@ fun LynxSchedulerPresetSheet(
                                     border = BorderStroke(1.dp, color)
                                 ) {
                                     Box(Modifier.padding(horizontal = 7.dp, vertical = 2.dp)) {
-                                        Text(stringResource(R.string.status_badge_active), color = color, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                        Text(stringResource(R.string.status_badge_active), color = color, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -244,7 +251,7 @@ fun LynxSchedulerPresetSheet(
                         Text(
                             text = desc,
                             color = TextSecondary,
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             lineHeight = 14.5.sp
                         )
 
@@ -257,7 +264,7 @@ fun LynxSchedulerPresetSheet(
                             Text(
                                 text = spec,
                                 color = if (isSelected) color else TextSecondary,
-                                fontSize = 9.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                             )

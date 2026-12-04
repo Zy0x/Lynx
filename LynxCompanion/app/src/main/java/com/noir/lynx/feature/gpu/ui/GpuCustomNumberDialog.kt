@@ -3,8 +3,10 @@ package com.noir.lynx.feature.gpu.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Tune
@@ -35,7 +37,7 @@ fun GpuCustomNumberDialog(
     minVal: Int,
     maxVal: Int,
     step: Int = 1,
-    accentColor: Color = AccentCyan,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
     onConfirm: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -48,7 +50,7 @@ fun GpuCustomNumberDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = Color(0xFF121520),
+            color = BgModalSheet,
             border = BorderStroke(
                 1.dp,
                 Brush.verticalGradient(
@@ -62,6 +64,8 @@ fun GpuCustomNumberDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .imePadding()
                     .padding(20.dp)
             ) {
                 // 1. Header with Icon & Title
@@ -178,13 +182,13 @@ fun GpuCustomNumberDialog(
                             Text(
                                 text = "Masukkan angka antara $minVal dan $maxVal $unit",
                                 color = AccentRed,
-                                fontSize = 10.5.sp
+                                fontSize = 11.sp
                             )
                         } else {
                             Text(
                                 text = "Ketik angka manual untuk presisi tingkat tinggi",
                                 color = TextTertiary,
-                                fontSize = 10.sp
+                                fontSize = 11.sp
                             )
                         }
                     },
@@ -211,7 +215,7 @@ fun GpuCustomNumberDialog(
                         onClick = onDismiss,
                         modifier = Modifier
                             .weight(1f)
-                            .defaultMinSize(minHeight = 44.dp)
+                            .heightIn(min = 48.dp)
                     ) {
                         Text("Batal", color = TextSecondary, fontSize = 13.sp)
                     }
@@ -233,7 +237,7 @@ fun GpuCustomNumberDialog(
                         ),
                         modifier = Modifier
                             .weight(1f)
-                            .defaultMinSize(minHeight = 44.dp)
+                            .heightIn(min = 48.dp)
                     ) {
                         Text(
                             "Terapkan",

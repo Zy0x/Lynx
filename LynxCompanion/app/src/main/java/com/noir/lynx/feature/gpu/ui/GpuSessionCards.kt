@@ -32,6 +32,7 @@ import androidx.compose.material3.*
 import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.designsystem.controls.SafeSlider as Slider
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -72,7 +73,10 @@ fun LabRecordCard(
     modifier: Modifier = Modifier
 ) {
     val cardAccent = AccentRed
+    val primaryAccent = MaterialTheme.colorScheme.primary
     val context = LocalContext.current
+    val snackbarHostState = LocalLynxSnackbar.current
+    val scope = rememberCoroutineScope()
 
     // Pulsing animation strictly gated to active recording to prevent idle VSync wakeups
     val pulseAlpha = if (isRecording) {
@@ -131,7 +135,7 @@ fun LabRecordCard(
                 Text(
                     text = "SurfaceFlinger BLAST",
                     color = TextTertiary,
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                 )
@@ -139,10 +143,10 @@ fun LabRecordCard(
         }
 
         Text(
-            text = "Lynx Performance Lab mengukur frame presentation timestamps langsung dari SurfaceFlinger untuk mendeteksi micro-stutter, jank, variansi frame-time, serta korelasi drop frekuensi GPU dan thermal throttling secara presisi.",
+            text = "Mengukur frame timestamps langsung dari SurfaceFlinger untuk mendeteksi micro-stutter, jank, dan korelasi thermal throttling GPU.",
             color = TextSecondary,
-            fontSize = 11.sp,
-            lineHeight = 15.sp,
+            fontSize = 11.5.sp,
+            lineHeight = 16.sp,
             modifier = Modifier.padding(bottom = 14.dp)
         )
 
@@ -151,14 +155,24 @@ fun LabRecordCard(
             onClick = {
                 if (isRecording) {
                     onStopRecording()
-                    Toast.makeText(context, AppLocale.getString(context, R.string.toast_session_analyzing), Toast.LENGTH_SHORT).show()
+                    val msg = AppLocale.getString(context, R.string.toast_session_analyzing)
+                    if (snackbarHostState != null) {
+                        scope.launch { snackbarHostState.showSnackbar(msg) }
+                    } else {
+                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                    }
                 } else {
                     onStartRecording(null)
-                    Toast.makeText(context, AppLocale.getString(context, R.string.toast_recording_started), Toast.LENGTH_SHORT).show()
+                    val msg = AppLocale.getString(context, R.string.toast_recording_started)
+                    if (snackbarHostState != null) {
+                        scope.launch { snackbarHostState.showSnackbar(msg) }
+                    } else {
+                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                    }
                 }
             },
             colors = ButtonDefaults.buttonColors(
-                containerColor = if (isRecording) AccentRed else AccentCyan
+                containerColor = if (isRecording) AccentRed else primaryAccent
             ),
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier

@@ -30,9 +30,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.R
 import com.noir.lynx.core.locale.LynxText as Text
+import com.noir.lynx.designsystem.controls.LynxSlider
 import com.noir.lynx.designsystem.theme.*
 import com.noir.lynx.feature.hud.HudApp
 import com.noir.lynx.feature.hud.data.*
+import kotlin.math.roundToInt
 
 /**
  * Modern Bento Dock App Manager with Instant Search, Filter Chips,
@@ -45,6 +47,7 @@ internal fun HudAppManager(
     modifier: Modifier = Modifier,
     headerContent: (@Composable () -> Unit)? = null
 ) {
+    val accent = MaterialTheme.colorScheme.primary
     val context = LocalContext.current
     val catalog = remember(context) { HudAppCatalog(context) }
     val apps by catalog.apps.collectAsState(initial = emptyList())
@@ -112,29 +115,29 @@ internal fun HudAppManager(
                         Icon(
                             imageVector = Icons.Default.Apps,
                             contentDescription = null,
-                            tint = AccentCyan,
+                            tint = accent,
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
                             text = "APLIKASI DOCK TERPILIH",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AccentCyan,
+                            color = accent,
                             letterSpacing = 0.6.sp
                         )
                     }
 
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = AccentCyan.copy(alpha = 0.15f),
-                        border = BorderStroke(0.6.dp, AccentCyan.copy(alpha = 0.4f))
+                        color = accent.copy(alpha = 0.15f),
+                        border = BorderStroke(0.6.dp, accent.copy(alpha = 0.4f))
                     ) {
                         Text(
                             text = "${selected.size} Dipilih",
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = AccentCyan,
+                            color = accent,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
                     }
@@ -164,7 +167,7 @@ internal fun HudAppManager(
                         Icon(
                             imageVector = Icons.Default.Search,
                             contentDescription = com.noir.lynx.core.locale.localizedUiText("Cari"),
-                            tint = if (searchQuery.isNotEmpty()) AccentCyan else TextSecondary,
+                            tint = if (searchQuery.isNotEmpty()) accent else TextSecondary,
                             modifier = Modifier.size(18.dp)
                         )
                     },
@@ -172,13 +175,13 @@ internal fun HudAppManager(
                         if (searchQuery.isNotEmpty()) {
                             IconButton(
                                 onClick = { searchQuery = "" },
-                                modifier = Modifier.size(36.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Clear,
                                     contentDescription = com.noir.lynx.core.locale.localizedUiText("Hapus pencarian"),
                                     tint = TextSecondary,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
@@ -190,9 +193,9 @@ internal fun HudAppManager(
                         unfocusedTextColor = Color.White,
                         focusedContainerColor = BgElevated,
                         unfocusedContainerColor = BgElevated,
-                        focusedBorderColor = AccentCyan,
+                        focusedBorderColor = accent,
                         unfocusedBorderColor = BorderSubtle,
-                        cursorColor = AccentCyan
+                        cursorColor = accent
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -217,12 +220,12 @@ internal fun HudAppManager(
                         Surface(
                             onClick = { selectedFilter = filterId },
                             shape = RoundedCornerShape(8.dp),
-                            color = if (isFilterActive) AccentCyan.copy(alpha = 0.15f) else BgElevated,
+                            color = if (isFilterActive) accent.copy(alpha = 0.15f) else BgElevated,
                             border = BorderStroke(
                                 0.6.dp,
-                                if (isFilterActive) AccentCyan.copy(alpha = 0.6f) else BorderSubtle
+                                if (isFilterActive) accent.copy(alpha = 0.6f) else BorderSubtle
                             ),
-                            modifier = Modifier.heightIn(min = 34.dp)
+                            modifier = Modifier.heightIn(min = 44.dp)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -233,14 +236,14 @@ internal fun HudAppManager(
                                     text = label,
                                     fontSize = 11.sp,
                                     fontWeight = if (isFilterActive) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isFilterActive) AccentCyan else TextSecondary
+                                    color = if (isFilterActive) accent else TextSecondary
                                 )
                                 if (count > 0) {
                                     Text(
                                         text = "($count)",
-                                        fontSize = 10.sp,
+                                        fontSize = 11.sp,
                                         fontFamily = FontFamily.Monospace,
-                                        color = if (isFilterActive) AccentCyan else TextSecondary.copy(alpha = 0.7f)
+                                        color = if (isFilterActive) accent else TextSecondary.copy(alpha = 0.7f)
                                     )
                                 }
                             }
@@ -272,7 +275,7 @@ internal fun HudAppManager(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         CircularProgressIndicator(
-                            color = AccentCyan,
+                            color = accent,
                             strokeWidth = 2.5.dp,
                             modifier = Modifier.size(28.dp)
                         )
@@ -398,12 +401,13 @@ private fun AppItemBentoTile(
     defaultWidth: Int,
     defaultHeight: Int
 ) {
+    val accent = MaterialTheme.colorScheme.primary
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = if (isChosen) AccentCyan.copy(alpha = 0.08f) else BgElevated,
+        color = if (isChosen) accent.copy(alpha = 0.08f) else BgElevated,
         border = BorderStroke(
             0.8.dp,
-            if (isChosen) AccentCyan.copy(alpha = 0.45f) else BorderSubtle
+            if (isChosen) accent.copy(alpha = 0.45f) else BorderSubtle
         ),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -432,8 +436,8 @@ private fun AppItemBentoTile(
                         checked = isChosen,
                         onCheckedChange = null,
                         colors = CheckboxDefaults.colors(
-                            checkedColor = AccentCyan,
-                            checkmarkColor = Color.Black,
+                            checkedColor = accent,
+                            checkmarkColor = BgDeepOled,
                             uncheckedColor = TextSecondary.copy(alpha = 0.6f)
                         )
                     )
@@ -465,15 +469,15 @@ private fun AppItemBentoTile(
                             if (customSize != null) {
                                 Surface(
                                     shape = RoundedCornerShape(4.dp),
-                                    color = AccentCyan.copy(alpha = 0.15f),
-                                    border = BorderStroke(0.5.dp, AccentCyan.copy(alpha = 0.4f))
+                                    color = accent.copy(alpha = 0.15f),
+                                    border = BorderStroke(0.5.dp, accent.copy(alpha = 0.4f))
                                 ) {
                                     Text(
                                         text = "${customSize.width}×${customSize.height}%",
-                                        fontSize = 8.5.sp,
+                                        fontSize = 11.sp,
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold,
-                                        color = AccentCyan,
+                                        color = accent,
                                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                                     )
                                 }
@@ -481,7 +485,7 @@ private fun AppItemBentoTile(
                         }
                         Text(
                             text = app.packageName,
-                            fontSize = 9.5.sp,
+                            fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
                             color = TextSecondary.copy(alpha = 0.7f),
                             maxLines = 1,
@@ -498,7 +502,7 @@ private fun AppItemBentoTile(
                     Icon(
                         imageVector = if (isEditing) Icons.Default.Close else Icons.Default.Tune,
                         contentDescription = com.noir.lynx.core.locale.localizedUiText("Pengaturan ukuran aplikasi"),
-                        tint = if (isEditing) AccentCyan else TextSecondary,
+                        tint = if (isEditing) accent else TextSecondary,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -538,16 +542,16 @@ private fun AppItemBentoTile(
                                     shape = RoundedCornerShape(8.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = BgElevated,
-                                        contentColor = AccentCyan,
+                                        contentColor = accent,
                                         disabledContainerColor = BgElevated.copy(alpha = 0.4f),
                                         disabledContentColor = TextSecondary.copy(alpha = 0.3f)
                                     ),
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                    modifier = Modifier.heightIn(min = 36.dp)
+                                    modifier = Modifier.heightIn(min = 44.dp)
                                 ) {
                                     Icon(Icons.Default.ArrowUpward, contentDescription = com.noir.lynx.core.locale.localizedUiText("Naik"), modifier = Modifier.size(14.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Naik", fontSize = 10.sp)
+                                    Text("Naik", fontSize = 11.sp)
                                 }
 
                                 Button(
@@ -556,16 +560,16 @@ private fun AppItemBentoTile(
                                     shape = RoundedCornerShape(8.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = BgElevated,
-                                        contentColor = AccentCyan,
+                                        contentColor = accent,
                                         disabledContainerColor = BgElevated.copy(alpha = 0.4f),
                                         disabledContentColor = TextSecondary.copy(alpha = 0.3f)
                                     ),
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                    modifier = Modifier.heightIn(min = 36.dp)
+                                    modifier = Modifier.heightIn(min = 44.dp)
                                 ) {
                                     Icon(Icons.Default.ArrowDownward, contentDescription = com.noir.lynx.core.locale.localizedUiText("Turun"), modifier = Modifier.size(14.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Turun", fontSize = 10.sp)
+                                    Text("Turun", fontSize = 11.sp)
                                 }
                             }
                         }
@@ -594,68 +598,36 @@ private fun AppItemBentoTile(
                                 else onClearCustomSize()
                             },
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = AccentCyan,
+                                checkedThumbColor = BgDeepOled,
+                                checkedTrackColor = accent,
                                 uncheckedThumbColor = TextSecondary,
-                                uncheckedTrackColor = BgElevated
+                                uncheckedTrackColor = BgElevated,
+                                uncheckedBorderColor = BorderSubtle
                             ),
-                            modifier = Modifier.heightIn(min = 36.dp)
+                            modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }
 
                     // Sliders when custom size is enabled
                     if (hasCustomSize) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("Lebar Jendela", fontSize = 10.5.sp, color = TextSecondary)
-                                Text(
-                                    text = "$curWidth%",
-                                    fontSize = 10.5.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold,
-                                    color = AccentCyan
-                                )
-                            }
-                            Slider(
+                            LynxSlider(
+                                label = "Lebar Jendela",
                                 value = curWidth.toFloat(),
-                                onValueChange = { onCustomSizeChange(it.toInt(), curHeight) },
+                                onValueChange = { onCustomSizeChange(it.roundToInt(), curHeight) },
                                 valueRange = 35f..95f,
-                                colors = SliderDefaults.colors(
-                                    thumbColor = AccentCyan,
-                                    activeTrackColor = AccentCyan,
-                                    inactiveTrackColor = BgElevated
-                                ),
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp)
+                                displayValue = "$curWidth%",
+                                formatDisplay = { "${it.roundToInt()}%" },
+                                accentColor = accent
                             )
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("Tinggi Jendela", fontSize = 10.5.sp, color = TextSecondary)
-                                Text(
-                                    text = "$curHeight%",
-                                    fontSize = 10.5.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold,
-                                    color = AccentCyan
-                                )
-                            }
-                            Slider(
+                            LynxSlider(
+                                label = "Tinggi Jendela",
                                 value = curHeight.toFloat(),
-                                onValueChange = { onCustomSizeChange(curWidth, it.toInt()) },
+                                onValueChange = { onCustomSizeChange(curWidth, it.roundToInt()) },
                                 valueRange = 35f..90f,
-                                colors = SliderDefaults.colors(
-                                    thumbColor = AccentCyan,
-                                    activeTrackColor = AccentCyan,
-                                    inactiveTrackColor = BgElevated
-                                ),
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp)
+                                displayValue = "$curHeight%",
+                                formatDisplay = { "${it.roundToInt()}%" },
+                                accentColor = accent
                             )
                         }
                     }

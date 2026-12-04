@@ -111,11 +111,12 @@ fun CpuUnifiedSystemCard(
     }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val primaryAccent = MaterialTheme.colorScheme.primary
         // ── 1. Master System Header & Harmonized Presets ──────────
         Surface(
             shape = RoundedCornerShape(16.dp),
-            color = Color(0xFF10141F),
-            border = BorderStroke(0.8.dp, Brush.verticalGradient(listOf(Color(0x28FFFFFF), Color(0x10FFFFFF)))),
+            color = BgHeroSurface,
+            border = BorderStroke(0.8.dp, Brush.verticalGradient(listOf(BorderGlass, BorderSubtle))),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -130,7 +131,7 @@ fun CpuUnifiedSystemCard(
                     "battery" -> AccentGreen
                     "performance", "gaming" -> AccentOrange
                     "extreme" -> AccentRed
-                    else -> AccentCyan
+                    else -> primaryAccent
                 }
                 val isModified = uiState.isCpuModified
 
@@ -147,7 +148,7 @@ fun CpuUnifiedSystemCard(
                             shape = RoundedCornerShape(10.dp),
                             color = if (isModified) AccentOrange.copy(alpha = 0.14f) else masterAccent.copy(alpha = 0.14f),
                             border = BorderStroke(0.6.dp, if (isModified) AccentOrange.copy(alpha = 0.35f) else masterAccent.copy(alpha = 0.35f)),
-                            modifier = Modifier.size(38.dp)
+                            modifier = Modifier.size(40.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
@@ -162,14 +163,14 @@ fun CpuUnifiedSystemCard(
                         Column {
                             Text(
                                 text = "Sistem & Penjadwal Inti",
-                                fontSize = 13.sp,
+                                fontSize = 13.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = TextPrimary
                             )
                             Text(
                                 text = if (isModified) "Parameter disesuaikan manual" else "Selaras dengan $masterLabel",
-                                fontSize = 10.sp,
-                                color = if (isModified) AccentOrange else TextSecondary.copy(alpha = 0.75f)
+                                fontSize = 11.sp,
+                                color = if (isModified) AccentOrange else TextSecondary
                             )
                         }
                     }
@@ -180,65 +181,69 @@ fun CpuUnifiedSystemCard(
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onResetToStandardProfile()
                             },
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(10.dp),
                             color = AccentOrange.copy(alpha = 0.14f),
                             border = BorderStroke(0.6.dp, AccentOrange.copy(alpha = 0.45f)),
-                            modifier = Modifier.height(30.dp)
+                            modifier = Modifier.heightIn(min = 44.dp)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 8.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                                 horizontalArrangement = Arrangement.Center
                             ) {
-                                Icon(Icons.Default.Refresh, contentDescription = null, tint = AccentOrange, modifier = Modifier.size(12.dp))
+                                Icon(Icons.Default.Refresh, contentDescription = null, tint = AccentOrange, modifier = Modifier.size(14.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Reset Baseline", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = AccentOrange)
+                                Text("Reset Baseline", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = AccentOrange)
                             }
                         }
                     }
                 }
 
-                // 4-Way Harmonized System Presets Bar
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    val systemPresets = listOf(
-                        Triple("battery", "Hemat Daya", AccentGreen),
-                        Triple("balanced", "Seimbang", AccentCyan),
-                        Triple("gaming", "Responsif", AccentOrange),
-                        Triple("extreme", "Maksimal", AccentRed)
-                    )
-                    val activeSysKey = when {
-                        schedInfo.activePreset.isNotBlank() -> schedInfo.activePreset.lowercase()
-                        masterProfile in listOf("battery", "balanced", "performance", "gaming", "extreme") ->
-                            if (masterProfile == "performance") "gaming" else masterProfile
-                        else -> "balanced"
-                    }
+                // 2x2 Harmonized System Presets Grid (>= 48dp touch targets)
+                val systemPresets = listOf(
+                    Triple("battery", "Hemat Daya", AccentGreen),
+                    Triple("balanced", "Seimbang", primaryAccent),
+                    Triple("gaming", "Responsif", AccentOrange),
+                    Triple("extreme", "Maksimal", AccentRed)
+                )
+                val activeSysKey = when {
+                    schedInfo.activePreset.isNotBlank() -> schedInfo.activePreset.lowercase()
+                    masterProfile in listOf("battery", "balanced", "performance", "gaming", "extreme") ->
+                        if (masterProfile == "performance") "gaming" else masterProfile
+                    else -> "balanced"
+                }
 
-                    systemPresets.forEach { (presetKey, presetLabel, presetColor) ->
-                        val isSelected = activeSysKey == presetKey || (presetKey == "gaming" && activeSysKey == "performance")
-                        Surface(
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onApplySystemPreset(presetKey)
-                                onApplyCpuIdlePreset(if (presetKey == "extreme") "gaming" else presetKey)
-                                onApplyCpuSetPreset(if (presetKey == "extreme") "gaming" else presetKey)
-                            },
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (isSelected) presetColor.copy(alpha = 0.18f) else Color(0xFF0C0F17),
-                            border = BorderStroke(if (isSelected) 1.2.dp else 0.6.dp, if (isSelected) presetColor else Color(0x15FFFFFF)),
-                            modifier = Modifier.weight(1f).height(36.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    systemPresets.chunked(2).forEach { rowPresets ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(horizontal = 2.dp)) {
-                                Text(
-                                    text = presetLabel,
-                                    fontSize = 10.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) presetColor else TextSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                            rowPresets.forEach { (presetKey, presetLabel, presetColor) ->
+                                val isSelected = activeSysKey == presetKey || (presetKey == "gaming" && activeSysKey == "performance")
+                                Surface(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onApplySystemPreset(presetKey)
+                                        onApplyCpuIdlePreset(if (presetKey == "extreme") "gaming" else presetKey)
+                                        onApplyCpuSetPreset(if (presetKey == "extreme") "gaming" else presetKey)
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (isSelected) presetColor.copy(alpha = 0.18f) else BgSurfaceLowest,
+                                    border = BorderStroke(if (isSelected) 1.2.dp else 0.6.dp, if (isSelected) presetColor else BorderSubtle),
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+                                        Text(
+                                            text = presetLabel,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected) presetColor else TextSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -270,7 +275,8 @@ fun CpuUnifiedSystemCard(
             onCstateAwareChange = onCstateAwareChange,
             onEnergyAwareChange = onEnergyAwareChange,
             onIowaitBoostChange = onIowaitBoostChange,
-            onShowTooltip = { activeTooltip = it }
+            onShowTooltip = { activeTooltip = it },
+            onResetSection = { onResetSection("scheduler" to "Penjadwal Tugas") }
         )
 
         // ── 3. Accordion 2: Efisiensi Daya & C-States ────────
@@ -282,7 +288,8 @@ fun CpuUnifiedSystemCard(
             onSetCoreParkingMode = onSetCoreParkingMode,
             onOpenCStateSheet = { showCStateSheet = true },
             onArmPllModeChange = onArmPllModeChange,
-            onSetIdleApplyOnBoot = onSetIdleApplyOnBoot
+            onSetIdleApplyOnBoot = onSetIdleApplyOnBoot,
+            onResetSection = { onResetSection("cpuidle" to "Efisiensi Daya & C-States") }
         )
 
         // ── 4. Accordion 3: Isolasi Tugas & CPU Sets ─────────
@@ -292,7 +299,8 @@ fun CpuUnifiedSystemCard(
             cpuSets = cpuSets,
             onApplyCpuSetPreset = onApplyCpuSetPreset,
             onOpenCpuSetSheet = { showCpuSetSheet = true },
-            onSetCpuSetApplyOnBoot = onSetCpuSetApplyOnBoot
+            onSetCpuSetApplyOnBoot = onSetCpuSetApplyOnBoot,
+            onResetSection = { onResetSection("cpuset" to "Isolasi Tugas & CPU Sets") }
         )
     }
 
@@ -300,11 +308,16 @@ fun CpuUnifiedSystemCard(
     if (activeTooltip != null) {
         AlertDialog(
             onDismissRequest = { activeTooltip = null },
-            containerColor = Color(0xFF141824),
-            title = { Text("Informasi Kernel Hardware", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextPrimary) },
-            text = { Text(activeTooltip!!, fontSize = 12.sp, color = TextSecondary, lineHeight = 16.sp) },
+            containerColor = BgModalSheet,
+            title = { Text("Informasi Kernel Hardware", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextPrimary) },
+            text = { Text(activeTooltip!!, fontSize = 12.5.sp, color = TextSecondary, lineHeight = 18.sp) },
             confirmButton = {
-                TextButton(onClick = { activeTooltip = null }) { Text("Tutup", color = AccentCyan) }
+                TextButton(
+                    onClick = { activeTooltip = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Tutup", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                }
             }
         )
     }

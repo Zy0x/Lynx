@@ -6,7 +6,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -62,18 +64,19 @@ fun CpuSchedLoadBoostCard(
         else -> "Kustom ($curLittle / $curBig)"
     }
 
+    val primaryAccent = MaterialTheme.colorScheme.primary
     val presetColor = when (detectedPreset) {
-        "anti_inversion" -> AccentCyan
+        "anti_inversion" -> primaryAccent
         "performance" -> AccentOrange
-        "battery" -> Color(0xFF8B5CF6)
+        "battery" -> AccentPurple
         "balanced" -> AccentGreen
-        else -> Color(0xFF94A3B8)
+        else -> TextSecondary
     }
 
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = Color(0xFF0C0F17),
-        border = BorderStroke(0.6.dp, Color(0x15FFFFFF)),
+        color = BgSurfaceLowest,
+        border = BorderStroke(0.6.dp, BorderSubtle),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
@@ -94,7 +97,7 @@ fun CpuSchedLoadBoostCard(
                         shape = RoundedCornerShape(8.dp),
                         color = presetColor.copy(alpha = 0.14f),
                         border = BorderStroke(0.6.dp, presetColor.copy(alpha = 0.35f)),
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(34.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -109,13 +112,13 @@ fun CpuSchedLoadBoostCard(
                     Column {
                         Text(
                             text = stringResource(R.string.cpu_sched_load_boost_title),
-                            fontSize = 12.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = TextPrimary
                         )
                         Text(
                             text = "Little: $curLittle • Big: $curBig",
-                            fontSize = 9.5.sp,
+                            fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Medium,
                             color = presetColor
@@ -131,18 +134,18 @@ fun CpuSchedLoadBoostCard(
                     Text(
                         text = presetLabel,
                         color = presetColor,
-                        fontSize = 9.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp)
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                     )
                 }
             }
 
             Text(
                 text = stringResource(R.string.cpu_sched_load_boost_desc),
-                fontSize = 10.sp,
-                lineHeight = 14.sp,
-                color = TextSecondary.copy(alpha = 0.8f)
+                fontSize = 11.5.sp,
+                lineHeight = 16.sp,
+                color = TextSecondary
             )
 
             HorizontalDivider(
@@ -151,60 +154,67 @@ fun CpuSchedLoadBoostCard(
                 modifier = Modifier.padding(vertical = 2.dp)
             )
 
-            // 4 Tactile Bias Pills
+            // 2x2 Tactile Bias Pills (>= 48dp touch targets)
             val biasOptions = listOf(
-                Tuple4("anti_inversion", "Anti-Inversi", "-10 / +20", AccentCyan, -10, 20),
+                Tuple4("anti_inversion", "Anti-Inversi", "-10 / +20", primaryAccent, -10, 20),
                 Tuple4("performance", "Performa Big", "-6 / +15", AccentOrange, -6, 15),
                 Tuple4("balanced", "Seimbang", "0 / 0", AccentGreen, 0, 0),
-                Tuple4("battery", "Hemat Daya", "-6 / -6", Color(0xFF8B5CF6), -6, -6)
+                Tuple4("battery", "Hemat Daya", "-6 / -6", AccentPurple, -6, -6)
             )
 
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF141824), RoundedCornerShape(8.dp))
-                    .padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    .background(BgCard, RoundedCornerShape(10.dp))
+                    .padding(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                biasOptions.forEach { (key, label, boostText, optColor, litVal, bigVal) ->
-                    val isSelected = detectedPreset == key
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .defaultMinSize(minHeight = 44.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(if (isSelected) optColor.copy(alpha = 0.18f) else Color.Transparent)
-                            .border(
-                                width = if (isSelected) 0.8.dp else 0.dp,
-                                color = if (isSelected) optColor.copy(alpha = 0.55f) else Color.Transparent,
-                                shape = RoundedCornerShape(6.dp)
-                            )
-                            .clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onSetSchedLoadBoost(litVal, bigVal)
-                            },
-                        contentAlignment = Alignment.Center
+                biasOptions.chunked(2).forEach { rowOpts ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                            modifier = Modifier.padding(horizontal = 2.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = label,
-                                color = if (isSelected) optColor else TextPrimary,
-                                fontSize = 10.sp,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = boostText,
-                                color = if (isSelected) optColor.copy(alpha = 0.9f) else TextSecondary.copy(alpha = 0.6f),
-                                fontSize = 8.sp,
-                                fontFamily = FontFamily.Monospace,
-                                maxLines = 1
-                            )
+                        rowOpts.forEach { (key, label, boostText, optColor, litVal, bigVal) ->
+                            val isSelected = detectedPreset == key
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (isSelected) optColor.copy(alpha = 0.18f) else Color.Transparent)
+                                    .border(
+                                        width = if (isSelected) 0.8.dp else 0.dp,
+                                        color = if (isSelected) optColor.copy(alpha = 0.55f) else Color.Transparent,
+                                        shape = RoundedCornerShape(8.dp)
+                                    )
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onSetSchedLoadBoost(litVal, bigVal)
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = label,
+                                        color = if (isSelected) optColor else TextPrimary,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = boostText,
+                                        color = if (isSelected) optColor else TextSecondary,
+                                        fontSize = 11.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -220,25 +230,25 @@ fun CpuSchedLoadBoostCard(
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         showCustomDialog = true
                     },
-                    shape = RoundedCornerShape(6.dp),
-                    color = Color(0x12FFFFFF),
-                    border = BorderStroke(0.5.dp, Color(0x20FFFFFF)),
-                    modifier = Modifier.defaultMinSize(minHeight = 30.dp)
+                    shape = RoundedCornerShape(8.dp),
+                    color = BgCard,
+                    border = BorderStroke(0.6.dp, BorderSubtle),
+                    modifier = Modifier.heightIn(min = 44.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Tune,
                             contentDescription = null,
                             tint = TextSecondary,
-                            modifier = Modifier.size(11.dp)
+                            modifier = Modifier.size(14.dp)
                         )
-                        Spacer(Modifier.width(4.dp))
+                        Spacer(Modifier.width(6.dp))
                         Text(
                             text = "Kustom Angka Bias",
-                            fontSize = 10.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Medium,
                             color = TextSecondary
                         )
@@ -288,24 +298,31 @@ fun SchedLoadBoostCustomDialog(
     val isBigValid = bigVal != null && bigVal in -100..100
     val canApply = isLitValid && isBigValid
 
+    val primaryAccent = MaterialTheme.colorScheme.primary
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = BgCard,
-        shape = RoundedCornerShape(16.dp),
+        containerColor = BgModalSheet,
+        shape = RoundedCornerShape(20.dp),
         title = {
             Text(
                 text = "Kustom Bias Kapasitas Tugas",
-                fontSize = 15.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .imePadding(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text(
-                    text = "Nilai sched_load_boost (-100 s/d +100). Nilai positif pada core Big memprioritaskan penjadwalan thread render berat pada kluster performa.",
-                    fontSize = 11.5.sp,
-                    lineHeight = 16.sp,
+                    text = "Nilai sched_load_boost (-100 s/d +100). Nilai positif pada core Big memprioritaskan thread render berat pada kluster performa.",
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
                     color = TextSecondary
                 )
 
@@ -337,14 +354,18 @@ fun SchedLoadBoostCustomDialog(
                     }
                 },
                 enabled = canApply,
-                colors = ButtonDefaults.buttonColors(containerColor = AccentCyan, contentColor = Color.Black),
-                shape = RoundedCornerShape(8.dp)
+                colors = ButtonDefaults.buttonColors(containerColor = primaryAccent, contentColor = BgDeepOled),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Text("Terapkan", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
                 Text("Batal", color = TextSecondary)
             }
         }

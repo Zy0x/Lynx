@@ -7,9 +7,7 @@ import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -22,7 +20,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +31,8 @@ import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.designsystem.card.LynxCapabilityBadge
 import com.noir.lynx.designsystem.card.LynxSectionDivider
 import com.noir.lynx.designsystem.card.LynxSectionHeader
+import com.noir.lynx.designsystem.controls.LynxConfirmDialog
+import com.noir.lynx.designsystem.controls.LynxModalBottomSheet
 import com.noir.lynx.designsystem.theme.*
 import com.noir.lynx.feature.network.model.SPEEDTEST_SERVER_PRESETS
 import com.noir.lynx.feature.network.model.SpeedtestPhase
@@ -67,7 +66,6 @@ internal fun launchAppNetworkSettings(context: Context): Boolean {
     return runCatching { context.startActivity(intent) }.isSuccess
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NetworkSpeedtestBottomSheet(
     uiState: LynxUiState,
@@ -76,427 +74,389 @@ internal fun NetworkSpeedtestBottomSheet(
 ) {
     val st = uiState.speedtestState
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val maxSheetHeight = (LocalConfiguration.current.screenHeightDp * 0.90f).dp
     val selectedPreset = remember(st.selectedServerId) {
         SPEEDTEST_SERVER_PRESETS.firstOrNull { it.id == st.selectedServerId }
             ?: SPEEDTEST_SERVER_PRESETS.first()
     }
+    var showUpdateBaselineConfirm by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = BgCard,
-        dragHandle = {
-            Surface(
-                modifier = Modifier
-                    .padding(vertical = 10.dp)
-                    .size(width = 36.dp, height = 4.dp),
-                shape = RoundedCornerShape(2.dp),
-                color = BorderSubtle
-            ) {}
+    if (showUpdateBaselineConfirm) {
+        LynxConfirmDialog(
+            title = "Perbarui Patokan Speedtest?",
+            message = "Hasil uji saat ini akan menimpa data patokan sebelumnya sebagai acuan pembanding sebelum vs sesudah tuning.",
+            confirmLabel = "Perbarui Patokan",
+            icon = Icons.Default.BookmarkAdd,
+            onConfirm = {
+                showUpdateBaselineConfirm = false
+                viewModel.saveSpeedtestBaseline()
+            },
+            onDismiss = { showUpdateBaselineConfirm = false }
+        )
+    }
+
+    val metaLine = buildString {
+        if (st.serverEdgeLabel.isNotBlank()) append(st.serverEdgeLabel)
+        if (st.activeIfaceLabel.isNotBlank()) {
+            if (isNotEmpty()) append(" • ")
+            append(st.activeIfaceLabel)
         }
+        if (st.tcpAlgoSnapshot.isNotBlank()) {
+            if (isNotEmpty()) append(" • ")
+            append("TCP ${st.tcpAlgoSnapshot}")
+        }
+        if (st.qdiscSnapshot.isNotBlank()) {
+            if (isNotEmpty()) append(" • ")
+            append(st.qdiscSnapshot)
+        }
+    }.ifBlank { "Kecepatan Unduh, Unggah & Kestabilan Ping" }
+
+    LynxModalBottomSheet(
+        title = "Uji Kecepatan & Kestabilan",
+        subtitle = metaLine,
+        onDismiss = onDismiss
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = maxSheetHeight)
-                .navigationBarsPadding()
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Header
+            // Server / Mode selection
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                SPEEDTEST_SERVER_PRESETS.forEach { preset ->
+                    val selected = st.selectedServerId == preset.id
+                    Surface(
+                        onClick = { viewModel.selectSpeedtestServer(preset.id) },
+                        enabled = !st.isRunning,
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (selected) AccentCyan.copy(alpha = 0.16f) else BgSurfaceLowest,
+                        border = BorderStroke(
+                            if (selected) 1.2.dp else 0.7.dp,
+                            if (selected) AccentCyan else BorderSubtle
+                        ),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) {
-                        Text(
-                            text = "Uji Kecepatan & Kestabilan",
-                            fontSize = 15.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary
-                        )
-                        if (st.serverEdgeLabel.isNotBlank()) {
-                            LynxCapabilityBadge(st.serverEdgeLabel, AccentCyan)
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = preset.name,
+                                fontSize = 11.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) AccentCyan else TextSecondary,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
-                    val metaLine = buildString {
-                        if (st.activeIfaceLabel.isNotBlank()) append(st.activeIfaceLabel)
-                        if (st.tcpAlgoSnapshot.isNotBlank()) {
-                            if (isNotEmpty()) append(" • ")
-                            append("TCP ${st.tcpAlgoSnapshot}")
-                        }
-                        if (st.qdiscSnapshot.isNotBlank()) {
-                            if (isNotEmpty()) append(" • ")
-                            append(st.qdiscSnapshot)
-                        }
-                    }.ifBlank { "Kecepatan Unduh, Unggah & Kestabilan Ping" }
-                    Text(
-                        text = metaLine,
-                        fontSize = 10.5.sp,
-                        color = TextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                IconButton(onClick = onDismiss, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup"), tint = TextSecondary)
                 }
             }
 
-            HorizontalDivider(color = BorderGlass, thickness = 0.6.dp, modifier = Modifier.padding(top = 6.dp))
+            Text(
+                text = selectedPreset.description,
+                fontSize = 11.sp,
+                color = TextSecondary,
+                lineHeight = 15.sp
+            )
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // Server / Mode selection
-                Row(
+            if (st.selectedServerId == "custom") {
+                OutlinedTextField(
+                    value = st.customBaseUrl,
+                    onValueChange = { viewModel.setSpeedtestCustomUrl(it) },
+                    enabled = !st.isRunning,
+                    singleLine = true,
+                    label = { Text("URL Server HTTPS (LibreSpeed / File Uji)", fontSize = 11.5.sp) },
+                    placeholder = { Text("https://librespeed.contoh.id", fontSize = 11.5.sp, color = TextTertiary) },
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    shape = RoundedCornerShape(10.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = AccentCyan,
+                        unfocusedBorderColor = BorderSubtle,
+                        focusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary
+                    )
+                )
+            }
+
+            // Dual Speed Readout (Download & Upload)
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = BgSurfaceLowest,
+                border = BorderStroke(
+                    0.8.dp,
+                    when (st.phase) {
+                        SpeedtestPhase.DOWNLOAD -> AccentCyan.copy(alpha = 0.45f)
+                        SpeedtestPhase.UPLOAD -> AccentGreen.copy(alpha = 0.45f)
+                        SpeedtestPhase.ERROR -> AccentRed.copy(alpha = 0.45f)
+                        else -> BorderSubtle
+                    }
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    SPEEDTEST_SERVER_PRESETS.forEach { preset ->
-                        val selected = st.selectedServerId == preset.id
-                        Surface(
-                            onClick = { viewModel.selectSpeedtestServer(preset.id) },
-                            enabled = !st.isRunning,
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (selected) AccentCyan.copy(alpha = 0.16f) else BgSurfaceLowest,
-                            border = BorderStroke(
-                                if (selected) 1.2.dp else 0.7.dp,
-                                if (selected) AccentCyan else BorderSubtle
-                            ),
-                            modifier = Modifier.weight(1f).heightIn(min = 44.dp)
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)
-                            ) {
-                                Text(
-                                    text = preset.name,
-                                    fontSize = 10.5.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) AccentCyan else TextSecondary,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        SpeedReadoutColumn(
+                            label = "DOWNLOAD",
+                            speedMbps = st.downloadMbps,
+                            sub = if (st.downloadPeakMbps > 0f) {
+                                "Puncak ${"%.1f".format(Locale.US, st.downloadPeakMbps)} Mbps"
+                            } else {
+                                "Kecepatan Unduh"
+                            },
+                            accentColor = AccentCyan,
+                            active = st.phase == SpeedtestPhase.DOWNLOAD,
+                            modifier = Modifier.weight(1f)
+                        )
+                        SpeedReadoutColumn(
+                            label = "UPLOAD",
+                            speedMbps = st.uploadMbps,
+                            sub = if (st.uploadPeakMbps > 0f) {
+                                "Puncak ${"%.1f".format(Locale.US, st.uploadPeakMbps)} Mbps"
+                            } else {
+                                "Kecepatan Unggah"
+                            },
+                            accentColor = AccentGreen,
+                            active = st.phase == SpeedtestPhase.UPLOAD,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    if (st.speedSamples.size >= 2) {
+                        val waveColor = if (st.phase == SpeedtestPhase.UPLOAD) AccentGreen else AccentCyan
+                        SpeedWaveformStrip(
+                            samples = st.speedSamples,
+                            lineColor = waveColor,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(42.dp)
+                        )
+                    }
+
+                    if (st.isRunning || st.progress > 0f) {
+                        LinearProgressIndicator(
+                            progress = { st.progress.coerceIn(0f, 1f) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(5.dp),
+                            color = when (st.phase) {
+                                SpeedtestPhase.UPLOAD -> AccentGreen
+                                SpeedtestPhase.ERROR -> AccentRed
+                                else -> AccentCyan
+                            },
+                            trackColor = BgElevated
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = st.statusText,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (st.phase == SpeedtestPhase.ERROR) AccentRed else TextSecondary,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (st.totalTransferredMb > 0f) {
+                            Text(
+                                text = "${"%.1f".format(Locale.US, st.totalTransferredMb)} MB",
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                color = TextPrimary,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                     }
-                }
 
-                Text(
-                    text = selectedPreset.description,
-                    fontSize = 10.5.sp,
-                    color = TextSecondary,
-                    lineHeight = 14.sp
-                )
-
-                if (st.selectedServerId == "custom") {
-                    OutlinedTextField(
-                        value = st.customBaseUrl,
-                        onValueChange = { viewModel.setSpeedtestCustomUrl(it) },
-                        enabled = !st.isRunning,
-                        singleLine = true,
-                        label = { Text("URL Server HTTPS (LibreSpeed / File Uji)", fontSize = 11.sp) },
-                        placeholder = { Text("https://librespeed.contoh.id", fontSize = 11.sp, color = TextTertiary) },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = AccentCyan,
-                            unfocusedBorderColor = BorderSubtle,
-                            focusedTextColor = TextPrimary,
-                            unfocusedTextColor = TextPrimary
-                        )
-                    )
-                }
-
-                // Dual Speed Readout (Download & Upload)
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = BgSurfaceLowest,
-                    border = BorderStroke(
-                        0.8.dp,
-                        when (st.phase) {
-                            SpeedtestPhase.DOWNLOAD -> AccentCyan.copy(alpha = 0.45f)
-                            SpeedtestPhase.UPLOAD -> AccentGreen.copy(alpha = 0.45f)
-                            SpeedtestPhase.ERROR -> AccentRed.copy(alpha = 0.45f)
-                            else -> BorderSubtle
-                        }
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            SpeedReadoutColumn(
-                                label = "DOWNLOAD",
-                                speedMbps = st.downloadMbps,
-                                sub = if (st.downloadPeakMbps > 0f) {
-                                    "Puncak ${"%.1f".format(Locale.US, st.downloadPeakMbps)} Mbps"
-                                } else {
-                                    "Kecepatan Unduh"
-                                },
-                                accentColor = AccentCyan,
-                                active = st.phase == SpeedtestPhase.DOWNLOAD,
-                                modifier = Modifier.weight(1f)
-                            )
-                            SpeedReadoutColumn(
-                                label = "UPLOAD",
-                                speedMbps = st.uploadMbps,
-                                sub = if (st.uploadPeakMbps > 0f) {
-                                    "Puncak ${"%.1f".format(Locale.US, st.uploadPeakMbps)} Mbps"
-                                } else {
-                                    "Kecepatan Unggah"
-                                },
-                                accentColor = AccentGreen,
-                                active = st.phase == SpeedtestPhase.UPLOAD,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-
-                        if (st.speedSamples.size >= 2) {
-                            val waveColor = if (st.phase == SpeedtestPhase.UPLOAD) AccentGreen else AccentCyan
-                            SpeedWaveformStrip(
-                                samples = st.speedSamples,
-                                lineColor = waveColor,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(42.dp)
-                            )
-                        }
-
-                        if (st.isRunning || st.progress > 0f) {
-                            LinearProgressIndicator(
-                                progress = { st.progress.coerceIn(0f, 1f) },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(5.dp),
-                                color = when (st.phase) {
-                                    SpeedtestPhase.UPLOAD -> AccentGreen
-                                    SpeedtestPhase.ERROR -> AccentRed
-                                    else -> AccentCyan
-                                },
-                                trackColor = BgElevated
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                    if (!st.errorMessage.isNullOrBlank()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text = st.statusText,
+                                text = st.errorMessage,
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = if (st.phase == SpeedtestPhase.ERROR) AccentRed else TextSecondary,
-                                modifier = Modifier.weight(1f).padding(end = 8.dp),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                                color = AccentRed,
+                                lineHeight = 15.sp
                             )
-                            if (st.totalTransferredMb > 0f) {
-                                Text(
-                                    text = "${"%.1f".format(Locale.US, st.totalTransferredMb)} MB",
-                                    fontSize = 10.5.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold,
-                                    color = TextPrimary,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
-
-                        if (!st.errorMessage.isNullOrBlank()) {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    text = st.errorMessage,
-                                    fontSize = 10.5.sp,
-                                    color = AccentRed,
-                                    lineHeight = 14.sp
-                                )
-                                val looksRestricted = st.errorMessage.contains("izin", ignoreCase = true) ||
-                                    st.errorMessage.contains("diblokir", ignoreCase = true) ||
-                                    st.errorMessage.contains("Restricted", ignoreCase = true) ||
-                                    st.errorMessage.contains("DNS", ignoreCase = true)
-                                if (looksRestricted) {
-                                    OutlinedButton(
-                                        onClick = { launchAppNetworkSettings(context) },
-                                        shape = RoundedCornerShape(10.dp),
-                                        border = BorderStroke(0.8.dp, AccentOrange.copy(alpha = 0.5f)),
-                                        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Settings,
-                                            contentDescription = null,
-                                            tint = AccentOrange,
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            text = "Buka Izin Jaringan Aplikasi (Setelan)",
-                                            color = AccentOrange,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
+                            val looksRestricted = st.errorMessage.contains("izin", ignoreCase = true) ||
+                                st.errorMessage.contains("diblokir", ignoreCase = true) ||
+                                st.errorMessage.contains("Restricted", ignoreCase = true) ||
+                                st.errorMessage.contains("DNS", ignoreCase = true)
+                            if (looksRestricted) {
+                                OutlinedButton(
+                                    onClick = { launchAppNetworkSettings(context) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(0.8.dp, AccentOrange.copy(alpha = 0.5f)),
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Settings,
+                                        contentDescription = null,
+                                        tint = AccentOrange,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = "Buka Izin Jaringan Aplikasi (Setelan)",
+                                        color = AccentOrange,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         }
                     }
                 }
+            }
 
-                // Latency & Bufferbloat 3-Tile Row
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Max),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+            // Latency & Bufferbloat 3-Tile Row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                LatencyDetailTile(
+                    label = "PING NORMAL",
+                    value = if (st.idleLatencyMs > 0f) "${"%.1f".format(Locale.US, st.idleLatencyMs)} ms" else "—",
+                    sub = if (st.idleJitterMs > 0f) "Jitter ${"%.1f".format(Locale.US, st.idleJitterMs)} ms" else "Saat tenang",
+                    accent = AccentBlue,
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                )
+                LatencyDetailTile(
+                    label = "PING UNDUH",
+                    value = if (st.downloadLoadedLatencyMs > 0f) "${"%.0f".format(Locale.US, st.downloadLoadedLatencyMs)} ms" else "—",
+                    sub = formatLoadedDelta(st.idleLatencyMs, st.downloadLoadedLatencyMs),
+                    accent = AccentCyan,
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                )
+                LatencyDetailTile(
+                    label = "PING UNGGAH",
+                    value = if (st.uploadLoadedLatencyMs > 0f) "${"%.0f".format(Locale.US, st.uploadLoadedLatencyMs)} ms" else "—",
+                    sub = formatLoadedDelta(st.idleLatencyMs, st.uploadLoadedLatencyMs),
+                    accent = AccentPurple,
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                )
+            }
+
+            // Bufferbloat Grade Banner
+            if (st.bufferbloatGrade.isNotBlank()) {
+                val gradeColor = when (st.bufferbloatGrade) {
+                    "A+", "A" -> AccentGreen
+                    "B" -> AccentCyan
+                    "C" -> AccentOrange
+                    else -> AccentRed
+                }
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = gradeColor.copy(alpha = 0.11f),
+                    border = BorderStroke(0.8.dp, gradeColor.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    LatencyDetailTile(
-                        label = "PING NORMAL",
-                        value = if (st.idleLatencyMs > 0f) "${"%.1f".format(Locale.US, st.idleLatencyMs)} ms" else "—",
-                        sub = if (st.idleJitterMs > 0f) "Jitter ${"%.1f".format(Locale.US, st.idleJitterMs)} ms" else "Saat tenang",
-                        accent = AccentBlue,
-                        modifier = Modifier.weight(1f).fillMaxHeight()
-                    )
-                    LatencyDetailTile(
-                        label = "PING UNDUH",
-                        value = if (st.downloadLoadedLatencyMs > 0f) "${"%.0f".format(Locale.US, st.downloadLoadedLatencyMs)} ms" else "—",
-                        sub = formatLoadedDelta(st.idleLatencyMs, st.downloadLoadedLatencyMs),
-                        accent = AccentCyan,
-                        modifier = Modifier.weight(1f).fillMaxHeight()
-                    )
-                    LatencyDetailTile(
-                        label = "PING UNGGAH",
-                        value = if (st.uploadLoadedLatencyMs > 0f) "${"%.0f".format(Locale.US, st.uploadLoadedLatencyMs)} ms" else "—",
-                        sub = formatLoadedDelta(st.idleLatencyMs, st.uploadLoadedLatencyMs),
-                        accent = AccentPurple,
-                        modifier = Modifier.weight(1f).fillMaxHeight()
-                    )
-                }
-
-                // Bufferbloat Grade Banner
-                if (st.bufferbloatGrade.isNotBlank()) {
-                    val gradeColor = when (st.bufferbloatGrade) {
-                        "A+", "A" -> AccentGreen
-                        "B" -> AccentCyan
-                        "C" -> AccentOrange
-                        else -> AccentRed
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = gradeColor.copy(alpha = 0.11f),
-                        border = BorderStroke(0.8.dp, gradeColor.copy(alpha = 0.35f)),
-                        modifier = Modifier.fillMaxWidth()
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            LynxCapabilityBadge("KESTABILAN ${st.bufferbloatGrade}", gradeColor)
-                            Text(
-                                text = st.bufferbloatSummary,
-                                fontSize = 11.sp,
-                                color = TextPrimary,
-                                lineHeight = 14.5.sp,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                }
-
-                // Baseline Before vs After Comparison
-                if (st.baselineResult != null || (st.hasResult && !st.isRunning)) {
-                    LynxSectionDivider()
-                    SpeedtestBaselineSection(
-                        st = st,
-                        baseline = st.baselineResult,
-                        onSaveBaseline = { viewModel.saveSpeedtestBaseline() },
-                        onClearBaseline = { viewModel.clearSpeedtestBaseline() }
-                    )
-                }
-
-                // Actions Footer
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = {
-                            if (st.isRunning) {
-                                viewModel.cancelNetworkSpeedtest()
-                            } else {
-                                viewModel.startNetworkSpeedtest()
-                            }
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (st.isRunning) AccentRed else AccentCyan,
-                            contentColor = if (st.isRunning) TextPrimary else BgDeepOled
-                        ),
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (st.isRunning) Icons.Default.Stop else Icons.Default.Speed,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
+                        LynxCapabilityBadge("KESTABILAN ${st.bufferbloatGrade}", gradeColor)
                         Text(
-                            text = when {
-                                st.isRunning -> "Batalkan Uji"
-                                st.hasResult -> "Uji Ulang"
-                                else -> "Mulai Speedtest"
-                            },
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.5.sp,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-
-                    OutlinedButton(
-                        onClick = { launchExternalOoklaSpeedtest(context) },
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(0.8.dp, BorderSubtle),
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.OpenInNew,
-                            contentDescription = null,
-                            tint = TextSecondary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = "Buka Ookla",
+                            text = st.bufferbloatSummary,
+                            fontSize = 11.sp,
                             color = TextPrimary,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 11.5.sp,
-                            maxLines = 1,
-                            softWrap = false
+                            lineHeight = 15.sp,
+                            modifier = Modifier.weight(1f)
                         )
                     }
+                }
+            }
+
+            // Baseline Before vs After Comparison
+            if (st.baselineResult != null || (st.hasResult && !st.isRunning)) {
+                LynxSectionDivider()
+                SpeedtestBaselineSection(
+                    st = st,
+                    baseline = st.baselineResult,
+                    onSaveBaseline = { viewModel.saveSpeedtestBaseline() },
+                    onRequestUpdateBaseline = { showUpdateBaselineConfirm = true },
+                    onClearBaseline = { viewModel.clearSpeedtestBaseline() }
+                )
+            }
+
+            // Actions Footer
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = {
+                        if (st.isRunning) {
+                            viewModel.cancelNetworkSpeedtest()
+                        } else {
+                            viewModel.startNetworkSpeedtest()
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (st.isRunning) AccentRed else AccentCyan,
+                        contentColor = if (st.isRunning) TextPrimary else BgDeepOled
+                    ),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                ) {
+                    Icon(
+                        imageVector = if (st.isRunning) Icons.Default.Stop else Icons.Default.Speed,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = when {
+                            st.isRunning -> "Batalkan Uji"
+                            st.hasResult -> "Uji Ulang"
+                            else -> "Mulai Speedtest"
+                        },
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.5.sp,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = { launchExternalOoklaSpeedtest(context) },
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.OpenInNew,
+                        contentDescription = null,
+                        tint = TextSecondary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = "Buka Ookla",
+                        color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 11.5.sp,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             }
         }
@@ -524,7 +484,7 @@ private fun SpeedReadoutColumn(
         ) {
             Text(
                 text = label,
-                fontSize = 9.5.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = if (active) accentColor else TextSecondary,
                 maxLines = 1
@@ -543,7 +503,7 @@ private fun SpeedReadoutColumn(
                 )
                 Text(
                     text = "Mbps",
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = TextSecondary,
                     modifier = Modifier.padding(bottom = 3.dp)
@@ -551,7 +511,7 @@ private fun SpeedReadoutColumn(
             }
             Text(
                 text = sub,
-                fontSize = 9.5.sp,
+                fontSize = 11.sp,
                 color = TextSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -615,7 +575,7 @@ private fun LatencyDetailTile(
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Text(label, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = TextSecondary, maxLines = 1)
+            Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextSecondary, maxLines = 1)
             Text(
                 text = value,
                 fontSize = 13.sp,
@@ -624,7 +584,7 @@ private fun LatencyDetailTile(
                 color = if (value == "—") TextTertiary else accent,
                 maxLines = 1
             )
-            Text(sub, fontSize = 9.5.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sub, fontSize = 11.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -634,6 +594,7 @@ private fun SpeedtestBaselineSection(
     st: SpeedtestUiState,
     baseline: SpeedtestSnapshot?,
     onSaveBaseline: () -> Unit,
+    onRequestUpdateBaseline: () -> Unit,
     onClearBaseline: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -690,11 +651,17 @@ private fun SpeedtestBaselineSection(
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        TextButton(onClick = onSaveBaseline) {
-                            Text("Perbarui Patokan", fontSize = 11.sp, color = AccentCyan, fontWeight = FontWeight.SemiBold)
+                        TextButton(
+                            onClick = onRequestUpdateBaseline,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text("Perbarui Patokan", fontSize = 11.5.sp, color = AccentCyan, fontWeight = FontWeight.SemiBold)
                         }
-                        TextButton(onClick = onClearBaseline) {
-                            Text("Hapus Patokan", fontSize = 11.sp, color = TextSecondary)
+                        TextButton(
+                            onClick = onClearBaseline,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text("Hapus Patokan", fontSize = 11.5.sp, color = TextSecondary)
                         }
                     }
                 }
@@ -704,7 +671,7 @@ private fun SpeedtestBaselineSection(
                 onClick = onSaveBaseline,
                 shape = RoundedCornerShape(10.dp),
                 border = BorderStroke(0.7.dp, AccentPurple.copy(alpha = 0.45f)),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             ) {
                 Icon(Icons.Default.BookmarkAdd, contentDescription = null, tint = AccentPurple, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
@@ -746,7 +713,7 @@ private fun ComparisonDeltaChip(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(label, fontSize = 9.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+            Text(label, fontSize = 11.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
             Text(
                 text = "$prefix${"%.1f".format(Locale.US, delta)} $unit",
                 fontSize = 11.sp,

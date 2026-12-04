@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import com.noir.lynx.core.locale.LynxText as Text
 import androidx.compose.runtime.*
@@ -24,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.noir.lynx.designsystem.controls.LynxConfirmDialog
 import com.noir.lynx.designsystem.theme.*
 
 /**
@@ -37,6 +39,8 @@ fun GpuQuickProfilesCard(
     onSelectProfile: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showExtremeConfirm by remember { mutableStateOf(false) }
+    val primaryAccent = MaterialTheme.colorScheme.primary
     val profiles = listOf(
         GpuProfilePresetItem(
             id = "battery",
@@ -50,7 +54,7 @@ fun GpuQuickProfilesCard(
             title = "Seimbang",
             subtitle = "Responsif harian seimbang",
             icon = Icons.Default.Tune,
-            accent = AccentCyan
+            accent = primaryAccent
         ),
         GpuProfilePresetItem(
             id = "esports",
@@ -108,10 +112,31 @@ fun GpuQuickProfilesCard(
             GpuBentoProfileCard(
                 item = profiles[3],
                 isSelected = activeProfile == "extreme",
-                onClick = { onSelectProfile("extreme") },
+                onClick = {
+                    if (activeProfile == "extreme") {
+                        onSelectProfile("balanced")
+                    } else {
+                        showExtremeConfirm = true
+                    }
+                },
                 modifier = Modifier.weight(1f)
             )
         }
+    }
+
+    if (showExtremeConfirm) {
+        LynxConfirmDialog(
+            title = "Aktifkan GPU Mode Ekstrem?",
+            message = "Mode Ekstrem mengunci GPU pada clock maksimum dan menonaktifkan downclock agresif. Suhu SoC & baterai akan meningkat cepat — gunakan pendingin eksternal.",
+            confirmLabel = "Tetap Aktifkan",
+            onConfirm = {
+                showExtremeConfirm = false
+                onSelectProfile("extreme")
+            },
+            onDismiss = { showExtremeConfirm = false },
+            icon = Icons.Default.Warning,
+            isDestructive = true
+        )
     }
 }
 
@@ -162,9 +187,9 @@ private fun GpuBentoProfileCard(
         ) {
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = if (isSelected) item.accent.copy(alpha = 0.20f) else Color(0x10FFFFFF),
-                border = BorderStroke(0.5.dp, if (isSelected) item.accent.copy(alpha = 0.3f) else Color(0x15FFFFFF)),
-                modifier = Modifier.size(36.dp)
+                color = if (isSelected) item.accent.copy(alpha = 0.20f) else BgCard,
+                border = BorderStroke(0.5.dp, if (isSelected) item.accent.copy(alpha = 0.3f) else BorderSubtle),
+                modifier = Modifier.size(38.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -186,7 +211,7 @@ private fun GpuBentoProfileCard(
                 ) {
                     Text(
                         text = item.title,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                         color = if (isSelected) item.accent else TextPrimary,
                         maxLines = 1,
@@ -200,19 +225,19 @@ private fun GpuBentoProfileCard(
                             Text(
                                 "AKTIF",
                                 color = item.accent,
-                                fontSize = 8.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                             )
                         }
                     }
                 }
-                Spacer(Modifier.height(1.dp))
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = item.subtitle,
-                    fontSize = 9.5.sp,
-                    lineHeight = 12.sp,
-                    color = if (isSelected) item.accent.copy(alpha = 0.85f) else TextSecondary,
+                    fontSize = 11.sp,
+                    lineHeight = 14.5.sp,
+                    color = if (isSelected) item.accent.copy(alpha = 0.9f) else TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -19,6 +20,7 @@ import android.widget.TextView
 import androidx.annotation.Keep
 import com.noir.lynx.R
 import com.noir.lynx.core.locale.AppLocale
+import com.noir.lynx.feature.hud.overlay.readHudBadgeBounds
 import java.util.Locale
 import kotlin.math.abs
 
@@ -68,19 +70,32 @@ class HudRecordingIndicator(private val context: Context, private val stop: () -
         val density = context.resources.displayMetrics.density
         val pillWidth = (112 * density).toInt()
         val pillHeight = (48 * density).toInt()
+        val initialBounds = readHudBadgeBounds(windows, null)
+        val initialPoint = initialBounds.place(
+            rawX = initialBounds.frame.right - pillWidth - (16 * density).toInt(),
+            rawY = initialBounds.frame.top + (8 * density).toInt(),
+            width = pillWidth,
+            height = pillHeight
+        )
 
         val params = WindowManager.LayoutParams(
             pillWidth,
             pillHeight,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_SECURE,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = (context.resources.displayMetrics.widthPixels - pillWidth - (16 * density)).toInt().coerceAtLeast(0)
-            y = (24 * density).toInt()
+            if (Build.VERSION.SDK_INT >= 30) {
+                setFitInsetsTypes(0)
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else if (Build.VERSION.SDK_INT >= 28) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+            x = initialPoint.x
+            y = initialPoint.y
             setTitle("Lynx recorder floating pill")
         }
 
@@ -173,10 +188,15 @@ class HudRecordingIndicator(private val context: Context, private val stop: () -
                     val dy = event.rawY - downY
                     if (abs(dx) > slop || abs(dy) > slop) moved = true
                     if (moved) {
-                        val maxW = (context.resources.displayMetrics.widthPixels - params.width).coerceAtLeast(0)
-                        val maxH = (context.resources.displayMetrics.heightPixels - params.height).coerceAtLeast(0)
-                        params.x = (baseX + dx).toInt().coerceIn(0, maxW)
-                        params.y = (baseY + dy).toInt().coerceIn(0, maxH)
+                        val safeBounds = readHudBadgeBounds(windows, root.rootWindowInsets)
+                        val clamped = safeBounds.place(
+                            rawX = (baseX + dx).toInt(),
+                            rawY = (baseY + dy).toInt(),
+                            width = params.width,
+                            height = params.height
+                        )
+                        params.x = clamped.x
+                        params.y = clamped.y
                         runCatching { windows.updateViewLayout(root, params) }
                     }
                     true

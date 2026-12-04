@@ -9,13 +9,15 @@ import com.noir.lynx.feature.battery.*
 import com.noir.lynx.feature.battery.ui.*
 
 import android.os.Bundle
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.input.pointer.util.VelocityTrackerAddPointsFix
 import androidx.activity.ComponentActivity
-import com.noir.lynx.core.locale.AppLocale
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.input.pointer.util.VelocityTrackerAddPointsFix
+import com.noir.lynx.core.locale.AppLocale
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -126,16 +128,25 @@ class MainActivity : ComponentActivity() {
         // batched physical touch events cannot inherit movement of the scroll target.
         VelocityTrackerAddPointsFix = true
 
-        // Enable edge-to-edge
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+        // Enable standard Android Edge-to-Edge with transparent dark system bars
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
 
         setContent {
             val uiState by viewModel.uiState.collectAsState()
+            val snackbarHostState = remember { SnackbarHostState() }
             @OptIn(ExperimentalFoundationApi::class)
             CompositionLocalProvider(
                 LocalOverscrollConfiguration provides null
             ) {
-                LynxAppContent(uiState = uiState, viewModel = viewModel)
+                LynxTheme(
+                    accentKey = uiState.selectedAccent,
+                    snackbarHostState = snackbarHostState
+                ) {
+                    LynxAppContent(uiState = uiState, viewModel = viewModel)
+                }
             }
         }
     }

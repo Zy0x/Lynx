@@ -46,7 +46,8 @@ internal fun normalizeProfile(profile: String?): String = when (profile?.lowerca
     "powersave", "power_save", "battery", "hemat" -> "powersave"
     "performance", "perf", "game", "kinerja" -> "performance"
     "extreme", "ekstrem" -> "extreme"
-    "balance", "balanced", "seimbang", "normal", "auto", "dormant", null, "" -> "balance"
+    "auto", "smart_ai", "smart-ai", "otomatis" -> "auto"
+    "balance", "balanced", "seimbang", "normal", "dormant", null, "" -> "balance"
     else -> "balance"
 }
 
@@ -56,6 +57,7 @@ internal fun hudProfileColor(profile: String?): Color = when (normalizeProfile(p
     "balance" -> Color(0xFF38BDF8)     // Electric Azure Blue (Smooth daily balance)
     "performance" -> Color(0xFFFB923C) // Gaming Sunset Orange (High responsiveness & gaming)
     "extreme" -> Color(0xFFFF4D4D)     // Neon Crimson Red (Uncapped maximum hardware boost)
+    "auto" -> Color(0xFF00F5A0)        // Luminous Cyber Mint (Adaptive Smart AI)
     else -> Color(0xFF38BDF8)
 }
 
@@ -87,9 +89,11 @@ internal fun HudSummaryProfileCards(
         selectedPending = null
     }
 
-    val activeItem = items.find { it.key == activeKey } ?: items[1]
+    val activeItem = items.find { it.key == activeKey }
+    val activeAccent = hudProfileColor(activeKey)
+    val activeLabelRes = activeItem?.labelRes ?: hudProfileLabel(activeKey)
     val animatedPillColor by animateColorAsState(
-        targetValue = activeItem.accentColor,
+        targetValue = activeAccent,
         animationSpec = tween(durationMillis = 200),
         label = "hud_profile_pill_color"
     )
@@ -117,7 +121,7 @@ internal fun HudSummaryProfileCards(
                     border = BorderStroke(0.8.dp, animatedPillColor.copy(alpha = 0.55f))
                 ) {
                     Text(
-                        text = hudString(activeItem.labelRes),
+                        text = hudString(activeLabelRes),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = animatedPillColor,
@@ -358,5 +362,6 @@ internal fun hudProfileLabel(profile: String?): Int = when (normalizeProfile(pro
     "balance" -> R.string.hud_balanced
     "performance" -> R.string.hud_performance
     "extreme" -> R.string.hud_extreme
+    "auto" -> R.string.profile_auto
     else -> R.string.hud_balanced
 }

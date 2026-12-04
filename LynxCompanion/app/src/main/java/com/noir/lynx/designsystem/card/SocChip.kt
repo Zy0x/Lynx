@@ -36,7 +36,7 @@ fun SocChip(soc: String, isSpoofed: Boolean) {
     ) {
         Text(
             text = stringResource(labelRes),
-            fontSize = 10.5.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
             color = color,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)

@@ -97,9 +97,10 @@ fun ProcessIcon(
                 .clip(RoundedCornerShape(8.dp))
         )
     } else {
+        val primaryAccent = MaterialTheme.colorScheme.primary
         val (fallbackIcon, fallbackTint) = when {
             processName.contains("media", ignoreCase = true) || processName.contains("codec", ignoreCase = true) || processName.contains("audio", ignoreCase = true) ->
-                Pair(Icons.Default.VolumeUp, AccentCyan)
+                Pair(Icons.Default.VolumeUp, primaryAccent)
             processName.contains("surfaceflinger", ignoreCase = true) || processName.contains("render", ignoreCase = true) || processName.contains("composer", ignoreCase = true) ->
                 Pair(Icons.Default.Layers, AccentPurple)
             processName.contains("camera", ignoreCase = true) ->
@@ -111,15 +112,15 @@ fun ProcessIcon(
             processName.contains("kworker", ignoreCase = true) || processName.contains("ksoftirqd", ignoreCase = true) || processName.contains("rcu", ignoreCase = true) ->
                 Pair(Icons.Default.Memory, TextSecondary)
             else ->
-                Pair(Icons.Default.Memory, AccentCyan)
+                Pair(Icons.Default.Memory, primaryAccent)
         }
 
         Box(
             modifier = modifier
-                .size(32.dp)
+                .size(34.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(Color(0xFF141824))
-                .border(0.6.dp, Color(0x18FFFFFF), RoundedCornerShape(8.dp)),
+                .background(BgCard)
+                .border(0.6.dp, BorderSubtle, RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -153,13 +154,14 @@ fun TopProcessListCard(
     var selectedProcess by remember { mutableStateOf<Pair<CpuProcessInfo, String>?>(null) }
     var isExpanded by remember { mutableStateOf(false) }
 
+    val primaryAccent = MaterialTheme.colorScheme.primary
     val activeProcs = if (procs.isNotEmpty()) procs else LynxRepository.getCachedTopProcesses()
     val displayedProcs = if (isExpanded) activeProcs.take(15) else activeProcs.take(5)
 
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF10141F),
-        border = BorderStroke(0.8.dp, Brush.verticalGradient(listOf(Color(0x28FFFFFF), Color(0x10FFFFFF)))),
+        color = BgHeroSurface,
+        border = BorderStroke(0.8.dp, Brush.verticalGradient(listOf(BorderGlass, BorderSubtle))),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -169,12 +171,12 @@ fun TopProcessListCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = AccentOrange.copy(alpha = 0.12f),
                         border = BorderStroke(0.5.dp, AccentOrange.copy(alpha = 0.35f)),
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(34.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(Icons.Default.Terminal, contentDescription = null, tint = AccentOrange, modifier = Modifier.size(16.dp))
@@ -182,19 +184,19 @@ fun TopProcessListCard(
                     }
                     Spacer(Modifier.width(10.dp))
                     Column {
-                        Text("Proses CPU Aktif", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                        Text("Aplikasi dan thread dengan beban tertinggi", fontSize = 9.5.sp, color = TextSecondary.copy(alpha = 0.75f))
+                        Text("Proses CPU Aktif", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                        Text("Aplikasi dan thread dengan beban tertinggi", fontSize = 11.sp, color = TextSecondary)
                     }
                 }
 
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = Color(0xFF0C0F17),
-                    border = BorderStroke(0.5.dp, Color(0x18FFFFFF))
+                    color = BgSurfaceLowest,
+                    border = BorderStroke(0.5.dp, BorderSubtle)
                 ) {
                     Text(
                         text = "${activeProcs.size} Thread",
-                        fontSize = 9.5.sp,
+                        fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         color = TextSecondary,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
@@ -205,8 +207,8 @@ fun TopProcessListCard(
             if (activeProcs.isEmpty()) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFF0C0F17),
-                    border = BorderStroke(0.6.dp, Color(0x15FFFFFF)),
+                    color = BgSurfaceLowest,
+                    border = BorderStroke(0.6.dp, BorderSubtle),
                     modifier = Modifier.fillMaxWidth().height(60.dp)
                 ) {
                     Row(
@@ -216,7 +218,7 @@ fun TopProcessListCard(
                     ) {
                         Icon(Icons.Default.CheckCircle, contentDescription = null, tint = AccentGreen, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Seluruh thread CPU dalam batas normal", fontSize = 11.sp, color = TextSecondary)
+                        Text("Seluruh thread CPU dalam batas normal", fontSize = 11.5.sp, color = TextSecondary)
                     }
                 }
             } else {
@@ -244,22 +246,23 @@ fun TopProcessListCard(
                         val loadColor = when {
                             p.cpuPercent >= 50f -> AccentRed
                             p.cpuPercent >= 15f -> AccentOrange
-                            else -> AccentCyan
+                            else -> primaryAccent
                         }
 
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFF0C0F17),
-                            border = BorderStroke(0.6.dp, Color(0x15FFFFFF)),
+                            color = BgSurfaceLowest,
+                            border = BorderStroke(0.6.dp, BorderSubtle),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 52.dp)
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     selectedProcess = Pair(p, displayName)
                                 }
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -272,18 +275,18 @@ fun TopProcessListCard(
                                         processName = p.name
                                     )
                                     Spacer(Modifier.width(10.dp))
-                                    Column {
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = displayName,
-                                            fontSize = 11.5.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = TextPrimary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = "PID ${p.pid} • ${cleanPkg.take(24)}",
-                                            fontSize = 8.5.sp,
+                                            text = "PID ${p.pid} • $cleanPkg",
+                                            fontSize = 11.sp,
                                             fontFamily = FontFamily.Monospace,
                                             color = TextTertiary,
                                             maxLines = 1,
@@ -307,7 +310,7 @@ fun TopProcessListCard(
                                                 .width(48.dp)
                                                 .height(3.dp)
                                                 .clip(RoundedCornerShape(1.5.dp))
-                                                .background(Color(0xFF141824))
+                                                .background(BgCard)
                                         ) {
                                             Box(
                                                 modifier = Modifier
@@ -322,7 +325,7 @@ fun TopProcessListCard(
                                         imageVector = Icons.Default.ChevronRight,
                                         contentDescription = null,
                                         tint = TextTertiary,
-                                        modifier = Modifier.size(15.dp)
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
                             }
@@ -336,19 +339,19 @@ fun TopProcessListCard(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 isExpanded = !isExpanded
                             },
-                            shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFF0C0F17),
-                            border = BorderStroke(0.6.dp, Color(0x18FFFFFF)),
-                            modifier = Modifier.fillMaxWidth().height(36.dp)
+                            shape = RoundedCornerShape(10.dp),
+                            color = BgSurfaceLowest,
+                            border = BorderStroke(0.6.dp, BorderSubtle),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier.fillMaxSize().padding(vertical = 10.dp),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = if (isExpanded) "Tampilkan Ringkas (5 Teratas)" else "Lihat ${activeProcs.size.coerceAtMost(15)} Proses Aktif",
-                                    fontSize = 10.5.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = AccentOrange
                                 )
@@ -357,7 +360,7 @@ fun TopProcessListCard(
                                     imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                                     contentDescription = null,
                                     tint = AccentOrange,
-                                    modifier = Modifier.size(15.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                         }

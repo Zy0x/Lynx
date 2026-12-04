@@ -35,6 +35,7 @@ import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.designsystem.controls.SafeSlider as Slider
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -108,9 +109,11 @@ fun GpuSiliconIdentityCard(
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val cardAccent = AccentCyan
+    val cardAccent = MaterialTheme.colorScheme.primary
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    val snackbarHostState = LocalLynxSnackbar.current
+    val scope = rememberCoroutineScope()
 
     LynxCard(
         title = "Identitas Silikon & Driver",
@@ -122,7 +125,7 @@ fun GpuSiliconIdentityCard(
                 shape = RoundedCornerShape(8.dp),
                 color = BgElevated,
                 border = BorderStroke(0.8.dp, BorderSubtle),
-                modifier = Modifier.size(34.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 IconButton(
                     onClick = onRefresh,
@@ -132,7 +135,7 @@ fun GpuSiliconIdentityCard(
                         imageVector = Icons.Default.Refresh,
                         contentDescription = localizedUiText("Segarkan"),
                         tint = cardAccent,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
@@ -167,10 +170,10 @@ fun GpuSiliconIdentityCard(
                         )
                     }
                     Text(
-                        text = "Modul eksternal memalsukan getprop userspace. Lynx secara otomatis mengisolasi driver kernel fisik demi menjaga kestabilan dan keamanan hardware.",
+                        text = "Modul eksternal memalsukan getprop userspace. Lynx mengisolasi driver kernel fisik demi kestabilan hardware.",
                         color = TextSecondary,
-                        fontSize = 10.5.sp,
-                        lineHeight = 15.sp,
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp,
                         softWrap = true,
                         modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
                     )
@@ -183,21 +186,21 @@ fun GpuSiliconIdentityCard(
                     ) {
                         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Kernel Asli (Fisik)", color = TextSecondary, fontSize = 10.5.sp)
-                                Text(caps.groundTruthSoc, color = AccentGreen, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                                Text("Kernel Asli (Fisik)", color = TextSecondary, fontSize = 11.sp)
+                                Text(caps.groundTruthSoc, color = AccentGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("GPU Driver Asli", color = TextSecondary, fontSize = 10.5.sp)
-                                Text(caps.groundTruthGpu, color = AccentGreen, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
+                                Text("GPU Driver Asli", color = TextSecondary, fontSize = 11.sp)
+                                Text(caps.groundTruthGpu, color = AccentGreen, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             }
                             HorizontalDivider(color = BorderGlass, modifier = Modifier.padding(vertical = 2.dp))
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Identitas Tiruan (Userspace)", color = TextSecondary, fontSize = 10.5.sp)
-                                Text(caps.spoofedSoc ?: "Qualcomm / Generic", color = AccentOrange, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                                Text("Identitas Tiruan (Userspace)", color = TextSecondary, fontSize = 11.sp)
+                                Text(caps.spoofedSoc ?: "Qualcomm / Generic", color = AccentOrange, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("GPU Tiruan (SurfaceFlinger)", color = TextSecondary, fontSize = 10.5.sp)
-                                Text(caps.spoofedGpuModel ?: caps.gpuModel, color = AccentOrange, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
+                                Text("GPU Tiruan (SurfaceFlinger)", color = TextSecondary, fontSize = 11.sp)
+                                Text(caps.spoofedGpuModel ?: caps.gpuModel, color = AccentOrange, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -242,7 +245,7 @@ fun GpuSiliconIdentityCard(
                         Text(
                             text = "Driver Fisik • ${caps.backend.displayName}",
                             color = AccentGreen,
-                            fontSize = 9.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp),
                             softWrap = true
@@ -309,13 +312,19 @@ fun GpuSiliconIdentityCard(
                 border = BorderStroke(0.8.dp, BorderSubtle),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 48.dp)
                     .clickable {
                         clipboard.setText(AnnotatedString(caps.gpuDriverPath))
-                        Toast.makeText(context, AppLocale.getString(context, R.string.toast_driver_path_copied), Toast.LENGTH_SHORT).show()
+                        val msg = AppLocale.getString(context, R.string.toast_driver_path_copied)
+                        if (snackbarHostState != null) {
+                            scope.launch { snackbarHostState.showSnackbar(msg) }
+                        } else {
+                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                        }
                     }
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -323,7 +332,7 @@ fun GpuSiliconIdentityCard(
                         Text(
                             text = "BINARY DRIVER FISIK",
                             color = TextSecondary,
-                            fontSize = 9.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.6.sp
                         )
@@ -331,9 +340,9 @@ fun GpuSiliconIdentityCard(
                         Text(
                             text = caps.gpuDriverPath,
                             color = TextPrimary,
-                            fontSize = 9.5.sp,
+                            fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
-                            lineHeight = 13.5.sp,
+                            lineHeight = 15.sp,
                             softWrap = true
                         )
                     }
@@ -361,7 +370,7 @@ fun GpuSiliconIdentityCard(
                     Text(
                         text = "MATRIKS KAPABILITAS VULKAN & HARDWARE",
                         color = TextSecondary,
-                        fontSize = 9.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.6.sp,
                         modifier = Modifier.padding(bottom = 6.dp)
@@ -376,17 +385,17 @@ fun GpuSiliconIdentityCard(
                                     shape = RoundedCornerShape(6.dp),
                                     color = if (supported) AccentGreen.copy(alpha = 0.12f) else BgSurfaceLowest,
                                     border = BorderStroke(0.6.dp, if (supported) AccentGreen.copy(alpha = 0.35f) else BorderGlass),
-                                    modifier = Modifier.weight(1f).defaultMinSize(minHeight = 28.dp)
+                                    modifier = Modifier.weight(1f).defaultMinSize(minHeight = 32.dp)
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Text(
                                             text = name,
                                             color = if (supported) TextPrimary else TextTertiary,
-                                            fontSize = 9.5.sp,
+                                            fontSize = 11.sp,
                                             fontWeight = if (supported) FontWeight.Medium else FontWeight.Normal,
                                             modifier = Modifier.weight(1f)
                                         )
@@ -416,7 +425,7 @@ fun GpuOppTableCard(
     gpuInfo: GpuInfo,
     modifier: Modifier = Modifier
 ) {
-    val cardAccent = AccentCyan
+    val cardAccent = MaterialTheme.colorScheme.primary
     var isExpanded by rememberSaveable { mutableStateOf(false) }
     val freqs = remember(gpuInfo.availFreqsMhz, gpuInfo.maxFreqMhz, gpuInfo.curFreqMhz) {
         if (gpuInfo.availFreqsMhz.isNotEmpty()) {
@@ -453,7 +462,7 @@ fun GpuOppTableCard(
                 modifier = Modifier.weight(1f)
             ) {
                 Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
-                    Text("CLOCK AKTIF", color = TextSecondary, fontSize = 8.5.sp, fontWeight = FontWeight.Bold)
+                    Text("CLOCK AKTIF", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text(
                         if (gpuInfo.curFreqMhz > 0) "${gpuInfo.curFreqMhz} MHz" else "Idle",
                         color = cardAccent,
@@ -469,7 +478,7 @@ fun GpuOppTableCard(
                 modifier = Modifier.weight(1f)
             ) {
                 Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
-                    Text("LANGKAH OPP", color = TextSecondary, fontSize = 8.5.sp, fontWeight = FontWeight.Bold)
+                    Text("LANGKAH OPP", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text(
                         "${freqs.size} Level",
                         color = AccentBlue,
@@ -485,7 +494,7 @@ fun GpuOppTableCard(
                 modifier = Modifier.weight(1f)
             ) {
                 Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
-                    Text("GOVERNOR", color = TextSecondary, fontSize = 8.5.sp, fontWeight = FontWeight.Bold)
+                    Text("GOVERNOR", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text(
                         formatGpuGovernorLabel(gpuInfo.currentGovernor, gpuInfo.platform).ifBlank { "Default" },
                         color = AccentGreen,
@@ -511,9 +520,9 @@ fun GpuOppTableCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("LEVEL OPP / POWER", color = TextSecondary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    Text("FREKUENSI CLOCK", color = TextSecondary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    Text("STATUS / PERFORMA", color = TextSecondary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("LEVEL OPP", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("FREKUENSI", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("STATUS", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
                 HorizontalDivider(color = BorderGlass, modifier = Modifier.padding(vertical = 4.dp))
 
@@ -552,7 +561,7 @@ fun GpuOppTableCard(
                                 Text(
                                     text = if (gpuInfo.platform == "adreno") "PwrLevel $index" else "OPP $index",
                                     color = if (isActive) cardAccent else TextPrimary,
-                                    fontSize = 10.5.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium
                                 )
                             }
@@ -601,7 +610,7 @@ fun GpuOppTableCard(
                                         isIdle -> TextTertiary
                                         else -> TextSecondary
                                     },
-                                    fontSize = 8.5.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
@@ -618,6 +627,7 @@ fun GpuOppTableCard(
                         border = BorderStroke(0.6.dp, if (isExpanded) BorderGlass else cardAccent.copy(alpha = 0.35f)),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .padding(top = 4.dp)
                     ) {
                         Row(
@@ -660,10 +670,10 @@ fun GpuOppTableCard(
             ) {
                 Icon(Icons.Default.Info, contentDescription = null, tint = cardAccent, modifier = Modifier.size(13.dp))
                 Text(
-                    "Driver GPU melompat secara diskrit antar level OPP di atas. Batas frekuensi maksimum pada Tab Tuning mengunci frekuensi ke salah satu level hardware ini.",
+                    "Driver GPU melompat secara diskrit antar level OPP di atas. Batas frekuensi maksimum pada Tab Tuning mengunci frekuensi ke level hardware ini.",
                     color = TextSecondary,
-                    fontSize = 9.5.sp,
-                    lineHeight = 13.sp
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp
                 )
             }
         }

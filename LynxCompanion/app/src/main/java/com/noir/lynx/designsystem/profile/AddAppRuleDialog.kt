@@ -7,7 +7,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -17,11 +16,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -31,19 +28,14 @@ import androidx.compose.ui.window.DialogProperties
 import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.data.AppInfo
 import com.noir.lynx.data.AppProfileRule
+import com.noir.lynx.designsystem.controls.LynxSearchField
 import com.noir.lynx.designsystem.theme.*
 import com.noir.lynx.ui.AppIconImage
 import com.noir.lynx.ui.AppIconLoader
-import com.noir.lynx.designsystem.theme.rememberFluidFlingBehavior
 
 /**
- * AddAppRuleDialog — Zen-Minimalist App Selection & Registration Dialog.
- *
- * Designed for psychological ease, responsive filtering, and tactile elegance:
- * - Anti-overlap layout across various screen ratios (1080x2400 to 4K).
- * - High-efficiency virtualized list with preloaded icon cache.
- * - Clean category segmentation (Semua, Game, Aplikasi) with stable numeric badges.
- * - Graceful manual package fallback without layout distortion.
+ * AddAppRuleDialog — Material Design 3 App Selection & Registration Dialog.
+ * Uses LynxSearchField, >= 48dp touch targets, >= 11sp typography, and imePadding.
  */
 @Composable
 fun AddAppRuleDialog(
@@ -55,6 +47,7 @@ fun AddAppRuleDialog(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val accent = MaterialTheme.colorScheme.primary
 
     var searchQuery by remember { mutableStateOf("") }
     var activeCategoryFilter by remember { mutableStateOf("ALL") }
@@ -94,26 +87,27 @@ fun AddAppRuleDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = Color(0xFF10141F),
+            shape = RoundedCornerShape(22.dp),
+            color = BgModalSheet,
             border = BorderStroke(
                 0.8.dp,
                 Brush.verticalGradient(
-                    listOf(Color(0x30FFFFFF), Color(0x10FFFFFF))
+                    listOf(BorderGlass, BorderSubtle)
                 )
             ),
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .widthIn(max = 440.dp)
-                .fillMaxHeight(0.82f)
+                .fillMaxHeight(0.84f)
                 .heightIn(max = 680.dp)
+                .imePadding()
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 16.dp, vertical = 16.dp)
             ) {
-                // ── 1. Header (Icon + Title + Close) ───────────────────
+                // ── 1. Header (Icon + Title + 48dp Close) ──────────────
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -126,15 +120,15 @@ fun AddAppRuleDialog(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFF141824),
-                            border = BorderStroke(0.6.dp, Color(0x18FFFFFF)),
-                            modifier = Modifier.size(36.dp)
+                            color = BgElevated,
+                            border = BorderStroke(0.6.dp, BorderSubtle),
+                            modifier = Modifier.size(38.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Default.Apps,
                                     contentDescription = null,
-                                    tint = AccentCyan,
+                                    tint = accent,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -148,20 +142,20 @@ fun AddAppRuleDialog(
                                     text = "Pilih Aplikasi",
                                     color = TextPrimary,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 14.5.sp
+                                    fontSize = 15.sp
                                 )
                                 if (availableApps.isNotEmpty()) {
                                     Surface(
                                         shape = RoundedCornerShape(6.dp),
-                                        color = Color(0xFF0C0F17),
-                                        border = BorderStroke(0.5.dp, Color(0x18FFFFFF))
+                                        color = BgSurfaceLowest,
+                                        border = BorderStroke(0.5.dp, BorderSubtle)
                                     ) {
                                         Text(
                                             text = "${filteredApps.size}",
-                                            color = TextSecondary.copy(alpha = 0.85f),
-                                            fontSize = 9.5.sp,
+                                            color = TextSecondary,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
                                         )
                                     }
                                 }
@@ -169,111 +163,52 @@ fun AddAppRuleDialog(
                             Spacer(Modifier.height(1.dp))
                             Text(
                                 text = "Pilih aplikasi untuk konfigurasi profil",
-                                color = TextSecondary.copy(alpha = 0.65f),
-                                fontSize = 10.5.sp,
+                                color = TextSecondary,
+                                fontSize = 11.5.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
 
-                    Surface(
+                    IconButton(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onDismiss()
                         },
-                        shape = CircleShape,
-                        color = Color(0xFF141824),
-                        border = BorderStroke(0.6.dp, Color(0x18FFFFFF)),
-                        modifier = Modifier.size(34.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup"),
-                                tint = TextSecondary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(14.dp))
-
-                // ── 2. Search Field (Zen Minimalist Capsule) ───────────
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = BgDeepOled.copy(alpha = 0.7f),
-                    border = BorderStroke(
-                        0.8.dp,
-                        if (searchQuery.isNotEmpty()) AccentCyan.copy(alpha = 0.5f) else BorderGlass
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(38.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = null,
-                            tint = if (searchQuery.isNotEmpty()) AccentCyan else TextSecondary.copy(alpha = 0.5f),
-                            modifier = Modifier.size(15.dp)
+                            imageVector = Icons.Default.Close,
+                            contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup"),
+                            tint = TextSecondary,
+                            modifier = Modifier.size(20.dp)
                         )
-                        Spacer(Modifier.width(8.dp))
-                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                            if (searchQuery.isEmpty()) {
-                                Text(
-                                    text = "Cari nama atau paket aplikasi...",
-                                    color = TextSecondary.copy(alpha = 0.45f),
-                                    fontSize = 11.5.sp
-                                )
-                            }
-                            BasicTextField(
-                                value = searchQuery,
-                                onValueChange = { searchQuery = it },
-                                singleLine = true,
-                                textStyle = androidx.compose.ui.text.TextStyle(
-                                    color = TextPrimary,
-                                    fontSize = 11.5.sp,
-                                    fontFamily = FontFamily.Default
-                                ),
-                                cursorBrush = SolidColor(AccentCyan),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(
-                                onClick = { searchQuery = "" },
-                                modifier = Modifier.size(24.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = com.noir.lynx.core.locale.localizedUiText("Hapus pencarian"),
-                                    tint = TextSecondary,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                        }
                     }
                 }
+
+                Spacer(Modifier.height(12.dp))
+
+                // ── 2. Standardized MD3 Search Field ───────────────────
+                LynxSearchField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = "Cari nama atau paket aplikasi...",
+                    accentColor = accent
+                )
 
                 Spacer(Modifier.height(10.dp))
 
-                // ── 3. Category Filter Chips ───────────────────────────
+                // ── 3. Category Filter Chips (>= 44dp height) ──────────
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     listOf(
-                        Triple("ALL", "Semua" to availableApps.size, AccentCyan),
+                        Triple("ALL", "Semua" to availableApps.size, accent),
                         Triple("GAME", "Game" to availableGameCount, AccentOrange),
-                        Triple("APP", "Aplikasi" to availableRegularCount, AccentCyan),
-                    ).forEach { (key, meta, accent) ->
+                        Triple("APP", "Aplikasi" to availableRegularCount, accent),
+                    ).forEach { (key, meta, chipAccent) ->
                         val (label, count) = meta
                         val isSel = activeCategoryFilter == key
                         Surface(
@@ -281,42 +216,35 @@ fun AddAppRuleDialog(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 activeCategoryFilter = key
                             },
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (isSel) accent.copy(alpha = 0.16f) else BgDeepOled.copy(alpha = 0.5f),
-                            border = BorderStroke(0.7.dp, if (isSel) accent.copy(alpha = 0.55f) else BorderGlass),
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isSel) chipAccent.copy(alpha = 0.16f) else BgSurfaceLowest,
+                            border = BorderStroke(0.8.dp, if (isSel) chipAccent.copy(alpha = 0.55f) else BorderSubtle),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(32.dp)
+                                .heightIn(min = 44.dp)
                         ) {
                             Row(
                                 modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 4.dp),
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 6.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.Center
                             ) {
                                 Text(
                                     text = label,
-                                    color = if (isSel) accent else TextSecondary,
-                                    fontSize = 10.5.sp,
+                                    color = if (isSel) chipAccent else TextSecondary,
+                                    fontSize = 11.5.sp,
                                     fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Spacer(Modifier.width(4.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(4.dp),
-                                    color = if (isSel) accent.copy(alpha = 0.22f) else BgDeepOled.copy(alpha = 0.7f),
-                                    border = BorderStroke(0.5.dp, if (isSel) accent.copy(alpha = 0.45f) else BorderGlass.copy(alpha = 0.4f))
-                                ) {
-                                    Text(
-                                        text = "$count",
-                                        color = if (isSel) accent else TextSecondary.copy(alpha = 0.75f),
-                                        fontSize = 8.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                                    )
-                                }
+                                Text(
+                                    text = "$count",
+                                    color = if (isSel) chipAccent else TextTertiary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
                     }
@@ -332,15 +260,15 @@ fun AddAppRuleDialog(
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                color = AccentCyan,
+                                modifier = Modifier.size(22.dp),
+                                color = accent,
                                 strokeWidth = 2.dp
                             )
                             Spacer(Modifier.height(8.dp))
                             Text(
                                 text = "Memuat daftar aplikasi...",
-                                color = TextSecondary.copy(alpha = 0.7f),
-                                fontSize = 11.sp
+                                color = TextSecondary,
+                                fontSize = 12.sp
                             )
                         }
                     }
@@ -356,21 +284,21 @@ fun AddAppRuleDialog(
                             Icon(
                                 imageVector = Icons.Default.CheckCircle,
                                 contentDescription = null,
-                                tint = AccentGreen.copy(alpha = 0.75f),
-                                modifier = Modifier.size(26.dp)
+                                tint = AccentGreen,
+                                modifier = Modifier.size(28.dp)
                             )
                             Spacer(Modifier.height(8.dp))
                             Text(
                                 text = "Semua Aplikasi Terdaftar",
                                 color = TextPrimary,
-                                fontSize = 12.5.sp,
+                                fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Bold
                             )
-                            Spacer(Modifier.height(3.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 text = "Seluruh aplikasi terpasang telah memiliki konfigurasi profil.",
-                                color = TextSecondary.copy(alpha = 0.65f),
-                                fontSize = 10.5.sp
+                                color = TextSecondary,
+                                fontSize = 11.5.sp
                             )
                         }
                     }
@@ -386,21 +314,21 @@ fun AddAppRuleDialog(
                             Icon(
                                 imageVector = Icons.Default.SearchOff,
                                 contentDescription = null,
-                                tint = TextSecondary.copy(alpha = 0.45f),
-                                modifier = Modifier.size(26.dp)
+                                tint = TextSecondary,
+                                modifier = Modifier.size(28.dp)
                             )
                             Spacer(Modifier.height(8.dp))
                             Text(
                                 text = "Aplikasi Tidak Ditemukan",
                                 color = TextPrimary,
-                                fontSize = 12.5.sp,
+                                fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Bold
                             )
-                            Spacer(Modifier.height(3.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 text = "Coba gunakan kata kunci lain atau ubah filter kategori.",
-                                color = TextSecondary.copy(alpha = 0.65f),
-                                fontSize = 10.5.sp
+                                color = TextSecondary,
+                                fontSize = 11.5.sp
                             )
                         }
                     }
@@ -437,12 +365,14 @@ fun AddAppRuleDialog(
                                 },
                                 shape = RoundedCornerShape(10.dp),
                                 color = Color.Transparent,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 48.dp)
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 6.dp, vertical = 7.dp),
+                                        .padding(horizontal = 6.dp, vertical = 8.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -452,8 +382,8 @@ fun AddAppRuleDialog(
                                     ) {
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
-                                            color = BgDeepOled.copy(alpha = 0.5f),
-                                            border = BorderStroke(0.6.dp, BorderGlass.copy(alpha = 0.4f)),
+                                            color = BgSurfaceLowest,
+                                            border = BorderStroke(0.6.dp, BorderSubtle),
                                             modifier = Modifier.size(38.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
@@ -471,7 +401,7 @@ fun AddAppRuleDialog(
                                                 Text(
                                                     text = app.label,
                                                     color = TextPrimary,
-                                                    fontSize = 12.5.sp,
+                                                    fontSize = 13.sp,
                                                     fontWeight = FontWeight.SemiBold,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis,
@@ -481,15 +411,15 @@ fun AddAppRuleDialog(
                                                     Spacer(Modifier.width(6.dp))
                                                     Surface(
                                                         shape = RoundedCornerShape(4.dp),
-                                                        color = AccentOrange.copy(alpha = 0.16f),
+                                                        color = AccentOrangeDim,
                                                         border = BorderStroke(0.6.dp, AccentOrange.copy(alpha = 0.4f))
                                                     ) {
                                                         Text(
                                                             text = "GAME",
                                                             color = AccentOrange,
-                                                            fontSize = 7.5.sp,
+                                                            fontSize = 11.sp,
                                                             fontWeight = FontWeight.ExtraBold,
-                                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                                                         )
                                                     }
                                                 }
@@ -497,8 +427,8 @@ fun AddAppRuleDialog(
                                             Spacer(Modifier.height(1.5.dp))
                                             Text(
                                                 text = app.packageName,
-                                                color = TextSecondary.copy(alpha = 0.65f),
-                                                fontSize = 10.sp,
+                                                color = TextSecondary,
+                                                fontSize = 11.sp,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -507,16 +437,16 @@ fun AddAppRuleDialog(
 
                                     Surface(
                                         shape = CircleShape,
-                                        color = BgDeepOled.copy(alpha = 0.6f),
+                                        color = BgElevated,
                                         border = BorderStroke(0.6.dp, BorderGlass),
-                                        modifier = Modifier.size(24.dp)
+                                        modifier = Modifier.size(28.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
                                                 imageVector = Icons.Default.Add,
                                                 contentDescription = com.noir.lynx.core.locale.localizedUiText("Pilih"),
-                                                tint = AccentCyan.copy(alpha = 0.8f),
-                                                modifier = Modifier.size(13.dp)
+                                                tint = accent,
+                                                modifier = Modifier.size(16.dp)
                                             )
                                         }
                                     }
@@ -525,7 +455,7 @@ fun AddAppRuleDialog(
 
                             if (i < filteredApps.size - 1) {
                                 HorizontalDivider(
-                                    color = BorderGlass.copy(alpha = 0.15f),
+                                    color = BorderSubtle,
                                     thickness = 0.5.dp,
                                     modifier = Modifier.padding(horizontal = 6.dp)
                                 )
@@ -559,32 +489,32 @@ fun AddAppRuleDialog(
                                 onSelectApp(newRule)
                             }
                         },
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (isAlreadyConfigured) AccentOrange.copy(alpha = 0.12f) else AccentCyan.copy(alpha = 0.14f),
-                        border = BorderStroke(0.8.dp, if (isAlreadyConfigured) AccentOrange.copy(alpha = 0.4f) else AccentCyan.copy(alpha = 0.45f)),
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isAlreadyConfigured) AccentOrangeDim else accent.copy(alpha = 0.14f),
+                        border = BorderStroke(0.8.dp, if (isAlreadyConfigured) AccentOrange.copy(alpha = 0.4f) else accent.copy(alpha = 0.45f)),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(36.dp)
+                            .heightIn(min = 48.dp)
                     ) {
                         Row(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 12.dp),
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
                             Icon(
                                 imageVector = if (isAlreadyConfigured) Icons.Default.Edit else Icons.Default.Add,
                                 contentDescription = null,
-                                tint = if (isAlreadyConfigured) AccentOrange else AccentCyan,
-                                modifier = Modifier.size(14.dp)
+                                tint = if (isAlreadyConfigured) AccentOrange else accent,
+                                modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = if (isAlreadyConfigured) "Buka Aturan Terdaftar: $trimmedInput" else "Konfigurasi Manual: $trimmedInput",
-                                color = if (isAlreadyConfigured) AccentOrange else AccentCyan,
+                                color = if (isAlreadyConfigured) AccentOrange else accent,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )

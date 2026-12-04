@@ -33,7 +33,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -43,6 +42,8 @@ import androidx.compose.ui.unit.sp
 import com.noir.lynx.data.AppProfileRule
 import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.designsystem.card.LynxCard
+import com.noir.lynx.designsystem.controls.LynxSegmentedTabRow
+import com.noir.lynx.designsystem.controls.LynxTabItem
 import com.noir.lynx.designsystem.profile.*
 import com.noir.lynx.designsystem.theme.*
 import com.noir.lynx.profiles.ProfileDomain
@@ -64,92 +65,16 @@ fun ProfilesCategoryTabRow(
     onSelectTab: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
-    val tabs = listOf(
-        Triple(0, "Katalog Profil", Icons.Default.Tune),
-        Triple(1, "Otomasi Aplikasi", Icons.Default.AutoMode)
+    LynxSegmentedTabRow(
+        tabs = listOf(
+            LynxTabItem(label = "Katalog Profil", icon = Icons.Default.Tune),
+            LynxTabItem(label = "Otomasi Aplikasi", icon = Icons.Default.AutoMode)
+        ),
+        selectedIndex = selectedTab.coerceIn(0, 1),
+        onSelect = onSelectTab,
+        modifier = modifier,
+        accentColor = MaterialTheme.colorScheme.primary
     )
-
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(46.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = Color(0xFF10141E),
-        border = BorderStroke(0.6.dp, Color(0x1AFFFFFF))
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(3.5.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            tabs.forEach { (index, title, icon) ->
-                val isSelected = selectedTab == index
-                val animatedBg by androidx.compose.animation.animateColorAsState(
-                    targetValue = if (isSelected) Color(0xFF1E2638) else Color.Transparent,
-                    animationSpec = androidx.compose.animation.core.tween(durationMillis = 180),
-                    label = "tab_bg_$index"
-                )
-                val animatedText by androidx.compose.animation.animateColorAsState(
-                    targetValue = if (isSelected) TextPrimary else TextSecondary.copy(alpha = 0.65f),
-                    animationSpec = androidx.compose.animation.core.tween(durationMillis = 180),
-                    label = "tab_text_$index"
-                )
-                val animatedIcon by androidx.compose.animation.animateColorAsState(
-                    targetValue = if (isSelected) Color(0xFFD0DCF0) else TextSecondary.copy(alpha = 0.5f),
-                    animationSpec = androidx.compose.animation.core.tween(durationMillis = 180),
-                    label = "tab_icon_$index"
-                )
-
-                Surface(
-                    onClick = {
-                        if (!isSelected) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onSelectTab(index)
-                        }
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    shape = RoundedCornerShape(9.dp),
-                    color = animatedBg,
-                    border = if (isSelected) {
-                        BorderStroke(
-                            0.6.dp,
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color(0x35FFFFFF),
-                                    Color(0x10FFFFFF)
-                                )
-                            )
-                        )
-                    } else null
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = title,
-                            tint = animatedIcon,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(7.dp))
-                        Text(
-                            text = title,
-                            color = animatedText,
-                            fontSize = 12.5.sp,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                            letterSpacing = (-0.1).sp
-                        )
-                    }
-                }
-            }
-        }
-    }
 }
 
 // ProfilesFeedbackBottomSheet is modularized in ProfilesFeedbackBottomSheet.kt
@@ -190,8 +115,8 @@ fun LazyListScope.tuningProfilesCategoryItems(
                     "balance" -> AccentBlue
                     "performance" -> AccentOrange
                     "extreme" -> AccentRed
-                    "auto" -> AccentCyan
-                    else -> AccentCyan
+                    "auto" -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.primary
                 }
                 val activeIcon = when (activeProfileId.lowercase()) {
                     "powersave" -> Icons.Default.BatteryChargingFull
@@ -221,13 +146,13 @@ fun LazyListScope.tuningProfilesCategoryItems(
                 Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFF10141F),
+                        color = BgHeroSurface,
                         border = BorderStroke(
                             0.8.dp,
                             Brush.verticalGradient(
                                 listOf(
                                     activeColor.copy(alpha = 0.28f),
-                                    Color(0x15FFFFFF)
+                                    BorderSubtle
                                 )
                             )
                         ),
@@ -242,7 +167,8 @@ fun LazyListScope.tuningProfilesCategoryItems(
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                    modifier = Modifier.weight(1f, fill = false)
                                 ) {
                                     // Subtle Zen Pulse Indicator
                                     Box(contentAlignment = Alignment.Center) {
@@ -259,28 +185,34 @@ fun LazyListScope.tuningProfilesCategoryItems(
                                     }
                                     Text(
                                         text = if (activeProfileId == "auto") "Mesin Otomatis Adaptif" else "Profil Sistem Aktif",
-                                        color = TextSecondary.copy(alpha = 0.85f),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium
+                                        color = TextSecondary,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
 
+                                Spacer(Modifier.width(8.dp))
+
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.weight(1f, fill = false)
                                 ) {
                                     val isAutoRunning = uiState.isAppAutomationActive || com.noir.lynx.service.LynxAppAutomationService.isRunning
                                     if (isAutoRunning) {
                                         Surface(
                                             shape = RoundedCornerShape(6.dp),
-                                            color = Color(0x1400E676),
-                                            border = BorderStroke(0.5.dp, Color(0x2800E676))
+                                            color = AccentGreenDim,
+                                            border = BorderStroke(0.5.dp, AccentGreen.copy(alpha = 0.35f))
                                         ) {
                                             Text(
                                                 text = "Otomasi Aktif",
-                                                color = AccentGreen.copy(alpha = 0.9f),
-                                                fontSize = 9.5.sp,
+                                                color = AccentGreen,
+                                                fontSize = 11.sp,
                                                 fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
                                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
                                             )
                                         }
@@ -291,14 +223,16 @@ fun LazyListScope.tuningProfilesCategoryItems(
                                     if (state.profileOverrides.isNotEmpty() || activeGamePkg != null) {
                                         Surface(
                                             shape = RoundedCornerShape(6.dp),
-                                            color = Color(0x18FF9100),
-                                            border = BorderStroke(0.5.dp, Color(0x35FF9100))
+                                            color = AccentOrangeDim,
+                                            border = BorderStroke(0.5.dp, AccentOrange.copy(alpha = 0.35f))
                                         ) {
                                             Text(
-                                                text = if (activeGameName != null) "Override: ${activeGameName.take(14)}" else "Override Aktif",
-                                                color = AccentOrange.copy(alpha = 0.9f),
-                                                fontSize = 9.5.sp,
+                                                text = if (activeGameName != null) "Override: $activeGameName" else "Override Aktif",
+                                                color = AccentOrange,
+                                                fontSize = 11.sp,
                                                 fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
                                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
                                             )
                                         }
@@ -351,14 +285,14 @@ fun LazyListScope.tuningProfilesCategoryItems(
                             Spacer(Modifier.height(13.dp))
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFF0C0F17),
-                                border = BorderStroke(0.5.dp, Color(0x15FFFFFF)),
+                                color = BgSurfaceLowest,
+                                border = BorderStroke(0.6.dp, BorderSubtle),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        .padding(horizontal = 12.dp, vertical = 9.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -371,19 +305,31 @@ fun LazyListScope.tuningProfilesCategoryItems(
                                     }
                                     val gpuState = if (uiState.telemetry != null && uiState.telemetry.gpuFreq > 0) "${uiState.telemetry.gpuFreq}MHz" else defaultGpuFallback
 
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        Text("CPU", color = TextSecondary.copy(alpha = 0.5f), fontSize = 10.sp, fontWeight = FontWeight.Medium)
-                                        Text(cpuGov, color = TextPrimary.copy(alpha = 0.9f), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text("CPU", color = TextTertiary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                        Text(cpuGov, color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
-                                    Text("â€¢", color = TextSecondary.copy(alpha = 0.3f), fontSize = 9.sp)
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        Text("GPU", color = TextSecondary.copy(alpha = 0.5f), fontSize = 10.sp, fontWeight = FontWeight.Medium)
-                                        Text(gpuState, color = TextPrimary.copy(alpha = 0.9f), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("•", color = TextTertiary, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text("GPU", color = TextTertiary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                        Text(gpuState, color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
-                                    Text("â€¢", color = TextSecondary.copy(alpha = 0.3f), fontSize = 9.sp)
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        Text("Termal", color = TextSecondary.copy(alpha = 0.5f), fontSize = 10.sp, fontWeight = FontWeight.Medium)
-                                        Text(thermalMode, color = TextPrimary.copy(alpha = 0.9f), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("•", color = TextTertiary, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text("Termal", color = TextTertiary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                        Text(thermalMode, color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             }
@@ -410,20 +356,20 @@ fun LazyListScope.tuningProfilesCategoryItems(
                                         Icon(
                                             imageVector = Icons.Default.Restore,
                                             contentDescription = null,
-                                            tint = TextSecondary.copy(alpha = 0.6f),
-                                            modifier = Modifier.size(13.dp)
+                                            tint = TextSecondary,
+                                            modifier = Modifier.size(14.dp)
                                         )
                                         Spacer(Modifier.width(5.dp))
                                         Text(
                                             text = "Pemulihan saat keluar app:",
-                                            color = TextSecondary.copy(alpha = 0.65f),
-                                            fontSize = 10.5.sp
+                                            color = TextSecondary,
+                                            fontSize = 11.5.sp
                                         )
                                     }
                                     Text(
                                         text = baselineDisplayName,
-                                        color = AccentCyan.copy(alpha = 0.9f),
-                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontSize = 11.5.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
@@ -431,11 +377,11 @@ fun LazyListScope.tuningProfilesCategoryItems(
 
                             if (state.profileOverrides.isNotEmpty()) {
                                 Spacer(Modifier.height(8.dp))
-                                HorizontalDivider(color = Color(0x15FFFFFF), thickness = 0.6.dp)
-                                Spacer(Modifier.height(6.dp))
+                                HorizontalDivider(color = BorderSubtle, thickness = 0.6.dp)
+                                Spacer(Modifier.height(8.dp))
                                 val overrides = state.profileOverrides.entries
                                     .sortedBy { it.key.storageKey }
-                                    .joinToString(" â€¢ ") { (domain, profile) -> "${domain.storageKey.uppercase()}: ${profile.uppercase()}" }
+                                    .joinToString(" • ") { (domain, profile) -> "${domain.storageKey.uppercase()}: ${profile.uppercase()}" }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -443,35 +389,35 @@ fun LazyListScope.tuningProfilesCategoryItems(
                                 ) {
                                     Text(
                                         text = "Override aktif: $overrides",
-                                        color = TextSecondary.copy(alpha = 0.7f),
-                                        fontSize = 10.sp,
+                                        color = TextSecondary,
+                                        fontSize = 11.5.sp,
                                         modifier = Modifier.weight(1f).padding(end = 8.dp)
                                     )
                                     Surface(
                                         onClick = {
                                             viewModel.selectKernelPerformanceProfile(activeProfileId, context, true)
                                         },
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = AccentOrange.copy(alpha = 0.10f),
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = AccentOrangeDim,
                                         border = BorderStroke(0.6.dp, AccentOrange.copy(alpha = 0.35f)),
-                                        modifier = Modifier.height(32.dp)
+                                        modifier = Modifier.heightIn(min = 44.dp)
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.padding(horizontal = 9.dp),
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                             horizontalArrangement = Arrangement.Center
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.RestartAlt,
                                                 contentDescription = null,
                                                 tint = AccentOrange,
-                                                modifier = Modifier.size(12.dp)
+                                                modifier = Modifier.size(15.dp)
                                             )
-                                            Spacer(Modifier.width(4.dp))
+                                            Spacer(Modifier.width(5.dp))
                                             Text(
                                                 text = "Reset Override",
                                                 color = AccentOrange,
-                                                fontSize = 10.sp,
+                                                fontSize = 11.5.sp,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                         }
@@ -503,15 +449,15 @@ fun LazyListScope.tuningProfilesCategoryItems(
                         Spacer(Modifier.width(8.dp))
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = Color(0xFF141824),
-                            border = BorderStroke(0.5.dp, Color(0x18FFFFFF))
+                            color = BgElevated,
+                            border = BorderStroke(0.5.dp, BorderSubtle)
                         ) {
                             Text(
                                 text = "${uiState.kernelProfileCatalog.profiles.size} Pilihan",
-                                color = TextSecondary.copy(alpha = 0.75f),
-                                fontSize = 9.5.sp,
+                                color = TextSecondary,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
                             )
                         }
                     }
@@ -599,9 +545,7 @@ fun TuningProfilesCategory(
         ProfilesCategoryTabRow(
             selectedTab = uiState.selectedProfileTab,
             onSelectTab = { viewModel.selectProfileTab(it) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
+            modifier = Modifier.fillMaxWidth()
         )
 
         if (uiState.selectedProfileTab == 1) {

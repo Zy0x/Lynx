@@ -51,10 +51,11 @@ fun SchedutilCustomRateDialog(
     val isDownValid = downVal != null && downVal in 100L..100000L
     val canApply = isUpValid && isDownValid
 
+    val primaryAccent = MaterialTheme.colorScheme.primary
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = BgCard,
-        shape = RoundedCornerShape(16.dp),
+        containerColor = BgModalSheet,
+        shape = RoundedCornerShape(20.dp),
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -62,15 +63,15 @@ fun SchedutilCustomRateDialog(
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = AccentCyan.copy(alpha = 0.15f),
-                    border = BorderStroke(0.6.dp, AccentCyan.copy(alpha = 0.35f)),
+                    color = primaryAccent.copy(alpha = 0.15f),
+                    border = BorderStroke(0.6.dp, primaryAccent.copy(alpha = 0.35f)),
                     modifier = Modifier.size(34.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Default.Tune,
                             contentDescription = null,
-                            tint = AccentCyan,
+                            tint = primaryAccent,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -78,14 +79,14 @@ fun SchedutilCustomRateDialog(
                 Column {
                     Text(
                         text = stringResource(R.string.cpu_schedutil_custom_rate_title),
-                        fontSize = 14.5.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
                     Text(
                         text = "Policy $policyId • $clusterRole",
-                        fontSize = 11.sp,
-                        color = TextSecondary.copy(alpha = 0.75f),
+                        fontSize = 11.5.sp,
+                        color = TextSecondary,
                         fontFamily = FontFamily.Monospace
                     )
                 }
@@ -95,13 +96,14 @@ fun SchedutilCustomRateDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(rememberScrollState())
+                    .imePadding(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
                     text = stringResource(R.string.cpu_schedutil_custom_rate_desc),
-                    fontSize = 11.sp,
-                    lineHeight = 15.sp,
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
                     color = TextSecondary
                 )
 
@@ -109,9 +111,9 @@ fun SchedutilCustomRateDialog(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = stringResource(R.string.cpu_schedutil_up_label),
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = AccentCyan
+                        color = primaryAccent
                     )
 
                     OutlinedTextField(
@@ -123,65 +125,70 @@ fun SchedutilCustomRateDialog(
                         supportingText = {
                             Text(
                                 text = if (!isUpValid && upText.isNotEmpty()) "Batas aman: 0 s/d 50.000 µs" else "0 µs = akselerasi instan tanpa jeda",
-                                fontSize = 10.sp,
-                                color = if (!isUpValid && upText.isNotEmpty()) AccentRed else TextSecondary.copy(alpha = 0.6f)
+                                fontSize = 11.sp,
+                                color = if (!isUpValid && upText.isNotEmpty()) AccentRed else TextSecondary
                             )
                         },
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = AccentCyan,
-                            unfocusedBorderColor = Color(0x25FFFFFF),
-                            focusedContainerColor = Color(0xFF0C0F17),
-                            unfocusedContainerColor = Color(0xFF0C0F17),
+                            focusedBorderColor = primaryAccent,
+                            unfocusedBorderColor = BorderGlass,
+                            focusedContainerColor = BgSurfaceLowest,
+                            unfocusedContainerColor = BgSurfaceLowest,
                             focusedTextColor = TextPrimary,
                             unfocusedTextColor = TextPrimary
                         ),
                         shape = RoundedCornerShape(10.dp)
                     )
 
-                    // Quick helper chips for Up Rate Limit
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        listOf(
-                            0L to "0 µs (Instan)",
-                            500L to "500 µs",
-                            1000L to "1 ms",
-                            5000L to "5 ms"
-                        ).forEach { (presetVal, chipLabel) ->
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = if (upVal == presetVal) AccentCyan.copy(alpha = 0.18f) else Color(0xFF141824),
-                                border = BorderStroke(0.6.dp, if (upVal == presetVal) AccentCyan else Color(0x18FFFFFF)),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .defaultMinSize(minHeight = 32.dp)
-                                    .clickable {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        upText = presetVal.toString()
-                                    }
+                    // 2x2 helper chips for Up Rate Limit (>= 44dp)
+                    val upChips = listOf(
+                        0L to "0 µs (Instan)",
+                        500L to "500 µs",
+                        1000L to "1 ms",
+                        5000L to "5 ms"
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        upChips.chunked(2).forEach { rowChips ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 2.dp, vertical = 6.dp)) {
-                                    Text(
-                                        text = chipLabel,
-                                        fontSize = 9.sp,
-                                        fontWeight = if (upVal == presetVal) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (upVal == presetVal) AccentCyan else TextSecondary,
-                                        maxLines = 1
-                                    )
+                                rowChips.forEach { (presetVal, chipLabel) ->
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = if (upVal == presetVal) primaryAccent.copy(alpha = 0.18f) else BgCard,
+                                        border = BorderStroke(0.6.dp, if (upVal == presetVal) primaryAccent else BorderSubtle),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 44.dp)
+                                            .clickable {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                upText = presetVal.toString()
+                                            }
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
+                                            Text(
+                                                text = chipLabel,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = if (upVal == presetVal) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (upVal == presetVal) primaryAccent else TextSecondary,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                HorizontalDivider(color = Color(0x12FFFFFF), thickness = 0.8.dp)
+                HorizontalDivider(color = BorderSubtle, thickness = 0.8.dp)
 
                 // ── 2. Down Rate Limit (µs) ──
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = stringResource(R.string.cpu_schedutil_down_label),
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = AccentOrange
                     )
@@ -195,52 +202,57 @@ fun SchedutilCustomRateDialog(
                         supportingText = {
                             Text(
                                 text = if (!isDownValid && downText.isNotEmpty()) "Batas aman: 100 s/d 100.000 µs" else "Waktu penahanan clock tinggi (menjaga FPS stabil)",
-                                fontSize = 10.sp,
-                                color = if (!isDownValid && downText.isNotEmpty()) AccentRed else TextSecondary.copy(alpha = 0.6f)
+                                fontSize = 11.sp,
+                                color = if (!isDownValid && downText.isNotEmpty()) AccentRed else TextSecondary
                             )
                         },
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = AccentOrange,
-                            unfocusedBorderColor = Color(0x25FFFFFF),
-                            focusedContainerColor = Color(0xFF0C0F17),
-                            unfocusedContainerColor = Color(0xFF0C0F17),
+                            unfocusedBorderColor = BorderGlass,
+                            focusedContainerColor = BgSurfaceLowest,
+                            unfocusedContainerColor = BgSurfaceLowest,
                             focusedTextColor = TextPrimary,
                             unfocusedTextColor = TextPrimary
                         ),
                         shape = RoundedCornerShape(10.dp)
                     )
 
-                    // Quick helper chips for Down Rate Limit
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        listOf(
-                            2000L to "2 ms",
-                            5000L to "5 ms",
-                            10000L to "10 ms",
-                            20000L to "20 ms"
-                        ).forEach { (presetVal, chipLabel) ->
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = if (downVal == presetVal) AccentOrange.copy(alpha = 0.18f) else Color(0xFF141824),
-                                border = BorderStroke(0.6.dp, if (downVal == presetVal) AccentOrange else Color(0x18FFFFFF)),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .defaultMinSize(minHeight = 32.dp)
-                                    .clickable {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        downText = presetVal.toString()
-                                    }
+                    // 2x2 helper chips for Down Rate Limit (>= 44dp)
+                    val downChips = listOf(
+                        2000L to "2 ms",
+                        5000L to "5 ms",
+                        10000L to "10 ms",
+                        20000L to "20 ms"
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        downChips.chunked(2).forEach { rowChips ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 2.dp, vertical = 6.dp)) {
-                                    Text(
-                                        text = chipLabel,
-                                        fontSize = 9.sp,
-                                        fontWeight = if (downVal == presetVal) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (downVal == presetVal) AccentOrange else TextSecondary,
-                                        maxLines = 1
-                                    )
+                                rowChips.forEach { (presetVal, chipLabel) ->
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = if (downVal == presetVal) AccentOrange.copy(alpha = 0.18f) else BgCard,
+                                        border = BorderStroke(0.6.dp, if (downVal == presetVal) AccentOrange else BorderSubtle),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 44.dp)
+                                            .clickable {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                downText = presetVal.toString()
+                                            }
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
+                                            Text(
+                                                text = chipLabel,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = if (downVal == presetVal) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (downVal == presetVal) AccentOrange else TextSecondary,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -259,27 +271,27 @@ fun SchedutilCustomRateDialog(
                 },
                 enabled = canApply,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = AccentCyan,
-                    contentColor = Color.Black,
-                    disabledContainerColor = Color(0x18FFFFFF),
-                    disabledContentColor = TextSecondary.copy(alpha = 0.4f)
+                    containerColor = primaryAccent,
+                    contentColor = BgDeepOled,
+                    disabledContainerColor = BgElevated,
+                    disabledContentColor = TextTertiary
                 ),
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.defaultMinSize(minHeight = 44.dp)
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(imageVector = Icons.Default.Check, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Icon(imageVector = Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Terapkan Latensi", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("Terapkan Latensi", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                 }
             }
         },
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.defaultMinSize(minHeight = 44.dp)
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Batal", color = TextSecondary, fontSize = 12.sp)
+                Text("Batal", color = TextSecondary, fontSize = 12.5.sp)
             }
         }
     )

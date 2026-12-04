@@ -76,7 +76,7 @@ fun MemoryVmAdvancedCard(
                 ) {
                     Text(
                         text = if (vm.mglruEnabled) "MGLRU AKTIF" else "MGLRU OFF",
-                        fontSize = 9.5.sp,
+                        fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
                         color = if (vm.mglruEnabled) AccentCyan else TextSecondary,
@@ -208,7 +208,7 @@ fun MemoryVmAdvancedCard(
                         )
                         Text(
                             text = "Dirty ${vm.dirtyRatio}% / Bg ${vm.dirtyBackgroundRatio}% • Expire ${formatCentisecs(vm.dirtyExpireCentisecs)} / WB ${formatCentisecs(vm.dirtyWritebackCentisecs)}",
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
                             color = TextTertiary,
                             maxLines = 1,

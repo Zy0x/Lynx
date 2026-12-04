@@ -1,7 +1,5 @@
 package com.noir.lynx.feature.audio.ui
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,10 +12,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -26,13 +20,17 @@ import androidx.compose.ui.unit.sp
 import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.designsystem.card.LynxCard
 import com.noir.lynx.designsystem.controls.LynxActionButton
+import com.noir.lynx.designsystem.controls.LynxConfirmDialog
+import com.noir.lynx.designsystem.controls.LynxSegmentedTabRow
+import com.noir.lynx.designsystem.controls.LynxSlider
 import com.noir.lynx.designsystem.controls.LynxSwitch
-import com.noir.lynx.designsystem.controls.SafeSlider as Slider
+import com.noir.lynx.designsystem.controls.LynxTabItem
 import com.noir.lynx.designsystem.theme.*
 import com.noir.lynx.ui.*
+import kotlin.math.roundToInt
 
 /**
- * AudioTabRow — 4-segment Obsidian Pill TabRow matching GpuDisplayTabRow & EngineTabRow.
+ * AudioTabRow — 4-segment Material Design 3 TabRow delegating to LynxSegmentedTabRow.
  * 0: Pipeline (Monitor, 1-Tap Presets, AAudio MMAP, Deep Buffer, DAC Offload, Resampler, Spatial, Hardware Gain)
  * 1: Bluetooth (A2DP Offload, Absolute Volume, LDAC Bitrate, SBC HD, aptX Adaptive, HFP HD Voice, LE Audio, AVRCP, USB)
  * 2: GSI & HAL (Treble/PHH Detection, System BT Audio HAL, SoundFX Bypass, CAF Policy, SoC HAL Fixes, Scanner, Reload)
@@ -44,98 +42,19 @@ fun AudioTabRow(
     onSelectTab: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
     val tabs = listOf(
-        Triple(0, "Pipeline", Icons.Default.Speed),
-        Triple(1, "Bluetooth", Icons.Default.BluetoothAudio),
-        Triple(2, "GSI & HAL", Icons.Default.Build),
-        Triple(3, "Haptic", Icons.Default.Vibration)
+        LynxTabItem("Pipeline", Icons.Default.Speed),
+        LynxTabItem("Bluetooth", Icons.Default.BluetoothAudio),
+        LynxTabItem("GSI & HAL", Icons.Default.Build),
+        LynxTabItem("Haptic", Icons.Default.Vibration)
     )
 
-    Surface(
+    LynxSegmentedTabRow(
+        tabs = tabs,
+        selectedIndex = selectedTab,
+        onSelect = onSelectTab,
         modifier = modifier
-            .fillMaxWidth()
-            .height(46.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = Color(0xFF10141E),
-        border = BorderStroke(0.6.dp, Color(0x1AFFFFFF))
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(3.5.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            tabs.forEach { (index, title, icon) ->
-                val isSelected = selectedTab == index
-                val animatedBg by animateColorAsState(
-                    targetValue = if (isSelected) Color(0xFF1E2638) else Color.Transparent,
-                    animationSpec = tween(durationMillis = 180),
-                    label = "audio_tab_bg_$index"
-                )
-                val animatedText by animateColorAsState(
-                    targetValue = if (isSelected) TextPrimary else TextSecondary.copy(alpha = 0.65f),
-                    animationSpec = tween(durationMillis = 180),
-                    label = "audio_tab_text_$index"
-                )
-                val animatedIcon by animateColorAsState(
-                    targetValue = if (isSelected) AccentCyan else TextSecondary.copy(alpha = 0.50f),
-                    animationSpec = tween(durationMillis = 180),
-                    label = "audio_tab_icon_$index"
-                )
-
-                Surface(
-                    onClick = {
-                        if (!isSelected) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onSelectTab(index)
-                        }
-                    },
-                    shape = RoundedCornerShape(9.dp),
-                    color = animatedBg,
-                    border = if (isSelected) {
-                        BorderStroke(
-                            0.6.dp,
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color(0x35FFFFFF),
-                                    Color(0x10FFFFFF)
-                                )
-                            )
-                        )
-                    } else null,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 6.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = title,
-                            tint = animatedIcon,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = title,
-                            fontSize = 11.5.sp,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = animatedText,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-        }
-    }
+    )
 }
 
 /**
@@ -166,9 +85,7 @@ fun AudioSubscreen(
             AudioTabRow(
                 selectedTab = activeTab,
                 onSelectTab = { localTab = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                modifier = Modifier.fillMaxWidth()
             )
         }
 
@@ -239,7 +156,7 @@ private fun AudioPipelineGamingTab(
                     Text(
                         if (isMmap) "● MMAP EXCLUSIVE" else "○ MIXER STANDARD",
                         color = if (isMmap) AccentCyan else TextSecondary,
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
@@ -257,7 +174,7 @@ private fun AudioPipelineGamingTab(
                     horizontalArrangement = Arrangement.SpaceAround
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Audio HAL", color = TextSecondary, fontSize = 10.sp)
+                        Text("Audio HAL", color = TextSecondary, fontSize = 11.sp)
                         Text(
                             audioTelem.socVendor.uppercase() + " Audio",
                             color = AccentCyan,
@@ -266,7 +183,7 @@ private fun AudioPipelineGamingTab(
                         )
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Latency Path", color = TextSecondary, fontSize = 10.sp)
+                        Text("Latency Path", color = TextSecondary, fontSize = 11.sp)
                         Text(
                             if (isMmap) "MMAP Direct" else "Standard Mixer",
                             color = if (isMmap) AccentGreen else TextSecondary,
@@ -275,7 +192,7 @@ private fun AudioPipelineGamingTab(
                         )
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("PCM Sampling", color = TextSecondary, fontSize = 10.sp)
+                        Text("PCM Sampling", color = TextSecondary, fontSize = 11.sp)
                         Text(
                             "${audioTelem.sampleRate} • ${audioTelem.bitDepthLabel.replace(" PCM", "")}",
                             color = AccentPurple,
@@ -332,12 +249,16 @@ private fun AudioPipelineGamingTab(
                                 title,
                                 color = if (isSelected) chipAccent else TextPrimary,
                                 fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 desc,
                                 color = TextSecondary,
-                                fontSize = 9.5.sp
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -354,7 +275,7 @@ private fun AudioPipelineGamingTab(
         ) {
             LynxSwitch(
                 label = "AAudio MMAP Direct DMA",
-                subLabel = "Fitur kirim memori langsung (Memory-Mapped DMA) ke chip suara tanpa antrean mixer Android agar suara langkah kaki & tembakan bebas delay.",
+                subLabel = "Kirim audio langsung ke chip suara tanpa antrean mixer untuk menekan delay game.",
                 checked = state.audio.lowLatencyMmap,
                 onCheckedChange = { viewModel.setAudioMmap(it) },
             )
@@ -366,7 +287,7 @@ private fun AudioPipelineGamingTab(
 
             LynxSwitch(
                 label = "Deep Buffer Media Bypass",
-                subLabel = "Mematikan antrean buffer besar (audio.deep_buffer.media=false) agar pemrosesan suara game dan video langsung diputar secara real-time.",
+                subLabel = "Matikan antrean buffer besar agar suara game dan video diputar secara real-time.",
                 checked = state.audio.deepBufferBypass,
                 onCheckedChange = { viewModel.setAudioDeepBufferBypass(it) },
             )
@@ -381,7 +302,7 @@ private fun AudioPipelineGamingTab(
         ) {
             LynxSwitch(
                 label = "Direct DAC 32KB Offload Buffer",
-                subLabel = "Memperkecil paket pengiriman data langsung ke chip konverter suara (DAC Offload 32KB) agar detail musik lebih presisi dan bebas patah-patah (jitter).",
+                subLabel = "Perkecil buffer offload DAC (32 KB) agar detail musik lebih presisi dan bebas jitter.",
                 checked = state.audio.directDacOffload,
                 onCheckedChange = { viewModel.setAudioDirectDacOffload(it) },
             )
@@ -393,7 +314,7 @@ private fun AudioPipelineGamingTab(
 
             LynxSwitch(
                 label = "Hi-Res 24-Bit PCM & Sinc Resampler",
-                subLabel = "Mengaktifkan interpolasi resampler presisi tertinggi AudioFlinger (af.resampler.quality=7) serta offload PCM 24-bit langsung ke DAC.",
+                subLabel = "Aktifkan resampler AudioFlinger kualitas tertinggi & offload PCM 24-bit ke DAC.",
                 checked = state.audio.hiresResampler24Bit,
                 onCheckedChange = { viewModel.setAudioHiresResampler24Bit(it) },
             )
@@ -405,7 +326,7 @@ private fun AudioPipelineGamingTab(
 
             LynxSwitch(
                 label = "ASoC Codec Pop/Click Idle Guard",
-                subLabel = "Mencegah chip codec ALSA/ASoC tidur terlalu cepat saat jeda suara (pmdown_time=0) agar tidak muncul bunyi 'pop/klik' atau awal suara terpotong.",
+                subLabel = "Cegah codec ALSA/ASoC tidur terlalu cepat saat jeda agar bebas bunyi 'pop/klik'.",
                 checked = state.audio.codecIdlePopGuard,
                 onCheckedChange = { viewModel.setAudioCodecIdlePopGuard(it) },
             )
@@ -417,7 +338,7 @@ private fun AudioPipelineGamingTab(
 
             LynxSwitch(
                 label = "Spatial Audio & Surround Engine",
-                subLabel = "Mengaktifkan pipeline Spatializer Android (ro.audio.spatializer_enabled) & alokasi uClamp efek suara 3D untuk separasi arah suara yang lebih luas.",
+                subLabel = "Aktifkan Spatializer Android & alokasi uClamp efek 3D untuk separasi arah suara.",
                 checked = state.audio.spatializerBoost,
                 onCheckedChange = { viewModel.setAudioSpatializerBoost(it) },
             )
@@ -429,13 +350,32 @@ private fun AudioPipelineGamingTab(
 
             LynxSwitch(
                 label = "Fine Media Volume Steps (30-Step)",
-                subLabel = "Menggandakan tingkat kehalusan tombol volume media dari 15 langkah menjadi 30 langkah (ro.config.media_vol_steps=30).",
+                subLabel = "Gandakan kehalusan tombol volume media dari 15 menjadi 30 langkah.",
                 checked = state.audio.fineVolumeSteps30,
                 onCheckedChange = { viewModel.setAudioFineVolumeSteps30(it) },
             )
         }
 
         // ── 5. Hardware Sound Gain (DAC Amplifier) Card ─────────
+        var showResetGainConfirm by remember { mutableStateOf(false) }
+        var resetGainEpoch by remember { mutableIntStateOf(0) }
+
+        if (showResetGainConfirm) {
+            LynxConfirmDialog(
+                title = "Reset Gain Audio ke 0 dB?",
+                message = "Penguatan Headphone, Speaker, dan Mikrofon pada register kernel akan dikembalikan ke level netral 0 dB.",
+                confirmLabel = "Reset 0 dB",
+                icon = Icons.Default.Restore,
+                isDestructive = true,
+                onConfirm = {
+                    showResetGainConfirm = false
+                    resetGainEpoch++
+                    viewModel.setSoundGain(0, 0, 0, 0, soundCtrl.highPerfMode)
+                },
+                onDismiss = { showResetGainConfirm = false }
+            )
+        }
+
         LynxCard(
             title = "Hardware Sound Gain (DAC Amp)",
             subtitle = "Penguat sinyal register chip codec (dB Gain)",
@@ -449,156 +389,95 @@ private fun AudioPipelineGamingTab(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "Kernel Sound Control Active (Faux/Franco)",
+                        "Kernel Sound Control Aktif",
                         color = AccentGreen,
                         fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
                     )
                     TextButton(
-                        onClick = {
-                            viewModel.setSoundGain(0, 0, 0, 0, soundCtrl.highPerfMode)
-                        },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                        modifier = Modifier.heightIn(min = 36.dp)
+                        onClick = { showResetGainConfirm = true },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
-                        Text("Reset 0 dB", color = AccentCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-                var hpGain by remember(soundCtrl.headphoneGainL) { mutableFloatStateOf(soundCtrl.headphoneGainL.toFloat()) }
-                var spkGain by remember(soundCtrl.speakerGain) { mutableFloatStateOf(soundCtrl.speakerGain.toFloat()) }
-                var micGain by remember(soundCtrl.micGain) { mutableFloatStateOf(soundCtrl.micGain.toFloat()) }
-                var isDraggingSound by remember { mutableStateOf(false) }
-                var lastSoundInteraction by remember { mutableLongStateOf(0L) }
-
-                LaunchedEffect(soundCtrl.headphoneGainL, soundCtrl.speakerGain, soundCtrl.micGain) {
-                    val now = System.currentTimeMillis()
-                    if (!isDraggingSound && (now - lastSoundInteraction > 3500L)) {
-                        hpGain = soundCtrl.headphoneGainL.toFloat()
-                        spkGain = soundCtrl.speakerGain.toFloat()
-                        micGain = soundCtrl.micGain.toFloat()
+                        Text("Reset 0 dB", color = AccentCyan, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     }
                 }
 
-                // Headphone L/R
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "Headphone Gain (L/R)",
-                        color = TextPrimary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium
+                var hpGain by remember(resetGainEpoch, soundCtrl.headphoneGainL) { mutableFloatStateOf(soundCtrl.headphoneGainL.toFloat()) }
+                var spkGain by remember(resetGainEpoch, soundCtrl.speakerGain) { mutableFloatStateOf(soundCtrl.speakerGain.toFloat()) }
+                var micGain by remember(resetGainEpoch, soundCtrl.micGain) { mutableFloatStateOf(soundCtrl.micGain.toFloat()) }
+
+                key(resetGainEpoch) {
+                    LynxSlider(
+                        label = "Headphone Gain (L/R)",
+                        value = hpGain,
+                        onValueChange = { hpGain = it },
+                        onValueChangeFinished = {
+                            viewModel.setSoundGain(
+                                hpGain.roundToInt(),
+                                hpGain.roundToInt(),
+                                spkGain.roundToInt(),
+                                micGain.roundToInt(),
+                                soundCtrl.highPerfMode
+                            )
+                        },
+                        valueRange = -20f..20f,
+                        steps = 39,
+                        displayValue = "${hpGain.roundToInt()} dB",
+                        formatDisplay = { "${it.roundToInt()} dB" },
+                        accentColor = AccentPurple
                     )
-                    Text(
-                        "${hpGain.toInt()} dB",
-                        color = AccentPurple,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
+
+                    LynxSlider(
+                        label = "Speaker Gain",
+                        value = spkGain,
+                        onValueChange = { spkGain = it },
+                        onValueChangeFinished = {
+                            viewModel.setSoundGain(
+                                hpGain.roundToInt(),
+                                hpGain.roundToInt(),
+                                spkGain.roundToInt(),
+                                micGain.roundToInt(),
+                                soundCtrl.highPerfMode
+                            )
+                        },
+                        valueRange = -20f..20f,
+                        steps = 39,
+                        displayValue = "${spkGain.roundToInt()} dB",
+                        formatDisplay = { "${it.roundToInt()} dB" },
+                        accentColor = AccentPurple
+                    )
+
+                    LynxSlider(
+                        label = "Microphone Gain",
+                        value = micGain,
+                        onValueChange = { micGain = it },
+                        onValueChangeFinished = {
+                            viewModel.setSoundGain(
+                                hpGain.roundToInt(),
+                                hpGain.roundToInt(),
+                                spkGain.roundToInt(),
+                                micGain.roundToInt(),
+                                soundCtrl.highPerfMode
+                            )
+                        },
+                        valueRange = -20f..20f,
+                        steps = 39,
+                        displayValue = "${micGain.roundToInt()} dB",
+                        formatDisplay = { "${it.roundToInt()} dB" },
+                        accentColor = AccentPurple
                     )
                 }
-                Slider(
-                    value = hpGain,
-                    onValueChange = { gain ->
-                        isDraggingSound = true
-                        lastSoundInteraction = System.currentTimeMillis()
-                        hpGain = gain
-                    },
-                    onValueChangeFinished = {
-                        isDraggingSound = false
-                        lastSoundInteraction = System.currentTimeMillis()
-                        viewModel.setSoundGain(hpGain.toInt(), hpGain.toInt(), spkGain.toInt(), micGain.toInt(), soundCtrl.highPerfMode)
-                    },
-                    valueRange = -20f..20f,
-                    steps = 40,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(Modifier.height(4.dp))
-
-                // Speaker Gain
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "Speaker Gain",
-                        color = TextPrimary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        "${spkGain.toInt()} dB",
-                        color = AccentPurple,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Slider(
-                    value = spkGain,
-                    onValueChange = { gain ->
-                        isDraggingSound = true
-                        lastSoundInteraction = System.currentTimeMillis()
-                        spkGain = gain
-                    },
-                    onValueChangeFinished = {
-                        isDraggingSound = false
-                        lastSoundInteraction = System.currentTimeMillis()
-                        viewModel.setSoundGain(hpGain.toInt(), hpGain.toInt(), spkGain.toInt(), micGain.toInt(), soundCtrl.highPerfMode)
-                    },
-                    valueRange = -20f..20f,
-                    steps = 40,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(Modifier.height(4.dp))
-
-                // Microphone Gain
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "Microphone Gain",
-                        color = TextPrimary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        "${micGain.toInt()} dB",
-                        color = AccentPurple,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Slider(
-                    value = micGain,
-                    onValueChange = { gain ->
-                        isDraggingSound = true
-                        lastSoundInteraction = System.currentTimeMillis()
-                        micGain = gain
-                    },
-                    onValueChangeFinished = {
-                        isDraggingSound = false
-                        lastSoundInteraction = System.currentTimeMillis()
-                        viewModel.setSoundGain(hpGain.toInt(), hpGain.toInt(), spkGain.toInt(), micGain.toInt(), soundCtrl.highPerfMode)
-                    },
-                    valueRange = -20f..20f,
-                    steps = 40,
-                    modifier = Modifier.fillMaxWidth()
-                )
 
                 Spacer(Modifier.height(4.dp))
 
                 LynxSwitch(
                     label = "High-Performance Class-AB DAC Mode",
-                    subLabel = "Mengaktifkan mode daya penuh (Class-AB) pada amplifier internal DAC untuk mengurangi distorsi harmonik pada volume tinggi.",
+                    subLabel = "Mode daya penuh (Class-AB) pada amplifier DAC untuk menekan distorsi di volume tinggi.",
                     checked = soundCtrl.highPerfMode,
                     onCheckedChange = { hp ->
-                        viewModel.setSoundGain(hpGain.toInt(), hpGain.toInt(), spkGain.toInt(), micGain.toInt(), hp)
+                        viewModel.setSoundGain(hpGain.roundToInt(), hpGain.roundToInt(), spkGain.roundToInt(), micGain.roundToInt(), hp)
                     }
                 )
             } else {
@@ -622,10 +501,10 @@ private fun AudioPipelineGamingTab(
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
-                                "Modul kernel sound_control tidak tersedia; penguatan sinyal amplifier (dB Gain) diatur otomatis oleh driver codec bawaan.",
+                                "Modul kernel sound_control tidak tersedia; penguatan sinyal diatur otomatis oleh driver codec.",
                                 color = TextSecondary,
                                 fontSize = 11.sp,
-                                lineHeight = 14.5.sp
+                                lineHeight = 15.sp
                             )
                         }
                         Surface(
@@ -636,7 +515,7 @@ private fun AudioPipelineGamingTab(
                             Text(
                                 "CODEC MANAGED",
                                 color = AccentPurple,
-                                fontSize = 9.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                             )
@@ -682,7 +561,7 @@ private fun AudioBluetoothDevTab(
                     Text(
                         text = if (isHostStack) "HOST STACK" else "HW OFFLOAD",
                         color = badgeColor,
-                        fontSize = 9.5.sp,
+                        fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
@@ -692,7 +571,7 @@ private fun AudioBluetoothDevTab(
         ) {
             LynxSwitch(
                 label = "Disable Bluetooth A2DP Hardware Offload",
-                subLabel = "Memindahkan pemrosesan audio Bluetooth dari DSP vendor ke sistem utama Android (persist.bluetooth.a2dp_offload.disabled) — solusi utama mengatasi TWS bisu atau putus-putus di Custom ROM & GSI.",
+                subLabel = "Pindahkan proses audio Bluetooth dari DSP vendor ke host Android; solusi TWS bisu/putus di GSI.",
                 checked = audio.disableA2dpHwOffload,
                 onCheckedChange = { viewModel.setAudioA2dpHwOffloadDisabled(it) }
             )
@@ -704,7 +583,7 @@ private fun AudioBluetoothDevTab(
 
             LynxSwitch(
                 label = "Bluetooth A2DP Crackle & Drift Guard",
-                subLabel = "Menjaga kestabilan sinkronisasi sinyal audio nirkabel (A2DP) dan menaikkan prioritas proses Bluetooth pada TWS/headset agar suara tidak kresek atau tertinggal.",
+                subLabel = "Jaga sinkronisasi sinyal A2DP & naikkan prioritas proses Bluetooth agar suara TWS stabil.",
                 checked = audio.btCrackleGuard,
                 onCheckedChange = { viewModel.setAudioBtCrackleGuard(it) }
             )
@@ -717,7 +596,7 @@ private fun AudioBluetoothDevTab(
             if (hasBluetoothHw) {
                 LynxSwitch(
                     label = "Disable Bluetooth Absolute Volume",
-                    subLabel = "Memisahkan pengatur volume ponsel dan volume internal TWS/speaker Bluetooth (persist.bluetooth.disableabsvol) agar kenaikan volume lebih halus dan tidak terlalu keras di level rendah.",
+                    subLabel = "Pisahkan volume ponsel dan volume internal TWS agar kenaikan suara lebih halus.",
                     checked = audio.disableAbsoluteVolume,
                     onCheckedChange = { viewModel.setAudioDisableAbsoluteVolume(it) }
                 )
@@ -725,7 +604,7 @@ private fun AudioBluetoothDevTab(
                 Text(
                     text = "Bluetooth Absolute Volume tidak tersedia — hardware Bluetooth tidak terdeteksi pada perangkat ini.",
                     color = AccentOrange,
-                    fontSize = 10.5.sp
+                    fontSize = 11.sp
                 )
             }
         }
@@ -744,10 +623,10 @@ private fun AudioBluetoothDevTab(
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                text = "Mengatur target bitrate codec Sony LDAC (vendor.bluetooth.ldac.abr) antara kestabilan sinyal vs detail audio",
+                text = "Atur target bitrate codec Sony LDAC antara kestabilan sinyal atau detail Hi-Res.",
                 color = TextSecondary,
-                fontSize = 10.5.sp,
-                lineHeight = 14.sp,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
                 modifier = Modifier.padding(top = 2.dp, bottom = 8.dp)
             )
 
@@ -783,12 +662,16 @@ private fun AudioBluetoothDevTab(
                                 text = title,
                                 color = if (selected) AccentCyan else TextPrimary,
                                 fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = sub,
                                 color = TextSecondary,
-                                fontSize = 9.5.sp
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -802,7 +685,7 @@ private fun AudioBluetoothDevTab(
 
             LynxSwitch(
                 label = "SBC Dual-Channel HD Audio (SBC XQ)",
-                subLabel = "Meningkatkan bandwidth codec standar SBC ke mode Dual-Channel bitrate tinggi (~452–551 kbps) setara kualitas aptX HD pada TWS yang tidak mendukung LDAC.",
+                subLabel = "Naikkan bandwidth codec SBC ke Dual-Channel HD (~452–551 kbps) untuk TWS non-LDAC.",
                 checked = audio.sbcDualChannelHd,
                 onCheckedChange = { viewModel.setAudioSbcDualChannelHd(it) }
             )
@@ -814,7 +697,7 @@ private fun AudioBluetoothDevTab(
 
             LynxSwitch(
                 label = "Qualcomm aptX Adaptive R2.2 & TWS+",
-                subLabel = "Mengaktifkan ekstensi aptX Adaptive R2.2 & dual-stream TWS+ (persist.vendor.qcom.bluetooth.aptxadaptiver2_2_support) untuk menekan delay suara pada perangkat yang mendukung.",
+                subLabel = "Aktifkan ekstensi aptX Adaptive R2.2 & dual-stream TWS+ untuk menekan delay suara.",
                 checked = audio.aptxAdaptiveLowLatency,
                 onCheckedChange = { viewModel.setAudioAptxAdaptiveLowLatency(it) }
             )
@@ -826,7 +709,7 @@ private fun AudioBluetoothDevTab(
 
             LynxSwitch(
                 label = "Bluetooth HFP HD Voice & NREC Bypass",
-                subLabel = "Mengaktifkan Super-Wideband 32kHz Voice (bluetooth.hfp.swb.supported) & mematikan NREC vendor (bt_headset_nrec_on=0) agar suara game tidak mendem saat mikrofon TWS menyala.",
+                subLabel = "Aktifkan suara 32 kHz & matikan NREC vendor agar audio game tidak mendem saat mic aktif.",
                 checked = audio.btHfpHdVoiceNrecBypass,
                 onCheckedChange = { viewModel.setAudioBtHfpHdVoiceNrecBypass(it) }
             )
@@ -838,7 +721,7 @@ private fun AudioBluetoothDevTab(
 
             LynxSwitch(
                 label = "Bluetooth LE Audio (LC3 Unicast BAP)",
-                subLabel = "Mengontrol profil Bluetooth Low-Energy Audio generasi baru (bluetooth.profile.bap.unicast.client.enabled); matikan jika TWS LE Audio mengalami putus-nyambung di GSI.",
+                subLabel = "Kontrol profil LE Audio LC3; matikan bila TWS mengalami putus-sambung di GSI.",
                 checked = audio.leAudioLc3Enabled,
                 onCheckedChange = { viewModel.setAudioLeAudioLc3(it) }
             )
@@ -855,10 +738,10 @@ private fun AudioBluetoothDevTab(
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                text = "Versi protokol kontrol media Bluetooth (persist.bluetooth.avrcpversion) untuk kompatibilitas tombol TWS & head-unit mobil",
+                text = "Pilih versi protokol kontrol media AVRCP untuk kompatibilitas tombol TWS & head-unit.",
                 color = TextSecondary,
-                fontSize = 10.5.sp,
-                lineHeight = 14.sp,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
                 modifier = Modifier.padding(top = 2.dp, bottom = 8.dp)
             )
 
@@ -868,34 +751,43 @@ private fun AudioBluetoothDevTab(
                 "avrcp15" to "AVRCP 1.5",
                 "avrcp16" to "AVRCP 1.6"
             )
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                avrcpOptions.forEach { (key, label) ->
-                    val selected = audio.avrcpVersion == key
-                    Surface(
-                        onClick = { viewModel.setAudioAvrcpVersion(key) },
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (selected) AccentBlue.copy(alpha = 0.16f) else BgElevated,
-                        border = BorderStroke(
-                            width = if (selected) 1.2.dp else 0.8.dp,
-                            color = if (selected) AccentBlue else BorderGlass
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
+                avrcpOptions.chunked(2).forEach { rowOptions ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                text = label,
-                                color = if (selected) AccentBlue else TextPrimary,
-                                fontSize = 10.5.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                            )
+                        rowOptions.forEach { (key, label) ->
+                            val selected = audio.avrcpVersion == key
+                            Surface(
+                                onClick = { viewModel.setAudioAvrcpVersion(key) },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (selected) AccentBlue.copy(alpha = 0.16f) else BgElevated,
+                                border = BorderStroke(
+                                    width = if (selected) 1.2.dp else 0.8.dp,
+                                    color = if (selected) AccentBlue else BorderGlass
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = label,
+                                        color = if (selected) AccentBlue else TextPrimary,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -911,7 +803,7 @@ private fun AudioBluetoothDevTab(
         ) {
             LynxSwitch(
                 label = "Disable USB Audio Automatic Routing",
-                subLabel = "Mencegah sistem mengalihkan suara otomatis ke port USB-C (usb_audio_automatic_routing_disabled) saat memasang kipas pendingin (cooler), hub, atau dock non-audio.",
+                subLabel = "Cegah pengalihan suara otomatis ke port USB-C saat memasang cooler, hub, atau dock.",
                 checked = audio.disableUsbAudioRouting,
                 onCheckedChange = { viewModel.setAudioDisableUsbRouting(it) }
             )
@@ -946,7 +838,7 @@ private fun AudioGsiHalFixTab(
                     Text(
                         text = badgeText,
                         color = badgeColor,
-                        fontSize = 9.5.sp,
+                        fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
@@ -980,18 +872,18 @@ private fun AudioGsiHalFixTab(
                     Text(
                         text = halMeta,
                         color = TextSecondary,
-                        fontSize = 10.5.sp,
+                        fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace
                     )
                     Text(
                         text = if (telem.hasPhhPropHandler) {
-                            "Handler /system/bin/phh-prop-handler.sh aktif — perubahan kebijakan GSI langsung mengeksekusi hook native PHH."
+                            "Handler phh-prop-handler.sh aktif — kebijakan GSI langsung memicu hook native PHH."
                         } else {
-                            "ROM ini menggunakan Audio HAL Treble standar (non-PHH GSI). Perbaikan properti universal tetap tersedia."
+                            "ROM memakai Audio HAL Treble standar; perbaikan properti universal tetap tersedia."
                         },
                         color = TextSecondary,
                         fontSize = 11.sp,
-                        lineHeight = 14.5.sp
+                        lineHeight = 15.sp
                     )
                 }
             }
@@ -1000,7 +892,7 @@ private fun AudioGsiHalFixTab(
                 Spacer(Modifier.height(8.dp))
                 LynxSwitch(
                     label = "Compatibility Override (Kontrol PHH GSI)",
-                    subLabel = "Tampilkan seluruh sakelar kompatibilitas PHH Treble GSI secara paksa pada ROM Custom/Porting non-GSI.",
+                    subLabel = "Tampilkan opsi kompatibilitas PHH Treble GSI secara manual pada ROM non-GSI.",
                     checked = audio.forceShowGsiControls,
                     onCheckedChange = { viewModel.setForceShowGsiControls(it) }
                 )
@@ -1017,7 +909,7 @@ private fun AudioGsiHalFixTab(
             ) {
                 LynxSwitch(
                     label = "System Bluetooth Audio HAL (GSI A2DP)",
-                    subLabel = "Mengalihkan audio Bluetooth dari HAL vendor ke System BT Audio HAL (persist.bluetooth.system_audio_hal.enabled) dan mematikan A2DP offload untuk memperbaiki TWS bisu di GSI.",
+                    subLabel = "Gunakan System BT Audio HAL & nonaktifkan A2DP offload untuk mengatasi TWS bisu di GSI.",
                     checked = audio.systemBtAudioHalEnabled,
                     onCheckedChange = { viewModel.setAudioSystemBtAudioHal(it) }
                 )
@@ -1029,7 +921,7 @@ private fun AudioGsiHalFixTab(
 
                 LynxSwitch(
                     label = "Disable SoundFX & Audio Effects",
-                    subLabel = "Mengabaikan pustaka efek DSP vendor (persist.sys.phh.disable_audio_effects / ro.audio.ignore_effects=true) untuk mengatasi suara pecah, sember, atau aplikasi musik crash di GSI.",
+                    subLabel = "Abaikan efek DSP vendor untuk mengatasi suara pecah, sember, atau pemutar musik crash.",
                     checked = audio.phhDisableAudioEffects,
                     onCheckedChange = { viewModel.setAudioPhhDisableEffects(it) }
                 )
@@ -1041,7 +933,7 @@ private fun AudioGsiHalFixTab(
 
                 LynxSwitch(
                     label = "Alternate CAF / Vendor Audio Policy",
-                    subLabel = "Memasang konfigurasi audio_policy_configuration.xml alternatif dari partisi vendor (persist.sys.phh.caf.audio_policy) untuk memperbaiki rute speaker/headset di GSI.",
+                    subLabel = "Gunakan kebijakan audio CAF alternatif untuk memperbaiki rute speaker dan headset.",
                     checked = audio.phhCafAudioPolicy,
                     onCheckedChange = { viewModel.setAudioPhhCafPolicy(it) }
                 )
@@ -1053,7 +945,7 @@ private fun AudioGsiHalFixTab(
 
                 LynxSwitch(
                     label = "In-Call Voice & Fluence Route Fix",
-                    subLabel = "Menonaktifkan rute voice_call_in bermasalah (persist.sys.phh.disable_voice_call_in) saat suara panggilan telepon atau mikrofon tidak terdengar di GSI/Custom ROM.",
+                    subLabel = "Matikan rute voice_call_in bermasalah saat suara panggilan atau mikrofon hilang.",
                     checked = audio.phhDisableVoiceCallIn,
                     onCheckedChange = { viewModel.setAudioPhhVoiceCallRouteFix(it) }
                 )
@@ -1065,7 +957,7 @@ private fun AudioGsiHalFixTab(
 
                 LynxSwitch(
                     label = "Incoming Call Binder Thread Fix",
-                    subLabel = "Membuka blokir thread binder panggilan masuk (persist.sys.phh.allow_binder_thread_on_incoming_calls) agar telepon masuk tidak membeku atau bisu di GSI.",
+                    subLabel = "Izinkan binder thread pada panggilan masuk agar telepon tidak membeku atau bisu.",
                     checked = audio.phhAllowIncomingCallBinder,
                     onCheckedChange = { viewModel.setAudioPhhIncomingCallBinder(it) }
                 )
@@ -1082,7 +974,7 @@ private fun AudioGsiHalFixTab(
             if (telem.socVendor == "qcom" || telem.hasVolumeListenerLib || showPhhControls) {
                 LynxSwitch(
                     label = "Disable Qualcomm Volume Listener",
-                    subLabel = "Memutus pustaka efek libvolumelistener.so Qualcomm (persist.sys.phh.disable_soundvolume_effect) yang sering menyebabkan volume melonjak atau distorsi saat berganti aplikasi.",
+                    subLabel = "Putus efek libvolumelistener Qualcomm untuk mencegah lonjakan volume atau distorsi.",
                     checked = audio.phhDisableVolumeListener,
                     onCheckedChange = { viewModel.setAudioPhhDisableVolumeListener(it) }
                 )
@@ -1094,7 +986,7 @@ private fun AudioGsiHalFixTab(
 
                 LynxSwitch(
                     label = "Qualcomm Fluence Dual-Mic Bypass",
-                    subLabel = "Mematikan pemrosesan dual-mic Fluence Qualcomm (ro.qc.sdk.audio.fluencetype=none) jika suara rekaman/telepon terdengar robotik atau tertutup.",
+                    subLabel = "Matikan pemrosesan dual-mic Fluence bila suara rekaman atau telepon terdengar robotik.",
                     checked = audio.qcomFluenceBypass,
                     onCheckedChange = { viewModel.setAudioQcomFluenceBypass(it) }
                 )
@@ -1112,7 +1004,7 @@ private fun AudioGsiHalFixTab(
             if (telem.socVendor == "mtk" || telem.hasBesLoudnessSupport) {
                 LynxSwitch(
                     label = "MediaTek BesLoudness Audio Enhancer",
-                    subLabel = "Mengontrol post-processing kekerasan suara speaker internal pada HAL MediaTek (persist.vendor.audiohal.besloudness_state); matikan jika suara terdengar tertekan (pumping).",
+                    subLabel = "Atur penguat speaker BesLoudness MediaTek; matikan jika suara terdengar tertekan.",
                     checked = audio.vendorBesLoudnessEnabled,
                     onCheckedChange = { viewModel.setAudioVendorBesLoudness(it) }
                 )
@@ -1179,14 +1071,14 @@ private fun AudioGsiHalFixTab(
                                     Text(
                                         text = k,
                                         color = TextSecondary,
-                                        fontSize = 10.sp,
+                                        fontSize = 11.sp,
                                         fontFamily = FontFamily.Monospace,
                                         modifier = Modifier.weight(1f).padding(end = 8.dp)
                                     )
                                     Text(
                                         text = v.ifBlank { "(empty)" },
                                         color = AccentCyan,
-                                        fontSize = 10.sp,
+                                        fontSize = 11.sp,
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -1199,6 +1091,38 @@ private fun AudioGsiHalFixTab(
         }
 
         // ── 5. Reload AudioServer & Pemulihan OEM Card ──────────
+        var showReloadAudioConfirm by remember { mutableStateOf(false) }
+        var showRestoreOemAudioConfirm by remember { mutableStateOf(false) }
+
+        if (showReloadAudioConfirm) {
+            LynxConfirmDialog(
+                title = "Reload AudioServer & Bluetooth HAL?",
+                message = "Layanan audioserver dan HAL Bluetooth akan dimuat ulang agar perubahan properti langsung aktif. Pemutaran media atau panggilan suara dapat terjeda beberapa detik.",
+                confirmLabel = "Reload Layanan",
+                icon = Icons.Default.Refresh,
+                onConfirm = {
+                    showReloadAudioConfirm = false
+                    viewModel.reloadAudioServerAndHal()
+                },
+                onDismiss = { showReloadAudioConfirm = false }
+            )
+        }
+
+        if (showRestoreOemAudioConfirm) {
+            LynxConfirmDialog(
+                title = "Kembalikan Audio ke Standar OEM?",
+                message = "Seluruh penyesuaian pipeline audio, Bluetooth A2DP/codec, dan perbaikan GSI HAL dari Lynx akan dihapus dan dikembalikan ke setelan awal pabrik.",
+                confirmLabel = "Restore OEM Baseline",
+                icon = Icons.Default.Restore,
+                isDestructive = true,
+                onConfirm = {
+                    showRestoreOemAudioConfirm = false
+                    viewModel.restoreAudioOemBaseline()
+                },
+                onDismiss = { showRestoreOemAudioConfirm = false }
+            )
+        }
+
         LynxCard(
             title = "Reload AudioServer & Pemulihan OEM",
             subtitle = "Muat ulang layanan audio atau reset ke standar pabrik",
@@ -1210,13 +1134,13 @@ private fun AudioGsiHalFixTab(
                     text = "Reload AudioServer & Bluetooth HAL (Tanpa Reboot)",
                     icon = Icons.Default.Refresh,
                     accentColor = AccentCyan,
-                    onClick = { viewModel.reloadAudioServerAndHal() }
+                    onClick = { showReloadAudioConfirm = true }
                 )
                 LynxActionButton(
                     text = "Restore OEM Audio Baseline (Reset Standar Pabrik)",
                     icon = Icons.Default.Restore,
                     accentColor = AccentOrange,
-                    onClick = { viewModel.restoreAudioOemBaseline() }
+                    onClick = { showRestoreOemAudioConfirm = true }
                 )
             }
         }

@@ -102,8 +102,8 @@ fun GpuMasterTunerCard(
                         color = cardAccent, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp
                     )
                     if (isXoSleep) {
-                        Surface(shape = RoundedCornerShape(6.dp), color = AccentCyan.copy(alpha = 0.15f), border = BorderStroke(0.6.dp, AccentCyan.copy(alpha = 0.45f))) {
-                            Text("XO SLEEP", color = AccentCyan, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
+                        Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f), border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))) {
+                            Text("XO SLEEP", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                         }
                     }
                 }
@@ -214,7 +214,7 @@ fun GpuMasterTunerCard(
                 }
                 Text(
                     text = "Min $minVal% • Avg $avgVal% • Max $maxVal%",
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     color = TextSecondary,
                     fontWeight = FontWeight.Medium
                 )
@@ -337,10 +337,10 @@ fun GpuMasterTunerCard(
                 ) {
                     Text(
                         text = if (gpu.topGraphicsProcesses.isNotEmpty()) "${gpu.topGraphicsProcesses.size} Proses" else "Standby",
-                        fontSize = 9.5.sp,
+                        fontSize = 11.sp,
                         color = TextSecondary,
                         fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                     )
                 }
             }
@@ -378,7 +378,7 @@ fun GpuMasterTunerCard(
                         }
                         val iconTint = when (p.iconType) {
                             "game" -> AccentGreen
-                            "system" -> AccentCyan
+                            "system" -> MaterialTheme.colorScheme.primary
                             "browser" -> AccentBlue
                             "media" -> AccentPurple
                             else -> TextSecondary
@@ -417,7 +417,7 @@ fun GpuMasterTunerCard(
                                     Column {
                                         Text(
                                             text = p.name,
-                                            fontSize = 11.sp,
+                                            fontSize = 11.5.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = TextPrimary,
                                             maxLines = 1,
@@ -426,7 +426,7 @@ fun GpuMasterTunerCard(
                                         if (p.packageName.isNotBlank() && p.packageName != p.name) {
                                             Text(
                                                 text = p.packageName,
-                                                fontSize = 9.sp,
+                                                fontSize = 11.sp,
                                                 color = TextSecondary,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -442,7 +442,7 @@ fun GpuMasterTunerCard(
                                 ) {
                                     Text(
                                         text = String.format(Locale.US, "%.1f%%", p.cpuPercent),
-                                        fontSize = 10.5.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (p.cpuPercent > 15f) AccentRed else cardAccent,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -486,10 +486,10 @@ fun GpuMasterTunerCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("Frekuensi Min", fontSize = 9.5.sp, color = TextSecondary)
+                            Text("Frekuensi Min", fontSize = 11.sp, color = TextSecondary)
                             Text(
                                 "${gpu.minFreqMhz} MHz",
-                                fontSize = 12.5.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = cardAccent
                             )
@@ -517,10 +517,10 @@ fun GpuMasterTunerCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("Frekuensi Max", fontSize = 9.5.sp, color = TextSecondary)
+                            Text("Frekuensi Max", fontSize = 11.sp, color = TextSecondary)
                             Text(
                                 "${gpu.maxFreqMhz} MHz",
-                                fontSize = 12.5.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = cardAccent
                             )

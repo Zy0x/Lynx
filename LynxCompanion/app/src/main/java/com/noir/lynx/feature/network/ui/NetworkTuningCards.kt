@@ -103,7 +103,7 @@ internal fun RadioEngineCard(
                 Text(
                     text = "Akselerasi Hardware Tethering tidak didukung pada level SDK perangkat ini.",
                     color = TextSecondary,
-                    fontSize = 10.5.sp
+                    fontSize = 11.sp
                 )
             }
 
@@ -139,7 +139,7 @@ internal fun RadioEngineCard(
                     ) {
                         Text(
                             text = "Driver radio (${engine.radioLabel.ifBlank { "Wi-Fi HAL" }}) dikelola otomatis oleh Android",
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             color = TextSecondary,
                             modifier = Modifier.weight(1f).padding(end = 8.dp)
                         )
@@ -243,8 +243,8 @@ internal fun KernelNetworkStackCard(
                                     Text(
                                         text = info?.second ?: "Algoritma Kernel Linux",
                                         color = TextSecondary,
-                                        fontSize = 10.sp,
-                                        lineHeight = 13.5.sp,
+                                        fontSize = 11.sp,
+                                        lineHeight = 14.5.sp,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -264,9 +264,9 @@ internal fun KernelNetworkStackCard(
                     ) {
                         Text(
                             text = "Tips BBR: BBR bekerja paling stabil jika dipasangkan dengan qdisc 'fq' atau 'fq_codel', bukan pfifo_fast.",
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             color = AccentOrange,
-                            lineHeight = 14.5.sp,
+                            lineHeight = 15.sp,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                         )
                     }
@@ -287,30 +287,38 @@ internal fun KernelNetworkStackCard(
                     reason = "Kernel tidak mengekspos node /proc/sys/net/core/default_qdisc."
                 )
             } else {
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    qdiscs.forEach { q ->
-                        val selected = q.equals(currentQdisc, ignoreCase = true)
-                        Surface(
-                            onClick = { viewModel.setNetworkQdisc(q) },
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (selected) AccentPurple.copy(alpha = 0.16f) else BgSurfaceLowest,
-                            border = BorderStroke(if (selected) 1.2.dp else 0.7.dp, if (selected) AccentPurple else BorderSubtle),
-                            modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                    qdiscs.chunked(2).forEach { rowQdiscs ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
-                                Text(
-                                    text = q,
-                                    fontSize = 11.5.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) AccentPurple else TextPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                            rowQdiscs.forEach { q ->
+                                val selected = q.equals(currentQdisc, ignoreCase = true)
+                                Surface(
+                                    onClick = { viewModel.setNetworkQdisc(q) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (selected) AccentPurple.copy(alpha = 0.16f) else BgSurfaceLowest,
+                                    border = BorderStroke(if (selected) 1.2.dp else 0.7.dp, if (selected) AccentPurple else BorderSubtle),
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
+                                        Text(
+                                            text = q,
+                                            fontSize = 11.5.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (selected) AccentPurple else TextPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
                             }
+                            if (rowQdiscs.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
                 }
@@ -456,7 +464,7 @@ internal fun PrivateDnsCard(
                                 else -> "Menggunakan resolver standar Wi-Fi atau operator"
                             },
                             color = TextSecondary,
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             fontFamily = if (uiState.privateDnsMode == "hostname") FontFamily.Monospace else FontFamily.Default,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -486,7 +494,7 @@ internal fun PrivateDnsCard(
                         shape = RoundedCornerShape(10.dp),
                         color = if (selected) clr.copy(alpha = 0.16f) else BgSurfaceLowest,
                         border = BorderStroke(if (selected) 1.2.dp else 0.7.dp, if (selected) clr else BorderSubtle),
-                        modifier = Modifier.weight(1f).heightIn(min = 46.dp)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
                             Text(
@@ -515,7 +523,7 @@ internal fun PrivateDnsCard(
                         shape = RoundedCornerShape(10.dp),
                         color = if (selected) clr.copy(alpha = 0.16f) else BgSurfaceLowest,
                         border = BorderStroke(if (selected) 1.2.dp else 0.7.dp, if (selected) clr else BorderSubtle),
-                        modifier = Modifier.weight(1f).heightIn(min = 46.dp)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
                             Text(
@@ -616,7 +624,7 @@ internal fun AdbKeepAliveCard(
                         shape = RoundedCornerShape(10.dp),
                         color = if (isSelected) AccentGreen.copy(alpha = 0.16f) else BgSurfaceLowest,
                         border = BorderStroke(if (isSelected) 1.2.dp else 0.7.dp, if (isSelected) AccentGreen else BorderSubtle),
-                        modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) {
                         Box(
                             contentAlignment = Alignment.Center,
@@ -704,7 +712,7 @@ internal fun AdbKeepAliveCard(
                             )
                             Text(
                                 text = if (uiState.isAdbListening) "Tersambung" else "Memulihkan...",
-                                fontSize = 10.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (uiState.isAdbListening) AccentGreen else AccentOrange
                             )

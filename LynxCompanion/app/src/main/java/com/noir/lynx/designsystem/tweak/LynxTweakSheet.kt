@@ -11,14 +11,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import com.noir.lynx.designsystem.controls.SafeSlider as Slider
 import androidx.compose.material3.SliderDefaults
@@ -74,8 +79,8 @@ fun LynxTweakSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFA0D1017),
-        scrimColor = Color.Black.copy(alpha = 0.65f),
+        containerColor = com.noir.lynx.designsystem.theme.BgModalSheet,
+        scrimColor = Color.Black.copy(alpha = 0.68f),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = {
             Surface(
@@ -87,11 +92,14 @@ fun LynxTweakSheet(
             ) {}
         }
     ) {
+        val activeAccent = MaterialTheme.colorScheme.primary
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 36.dp)
+                .padding(bottom = 24.dp)
         ) {
             // Header: Category Tag & Reset to Default Button
             Row(
@@ -101,15 +109,15 @@ fun LynxTweakSheet(
             ) {
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = AccentCyan.copy(alpha = 0.12f),
-                    border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.3f))
+                    color = activeAccent.copy(alpha = 0.12f),
+                    border = BorderStroke(0.8.dp, activeAccent.copy(alpha = 0.3f))
                 ) {
                     Text(
                         text = config.category.uppercase(),
-                        fontSize = 9.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AccentCyan,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        color = activeAccent,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
 
@@ -119,17 +127,17 @@ fun LynxTweakSheet(
                         sliderValue = config.defaultValue
                         config.onApply(config.defaultValue)
                     },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                    modifier = Modifier.height(28.dp)
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Refresh,
                         contentDescription = null,
                         tint = TextSecondary,
-                        modifier = Modifier.size(12.dp)
+                        modifier = Modifier.size(16.dp)
                     )
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.restore_default), fontSize = 10.5.sp, color = TextSecondary)
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.restore_default), fontSize = 12.sp, color = TextSecondary)
                 }
             }
 
@@ -165,7 +173,7 @@ fun LynxTweakSheet(
                             ) {
                                 Text(
                                     text = config.statusInfo,
-                                    fontSize = 9.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = AccentCyan,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -186,9 +194,9 @@ fun LynxTweakSheet(
             Spacer(Modifier.height(10.dp))
             Text(
                 text = config.description,
-                fontSize = 10.5.sp,
+                fontSize = 12.sp,
                 color = TextSecondary,
-                lineHeight = 15.sp
+                lineHeight = 17.sp
             )
 
             // Guidance Note Card
@@ -201,21 +209,21 @@ fun LynxTweakSheet(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = Icons.Default.Info,
                             contentDescription = null,
                             tint = AccentCyan,
-                            modifier = Modifier.size(15.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = config.guideNote,
-                            fontSize = 10.sp,
+                            fontSize = 11.5.sp,
                             color = TextSecondary,
-                            lineHeight = 14.sp
+                            lineHeight = 16.sp
                         )
                     }
                 }
@@ -228,7 +236,7 @@ fun LynxTweakSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(stringResource(R.string.manual_precision_tuning), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                Text(stringResource(R.string.manual_precision_tuning), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
                 Surface(
                     shape = RoundedCornerShape(6.dp),
                     color = AccentCyan.copy(alpha = 0.12f),
@@ -305,8 +313,8 @@ fun LynxDualTweakSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFA0D1017),
-        scrimColor = Color.Black.copy(alpha = 0.65f),
+        containerColor = com.noir.lynx.designsystem.theme.BgModalSheet,
+        scrimColor = Color.Black.copy(alpha = 0.68f),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = {
             Surface(
@@ -318,11 +326,14 @@ fun LynxDualTweakSheet(
             ) {}
         }
     ) {
+        val activeAccent = MaterialTheme.colorScheme.primary
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 36.dp)
+                .padding(bottom = 24.dp)
         ) {
             // Header: Category Tag & Reset to Default Button
             Row(
@@ -332,15 +343,15 @@ fun LynxDualTweakSheet(
             ) {
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = AccentCyan.copy(alpha = 0.12f),
-                    border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.3f))
+                    color = activeAccent.copy(alpha = 0.12f),
+                    border = BorderStroke(0.8.dp, activeAccent.copy(alpha = 0.3f))
                 ) {
                     Text(
                         text = config.category.uppercase(),
-                        fontSize = 9.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AccentCyan,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        color = activeAccent,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
 
@@ -353,17 +364,17 @@ fun LynxDualTweakSheet(
                         lastInteractionTime2 = now
                         config.onResetAll()
                     },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                    modifier = Modifier.height(28.dp)
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Refresh,
                         contentDescription = null,
                         tint = TextSecondary,
-                        modifier = Modifier.size(12.dp)
+                        modifier = Modifier.size(16.dp)
                     )
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.restore_default), fontSize = 10.5.sp, color = TextSecondary)
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.restore_default), fontSize = 12.sp, color = TextSecondary)
                 }
             }
 
@@ -379,9 +390,9 @@ fun LynxDualTweakSheet(
             Spacer(Modifier.height(6.dp))
             Text(
                 text = config.description,
-                fontSize = 10.5.sp,
+                fontSize = 12.sp,
                 color = TextSecondary,
-                lineHeight = 15.sp
+                lineHeight = 17.sp
             )
 
             // Optional Live Status Badge (e.g. Hysteresis Buffer)
@@ -407,7 +418,7 @@ fun LynxDualTweakSheet(
                         Text(
                             text = config.liveStatus,
                             color = if (config.liveStatusSafe) AccentGreen else AccentOrange,
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -447,9 +458,9 @@ fun LynxDualTweakSheet(
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = config.item1.guideNote,
-                            fontSize = 9.5.sp,
+                            fontSize = 11.5.sp,
                             color = TextSecondary,
-                            lineHeight = 14.sp
+                            lineHeight = 16.sp
                         )
                     }
 
@@ -511,9 +522,9 @@ fun LynxDualTweakSheet(
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = config.item2.guideNote,
-                            fontSize = 9.5.sp,
+                            fontSize = 11.5.sp,
                             color = TextSecondary,
-                            lineHeight = 14.sp
+                            lineHeight = 16.sp
                         )
                     }
 

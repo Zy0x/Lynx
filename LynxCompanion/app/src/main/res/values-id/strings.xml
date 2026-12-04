@@ -5543,4 +5543,228 @@
     <string name="legacy_polish_43e4b5c9d65802" formatted="false">0.25x (Kilat)</string>
     <string name="legacy_polish_8d06e2afea2ece" formatted="false">Tersimpan permanen lintas sesi</string>
     <string name="polish_maks_c">Maks %1$s°C</string>
+    <string name="legacy_md3_8baf200ee4f4c1" formatted="false">0% – 85% • Pengisian optimal sesuai batas charger</string>
+    <string name="legacy_md3_54d62e0a9f7d1a" formatted="false">200% (Maks)</string>
+    <string name="legacy_md3_08b1dfc1ccf760" formatted="false">Abaikan efek DSP vendor untuk mengatasi suara pecah, sember, atau pemutar musik crash.</string>
+    <string name="legacy_md3_8373c0b5fcf5bb" formatted="false">Adreno Frekuensi Aktif</string>
+    <string name="legacy_md3_3230cfc8caa2b0" formatted="false">Aktif (1)</string>
+    <string name="legacy_md3_dc2d9bb654bde2" formatted="false">Aktifkan GPU Mode Ekstrem?</string>
+    <string name="legacy_md3_d2756b23c78866" formatted="false">Aktifkan Spatializer Android &amp; alokasi uClamp efek 3D untuk separasi arah suara.</string>
+    <string name="legacy_md3_abc9d79b9461ba" formatted="false">Aktifkan ekstensi aptX Adaptive R2.2 &amp; dual-stream TWS+ untuk menekan delay suara.</string>
+    <string name="legacy_md3_e3eefb3cd26ddb" formatted="false">Aktifkan resampler AudioFlinger kualitas tertinggi &amp; offload PCM 24-bit ke DAC.</string>
+    <string name="legacy_md3_91edc35323819b" formatted="false">Aktifkan suara 32 kHz &amp; matikan NREC vendor agar audio game tidak mendem saat mic aktif.</string>
+    <string name="legacy_md3_a698345ab0331f" formatted="false">Anda akan menuliskan berkas langsung ke partisi fisik. Pastikan daya baterai mencukupi.</string>
+    <string name="legacy_md3_406de9f1bb0236" formatted="false">Android Dropbox merekam kegagalan eksekusi aplikasi atau watchdog timeout. Saat ini sistem bersih tanpa riwayat crash.</string>
+    <string name="legacy_md3_cbc9e12ca79568" formatted="false">Aplikasi / Proses Aktif</string>
+    <string name="legacy_md3_fa83dc5e0a49dc" formatted="false">Arus masuk maks</string>
+    <string name="legacy_md3_0afd6ffdfe25e6" formatted="false">Auto Pre-Flash Backup aktif: partisi lama dicadangkan otomatis sebelum penulisan blok.</string>
+    <string name="legacy_md3_bb252acb7aff72" formatted="false">Batalkan &amp; Tutup</string>
+    <string name="legacy_md3_385a5154412fdd" formatted="false">Batalkan Benchmark Berjalan?</string>
+    <string name="legacy_md3_0be8b25c0e15a5" formatted="false">Batas 75°C mengaktifkan mode Safety Dominant dan menonaktifkan software throttling OEM. Disarankan menggunakan pendingin eksternal.</string>
+    <string name="legacy_md3_801a1f920ec876" formatted="false">Belum ada entri log daemon.</string>
+    <string name="legacy_md3_1dba44baba0d09" formatted="false">Belum ada log untuk disalin</string>
+    <string name="legacy_md3_96edcdb44b1e3e" formatted="false">Beralihlah ke game dan gerakkan kamera 3D atau gameplay untuk merekam kestabilan frame pacing.</string>
+    <string name="legacy_md3_ea9ca712ad81ea" formatted="false">Beralihlah ke game dan lakukan rotasi kamera 3D atau gameplay intensif.</string>
+    <string name="legacy_md3_005aeb9370ca44" formatted="false">Berjalan dalam Mode Root Mandiri. Untuk mengaktifkan Smart-AI daemon &amp; Charging Bypass, pasang modul root Lynx.</string>
+    <string name="legacy_md3_be4c8eec97665b" formatted="false">Bersihkan Buffer Log?</string>
+    <string name="legacy_md3_1fe16780b85d32" formatted="false">Bersihkan Sekarang</string>
+    <string name="legacy_md3_d91b353cc746f5" formatted="false">Bersihkan Shader Cache GPU?</string>
+    <string name="legacy_md3_ae331bd6b67802" formatted="false">Cadangan disimpan di /sdcard/Lynx/backups/ dan dapat dipulihkan langsung tanpa PC.</string>
+    <string name="legacy_md3_8ef58c8a28b18a" formatted="false">Cadangkan partisi aktif otomatis sebelum penulisan</string>
+    <string name="legacy_md3_c79669695ea64f" formatted="false">Cegah codec ALSA/ASoC tidur terlalu cepat saat jeda agar bebas bunyi \'pop/klik\'.</string>
+    <string name="legacy_md3_ad29ec1d91caae" formatted="false">Cegah pengalihan suara otomatis ke port USB-C saat memasang cooler, hub, atau dock.</string>
+    <string name="legacy_md3_b863af0cf2a2ab" formatted="false">Clock Puncak</string>
+    <string name="legacy_md3_b756c307fefacd" formatted="false">Daya &amp; Suhu</string>
+    <string name="legacy_md3_5e28bfe2b0ce65" formatted="false">Decoding hardware tersedia via OpenMAX (OMX), sedangkan Codec2 berjalan di software. Pilih \'Kompatibilitas OMX\' agar pemutaran video lebih stabil dan hemat daya.</string>
+    <string name="legacy_md3_908a2ef03cd457" formatted="false">Driver GPU melompat secara diskrit antar level OPP di atas. Batas frekuensi maksimum pada Tab Tuning mengunci frekuensi ke level hardware ini.</string>
+    <string name="legacy_md3_f0c7ab74f3784e" formatted="false">Ekspor</string>
+    <string name="legacy_md3_589985ae479dba" formatted="false">Evaluasi efisiensi daya saat memilih inti. Matikan untuk throughput murni</string>
+    <string name="legacy_md3_555c5e132c097c" formatted="false">FPS selalu disematkan sebagai halaman utama. Pilih metrik lain di bawah untuk menambah halaman kapsul.</string>
+    <string name="legacy_md3_4e701d60fc6d73" formatted="false">Fitur Bypass Charging membutuhkan pasokan daya langsung dari kabel charger.\n\nMengaktifkan bypass saat kabel terlepas dapat menyebabkan drop daya mendadak.\n\nHubungkan kabel charger terlebih dahulu.</string>
+    <string name="legacy_md3_a29a27acbe69cf" formatted="false">Gandakan kehalusan tombol volume media dari 15 menjadi 30 langkah.</string>
+    <string name="legacy_md3_b7522bdac25000" formatted="false">Gunakan System BT Audio HAL &amp; nonaktifkan A2DP offload untuk mengatasi TWS bisu di GSI.</string>
+    <string name="legacy_md3_c06be568ca2af3" formatted="false">Gunakan decoder software bila driver video hardware mengalami artefak atau glitch.</string>
+    <string name="legacy_md3_858f86b4b195a1" formatted="false">Gunakan kebijakan audio CAF alternatif untuk memperbaiki rute speaker dan headset.</string>
+    <string name="legacy_md3_13100c73436736" formatted="false">Gunakan ranking bawaan Android AOSP dengan mengembalikan properti decoding ke stok.</string>
+    <string name="legacy_md3_db15f4dcca87ea" formatted="false">Handler phh-prop-handler.sh aktif — kebijakan GSI langsung memicu hook native PHH.</string>
+    <string name="legacy_md3_55a1cc68678a84" formatted="false">Hapus Aturan Grafis?</string>
+    <string name="legacy_md3_4a65a29d81ad20" formatted="false">Hash SHA-256 disalin ke papan klip</string>
+    <string name="legacy_md3_63d7e545dcb90f" formatted="false">Hasil uji saat ini akan menimpa data patokan sebelumnya sebagai acuan pembanding sebelum vs sesudah tuning.</string>
+    <string name="legacy_md3_e59fb3b2ba4626" formatted="false">Ikuti batas frame dinamis bawaan sistem</string>
+    <string name="legacy_md3_5b919e7223b766" formatted="false">Izinkan binder thread pada panggilan masuk agar telepon tidak membeku atau bisu.</string>
+    <string name="legacy_md3_ec7305bb775c5a" formatted="false">Jaga sinkronisasi sinyal A2DP &amp; naikkan prioritas proses Bluetooth agar suara TWS stabil.</string>
+    <string name="legacy_md3_476e9333f5d99c" formatted="false">Jalankan</string>
+    <string name="legacy_md3_b68f524d669736" formatted="false">Jalankan benchmark di atas untuk menyimpan hasil pengujian pertama.</string>
+    <string name="legacy_md3_5c4da701a62fbc" formatted="false">Jendela Apung</string>
+    <string name="legacy_md3_52c14ba8b0fab0" formatted="false">Kapsul Atas</string>
+    <string name="legacy_md3_f1f6a389e64c41" formatted="false">Kapsul Bawah</string>
+    <string name="legacy_md3_3d854f9cf7f703" formatted="false">Kembalikan Audio ke Standar OEM?</string>
+    <string name="legacy_md3_26431dab87db9b" formatted="false">Kembalikan CPU, GPU, governor &amp; I/O ke bawaan OEM</string>
+    <string name="legacy_md3_f2657cd28fe180" formatted="false">Kembalikan CPU, GPU, thermal &amp; I/O ke standar OEM tanpa mengubah partisi.</string>
+    <string name="legacy_md3_fd1831f1172c25" formatted="false">Kernel Sound Control Aktif</string>
+    <string name="legacy_md3_d0c4fa1a51a4f0" formatted="false">Kernel mengelola C-States otomatis saat layar mati untuk menekan konsumsi siaga.</string>
+    <string name="legacy_md3_4e728f0dbe1c00" formatted="false">Kesehatan Sel Baterai (SoH)</string>
+    <string name="legacy_md3_f366319f89cd2f" formatted="false">Kirim audio langsung ke chip suara tanpa antrean mixer untuk menekan delay game.</string>
+    <string name="legacy_md3_df3eeb2b3690be" formatted="false">Kompilasi dmesg, logcat &amp; sysfs ke /sdcard/Lynx/</string>
+    <string name="legacy_md3_d69621963f9358" formatted="false">Komputasi &amp; Grafis</string>
+    <string name="legacy_md3_2c71ca352e4d6f" formatted="false">Kontrol profil LE Audio LC3; matikan bila TWS mengalami putus-sambung di GSI.</string>
+    <string name="legacy_md3_b9d96b4e353c5a" formatted="false">Laporan benchmark disalin ke papan klip</string>
+    <string name="legacy_md3_09527b5f6dd726" formatted="false">Laporan error aplikasi dari Android Dropbox</string>
+    <string name="legacy_md3_576465cd31d48c" formatted="false">Laporan telemetri baterai disalin ke papan klip</string>
+    <string name="legacy_md3_1eccd8837adfa7" formatted="false">Layanan audio Android akan dimuat ulang untuk mengatasi lag atau glitch suara. Pemutaran media atau panggilan suara dapat terjeda sesaat.</string>
+    <string name="legacy_md3_d021fbbaa58803" formatted="false">Layanan audioserver dan HAL Bluetooth akan dimuat ulang agar perubahan properti langsung aktif. Pemutaran media atau panggilan suara dapat terjeda beberapa detik.</string>
+    <string name="legacy_md3_a4f297a13c3fe6" formatted="false">Layanan media berhasil dipulihkan &amp; mediaserver dimulai ulang.</string>
+    <string name="legacy_md3_a8f9f7a097846a" formatted="false">Lihat Detail</string>
+    <string name="legacy_md3_e5587a9521c9f6" formatted="false">Log Kernel Panic disalin ke papan klip</string>
+    <string name="legacy_md3_9fb1b3d9c3b1c5" formatted="false">Log Live Dmesg disalin ke papan klip</string>
+    <string name="legacy_md3_25852ff8edf003" formatted="false">Log Lynx Daemon disalin ke papan klip</string>
+    <string name="legacy_md3_c05fce765e5a9b" formatted="false">Mali GED Frekuensi Aktif</string>
+    <string name="legacy_md3_b845857adef5b2" formatted="false">Manajemen Daya Layar Mati</string>
+    <string name="legacy_md3_a6bc7391e1ee77" formatted="false">Masuk ke status deep sleep segera setelah layar dimatikan</string>
+    <string name="legacy_md3_21c35fd438692b" formatted="false">Matikan antrean buffer besar agar suara game dan video diputar secara real-time.</string>
+    <string name="legacy_md3_9f75e59f0dcde2" formatted="false">Matikan pemrosesan dual-mic Fluence bila suara rekaman atau telepon terdengar robotik.</string>
+    <string name="legacy_md3_7946846a043e1d" formatted="false">Matikan rute voice_call_in bermasalah saat suara panggilan atau mikrofon hilang.</string>
+    <string name="legacy_md3_fdfd8ae96c415b" formatted="false">Memulai proses flashing AnyKernel3...\n</string>
+    <string name="legacy_md3_b501c4d718929f" formatted="false">Merekam Timestamps...</string>
+    <string name="legacy_md3_ed44957e53e886" formatted="false">Mengubah SELinux ke mode Permissive menonaktifkan penegakan akses wajib Android sehingga perlindungan partisi sistem terhadap eksploitasi menurun.\n\nApakah Anda yakin ingin melanjutkan?</string>
+    <string name="legacy_md3_c803fea0b94f0c" formatted="false">Mengukur frame timestamps langsung dari SurfaceFlinger untuk mendeteksi micro-stutter, jank, dan korelasi thermal throttling GPU.</string>
+    <string name="legacy_md3_9612e093b2057a" formatted="false">Mode Ekstrem akan mengunci seluruh core CPU pada frekuensi clock tertinggi dan menonaktifkan idle downclock. Disarankan memakai pendingin eksternal (phone cooler).</string>
+    <string name="legacy_md3_2e7ecc3a736a60" formatted="false">Mode Ekstrem aktif: seluruh core terkunci pada clock puncak tanpa batas daya OEM.</string>
+    <string name="legacy_md3_038af024d895f1" formatted="false">Mode Ekstrem mengunci GPU pada clock maksimum dan menonaktifkan downclock agresif. Suhu SoC &amp; baterai akan meningkat cepat — gunakan pendingin eksternal.</string>
+    <string name="legacy_md3_0f20f09b7be86e" formatted="false">Mode Ekstrem mengunci GPU pada clock maksimum dengan potensi panas tinggi. Disarankan memakai pendingin eksternal.</string>
+    <string name="legacy_md3_a3bfa7214ff160" formatted="false">Mode Freeform ROM Native aktif: preset &amp; slider lebar/tinggi (%) hanya berlaku untuk Standalone Engine (Lynx Virtual). Freeform ROM menggunakan tata letak bawaan sistem Android.</string>
+    <string name="legacy_md3_9cff74875bc5d0" formatted="false">Mode Refresh Rate (Kontrol di Tab Tuning)</string>
+    <string name="legacy_md3_1be17a5c9c49a6" formatted="false">Mode daya penuh (Class-AB) pada amplifier DAC untuk menekan distorsi di volume tinggi.</string>
+    <string name="legacy_md3_c77a1b945b7da2" formatted="false">Mode ini menonaktifkan software throttling OEM dan menaikkan batas suhu ke 75°C. Gunakan pendingin eksternal agar suhu baterai dan SoC tetap aman. Proteksi darurat kernel tetap aktif.</string>
+    <string name="legacy_md3_b6631fb8c6b005" formatted="false">Modul kernel sound_control tidak tersedia; penguatan sinyal diatur otomatis oleh driver codec.</string>
+    <string name="legacy_md3_4af42223104e87" formatted="false">Mulai pengujian di atas lalu tekan \'Hentikan &amp; Catat Sesi\' untuk menyimpan riwayat.</string>
+    <string name="legacy_md3_65136327f67922" formatted="false">Naikkan bandwidth codec SBC ke Dual-Channel HD (~452–551 kbps) untuk TWS non-LDAC.</string>
+    <string name="legacy_md3_d21ac33b0f1b14" formatted="false">Naikkan clock seketika saat membaca storage untuk mempercepat loading</string>
+    <string name="legacy_md3_c044dffddaf185" formatted="false">Nilai sched_load_boost (-100 s/d +100). Nilai positif pada core Big memprioritaskan thread render berat pada kluster performa.</string>
+    <string name="legacy_md3_9bb114034aad3b" formatted="false">Nonaktif (0)</string>
+    <string name="legacy_md3_730a711ed3b6b1" formatted="false">Nonaktifkan fallback software Codec2 dan utamakan hardware OMX untuk efisiensi daya.</string>
+    <string name="legacy_md3_8713dc8dfdd376" formatted="false">Otomasi &amp; Overlay</string>
+    <string name="legacy_md3_0c3f6ede14e6eb" formatted="false">Otomasi Siaga • Lynx Deity</string>
+    <string name="legacy_md3_df4cba8d9a5eea" formatted="false">Override frekuensi kluster dibatasi oleh kernel OEM perangkat ini.</string>
+    <string name="legacy_md3_249450cb72252d" formatted="false">Overlay</string>
+    <string name="legacy_md3_417531b30118d4" formatted="false">PENGISIAN</string>
+    <string name="legacy_md3_115f7416662ab5" formatted="false">Padatkan ZRAM, drop_caches 3 &amp; bersihkan log crash</string>
+    <string name="legacy_md3_963965bb2aba74" formatted="false">Partisi hardware berhasil diperbarui dan disinkronkan. Reboot perangkat agar kernel atau citra baru aktif.</string>
+    <string name="legacy_md3_3fff6b098cea3b" formatted="false">Pembersihan cache memori, defragmentasi SQLite, dan pemulihan parameter kernel.</string>
+    <string name="legacy_md3_0d02e68f43f49f" formatted="false">Penguatan Headphone, Speaker, dan Mikrofon pada register kernel akan dikembalikan ke level netral 0 dB.</string>
+    <string name="legacy_md3_e5a02302e3a315" formatted="false">Perangkat akan dimulai ulang ke bootloader (fastboot). Hubungkan USB ke komputer atau tahan tombol daya untuk kembali.</string>
+    <string name="legacy_md3_feb4b014b820e1" formatted="false">Perangkat akan dimulai ulang ke mode recovery. Gunakan tombol volume dan daya untuk navigasi jika sentuh tidak aktif.</string>
+    <string name="legacy_md3_34a5422f94054e" formatted="false">Perbarui Patokan Speedtest?</string>
+    <string name="legacy_md3_791e6c4add1897" formatted="false">Perintah Doze Deep Sleep (force-idle) dikirim ke sistem.</string>
+    <string name="legacy_md3_b75583a9e32acf" formatted="false">Perkecil buffer offload DAC (32 KB) agar detail musik lebih presisi dan bebas jitter.</string>
+    <string name="legacy_md3_6134f8c200e702" formatted="false">Pilih berkas .ZIP (AnyKernel3) atau .IMG untuk ditulis secara aman ke partisi boot target.</string>
+    <string name="legacy_md3_913abdc36825f3" formatted="false">Pilih partisi fisik untuk dicadangkan sebagai .img di /sdcard/Lynx/backups/.</string>
+    <string name="legacy_md3_e72cf152b1d211" formatted="false">Pilih versi protokol kontrol media AVRCP untuk kompatibilitas tombol TWS &amp; head-unit.</string>
+    <string name="legacy_md3_f14fd9ad1b9e9a" formatted="false">Pindahkan proses audio Bluetooth dari DSP vendor ke host Android; solusi TWS bisu/putus di GSI.</string>
+    <string name="legacy_md3_1ad418ee92d465" formatted="false">Pisahkan volume ponsel dan volume internal TWS agar kenaikan suara lebih halus.</string>
+    <string name="legacy_md3_3921512dcb77a1" formatted="false">Prioritas efisiensi daya &amp; suhu dingin</string>
+    <string name="legacy_md3_6e361b4fc181a0" formatted="false">Prioritaskan bangun di inti dengan sleep dangkal untuk respon sentuhan cepat</string>
+    <string name="legacy_md3_61bd3e9b8011f8" formatted="false">Profil decoder berhasil diterapkan</string>
+    <string name="legacy_md3_ae7617c5c8a507" formatted="false">Profil decoder terpilih akan diterapkan dan layanan mediaserver akan dimuat ulang agar perubahan aktif. Pemutaran media atau rekaman aktif mungkin terhenti sejenak.</string>
+    <string name="legacy_md3_0910da6a00943b" formatted="false">Properti decoder media akan disetel ulang dan layanan mediaserver, cameraserver, serta media.swcodec akan dimulai ulang.\n\nPemutaran video, audio, atau kamera yang sedang berjalan akan terhenti sementara.</string>
+    <string name="legacy_md3_3ad88bc979ea6a" formatted="false">Proses Inti Sistem Android</string>
+    <string name="legacy_md3_2105c50c6477bd" formatted="false">Proteksi silikon kernel &amp; cutoff baterai tetap aktif.</string>
+    <string name="legacy_md3_3ad7ae213b2708" formatted="false">Pulihkan Layanan Media?</string>
+    <string name="legacy_md3_1eea3d5309d2a8" formatted="false">Purge</string>
+    <string name="legacy_md3_5260dcbbf003b1" formatted="false">Putus efek libvolumelistener Qualcomm untuk mencegah lonjakan volume atau distorsi.</string>
+    <string name="legacy_md3_69ce2dce014832" formatted="false">Ratakn suhu dengan merotasi thread intensif antar-inti Big</string>
+    <string name="legacy_md3_08fcb1d8d9c44f" formatted="false">Ratakan suhu dengan merotasi thread intensif antar-inti Big</string>
+    <string name="legacy_md3_f49c379324733f" formatted="false">Reboot ke Recovery</string>
+    <string name="legacy_md3_181d961dec69cf" formatted="false">Reload Layanan</string>
+    <string name="legacy_md3_30cba94cf3c7b6" formatted="false">Rentang aman</string>
+    <string name="legacy_md3_0032fc8c699c8a" formatted="false">Reset C-States ke OEM</string>
+    <string name="legacy_md3_32076d96742911" formatted="false">Reset CPU Sets ke OEM</string>
+    <string name="legacy_md3_e5cdd9cbd9e210" formatted="false">Reset Gain Audio ke 0 dB?</string>
+    <string name="legacy_md3_4e5daf2a918aa6" formatted="false">Reset Konfigurasi Thermal OEM?</string>
+    <string name="legacy_md3_c24982ab2e4b41" formatted="false">Reset Penjadwal ke OEM</string>
+    <string name="legacy_md3_1e760bc2c8b071" formatted="false">Ring buffer kernel real-time untuk diagnosa stabilitas.</string>
+    <string name="legacy_md3_72a10dda09ca26" formatted="false">Ringkasan diagnostik disalin ke papan klip</string>
+    <string name="legacy_md3_c5d07ffcdb2eea" formatted="false">SIMULASI KAPSUL MINI OVERLAY</string>
+    <string name="legacy_md3_5f2e33d277ebd3" formatted="false">Salin ringkasan daya, tegangan &amp; audit kapasitas ke papan klip</string>
+    <string name="legacy_md3_52cee9473365b5" formatted="false">Sangat Disarankan [ON] untuk keamanan suhu harian</string>
+    <string name="legacy_md3_b794542507650d" formatted="false">Sangat Disarankan [ON] untuk mencegah frame drop mendadak</string>
+    <string name="legacy_md3_e6fbc54c9b0255" formatted="false">Sangat Disarankan [ON] untuk respons bidikan instan</string>
+    <string name="legacy_md3_46fd6a5f5dd2cf" formatted="false">Saya paham risiko flashing tanpa Auto Pre-Flash Backup.</string>
+    <string name="legacy_md3_68c351652fd726" formatted="false">Seimbang adaptif untuk harian &amp; multitasking</string>
+    <string name="legacy_md3_8f77a8ffca6a7e" formatted="false">Seluruh governor CPU, frekuensi scaling, limit GPU, dan kunci watchdog darurat akan dikembalikan ke setelan aman standar pabrik (OEM).</string>
+    <string name="legacy_md3_993a2a1f7403cb" formatted="false">Seluruh penyesuaian pipeline audio, Bluetooth A2DP/codec, dan perbaikan GSI HAL dari Lynx akan dihapus dan dikembalikan ke setelan awal pabrik.</string>
+    <string name="legacy_md3_45c0a4cf5ea24c" formatted="false">Seluruh riwayat log kernel (dmesg) dan buffer logcat saat ini akan dikosongkan. Tindakan ini tidak dapat dibatalkan.</string>
+    <string name="legacy_md3_284506290f0a44" formatted="false">Semua file cache shader di aplikasi &amp; driver grafis akan dihapus agar dikompilasi ulang secara bersih. Pembukaan awal game mungkin sedikit lebih lama untuk sesi pertama.</string>
+    <string name="legacy_md3_d0873c8e8a2c6b" formatted="false">Semua file cache shader di aplikasi &amp; driver grafis akan dihapus dan dibangun ulang saat aplikasi dibuka kembali.</string>
+    <string name="legacy_md3_8e15730122ee9c" formatted="false">Semua parameter CPU, GPU, governor, thermal, dan I/O tuning akan dikembalikan ke konfigurasi bawaan OEM tanpa memodifikasi partisi flash.</string>
+    <string name="legacy_md3_4872909bd20e33" formatted="false">Semua parameter CPU, GPU, governor, thermal, dan I/O tuning akan dikembalikan ke konfigurasi bawaan OEM.</string>
+    <string name="legacy_md3_94218c8e19ed26" formatted="false">Semua penyesuaian bind-mount dan suntingan manual konfigurasi termal vendor akan dihapus dan dikembalikan ke bawaan pabrik.</string>
+    <string name="legacy_md3_a337be56ce9a40" formatted="false">Sesi benchmark tersimpan lokal untuk meninjau analitik dan grafik frametime.</string>
+    <string name="legacy_md3_3a8b042cf037b4" formatted="false">Sesi pengujian yang dihentikan tersimpan otomatis secara lokal untuk ditinjau kapan saja.</string>
+    <string name="legacy_md3_b7dd36835945d0" formatted="false">Setelah menekan Mulai, beralihlah ke game untuk menguji kestabilan frame pacing.</string>
+    <string name="legacy_md3_1ebf6a08a3404e" formatted="false">Shader cache berhasil dibersihkan &amp; pipeline GPU diperbarui.</string>
+    <string name="legacy_md3_1a6ea41ddf8131" formatted="false">Shader cache lama yang rusak dapat memicu lag scroll dan stutter rendering pada game. Bersihkan cache lama agar GPU mengompilasi ulang shader yang bersih.</string>
+    <string name="legacy_md3_5c0a16e5734ab9" formatted="false">Siaga Frame Rate &amp; Jitter</string>
+    <string name="legacy_md3_83167039536288" formatted="false">Siaga Pengujian Lab</string>
+    <string name="legacy_md3_f03cc5cbfd01e7" formatted="false">Software throttling OEM dinonaktifkan untuk menjaga stabilitas FPS. Batas proteksi silikon kernel &amp; cutoff pengisian daya tetap aktif.</string>
+    <string name="legacy_md3_1a796e8040dd0b" formatted="false">Stack trace crash disalin ke papan klip</string>
+    <string name="legacy_md3_de4b845290e138" formatted="false">Standar pabrik</string>
+    <string name="legacy_md3_3875cec67d6ce5" formatted="false">Status Doze dipulihkan ke mode normal (unforce).</string>
+    <string name="legacy_md3_a5ad768168e99a" formatted="false">Beban Total</string>
+    <string name="legacy_md3_2f0bb302cf41b0" formatted="false">Guard Termal</string>
+    <string name="legacy_md3_8c59b1c901d119" formatted="false">Tampilkan opsi kompatibilitas PHH Treble GSI secara manual pada ROM non-GSI.</string>
+    <string name="legacy_md3_a99ec241cdc32a" formatted="false">Terapkan &amp; Muat Ulang</string>
+    <string name="legacy_md3_21280a2a3afb24" formatted="false">Terapkan 75°C</string>
+    <string name="legacy_md3_1311e001f06157" formatted="false">Terapkan Profil Decoder?</string>
+    <string name="legacy_md3_40ba83bad32a0a" formatted="false">Tidak Terdeteksi</string>
+    <string name="legacy_md3_760ef621237ec9" formatted="false">Tidak ada entri dmesg.</string>
+    <string name="legacy_md3_91adbed62c20f3" formatted="false">Tidak ada laporan force close di Dropbox sistem</string>
+    <string name="legacy_md3_2d7e542585bee5" formatted="false">Tidak ada rekaman kernel panic atau crash kernel pada sesi boot terakhir.</string>
+    <string name="legacy_md3_ddf8288810ad67" formatted="false">Tidak ada wakelock yang menahan sistem. Konsumsi daya siaga optimal.</string>
+    <string name="legacy_md3_1e0b78b409d5a8" formatted="false">Tindakan ini menyinkronkan ulang pembacaan fuel gauge kernel dan mereset riwayat siklus berjalan (SOT, langkah 1%, dan konsumsi aplikasi).</string>
+    <string name="legacy_md3_963d9948111f89" formatted="false">Total Layar Mati (Deep Sleep + Siaga)</string>
+    <string name="legacy_md3_9e3e111cdf768a" formatted="false">Turunkan resolusi render untuk mendongkrak kelancaran game berat tanpa merusak proporsi layar.</string>
+    <string name="legacy_md3_4d2280acabd158" formatted="false">Utamakan decoder hardware OMX sambil mempertahankan dukungan Codec2 yang tersedia.</string>
+    <string name="legacy_md3_1496d38757ff91" formatted="false">[OFF] atau [ON] sesuai preferensi kelancaran UI</string>
+    <string name="legacy_md3_13cd585472635c" formatted="false">[OFF] dengan cooler eksternal, atau [ON] tanpa cooler</string>
+    <string name="legacy_md3_9a86db4ef2005d" formatted="false">[OFF] untuk efisiensi daya saat navigasi ringan</string>
+    <string name="legacy_md3_12b8153210d4f9" formatted="false">[OFF] untuk manajemen arus standar pabrik</string>
+    <string name="legacy_md3_c3407b2e68d56b" formatted="false">[OFF] untuk menjaga konsumsi puncak baterai</string>
+    <string name="legacy_md3_4586321041d110" formatted="false">ekstrem</string>
+    <string name="legacy_md3_f76a8ce1d16fd5" formatted="false">gagal</string>
+    <string name="legacy_md3_410dab37a1aa51" formatted="false">hemat</string>
+    <string name="legacy_md3_7d4b3bdf206604" formatted="false">otomatis</string>
+    <string name="legacy_md3_481fe28c093aa4" formatted="false">seimbang</string>
+    <string name="legacy_md3_4a468c83a26acb" formatted="false">Diagnostik ExoPlayer &amp; pemulihan video browser</string>
+    <string name="legacy_md3_f17044d84be7e9" formatted="false">Aktifkan Safety Dominant (75°C)?</string>
+    <string name="legacy_md3_a8cdd90da04d89" formatted="false">Aktifkan Trip Point 75°C (Dominant)?</string>
+    <string name="legacy_md3_d24753214af0d1" formatted="false">Ambang mitigasi thermal daemon kernel &amp; vendor</string>
+    <string name="legacy_md3_902b23d825a1c7" formatted="false">Inspeksi register charger, keaslian platform &amp; zona termal</string>
+    <string name="legacy_md3_97c159e78ecc10" formatted="false">Buffer mentah kosong.</string>
+    <string name="legacy_md3_8f1ca4287b1bd3" formatted="false">KONSUMSI</string>
+    <string name="legacy_md3_4bdf94e8bd5a61" formatted="false">Kekuatan Getar</string>
+    <string name="legacy_md3_37a771b9e48e1d" formatted="false">PRIMA</string>
+    <string name="legacy_md3_35a6a6bb6d4136" formatted="false">Frame Pacing (SurfaceFlinger)</string>
+    <string name="legacy_md3_e4847d19258922" formatted="false">PENYESUAIAN UKURAN (KHUSUS STANDALONE ENGINE)</string>
+    <string name="legacy_md3_e8060da45cb871" formatted="false">Semua catatan riwayat benchmark akan dihapus.</string>
+    <string name="dyn_md3_9530e03b402d">Peringatan Validasi (%1$s):</string>
+    <string name="dyn_md3_bc963410667c">Laporan sesi #%1$s disalin ke papan klip</string>
+    <string name="dyn_md3_cb032768a14e">Laporan benchmark sesi #%1$s disalin</string>
+    <string name="dyn_md3_a58d20f0c53c">Semua catatan pengujian baterai (%1$s sesi) akan dihapus permanen.</string>
+    <string name="dyn_md3_7642d7adce2f">Semua catatan riwayat benchmark (%1$s sesi) akan dihapus permanen.</string>
+    <string name="dyn_md3_d56be81a81bc">Catatan sesi #%1$s (%2$s, %3$s%% → %4$s%%) akan dihapus permanen.</string>
+    <string name="dyn_md3_693a23ed510d">Pengujian frame pacing masih berjalan (%1$ss tersisa). Menutup studio akan menghentikan sesi tanpa menyimpan hasil.</string>
+    <string name="dyn_md3_e00da81a61cd">Fuel gauge terkalibrasi akurat (%1$s / %2$s mAh, ~%3$s%%). Proteksi sel aktif menjaga kondisi aman.</string>
+    <string name="dyn_md3_7c87e3fde0d8">Kapasitas terbaca %1$s mAh (~%2$s%%). Modulasi arus cerdas aktif melindungi baterai dari panas berlebih.</string>
+    <string name="dyn_md3_6c11b2f9abdb">Trip point vendor disinkronkan ke %1$s°C.</string>
+    <string name="dyn_md3_adfdad16f0e8">%1$s Halaman Kapsul</string>
+    <string name="dyn_md3_9c0920d577eb">FPS selalu disematkan di hal. 1. Geser kapsul ke kiri/kanan untuk melihat %1$s metrik lainnya.</string>
+    <string name="dyn_md3_5cee625c7412">%1$s • Utama</string>
+    <string name="dyn_md3_56bc842255d3">Konfigurasi driver dan refresh rate untuk %1$s akan dikembalikan ke bawaan sistem.</string>
+    <string name="dyn_md3_5d1794b9997d">Pilih varian driver GPU terdeteksi (%1$s)</string>
+    <string name="dyn_md3_6088791c1cef">Tidak ada DNS yang cocok dengan pencarian \"%1$s\". Gunakan input Custom Hostname di bawah jika diperlukan.</string>
+    <string name="dyn_md3_ffa9f9ab8afb">Resolusi Asli: %1$s → Aktif: %2$s</string>
+    <string name="dyn_md3_f852bb2e0c27">Daya baterai • %1$s</string>
+    <string name="dyn_md3_cc934b7b044e">Skala %1$sx (%2$s)</string>
+    <string name="dyn_md3_bb09a6ef5fe0">Patokan: %1$s</string>
 </resources>

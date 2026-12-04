@@ -7,6 +7,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.toggleable
@@ -68,6 +71,7 @@ fun HudMiniSettings(modifier: Modifier = Modifier) {
  * - 4 Expandable Category Bento Cards with 2-column Metric Tiles (>= 48dp)
  * - Semantic Icons, bold labels, monospace unit badges, and tactile haptic feedback.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun HudMetricSelection(
     prefs: HudPreferences,
@@ -76,14 +80,15 @@ internal fun HudMetricSelection(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val accent = MaterialTheme.colorScheme.primary
 
     // Group definitions
-    val metricGroups = remember {
+    val metricGroups = remember(accent) {
         listOf(
             MetricGroupUi(
                 title = "Frame Rate & Layar",
                 icon = Icons.Default.Speed,
-                accentColor = AccentCyan,
+                accentColor = accent,
                 items = listOf(
                     MetricUiItem(HudMetric.FPS, "FPS Game", "FPS", Icons.Default.Speed, "60 FPS"),
                     MetricUiItem(HudMetric.FPS_LOW, "1% Low FPS", "FPS", Icons.Default.Analytics, "54 FPS"),
@@ -138,7 +143,7 @@ internal fun HudMetricSelection(
             Surface(
                 shape = RoundedCornerShape(18.dp),
                 color = BgCard,
-                border = BorderStroke(1.dp, if (prefs.pinned) AccentCyan.copy(alpha = 0.5f) else BorderSubtle),
+                border = BorderStroke(1.dp, if (prefs.pinned) accent.copy(alpha = 0.5f) else BorderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -157,9 +162,9 @@ internal fun HudMetricSelection(
                             modifier = Modifier
                                 .size(44.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(if (prefs.pinned) AccentCyan.copy(alpha = 0.15f) else BgElevated)
+                                .background(if (prefs.pinned) accent.copy(alpha = 0.15f) else BgElevated)
                                 .border(
-                                    BorderStroke(0.8.dp, if (prefs.pinned) AccentCyan.copy(alpha = 0.4f) else BorderSubtle),
+                                    BorderStroke(0.8.dp, if (prefs.pinned) accent.copy(alpha = 0.4f) else BorderSubtle),
                                     RoundedCornerShape(12.dp)
                                 ),
                             contentAlignment = Alignment.Center
@@ -167,7 +172,7 @@ internal fun HudMetricSelection(
                             Icon(
                                 imageVector = Icons.Default.PushPin,
                                 contentDescription = "Pin Overlay",
-                                tint = if (prefs.pinned) AccentCyan else TextSecondary,
+                                tint = if (prefs.pinned) accent else TextSecondary,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -176,7 +181,7 @@ internal fun HudMetricSelection(
                                 text = "PIN LYNX ENGINE MINI",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (prefs.pinned) AccentCyan else TextPrimary,
+                                color = if (prefs.pinned) accent else TextPrimary,
                                 letterSpacing = 0.5.sp
                             )
                             Text(
@@ -194,27 +199,36 @@ internal fun HudMetricSelection(
                             store.pin(it)
                         },
                         colors = SwitchDefaults.colors(
-                            checkedTrackColor = AccentCyan,
-                            checkedThumbColor = Color.White,
+                            checkedTrackColor = accent,
+                            checkedThumbColor = BgDeepOled,
                             uncheckedTrackColor = BgElevated,
-                            uncheckedThumbColor = Color(0xFF9E9E9E)
+                            uncheckedThumbColor = TextSecondary,
+                            uncheckedBorderColor = BorderSubtle
                         ),
-                        modifier = Modifier.height(48.dp)
+                        modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }
             }
         }
 
-        // 2. Interactive Live Preview Mockup Box
+        // 2. Interactive Live Preview Mockup Box (mirrors HudMiniOverlay 1-metric capsule & HudMiniPolicy)
         val allItems = remember(metricGroups) { metricGroups.flatMap { it.items } }
-        val activeSelectedItems = remember(prefs.selected, allItems) {
-            allItems.filter { it.metric.key in prefs.selected }
+        val itemByMetric = remember(allItems) { allItems.associateBy { it.metric } }
+        val capsuleMetrics = remember(prefs.selected) { HudMiniPolicy.metrics(prefs.selected) }
+        val capsuleItems = remember(capsuleMetrics, itemByMetric) {
+            capsuleMetrics.mapNotNull { itemByMetric[it] }
+        }
+        val previewPager = rememberPagerState(pageCount = { capsuleItems.size.coerceAtLeast(1) })
+        LaunchedEffect(capsuleItems.size) {
+            if (previewPager.currentPage >= capsuleItems.size && capsuleItems.isNotEmpty()) {
+                previewPager.scrollToPage(0)
+            }
         }
 
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = Color(0xFF0C1017),
-            border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.35f)),
+            border = BorderStroke(0.8.dp, accent.copy(alpha = 0.35f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
@@ -232,78 +246,104 @@ internal fun HudMetricSelection(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        // Pulsing liveness indicator
                         Box(
                             modifier = Modifier
                                 .size(8.dp)
                                 .clip(CircleShape)
-                                .background(if (activeSelectedItems.isNotEmpty()) AccentGreen else TextSecondary.copy(alpha = 0.4f))
+                                .background(AccentGreen)
                         )
                         Text(
-                            text = "SIMULASI TAMPILAN MINI OVERLAY",
+                            text = "SIMULASI KAPSUL MINI OVERLAY",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AccentCyan,
+                            color = accent,
                             letterSpacing = 0.6.sp
                         )
                     }
 
                     Text(
-                        text = "${activeSelectedItems.size} Terpilih",
-                        fontSize = 10.5.sp,
+                        text = "${capsuleItems.size} Halaman Kapsul",
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = TextSecondary
                     )
                 }
 
-                // Mockup Display Pill
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xCC05080E),
-                    border = BorderStroke(0.6.dp, Color(0x3300FFAA)),
-                    modifier = Modifier.fillMaxWidth()
+                // Live 1-metric-per-page capsule mockup matching HudMiniOverlay.kt
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    if (activeSelectedItems.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Belum ada metrik yang dipilih. Pilih metrik di bawah untuk mengaktifkan telemetri.",
-                                fontSize = 11.sp,
-                                color = TextSecondary.copy(alpha = 0.7f),
-                                lineHeight = 16.sp
-                            )
-                        }
-                    } else {
-                        // Flow row of simulated metrics
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Speed,
-                                contentDescription = null,
-                                tint = AccentCyan,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = activeSelectedItems.joinToString(separator = "  |  ") {
-                                    "${it.title.split(" ").first()}: ${it.sampleValue}"
-                                },
-                                fontSize = 11.5.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFE2E8F0),
-                                maxLines = 2
-                            )
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xD4111318),
+                        border = BorderStroke(0.8.dp, accent.copy(alpha = 0.45f)),
+                        modifier = Modifier.widthIn(min = 128.dp, max = 180.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            HorizontalPager(
+                                state = previewPager,
+                                userScrollEnabled = capsuleItems.size > 1,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { page ->
+                                val item = capsuleItems.getOrNull(page)
+                                if (item != null) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = item.title,
+                                            fontSize = 11.5.sp,
+                                            color = TextSecondary,
+                                            maxLines = 1
+                                        )
+                                        Text(
+                                            text = item.sampleValue,
+                                            fontSize = 14.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (item.metric == HudMetric.FPS) accent else Color.White,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                            if (capsuleItems.size > 1) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 5.dp),
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    capsuleItems.indices.forEach { index ->
+                                        Box(
+                                            modifier = Modifier
+                                                .padding(horizontal = 2.dp)
+                                                .size(if (index == previewPager.currentPage) 8.dp else 4.dp, 3.dp)
+                                                .background(
+                                                    if (index == previewPager.currentPage) accent else TextSecondary.copy(alpha = 0.45f),
+                                                    CircleShape
+                                                )
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
+
+                    Text(
+                        text = if (capsuleItems.size > 1) {
+                            "FPS selalu disematkan di hal. 1. Geser kapsul ke kiri/kanan untuk melihat ${capsuleItems.size - 1} metrik lainnya."
+                        } else {
+                            "FPS selalu disematkan sebagai halaman utama. Pilih metrik lain di bawah untuk menambah halaman kapsul."
+                        },
+                        fontSize = 11.sp,
+                        color = TextSecondary,
+                        lineHeight = 15.5.sp,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }
@@ -337,7 +377,7 @@ internal fun HudMetricSelection(
                     QuickPresetPill(
                         title = "Esport",
                         icon = Icons.Default.Speed,
-                        accentColor = AccentCyan,
+                        accentColor = accent,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             store.selectBatch(setOf("fps", "fps_low", "frame_time"))
@@ -393,7 +433,7 @@ internal fun HudMetricSelection(
         // 4. Expandable Category Bento Cards
         metricGroups.forEach { group ->
             var isExpanded by rememberSaveable(group.title) { mutableStateOf(true) }
-            val groupSelectedCount = group.items.count { it.metric.key in prefs.selected }
+            val groupSelectedCount = group.items.count { it.metric == HudMetric.FPS || it.metric.key in prefs.selected }
 
             Surface(
                 shape = RoundedCornerShape(18.dp),
@@ -414,6 +454,7 @@ internal fun HudMetricSelection(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 isExpanded = !isExpanded
@@ -449,7 +490,7 @@ internal fun HudMetricSelection(
                                 )
                                 Text(
                                     text = "$groupSelectedCount dari ${group.items.size} aktif",
-                                    fontSize = 10.5.sp,
+                                    fontSize = 11.sp,
                                     color = if (groupSelectedCount > 0) group.accentColor else TextSecondary
                                 )
                             }
@@ -467,7 +508,7 @@ internal fun HudMetricSelection(
                             ) {
                                 Text(
                                     text = "$groupSelectedCount/${group.items.size}",
-                                    fontSize = 10.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (groupSelectedCount > 0) group.accentColor else TextSecondary,
                                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
@@ -499,28 +540,40 @@ internal fun HudMetricSelection(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     val first = items[i]
-                                    val isFirstSelected = first.metric.key in prefs.selected
+                                    val isFirstPinned = first.metric == HudMetric.FPS
+                                    val isFirstSelected = isFirstPinned || first.metric.key in prefs.selected
                                     BentoMetricTile(
                                         item = first,
                                         isSelected = isFirstSelected,
+                                        isAlwaysPinned = isFirstPinned,
                                         accentColor = group.accentColor,
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            store.select(first.metric.key, !isFirstSelected)
+                                            if (isFirstPinned) {
+                                                store.select(first.metric.key, true)
+                                            } else {
+                                                store.select(first.metric.key, !isFirstSelected)
+                                            }
                                         },
                                         modifier = Modifier.weight(1f)
                                     )
 
                                     if (i + 1 < items.size) {
                                         val second = items[i + 1]
-                                        val isSecondSelected = second.metric.key in prefs.selected
+                                        val isSecondPinned = second.metric == HudMetric.FPS
+                                        val isSecondSelected = isSecondPinned || second.metric.key in prefs.selected
                                         BentoMetricTile(
                                             item = second,
                                             isSelected = isSecondSelected,
+                                            isAlwaysPinned = isSecondPinned,
                                             accentColor = group.accentColor,
                                             onClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                store.select(second.metric.key, !isSecondSelected)
+                                                if (isSecondPinned) {
+                                                    store.select(second.metric.key, true)
+                                                } else {
+                                                    store.select(second.metric.key, !isSecondSelected)
+                                                }
                                             },
                                             modifier = Modifier.weight(1f)
                                         )
@@ -550,7 +603,7 @@ private fun QuickPresetPill(
         shape = RoundedCornerShape(10.dp),
         color = BgElevated,
         border = BorderStroke(0.7.dp, BorderSubtle),
-        modifier = modifier.heightIn(min = 44.dp)
+        modifier = modifier.heightIn(min = 48.dp)
     ) {
         Row(
             modifier = Modifier
@@ -612,7 +665,8 @@ private fun BentoMetricTile(
     isSelected: Boolean,
     accentColor: Color,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isAlwaysPinned: Boolean = false
 ) {
     Surface(
         onClick = onClick,
@@ -652,8 +706,8 @@ private fun BentoMetricTile(
                     maxLines = 1
                 )
                 Text(
-                    text = item.unit,
-                    fontSize = 9.5.sp,
+                    text = if (isAlwaysPinned) "${item.unit} • Utama" else item.unit,
+                    fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.SemiBold,
                     color = if (isSelected) accentColor else TextSecondary.copy(alpha = 0.5f)
@@ -662,7 +716,11 @@ private fun BentoMetricTile(
 
             // Checkmark indicator
             Icon(
-                imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                imageVector = when {
+                    isAlwaysPinned -> Icons.Default.PushPin
+                    isSelected -> Icons.Default.CheckCircle
+                    else -> Icons.Default.RadioButtonUnchecked
+                },
                 contentDescription = if (isSelected) "Aktif" else "Nonaktif",
                 tint = if (isSelected) accentColor else TextSecondary.copy(alpha = 0.25f),
                 modifier = Modifier.size(17.dp)

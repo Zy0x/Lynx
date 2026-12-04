@@ -258,9 +258,9 @@ fun SettingsTabContent(
                             )
                             IconButton(
                                 onClick = { feedbackBanner = null },
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
-                                Icon(Icons.Default.Close, contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup"), tint = bannerColor, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Close, contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup"), tint = bannerColor, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -321,7 +321,7 @@ fun SettingsTabContent(
                                         "Ketuk Mulai Ulang untuk menghidupkan layanan adaptif"
                                     },
                                     color = TextSecondary,
-                                    fontSize = 10.5.sp,
+                                    fontSize = 11.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -458,7 +458,7 @@ fun SettingsTabContent(
                                         Text(
                                             text = desc,
                                             color = TextSecondary,
-                                            fontSize = 10.5.sp,
+                                            fontSize = 11.sp,
                                             lineHeight = 14.sp,
                                             modifier = Modifier.padding(top = 2.dp)
                                         )
@@ -542,7 +542,7 @@ fun SettingsTabContent(
                                         Text(
                                             text = opt.description,
                                             color = TextSecondary,
-                                            fontSize = 10.5.sp,
+                                            fontSize = 11.sp,
                                             lineHeight = 14.sp
                                         )
                                     }
@@ -738,22 +738,22 @@ fun SettingsTabContent(
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = confirmColor),
-                    modifier = Modifier.heightIn(min = 44.dp)
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text(confirmLabel, color = Color.Black, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                OutlinedButton(
+                TextButton(
                     onClick = { pendingConfirm = null },
-                    border = BorderStroke(0.8.dp, BorderSubtle),
-                    modifier = Modifier.heightIn(min = 44.dp)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text("Batal", color = TextSecondary)
                 }
             },
-            containerColor = BgCard,
-            shape = RoundedCornerShape(16.dp)
+            containerColor = BgModalSheet,
+            shape = RoundedCornerShape(22.dp)
         )
     }
 }
@@ -937,7 +937,7 @@ private fun ConfigActionRow(
                 Text(
                     text = subtitle,
                     color = TextSecondary,
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     lineHeight = 14.sp
                 )
             }
@@ -962,13 +962,17 @@ private fun EcosystemInfoRow(
         Text(
             text = label,
             color = TextSecondary,
-            fontSize = 11.sp,
-            modifier = Modifier.padding(end = 12.dp)
+            fontSize = 12.sp,
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .padding(end = 12.dp),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
         )
         Text(
             text = value,
             color = valueColor,
-            fontSize = 11.5.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Monospace,
             maxLines = 1,

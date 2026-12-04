@@ -145,7 +145,7 @@ fun TelemetryGaugesCard(
                         val gpuLoadText = if (effectiveGpuLoad > 0) "Load ${effectiveGpuLoad}%$archSuffix" else "$scalingTerm$archSuffix"
                         Text(
                             text = gpuLoadText,
-                            fontSize = 10.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
                             color = TextSecondary,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -215,7 +215,7 @@ fun TelemetryGaugesCard(
                     ) {
                         Text(
                             text = if (cpuLoad > 0) "Load ${cpuLoad}% • ${activeCoresCount} Cores" else "Dynamic EAS • ${activeCoresCount} Cores",
-                            fontSize = 10.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
                             color = TextSecondary,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -364,12 +364,12 @@ fun TelemetryMemoryCard(
         ) {
             Text(
                 text = "Tersedia: $freeRamMb MB",
-                fontSize = 9.5.sp,
+                fontSize = 11.sp,
                 color = TextSecondary
             )
             Text(
                 text = "Memori Fisik Utama",
-                fontSize = 9.5.sp,
+                fontSize = 11.sp,
                 color = TextSecondary
             )
         }
@@ -450,12 +450,12 @@ fun TelemetryMemoryCard(
             ) {
                 Text(
                     text = "Bebas: $freeZramMb MB",
-                    fontSize = 9.5.sp,
+                    fontSize = 11.sp,
                     color = TextSecondary
                 )
                 Text(
                     text = "Kompresi RAM Kernel",
-                    fontSize = 9.5.sp,
+                    fontSize = 11.sp,
                     color = TextSecondary
                 )
             }
@@ -491,7 +491,7 @@ fun TelemetryMemoryCard(
                 }
                 Text(
                     text = "Nonaktif (0 MB)",
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     color = TextSecondary
                 )
             }
@@ -576,12 +576,12 @@ fun TelemetryMemoryCard(
             ) {
                 Text(
                     text = "Bebas: $freeSwapMb MB",
-                    fontSize = 9.5.sp,
+                    fontSize = 11.sp,
                     color = TextSecondary
                 )
                 Text(
                     text = "Paging Disk File",
-                    fontSize = 9.5.sp,
+                    fontSize = 11.sp,
                     color = TextSecondary
                 )
             }

@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import com.noir.lynx.R
 import com.noir.lynx.data.BatteryInfoStats
 import com.noir.lynx.designsystem.card.LynxCard
+import com.noir.lynx.designsystem.controls.LynxConfirmDialog
 import com.noir.lynx.designsystem.theme.*
 import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.ui.LynxViewModel
@@ -95,7 +96,10 @@ fun BatteryHardwareCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                    ) {
                         Icon(
                             imageVector = Icons.Default.Favorite,
                             contentDescription = null,
@@ -103,18 +107,22 @@ fun BatteryHardwareCard(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(7.dp))
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Kesehatan Sel Baterai (State of Health)",
-                                fontSize = 10.sp,
-                                color = TextSecondary
+                                text = "Kesehatan Sel Baterai (SoH)",
+                                fontSize = 11.sp,
+                                color = TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = if (soh > 0) "$soh% Kapasitas Utuh" else "Kesehatan Kernel: ${stats.kernelHealthText}",
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = TextPrimary
+                                color = TextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -126,9 +134,10 @@ fun BatteryHardwareCard(
                     ) {
                         Text(
                             text = stats.healthVerdictBadge.ifBlank { stats.kernelHealthText },
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = sohAccent,
+                            maxLines = 1,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                         )
                     }
@@ -161,13 +170,16 @@ fun BatteryHardwareCard(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = if (lostMah > 0) "Degradasi sel: $wear% (-$lostMah mAh)" else "Degradasi sel: 0% (Kapasitas penuh)",
-                            fontSize = 10.sp,
-                            color = TextSecondary
+                            text = if (lostMah > 0) "Degradasi sel: $wear% (-$lostMah mAh)" else "Degradasi sel: 0% (Utuh)",
+                            fontSize = 11.sp,
+                            color = TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
                         )
                         Text(
                             text = stats.remainingCycleEstimateText,
-                            fontSize = 10.sp,
+                            fontSize = 11.sp,
                             color = TextSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -194,8 +206,10 @@ fun BatteryHardwareCard(
                     Text(
                         text = stringResource(R.string.battery_design_capacity),
                         style = MaterialTheme.typography.labelSmall,
-                        fontSize = 10.sp,
-                        color = TextSecondary
+                        fontSize = 11.sp,
+                        color = TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(3.dp))
                     Text(
@@ -207,7 +221,7 @@ fun BatteryHardwareCard(
                     if (designWh > 0f) {
                         Text(
                             text = String.format(Locale.US, "≈ %.1f Wh (3.85V)", designWh),
-                            fontSize = 9.5.sp,
+                            fontSize = 11.sp,
                             color = TextSecondary
                         )
                     }
@@ -224,8 +238,10 @@ fun BatteryHardwareCard(
                     Text(
                         text = stringResource(R.string.battery_full_charge_capacity),
                         style = MaterialTheme.typography.labelSmall,
-                        fontSize = 10.sp,
-                        color = TextSecondary
+                        fontSize = 11.sp,
+                        color = TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(3.dp))
                     Text(
@@ -237,7 +253,7 @@ fun BatteryHardwareCard(
                     if (fullWh > 0f) {
                         Text(
                             text = String.format(Locale.US, "≈ %.1f Wh aktual", fullWh),
-                            fontSize = 9.5.sp,
+                            fontSize = 11.sp,
                             color = TextSecondary
                         )
                     }
@@ -261,8 +277,10 @@ fun BatteryHardwareCard(
                     Text(
                         text = stringResource(R.string.battery_remaining_charge),
                         style = MaterialTheme.typography.labelSmall,
-                        fontSize = 10.sp,
-                        color = TextSecondary
+                        fontSize = 11.sp,
+                        color = TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(3.dp))
                     Text(
@@ -284,8 +302,10 @@ fun BatteryHardwareCard(
                     Text(
                         text = stringResource(R.string.battery_cycle_count),
                         style = MaterialTheme.typography.labelSmall,
-                        fontSize = 10.sp,
-                        color = TextSecondary
+                        fontSize = 11.sp,
+                        color = TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(3.dp))
                     Text(
@@ -340,61 +360,129 @@ fun BatteryHardwareCard(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(stringResource(R.string.battery_fuel_gauge_chip), style = MaterialTheme.typography.bodySmall, fontSize = 11.sp, color = TextSecondary)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.battery_fuel_gauge_chip),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontSize = 11.5.sp,
+                        color = TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                    )
                     Text(
                         text = stats.fuelGaugeChip,
                         style = MaterialTheme.typography.bodySmall,
-                        fontSize = 11.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AccentBlue
+                        color = AccentBlue,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(stringResource(R.string.battery_tech_kernel_health), style = MaterialTheme.typography.bodySmall, fontSize = 11.sp, color = TextSecondary)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.battery_tech_kernel_health),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontSize = 11.5.sp,
+                        color = TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                    )
                     Text(
                         text = "${stats.technology} • ${stats.kernelHealthText}",
                         style = MaterialTheme.typography.bodySmall,
-                        fontSize = 11.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary
+                        color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 if (stats.batteryResistanceMohm > 0) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Resistansi Internal Sel (ESR)", style = MaterialTheme.typography.bodySmall, fontSize = 11.sp, color = TextSecondary)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Resistansi Internal Sel (ESR)",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontSize = 11.5.sp,
+                            color = TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        )
                         Text(
                             text = "${stats.batteryResistanceMohm} mΩ",
                             style = MaterialTheme.typography.bodySmall,
-                            fontSize = 11.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AccentCyan
+                            color = AccentCyan,
+                            maxLines = 1
                         )
                     }
                 }
                 if (stats.averageCurrentMa != 0) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Arus Rata-rata BMS", style = MaterialTheme.typography.bodySmall, fontSize = 11.sp, color = TextSecondary)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Arus Rata-rata BMS",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontSize = 11.5.sp,
+                            color = TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        )
                         Text(
                             text = "${stats.averageCurrentMa} mA",
                             style = MaterialTheme.typography.bodySmall,
-                            fontSize = 11.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (stats.averageCurrentMa > 0) AccentGreen else AccentOrange
+                            color = if (stats.averageCurrentMa > 0) AccentGreen else AccentOrange,
+                            maxLines = 1
                         )
                     }
                 }
                 if (stats.negotiatedProtocolText != "-" && stats.isCharging) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Protokol & VBUS Aktif", style = MaterialTheme.typography.bodySmall, fontSize = 11.sp, color = TextSecondary)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Protokol & VBUS Aktif",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontSize = 11.5.sp,
+                            color = TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        )
                         Text(
                             text = if (stats.vbusVoltageV > 0f) {
                                 String.format(Locale.US, "%s (%.2f V)", stats.negotiatedProtocolText, stats.vbusVoltageV)
                             } else stats.negotiatedProtocolText,
                             style = MaterialTheme.typography.bodySmall,
-                            fontSize = 11.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AccentCyan
+                            color = AccentCyan,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -456,41 +544,18 @@ fun BatteryHardwareCard(
     }
 
     if (showCalibrateConfirm) {
-        AlertDialog(
-            onDismissRequest = { showCalibrateConfirm = false },
-            containerColor = BgCard,
-            titleContentColor = TextPrimary,
-            textContentColor = TextSecondary,
-            title = {
-                Text(
-                    text = "Kalibrasi Fuel Gauge & Reset Statistik?",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
-                )
+        LynxConfirmDialog(
+            title = "Kalibrasi Fuel Gauge & Reset Statistik?",
+            message = "Tindakan ini menyinkronkan ulang pembacaan fuel gauge kernel dan mereset riwayat siklus berjalan (SOT, langkah 1%, dan konsumsi aplikasi).",
+            confirmLabel = "Kalibrasi Sekarang",
+            dismissLabel = "Batal",
+            icon = Icons.Default.Refresh,
+            accentColor = AccentCyan,
+            onConfirm = {
+                showCalibrateConfirm = false
+                onCalibrate()
             },
-            text = {
-                Text(
-                    text = "Tindakan ini akan menyinkronkan ulang pembacaan fuel gauge kernel dan mereset riwayat siklus berjalan (SOT, langkah penurunan 1%, serta statistik konsumsi aplikasi saat ini).",
-                    fontSize = 12.sp,
-                    color = TextSecondary
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showCalibrateConfirm = false
-                        onCalibrate()
-                    }
-                ) {
-                    Text("Kalibrasi Sekarang", color = AccentCyan, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showCalibrateConfirm = false }) {
-                    Text("Batal", color = TextSecondary)
-                }
-            }
+            onDismiss = { showCalibrateConfirm = false }
         )
     }
 }
@@ -512,33 +577,32 @@ private fun ThermalSensorChip(
         border = BorderStroke(0.6.dp, chipColor.copy(alpha = 0.35f)),
         modifier = modifier
     ) {
-        Row(
+        Column(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = Icons.Default.Thermostat,
                     contentDescription = null,
                     tint = chipColor,
-                    modifier = Modifier.size(14.dp)
+                    modifier = Modifier.size(13.dp)
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
                     text = label,
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     color = TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(Modifier.width(6.dp))
             Text(
                 text = String.format(Locale.US, "%.1f°C", tempC),
-                fontSize = 11.sp,
+                fontSize = 12.5.sp,
                 fontWeight = FontWeight.Bold,
-                color = chipColor
+                color = chipColor,
+                maxLines = 1
             )
         }
     }

@@ -54,9 +54,7 @@ fun MemoryStorageSwipeableSubscreen(
             MemoryStorageTabRow(
                 selectedTab = curPage,
                 onSelectTab = onSelect,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                modifier = Modifier.fillMaxWidth()
             )
         },
         modifier = modifier
@@ -80,7 +78,7 @@ fun MemoryStorageSwipeableSubscreen(
                     targetTab = page
                 )
             }
-            item(key = "memory_bottom_spacer_$page") { Spacer(modifier = Modifier.height(130.dp).navigationBarsPadding()) }
+            item(key = "memory_bottom_spacer_$page") { Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding()) }
         }
     }
 }
@@ -93,6 +91,14 @@ fun CpuSwipeableSubscreen(
     subscreenFling: FlingBehavior,
     modifier: Modifier = Modifier
 ) {
+    LaunchedEffect(Unit) {
+        viewModel.refreshClusters()
+        viewModel.refreshCpuCores()
+        viewModel.refreshSchedulerInfo()
+        viewModel.loadCpuSetsInfo()
+        viewModel.loadCpuIdleInfo()
+    }
+
     val page0State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val page1State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val page2State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
@@ -105,9 +111,7 @@ fun CpuSwipeableSubscreen(
             CpuTabRow(
                 selectedTab = curPage,
                 onSelectTab = onSelect,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                modifier = Modifier.fillMaxWidth()
             )
         },
         modifier = modifier
@@ -125,7 +129,7 @@ fun CpuSwipeableSubscreen(
         ) {
             item(key = "cpu_p${page}_top") { Spacer(Modifier.height(8.dp)) }
             tuningCpuCategoryItems(uiState, viewModel, context, targetTab = page)
-            item(key = "cpu_p${page}_bottom") { Spacer(modifier = Modifier.height(130.dp).navigationBarsPadding()) }
+            item(key = "cpu_p${page}_bottom") { Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding()) }
         }
     }
 }
@@ -145,6 +149,7 @@ fun GpuSwipeableSubscreen(
 
     LaunchedEffect(Unit) {
         viewModel.refreshGpuInfo()
+        viewModel.refreshGpuSilicon()
         viewModel.refreshGraphicsHwui()
         viewModel.refreshDisplayRefreshRate()
         viewModel.refreshDisplayCalibration()
@@ -168,9 +173,7 @@ fun GpuSwipeableSubscreen(
             GpuDisplayTabRow(
                 selectedTab = curPage,
                 onSelectTab = onSelect,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                modifier = Modifier.fillMaxWidth()
             )
         },
         modifier = modifier
@@ -194,7 +197,7 @@ fun GpuSwipeableSubscreen(
                 context = context,
                 targetTab = page
             )
-            item(key = "gpu_p${page}_bottom") { Spacer(modifier = Modifier.height(130.dp).navigationBarsPadding()) }
+            item(key = "gpu_p${page}_bottom") { Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding()) }
         }
     }
 }
@@ -218,9 +221,7 @@ fun BatterySwipeableSubscreen(
             BatterySubscreenTabRow(
                 selectedTab = curPage,
                 onSelectTab = onSelect,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                modifier = Modifier.fillMaxWidth()
             )
         },
         modifier = modifier
@@ -238,11 +239,12 @@ fun BatterySwipeableSubscreen(
                     com.noir.lynx.feature.battery.ui.ChargingLiveTelemetryHeroCard(uiState)
                 }
                 item(key = "charging_section_fast") {
-                    com.noir.lynx.feature.battery.ui.BatterySectionHeader(
+                    com.noir.lynx.designsystem.card.LynxSectionHeader(
                         title = "Pilihan Mode Pengisian Daya",
                         subtitle = "Preset regulasi arus charger & batas panas pengisian",
-                        accentColor = com.noir.lynx.designsystem.theme.AccentCyan,
-                        badge = "4 MODE"
+                        accentColor = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                        badgeText = "4 MODE",
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)
                     )
                 }
                 item(key = "charging_fast_control") {
@@ -254,7 +256,7 @@ fun BatterySwipeableSubscreen(
             } else {
                 batteryInformationItems(uiState, viewModel)
             }
-            item(key = "charging_p${page}_bottom") { Spacer(modifier = Modifier.height(130.dp).navigationBarsPadding()) }
+            item(key = "charging_p${page}_bottom") { Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding()) }
         }
     }
 }
@@ -280,9 +282,7 @@ fun ProfilesSwipeableSubscreen(
             ProfilesCategoryTabRow(
                 selectedTab = curPage,
                 onSelectTab = onSelect,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                modifier = Modifier.fillMaxWidth()
             )
         },
         modifier = modifier
@@ -306,7 +306,7 @@ fun ProfilesSwipeableSubscreen(
                     onEditRuleClick = { onEditRuleClick(it) },
                     onExtremeConfirmRequired = onExtremeConfirmRequired
                 )
-                item(key = "profiles_bottom") { Spacer(modifier = Modifier.height(130.dp).navigationBarsPadding()) }
+                item(key = "profiles_bottom") { Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding()) }
             }
         } else {
             ProfilesAutomationScreen(
@@ -348,9 +348,7 @@ fun NetworkSwipeableSubscreen(
             NetworkTabRow(
                 selectedTab = curPage,
                 onSelectTab = onSelect,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                modifier = Modifier.fillMaxWidth()
             )
         },
         modifier = modifier
@@ -374,7 +372,7 @@ fun NetworkSwipeableSubscreen(
                     targetTab = page
                 )
             }
-            item(key = "net_p${page}_bottom") { Spacer(modifier = Modifier.height(130.dp).navigationBarsPadding()) }
+            item(key = "net_p${page}_bottom") { Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding()) }
         }
     }
 }
@@ -405,9 +403,7 @@ fun AudioSwipeableSubscreen(
             AudioTabRow(
                 selectedTab = curPage,
                 onSelectTab = onSelect,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                modifier = Modifier.fillMaxWidth()
             )
         },
         modifier = modifier
@@ -432,7 +428,7 @@ fun AudioSwipeableSubscreen(
                     targetTab = page
                 )
             }
-            item(key = "audio_p${page}_bottom") { Spacer(modifier = Modifier.height(130.dp).navigationBarsPadding()) }
+            item(key = "audio_p${page}_bottom") { Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding()) }
         }
     }
 }
@@ -477,9 +473,7 @@ fun HudSwipeableSubscreen(
                 com.noir.lynx.feature.hud.ui.EngineTabRow(
                     selectedTab = curPage,
                     onSelectTab = onSelect,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                    modifier = Modifier.fillMaxWidth()
                 )
             },
             modifier = Modifier.weight(1f).fillMaxWidth()
@@ -526,7 +520,7 @@ fun HudSwipeableSubscreen(
                     }
                 }
                 item(key = "hud_p${page}_bottom") {
-                    Spacer(modifier = Modifier.height(130.dp).navigationBarsPadding())
+                    Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding())
                 }
             }
         }

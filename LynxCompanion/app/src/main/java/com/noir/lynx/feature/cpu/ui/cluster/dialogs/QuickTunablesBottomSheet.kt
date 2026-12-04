@@ -28,6 +28,8 @@ import com.noir.lynx.R
 import com.noir.lynx.data.CpuClusterInfo
 import com.noir.lynx.data.GovernorTunable
 import com.noir.lynx.designsystem.card.ResetHeaderButton
+import com.noir.lynx.designsystem.controls.LynxConfirmDialog
+import com.noir.lynx.designsystem.controls.LynxModalBottomSheet
 import com.noir.lynx.designsystem.theme.*
 import com.noir.lynx.feature.cpu.ui.cluster.formatTunableDisplay
 import com.noir.lynx.feature.cpu.ui.cluster.getTunableMeta
@@ -44,7 +46,8 @@ fun QuickTunablesBottomSheet(
     onSetCustomRateLimits: ((policyId: Int, upUs: Long, downUs: Long) -> Unit)? = null,
     onOpenEditTunable: (policyId: Int, gov: String, tunable: GovernorTunable) -> Unit
 ) {
-    val clusterAccent = if (cluster.id > 0) AccentOrange else AccentCyan
+    val primaryAccent = MaterialTheme.colorScheme.primary
+    val clusterAccent = if (cluster.id > 0) AccentOrange else primaryAccent
 
     // 1. Sort tunables chronologically: Up Rate Limit first, Down Rate Limit second, then others
     val sortedTunables = remember(tunables) {
@@ -97,132 +100,57 @@ fun QuickTunablesBottomSheet(
         }
     }
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showResetTunablesConfirm by remember { mutableStateOf(false) }
 
     if (showResetTunablesConfirm) {
-        AlertDialog(
-            onDismissRequest = { showResetTunablesConfirm = false },
-            containerColor = BgCard,
-            titleContentColor = TextPrimary,
-            shape = RoundedCornerShape(16.dp),
-            title = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.RestartAlt,
-                        contentDescription = null,
-                        tint = AccentOrange,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.cpu_cluster_reset_tunables_title, cluster.id),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+        LynxConfirmDialog(
+            title = stringResource(R.string.cpu_cluster_reset_tunables_title, cluster.id),
+            message = stringResource(R.string.cpu_cluster_reset_tunables_desc, cluster.curGov, cluster.id),
+            confirmLabel = stringResource(R.string.cpu_cluster_reset_oem_btn),
+            onConfirm = {
+                onApplyGovernorPreset?.invoke(cluster.id, "oem")
+                onLoadTunables(cluster.id, cluster.curGov)
+                showResetTunablesConfirm = false
             },
-            text = {
-                Text(
-                    text = stringResource(R.string.cpu_cluster_reset_tunables_desc, cluster.curGov, cluster.id),
-                    fontSize = 12.5.sp,
-                    lineHeight = 17.sp,
-                    color = TextSecondary
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onApplyGovernorPreset?.invoke(cluster.id, "oem")
-                        onLoadTunables(cluster.id, cluster.curGov)
-                        showResetTunablesConfirm = false
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = AccentOrange),
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.cpu_cluster_reset_oem_btn),
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showResetTunablesConfirm = false }) {
-                    Text(stringResource(R.string.action_cancel), color = TextSecondary, fontSize = 12.sp)
-                }
-            }
+            onDismiss = { showResetTunablesConfirm = false },
+            dismissLabel = stringResource(R.string.action_cancel),
+            icon = Icons.Default.RestartAlt,
+            accentColor = AccentOrange
         )
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = Color(0xFA0D1017),
-        scrimColor = Color.Black.copy(alpha = 0.65f),
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        dragHandle = {
-            Surface(
-                color = Color(0x33FFFFFF),
-                shape = CircleShape,
-                modifier = Modifier
-                    .padding(top = 10.dp, bottom = 6.dp)
-                    .size(width = 38.dp, height = 4.dp)
-            ) {}
-        }
+    LynxModalBottomSheet(
+        title = stringResource(R.string.cpu_cluster_gov_tunables_title, cluster.curGov),
+        subtitle = stringResource(R.string.cpu_cluster_gov_tunables_subtitle, cluster.id, cluster.role),
+        onDismiss = onDismiss,
+        scrollableBody = true
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 36.dp)
-                .verticalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Header
             Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                    Text(
-                        text = stringResource(R.string.cpu_cluster_gov_tunables_title, cluster.curGov),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    )
-                    Text(
-                        text = stringResource(R.string.cpu_cluster_gov_tunables_subtitle, cluster.id, cluster.role),
-                        fontSize = 11.sp,
-                        color = TextSecondary
-                    )
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = clusterAccent.copy(alpha = 0.16f),
+                    border = BorderStroke(1.dp, clusterAccent.copy(alpha = 0.35f))
                 ) {
-                    ResetHeaderButton(
-                        onClick = { showResetTunablesConfirm = true }
+                    Text(
+                        text = stringResource(R.string.cpu_cluster_params_count, tunables.size),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = clusterAccent,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = clusterAccent.copy(alpha = 0.16f),
-                        border = BorderStroke(1.dp, clusterAccent.copy(alpha = 0.35f))
-                    ) {
-                        Text(
-                            text = stringResource(R.string.cpu_cluster_params_count, tunables.size),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = clusterAccent,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
                 }
+                ResetHeaderButton(
+                    onClick = { showResetTunablesConfirm = true }
+                )
             }
-
-            HorizontalDivider(color = BorderGlass.copy(alpha = 0.5f))
 
             // ── Schedutil Quick Presets (Rate Limits) ──
             if (cluster.curGov.equals("schedutil", ignoreCase = true)) {
@@ -263,7 +191,7 @@ fun QuickTunablesBottomSheet(
 
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF141722),
+                            color = BgCard,
                             border = BorderStroke(1.dp, BorderSubtle),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -298,14 +226,14 @@ fun QuickTunablesBottomSheet(
                                         Column {
                                             Text(
                                                 text = meta.title,
-                                                fontSize = 12.5.sp,
+                                                fontSize = 13.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = TextPrimary
                                             )
                                             Text(
                                                 text = tunable.key,
-                                                fontSize = 9.sp,
-                                                color = TextSecondary.copy(alpha = 0.7f),
+                                                fontSize = 11.sp,
+                                                color = TextSecondary,
                                                 fontFamily = FontFamily.Monospace
                                             )
                                         }
@@ -329,24 +257,25 @@ fun QuickTunablesBottomSheet(
                                             },
                                             shape = RoundedCornerShape(8.dp),
                                             color = clusterAccent.copy(alpha = 0.16f),
-                                            border = BorderStroke(1.dp, clusterAccent.copy(alpha = 0.4f))
+                                            border = BorderStroke(1.dp, clusterAccent.copy(alpha = 0.4f)),
+                                            modifier = Modifier.heightIn(min = 44.dp)
                                         ) {
                                             Row(
-                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                                             ) {
                                                 Text(
                                                     text = displayVal,
-                                                    fontSize = 11.sp,
+                                                    fontSize = 12.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = clusterAccent
                                                 )
                                                 Icon(
                                                     imageVector = Icons.Default.Edit,
                                                     contentDescription = localizedUiText("Edit"),
-                                                    tint = clusterAccent.copy(alpha = 0.7f),
-                                                    modifier = Modifier.size(12.dp)
+                                                    tint = clusterAccent.copy(alpha = 0.8f),
+                                                    modifier = Modifier.size(14.dp)
                                                 )
                                             }
                                         }
@@ -356,19 +285,19 @@ fun QuickTunablesBottomSheet(
                                 // Description
                                 Text(
                                     text = meta.description,
-                                    fontSize = 10.5.sp,
+                                    fontSize = 11.5.sp,
                                     color = TextSecondary,
-                                    lineHeight = 14.5.sp
+                                    lineHeight = 16.sp
                                 )
 
                                 // Guidance Note directly integrated
                                 if (meta.hint != null) {
                                     Text(
                                         text = meta.hint,
-                                        fontSize = 9.5.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Medium,
-                                        color = Color(0xFF8E9BB0),
-                                        lineHeight = 13.5.sp
+                                        color = TextTertiary,
+                                        lineHeight = 15.sp
                                     )
                                 }
                             }

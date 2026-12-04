@@ -52,93 +52,19 @@ fun CpuTabRow(
     onSelectTab: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
-    val tabs = listOf(
-        Triple(0, PERFORMA_LABEL, Icons.Default.Bolt),
-        Triple(1, "Sistem", Icons.Default.SettingsSuggest),
-        Triple(2, "Monitor", Icons.Default.Analytics)
-    )
-
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(52.dp),
-        shape = RoundedCornerShape(14.dp),
-        color = Color(0xFF10141E),
-        border = BorderStroke(0.8.dp, Color(0x1AFFFFFF))
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            tabs.forEach { (index, title, icon) ->
-                val isSelected = selectedTab == index
-                val animatedBg by animateColorAsState(
-                    targetValue = if (isSelected) Color(0xFF1E2638) else Color.Transparent,
-                    animationSpec = tween(durationMillis = 180),
-                    label = "cpu_tab_bg_$index"
-                )
-                val animatedText by animateColorAsState(
-                    targetValue = if (isSelected) TextPrimary else TextSecondary.copy(alpha = 0.65f),
-                    animationSpec = tween(durationMillis = 180),
-                    label = "cpu_tab_text_$index"
-                )
-                val animatedIcon by animateColorAsState(
-                    targetValue = if (isSelected) Color(0xFFD0DCF0) else TextSecondary.copy(alpha = 0.5f),
-                    animationSpec = tween(durationMillis = 180),
-                    label = "cpu_tab_icon_$index"
-                )
-
-                Surface(
-                    onClick = {
-                        if (!isSelected) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onSelectTab(index)
-                        }
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    shape = RoundedCornerShape(10.dp),
-                    color = animatedBg,
-                    border = if (isSelected) {
-                        BorderStroke(
-                            0.6.dp,
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color(0x35FFFFFF),
-                                    Color(0x10FFFFFF)
-                                )
-                            )
-                        )
-                    } else null
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = localizedUiText(title),
-                            tint = animatedIcon,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = title,
-                            color = animatedText,
-                            fontSize = 12.5.sp,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                            letterSpacing = (-0.1).sp
-                        )
-                    }
-                }
-            }
-        }
+    val tabs = remember {
+        listOf(
+            LynxTabItem(label = PERFORMA_LABEL, icon = Icons.Default.Bolt),
+            LynxTabItem(label = "Sistem", icon = Icons.Default.SettingsSuggest),
+            LynxTabItem(label = "Monitor", icon = Icons.Default.Analytics)
+        )
     }
+    LynxSegmentedTabRow(
+        tabs = tabs,
+        selectedIndex = selectedTab,
+        onSelect = onSelectTab,
+        modifier = modifier
+    )
 }
 
 // ============================================================
@@ -167,17 +93,18 @@ fun CpuDashboardHeroCard(
         "extreme" -> "Ekstrem (Extreme)"
         else -> "Seimbang (Balance)"
     }
-    val profileDesc = when (currentProfile) {
-        "battery" -> "Efisiensi daya maksimal, pembatasan frekuensi untuk suhu sejuk dan baterai tahan lama"
-        "performance", "gaming" -> "Respons clock instan, devfreq reaktif, dan frekuensi minimum ditingkatkan"
-        "extreme" -> "Bypass batasan termal, seluruh core terkunci pada frekuensi puncak 100%"
-        else -> "Adaptif seimbang, responsif saat interaksi dan hemat daya siaga saat idle"
+    val profileSubtitle = when (currentProfile) {
+        "battery" -> "Prioritas efisiensi daya & suhu dingin"
+        "performance", "gaming" -> "Clock responsif & batas bawah ditingkatkan"
+        "extreme" -> "Plafon termal dibuka penuh • wajib pendingin"
+        else -> "Seimbang adaptif untuk harian & multitasking"
     }
+    val primaryAccent = MaterialTheme.colorScheme.primary
     val profileAccent = when (currentProfile) {
         "battery" -> AccentGreen
         "performance", "gaming" -> AccentOrange
         "extreme" -> AccentRed
-        else -> AccentCyan
+        else -> primaryAccent
     }
     val profileIcon = when (currentProfile) {
         "battery" -> Icons.Default.BatteryChargingFull
@@ -192,20 +119,20 @@ fun CpuDashboardHeroCard(
     val healthQuality = uiState.cpuHealthQuality
     val healthAccent = when {
         isThrottled -> AccentRed
-        isGuardActive && healthQuality == CpuHealthQuality.WARM -> AccentCyan
+        isGuardActive && healthQuality == CpuHealthQuality.WARM -> primaryAccent
         healthQuality == CpuHealthQuality.WARM -> AccentOrange
         else -> AccentGreen
     }
 
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF10141F),
+        color = BgHeroSurface,
         border = BorderStroke(
             0.8.dp,
             Brush.verticalGradient(
                 listOf(
                     profileAccent.copy(alpha = 0.28f),
-                    Color(0x15FFFFFF)
+                    BorderSubtle
                 )
             )
         ),
@@ -222,7 +149,6 @@ fun CpuDashboardHeroCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    // Subtle Zen Pulse Indicator
                     Box(contentAlignment = Alignment.Center) {
                         Surface(
                             shape = CircleShape,
@@ -237,8 +163,8 @@ fun CpuDashboardHeroCard(
                     }
                     Text(
                         text = "Status Frekuensi CPU",
-                        color = TextSecondary.copy(alpha = 0.85f),
-                        fontSize = 11.sp,
+                        color = TextSecondary,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -247,24 +173,24 @@ fun CpuDashboardHeroCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    // Chipset Pill
                     val socName = if (uiState.socPlatformName.isNotBlank()) uiState.socPlatformName else "ARMv8 SoC"
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = Color(0xFF141824),
-                        border = BorderStroke(0.5.dp, Color(0x18FFFFFF))
+                        color = BgCard,
+                        border = BorderStroke(0.5.dp, BorderSubtle)
                     ) {
                         Text(
                             text = socName,
-                            color = TextSecondary.copy(alpha = 0.85f),
-                            fontSize = 9.5.sp,
+                            color = TextSecondary,
+                            fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
                         )
                     }
 
-                    // Guard / Thermal Status Badge
                     Surface(
                         shape = RoundedCornerShape(6.dp),
                         color = healthAccent.copy(alpha = 0.14f),
@@ -276,8 +202,8 @@ fun CpuDashboardHeroCard(
                                 isGuardActive -> "Guard Aktif"
                                 else -> "Optimal"
                             },
-                            color = healthAccent.copy(alpha = 0.95f),
-                            fontSize = 9.5.sp,
+                            color = healthAccent,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
                         )
@@ -287,7 +213,7 @@ fun CpuDashboardHeroCard(
 
             Spacer(Modifier.height(13.dp))
 
-            // Main Row: Icon + Title & Desc
+            // Main Row: Icon + Title & Concise Subtitle
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -314,58 +240,116 @@ fun CpuDashboardHeroCard(
                         color = TextPrimary,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-0.2).sp
+                        letterSpacing = (-0.2).sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = profileDesc,
-                        color = TextSecondary.copy(alpha = 0.75f),
+                        text = profileSubtitle,
+                        color = TextSecondary,
                         fontSize = 11.5.sp,
-                        lineHeight = 15.sp
+                        lineHeight = 15.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
-            // Subsystem telemetry specs (Calm unified ribbon)
+            // 2x2 Responsive Telemetry Grid
             Spacer(Modifier.height(13.dp))
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = Color(0xFF0C0F17),
-                border = BorderStroke(0.5.dp, Color(0x15FFFFFF)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            val peakStr = if (peakGhz > 0f) String.format(Locale.US, "%.2f GHz", peakGhz) else "--"
+            val ceilingStr = if (isGuardActive) "Plafon 100%" else "OEM Plafon"
+            val tempStr = if (tempC > 0) "$tempC°C" else "--"
+            val tempColor = when {
+                tempC <= 0 -> TextSecondary
+                tempC >= 75 -> AccentRed
+                tempC >= 60 -> AccentOrange
+                else -> AccentGreen
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val peakStr = if (peakGhz > 0f) String.format(Locale.US, "%.2f GHz", peakGhz) else "--"
-                    val ceilingStr = if (isGuardActive) "Plafon 100%" else "OEM Plafon"
-                    val tempColor = if (tempC >= 75) AccentRed else if (tempC >= 60) AccentOrange else AccentGreen
-
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("Clock", color = TextSecondary.copy(alpha = 0.5f), fontSize = 10.sp, fontWeight = FontWeight.Medium)
-                        Text(peakStr, color = TextPrimary.copy(alpha = 0.95f), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
-                    }
-                    Text("•", color = TextSecondary.copy(alpha = 0.3f), fontSize = 9.sp)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("Suhu", color = TextSecondary.copy(alpha = 0.5f), fontSize = 10.sp, fontWeight = FontWeight.Medium)
-                        Text("$tempC°C", color = tempColor, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
-                    }
-                    Text("•", color = TextSecondary.copy(alpha = 0.3f), fontSize = 9.sp)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("Beban", color = TextSecondary.copy(alpha = 0.5f), fontSize = 10.sp, fontWeight = FontWeight.Medium)
-                        Text("$totalLoad%", color = TextPrimary.copy(alpha = 0.95f), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
-                    }
-                    Text("•", color = TextSecondary.copy(alpha = 0.3f), fontSize = 9.sp)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("Guard", color = TextSecondary.copy(alpha = 0.5f), fontSize = 10.sp, fontWeight = FontWeight.Medium)
-                        Text(ceilingStr, color = if (isGuardActive) AccentCyan else TextPrimary.copy(alpha = 0.85f), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
-                    }
+                    CpuHeroMetricCell(
+                        label = "Clock Puncak",
+                        value = peakStr,
+                        valueColor = TextPrimary,
+                        monospace = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CpuHeroMetricCell(
+                        label = "Suhu CPU",
+                        value = tempStr,
+                        valueColor = tempColor,
+                        monospace = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CpuHeroMetricCell(
+                        label = "Beban Total",
+                        value = "$totalLoad%",
+                        valueColor = TextPrimary,
+                        monospace = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CpuHeroMetricCell(
+                        label = "Guard Termal",
+                        value = ceilingStr,
+                        valueColor = if (isGuardActive) primaryAccent else TextPrimary,
+                        monospace = false,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CpuHeroMetricCell(
+    label: String,
+    value: String,
+    valueColor: Color,
+    monospace: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = BgSurfaceLowest,
+        border = BorderStroke(0.5.dp, BorderSubtle),
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                color = TextSecondary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = value,
+                color = valueColor,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = if (monospace) FontFamily.Monospace else FontFamily.Default,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -387,13 +371,13 @@ fun CpuSmartRecommendationBanner(
 ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = Color(0xFF14120E),
+        color = BgHeroSurface,
         border = BorderStroke(
             0.8.dp,
             Brush.verticalGradient(
                 listOf(
                     AccentOrange.copy(alpha = 0.35f),
-                    Color(0x15FFFFFF)
+                    BorderSubtle
                 )
             )
         ),
@@ -413,7 +397,7 @@ fun CpuSmartRecommendationBanner(
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = AccentOrange.copy(alpha = 0.12f),
-                    modifier = Modifier.size(30.dp)
+                    modifier = Modifier.size(32.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -427,48 +411,47 @@ fun CpuSmartRecommendationBanner(
                 Spacer(Modifier.width(10.dp))
                 Text(
                     text = recommendation,
-                    fontSize = 11.sp,
-                    color = TextPrimary.copy(alpha = 0.9f),
-                    lineHeight = 14.5.sp,
+                    fontSize = 11.5.sp,
+                    color = TextPrimary,
+                    lineHeight = 15.5.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Surface(
                     onClick = onApplyRecommendation,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(10.dp),
                     color = AccentOrange.copy(alpha = 0.18f),
                     border = BorderStroke(0.6.dp, AccentOrange.copy(alpha = 0.45f)),
-                    modifier = Modifier.height(30.dp)
+                    modifier = Modifier.heightIn(min = 44.dp)
                 ) {
                     Box(
-                        modifier = Modifier.padding(horizontal = 10.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "Terapkan",
-                            fontSize = 10.5.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = AccentOrange
                         )
                     }
                 }
-                Surface(
+                IconButton(
                     onClick = onDismiss,
-                    shape = RoundedCornerShape(8.dp),
-                    color = Color(0x10FFFFFF),
-                    modifier = Modifier.size(30.dp)
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(BgCard)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = localizedUiText("Tutup"),
-                            tint = TextSecondary.copy(alpha = 0.6f),
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = localizedUiText("Tutup"),
+                        tint = TextSecondary,
+                        modifier = Modifier.size(16.dp)
+                    )
                 }
             }
         }

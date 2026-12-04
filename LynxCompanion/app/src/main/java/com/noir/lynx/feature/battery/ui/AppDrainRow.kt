@@ -80,7 +80,7 @@ fun AppDrainRow(
                             Text(
                                 text = if (item.drainMah >= 10f) "${kotlin.math.round(item.drainMah).toInt()} mAh" else String.format(Locale.US, "%.1f mAh", item.drainMah),
                                 style = MaterialTheme.typography.labelSmall,
-                                fontSize = 10.sp,
+                                fontSize = 11.sp,
                                 color = TextSecondary
                             )
                         }

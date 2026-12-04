@@ -48,13 +48,14 @@ fun SchedutilPresetsCard(
         else -> stringResource(R.string.cpu_cluster_preset_custom_active) to Icons.Default.Tune
     }
 
+    val primaryAccent = MaterialTheme.colorScheme.primary
     val presetBadgeColor = when (detectedPreset) {
         "esports" -> AccentRed
-        "responsive" -> AccentCyan
+        "responsive" -> primaryAccent
         "balanced" -> AccentGreen
-        "powersave" -> Color(0xFF8B5CF6)
+        "powersave" -> AccentPurple
         "oem" -> AccentOrange
-        else -> Color(0xFF94A3B8)
+        else -> TextSecondary
     }
 
     Surface(
@@ -103,7 +104,7 @@ fun SchedutilPresetsCard(
                         Spacer(Modifier.width(4.dp))
                         Text(
                             text = presetBadgeLabel,
-                            fontSize = 9.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = presetBadgeColor
                         )
@@ -119,12 +120,12 @@ fun SchedutilPresetsCard(
             }
             Text(
                 text = stringResource(R.string.cpu_cluster_clock_profile_label, coreLabel),
-                fontSize = 10.5.sp,
+                fontSize = 11.5.sp,
                 color = TextSecondary
             )
             Spacer(Modifier.height(10.dp))
 
-            // Presets Horizontal Row (5 tactile choices: Esports, Responsive, Balanced, Powersave, OEM)
+            // Presets 3-column wrapped grid (5 tactile choices: >= 48dp touch target)
             val presetItems = if (isLittle) {
                 listOf(
                     Triple("esports", stringResource(R.string.cpu_cluster_preset_esports), "0 µs / 5 ms"),
@@ -143,66 +144,81 @@ fun SchedutilPresetsCard(
                 )
             }
 
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                presetItems.forEach { (preset, label, note) ->
-                    val isCurrentPreset = detectedPreset == preset
-                    val cardColor = when (preset) {
-                        "esports" -> AccentRed
-                        "responsive" -> AccentCyan
-                        "balanced" -> AccentGreen
-                        "powersave" -> Color(0xFF8B5CF6)
-                        "oem" -> AccentOrange
-                        else -> clusterAccent
-                    }
-                    val icon = when (preset) {
-                        "esports" -> Icons.Default.SportsEsports
-                        "responsive" -> Icons.Default.Bolt
-                        "balanced" -> Icons.Default.Balance
-                        "powersave" -> Icons.Default.Eco
-                        else -> Icons.Default.Restore
-                    }
-                    Surface(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onApplyGovernorPreset?.invoke(clusterId, preset)
-                            onLoadTunables(clusterId, curGov)
-                        },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(9.dp),
-                        color = if (isCurrentPreset) cardColor.copy(alpha = 0.18f) else Color(0xFF141722),
-                        border = BorderStroke(1.dp, if (isCurrentPreset) cardColor else BorderSubtle)
+                presetItems.chunked(3).forEach { rowPresets ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 2.dp, vertical = 7.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = if (isCurrentPreset) cardColor else TextSecondary,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                text = label,
-                                color = if (isCurrentPreset) cardColor else TextPrimary,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(Modifier.height(1.5.dp))
-                            Text(
-                                text = note,
-                                color = if (isCurrentPreset) cardColor.copy(alpha = 0.9f) else TextSecondary.copy(alpha = 0.65f),
-                                fontSize = 7.5.sp,
-                                fontWeight = if (isCurrentPreset) FontWeight.Medium else FontWeight.Normal,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                        rowPresets.forEach { (preset, label, note) ->
+                            val isCurrentPreset = detectedPreset == preset
+                            val cardColor = when (preset) {
+                                "esports" -> AccentRed
+                                "responsive" -> primaryAccent
+                                "balanced" -> AccentGreen
+                                "powersave" -> AccentPurple
+                                "oem" -> AccentOrange
+                                else -> clusterAccent
+                            }
+                            val icon = when (preset) {
+                                "esports" -> Icons.Default.SportsEsports
+                                "responsive" -> Icons.Default.Bolt
+                                "balanced" -> Icons.Default.Balance
+                                "powersave" -> Icons.Default.Eco
+                                else -> Icons.Default.Restore
+                            }
+                            Surface(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onApplyGovernorPreset?.invoke(clusterId, preset)
+                                    onLoadTunables(clusterId, curGov)
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 52.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isCurrentPreset) cardColor.copy(alpha = 0.18f) else BgCard,
+                                border = BorderStroke(1.dp, if (isCurrentPreset) cardColor else BorderSubtle)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = null,
+                                        tint = if (isCurrentPreset) cardColor else TextSecondary,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = label,
+                                        color = if (isCurrentPreset) cardColor else TextPrimary,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = note,
+                                        color = if (isCurrentPreset) cardColor else TextSecondary,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isCurrentPreset) FontWeight.Medium else FontWeight.Normal,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                        if (rowPresets.size < 3) {
+                            repeat(3 - rowPresets.size) {
+                                Spacer(Modifier.weight(1f))
+                            }
                         }
                     }
                 }
@@ -216,7 +232,6 @@ fun SchedutilPresetsCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Live rate limit display
                 val upStr = if (currentUpRateUs != null) "${currentUpRateUs}µs" else "0µs"
                 val downStr = if (currentDownRateUs != null) {
                     if (currentDownRateUs >= 1000L) "${currentDownRateUs / 1000}ms" else "${currentDownRateUs}µs"
@@ -224,21 +239,21 @@ fun SchedutilPresetsCard(
 
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = Color(0xFF0C0F17),
-                    border = BorderStroke(0.5.dp, Color(0x15FFFFFF))
+                    color = BgSurfaceLowest,
+                    border = BorderStroke(0.5.dp, BorderSubtle)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
                     ) {
                         Text(
-                            text = "Live Latensi: ",
-                            fontSize = 9.5.sp,
-                            color = TextSecondary.copy(alpha = 0.7f)
+                            text = "Latensi: ",
+                            fontSize = 11.sp,
+                            color = TextSecondary
                         )
                         Text(
                             text = "Up $upStr • Down $downStr",
-                            fontSize = 9.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             fontFamily = FontFamily.Monospace,
                             color = clusterAccent
@@ -252,27 +267,27 @@ fun SchedutilPresetsCard(
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         showCustomDialog = true
                     },
-                    shape = RoundedCornerShape(7.dp),
-                    color = AccentCyan.copy(alpha = 0.12f),
-                    border = BorderStroke(0.6.dp, AccentCyan.copy(alpha = 0.35f)),
-                    modifier = Modifier.defaultMinSize(minHeight = 32.dp)
+                    shape = RoundedCornerShape(8.dp),
+                    color = primaryAccent.copy(alpha = 0.12f),
+                    border = BorderStroke(0.6.dp, primaryAccent.copy(alpha = 0.35f)),
+                    modifier = Modifier.heightIn(min = 44.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Edit,
                             contentDescription = null,
-                            tint = AccentCyan,
-                            modifier = Modifier.size(11.dp)
+                            tint = primaryAccent,
+                            modifier = Modifier.size(14.dp)
                         )
                         Spacer(Modifier.width(5.dp))
                         Text(
                             text = "Kustom µs",
-                            fontSize = 10.5.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AccentCyan
+                            color = primaryAccent
                         )
                     }
                 }

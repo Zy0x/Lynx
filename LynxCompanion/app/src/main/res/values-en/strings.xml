@@ -5519,4 +5519,228 @@
     <string name="legacy_polish_43e4b5c9d65802" formatted="false">0.25x (Flash)</string>
     <string name="legacy_polish_8d06e2afea2ece" formatted="false">Saved permanently across sessions</string>
     <string name="polish_maks_c">Max %1$s°C</string>
+    <string name="legacy_md3_8baf200ee4f4c1" formatted="false">0% – 85% • Optimal charging within charger limit</string>
+    <string name="legacy_md3_54d62e0a9f7d1a" formatted="false">200% (Max)</string>
+    <string name="legacy_md3_08b1dfc1ccf760" formatted="false">Bypass vendor DSP effects to fix crackling audio, distortion, or music player crashes.</string>
+    <string name="legacy_md3_8373c0b5fcf5bb" formatted="false">Active Adreno Frequency</string>
+    <string name="legacy_md3_3230cfc8caa2b0" formatted="false">Active (1)</string>
+    <string name="legacy_md3_dc2d9bb654bde2" formatted="false">Enable Extreme GPU Mode?</string>
+    <string name="legacy_md3_d2756b23c78866" formatted="false">Enable Android Spatializer &amp; 3D effect uClamp allocation for directional sound separation.</string>
+    <string name="legacy_md3_abc9d79b9461ba" formatted="false">Enable aptX Adaptive R2.2 &amp; dual-stream TWS+ extensions to reduce audio latency.</string>
+    <string name="legacy_md3_e3eefb3cd26ddb" formatted="false">Enable highest-quality AudioFlinger resampler &amp; 24-bit PCM DAC offload.</string>
+    <string name="legacy_md3_91edc35323819b" formatted="false">Enable 32 kHz voice &amp; disable vendor NREC so game audio stays clear when mic is active.</string>
+    <string name="legacy_md3_a698345ab0331f" formatted="false">You are about to write directly to a physical partition. Ensure sufficient battery charge.</string>
+    <string name="legacy_md3_406de9f1bb0236" formatted="false">Android Dropbox records app crashes and watchdog timeouts. System is currently clean with no crash history.</string>
+    <string name="legacy_md3_cbc9e12ca79568" formatted="false">Active Apps / Processes</string>
+    <string name="legacy_md3_fa83dc5e0a49dc" formatted="false">Max input current</string>
+    <string name="legacy_md3_0afd6ffdfe25e6" formatted="false">Auto Pre-Flash Backup active: previous partition is backed up before block write.</string>
+    <string name="legacy_md3_bb252acb7aff72" formatted="false">Cancel &amp; Close</string>
+    <string name="legacy_md3_385a5154412fdd" formatted="false">Cancel Running Benchmark?</string>
+    <string name="legacy_md3_0be8b25c0e15a5" formatted="false">75°C limit enables Safety Dominant mode and disables OEM software throttling. External cooler recommended.</string>
+    <string name="legacy_md3_801a1f920ec876" formatted="false">No daemon log entries yet.</string>
+    <string name="legacy_md3_1dba44baba0d09" formatted="false">No logs available to copy</string>
+    <string name="legacy_md3_96edcdb44b1e3e" formatted="false">Switch to a game and pan the 3D camera or play to record frame pacing stability.</string>
+    <string name="legacy_md3_ea9ca712ad81ea" formatted="false">Switch to a game and perform 3D camera movement or intensive gameplay.</string>
+    <string name="legacy_md3_005aeb9370ca44" formatted="false">Running in Standalone Root Mode. Install the Lynx root module to enable Smart-AI daemon &amp; Charging Bypass.</string>
+    <string name="legacy_md3_be4c8eec97665b" formatted="false">Clear Log Buffers?</string>
+    <string name="legacy_md3_1fe16780b85d32" formatted="false">Clear Now</string>
+    <string name="legacy_md3_d91b353cc746f5" formatted="false">Clear GPU Shader Cache?</string>
+    <string name="legacy_md3_ae331bd6b67802" formatted="false">Backups are stored in /sdcard/Lynx/backups/ and can be restored directly without a PC.</string>
+    <string name="legacy_md3_8ef58c8a28b18a" formatted="false">Automatically back up active partition before flashing</string>
+    <string name="legacy_md3_c79669695ea64f" formatted="false">Prevent ALSA/ASoC codec from sleeping too early during pauses to eliminate \'pop/click\' noises.</string>
+    <string name="legacy_md3_ad29ec1d91caae" formatted="false">Prevent automatic audio routing to USB-C when connecting a cooler, hub, or dock.</string>
+    <string name="legacy_md3_b863af0cf2a2ab" formatted="false">Peak Clock</string>
+    <string name="legacy_md3_b756c307fefacd" formatted="false">Power &amp; Thermal</string>
+    <string name="legacy_md3_5e28bfe2b0ce65" formatted="false">Hardware decoding runs via OpenMAX (OMX), while Codec2 runs in software. Choose \'OMX Compatibility\' for smoother, power-efficient playback.</string>
+    <string name="legacy_md3_908a2ef03cd457" formatted="false">The GPU driver steps discretely across the OPP levels above. The Tuning tab max frequency cap locks to these hardware steps.</string>
+    <string name="legacy_md3_f0c7ab74f3784e" formatted="false">Export</string>
+    <string name="legacy_md3_589985ae479dba" formatted="false">Evaluate power efficiency when picking cores. Turn off for pure throughput.</string>
+    <string name="legacy_md3_555c5e132c097c" formatted="false">FPS is always pinned as page 1. Select additional metrics below to add capsule pages.</string>
+    <string name="legacy_md3_4e701d60fc6d73" formatted="false">Bypass Charging requires direct power from a connected charger cable.\n\nEnabling bypass while unplugged may cause a sudden power drop.\n\nConnect a charger cable first.</string>
+    <string name="legacy_md3_a29a27acbe69cf" formatted="false">Double media volume button granularity from 15 to 30 steps.</string>
+    <string name="legacy_md3_b7522bdac25000" formatted="false">Use System BT Audio HAL &amp; disable A2DP offload to fix silent TWS earbuds on GSIs.</string>
+    <string name="legacy_md3_c06be568ca2af3" formatted="false">Use software decoder when the hardware video driver suffers from artifacts or glitches.</string>
+    <string name="legacy_md3_858f86b4b195a1" formatted="false">Use alternative CAF audio policy to fix speaker and headset routing.</string>
+    <string name="legacy_md3_13100c73436736" formatted="false">Use stock Android AOSP ranking by restoring decoding properties to defaults.</string>
+    <string name="legacy_md3_db15f4dcca87ea" formatted="false">Handler phh-prop-handler.sh active — GSI policies directly trigger native PHH hooks.</string>
+    <string name="legacy_md3_55a1cc68678a84" formatted="false">Delete Graphics Rule?</string>
+    <string name="legacy_md3_4a65a29d81ad20" formatted="false">SHA-256 hash copied to clipboard</string>
+    <string name="legacy_md3_63d7e545dcb90f" formatted="false">Current test results will overwrite the saved baseline for before-vs-after tuning comparisons.</string>
+    <string name="legacy_md3_e59fb3b2ba4626" formatted="false">Follow system dynamic frame limits</string>
+    <string name="legacy_md3_5b919e7223b766" formatted="false">Allow binder threads on incoming calls so phone calls do not freeze or mute.</string>
+    <string name="legacy_md3_ec7305bb775c5a" formatted="false">Maintain A2DP sync &amp; raise Bluetooth process priority for stable TWS playback.</string>
+    <string name="legacy_md3_476e9333f5d99c" formatted="false">Run</string>
+    <string name="legacy_md3_b68f524d669736" formatted="false">Run a benchmark above to save your first test result.</string>
+    <string name="legacy_md3_5c4da701a62fbc" formatted="false">Floating Window</string>
+    <string name="legacy_md3_52c14ba8b0fab0" formatted="false">Top Capsule</string>
+    <string name="legacy_md3_f1f6a389e64c41" formatted="false">Bottom Capsule</string>
+    <string name="legacy_md3_3d854f9cf7f703" formatted="false">Restore Audio to OEM Defaults?</string>
+    <string name="legacy_md3_26431dab87db9b" formatted="false">Restore CPU, GPU, governor &amp; I/O to OEM defaults</string>
+    <string name="legacy_md3_f2657cd28fe180" formatted="false">Restore CPU, GPU, thermal &amp; I/O to OEM defaults without modifying partitions.</string>
+    <string name="legacy_md3_fd1831f1172c25" formatted="false">Kernel Sound Control Active</string>
+    <string name="legacy_md3_d0c4fa1a51a4f0" formatted="false">Kernel manages C-States automatically while screen is off to minimize standby drain.</string>
+    <string name="legacy_md3_4e728f0dbe1c00" formatted="false">Battery Cell Health (SoH)</string>
+    <string name="legacy_md3_f366319f89cd2f" formatted="false">Route audio directly to the sound chip, bypassing mixer queues to cut game latency.</string>
+    <string name="legacy_md3_df3eeb2b3690be" formatted="false">Compile dmesg, logcat &amp; sysfs into /sdcard/Lynx/</string>
+    <string name="legacy_md3_d69621963f9358" formatted="false">Compute &amp; Graphics</string>
+    <string name="legacy_md3_2c71ca352e4d6f" formatted="false">Control LE Audio LC3 profile; disable if TWS suffers dropouts on GSIs.</string>
+    <string name="legacy_md3_b9d96b4e353c5a" formatted="false">Benchmark report copied to clipboard</string>
+    <string name="legacy_md3_09527b5f6dd726" formatted="false">Application crash reports from Android Dropbox</string>
+    <string name="legacy_md3_576465cd31d48c" formatted="false">Battery telemetry report copied to clipboard</string>
+    <string name="legacy_md3_1eccd8837adfa7" formatted="false">Android audio service will reload to fix audio lag or glitches. Media playback or calls may pause briefly.</string>
+    <string name="legacy_md3_d021fbbaa58803" formatted="false">AudioServer and Bluetooth HAL will reload to apply property changes immediately. Audio or calls may pause for a few seconds.</string>
+    <string name="legacy_md3_a4f297a13c3fe6" formatted="false">Media services restored &amp; mediaserver restarted.</string>
+    <string name="legacy_md3_a8f9f7a097846a" formatted="false">View Details</string>
+    <string name="legacy_md3_e5587a9521c9f6" formatted="false">Kernel Panic log copied to clipboard</string>
+    <string name="legacy_md3_9fb1b3d9c3b1c5" formatted="false">Live Dmesg log copied to clipboard</string>
+    <string name="legacy_md3_25852ff8edf003" formatted="false">Lynx Daemon log copied to clipboard</string>
+    <string name="legacy_md3_c05fce765e5a9b" formatted="false">Active Mali GED Frequency</string>
+    <string name="legacy_md3_b845857adef5b2" formatted="false">Screen-Off Power Management</string>
+    <string name="legacy_md3_a6bc7391e1ee77" formatted="false">Enter deep sleep immediately after screen turns off</string>
+    <string name="legacy_md3_21c35fd438692b" formatted="false">Disable large buffer queues so game and video audio play in real time.</string>
+    <string name="legacy_md3_9f75e59f0dcde2" formatted="false">Disable Fluence dual-mic processing if recordings or calls sound robotic.</string>
+    <string name="legacy_md3_7946846a043e1d" formatted="false">Disable broken voice_call_in routing when call audio or microphone drops out.</string>
+    <string name="legacy_md3_fdfd8ae96c415b" formatted="false">Starting AnyKernel3 flashing...\n</string>
+    <string name="legacy_md3_b501c4d718929f" formatted="false">Recording Timestamps...</string>
+    <string name="legacy_md3_ed44957e53e886" formatted="false">Switching SELinux to Permissive disables Android mandatory access enforcement, lowering system protection against exploits.\n\nDo you want to continue?</string>
+    <string name="legacy_md3_c803fea0b94f0c" formatted="false">Measures frame timestamps directly from SurfaceFlinger to detect micro-stutter, jank, and GPU thermal throttling.</string>
+    <string name="legacy_md3_9612e093b2057a" formatted="false">Extreme Mode locks all CPU cores at peak clock and disables idle downclocking. External cooler recommended.</string>
+    <string name="legacy_md3_2e7ecc3a736a60" formatted="false">Extreme Mode active: all cores locked at peak clock without OEM power caps.</string>
+    <string name="legacy_md3_038af024d895f1" formatted="false">Extreme Mode locks GPU at maximum clock and disables aggressive downclocking. SoC &amp; battery heat rise fast — use an external cooler.</string>
+    <string name="legacy_md3_0f20f09b7be86e" formatted="false">Extreme Mode locks GPU at maximum clock with high thermal output. External cooler recommended.</string>
+    <string name="legacy_md3_a3bfa7214ff160" formatted="false">Native ROM Freeform active: width/height (%) presets &amp; sliders apply only to Standalone Engine (Lynx Virtual). Native Freeform uses Android\'s built-in layout.</string>
+    <string name="legacy_md3_9cff74875bc5d0" formatted="false">Refresh Rate Mode (Managed in Tuning Tab)</string>
+    <string name="legacy_md3_1be17a5c9c49a6" formatted="false">Full-power Class-AB mode on the DAC amplifier to minimize distortion at high volume.</string>
+    <string name="legacy_md3_c77a1b945b7da2" formatted="false">Disables OEM software throttling and raises temp limit to 75°C. Use an external cooler to keep battery &amp; SoC safe. Emergency kernel protection remains active.</string>
+    <string name="legacy_md3_b6631fb8c6b005" formatted="false">Kernel sound_control module unavailable; gain is managed automatically by the codec driver.</string>
+    <string name="legacy_md3_4af42223104e87" formatted="false">Start a test above, then press \'Stop &amp; Record Session\' to save history.</string>
+    <string name="legacy_md3_65136327f67922" formatted="false">Boost SBC codec bandwidth to Dual-Channel HD (~452–551 kbps) for non-LDAC earbuds.</string>
+    <string name="legacy_md3_d21ac33b0f1b14" formatted="false">Boost clock immediately on storage reads to speed up loading</string>
+    <string name="legacy_md3_c044dffddaf185" formatted="false">sched_load_boost value (-100 to +100). Positive values on Big cores prioritize heavy render threads on the performance cluster.</string>
+    <string name="legacy_md3_9bb114034aad3b" formatted="false">Disabled (0)</string>
+    <string name="legacy_md3_730a711ed3b6b1" formatted="false">Disable Codec2 software fallback and prioritize OMX hardware for power efficiency.</string>
+    <string name="legacy_md3_8713dc8dfdd376" formatted="false">Automation &amp; Overlay</string>
+    <string name="legacy_md3_0c3f6ede14e6eb" formatted="false">Automation Standby • Lynx Deity</string>
+    <string name="legacy_md3_df4cba8d9a5eea" formatted="false">Cluster frequency overrides are restricted by this device\'s OEM kernel.</string>
+    <string name="legacy_md3_249450cb72252d" formatted="false">Overlay</string>
+    <string name="legacy_md3_417531b30118d4" formatted="false">CHARGING</string>
+    <string name="legacy_md3_115f7416662ab5" formatted="false">Compact ZRAM, drop_caches 3 &amp; clear crash logs</string>
+    <string name="legacy_md3_963965bb2aba74" formatted="false">Hardware partition updated and synced. Reboot device to activate the new kernel or image.</string>
+    <string name="legacy_md3_3fff6b098cea3b" formatted="false">Memory cache cleanup, SQLite vacuum, and kernel parameter recovery.</string>
+    <string name="legacy_md3_0d02e68f43f49f" formatted="false">Headphone, Speaker, and Microphone kernel gains will reset to neutral 0 dB.</string>
+    <string name="legacy_md3_e5a02302e3a315" formatted="false">Device will reboot to bootloader (fastboot). Connect USB to PC or hold power button to exit.</string>
+    <string name="legacy_md3_feb4b014b820e1" formatted="false">Device will reboot to recovery mode. Use volume and power keys if touch is unavailable.</string>
+    <string name="legacy_md3_34a5422f94054e" formatted="false">Update Speedtest Baseline?</string>
+    <string name="legacy_md3_791e6c4add1897" formatted="false">Doze Deep Sleep (force-idle) command sent to system.</string>
+    <string name="legacy_md3_b75583a9e32acf" formatted="false">Shrink DAC offload buffer (32 KB) for finer audio detail and less jitter.</string>
+    <string name="legacy_md3_6134f8c200e702" formatted="false">Select a .ZIP (AnyKernel3) or .IMG file to flash safely to the target boot partition.</string>
+    <string name="legacy_md3_913abdc36825f3" formatted="false">Select a physical partition to back up as .img in /sdcard/Lynx/backups/.</string>
+    <string name="legacy_md3_e72cf152b1d211" formatted="false">Choose AVRCP media control protocol version for TWS &amp; head-unit compatibility.</string>
+    <string name="legacy_md3_f14fd9ad1b9e9a" formatted="false">Offload Bluetooth audio processing from vendor DSP to Android host; fixes silent/dropping TWS on GSIs.</string>
+    <string name="legacy_md3_1ad418ee92d465" formatted="false">Decouple phone and TWS internal volume for finer volume steps.</string>
+    <string name="legacy_md3_3921512dcb77a1" formatted="false">Prioritizes power efficiency &amp; cool temps</string>
+    <string name="legacy_md3_6e361b4fc181a0" formatted="false">Prefer waking shallow-sleep cores for instant touch response</string>
+    <string name="legacy_md3_61bd3e9b8011f8" formatted="false">Decoder profile applied</string>
+    <string name="legacy_md3_ae7617c5c8a507" formatted="false">Selected decoder profile will apply and mediaserver will reload immediately. Active media playback or recording may pause briefly.</string>
+    <string name="legacy_md3_0910da6a00943b" formatted="false">Media decoder properties will reset and mediaserver, cameraserver, and media.swcodec will restart.\n\nOngoing video, audio, or camera sessions will be interrupted.</string>
+    <string name="legacy_md3_3ad88bc979ea6a" formatted="false">Android Core System Processes</string>
+    <string name="legacy_md3_2105c50c6477bd" formatted="false">Kernel silicon protection &amp; battery cutoff remain active.</string>
+    <string name="legacy_md3_3ad7ae213b2708" formatted="false">Restore Media Services?</string>
+    <string name="legacy_md3_1eea3d5309d2a8" formatted="false">Purge</string>
+    <string name="legacy_md3_5260dcbbf003b1" formatted="false">Bypass Qualcomm libvolumelistener to prevent sudden volume spikes or distortion.</string>
+    <string name="legacy_md3_69ce2dce014832" formatted="false">Balance heat by rotating heavy threads across Big cores</string>
+    <string name="legacy_md3_08fcb1d8d9c44f" formatted="false">Balance heat by rotating heavy threads across Big cores</string>
+    <string name="legacy_md3_f49c379324733f" formatted="false">Reboot to Recovery</string>
+    <string name="legacy_md3_181d961dec69cf" formatted="false">Reload Services</string>
+    <string name="legacy_md3_30cba94cf3c7b6" formatted="false">Safe range</string>
+    <string name="legacy_md3_0032fc8c699c8a" formatted="false">Reset C-States to OEM</string>
+    <string name="legacy_md3_32076d96742911" formatted="false">Reset CPU Sets to OEM</string>
+    <string name="legacy_md3_e5cdd9cbd9e210" formatted="false">Reset Audio Gain to 0 dB?</string>
+    <string name="legacy_md3_4e5daf2a918aa6" formatted="false">Reset OEM Thermal Config?</string>
+    <string name="legacy_md3_c24982ab2e4b41" formatted="false">Reset Scheduler to OEM</string>
+    <string name="legacy_md3_1e760bc2c8b071" formatted="false">Real-time kernel ring buffer for stability diagnostics.</string>
+    <string name="legacy_md3_72a10dda09ca26" formatted="false">Diagnostic summary copied to clipboard</string>
+    <string name="legacy_md3_c5d07ffcdb2eea" formatted="false">MINI OVERLAY CAPSULE PREVIEW</string>
+    <string name="legacy_md3_5f2e33d277ebd3" formatted="false">Copy power, voltage &amp; capacity audit summary to clipboard</string>
+    <string name="legacy_md3_52cee9473365b5" formatted="false">Recommended [ON] for daily thermal safety</string>
+    <string name="legacy_md3_b794542507650d" formatted="false">Recommended [ON] to prevent sudden frame drops</string>
+    <string name="legacy_md3_e6fbc54c9b0255" formatted="false">Recommended [ON] for instant aim response</string>
+    <string name="legacy_md3_46fd6a5f5dd2cf" formatted="false">I understand the risks of flashing without Auto Pre-Flash Backup.</string>
+    <string name="legacy_md3_68c351652fd726" formatted="false">Balanced adaptive tuning for daily &amp; multitasking</string>
+    <string name="legacy_md3_8f77a8ffca6a7e" formatted="false">All CPU governors, scaling frequencies, GPU limits, and emergency watchdogs will revert to factory (OEM) safe defaults.</string>
+    <string name="legacy_md3_993a2a1f7403cb" formatted="false">All Lynx audio pipeline, Bluetooth A2DP/codec, and GSI HAL tweaks will be removed and restored to factory defaults.</string>
+    <string name="legacy_md3_45c0a4cf5ea24c" formatted="false">All current kernel (dmesg) and logcat buffer logs will be cleared. This action cannot be undone.</string>
+    <string name="legacy_md3_284506290f0a44" formatted="false">All shader cache files across apps &amp; GPU drivers will be cleared for clean recompilation. Initial game launch may take slightly longer once.</string>
+    <string name="legacy_md3_d0873c8e8a2c6b" formatted="false">All shader cache files in apps &amp; GPU drivers will be cleared and rebuilt upon app relaunch.</string>
+    <string name="legacy_md3_8e15730122ee9c" formatted="false">All CPU, GPU, governor, thermal, and I/O tuning will revert to OEM defaults without touching flash partitions.</string>
+    <string name="legacy_md3_4872909bd20e33" formatted="false">All CPU, GPU, governor, thermal, and I/O tuning parameters will revert to OEM defaults.</string>
+    <string name="legacy_md3_94218c8e19ed26" formatted="false">All vendor thermal bind-mount overrides and manual edits will be removed and restored to factory defaults.</string>
+    <string name="legacy_md3_a337be56ce9a40" formatted="false">Benchmark sessions stored locally for analytics and frametime graphs.</string>
+    <string name="legacy_md3_3a8b042cf037b4" formatted="false">Stopped test sessions are auto-saved locally for review anytime.</string>
+    <string name="legacy_md3_b7dd36835945d0" formatted="false">After pressing Start, switch to a game to test frame pacing stability.</string>
+    <string name="legacy_md3_1ebf6a08a3404e" formatted="false">Shader cache cleared &amp; GPU pipeline refreshed.</string>
+    <string name="legacy_md3_1a6ea41ddf8131" formatted="false">Corrupt legacy shader caches can trigger scroll lag and rendering stutter in games. Clear old cache so the GPU recompiles clean shaders.</string>
+    <string name="legacy_md3_5c0a16e5734ab9" formatted="false">Standby Frame Rate &amp; Jitter</string>
+    <string name="legacy_md3_83167039536288" formatted="false">Lab Test Standby</string>
+    <string name="legacy_md3_f03cc5cbfd01e7" formatted="false">OEM software throttling disabled to preserve FPS stability. Kernel silicon &amp; charging cutoffs remain active.</string>
+    <string name="legacy_md3_1a796e8040dd0b" formatted="false">Crash stack trace copied to clipboard</string>
+    <string name="legacy_md3_de4b845290e138" formatted="false">Factory default</string>
+    <string name="legacy_md3_3875cec67d6ce5" formatted="false">Doze state restored to normal mode (unforced).</string>
+    <string name="legacy_md3_a5ad768168e99a" formatted="false">Total Load</string>
+    <string name="legacy_md3_2f0bb302cf41b0" formatted="false">Thermal Guard</string>
+    <string name="legacy_md3_8c59b1c901d119" formatted="false">Show PHH Treble GSI compatibility options manually on non-GSI ROMs.</string>
+    <string name="legacy_md3_a99ec241cdc32a" formatted="false">Apply &amp; Reload</string>
+    <string name="legacy_md3_21280a2a3afb24" formatted="false">Apply 75°C</string>
+    <string name="legacy_md3_1311e001f06157" formatted="false">Apply Decoder Profile?</string>
+    <string name="legacy_md3_40ba83bad32a0a" formatted="false">Not Detected</string>
+    <string name="legacy_md3_760ef621237ec9" formatted="false">No dmesg entries.</string>
+    <string name="legacy_md3_91adbed62c20f3" formatted="false">No force-close reports in system Dropbox</string>
+    <string name="legacy_md3_2d7e542585bee5" formatted="false">No kernel panic or kernel crash recorded from the last boot session.</string>
+    <string name="legacy_md3_ddf8288810ad67" formatted="false">No wakelocks holding the system awake. Standby efficiency is optimal.</string>
+    <string name="legacy_md3_1e0b78b409d5a8" formatted="false">Resyncs kernel fuel gauge readings and resets running cycle history (SOT, 1% steps, and app usage).</string>
+    <string name="legacy_md3_963d9948111f89" formatted="false">Total Screen-Off (Deep Sleep + Idle)</string>
+    <string name="legacy_md3_9e3e111cdf768a" formatted="false">Lower render resolution to boost smoothness in heavy games while keeping aspect ratio intact.</string>
+    <string name="legacy_md3_4d2280acabd158" formatted="false">Prioritize OMX hardware decoder while retaining available Codec2 support.</string>
+    <string name="legacy_md3_1496d38757ff91" formatted="false">[OFF] or [ON] based on UI smoothness preference</string>
+    <string name="legacy_md3_13cd585472635c" formatted="false">[OFF] with external cooler, or [ON] without cooler</string>
+    <string name="legacy_md3_9a86db4ef2005d" formatted="false">[OFF] for power efficiency during light browsing</string>
+    <string name="legacy_md3_12b8153210d4f9" formatted="false">[OFF] for factory-default current management</string>
+    <string name="legacy_md3_c3407b2e68d56b" formatted="false">[OFF] to limit peak battery draw</string>
+    <string name="legacy_md3_4586321041d110" formatted="false">extreme</string>
+    <string name="legacy_md3_f76a8ce1d16fd5" formatted="false">failed</string>
+    <string name="legacy_md3_410dab37a1aa51" formatted="false">power saver</string>
+    <string name="legacy_md3_7d4b3bdf206604" formatted="false">auto</string>
+    <string name="legacy_md3_481fe28c093aa4" formatted="false">balanced</string>
+    <string name="legacy_md3_4a468c83a26acb" formatted="false">ExoPlayer diagnostics &amp; browser video recovery</string>
+    <string name="legacy_md3_f17044d84be7e9" formatted="false">Enable Safety Dominant (75°C)?</string>
+    <string name="legacy_md3_a8cdd90da04d89" formatted="false">Enable 75°C Trip Point (Dominant)?</string>
+    <string name="legacy_md3_d24753214af0d1" formatted="false">Kernel &amp; vendor thermal daemon thresholds</string>
+    <string name="legacy_md3_902b23d825a1c7" formatted="false">Inspect charger registers, platform integrity &amp; thermal zones</string>
+    <string name="legacy_md3_97c159e78ecc10" formatted="false">Raw buffer is empty.</string>
+    <string name="legacy_md3_8f1ca4287b1bd3" formatted="false">DISCHARGE</string>
+    <string name="legacy_md3_4bdf94e8bd5a61" formatted="false">Vibration Strength</string>
+    <string name="legacy_md3_37a771b9e48e1d" formatted="false">OPTIMAL</string>
+    <string name="legacy_md3_35a6a6bb6d4136" formatted="false">Frame Pacing (SurfaceFlinger)</string>
+    <string name="legacy_md3_e4847d19258922" formatted="false">WINDOW SIZING (STANDALONE ENGINE ONLY)</string>
+    <string name="legacy_md3_e8060da45cb871" formatted="false">All benchmark history records will be deleted.</string>
+    <string name="dyn_md3_9530e03b402d">Validation Warnings (%1$s):</string>
+    <string name="dyn_md3_bc963410667c">Session #%1$s report copied to clipboard</string>
+    <string name="dyn_md3_cb032768a14e">Benchmark session #%1$s report copied</string>
+    <string name="dyn_md3_a58d20f0c53c">All battery test records (%1$s sessions) will be permanently deleted.</string>
+    <string name="dyn_md3_7642d7adce2f">All benchmark history records (%1$s sessions) will be permanently deleted.</string>
+    <string name="dyn_md3_d56be81a81bc">Session #%1$s record (%2$s, %3$s%% → %4$s%%) will be permanently deleted.</string>
+    <string name="dyn_md3_693a23ed510d">Frame pacing test is still running (%1$ss left). Closing the studio will abort without saving.</string>
+    <string name="dyn_md3_e00da81a61cd">Fuel gauge accurately calibrated (%1$s / %2$s mAh, ~%3$s%%). Cell protection keeps operation safe.</string>
+    <string name="dyn_md3_7c87e3fde0d8">Detected capacity %1$s mAh (~%2$s%%). Smart current modulation protects against overheating.</string>
+    <string name="dyn_md3_6c11b2f9abdb">Vendor trip point synced to %1$s°C.</string>
+    <string name="dyn_md3_adfdad16f0e8">%1$s Capsule Pages</string>
+    <string name="dyn_md3_9c0920d577eb">FPS is always pinned on page 1. Swipe the capsule left/right to view %1$s other metrics.</string>
+    <string name="dyn_md3_5cee625c7412">%1$s • Primary</string>
+    <string name="dyn_md3_56bc842255d3">Driver and refresh rate settings for %1$s will revert to system defaults.</string>
+    <string name="dyn_md3_5d1794b9997d">Select detected GPU driver variant (%1$s)</string>
+    <string name="dyn_md3_6088791c1cef">No DNS matches \"%1$s\". Use the Custom Hostname input below if needed.</string>
+    <string name="dyn_md3_ffa9f9ab8afb">Native Resolution: %1$s → Active: %2$s</string>
+    <string name="dyn_md3_f852bb2e0c27">Battery power • %1$s</string>
+    <string name="dyn_md3_cc934b7b044e">Scale %1$sx (%2$s)</string>
+    <string name="dyn_md3_bb09a6ef5fe0">Baseline: %1$s</string>
 </resources>

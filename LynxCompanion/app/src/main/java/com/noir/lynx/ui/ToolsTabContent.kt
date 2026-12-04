@@ -278,74 +278,14 @@ fun ToolsTabContent(
                     .fillMaxSize()
                     .statusBarsPadding()
             ) {
-                // 1. Sticky Header
-                Surface(
-                    color = Color(0xF20B0C10),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            // Circular Back Arrow
-                            Surface(
-                                onClick = { onSelectedCategoryChange(null) },
-                                shape = CircleShape,
-                                color = BgElevated,
-                                border = BorderStroke(0.8.dp, BorderSubtle),
-                                modifier = Modifier.size(42.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Default.ArrowBack,
-                                        contentDescription = localizedUiText("Kembali ke Pusat Alat"),
-                                        tint = TextPrimary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-
-                            // Category Icon Tile
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = BgElevated,
-                                border = BorderStroke(0.8.dp, BorderSubtle),
-                                modifier = Modifier.size(38.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = cat.icon,
-                                        contentDescription = localizedUiText(cat.title),
-                                        tint = cat.accentColor,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-
-                            // Category Title & Subtitle
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = cat.title,
-                                    color = TextPrimary,
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    text = cat.subtitle,
-                                    color = TextSecondary,
-                                    fontSize = 11.sp,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                        HorizontalDivider(color = BorderGlass)
-                    }
-                }
+                LynxSubscreenTopBar(
+                    title = cat.title,
+                    subtitle = cat.subtitle,
+                    onBack = { onSelectedCategoryChange(null) },
+                    backContentDescription = "Kembali ke Pusat Alat",
+                    categoryIcon = cat.icon,
+                    categoryAccent = cat.accentColor
+                )
 
                 // 2. Subscreen Scrollable Content
                 LazyColumn(
@@ -408,7 +348,7 @@ fun ToolsTabContent(
                     }
 
                     item(key = "sub_bottom_spacer") {
-                        Spacer(modifier = Modifier.height(115.dp).navigationBarsPadding())
+                        Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding())
                     }
                 }
             }

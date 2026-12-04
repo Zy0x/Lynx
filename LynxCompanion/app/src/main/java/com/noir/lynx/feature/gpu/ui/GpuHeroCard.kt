@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.data.GpuInfo
+import com.noir.lynx.designsystem.controls.LynxModalBottomSheet
 import com.noir.lynx.designsystem.theme.*
 
 /**
@@ -32,6 +33,7 @@ fun GpuTelemetryStrip(
     renderer: String,
     modifier: Modifier = Modifier
 ) {
+    val primaryAccent = MaterialTheme.colorScheme.primary
     val displayEngine = if (renderer.isNotBlank() && renderer != "AUTO") renderer else "GL"
     val govShort = formatGpuGovernorShort(gpu.currentGovernor, gpu.platform)
     val wattage = gpu.dynamicWattage
@@ -40,52 +42,59 @@ fun GpuTelemetryStrip(
 
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = Color(0xFF0E121B),
-        border = BorderStroke(0.6.dp, Color(0x14FFFFFF)),
+        color = BgSurfaceLowest,
+        border = BorderStroke(0.6.dp, BorderSubtle),
         modifier = modifier.fillMaxWidth()
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 7.dp, horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(vertical = 8.dp, horizontal = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            GpuMetricItem(
-                label = "Engine",
-                value = displayEngine,
-                valueColor = TextPrimary.copy(alpha = 0.95f),
-                modifier = Modifier.weight(1f)
-            )
-            VerticalDivider(
-                color = Color(0x14FFFFFF),
-                modifier = Modifier.height(20.dp).width(0.6.dp)
-            )
-            GpuMetricItem(
-                label = "Governor",
-                value = govShort,
-                valueColor = AccentCyan.copy(alpha = 0.95f),
-                modifier = Modifier.weight(1f)
-            )
-            VerticalDivider(
-                color = Color(0x14FFFFFF),
-                modifier = Modifier.height(20.dp).width(0.6.dp)
-            )
-            GpuMetricItem(
-                label = "Daya",
-                value = wattText,
-                valueColor = if (wattage > 2.0f) AccentOrange else AccentGreen,
-                modifier = Modifier.weight(1f)
-            )
-            VerticalDivider(
-                color = Color(0x14FFFFFF),
-                modifier = Modifier.height(20.dp).width(0.6.dp)
-            )
-            GpuMetricItem(
-                label = "VRAM",
-                value = vramText,
-                valueColor = TextPrimary.copy(alpha = 0.95f),
-                modifier = Modifier.weight(1f)
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                GpuMetricItem(
+                    label = "Engine",
+                    value = displayEngine,
+                    valueColor = TextPrimary,
+                    modifier = Modifier.weight(1f)
+                )
+                VerticalDivider(
+                    color = BorderSubtle,
+                    modifier = Modifier.height(22.dp).width(0.6.dp)
+                )
+                GpuMetricItem(
+                    label = "Governor",
+                    value = govShort,
+                    valueColor = primaryAccent,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            HorizontalDivider(color = BorderSubtle, thickness = 0.6.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                GpuMetricItem(
+                    label = "Daya",
+                    value = wattText,
+                    valueColor = if (wattage > 2.0f) AccentOrange else AccentGreen,
+                    modifier = Modifier.weight(1f)
+                )
+                VerticalDivider(
+                    color = BorderSubtle,
+                    modifier = Modifier.height(22.dp).width(0.6.dp)
+                )
+                GpuMetricItem(
+                    label = "VRAM",
+                    value = vramText,
+                    valueColor = TextPrimary,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
 }
@@ -101,16 +110,16 @@ private fun GpuMetricItem(
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier.padding(horizontal = 2.dp),
+        modifier = modifier.padding(horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Text(
             text = label.uppercase(),
-            color = TextSecondary.copy(alpha = 0.6f),
-            fontSize = 8.5.sp,
+            color = TextSecondary,
+            fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
-            letterSpacing = 0.4.sp,
+            letterSpacing = 0.3.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -118,7 +127,7 @@ private fun GpuMetricItem(
         Text(
             text = value,
             color = valueColor,
-            fontSize = 11.5.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = (-0.1).sp,
             maxLines = 1,
@@ -129,9 +138,7 @@ private fun GpuMetricItem(
 
 /**
  * Modal Bottom Sheet for selecting Min or Max GPU frequency.
- * Extracted into a reusable helper component to ensure strict line limits.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GpuFrequencyPickerSheet(
     targetIsMin: Boolean,
@@ -141,114 +148,56 @@ fun GpuFrequencyPickerSheet(
 ) {
     val freqs = gpu.availFreqsMhz.sorted()
     val curFreq = if (targetIsMin) gpu.minFreqMhz else gpu.maxFreqMhz
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val cardAccent = AccentOrange
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = Color(0xFA0D1017),
-        scrimColor = Color.Black.copy(alpha = 0.65f),
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        dragHandle = {
-            Surface(
-                color = Color(0x33FFFFFF),
-                shape = CircleShape,
-                modifier = Modifier
-                    .padding(top = 10.dp, bottom = 6.dp)
-                    .size(width = 38.dp, height = 4.dp)
-            ) {}
-        }
+    LynxModalBottomSheet(
+        title = if (targetIsMin) "Pilih Frekuensi Minimum GPU" else "Pilih Frekuensi Maksimum GPU",
+        subtitle = "Tersedia ${freqs.size} step frekuensi OPP • Saat ini: $curFreq MHz",
+        onDismiss = onDismiss,
+        scrollableBody = true
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 28.dp)
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = if (targetIsMin) "Pilih Frekuensi Minimum GPU" else "Pilih Frekuensi Maksimum GPU",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    )
-                    Text(
-                        text = "Tersedia ${freqs.size} step frekuensi clock OPP",
-                        fontSize = 11.5.sp,
-                        color = TextSecondary
-                    )
-                }
+            freqs.forEach { f ->
+                val isSelected = f == curFreq
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = cardAccent.copy(alpha = 0.15f),
-                    border = BorderStroke(1.dp, cardAccent.copy(alpha = 0.4f))
+                    onClick = {
+                        if (targetIsMin) {
+                            val newMax = if (f > gpu.maxFreqMhz) f else gpu.maxFreqMhz
+                            onSetFreq(f, newMax)
+                        } else {
+                            val newMin = if (f < gpu.minFreqMhz) f else gpu.minFreqMhz
+                            onSetFreq(newMin, f)
+                        }
+                        onDismiss()
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isSelected) cardAccent.copy(alpha = 0.22f) else BgCard,
+                    border = BorderStroke(1.dp, if (isSelected) cardAccent else BorderGlass),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
                 ) {
-                    Text(
-                        text = "$curFreq MHz",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = cardAccent,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-            }
-
-            HorizontalDivider(color = BorderGlass, modifier = Modifier.padding(bottom = 12.dp))
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 380.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                freqs.forEach { f ->
-                    val isSelected = f == curFreq
-                    Surface(
-                        onClick = {
-                            if (targetIsMin) {
-                                val newMax = if (f > gpu.maxFreqMhz) f else gpu.maxFreqMhz
-                                onSetFreq(f, newMax)
-                            } else {
-                                val newMin = if (f < gpu.minFreqMhz) f else gpu.minFreqMhz
-                                onSetFreq(newMin, f)
-                            }
-                            onDismiss()
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (isSelected) cardAccent.copy(alpha = 0.22f) else Color(0xFF141722),
-                        border = BorderStroke(1.dp, if (isSelected) cardAccent else BorderGlass),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 44.dp)
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "$f MHz",
-                                color = if (isSelected) cardAccent else TextPrimary,
-                                fontSize = 13.5.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                        Text(
+                            text = "$f MHz",
+                            color = if (isSelected) cardAccent else TextPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                        )
+                        if (isSelected) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                tint = cardAccent,
+                                modifier = Modifier.size(18.dp)
                             )
-                            if (isSelected) {
-                                Icon(
-                                    imageVector = Icons.Default.CheckCircle,
-                                    contentDescription = null,
-                                    tint = cardAccent,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
                         }
                     }
                 }

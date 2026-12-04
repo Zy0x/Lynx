@@ -256,7 +256,7 @@ private fun RecorderHeroStudioCard(
                 ) {
                     Text(
                         text = if (isRecording && state.segments > 0) "Segmen #${state.segments + 1}" else if (compatibility) "Software" else "Hardware GPU",
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = if (compatibility) AccentOrange else AccentCyan,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -377,7 +377,7 @@ private fun RecorderHeroStudioCard(
                                 )
                                 Text(
                                     text = "Tersimpan di Galeri & Movies/Lynx/",
-                                    fontSize = 10.sp,
+                                    fontSize = 11.sp,
                                     color = TextSecondary
                                 )
                             }
@@ -422,7 +422,7 @@ private fun RecorderSummaryBadge(
             Spacer(modifier = Modifier.width(4.dp))
             Text(
                 text = label,
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
                 color = TextPrimary,
                 maxLines = 1
@@ -602,7 +602,7 @@ private fun RecorderStudioSection(
                 }
                 Text(
                     text = "Video hasil rekaman otomatis terindeks ke Galeri / Google Photos dan tersimpan dalam format MP4 (H.264 / AAC).",
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     color = TextSecondary
                 )
             }
@@ -630,7 +630,7 @@ private fun RecorderStudioSection(
                 )
                 Text(
                     text = "Tips: Perekaman layar dapat dimulai atau dihentikan kapan saja langsung dari tombol pintas sidebar in-game tanpa perlu keluar ke aplikasi Lynx Companion.",
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     color = TextSecondary,
                     lineHeight = 15.sp
                 )
@@ -717,7 +717,7 @@ private fun RecorderVideoSection(
                                     ) {
                                         Text(
                                             text = "Rekomendasi",
-                                            fontSize = 9.sp,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = AccentCyan,
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -728,7 +728,7 @@ private fun RecorderVideoSection(
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = desc,
-                                fontSize = 10.5.sp,
+                                fontSize = 11.sp,
                                 color = TextSecondary,
                                 lineHeight = 14.sp
                             )
@@ -755,7 +755,7 @@ private fun RecorderVideoSection(
                 if (compatibility) {
                     Text(
                         text = "Terkunci di 2 Mbps (Software Mode)",
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         color = AccentOrange
                     )
                 }
@@ -790,7 +790,7 @@ private fun RecorderVideoSection(
                         ) {
                             Text(
                                 text = label,
-                                fontSize = 10.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 color = if (isSelected) AccentCyan else TextSecondary,
                                 textAlign = TextAlign.Center
@@ -822,7 +822,7 @@ private fun RecorderVideoSection(
                         ) {
                             Text(
                                 text = label,
-                                fontSize = 10.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 color = if (isSelected) AccentCyan else TextSecondary,
                                 textAlign = TextAlign.Center
@@ -920,7 +920,7 @@ private fun RecorderAudioSection(
                                 ) {
                                     Text(
                                         text = "Fitur Unggulan",
-                                        fontSize = 9.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = AccentCyan,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -931,7 +931,7 @@ private fun RecorderAudioSection(
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = desc,
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             color = TextSecondary,
                             lineHeight = 14.sp
                         )
@@ -972,7 +972,7 @@ private fun RecorderAudioSection(
                 )
                 Text(
                     text = "Fitur Audio Internal berjalan langsung pada level kernel AOSP dengan enkoder AAC stereo 48 kHz 192 kbps.",
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     color = TextSecondary,
                     lineHeight = 14.sp
                 )
@@ -1046,7 +1046,7 @@ private fun RecorderAdvancedSection(
                         )
                         Text(
                             text = "Sembunyikan jendela apung, dock, dan HUD telemetri dari hasil rekaman video agar layar tetap bersih.",
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             color = TextSecondary,
                             lineHeight = 14.sp
                         )
@@ -1111,7 +1111,7 @@ private fun RecorderAdvancedSection(
                         )
                         Text(
                             text = "Gunakan enkoder perangkat lunak jika enkoder perangkat keras GPU mengalami crash pada ROM kustom.",
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             color = TextSecondary,
                             lineHeight = 14.sp
                         )
@@ -1166,7 +1166,7 @@ private fun RecorderAdvancedSection(
                 }
                 Text(
                     text = "• Rekaman otomatis dipecah menjadi beberapa segmen jika batas waktu 3 menit tercapai (pembatasan AOSP).\n• Rekaman yang dihentikan mendadak saat game force-close akan secara otomatis dipulihkan saat Lynx Companion dibuka kembali.",
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     color = TextSecondary,
                     lineHeight = 15.sp
                 )

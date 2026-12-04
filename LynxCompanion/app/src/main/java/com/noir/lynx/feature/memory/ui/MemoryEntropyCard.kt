@@ -2,8 +2,10 @@ package com.noir.lynx.feature.memory.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Security
@@ -88,7 +90,7 @@ fun MemoryEntropyCard(
                 ) {
                     Text(
                         text = badgeText,
-                        fontSize = 9.5.sp,
+                        fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
                         color = badgeColor,
@@ -121,7 +123,7 @@ fun MemoryEntropyCard(
                                 )
                                 Text(
                                     text = "Persentase waktu aplikasi tertahan menunggu alokasi RAM",
-                                    fontSize = 10.sp,
+                                    fontSize = 11.sp,
                                     color = TextTertiary
                                 )
                             }
@@ -166,7 +168,7 @@ fun MemoryEntropyCard(
                             ) {
                                 Text(
                                     text = "LMK Minfree (6 Kategori Prioritas Aplikasi)",
-                                    fontSize = 10.sp,
+                                    fontSize = 11.sp,
                                     color = TextSecondary
                                 )
                                 Text(
@@ -250,7 +252,7 @@ fun MemoryEntropyCard(
                     ) {
                         Text(
                             text = "$entropyAvail / $poolSize bit",
-                            fontSize = 9.5.sp,
+                            fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                             color = AccentCyan,
@@ -339,7 +341,7 @@ private fun PsiPill(label: String, color: Color) {
     ) {
         Text(
             text = label,
-            fontSize = 10.sp,
+            fontSize = 11.sp,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
             color = color,
@@ -373,7 +375,7 @@ private fun CustomLmkMinfreeDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF10141F),
+        containerColor = BgModalSheet,
         shape = RoundedCornerShape(18.dp),
         icon = {
             Surface(
@@ -401,7 +403,13 @@ private fun CustomLmkMinfreeDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .imePadding(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text(
                     text = "Sesuaikan batas kill memori per kategori proses (4 – 4096 MB).",
                     fontSize = 11.5.sp,
@@ -426,7 +434,7 @@ private fun CustomLmkMinfreeDialog(
                                 singleLine = true,
                                 shape = RoundedCornerShape(10.dp),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                label = { Text("$label (MB)", fontSize = 10.5.sp) },
+                                label = { Text("$label (MB)", fontSize = 11.sp) },
                                 isError = !validItem,
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedBorderColor = AccentPurple,
@@ -455,7 +463,7 @@ private fun CustomLmkMinfreeDialog(
                     contentColor = BgDeepOled
                 ),
                 shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.heightIn(min = 44.dp)
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Text("Terapkan 6-Tier", fontWeight = FontWeight.Bold)
             }
@@ -463,7 +471,7 @@ private fun CustomLmkMinfreeDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.heightIn(min = 44.dp)
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Text("Batal", color = TextSecondary)
             }

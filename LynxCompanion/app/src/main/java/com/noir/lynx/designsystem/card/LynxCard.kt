@@ -32,22 +32,24 @@ fun ResetHeaderButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = BgElevated,
-        border = BorderStroke(0.8.dp, BorderSubtle),
-        modifier = modifier
-            .size(30.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .clickable { onClick() }
+    IconButton(
+        onClick = onClick,
+        modifier = modifier.size(48.dp)
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = Icons.Default.RestartAlt,
-                contentDescription = stringResource(R.string.reset_to_oem_default),
-                tint = TextSecondary,
-                modifier = Modifier.size(15.dp)
-            )
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = BgElevated,
+            border = BorderStroke(0.8.dp, BorderSubtle),
+            modifier = Modifier.size(36.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Default.RestartAlt,
+                    contentDescription = stringResource(R.string.reset_to_oem_default),
+                    tint = TextSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
     }
 }
@@ -58,7 +60,7 @@ fun LynxCard(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     icon: ImageVector? = null,
-    accentColor: Color = AccentCyan,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
     action: @Composable (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -103,22 +105,23 @@ fun LynxCard(
                     ) {
                         Text(
                             text = title,
-                            fontSize = 14.sp,
+                            fontSize = 14.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = TextPrimary,
                             letterSpacing = 0.sp,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                         if (!subtitle.isNullOrBlank()) {
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = subtitle,
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Normal,
                                 color = TextSecondary,
                                 letterSpacing = 0.sp,
-                                maxLines = 1,
+                                lineHeight = 16.sp,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -157,13 +160,13 @@ fun LynxCapabilityBadge(
     ) {
         Text(
             text = text,
-            fontSize = 9.5.sp,
+            fontSize = 11.sp,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
             color = color,
             maxLines = 1,
             softWrap = false,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
         )
     }
 }
@@ -173,7 +176,7 @@ fun LynxSectionHeader(
     title: String,
     subtitle: String? = null,
     badgeText: String? = null,
-    accentColor: Color = AccentCyan,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -186,26 +189,26 @@ fun LynxSectionHeader(
             color = accentColor,
             modifier = Modifier
                 .width(3.dp)
-                .height(if (subtitle.isNullOrBlank()) 15.dp else 28.dp)
+                .height(if (subtitle.isNullOrBlank()) 16.dp else 28.dp)
         ) {}
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(1.dp)
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(
                 text = title,
-                fontSize = 12.5.sp,
+                fontSize = 13.5.sp,
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
-                    fontSize = 10.5.sp,
+                    fontSize = 11.5.sp,
                     color = TextSecondary,
-                    lineHeight = 14.sp,
+                    lineHeight = 15.5.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )

@@ -20,8 +20,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.designsystem.card.LynxCard
+import com.noir.lynx.designsystem.controls.LynxSlider
 import com.noir.lynx.designsystem.controls.LynxSwitch
-import com.noir.lynx.designsystem.controls.SafeSlider as Slider
 import com.noir.lynx.designsystem.theme.*
 import com.noir.lynx.ui.LynxViewModel
 import com.noir.lynx.ui.refreshHapticControl
@@ -121,8 +121,8 @@ fun AudioHapticTab(
 
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = Color(0xFF0C1018),
-                        border = BorderStroke(0.5.dp, Color(0x18FFFFFF)),
+                        color = BgSurfaceLowest,
+                        border = BorderStroke(0.6.dp, BorderSubtle),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -132,8 +132,8 @@ fun AudioHapticTab(
                         ) {
                             Text(
                                 text = hapticInfo.sysfsPath,
-                                color = TextSecondary.copy(alpha = 0.8f),
-                                fontSize = 10.sp,
+                                color = TextSecondary,
+                                fontSize = 11.sp,
                                 fontFamily = FontFamily.Monospace,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -144,7 +144,7 @@ fun AudioHapticTab(
                                 Text(
                                     text = hapticInfo.gainHex,
                                     color = AccentCyan,
-                                    fontSize = 10.sp,
+                                    fontSize = 11.sp,
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -172,59 +172,38 @@ fun AudioHapticTab(
 
         if (hapticInfo.isSupported) {
             // 2. Main Strength Slider & 1-Tap Presets Card
+            var presetEpoch by remember { mutableIntStateOf(0) }
             LynxCard(
                 title = "Intensitas Motor Getar",
+                subtitle = if (hapticInfo.maxStrengthPct > 100) {
+                    "0–100% standar pabrik • 101–${hapticInfo.maxStrengthPct}% boost aman LRA"
+                } else {
+                    "Skala linear 0–100% sesuai kapasitas driver kernel"
+                },
                 icon = Icons.Default.Tune,
                 accentColor = accent
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (hapticInfo.maxStrengthPct > 100)
-                                    "0–100% standar pabrik • 101–${hapticInfo.maxStrengthPct}% boost aman LRA"
-                                else
-                                    "Skala linear 0–100% sesuai kapasitas driver kernel",
-                                color = TextSecondary,
-                                fontSize = 11.sp
-                            )
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = accent.copy(alpha = 0.14f),
-                            border = BorderStroke(0.6.dp, accent.copy(alpha = 0.40f))
-                        ) {
-                            Text(
-                                text = if (isBoosted) "$currentPct% BOOST" else "$currentPct%",
-                                color = accent,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
+                    key(presetEpoch) {
+                        LynxSlider(
+                            label = "Kekuatan Getar",
+                            value = sliderPct,
+                            onValueChange = { sliderPct = it },
+                            onValueChangeFinished = {
+                                val target = sliderPct.roundToInt().coerceIn(0, hapticInfo.maxStrengthPct)
+                                viewModel.setHapticStrength(target, hapticInfo.applyOnBoot, pulseFeedback = true)
+                            },
+                            valueRange = 0f..hapticInfo.maxStrengthPct.toFloat(),
+                            displayValue = if (isBoosted) "$currentPct% BOOST" else "$currentPct%",
+                            formatDisplay = { v ->
+                                val pct = v.roundToInt()
+                                if (pct > 100) "$pct% BOOST" else "$pct%"
+                            },
+                            accentColor = accent
+                        )
                     }
 
-                    Slider(
-                        value = sliderPct,
-                        onValueChange = { sliderPct = it },
-                        onValueChangeFinished = {
-                            val target = sliderPct.roundToInt().coerceIn(0, hapticInfo.maxStrengthPct)
-                            viewModel.setHapticStrength(target, hapticInfo.applyOnBoot, pulseFeedback = true)
-                        },
-                        valueRange = 0f..hapticInfo.maxStrengthPct.toFloat(),
-                        colors = SliderDefaults.colors(
-                            thumbColor = accent,
-                            activeTrackColor = accent,
-                            inactiveTrackColor = Color(0xFF252D3F)
-                        )
-                    )
-
-                    // Quick 1-Tap Presets (>= 48dp touch height)
+                    // Quick 1-Tap Presets (>= 48dp touch height, chunked(3) for 360dp safety)
                     val presets = buildList {
                         add("Off" to 0)
                         add("Halus" to 40)
@@ -235,50 +214,59 @@ fun AudioHapticTab(
                         }
                     }
 
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        presets.forEach { (label, pct) ->
-                            val selected = currentPct == pct
-                            val pillAccent = if (pct > 100) AccentOrange else AccentCyan
-                            Surface(
-                                onClick = {
-                                    sliderPct = pct.toFloat()
-                                    viewModel.setHapticStrength(pct, hapticInfo.applyOnBoot, pulseFeedback = pct > 0)
-                                },
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (selected) pillAccent.copy(alpha = 0.18f) else Color(0xFF141926),
-                                border = BorderStroke(
-                                    width = if (selected) 1.dp else 0.6.dp,
-                                    color = if (selected) pillAccent.copy(alpha = 0.65f) else Color(0x1CFFFFFF)
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .defaultMinSize(minHeight = 48.dp)
+                        presets.chunked(3).forEach { rowPresets ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 6.dp, horizontal = 4.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    Text(
-                                        text = label,
-                                        color = if (selected) TextPrimary else TextSecondary,
-                                        fontSize = 11.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = "$pct%",
-                                        color = if (selected) pillAccent else TextSecondary.copy(alpha = 0.65f),
-                                        fontSize = 9.5.sp,
-                                        fontFamily = FontFamily.Monospace
-                                    )
+                                rowPresets.forEach { (label, pct) ->
+                                    val selected = currentPct == pct
+                                    val pillAccent = if (pct > 100) AccentOrange else AccentCyan
+                                    Surface(
+                                        onClick = {
+                                            sliderPct = pct.toFloat()
+                                            presetEpoch++
+                                            viewModel.setHapticStrength(pct, hapticInfo.applyOnBoot, pulseFeedback = pct > 0)
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (selected) pillAccent.copy(alpha = 0.18f) else BgElevated,
+                                        border = BorderStroke(
+                                            width = if (selected) 1.dp else 0.6.dp,
+                                            color = if (selected) pillAccent.copy(alpha = 0.65f) else BorderSubtle
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .defaultMinSize(minHeight = 48.dp)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 6.dp, horizontal = 4.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                color = if (selected) TextPrimary else TextSecondary,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = "$pct%",
+                                                color = if (selected) pillAccent else TextSecondary,
+                                                fontSize = 11.sp,
+                                                fontFamily = FontFamily.Monospace
+                                            )
+                                        }
+                                    }
                                 }
+                                repeat(3 - rowPresets.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }
@@ -287,14 +275,14 @@ fun AudioHapticTab(
                         Surface(
                             shape = RoundedCornerShape(8.dp),
                             color = AccentOrange.copy(alpha = 0.10f),
-                            border = BorderStroke(0.5.dp, AccentOrange.copy(alpha = 0.35f)),
+                            border = BorderStroke(0.6.dp, AccentOrange.copy(alpha = 0.35f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
                                 text = "Mode Boost LRA aktif ($currentPct%). Tetap di bawah batas proteksi tegangan IC, namun penggunaan getar panjang terus-menerus sedikit meningkatkan konsumsi daya motor.",
                                 color = AccentOrange,
-                                fontSize = 10.5.sp,
-                                lineHeight = 14.5.sp,
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp,
                                 modifier = Modifier.padding(10.dp)
                             )
                         }
@@ -427,8 +415,8 @@ private fun HapticTelemetryChip(
 ) {
     Surface(
         shape = RoundedCornerShape(9.dp),
-        color = Color(0xFF101521),
-        border = BorderStroke(0.6.dp, Color(0x1AFFFFFF)),
+        color = BgSurfaceLowest,
+        border = BorderStroke(0.6.dp, BorderSubtle),
         modifier = modifier
     ) {
         Column(
@@ -437,10 +425,10 @@ private fun HapticTelemetryChip(
         ) {
             Text(
                 text = label,
-                color = TextSecondary.copy(alpha = 0.7f),
-                fontSize = 9.sp,
+                color = TextSecondary,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.5.sp,
+                letterSpacing = 0.4.sp,
                 maxLines = 1
             )
             Text(

@@ -68,15 +68,17 @@ internal fun MemoryHeroCard(
         else -> AccentPurple
     }
 
+    val activeAccent = MaterialTheme.colorScheme.primary
+
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = Color(0xFF10141F),
+        color = BgHeroSurface,
         border = BorderStroke(
             0.8.dp,
             Brush.verticalGradient(
                 listOf(
-                    AccentCyan.copy(alpha = 0.28f),
-                    Color(0x15FFFFFF)
+                    activeAccent.copy(alpha = 0.28f),
+                    BorderGlass
                 )
             )
         ),
@@ -116,7 +118,7 @@ internal fun MemoryHeroCard(
                         Text(
                             text = "$ramPercent% Terpakai",
                             color = ramHealthColor,
-                            fontSize = 10.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
@@ -213,7 +215,7 @@ internal fun MemoryHeroCard(
                                 "NONAKTIF"
                             },
                             color = zramColor,
-                            fontSize = 10.sp,
+                            fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -292,7 +294,7 @@ internal fun MemoryHeroCard(
                 text = if (uiState.isCleaningRam) "Membersihkan Cache Latar..." else "Bersihkan Cache & Buffer RAM",
                 icon = Icons.Default.CleaningServices,
                 isLoading = uiState.isCleaningRam,
-                accentColor = AccentCyan,
+                accentColor = activeAccent,
                 onClick = { viewModel.cleanRam() }
             )
         }

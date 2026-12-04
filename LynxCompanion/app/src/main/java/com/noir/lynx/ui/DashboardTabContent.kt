@@ -268,8 +268,21 @@ fun DashboardTabContent(
                                                             zone.type.contains("pm", ignoreCase = true) -> "PMIC / SOC"
                                                             else -> zone.type.replace("mtkts", "").replace("tsens_tz_sensor", "sensor").uppercase()
                                                         }
-                                                        Text(cleanType, color = TextSecondary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                                        Text(zone.type, color = TextSecondary.copy(alpha = 0.6f), fontSize = 8.5.sp, maxLines = 1)
+                                                        Text(
+                                                            cleanType,
+                                                            color = TextSecondary,
+                                                            fontSize = 11.5.sp,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        Text(
+                                                            zone.type,
+                                                            color = TextSecondary.copy(alpha = 0.78f),
+                                                            fontSize = 11.sp,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
                                                     }
                                                     Text(
                                                         String.format("%.1f°C", zone.tempC),

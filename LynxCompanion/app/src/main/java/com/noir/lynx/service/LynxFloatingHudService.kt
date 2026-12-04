@@ -14,8 +14,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.*
 import androidx.savedstate.*
-import com.noir.lynx.feature.floating.FloatingToolType
-import com.noir.lynx.feature.floating.LynxFloatingWindowManager
 import com.noir.lynx.feature.floating.LynxFreeformManager
 import com.noir.lynx.feature.hud.HudController
 import com.noir.lynx.feature.hud.addins.HudGamingAddins
@@ -46,7 +44,6 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
     private var params: WindowManager.LayoutParams? = null
     private var autoSkipWindow: HudAutoSkipWindow? = null
     private var dragStartY = 0
-    private var magicPinWindow: com.noir.lynx.feature.hud.overlay.HudMagicBoxPinWindow? = null
     private var comboRecorderWindow: com.noir.lynx.feature.hud.overlay.HudComboRecorderWindow? = null
     private var comboTriggersOverlay: com.noir.lynx.feature.hud.overlay.HudComboTriggersOverlay? = null
     private val interactive = MutableStateFlow(false)
@@ -132,8 +129,6 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         const val EXTRA_MODE = "extra_hud_mode"
         const val ACTION_SET_PIN_FPS = "com.noir.lynx.service.SET_PIN_FPS"
         const val EXTRA_PIN_FPS = "extra_pin_fps"
-        const val ACTION_OPEN_TOOL = "com.noir.lynx.service.OPEN_FLOATING_TOOL"
-        const val EXTRA_TOOL_TYPE = "extra_tool_type"
         const val ACTION_RESTORE_DISPLAY = "com.noir.lynx.service.RESTORE_DISPLAY"
         private const val CHANNEL = "lynx_game_hud_channel"
         private const val WINDOW_TITLE = "LynxFloatingHud"
@@ -145,7 +140,6 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
             if (!interactive.value) {
                 open.value = false
                 com.noir.lynx.feature.floating.StandaloneApps.closeWindows()
-                LynxFloatingWindowManager.close()
             }
         }
     }
@@ -188,7 +182,6 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         repository = HudStreamRepository(this)
         preferences = HudPreferencesStore(this)
         controller = HudController(this, scope)
-        LynxFloatingWindowManager.init(this, windows, scope, this, this)
         LynxFreeformManager.init(this, windows, scope, this, this)
         com.noir.lynx.feature.floating.StandaloneApps.init(this, windows, scope)
         val prefs = getSharedPreferences("lynx_hud_prefs", MODE_PRIVATE)
@@ -224,11 +217,6 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         createMagicPinOverlay()
         scope.launch {
             preferences.changes.collect { pinMiniFpsFlow.value = it.pinned }
-        }
-        scope.launch {
-            HudGamingAddins.current?.magic?.isPlacing?.collect { placing ->
-                if (placing) open.value = false
-            }
         }
         scope.launch {
             HudGamingAddins.current?.comboManager?.editingComboId?.collect { editingId ->
@@ -440,11 +428,6 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                 view?.post { clamp() }
             }
             ACTION_SET_PIN_FPS -> preferences.pin(intent.getBooleanExtra(EXTRA_PIN_FPS, false))
-            ACTION_OPEN_TOOL -> {
-                val toolName = intent.getStringExtra(EXTRA_TOOL_TYPE)
-                val tool = runCatching { FloatingToolType.valueOf(toolName ?: "") }.getOrDefault(FloatingToolType.BROWSER)
-                LynxFloatingWindowManager.openTool(tool)
-            }
             ACTION_RESTORE_DISPLAY -> {
                 if (::controller.isInitialized) {
                     controller.restoreDisplaySessionOnly()
@@ -617,16 +600,6 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
     }
 
     private fun createMagicPinOverlay() {
-        val magic = HudGamingAddins.current?.magic ?: return
-        magicPinWindow = com.noir.lynx.feature.hud.overlay.HudMagicBoxPinWindow(
-            context = this,
-            scope = scope,
-            lifecycle = this,
-            savedState = this,
-            magic = magic,
-            onClosePlacer = { reopen -> if (reopen) open.value = true }
-        )
-
         val comboManager = HudGamingAddins.current?.comboManager
         if (comboManager != null) {
             comboRecorderWindow = com.noir.lynx.feature.hud.overlay.HudComboRecorderWindow(
@@ -904,12 +877,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
             } else {
                 FloatingHudContent(
                     telemetry = HudLegacyAdapter.project(sample),
-                    hudMode = 1,
                     activeStyle = style,
-                    pinMiniFps = pinned,
-                    currentRefreshRate = sample[HudMetric.DISPLAY_HZ].value?.roundToInt() ?: 0,
-                    isExpanded = expanded,
-                    onToggleExpand = { open.value = !open.value },
                     onSelectMode = {
                         activeModeFlow.value = it
                         open.value = false
@@ -919,31 +887,15 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                         activeStyleFlow.value = it
                         pref.edit().putInt("hud_style", it).apply()
                     },
-                    onTogglePinMiniFps = { preferences.pin(!pinned) },
                     onClose = { stopSelf() },
                     onProfileSelect = { profile ->
                         if (profile == "extreme") {
                             activeModeFlow.value = 0
                             open.value = true
+                            pref.edit().putInt("hud_mode", 0).apply()
                         } else controller.profile(profile)
                     },
-                    onBoostRam = { controller.boostRam(sample.packageName) },
-                    onCycleRefreshRate = {
-                        val supportedRates = supported.ifEmpty { listOf(60f, 90f, 120f) }
-                        val currentVal = hz.value.value?.toFloat() ?: 60f
-                        val currentIdx = supportedRates.indexOfFirst { kotlin.math.abs(it - currentVal) < 0.5f }
-                        val nextIdx = if (currentIdx >= 0) (currentIdx + 1) % supportedRates.size else 0
-                        val nextHz = supportedRates[nextIdx]
-                        controller.refresh(nextHz, supportedRates, targetDisplay()) {
-                            updateDisplay()
-                            val cur: Float? = try {
-                                kotlinx.coroutines.runBlocking { com.noir.lynx.data.LynxDisplayRepository.readDisplayRefreshRate().toFloat() }
-                            } catch (_: Throwable) { null }
-                            if (cur != null && kotlin.math.abs(cur - nextHz) < 1.0f) cur else hz.value.value?.toFloat()
-                        }
-                    },
-                    onDrag = ::dragClassic,
-                    onDragVertical = { dragClassic(0f, it) }
+                    onDrag = ::dragClassic
                 )
             }
         }
@@ -974,7 +926,6 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         com.noir.lynx.feature.floating.StandaloneApps.destroy()
         scope.cancel()
         if (::controller.isInitialized) CoroutineScope(Dispatchers.IO).launch { controller.restoreDisplay() }
-        LynxFloatingWindowManager.destroy()
         LynxFreeformManager.destroy()
         view?.let {
             runCatching { windows.removeView(it) }
@@ -988,8 +939,6 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         }
         autoSkipWindow?.close()
         autoSkipWindow = null
-        magicPinWindow?.close()
-        magicPinWindow = null
         comboRecorderWindow?.close()
         comboRecorderWindow = null
         comboTriggersOverlay?.close()

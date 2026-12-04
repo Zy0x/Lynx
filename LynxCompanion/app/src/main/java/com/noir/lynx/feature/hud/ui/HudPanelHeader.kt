@@ -573,7 +573,7 @@ internal fun HudAppDock(
                     color = HudCard,
                     border = BorderStroke(1.dp, HudBorder),
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(44.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .combinedClickable(
                             onClick = {
@@ -604,7 +604,7 @@ internal fun HudAppDock(
                 color = if (managing) HudBlueBadge else HudCard,
                 border = BorderStroke(1.dp, if (managing) HudBlue else HudBorder),
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(44.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .combinedClickable(
                         onClick = onManage,

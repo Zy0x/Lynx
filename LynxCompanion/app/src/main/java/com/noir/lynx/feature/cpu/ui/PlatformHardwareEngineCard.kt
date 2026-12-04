@@ -61,6 +61,11 @@ fun PlatformHardwareEngineCard(
 ) {
     val haptic = LocalHapticFeedback.current
     var isExpanded by remember { mutableStateOf(false) }
+    var localSwitchInfo by remember { mutableStateOf<SwitchTweakInfo?>(null) }
+    val primaryAccent = MaterialTheme.colorScheme.primary
+    val handleSwitchInfo: (SwitchTweakInfo) -> Unit = { info ->
+        if (onShowSwitchInfo != null) onShowSwitchInfo(info) else localSwitchInfo = info
+    }
 
     val isQcom = schedInfo.isQcomBoostSupported || schedInfo.isQcomDevfreqBusSupported
     val isMtk = (schedInfo.isPpmSupported || schedInfo.isMtkCciSupported) && !isQcom
@@ -79,21 +84,21 @@ fun PlatformHardwareEngineCard(
 
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF10141F),
+        color = BgHeroSurface,
         border = BorderStroke(
             0.8.dp,
             if (isExpanded) {
                 Brush.verticalGradient(
                     listOf(
-                        AccentCyan.copy(alpha = 0.35f),
-                        Color(0x15FFFFFF)
+                        primaryAccent.copy(alpha = 0.35f),
+                        BorderSubtle
                     )
                 )
             } else {
                 Brush.verticalGradient(
                     listOf(
-                        Color(0x28FFFFFF),
-                        Color(0x10FFFFFF)
+                        BorderGlass,
+                        BorderSubtle
                     )
                 )
             }
@@ -107,6 +112,7 @@ fun PlatformHardwareEngineCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 48.dp)
                     .clickable {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         isExpanded = !isExpanded
@@ -114,18 +120,18 @@ fun PlatformHardwareEngineCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = AccentCyan.copy(alpha = 0.12f),
-                        border = BorderStroke(0.6.dp, AccentCyan.copy(alpha = 0.25f)),
-                        modifier = Modifier.size(36.dp)
+                        color = primaryAccent.copy(alpha = 0.12f),
+                        border = BorderStroke(0.6.dp, primaryAccent.copy(alpha = 0.25f)),
+                        modifier = Modifier.size(38.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.Tune,
                                 contentDescription = null,
-                                tint = AccentCyan,
+                                tint = primaryAccent,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -135,29 +141,29 @@ fun PlatformHardwareEngineCard(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = "Pengaturan Lanjutan",
-                                fontSize = 13.sp,
+                                fontSize = 13.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = TextPrimary
                             )
                             Spacer(Modifier.width(6.dp))
                             Surface(
                                 shape = RoundedCornerShape(5.dp),
-                                color = Color(0xFF141824),
-                                border = BorderStroke(0.5.dp, Color(0x18FFFFFF))
+                                color = BgCard,
+                                border = BorderStroke(0.5.dp, BorderSubtle)
                             ) {
                                 Text(
                                     text = platformLabel,
-                                    fontSize = 9.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = AccentCyan,
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
+                                    color = primaryAccent,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
                         }
                         Text(
                             text = if (isExpanded) "Platform hardware engine & verifikasi pengembang" else "Ketuk untuk membuka kontrol hardware terperinci",
-                            fontSize = 10.sp,
-                            color = TextSecondary.copy(alpha = 0.75f),
+                            fontSize = 11.sp,
+                            color = TextSecondary,
                             modifier = Modifier.padding(top = 2.dp)
                         )
                     }
@@ -166,9 +172,9 @@ fun PlatformHardwareEngineCard(
                 Icon(
                     imageVector = Icons.Default.KeyboardArrowDown,
                     contentDescription = null,
-                    tint = if (isExpanded) AccentCyan else TextSecondary.copy(alpha = 0.6f),
+                    tint = if (isExpanded) primaryAccent else TextSecondary,
                     modifier = Modifier
-                        .size(18.dp)
+                        .size(20.dp)
                         .rotate(rotationAngle)
                 )
             }
@@ -183,14 +189,14 @@ fun PlatformHardwareEngineCard(
                     modifier = Modifier.padding(top = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    HorizontalDivider(color = Color(0x15FFFFFF), thickness = 0.8.dp)
+                    HorizontalDivider(color = BorderSubtle, thickness = 0.8.dp)
 
                     // ── Sub-section 1: Silicon Power Mode (Hardware DVFS Curve) ──
                     if (isMtk || isQcom) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF0C0F17),
-                            border = BorderStroke(0.6.dp, Color(0x15FFFFFF)),
+                            color = BgSurfaceLowest,
+                            border = BorderStroke(0.6.dp, BorderSubtle),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -210,7 +216,7 @@ fun PlatformHardwareEngineCard(
                                                 else -> "Mode Daya Silikon"
                                             },
                                             color = TextPrimary,
-                                            fontSize = 12.sp,
+                                            fontSize = 12.5.sp,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                         Text(
@@ -219,22 +225,23 @@ fun PlatformHardwareEngineCard(
                                             } else {
                                                 "Agresivitas eskalasi frekuensi silikon & sched_load_boost per-kluster"
                                             },
-                                            color = TextSecondary.copy(alpha = 0.75f),
-                                            fontSize = 9.5.sp
+                                            color = TextSecondary,
+                                            fontSize = 11.sp,
+                                            lineHeight = 15.sp
                                         )
                                     }
                                 }
 
                                 val powerModes = listOf(
-                                    Triple(0, "Standar", AccentCyan),
+                                    Triple(0, "Standar", primaryAccent),
                                     Triple(1, "Hemat", AccentGreen),
                                     Triple(3, "Performa", AccentOrange)
                                 )
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(Color(0xFF141824), RoundedCornerShape(8.dp))
-                                        .padding(3.dp),
+                                        .background(BgCard, RoundedCornerShape(10.dp))
+                                        .padding(4.dp),
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     for ((modeVal, modeLabel, activeColor) in powerModes) {
@@ -242,13 +249,13 @@ fun PlatformHardwareEngineCard(
                                         Box(
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .height(38.dp)
-                                                .clip(RoundedCornerShape(6.dp))
+                                                .heightIn(min = 44.dp)
+                                                .clip(RoundedCornerShape(8.dp))
                                                 .background(if (isSelected) activeColor.copy(alpha = 0.16f) else Color.Transparent)
                                                 .border(
                                                     width = if (isSelected) 0.8.dp else 0.dp,
                                                     color = if (isSelected) activeColor.copy(alpha = 0.55f) else Color.Transparent,
-                                                    shape = RoundedCornerShape(6.dp)
+                                                    shape = RoundedCornerShape(8.dp)
                                                 )
                                                 .clickable {
                                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -258,8 +265,8 @@ fun PlatformHardwareEngineCard(
                                         ) {
                                             Text(
                                                 text = "$modeLabel [$modeVal]",
-                                                color = if (isSelected) activeColor else TextSecondary.copy(alpha = 0.85f),
-                                                fontSize = 11.sp,
+                                                color = if (isSelected) activeColor else TextSecondary,
+                                                fontSize = 11.5.sp,
                                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                                             )
                                         }
@@ -347,8 +354,8 @@ fun PlatformHardwareEngineCard(
 
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF0C0F17),
-                            border = BorderStroke(0.6.dp, Color(0x15FFFFFF)),
+                            color = BgSurfaceLowest,
+                            border = BorderStroke(0.6.dp, BorderSubtle),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -364,7 +371,7 @@ fun PlatformHardwareEngineCard(
                                         Text(
                                             text = "Frekuensi Bus Memori & Interkoneksi",
                                             color = TextPrimary,
-                                            fontSize = 12.sp,
+                                            fontSize = 12.5.sp,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                         Text(
@@ -373,23 +380,24 @@ fun PlatformHardwareEngineCard(
                                             } else {
                                                 "Bandwidth CPU-LLCC-DDR (bw_hwmon), L3 Latency & UFS Controller"
                                             },
-                                            color = TextSecondary.copy(alpha = 0.75f),
-                                            fontSize = 9.5.sp
+                                            color = TextSecondary,
+                                            fontSize = 11.sp,
+                                            lineHeight = 15.sp
                                         )
                                     }
 
                                     Surface(
                                         shape = RoundedCornerShape(6.dp),
-                                        color = if (activeBusProfile == "max") AccentOrange.copy(alpha = 0.14f) else AccentCyan.copy(alpha = 0.12f),
+                                        color = if (activeBusProfile == "max") AccentOrange.copy(alpha = 0.14f) else primaryAccent.copy(alpha = 0.12f),
                                         border = BorderStroke(
                                             0.6.dp,
-                                            if (activeBusProfile == "max") AccentOrange.copy(alpha = 0.45f) else AccentCyan.copy(alpha = 0.38f)
+                                            if (activeBusProfile == "max") AccentOrange.copy(alpha = 0.45f) else primaryAccent.copy(alpha = 0.38f)
                                         )
                                     ) {
                                         Text(
                                             text = liveBusTelemetryText,
-                                            color = if (activeBusProfile == "max") AccentOrange else AccentCyan,
-                                            fontSize = 9.5.sp,
+                                            color = if (activeBusProfile == "max") AccentOrange else primaryAccent,
+                                            fontSize = 11.sp,
                                             fontFamily = FontFamily.Monospace,
                                             fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
@@ -405,56 +413,66 @@ fun PlatformHardwareEngineCard(
                                 )
 
                                 val busOptions = listOf(
-                                    BusSegmentOption("auto", "Otomatis", "Dinamis", AccentCyan),
+                                    BusSegmentOption("auto", "Otomatis", "Dinamis", primaryAccent),
                                     BusSegmentOption("eco", "Efisien", if (ecoDdrMhz > 0) "$ecoDdrMhz $freqUnit" else "Hemat", AccentGreen),
                                     BusSegmentOption("balanced", "Seimbang", if (midDdrMhz > 0) "$midDdrMhz $freqUnit" else "Stabil", AccentBlue),
                                     BusSegmentOption("max", "Maksimum", if (maxDdrMhz > 0) "$maxDdrMhz $freqUnit" else "Puncak", AccentOrange)
                                 )
 
-                                Row(
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(Color(0xFF141824), RoundedCornerShape(8.dp))
-                                        .padding(3.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        .background(BgCard, RoundedCornerShape(10.dp))
+                                        .padding(4.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    busOptions.forEach { opt ->
-                                        val isSelected = activeBusProfile == opt.key
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(44.dp)
-                                                .clip(RoundedCornerShape(6.dp))
-                                                .background(if (isSelected) opt.color.copy(alpha = 0.16f) else Color.Transparent)
-                                                .border(
-                                                    width = if (isSelected) 0.8.dp else 0.dp,
-                                                    color = if (isSelected) opt.color.copy(alpha = 0.55f) else Color.Transparent,
-                                                    shape = RoundedCornerShape(6.dp)
-                                                )
-                                                .clickable {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                    onUniversalBusProfileChange(opt.key)
-                                                },
-                                            contentAlignment = Alignment.Center
+                                    busOptions.chunked(2).forEach { rowOpts ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
-                                            Column(
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.Center
-                                            ) {
-                                                Text(
-                                                    text = opt.label,
-                                                    color = if (isSelected) opt.color else TextPrimary,
-                                                    fontSize = 10.5.sp,
-                                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                                    maxLines = 1
-                                                )
-                                                Text(
-                                                    text = opt.subHint,
-                                                    color = if (isSelected) opt.color.copy(alpha = 0.88f) else TextSecondary.copy(alpha = 0.5f),
-                                                    fontSize = 8.5.sp,
-                                                    fontFamily = FontFamily.Monospace,
-                                                    maxLines = 1
-                                                )
+                                            rowOpts.forEach { opt ->
+                                                val isSelected = activeBusProfile == opt.key
+                                                Box(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .heightIn(min = 48.dp)
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .background(if (isSelected) opt.color.copy(alpha = 0.16f) else Color.Transparent)
+                                                        .border(
+                                                            width = if (isSelected) 0.8.dp else 0.dp,
+                                                            color = if (isSelected) opt.color.copy(alpha = 0.55f) else Color.Transparent,
+                                                            shape = RoundedCornerShape(8.dp)
+                                                        )
+                                                        .clickable {
+                                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                            onUniversalBusProfileChange(opt.key)
+                                                        },
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Column(
+                                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                                        verticalArrangement = Arrangement.Center,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = opt.label,
+                                                            color = if (isSelected) opt.color else TextPrimary,
+                                                            fontSize = 11.5.sp,
+                                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        Text(
+                                                            text = opt.subHint,
+                                                            color = if (isSelected) opt.color else TextSecondary,
+                                                            fontSize = 11.sp,
+                                                            fontFamily = FontFamily.Monospace,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -482,27 +500,25 @@ fun PlatformHardwareEngineCard(
                         onCheckedChange = { enabled ->
                             onUniversalTouchBoostChange(enabled)
                         },
-                        onInfoClick = if (onShowSwitchInfo != null) {
-                            {
-                                onShowSwitchInfo(
-                                    SwitchTweakInfo(
-                                        id = "universal_touch_boost",
-                                        title = "Akselerasi Respons Sentuhan (Touch Boost)",
-                                        category = "Kernel Touch & Input Engine",
-                                        description = "Mengaktifkan akselerasi sentuhan langsung di tingkat driver kernel. Pada MediaTek mengonfigurasi PerfMgr Touch Boost serta mengaktifkan Game Mode pada IC digitizer layar. Pada Snapdragon mengaktifkan MSM Performance Touchboost, CPU Input Boost, serta devfreq bus wake.",
-                                        isChecked = touchBoostChecked,
-                                        onCheckedChange = onUniversalTouchBoostChange,
-                                        onStatusText = "Touch Boost & Digitizer Game Mode Aktif",
-                                        onEffect = "Transisi gulir 120Hz, ketikan cepat, dan pergerakan bidikan (aim) merespons seketika tanpa jeda frekuensi.",
-                                        offStatusText = "Standar Adaptif OEM",
-                                        offEffect = "Frekuensi CPU hanya naik ketika beban aplikasi meningkat, lebih hemat daya saat membaca konten statis.",
-                                        gamingRecommendation = "Sangat Disarankan [ON] untuk respons bidikan instan",
-                                        balancedRecommendation = "[OFF] atau [ON] sesuai preferensi kelancaran UI",
-                                        batteryRecommendation = "[OFF] untuk efisiensi daya saat navigasi ringan"
-                                    )
+                        onInfoClick = {
+                            handleSwitchInfo(
+                                SwitchTweakInfo(
+                                    id = "universal_touch_boost",
+                                    title = "Akselerasi Respons Sentuhan (Touch Boost)",
+                                    category = "Kernel Touch & Input Engine",
+                                    description = "Mengaktifkan akselerasi sentuhan langsung di tingkat driver kernel. Pada MediaTek mengonfigurasi PerfMgr Touch Boost serta mengaktifkan Game Mode pada IC digitizer layar. Pada Snapdragon mengaktifkan MSM Performance Touchboost, CPU Input Boost, serta devfreq bus wake.",
+                                    isChecked = touchBoostChecked,
+                                    onCheckedChange = onUniversalTouchBoostChange,
+                                    onStatusText = "Touch Boost & Digitizer Game Mode Aktif",
+                                    onEffect = "Transisi gulir 120Hz, ketikan cepat, dan pergerakan bidikan (aim) merespons seketika tanpa jeda frekuensi.",
+                                    offStatusText = "Standar Adaptif OEM",
+                                    offEffect = "Frekuensi CPU hanya naik ketika beban aplikasi meningkat, lebih hemat daya saat membaca konten statis.",
+                                    gamingRecommendation = "Sangat Disarankan [ON] untuk respons bidikan instan",
+                                    balancedRecommendation = "[OFF] atau [ON] sesuai preferensi kelancaran UI",
+                                    batteryRecommendation = "[OFF] untuk efisiensi daya saat navigasi ringan"
                                 )
-                            }
-                        } else null
+                            )
+                        }
                     )
 
                     if (isMtk || isQcom) {
@@ -524,31 +540,29 @@ fun PlatformHardwareEngineCard(
                             onCheckedChange = { enabled ->
                                 onUniversalAntiThrottlingGuardChange(enabled)
                             },
-                            onInfoClick = if (onShowSwitchInfo != null) {
-                                {
-                                    onShowSwitchInfo(
-                                        SwitchTweakInfo(
-                                            id = "universal_anti_throttling_guard",
-                                            title = "Pertahankan Plafon Clock Puncak (Anti-Throttling)",
-                                            category = "Silicon Ceiling & Power Guard",
-                                            description = if (isMtk) {
-                                                "Menggabungkan perlindungan plafon frekuensi silikon secara menyeluruh: menonaktifkan Dynamic Low Power Throttling (PPM_POLICY_DLPT), Power Throttling baterai lemah, Force Limit, CPU Ceiling Frequency Protection, Syslimiter, dan pembatas arus puncak Imax, sekaligus mengaktifkan SYS_BOOST."
-                                            } else {
-                                                "Mengunci batas plafon atas di /sys/module/msm_performance/parameters/cpu_max_freq ke frekuensi tertinggi pada seluruh core, sekaligus menahan seluruh core kluster Big tetap aktif melalui core_ctl."
-                                            },
-                                            isChecked = guardChecked,
-                                            onCheckedChange = onUniversalAntiThrottlingGuardChange,
-                                            onStatusText = "Plafon Clock Terkunci Stabil (Bypass Aktif)",
-                                            onEffect = "Kluster Big dan Little mampu mempertahankan frekuensi puncak tanpa dipotong tiba-tiba saat GPU & CPU menarik arus tinggi bersamaan.",
-                                            offStatusText = "Pembatas Arus & Daya OEM Aktif",
-                                            offEffect = "Driver manajemen daya dapat menurunkan plafon frekuensi CPU atau mematikan core Big saat beban berfluktuasi.",
-                                            gamingRecommendation = "Sangat Disarankan [ON] untuk mencegah frame drop mendadak",
-                                            balancedRecommendation = "[OFF] untuk manajemen arus standar pabrik",
-                                            batteryRecommendation = "[OFF] untuk menjaga konsumsi puncak baterai"
-                                        )
+                            onInfoClick = {
+                                handleSwitchInfo(
+                                    SwitchTweakInfo(
+                                        id = "universal_anti_throttling_guard",
+                                        title = "Pertahankan Plafon Clock Puncak (Anti-Throttling)",
+                                        category = "Silicon Ceiling & Power Guard",
+                                        description = if (isMtk) {
+                                            "Menggabungkan perlindungan plafon frekuensi silikon secara menyeluruh: menonaktifkan Dynamic Low Power Throttling (PPM_POLICY_DLPT), Power Throttling baterai lemah, Force Limit, CPU Ceiling Frequency Protection, Syslimiter, dan pembatas arus puncak Imax, sekaligus mengaktifkan SYS_BOOST."
+                                        } else {
+                                            "Mengunci batas plafon atas di /sys/module/msm_performance/parameters/cpu_max_freq ke frekuensi tertinggi pada seluruh core, sekaligus menahan seluruh core kluster Big tetap aktif melalui core_ctl."
+                                        },
+                                        isChecked = guardChecked,
+                                        onCheckedChange = onUniversalAntiThrottlingGuardChange,
+                                        onStatusText = "Plafon Clock Terkunci Stabil (Bypass Aktif)",
+                                        onEffect = "Kluster Big dan Little mampu mempertahankan frekuensi puncak tanpa dipotong tiba-tiba saat GPU & CPU menarik arus tinggi bersamaan.",
+                                        offStatusText = "Pembatas Arus & Daya OEM Aktif",
+                                        offEffect = "Driver manajemen daya dapat menurunkan plafon frekuensi CPU atau mematikan core Big saat beban berfluktuasi.",
+                                        gamingRecommendation = "Sangat Disarankan [ON] untuk mencegah frame drop mendadak",
+                                        balancedRecommendation = "[OFF] untuk manajemen arus standar pabrik",
+                                        batteryRecommendation = "[OFF] untuk menjaga konsumsi puncak baterai"
                                     )
-                                }
-                            } else null
+                                )
+                            }
                         )
 
                         HorizontalDivider(
@@ -566,31 +580,29 @@ fun PlatformHardwareEngineCard(
                             },
                             checked = schedInfo.ppmThermalThrottlingEnabled,
                             onCheckedChange = { enabled -> onPpmPolicyChange(4, enabled) },
-                            onInfoClick = if (onShowSwitchInfo != null) {
-                                {
-                                    onShowSwitchInfo(
-                                        SwitchTweakInfo(
-                                            id = "ppm_thermal_throttling",
-                                            title = "Sinkronisasi Thermal Policy Hardware",
-                                            category = "Hardware Thermal Governor",
-                                            description = if (isMtk) {
-                                                "Mengontrol integrasi sensor suhu terhadap tabel frekuensi di tiga titik kernel: PPM_POLICY_THERMAL, EARA Thermal AI, serta batas suhu CPU pada FPSGO."
-                                            } else {
-                                                "Mengontrol modul pembatas suhu kernel Qualcomm secara langsung (/sys/module/msm_thermal)."
-                                            },
-                                            isChecked = schedInfo.ppmThermalThrottlingEnabled,
-                                            onCheckedChange = { enabled -> onPpmPolicyChange(4, enabled) },
-                                            onStatusText = "Proteksi Termal Hardware Aktif",
-                                            onEffect = "Kernel menurunkan frekuensi CPU secara bertahap saat suhu melewati ambang aman demi menjaga perangkat tetap dingin.",
-                                            offStatusText = "Bypass Termal Hardware Aktif",
-                                            offEffect = "Governor termal kernel tidak memangkas clock CPU berdasarkan suhu (disarankan gunakan pendingin eksternal).",
-                                            gamingRecommendation = "[OFF] dengan cooler eksternal, atau [ON] tanpa cooler",
-                                            balancedRecommendation = "Sangat Disarankan [ON] untuk keamanan suhu harian",
-                                            batteryRecommendation = "[ON] efisiensi termal maksimal"
-                                        )
+                            onInfoClick = {
+                                handleSwitchInfo(
+                                    SwitchTweakInfo(
+                                        id = "ppm_thermal_throttling",
+                                        title = "Sinkronisasi Thermal Policy Hardware",
+                                        category = "Hardware Thermal Governor",
+                                        description = if (isMtk) {
+                                            "Mengontrol integrasi sensor suhu terhadap tabel frekuensi di tiga titik kernel: PPM_POLICY_THERMAL, EARA Thermal AI, serta batas suhu CPU pada FPSGO."
+                                        } else {
+                                            "Mengontrol modul pembatas suhu kernel Qualcomm secara langsung (/sys/module/msm_thermal)."
+                                        },
+                                        isChecked = schedInfo.ppmThermalThrottlingEnabled,
+                                        onCheckedChange = { enabled -> onPpmPolicyChange(4, enabled) },
+                                        onStatusText = "Proteksi Termal Hardware Aktif",
+                                        onEffect = "Kernel menurunkan frekuensi CPU secara bertahap saat suhu melewati ambang aman demi menjaga perangkat tetap dingin.",
+                                        offStatusText = "Bypass Termal Hardware Aktif",
+                                        offEffect = "Governor termal kernel tidak memangkas clock CPU berdasarkan suhu (disarankan gunakan pendingin eksternal).",
+                                        gamingRecommendation = "[OFF] dengan cooler eksternal, atau [ON] tanpa cooler",
+                                        balancedRecommendation = "Sangat Disarankan [ON] untuk keamanan suhu harian",
+                                        batteryRecommendation = "[ON] efisiensi termal maksimal"
                                     )
-                                }
-                            } else null
+                                )
+                            }
                         )
                     }
 
@@ -607,11 +619,11 @@ fun PlatformHardwareEngineCard(
                             onOpenDeveloperVerification?.invoke()
                         },
                         shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFF0C0F17),
-                        border = BorderStroke(0.6.dp, Color(0x15FFFFFF)),
+                        color = BgSurfaceLowest,
+                        border = BorderStroke(0.6.dp, BorderSubtle),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp)
+                            .heightIn(min = 48.dp)
                     ) {
                         Row(
                             modifier = Modifier
@@ -620,19 +632,19 @@ fun PlatformHardwareEngineCard(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
-                                    color = AccentCyan.copy(alpha = 0.12f),
-                                    border = BorderStroke(0.5.dp, AccentCyan.copy(alpha = 0.25f)),
-                                    modifier = Modifier.size(30.dp)
+                                    color = primaryAccent.copy(alpha = 0.12f),
+                                    border = BorderStroke(0.5.dp, primaryAccent.copy(alpha = 0.25f)),
+                                    modifier = Modifier.size(32.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = Icons.Default.Terminal,
                                             contentDescription = null,
-                                            tint = AccentCyan,
-                                            modifier = Modifier.size(15.dp)
+                                            tint = primaryAccent,
+                                            modifier = Modifier.size(16.dp)
                                         )
                                     }
                                 }
@@ -640,27 +652,34 @@ fun PlatformHardwareEngineCard(
                                 Column {
                                     Text(
                                         text = "Verifikasi Pengembang (Sysfs)",
-                                        fontSize = 12.sp,
+                                        fontSize = 12.5.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = TextPrimary
                                     )
                                     Text(
                                         text = "Status keaslian node kernel & perizinan hardware",
-                                        fontSize = 9.5.sp,
-                                        color = TextSecondary.copy(alpha = 0.75f)
+                                        fontSize = 11.sp,
+                                        color = TextSecondary
                                     )
                                 }
                             }
                             Icon(
                                 imageVector = Icons.Default.ChevronRight,
                                 contentDescription = null,
-                                tint = TextSecondary.copy(alpha = 0.5f),
-                                modifier = Modifier.size(16.dp)
+                                tint = TextSecondary,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
                 }
             }
         }
+    }
+
+    localSwitchInfo?.let { info ->
+        com.noir.lynx.designsystem.tweak.LynxSwitchInfoSheet(
+            info = info,
+            onDismiss = { localSwitchInfo = null }
+        )
     }
 }

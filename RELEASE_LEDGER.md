@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-02` (`7.0.0-RC529`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-04` (`7.0.0-RC537`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,27 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC537` (`versionCode: 1229`) — *2026-12-04*
+- **APK**: `LynxCompanion v3.4.142` (`versionCode: 20261588`)
+- **Commit Induk**: Branch `main` (pendahulu `9ca7de35`, rilis `7.0.0-RC536`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `CD813CBF9BAA454568BC1E25480F2809665A18274DBAF48E07B115E13D89282B` (pada `system/bin/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `liblynxhud.so`)
+- **Perubahan Nyata (Perombakan Material Design 3 & Ergonomi Menyeluruh)**:
+  1. **Fondasi `LynxTheme` MD3 & Primitif Bersama (`designsystem/theme/LynxTheme.kt`, `LynxSegmentedTabRow.kt`, `LynxDialogsAndSheets.kt`)**:
+     - Memasang root `MaterialTheme` (`darkColorScheme`, `LynxTypography >= 11.sp`, `LynxShapes`) + `enableEdgeToEdge()` di `MainActivity.kt`, menaikkan kontras `TextTertiary` ke `#8899B0`, dan merambatkan warna aksen dinamis + `SnackbarHost` MD3 ke seluruh tab.
+     - Menyatukan `11` *TabRow* & `ScrollableTabRow` menjadi `LynxSegmentedTabRow` (`48.dp+`, scroll otomatis layar sempit), menyatukan seluruh header sub-halaman ke `LynxSubscreenTopBar`, membakukan `LynxConfirmDialog`, `LynxModalBottomSheet`, dan `LynxSearchField`, serta memperbaiki bug ketuk `LynxSwitch` dan pemotongan lencana di `LynxNavigationCards.kt`.
+     - Memecah `LegacyUiTextResources.kt` (`3.994` entri) menjadi 6 fungsi *chunk* agar lolos batas *bytecode* JVM `<clinit>`.
+  2. **Restrukturisasi Shell, Profil, Tuning & Tools (`MainDashboard.kt`, `TuningTabContent.kt`, `ToolsTabContent.kt`, 5 Sub-Agen Modul)**:
+     - Menyembunyikan *bottom capsule* saat membuka sub-halaman detail, mengelompokkan `Tuning Hub` menjadi 4 kategori visual yang tenang, membuang spasi kosong ganda, virtualisasi `LazyColumn` pada CPU/GPU/Log/Dmesg, serta menaikkan seluruh tipografi aplikasi ke `>= 11.sp` dan target sentuh kontrol/dialog ke `44–48.dp`.
+     - Menghapus `24` berkas UI/layanan mati & duplikat (`7.990+` baris kode berlebih dibersihkan), memperbaiki dialog ganda `CustomCurrentLimitDialog`, memperbaiki inisialisasi `CpuSwipeableSubscreen` / `GpuSwipeableSubscreen`, mengganti nilai palsu (`"38°C"`, `"1080×2460 (xxhdpi)"`), meringkas paragraf teknis Audio/Tweak agar nyaman dibaca, serta menambahkan `LynxConfirmDialog` untuk aksi berisiko tinggi (Thermal *Safety Dominant*, GPU *Extreme*/Purge, Flasher multi-warning + checkbox non-backup, Audio/System reset/reload, Benchmark cancel guard, dan `MediaCodecSubscreen` mediaserver restart).
+  3. **Perbaikan Floating HUD, Overlay, Toasts & Cutout (`service/*`, `feature/hud/**`, `LynxModeToastHud.kt`)**:
+     - Menambahkan tombol tutup (`X`) konsisten di seluruh `6` gaya *Classic Floating HUD*, memperbaiki *overflow* lebar `HudTopRibbon`/`HudDeckBanner` dan kontras `HudGhostText`, mengaktifkan *tap-to-open* `SidekickEdgeTab`, menyelaraskan preview `HudMiniSettings` dengan kapsul live, serta memperbaiki bug `readHudBadgeBounds` cutout, bug ganti gaya `LynxToastOverlayService`, dan `RECEIVER_NOT_EXPORTED`.
+  4. **Paritas Lokalisasi Lengkap**: Sinkronisasi `+204` entri statis dan `+20` pola dinamis (`5.689` `<string>`, `4` `<plurals>` identik di `values`, `values-id`, `values-en`).
+- **Verifikasi Uji Nyata**:
+  - Kotlin JVM `./gradlew.bat testDebugUnitTest`: `131/131` lulus pada `32` berkas uji (`0` gagal, `0` skipped, `0` error), termasuk `LocalizationParityTest`.
+  - Build Release `./gradlew.bat assembleRelease`: selesai bersih (`BUILD SUCCESSFUL`).
+  - Uji live pada `Infinix X698` (`192.168.1.7:5555`, Android 14 SDK 34): `LynxCompanion v3.4.142` (`versionCode 20261588`) terpasang; verifikasi tangkapan layar langsung pada **Dashboard**, **Pusat Tuning** (4 kelompok kategori + aksen aktif konsisten), **CPU Performa** (`LynxSubscreenTopBar`, `LynxSegmentedTabRow`, tanpa *double dock* di bawah), **Pusat Alat & Lab** (bebas pemotongan lencana), dan **Flasher** (`48.dp` refresh, kartu rapi, tanpa overlap navigasi bawah).
 
 ### `7.0.0-RC529` (`versionCode: 1221`) — *2026-12-02*
 - **APK**: `LynxCompanion v3.4.141` (`versionCode: 20261587`)

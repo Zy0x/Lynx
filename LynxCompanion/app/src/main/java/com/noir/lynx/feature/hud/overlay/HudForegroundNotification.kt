@@ -12,7 +12,7 @@ internal fun hudForegroundNotification(context: Context, channel: String, stopIn
     val launch = Intent(context, com.noir.lynx.ui.MainActivity::class.java)
     val pending = PendingIntent.getActivity(context, 0, launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     val stop = PendingIntent.getService(context, 1, stopIntent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-    return Notification.Builder(context, channel).setSmallIcon(R.mipmap.ic_launcher)
+    return Notification.Builder(context, channel).setSmallIcon(R.drawable.ic_mode_balance)
         .setContentTitle(AppLocale.getString(context, R.string.floating_hud_notification_title))
         .setContentText(AppLocale.getString(context, R.string.floating_hud_notification_tap_close))
         .setContentIntent(pending).setOngoing(true)

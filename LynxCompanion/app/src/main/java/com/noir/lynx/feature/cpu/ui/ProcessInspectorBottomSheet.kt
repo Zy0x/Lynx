@@ -54,7 +54,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.noir.lynx.data.*
-import com.noir.lynx.feature.cpu.ui.CpuSetsTaskShieldCard
+import com.noir.lynx.designsystem.controls.LynxModalBottomSheet
 
 import com.noir.lynx.ui.*
 
@@ -89,19 +89,18 @@ fun ProcessInspectorBottomSheet(
         isLoading = false
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = BgCard,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = TextTertiary) }
+    val primaryAccent = MaterialTheme.colorScheme.primary
+    LynxModalBottomSheet(
+        title = displayName,
+        subtitle = "PID ${detail.pid} • ${detail.packageName}",
+        onDismiss = onDismiss,
+        scrollableBody = true
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp)
-                .padding(bottom = 26.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Header
+            // Process Icon + Status Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -116,39 +115,30 @@ fun ProcessInspectorBottomSheet(
                         processName = process.name,
                         modifier = Modifier.size(38.dp)
                     )
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text(
-                            text = displayName,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "PID ${detail.pid} • ${detail.packageName}",
-                            fontSize = 10.sp,
-                            color = TextSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = if (detail.isSystemCritical) "Proses Inti Sistem Android" else "Aplikasi / Proses Aktif",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
 
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = if (detail.isSystemCritical) AccentOrange.copy(alpha = 0.14f) else AccentCyan.copy(alpha = 0.14f),
+                    color = if (detail.isSystemCritical) AccentOrange.copy(alpha = 0.14f) else primaryAccent.copy(alpha = 0.14f),
                     border = BorderStroke(
                         0.8.dp,
-                        if (detail.isSystemCritical) AccentOrange.copy(alpha = 0.4f) else AccentCyan.copy(alpha = 0.4f)
+                        if (detail.isSystemCritical) AccentOrange.copy(alpha = 0.4f) else primaryAccent.copy(alpha = 0.4f)
                     )
                 ) {
                     Text(
                         text = if (detail.isSystemCritical) "SISTEM INTI" else String.format(Locale.US, "%.1f%% CPU", process.cpuPercent),
-                        fontSize = 9.5.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (detail.isSystemCritical) AccentOrange else AccentCyan,
+                        color = if (detail.isSystemCritical) AccentOrange else primaryAccent,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
@@ -166,11 +156,11 @@ fun ProcessInspectorBottomSheet(
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.padding(10.dp)) {
-                        Text("Thread Aktif", fontSize = 9.5.sp, color = TextSecondary)
+                        Text("Thread Aktif", fontSize = 11.sp, color = TextSecondary)
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = if (isLoading) "..." else "${detail.threadsCount} Threads",
-                            fontSize = 12.5.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )
@@ -183,11 +173,11 @@ fun ProcessInspectorBottomSheet(
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.padding(10.dp)) {
-                        Text("Memori Fisik (RSS)", fontSize = 9.5.sp, color = TextSecondary)
+                        Text("Memori Fisik (RSS)", fontSize = 11.sp, color = TextSecondary)
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = if (isLoading) "..." else String.format(Locale.US, "%.1f MB", detail.rssMemoryMb),
-                            fontSize = 12.5.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )
@@ -211,13 +201,13 @@ fun ProcessInspectorBottomSheet(
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.padding(10.dp)) {
-                        Text("Prioritas (Nice)", fontSize = 9.5.sp, color = TextSecondary)
+                        Text("Prioritas (Nice)", fontSize = 11.sp, color = TextSecondary)
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = if (isLoading) "..." else "${detail.nicePriority} ($niceDesc)",
-                            fontSize = 12.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (detail.nicePriority < 0) AccentCyan else TextPrimary
+                            color = if (detail.nicePriority < 0) primaryAccent else TextPrimary
                         )
                     }
                 }
@@ -228,11 +218,11 @@ fun ProcessInspectorBottomSheet(
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.padding(10.dp)) {
-                        Text("Afinitas Core Aktif", fontSize = 9.5.sp, color = TextSecondary)
+                        Text("Afinitas Core Aktif", fontSize = 11.sp, color = TextSecondary)
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = if (isLoading) "..." else "Core ${detail.cpusAllowedList}",
-                            fontSize = 12.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = AccentGreen
                         )
@@ -253,20 +243,20 @@ fun ProcessInspectorBottomSheet(
                 ) {
                     Text(
                         text = "Prioritas Penjadwalan CPU (Renice Seluruh Thread)",
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = TextPrimary
                     )
                     val niceOptions = listOf(
-                        Triple(-15, "Tinggi [-15]", AccentCyan),
+                        Triple(-15, "Tinggi [-15]", primaryAccent),
                         Triple(0, "Normal [0]", AccentGreen),
                         Triple(10, "Latar [+10]", AccentOrange)
                     )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(BgElevated, RoundedCornerShape(8.dp))
-                            .padding(3.dp),
+                            .background(BgElevated, RoundedCornerShape(10.dp))
+                            .padding(4.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         niceOptions.forEach { (targetNice, label, color) ->
@@ -278,13 +268,13 @@ fun ProcessInspectorBottomSheet(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(34.dp)
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .heightIn(min = 44.dp)
+                                    .clip(RoundedCornerShape(8.dp))
                                     .background(if (isSelected) color.copy(alpha = 0.16f) else Color.Transparent)
                                     .border(
                                         width = if (isSelected) 1.dp else 0.dp,
                                         color = if (isSelected) color.copy(alpha = 0.55f) else Color.Transparent,
-                                        shape = RoundedCornerShape(6.dp)
+                                        shape = RoundedCornerShape(8.dp)
                                     )
                                     .clickable {
                                         scope.launch {
@@ -306,9 +296,11 @@ fun ProcessInspectorBottomSheet(
                             ) {
                                 Text(
                                     text = label,
-                                    fontSize = 10.5.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) color else TextSecondary
+                                    color = if (isSelected) color else TextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -329,7 +321,7 @@ fun ProcessInspectorBottomSheet(
                 ) {
                     Text(
                         text = "Kunci Afinitas Kluster Core (Taskset Seluruh Thread)",
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = TextPrimary
                     )
@@ -369,15 +361,15 @@ fun ProcessInspectorBottomSheet(
                     val littleHex = toHexMask(littleCoreIds)
 
                     val affinityOptions = listOf(
-                        Triple(allHex, "Semua ($allRangeStr)", AccentCyan),
+                        Triple(allHex, "Semua ($allRangeStr)", primaryAccent),
                         Triple(bigHex, "Big ($bigRangeStr)", AccentOrange),
                         Triple(littleHex, "Little ($littleRangeStr)", AccentGreen)
                     )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(BgElevated, RoundedCornerShape(8.dp))
-                            .padding(3.dp),
+                            .background(BgElevated, RoundedCornerShape(10.dp))
+                            .padding(4.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         affinityOptions.forEach { (hexMask, label, color) ->
@@ -389,13 +381,13 @@ fun ProcessInspectorBottomSheet(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(34.dp)
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .heightIn(min = 44.dp)
+                                    .clip(RoundedCornerShape(8.dp))
                                     .background(if (isSelected) color.copy(alpha = 0.16f) else Color.Transparent)
                                     .border(
                                         width = if (isSelected) 1.dp else 0.dp,
                                         color = if (isSelected) color.copy(alpha = 0.55f) else Color.Transparent,
-                                        shape = RoundedCornerShape(6.dp)
+                                        shape = RoundedCornerShape(8.dp)
                                     )
                                     .clickable {
                                         scope.launch {
@@ -417,9 +409,11 @@ fun ProcessInspectorBottomSheet(
                             ) {
                                 Text(
                                     text = label,
-                                    fontSize = 10.5.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) color else TextSecondary
+                                    color = if (isSelected) color else TextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -431,16 +425,16 @@ fun ProcessInspectorBottomSheet(
             statusFeedback?.let { msg ->
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = AccentCyan.copy(alpha = 0.12f),
-                    border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.35f)),
+                    color = primaryAccent.copy(alpha = 0.12f),
+                    border = BorderStroke(0.8.dp, primaryAccent.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = msg,
-                        fontSize = 10.5.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
-                        color = AccentCyan,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                        color = primaryAccent,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                     )
                 }
             }
@@ -457,12 +451,12 @@ fun ProcessInspectorBottomSheet(
                         border = BorderStroke(0.8.dp, BorderSubtle),
                         modifier = Modifier
                             .weight(1f)
-                            .height(42.dp)
+                            .heightIn(min = 48.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
                                 text = "Proses Sistem Dilindungi",
-                                fontSize = 11.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = TextTertiary
                             )
@@ -484,7 +478,7 @@ fun ProcessInspectorBottomSheet(
                         },
                         modifier = Modifier
                             .weight(1f)
-                            .height(42.dp),
+                            .heightIn(min = 48.dp),
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (confirmKill) AccentRed else AccentRed.copy(alpha = 0.14f),
@@ -494,7 +488,7 @@ fun ProcessInspectorBottomSheet(
                     ) {
                         Text(
                             text = if (confirmKill) "Konfirmasi Hentikan" else "Hentikan Proses",
-                            fontSize = 11.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -504,7 +498,7 @@ fun ProcessInspectorBottomSheet(
                     onClick = onDismiss,
                     modifier = Modifier
                         .weight(0.75f)
-                        .height(42.dp),
+                        .heightIn(min = 48.dp),
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = BgSurfaceLowest,
@@ -512,7 +506,7 @@ fun ProcessInspectorBottomSheet(
                     ),
                     border = BorderStroke(0.8.dp, BorderSubtle)
                 ) {
-                    Text("Tutup", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Tutup", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

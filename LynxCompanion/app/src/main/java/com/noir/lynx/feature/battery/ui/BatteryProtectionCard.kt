@@ -12,34 +12,26 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.TextButton
 import com.noir.lynx.core.locale.LynxText as Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.LocalContext
 import com.noir.lynx.R
 import com.noir.lynx.designsystem.card.LynxCard
+import com.noir.lynx.designsystem.controls.LynxConfirmDialog
 import com.noir.lynx.designsystem.controls.LynxSlider
 import com.noir.lynx.designsystem.controls.LynxSwitch
 import com.noir.lynx.designsystem.theme.*
@@ -54,7 +46,6 @@ fun BatteryProtectionCard(
     modifier: Modifier = Modifier
 ) {
     val state = uiState.state
-    val context = LocalContext.current
     val isPlugged = uiState.batteryDetails?.isPlugged == true
     var showSmartLimitWarningDialog by remember { mutableStateOf(false) }
     var showBypassWarningDialog by remember { mutableStateOf(false) }
@@ -80,13 +71,13 @@ fun BatteryProtectionCard(
                         imageVector = Icons.Default.Security,
                         contentDescription = null,
                         tint = AccentGreen,
-                        modifier = Modifier.size(11.dp)
+                        modifier = Modifier.size(12.dp)
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
                         text = "Guard ≥41°C",
                         color = AccentGreen,
-                        fontSize = 9.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -106,11 +97,6 @@ fun BatteryProtectionCard(
             onCheckedChange = { checked ->
                 if (checked) {
                     if (!isPlugged) {
-                        android.widget.Toast.makeText(
-                            context,
-                            com.noir.lynx.core.locale.AppLocale.getString(context, R.string.battery_bypass_plug_required_toast),
-                            android.widget.Toast.LENGTH_LONG
-                        ).show()
                         showBypassRequiresChargerDialog = true
                     } else {
                         showBypassWarningDialog = true
@@ -211,26 +197,32 @@ fun BatteryProtectionCard(
                     items(presets) { (pct, label) ->
                         val isSelected = round(maxBatteryValue).toInt() == pct
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(10.dp),
                             color = if (isSelected) AccentGreen.copy(alpha = 0.18f) else BgElevated,
                             border = BorderStroke(
-                                0.6.dp,
+                                0.8.dp,
                                 if (isSelected) AccentGreen.copy(alpha = 0.65f) else BorderSubtle
                             ),
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
+                                .heightIn(min = 44.dp)
+                                .clip(RoundedCornerShape(10.dp))
                                 .clickable {
                                     maxBatteryValue = pct.toFloat()
                                     viewModel.setMaxBatteryPercent(pct)
                                 }
                         ) {
-                            Text(
-                                text = label,
-                                color = if (isSelected) AccentGreen else TextSecondary,
-                                fontSize = 10.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.5.dp)
-                            )
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = label,
+                                    color = if (isSelected) AccentGreen else TextSecondary,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }
@@ -250,175 +242,49 @@ fun BatteryProtectionCard(
 
     // Confirmation Dialog for Smart Charging Limit (Batas Pengisian Cerdas)
     if (showSmartLimitWarningDialog) {
-        AlertDialog(
-            onDismissRequest = { showSmartLimitWarningDialog = false },
-            containerColor = Color(0xFF10141F),
-            shape = RoundedCornerShape(18.dp),
-            icon = {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = AccentOrange.copy(alpha = 0.14f),
-                    border = BorderStroke(0.8.dp, AccentOrange.copy(alpha = 0.35f)),
-                    modifier = Modifier.size(46.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Shield, contentDescription = null, tint = AccentOrange, modifier = Modifier.size(22.dp))
-                    }
-                }
+        LynxConfirmDialog(
+            title = stringResource(R.string.battery_smart_limit_dialog_title),
+            message = stringResource(R.string.battery_smart_limit_dialog_desc),
+            confirmLabel = stringResource(R.string.action_understand_activate),
+            dismissLabel = stringResource(R.string.action_cancel),
+            icon = Icons.Default.Shield,
+            accentColor = AccentGreen,
+            onConfirm = {
+                showSmartLimitWarningDialog = false
+                viewModel.setAutoCutEnabled(true)
             },
-            title = {
-                Text(
-                    text = stringResource(R.string.battery_smart_limit_dialog_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
-                )
-            },
-            text = {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 380.dp)
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    Text(
-                        text = stringResource(R.string.battery_smart_limit_dialog_desc),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary,
-                        lineHeight = 20.sp
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showSmartLimitWarningDialog = false
-                        viewModel.setAutoCutEnabled(true)
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = AccentGreen, contentColor = Color.Black)
-                ) {
-                    Text(stringResource(R.string.action_understand_activate), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showSmartLimitWarningDialog = false }) {
-                    Text(stringResource(R.string.action_cancel), color = TextSecondary)
-                }
-            },
-            titleContentColor = TextPrimary,
-            textContentColor = TextSecondary
+            onDismiss = { showSmartLimitWarningDialog = false }
         )
     }
 
     // Confirmation Dialog for Motherboard Bypass
     if (showBypassWarningDialog) {
-        AlertDialog(
-            onDismissRequest = { showBypassWarningDialog = false },
-            containerColor = Color(0xFF10141F),
-            shape = RoundedCornerShape(18.dp),
-            icon = {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = AccentOrange.copy(alpha = 0.14f),
-                    border = BorderStroke(0.8.dp, AccentOrange.copy(alpha = 0.35f)),
-                    modifier = Modifier.size(46.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Warning, contentDescription = null, tint = AccentOrange, modifier = Modifier.size(22.dp))
-                    }
-                }
+        LynxConfirmDialog(
+            title = stringResource(R.string.battery_bypass_dialog_title),
+            message = stringResource(R.string.battery_bypass_dialog_desc),
+            confirmLabel = stringResource(R.string.action_understand_activate),
+            dismissLabel = stringResource(R.string.action_cancel),
+            icon = Icons.Default.Warning,
+            accentColor = AccentOrange,
+            onConfirm = {
+                showBypassWarningDialog = false
+                viewModel.setBypassCharging(true)
             },
-            title = {
-                Text(
-                    text = stringResource(R.string.battery_bypass_dialog_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
-                )
-            },
-            text = {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 380.dp)
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    Text(
-                        text = stringResource(R.string.battery_bypass_dialog_desc),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary,
-                        lineHeight = 20.sp
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showBypassWarningDialog = false
-                        viewModel.setBypassCharging(true)
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = AccentOrange, contentColor = Color.Black)
-                ) {
-                    Text(stringResource(R.string.action_understand_activate), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showBypassWarningDialog = false }) {
-                    Text(stringResource(R.string.action_cancel), color = TextSecondary)
-                }
-            },
-            titleContentColor = TextPrimary,
-            textContentColor = TextSecondary
+            onDismiss = { showBypassWarningDialog = false }
         )
     }
 
     // Warning Dialog when Bypass is attempted without a Charger
     if (showBypassRequiresChargerDialog) {
-        AlertDialog(
-            onDismissRequest = { showBypassRequiresChargerDialog = false },
-            containerColor = Color(0xFF10141F),
-            shape = RoundedCornerShape(18.dp),
-            icon = {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = AccentOrange.copy(alpha = 0.14f),
-                    border = BorderStroke(0.8.dp, AccentOrange.copy(alpha = 0.35f)),
-                    modifier = Modifier.size(46.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Warning, contentDescription = null, tint = AccentOrange, modifier = Modifier.size(22.dp))
-                    }
-                }
-            },
-            title = {
-                Text(
-                    text = "Charger Belum Terhubung",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
-                )
-            },
-            text = {
-                Text(
-                    text = "Fitur Real Hardware Bypass Charging membutuhkan pasokan daya listrik langsung dari adaptor/kabel charger.\n\nJika bypass diaktifkan saat kabel belum terhubung, baterai akan terisolasi sementara tidak ada pasokan listrik eksternal, sehingga ponsel seketika mengalami brownout (drop daya) dan langsung mati/reboot.\n\nSilakan colokkan kabel charger terlebih dahulu sebelum mengaktifkan fitur ini.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary,
-                    lineHeight = 20.sp
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = { showBypassRequiresChargerDialog = false },
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = AccentOrange, contentColor = Color.Black)
-                ) {
-                    Text("Mengerti", fontWeight = FontWeight.Bold)
-                }
-            },
-            titleContentColor = TextPrimary,
-            textContentColor = TextSecondary
+        LynxConfirmDialog(
+            title = "Charger Belum Terhubung",
+            message = "Fitur Bypass Charging membutuhkan pasokan daya langsung dari kabel charger.\n\nMengaktifkan bypass saat kabel terlepas dapat menyebabkan drop daya mendadak.\n\nHubungkan kabel charger terlebih dahulu.",
+            confirmLabel = "Mengerti",
+            dismissLabel = "Tutup",
+            icon = Icons.Default.Warning,
+            accentColor = AccentOrange,
+            onConfirm = { showBypassRequiresChargerDialog = false },
+            onDismiss = { showBypassRequiresChargerDialog = false }
         )
     }
 }

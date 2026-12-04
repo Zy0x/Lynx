@@ -94,6 +94,7 @@ fun PerAppGraphicsHubCard(
     val cardAccent = AccentGreen
     var showAppPicker by remember { mutableStateOf(false) }
     var editingRule by remember { mutableStateOf<PerAppGraphicsRule?>(null) }
+    var pendingDeleteRule by remember { mutableStateOf<PerAppGraphicsRule?>(null) }
     var searchQuery by remember { mutableStateOf("") }
 
     val cardContent = @Composable {
@@ -103,7 +104,7 @@ fun PerAppGraphicsHubCard(
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = BgSurfaceLowest,
-                border = BorderStroke(0.8.dp, BorderGlass),
+                border = if (wrapInCard) BorderStroke(0.8.dp, BorderGlass) else null,
                 modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
             ) {
                 Row(
@@ -120,7 +121,7 @@ fun PerAppGraphicsHubCard(
                     Text(
                         text = "Belum ada konfigurasi game/aplikasi. Tambahkan game favorit Anda untuk mengaktifkan Game Driver AOSP atau translasi ANGLE Vulkan.",
                         color = TextSecondary,
-                        fontSize = 11.sp,
+                        fontSize = 11.5.sp,
                         lineHeight = 16.sp
                     )
                 }
@@ -133,8 +134,8 @@ fun PerAppGraphicsHubCard(
                 rules.forEach { rule ->
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = BgElevated,
-                        border = BorderStroke(1.dp, BorderGlass),
+                        color = if (wrapInCard) BgElevated else BgSurfaceLowest,
+                        border = if (wrapInCard) BorderStroke(1.dp, BorderGlass) else null,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
@@ -170,7 +171,7 @@ fun PerAppGraphicsHubCard(
                                         )
                                         Text(
                                             text = rule.packageName,
-                                            fontSize = 10.sp,
+                                            fontSize = 11.sp,
                                             color = TextSecondary,
                                             softWrap = true
                                         )
@@ -179,28 +180,28 @@ fun PerAppGraphicsHubCard(
 
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     IconButton(
                                         onClick = { editingRule = rule },
-                                        modifier = Modifier.size(36.dp)
+                                        modifier = Modifier.size(48.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Edit,
                                             contentDescription = localizedUiText("Edit Aturan"),
                                             tint = cardAccent,
-                                            modifier = Modifier.size(16.dp)
+                                            modifier = Modifier.size(18.dp)
                                         )
                                     }
                                     IconButton(
-                                        onClick = { onDeleteRule(rule.packageName) },
-                                        modifier = Modifier.size(36.dp)
+                                        onClick = { pendingDeleteRule = rule },
+                                        modifier = Modifier.size(48.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.DeleteOutline,
                                             contentDescription = localizedUiText("Hapus Aturan"),
                                             tint = AccentRed,
-                                            modifier = Modifier.size(16.dp)
+                                            modifier = Modifier.size(18.dp)
                                         )
                                     }
                                 }
@@ -225,25 +226,26 @@ fun PerAppGraphicsHubCard(
                                     Text(
                                         text = driverLabel,
                                         color = driverColor,
-                                        fontSize = 9.5.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                     )
                                 }
 
                                 // ANGLE Badge
                                 if (rule.useAngle) {
+                                    val angleAccent = MaterialTheme.colorScheme.primary
                                     Surface(
                                         shape = RoundedCornerShape(6.dp),
-                                        color = AccentCyan.copy(alpha = 0.15f),
-                                        border = BorderStroke(0.6.dp, AccentCyan.copy(alpha = 0.4f))
+                                        color = angleAccent.copy(alpha = 0.15f),
+                                        border = BorderStroke(0.6.dp, angleAccent.copy(alpha = 0.4f))
                                     ) {
                                         Text(
                                             text = "ANGLE Vulkan",
-                                            color = AccentCyan,
-                                            fontSize = 9.5.sp,
+                                            color = angleAccent,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                         )
                                     }
                                 }
@@ -258,9 +260,9 @@ fun PerAppGraphicsHubCard(
                                         Text(
                                             text = "${rule.targetRefreshRate} Hz",
                                             color = AccentBlue,
-                                            fontSize = 9.5.sp,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                         )
                                     }
                                 }
@@ -346,26 +348,15 @@ fun PerAppGraphicsHubCard(
             },
             text = {
                 Column(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).imePadding(),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedTextField(
+                    LynxSearchField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
+                        placeholder = "Cari nama game atau paket...",
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("Cari nama game atau paket...", fontSize = 12.sp, color = TextSecondary) },
-                        leadingIcon = {
-                            Icon(Icons.Default.Search, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(18.dp))
-                        },
-                        singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = cardAccent,
-                            unfocusedBorderColor = BorderGlass,
-                            focusedTextColor = TextPrimary,
-                            unfocusedTextColor = TextPrimary,
-                            cursorColor = cardAccent
-                        ),
-                        shape = RoundedCornerShape(10.dp)
+                        accentColor = cardAccent
                     )
 
                     if (filteredApps.isEmpty()) {
@@ -432,7 +423,7 @@ fun PerAppGraphicsHubCard(
                                             )
                                             Text(
                                                 text = app.packageName,
-                                                fontSize = 9.5.sp,
+                                                fontSize = 11.sp,
                                                 color = TextSecondary,
                                                 softWrap = true
                                             )
@@ -445,11 +436,29 @@ fun PerAppGraphicsHubCard(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showAppPicker = false }) {
+                TextButton(
+                    onClick = { showAppPicker = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text("Tutup", color = TextSecondary)
                 }
             },
-            containerColor = BgCard
+            containerColor = BgModalSheet
+        )
+    }
+
+    pendingDeleteRule?.let { target ->
+        LynxConfirmDialog(
+            title = "Hapus Aturan Grafis?",
+            message = "Konfigurasi driver dan refresh rate untuk ${target.appName.ifBlank { target.packageName }} akan dikembalikan ke bawaan sistem.",
+            confirmLabel = "Hapus Aturan",
+            isDestructive = true,
+            accentColor = AccentRed,
+            onConfirm = {
+                onDeleteRule(target.packageName)
+                pendingDeleteRule = null
+            },
+            onDismiss = { pendingDeleteRule = null }
         )
     }
 
@@ -497,18 +506,18 @@ fun PerAppGraphicsHubCard(
             },
             text = {
                 Column(
-                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding(),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     // 1. Driver Type (Gated by genuine installed Game Driver package check)
                     Column {
-                        Text("Tipe Driver GPU (AOSP)", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                        Text("Tipe Driver GPU (AOSP)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
                         val driverSubtitle = if (isGameDriverSupported) {
                             "Pilih varian driver GPU terdeteksi (${installedDriverPackages.joinToString(", ").ifBlank { "AOSP Driver" }})"
                         } else {
                             "Paket Game/Prerelease Driver tidak terpasang pada ROM ini — tetap menggunakan driver bawaan sistem."
                         }
-                        Text(driverSubtitle, fontSize = 10.sp, color = if (isGameDriverSupported) TextSecondary else AccentOrange, modifier = Modifier.padding(bottom = 6.dp))
+                        Text(driverSubtitle, fontSize = 11.sp, color = if (isGameDriverSupported) TextSecondary else AccentOrange, modifier = Modifier.padding(bottom = 6.dp))
                         if (isGameDriverSupported) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf(
@@ -519,7 +528,7 @@ fun PerAppGraphicsHubCard(
                                     val isSel = selectedDriver == type
                                     Surface(
                                         onClick = { selectedDriver = type },
-                                        modifier = Modifier.weight(1f).heightIn(min = 40.dp),
+                                        modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                                         shape = RoundedCornerShape(8.dp),
                                         color = if (isSel) cardAccent.copy(alpha = 0.2f) else BgElevated,
                                         border = BorderStroke(1.dp, if (isSel) cardAccent else BorderGlass)
@@ -527,7 +536,7 @@ fun PerAppGraphicsHubCard(
                                         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 6.dp)) {
                                             Text(
                                                 text = label,
-                                                fontSize = 10.sp,
+                                                fontSize = 11.sp,
                                                 fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
                                                 color = if (isSel) cardAccent else TextSecondary,
                                                 textAlign = TextAlign.Center
@@ -555,7 +564,7 @@ fun PerAppGraphicsHubCard(
                                             "Tidak ada APK Game Driver eksternal"
                                         },
                                         color = TextSecondary,
-                                        fontSize = 10.sp,
+                                        fontSize = 11.sp,
                                         modifier = Modifier.weight(1f).padding(end = 6.dp)
                                     )
                                     Surface(
@@ -566,7 +575,7 @@ fun PerAppGraphicsHubCard(
                                         Text(
                                             text = "Bawaan Terkunci",
                                             color = AccentOrange,
-                                            fontSize = 8.5.sp,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                         )
@@ -599,8 +608,8 @@ fun PerAppGraphicsHubCard(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                    Text("Translasi ANGLE (OpenGL → Vulkan)", color = TextSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
-                                    Text("Tidak didukung pada OS/Hardware ini", color = AccentOrange, fontSize = 9.5.sp)
+                                    Text("Translasi ANGLE (OpenGL → Vulkan)", color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Tidak didukung pada OS/Hardware ini", color = AccentOrange, fontSize = 11.sp)
                                 }
                                 Surface(
                                     shape = RoundedCornerShape(4.dp),
@@ -610,7 +619,7 @@ fun PerAppGraphicsHubCard(
                                     Text(
                                         text = "Tidak Didukung",
                                         color = TextSecondary,
-                                        fontSize = 8.5.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
@@ -623,30 +632,37 @@ fun PerAppGraphicsHubCard(
 
                     // 3. Target Refresh Rate
                     Column {
-                        Text("Kunci Refresh Rate Layar", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                        Text("Target frame rate display saat game ini berada di layar depan", fontSize = 10.sp, color = TextSecondary, modifier = Modifier.padding(bottom = 6.dp))
+                        Text("Kunci Refresh Rate Layar", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                        Text("Target frame rate display saat game ini berada di layar depan", fontSize = 11.sp, color = TextSecondary, modifier = Modifier.padding(bottom = 8.dp))
                         val refreshOptions = listOf(Pair(0, "Bawaan")) + supportedRates.map { Pair(it, "$it Hz") }
-                        Row(
-                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            refreshOptions.forEach { (hz, label) ->
-                                val isSel = selectedRefreshRate == hz
-                                Surface(
-                                    onClick = { selectedRefreshRate = hz },
-                                    modifier = Modifier.defaultMinSize(minWidth = 60.dp, minHeight = 44.dp),
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (isSel) AccentBlue.copy(alpha = 0.2f) else BgElevated,
-                                    border = BorderStroke(1.dp, if (isSel) AccentBlue else BorderGlass)
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            refreshOptions.chunked(3).forEach { rowItems ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
-                                        Text(
-                                            text = label,
-                                            fontSize = 10.sp,
-                                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (isSel) AccentBlue else TextSecondary,
-                                            textAlign = TextAlign.Center
-                                        )
+                                    rowItems.forEach { (hz, label) ->
+                                        val isSel = selectedRefreshRate == hz
+                                        Surface(
+                                            onClick = { selectedRefreshRate = hz },
+                                            modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = if (isSel) AccentBlue.copy(alpha = 0.2f) else BgElevated,
+                                            border = BorderStroke(1.dp, if (isSel) AccentBlue else BorderGlass)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                                                Text(
+                                                    text = label,
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
+                                                    color = if (isSel) AccentBlue else TextSecondary,
+                                                    textAlign = TextAlign.Center
+                                                )
+                                            }
+                                        }
+                                    }
+                                    repeat(3 - rowItems.size) {
+                                        Spacer(Modifier.weight(1f))
                                     }
                                 }
                             }
@@ -665,17 +681,21 @@ fun PerAppGraphicsHubCard(
                         onSaveRule(newRule)
                         editingRule = null
                     },
+                    modifier = Modifier.heightIn(min = 48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = cardAccent)
                 ) {
                     Text("Simpan Konfigurasi", color = BgDeepOled, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { editingRule = null }) {
+                TextButton(
+                    onClick = { editingRule = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text("Batal", color = TextSecondary)
                 }
             },
-            containerColor = BgCard
+            containerColor = BgModalSheet
         )
     }
 }

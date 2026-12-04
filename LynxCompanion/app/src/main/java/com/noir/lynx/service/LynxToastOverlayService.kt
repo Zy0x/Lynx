@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.IBinder
 import android.view.Gravity
 import android.view.View
+import android.view.WindowInsets
 import android.view.WindowManager
 import androidx.compose.animation.*
 import androidx.compose.animation.core.spring
@@ -110,7 +111,7 @@ class LynxToastOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwn
             ?: intent?.getStringExtra("reason")
             ?: intent?.getStringExtra("extra_reason")
             ?: ""
-        currentStyle = style
+        val previousStyle = currentStyle
 
         if (style == "system_toast") {
             showReliableSystemToast(this, profile, reason)
@@ -136,13 +137,13 @@ class LynxToastOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwn
             modeId = profile,
             modeLabel = label,
             accentColorHex = accentHex,
-            statusTag = "AKTIF",
+            statusTag = com.noir.lynx.core.locale.localizeUiText(this, "AKTIF"),
             type = ToastType.MODE
         )
 
         toastDataFlow.value = toastData
 
-        if (floatView != null && style != currentStyle) {
+        if (floatView != null && style != previousStyle) {
             try {
                 windowManager.removeView(floatView)
             } catch (_: Exception) {}
@@ -169,17 +170,34 @@ class LynxToastOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwn
         return START_NOT_STICKY
     }
 
-    private fun getStatusBarHeight(): Int {
-        val resourceId = resources.getIdentifier("status_bar_height", "dimen", "android")
-        return if (resourceId > 0) {
-            resources.getDimensionPixelSize(resourceId)
-        } else {
-            (28 * resources.displayMetrics.density).toInt()
+    private fun readSafeTopBottomOffsets(): Pair<Int, Int> {
+        val density = resources.displayMetrics.density
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val insets = windowManager.currentWindowMetrics.windowInsets.getInsetsIgnoringVisibility(
+                WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+            )
+            return insets.top to insets.bottom
         }
+        @Suppress("DEPRECATION")
+        val statusResId = resources.getIdentifier("status_bar_height", "dimen", "android")
+        val statusBarHeight = if (statusResId > 0) {
+            resources.getDimensionPixelSize(statusResId)
+        } else {
+            (28 * density).toInt()
+        }
+        @Suppress("DEPRECATION")
+        val navResId = resources.getIdentifier("navigation_bar_height", "dimen", "android")
+        val navBarHeight = if (navResId > 0) {
+            resources.getDimensionPixelSize(navResId)
+        } else {
+            (48 * density).toInt()
+        }
+        return statusBarHeight to navBarHeight
     }
 
     private fun createOverlayWindow(style: String) {
         val isBottom = style == "jewel_bottom"
+        val (safeTop, safeBottom) = readSafeTopBottomOffsets()
 
         val layoutParams = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -192,14 +210,22 @@ class LynxToastOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwn
             },
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = if (isBottom) (Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL) else (Gravity.TOP or Gravity.CENTER_HORIZONTAL)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                setFitInsetsTypes(0)
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
             val density = resources.displayMetrics.density
-            val statusBarHeight = getStatusBarHeight()
-            val topOffset = statusBarHeight + (8 * density).toInt()
-            y = if (isBottom) (80 * density).toInt() else topOffset
+            y = if (isBottom) {
+                safeBottom + (16 * density).toInt()
+            } else {
+                safeTop + (8 * density).toInt()
+            }
         }
 
         val composeView = ComposeView(this).apply {

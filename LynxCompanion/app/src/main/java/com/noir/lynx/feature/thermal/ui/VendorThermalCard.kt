@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.designsystem.card.LynxCard
+import com.noir.lynx.designsystem.controls.LynxConfirmDialog
 import com.noir.lynx.designsystem.theme.*
 import com.noir.lynx.hardware.VendorThermalConfigManager
 import com.noir.lynx.hardware.VendorThermalStudioState
@@ -41,6 +42,7 @@ fun VendorThermalCard(
     var studioState by remember { mutableStateOf<VendorThermalStudioState?>(null) }
     var actionMessage by remember { mutableStateOf<String?>(null) }
     var isOperating by remember { mutableStateOf(false) }
+    var showResetConfirmDialog by remember { mutableStateOf(false) }
 
     fun refresh() {
         coroutineScope.launch {
@@ -130,7 +132,8 @@ fun VendorThermalCard(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
                         ) {
                             Box(
                                 modifier = Modifier
@@ -141,8 +144,10 @@ fun VendorThermalCard(
                             Text(
                                 text = archName,
                                 color = TextPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
@@ -154,9 +159,10 @@ fun VendorThermalCard(
                             Text(
                                 text = if (state.isLiveBindMounted) "LIVE BIND MOUNT" else if (state.isOverlayActive) "OVERLAY AKTIF" else "BASELINE OEM",
                                 color = if (isMounted) AccentCyan else AccentGreen,
-                                fontSize = 8.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                             )
                         }
                     }
@@ -170,12 +176,12 @@ fun VendorThermalCard(
                     ) {
                         Text(
                             text = filePath,
-                            color = TextSecondary.copy(alpha = 0.8f),
-                            fontSize = 10.sp,
+                            color = TextSecondary,
+                            fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
                         )
                     }
 
@@ -188,12 +194,12 @@ fun VendorThermalCard(
                             imageVector = Icons.Default.CheckCircle,
                             contentDescription = null,
                             tint = AccentCyan,
-                            modifier = Modifier.size(13.dp)
+                            modifier = Modifier.size(14.dp)
                         )
                         Text(
-                            text = "Trip point vendor otomatis disinkronkan ke ${currentTripTempC}°C di latar belakang.",
+                            text = "Trip point vendor disinkronkan ke ${currentTripTempC}°C.",
                             color = TextSecondary,
-                            fontSize = 10.5.sp
+                            fontSize = 11.sp
                         )
                     }
                 }
@@ -221,35 +227,29 @@ fun VendorThermalCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedButton(
-                    onClick = {
-                        isOperating = true
-                        coroutineScope.launch {
-                            val res = VendorThermalConfigManager.resetToStockBaseline()
-                            actionMessage = if (res.isSuccess) "Baseline partisi vendor dipulihkan." else "Gagal mereset: ${res.exceptionOrNull()?.message}"
-                            refresh()
-                            isOperating = false
-                        }
-                    },
+                    onClick = { showResetConfirmDialog = true },
                     enabled = !isOperating,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(0.7.dp, BorderSubtle),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(0.8.dp, BorderSubtle),
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = TextSecondary
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp)
+                        .heightIn(min = 48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Restore,
                         contentDescription = null,
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = "Reset OEM",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -257,7 +257,7 @@ fun VendorThermalCard(
                     onClick = {
                         onOpenRawEditor(state.rawContent)
                     },
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = AccentCyan.copy(alpha = 0.18f),
                         contentColor = AccentCyan
@@ -265,21 +265,45 @@ fun VendorThermalCard(
                     border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.4f)),
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp)
+                        .heightIn(min = 48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Code,
                         contentDescription = null,
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = "Editor Raw INI",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
         }
+    }
+
+    if (showResetConfirmDialog) {
+        LynxConfirmDialog(
+            title = "Reset Konfigurasi Thermal OEM?",
+            message = "Semua penyesuaian bind-mount dan suntingan manual konfigurasi termal vendor akan dihapus dan dikembalikan ke bawaan pabrik.",
+            confirmLabel = "Reset OEM",
+            dismissLabel = "Batal",
+            icon = Icons.Default.Restore,
+            isDestructive = true,
+            onConfirm = {
+                showResetConfirmDialog = false
+                isOperating = true
+                coroutineScope.launch {
+                    val res = VendorThermalConfigManager.resetToStockBaseline()
+                    actionMessage = if (res.isSuccess) "Baseline partisi vendor dipulihkan." else "Gagal mereset: ${res.exceptionOrNull()?.message}"
+                    refresh()
+                    isOperating = false
+                }
+            },
+            onDismiss = { showResetConfirmDialog = false }
+        )
     }
 }

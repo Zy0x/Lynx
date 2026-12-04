@@ -24,14 +24,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.noir.lynx.R
 import com.noir.lynx.core.locale.LynxText as Text
+import com.noir.lynx.designsystem.controls.LynxSlider
 import com.noir.lynx.designsystem.theme.*
 import com.noir.lynx.feature.hud.data.*
+import kotlin.math.roundToInt
 
 /**
  * Shared settings for Floating Windows (Jendela Apung) & Dock App Manager.
- * Built with ergonomic Bento cards, live aspect ratio preview, and 48dp+ touch targets.
+ * Stacked MD3 Bento cards without nested sub-tab clutter and >= 48dp touch targets.
  */
 @Composable
 internal fun HudFloatingSettings(
@@ -39,22 +40,17 @@ internal fun HudFloatingSettings(
     store: HudPreferencesStore,
     modifier: Modifier = Modifier
 ) {
-    var selectedSubpage by rememberSaveable { mutableIntStateOf(0) }
-
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // ============================================================
         // 1. HERO MASTER BENTO CARD: Jendela Mengambang (Floating Apps)
-        // ============================================================
         FloatingMasterSwitchCard(
             isEnabled = prefs.floatingEnabled,
             onToggle = store::setFloatingEnabled
         )
 
         if (!prefs.floatingEnabled) {
-            // Disabled state informational card
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = BgCard,
@@ -92,43 +88,30 @@ internal fun HudFloatingSettings(
             return@Column
         }
 
-        // ============================================================
-        // 2. SUB-PAGE NAVIGATION ROW (Engine, Ukuran, Aplikasi, Panduan)
-        // ============================================================
-        FloatingSubtabRow(
-            selectedIndex = selectedSubpage,
-            selectedAppCount = prefs.dockPackages?.size ?: 0,
-            onSelect = { selectedSubpage = it }
+        // 2. ENGINE SELECTION
+        FloatingEngineSection(prefs = prefs, store = store)
+
+        // 3. SIZE CONFIGURATOR WITH LIVE PREVIEW
+        FloatingSizeSection(prefs = prefs, store = store)
+
+        // 4. DOCK APP MANAGER
+        HudAppManager(
+            prefs = prefs,
+            store = store,
+            modifier = Modifier.fillMaxWidth()
         )
 
-        // ============================================================
-        // 3. SUB-PAGE BODY CONTENT
-        // ============================================================
-        AnimatedContent(
-            targetState = selectedSubpage,
-            transitionSpec = {
-                fadeIn(animationSpec = tween(180)) togetherWith fadeOut(animationSpec = tween(140))
-            },
-            label = "floating_subpage_anim"
-        ) { section ->
-            when (section) {
-                0 -> FloatingEngineSection(prefs = prefs, store = store)
-                1 -> FloatingSizeSection(prefs = prefs, store = store)
-                2 -> FloatingAppsSection(prefs = prefs, store = store)
-                3 -> FloatingGuideSection()
-            }
-        }
+        // 5. COLLAPSIBLE GUIDE & TIPS
+        FloatingGuideSection()
     }
 }
 
-// ============================================================
-// 1. MASTER SWITCH BENTO CARD
-// ============================================================
 @Composable
 private fun FloatingMasterSwitchCard(
     isEnabled: Boolean,
     onToggle: (Boolean) -> Unit
 ) {
+    val accent = MaterialTheme.colorScheme.primary
     val infiniteTransition = rememberInfiniteTransition(label = "floating_dot_pulse")
     val dotAlpha by infiniteTransition.animateFloat(
         initialValue = 0.4f,
@@ -143,7 +126,7 @@ private fun FloatingMasterSwitchCard(
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = BgCard,
-        border = BorderStroke(1.dp, if (isEnabled) AccentCyan.copy(alpha = 0.6f) else BorderSubtle),
+        border = BorderStroke(1.dp, if (isEnabled) accent.copy(alpha = 0.6f) else BorderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -160,11 +143,11 @@ private fun FloatingMasterSwitchCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(46.dp)
+                        .size(48.dp)
                         .clip(RoundedCornerShape(13.dp))
-                        .background(if (isEnabled) AccentCyan.copy(alpha = 0.15f) else BgElevated)
+                        .background(if (isEnabled) accent.copy(alpha = 0.15f) else BgElevated)
                         .border(
-                            BorderStroke(0.8.dp, if (isEnabled) AccentCyan.copy(alpha = 0.4f) else BorderSubtle),
+                            BorderStroke(0.8.dp, if (isEnabled) accent.copy(alpha = 0.4f) else BorderSubtle),
                             RoundedCornerShape(13.dp)
                         ),
                     contentAlignment = Alignment.Center
@@ -172,7 +155,7 @@ private fun FloatingMasterSwitchCard(
                     Icon(
                         imageVector = Icons.Default.PictureInPicture,
                         contentDescription = "Floating Apps",
-                        tint = if (isEnabled) AccentCyan else TextSecondary,
+                        tint = if (isEnabled) accent else TextSecondary,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -182,7 +165,7 @@ private fun FloatingMasterSwitchCard(
                         text = "JENDELA APUNG (FLOATING APPS)",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (isEnabled) AccentCyan else TextSecondary,
+                        color = if (isEnabled) accent else TextSecondary,
                         letterSpacing = 0.6.sp
                     )
                     Row(
@@ -194,7 +177,7 @@ private fun FloatingMasterSwitchCard(
                                 .size(7.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (isEnabled) AccentCyan.copy(alpha = dotAlpha)
+                                    if (isEnabled) accent.copy(alpha = dotAlpha)
                                     else TextSecondary.copy(alpha = 0.4f)
                                 )
                         )
@@ -207,7 +190,7 @@ private fun FloatingMasterSwitchCard(
                     }
                     Text(
                         text = "Buka aplikasi dock sebagai jendela mini tanpa menutup game",
-                        fontSize = 10.5.sp,
+                        fontSize = 11.sp,
                         color = TextSecondary.copy(alpha = 0.8f)
                     )
                 }
@@ -217,8 +200,8 @@ private fun FloatingMasterSwitchCard(
                 checked = isEnabled,
                 onCheckedChange = onToggle,
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = AccentCyan,
+                    checkedThumbColor = BgDeepOled,
+                    checkedTrackColor = accent,
                     uncheckedThumbColor = TextSecondary,
                     uncheckedTrackColor = BgElevated,
                     uncheckedBorderColor = BorderSubtle
@@ -229,140 +212,61 @@ private fun FloatingMasterSwitchCard(
     }
 }
 
-// ============================================================
-// 2. SUB-PAGE TABROW 48DP
-// ============================================================
-@Composable
-private fun FloatingSubtabRow(
-    selectedIndex: Int,
-    selectedAppCount: Int,
-    onSelect: (Int) -> Unit
-) {
-    val tabs = listOf(
-        Triple(0, "Engine", Icons.Default.Memory),
-        Triple(1, "Ukuran", Icons.Default.AspectRatio),
-        Triple(2, if (selectedAppCount > 0) "Aplikasi ($selectedAppCount)" else "Aplikasi", Icons.Default.Apps),
-        Triple(3, "Panduan", Icons.Default.Info)
-    )
-
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = BgCard,
-        border = BorderStroke(0.8.dp, BorderSubtle),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            tabs.forEach { (index, title, icon) ->
-                val isSelected = selectedIndex == index
-                Surface(
-                    onClick = { onSelect(index) },
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (isSelected) AccentCyan.copy(alpha = 0.15f) else Color.Transparent,
-                    border = BorderStroke(
-                        0.8.dp,
-                        if (isSelected) AccentCyan.copy(alpha = 0.5f) else Color.Transparent
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 44.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 4.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = title,
-                            tint = if (isSelected) AccentCyan else TextSecondary,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = title,
-                            fontSize = 11.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) AccentCyan else TextSecondary,
-                            maxLines = 1
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-// ============================================================
-// 3. SUBPAGE 0: ENGINE SELECTION
-// ============================================================
 @Composable
 private fun FloatingEngineSection(
     prefs: HudPreferences,
     store: HudPreferencesStore
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+    val accent = MaterialTheme.colorScheme.primary
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = BgCard,
+        border = BorderStroke(0.8.dp, BorderSubtle),
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = BgCard,
-            border = BorderStroke(0.8.dp, BorderSubtle),
-            modifier = Modifier.fillMaxWidth()
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "BACKEND ENGINE WINDOW",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AccentCyan,
-                        letterSpacing = 0.6.sp
-                    )
-                    Text(
-                        text = if (prefs.floatingEngine == "standalone") "AKTIF: LYNX VIRTUAL" else "AKTIF: FREEFORM ROM",
-                        fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace,
-                        color = TextSecondary
-                    )
-                }
-
-                // Option 1: Lynx Virtual Standalone (Root Engine)
-                EngineSelectBentoCard(
-                    title = "Lynx Virtual (Root Engine)",
-                    badge = "⭐ REKOMENDASI LYNX",
-                    desc = "Aplikasi berjalan lewat display virtual root mandiri. Sangat stabil untuk semua ROM (AOSP, MIUI, HyperOS, ColorOS) tanpa perlu modul eksternal.",
-                    icon = Icons.Default.Terminal,
-                    isSelected = prefs.floatingEngine == "standalone",
-                    onClick = { store.setFloatingEngine("standalone") }
+                Text(
+                    text = "BACKEND ENGINE WINDOW",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = accent,
+                    letterSpacing = 0.6.sp
                 )
-
-                // Option 2: Native Freeform ROM
-                EngineSelectBentoCard(
-                    title = "Freeform ROM Native",
-                    badge = "SISTEM AOSP/MIUI",
-                    desc = "Memanfaatkan multi-window freeform bawaan sistem Android. Memerlukan dukungan fitur freeform dari vendor ROM atau bantuan LMO.",
-                    icon = Icons.Default.PhoneAndroid,
-                    isSelected = prefs.floatingEngine == "system_freeform",
-                    onClick = { store.setFloatingEngine("system_freeform") }
+                Text(
+                    text = if (prefs.floatingEngine == "standalone") "AKTIF: LYNX VIRTUAL" else "AKTIF: FREEFORM ROM",
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = TextSecondary
                 )
             }
+
+            EngineSelectBentoCard(
+                title = "Lynx Virtual (Root Engine)",
+                badge = "⭐ REKOMENDASI LYNX",
+                desc = "Aplikasi berjalan lewat display virtual root mandiri. Sangat stabil untuk semua ROM (AOSP, MIUI, HyperOS, ColorOS) tanpa perlu modul eksternal.",
+                icon = Icons.Default.Terminal,
+                isSelected = prefs.floatingEngine == "standalone",
+                onClick = { store.setFloatingEngine("standalone") }
+            )
+
+            EngineSelectBentoCard(
+                title = "Freeform ROM Native",
+                badge = "SISTEM AOSP/MIUI",
+                desc = "Memanfaatkan multi-window freeform bawaan sistem Android. Memerlukan dukungan fitur freeform dari vendor ROM atau bantuan LMO.",
+                icon = Icons.Default.PhoneAndroid,
+                isSelected = prefs.floatingEngine == "system_freeform",
+                onClick = { store.setFloatingEngine("system_freeform") }
+            )
         }
     }
 }
@@ -376,15 +280,18 @@ private fun EngineSelectBentoCard(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
+    val accent = MaterialTheme.colorScheme.primary
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(14.dp),
-        color = if (isSelected) AccentCyan.copy(alpha = 0.10f) else BgElevated,
+        color = if (isSelected) accent.copy(alpha = 0.10f) else BgElevated,
         border = BorderStroke(
             1.dp,
-            if (isSelected) AccentCyan else BorderSubtle
+            if (isSelected) accent else BorderSubtle
         ),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
     ) {
         Column(
             modifier = Modifier
@@ -399,20 +306,21 @@ private fun EngineSelectBentoCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Box(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (isSelected) AccentCyan.copy(alpha = 0.2f) else BgCard)
-                            .border(BorderStroke(0.6.dp, if (isSelected) AccentCyan.copy(alpha = 0.5f) else BorderSubtle), RoundedCornerShape(10.dp)),
+                            .background(if (isSelected) accent.copy(alpha = 0.2f) else BgCard)
+                            .border(BorderStroke(0.6.dp, if (isSelected) accent.copy(alpha = 0.5f) else BorderSubtle), RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = icon,
                             contentDescription = null,
-                            tint = if (isSelected) AccentCyan else TextSecondary,
+                            tint = if (isSelected) accent else TextSecondary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -426,14 +334,14 @@ private fun EngineSelectBentoCard(
                         )
                         Surface(
                             shape = RoundedCornerShape(4.dp),
-                            color = if (isSelected) AccentCyan.copy(alpha = 0.15f) else BgCard,
-                            border = BorderStroke(0.5.dp, if (isSelected) AccentCyan.copy(alpha = 0.4f) else BorderSubtle)
+                            color = if (isSelected) accent.copy(alpha = 0.15f) else BgCard,
+                            border = BorderStroke(0.5.dp, if (isSelected) accent.copy(alpha = 0.4f) else BorderSubtle)
                         ) {
                             Text(
                                 text = badge,
-                                fontSize = 9.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (isSelected) AccentCyan else TextSecondary,
+                                color = if (isSelected) accent else TextSecondary,
                                 modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                             )
                         }
@@ -444,7 +352,7 @@ private fun EngineSelectBentoCard(
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
                         contentDescription = com.noir.lynx.core.locale.localizedUiText("Dipilih"),
-                        tint = AccentCyan,
+                        tint = accent,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -460,19 +368,18 @@ private fun EngineSelectBentoCard(
     }
 }
 
-// ============================================================
-// 4. SUBPAGE 1: SIZE CONFIGURATOR WITH LIVE PREVIEW
-// ============================================================
 @Composable
 private fun FloatingSizeSection(
     prefs: HudPreferences,
     store: HudPreferencesStore
 ) {
+    val accent = MaterialTheme.colorScheme.primary
+    val isSystemFreeform = prefs.floatingEngine == "system_freeform"
+
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // A. Live Visual Mockup Preview
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = BgCard,
@@ -494,7 +401,7 @@ private fun FloatingSizeSection(
                         text = "PRATINJAU UKURAN JENDELA",
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AccentCyan,
+                        color = accent,
                         letterSpacing = 0.6.sp
                     )
                     Text(
@@ -502,8 +409,38 @@ private fun FloatingSizeSection(
                         fontSize = 12.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        color = AccentCyan
+                        color = if (isSystemFreeform) TextSecondary else accent
                     )
+                }
+
+                if (isSystemFreeform) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = AccentOrangeDim,
+                        border = BorderStroke(0.8.dp, AccentOrange.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = null,
+                                tint = AccentOrange,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "Mode Freeform ROM Native aktif: preset & slider lebar/tinggi (%) hanya berlaku untuk Standalone Engine (Lynx Virtual). Freeform ROM menggunakan tata letak bawaan sistem Android.",
+                                fontSize = 11.sp,
+                                color = TextPrimary,
+                                lineHeight = 15.5.sp
+                            )
+                        }
+                    }
                 }
 
                 // Interactive Phone Screen Silhouette Mockup
@@ -516,7 +453,6 @@ private fun FloatingSizeSection(
                         .border(BorderStroke(1.dp, BorderSubtle), RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    // Grid background decoration
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -528,7 +464,6 @@ private fun FloatingSizeSection(
                         }
                     }
 
-                    // Scaled Floating Window Mockup
                     val widthFraction = (prefs.floatingWidthPct / 100f).coerceIn(0.35f, 0.95f)
                     val heightFraction = (prefs.floatingHeightPct / 100f).coerceIn(0.35f, 0.90f)
 
@@ -538,7 +473,10 @@ private fun FloatingSizeSection(
                             .fillMaxHeight(heightFraction)
                             .clip(RoundedCornerShape(10.dp))
                             .background(Color(0xFF141720))
-                            .border(BorderStroke(1.2.dp, AccentCyan), RoundedCornerShape(10.dp)),
+                            .border(
+                                BorderStroke(1.2.dp, if (isSystemFreeform) TextSecondary.copy(alpha = 0.45f) else accent),
+                                RoundedCornerShape(10.dp)
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(
@@ -548,7 +486,6 @@ private fun FloatingSizeSection(
                             verticalArrangement = Arrangement.SpaceBetween,
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            // Mini title bar
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -561,27 +498,25 @@ private fun FloatingSizeSection(
                                     Box(Modifier.size(5.dp).clip(CircleShape).background(Color(0xFFF59E0B)))
                                     Box(Modifier.size(5.dp).clip(CircleShape).background(Color(0xFF10B981)))
                                 }
-                                Text("App", fontSize = 8.sp, color = TextSecondary)
+                                Text("App", fontSize = 11.sp, color = TextSecondary)
                             }
 
-                            // Center content
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Icon(
                                     imageVector = Icons.Default.Launch,
                                     contentDescription = null,
-                                    tint = AccentCyan,
+                                    tint = if (isSystemFreeform) TextSecondary else accent,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
                                     text = "${prefs.floatingWidthPct}% × ${prefs.floatingHeightPct}%",
-                                    fontSize = 9.sp,
+                                    fontSize = 11.sp,
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White
+                                    color = if (isSystemFreeform) TextSecondary else Color.White
                                 )
                             }
 
-                            // Bottom corner resize indicator
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.End
@@ -589,7 +524,7 @@ private fun FloatingSizeSection(
                                 Icon(
                                     imageVector = Icons.Default.OpenInFull,
                                     contentDescription = null,
-                                    tint = AccentCyan.copy(alpha = 0.6f),
+                                    tint = accent.copy(alpha = 0.6f),
                                     modifier = Modifier.size(8.dp)
                                 )
                             }
@@ -619,11 +554,12 @@ private fun FloatingSizeSection(
                                     store.setFloatingSizePreset(id)
                                 }
                             },
+                            enabled = !isSystemFreeform,
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) AccentCyan.copy(alpha = 0.15f) else BgElevated,
+                            color = if (isSelected && !isSystemFreeform) accent.copy(alpha = 0.15f) else BgElevated,
                             border = BorderStroke(
                                 0.8.dp,
-                                if (isSelected) AccentCyan else BorderSubtle
+                                if (isSelected && !isSystemFreeform) accent else BorderSubtle
                             ),
                             modifier = Modifier
                                 .weight(1f)
@@ -640,13 +576,13 @@ private fun FloatingSizeSection(
                                     text = label,
                                     fontSize = 11.5.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) TextPrimary else TextSecondary
+                                    color = if (isSystemFreeform) TextTertiary else if (isSelected) TextPrimary else TextSecondary
                                 )
                                 Text(
                                     text = sub,
-                                    fontSize = 9.5.sp,
+                                    fontSize = 11.sp,
                                     fontFamily = FontFamily.Monospace,
-                                    color = if (isSelected) AccentCyan else TextSecondary.copy(alpha = 0.7f)
+                                    color = if (isSystemFreeform) TextTertiary else if (isSelected) accent else TextSecondary.copy(alpha = 0.7f)
                                 )
                             }
                         }
@@ -655,7 +591,6 @@ private fun FloatingSizeSection(
             }
         }
 
-        // B. Custom Sliders (Only if Custom is selected)
         if (prefs.floatingSizePreset == "custom") {
             Surface(
                 shape = RoundedCornerShape(16.dp),
@@ -667,190 +602,146 @@ private fun FloatingSizeSection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "PENYESUAIAN MANUAL UKURAN JENDELA",
+                        text = if (isSystemFreeform) {
+                            "PENYESUAIAN UKURAN (KHUSUS STANDALONE ENGINE)"
+                        } else {
+                            "PENYESUAIAN MANUAL UKURAN JENDELA"
+                        },
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AccentCyan,
+                        color = if (isSystemFreeform) TextSecondary else accent,
                         letterSpacing = 0.6.sp
                     )
 
-                    // Width Slider
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text("Lebar Jendela (Horizontal)", fontSize = 11.5.sp, color = TextSecondary)
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = AccentCyan.copy(alpha = 0.12f),
-                                border = BorderStroke(0.6.dp, AccentCyan.copy(alpha = 0.4f))
-                            ) {
-                                Text(
-                                    text = "${prefs.floatingWidthPct}%",
-                                    fontSize = 11.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold,
-                                    color = AccentCyan,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                        Slider(
-                            value = prefs.floatingWidthPct.toFloat(),
-                            onValueChange = { store.setFloatingCustomSize(it.toInt(), prefs.floatingHeightPct) },
-                            valueRange = 35f..95f,
-                            steps = 11,
-                            colors = SliderDefaults.colors(
-                                thumbColor = AccentCyan,
-                                activeTrackColor = AccentCyan,
-                                inactiveTrackColor = BgElevated
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                        )
-                    }
+                    LynxSlider(
+                        label = "Lebar Jendela (Horizontal)",
+                        value = prefs.floatingWidthPct.toFloat(),
+                        onValueChange = { store.setFloatingCustomSize(it.roundToInt(), prefs.floatingHeightPct) },
+                        valueRange = 35f..95f,
+                        steps = 11,
+                        displayValue = "${prefs.floatingWidthPct}%",
+                        formatDisplay = { "${it.roundToInt()}%" },
+                        accentColor = accent,
+                        enabled = !isSystemFreeform
+                    )
 
-                    // Height Slider
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text("Tinggi Jendela (Vertikal)", fontSize = 11.5.sp, color = TextSecondary)
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = AccentCyan.copy(alpha = 0.12f),
-                                border = BorderStroke(0.6.dp, AccentCyan.copy(alpha = 0.4f))
-                            ) {
-                                Text(
-                                    text = "${prefs.floatingHeightPct}%",
-                                    fontSize = 11.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold,
-                                    color = AccentCyan,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                        Slider(
-                            value = prefs.floatingHeightPct.toFloat(),
-                            onValueChange = { store.setFloatingCustomSize(prefs.floatingWidthPct, it.toInt()) },
-                            valueRange = 35f..90f,
-                            steps = 10,
-                            colors = SliderDefaults.colors(
-                                thumbColor = AccentCyan,
-                                activeTrackColor = AccentCyan,
-                                inactiveTrackColor = BgElevated
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                        )
-                    }
+                    LynxSlider(
+                        label = "Tinggi Jendela (Vertikal)",
+                        value = prefs.floatingHeightPct.toFloat(),
+                        onValueChange = { store.setFloatingCustomSize(prefs.floatingWidthPct, it.roundToInt()) },
+                        valueRange = 35f..90f,
+                        steps = 10,
+                        displayValue = "${prefs.floatingHeightPct}%",
+                        formatDisplay = { "${it.roundToInt()}%" },
+                        accentColor = accent,
+                        enabled = !isSystemFreeform
+                    )
                 }
             }
         }
     }
 }
 
-// ============================================================
-// 5. SUBPAGE 2: DOCK APP MANAGER
-// ============================================================
-@Composable
-private fun FloatingAppsSection(
-    prefs: HudPreferences,
-    store: HudPreferencesStore
-) {
-    HudAppManager(
-        prefs = prefs,
-        store = store,
-        modifier = Modifier.fillMaxWidth()
-    )
-}
-
-// ============================================================
-// 6. SUBPAGE 3: GUIDE & TIPS
-// ============================================================
 @Composable
 private fun FloatingGuideSection() {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+    val accent = MaterialTheme.colorScheme.primary
+    var expanded by rememberSaveable { mutableStateOf(false) }
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = BgCard,
+        border = BorderStroke(0.8.dp, BorderSubtle),
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = BgCard,
-            border = BorderStroke(0.8.dp, BorderSubtle),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .heightIn(min = 52.dp)
+                    .clickable { expanded = !expanded }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = "PANDUAN & GESTUR PENGGUNAAN",
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = AccentCyan,
-                    letterSpacing = 0.6.sp
-                )
-
-                // Gesture 1
-                GuideItemRow(
-                    icon = Icons.Default.OpenWith,
-                    title = "Memindahkan Jendela (Move)",
-                    desc = "Sentuh dan tahan bilah judul (header bar) di bagian atas jendela aplikasi, lalu geser ke posisi layar yang diinginkan."
-                )
-
-                // Gesture 2
-                GuideItemRow(
-                    icon = Icons.Default.AspectRatio,
-                    title = "Mengubah Ukuran Jendela (Resize)",
-                    desc = "Tarik ikon sudut kanan bawah jendela untuk memperbesar atau memperkecil ukuran jendela secara bebas."
-                )
-
-                // Gesture 3
-                GuideItemRow(
-                    icon = Icons.Default.Minimize,
-                    title = "Minimalkan Jendela (Minimize)",
-                    desc = "Ketuk tombol '-' pada bilah judul untuk menyembunyikan jendela kembali ke dock tanpa mematikan proses aplikasi."
-                )
-
-                // Gesture 4
-                GuideItemRow(
-                    icon = Icons.Default.Close,
-                    title = "Menutup Jendela (Close)",
-                    desc = "Ketuk tombol 'X' merah pada sudut bilah judul untuk menutup aplikasi dan membebaskan alokasi memori virtual display."
-                )
-
-                HorizontalDivider(color = BorderSubtle, thickness = 0.8.dp)
-
-                // Performance note
                 Row(
-                    verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Lightbulb,
+                        imageVector = Icons.Default.HelpOutline,
                         contentDescription = null,
-                        tint = AccentCyan,
-                        modifier = Modifier.size(18.dp)
+                        tint = accent,
+                        modifier = Modifier.size(20.dp)
                     )
                     Text(
-                        text = "Tips: Setiap jendela aplikasi yang aktif membutuhkan memori RAM sekitar 150-250 MB untuk virtual display. Disarankan untuk meminimalkan atau menutup jendela jika Anda memainkan game kompetitif yang haus memori.",
-                        fontSize = 11.sp,
-                        color = TextSecondary,
-                        lineHeight = 15.sp
+                        text = "PANDUAN & GESTUR PENGGUNAAN",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = accent,
+                        letterSpacing = 0.6.sp
                     )
+                }
+                Icon(
+                    imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                    contentDescription = if (expanded) "Tutup" else "Buka",
+                    tint = TextSecondary,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+
+            AnimatedVisibility(visible = expanded) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    HorizontalDivider(color = BorderSubtle, thickness = 0.8.dp)
+
+                    GuideItemRow(
+                        icon = Icons.Default.OpenWith,
+                        title = "Memindahkan Jendela (Move)",
+                        desc = "Sentuh dan tahan bilah judul (header bar) di bagian atas jendela aplikasi, lalu geser ke posisi layar yang diinginkan."
+                    )
+                    GuideItemRow(
+                        icon = Icons.Default.AspectRatio,
+                        title = "Mengubah Ukuran Jendela (Resize)",
+                        desc = "Tarik ikon sudut kanan bawah jendela untuk memperbesar atau memperkecil ukuran jendela secara bebas."
+                    )
+                    GuideItemRow(
+                        icon = Icons.Default.Minimize,
+                        title = "Minimalkan Jendela (Minimize)",
+                        desc = "Ketuk tombol '-' pada bilah judul untuk menyembunyikan jendela kembali ke dock tanpa mematikan proses aplikasi."
+                    )
+                    GuideItemRow(
+                        icon = Icons.Default.Close,
+                        title = "Menutup Jendela (Close)",
+                        desc = "Ketuk tombol 'X' merah pada sudut bilah judul untuk menutup aplikasi dan membebaskan alokasi memori virtual display."
+                    )
+
+                    HorizontalDivider(color = BorderSubtle, thickness = 0.8.dp)
+
+                    Row(
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Lightbulb,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Tips: Setiap jendela aplikasi yang aktif membutuhkan memori RAM sekitar 150-250 MB untuk virtual display. Disarankan untuk meminimalkan atau menutup jendela jika Anda memainkan game kompetitif yang haus memori.",
+                            fontSize = 11.sp,
+                            color = TextSecondary,
+                            lineHeight = 15.sp
+                        )
+                    }
                 }
             }
         }
@@ -863,6 +754,7 @@ private fun GuideItemRow(
     title: String,
     desc: String
 ) {
+    val accent = MaterialTheme.colorScheme.primary
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.Top,
@@ -872,14 +764,14 @@ private fun GuideItemRow(
             modifier = Modifier
                 .size(32.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(AccentCyan.copy(alpha = 0.12f))
-                .border(BorderStroke(0.5.dp, AccentCyan.copy(alpha = 0.4f)), RoundedCornerShape(8.dp)),
+                .background(accent.copy(alpha = 0.12f))
+                .border(BorderStroke(0.5.dp, accent.copy(alpha = 0.4f)), RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = AccentCyan,
+                tint = accent,
                 modifier = Modifier.size(16.dp)
             )
         }

@@ -18,8 +18,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -36,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
@@ -872,7 +875,7 @@ fun ChargingHeroDisplayCard(
             ) {
                 // Central Ring Gauge: Battery Percentage & Active Lynx Charging Mode
                 Box(
-                    modifier = Modifier.size(114.dp),
+                    modifier = Modifier.size(116.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     // Layer 1: Cached recessed bezel, notches, and energy gradient arc (redraws only on SOC change)
@@ -1048,7 +1051,7 @@ fun ChargingHeroDisplayCard(
                     // Inner Dial Face (Clickable for Quick Mode Selector)
                     Box(
                         modifier = Modifier
-                            .size(92.dp)
+                            .size(94.dp)
                             .clip(CircleShape)
                             .background(
                                 Brush.radialGradient(
@@ -1077,20 +1080,20 @@ fun ChargingHeroDisplayCard(
                             ) {
                                 Text(
                                     text = integerStr,
-                                    fontSize = if (isCharging) 28.sp else 32.sp,
+                                    fontSize = if (isCharging) 25.sp else 30.sp,
                                     fontWeight = FontWeight.Black,
                                     color = TextPrimary,
                                     fontFamily = FontFamily.SansSerif,
                                     letterSpacing = (-1.0).sp
                                 )
                                 Row(
-                                    modifier = Modifier.padding(bottom = if (isCharging) 4.dp else 5.dp, start = 1.dp),
+                                    modifier = Modifier.padding(bottom = if (isCharging) 3.dp else 5.dp, start = 1.dp),
                                     verticalAlignment = Alignment.Bottom
                                 ) {
                                     if (decimalStr.isNotEmpty()) {
                                         Text(
                                             text = decimalStr,
-                                            fontSize = 12.sp,
+                                            fontSize = 11.5.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = modeInfo.badgeColor,
                                             fontFamily = FontFamily.Monospace
@@ -1098,7 +1101,7 @@ fun ChargingHeroDisplayCard(
                                     }
                                     Text(
                                         text = "%",
-                                        fontSize = if (isCharging) 11.sp else 14.sp,
+                                        fontSize = if (isCharging) 11.sp else 13.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (isCharging) modeInfo.badgeColor.copy(alpha = 0.85f) else TextSecondary.copy(alpha = 0.85f),
                                         fontFamily = FontFamily.SansSerif,
@@ -1109,41 +1112,43 @@ fun ChargingHeroDisplayCard(
 
                             if (decimalStr.isNotEmpty()) {
                                 Text(
-                                    text = "LIVE PRECISION",
-                                    fontSize = 7.sp,
+                                    text = "LIVE",
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = TextTertiary,
-                                    letterSpacing = 0.8.sp
+                                    letterSpacing = 0.3.sp,
+                                    maxLines = 1
                                 )
                             }
 
                             if (isCharging || isBypass) {
-                                Spacer(Modifier.height(3.dp))
+                                Spacer(Modifier.height(2.dp))
 
                                 val ringModeText = when {
-                                    isBypass -> "⚡ BYPASS"
-                                    activeChargingMode == "hyper" -> "⚡ HYPER"
-                                    activeChargingMode == "cool" -> "⚡ COOL"
-                                    activeChargingMode == "custom" -> "⚡ CUSTOM"
-                                    else -> "⚡ STANDARD"
+                                    isBypass -> "BYPASS"
+                                    activeChargingMode == "hyper" -> "HYPER"
+                                    activeChargingMode == "cool" -> "COOL"
+                                    activeChargingMode == "custom" -> "CUSTOM"
+                                    else -> "STD"
                                 }
                                 val activePillColor = modeInfo.badgeColor
 
                                 Surface(
                                     shape = RoundedCornerShape(7.dp),
-                                    color = activePillColor.copy(alpha = 0.12f),
+                                    color = activePillColor.copy(alpha = 0.14f),
                                     border = BorderStroke(0.8.dp, activePillColor.copy(alpha = 0.40f))
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
                                             text = ringModeText,
-                                            fontSize = 7.5.sp,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = activePillColor,
-                                            letterSpacing = 0.5.sp
+                                            letterSpacing = 0.2.sp,
+                                            maxLines = 1
                                         )
                                     }
                                 }
@@ -1188,7 +1193,7 @@ fun ChargingHeroDisplayCard(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = modeInfo.title,
-                                    fontSize = 11.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary,
                                     maxLines = 1,
@@ -1196,7 +1201,7 @@ fun ChargingHeroDisplayCard(
                                 )
                                 Text(
                                     text = modeInfo.description,
-                                    fontSize = 8.5.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = TextSecondary,
                                     maxLines = 1,
@@ -1349,6 +1354,8 @@ private fun QuickChargingModeModal(
         else -> Color(0xFF00E676)
     }
 
+    val screenHeightDp = LocalConfiguration.current.screenHeightDp.dp
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -1359,20 +1366,21 @@ private fun QuickChargingModeModal(
     ) {
         Surface(
             modifier = Modifier
-                .fillMaxWidth(0.90f)
-                .wrapContentHeight()
+                .fillMaxWidth(0.92f)
+                .heightIn(max = screenHeightDp * 0.85f)
                 .padding(vertical = 16.dp),
-            shape = RoundedCornerShape(22.dp),
-            color = Color(0xFF0F1219),
-            border = BorderStroke(1.dp, Color(0x22FFFFFF)),
+            shape = RoundedCornerShape(24.dp),
+            color = BgModalSheet,
+            border = BorderStroke(1.dp, BorderGlass),
             shadowElevation = 0.dp
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 18.dp, vertical = 18.dp)
             ) {
-                // Header (Clean OEM Style)
+                // Header (Clean MD3 Style)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1380,11 +1388,12 @@ private fun QuickChargingModeModal(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
+                                .size(36.dp)
                                 .clip(CircleShape)
                                 .background(currentModeColor.copy(alpha = 0.15f)),
                             contentAlignment = Alignment.Center
@@ -1396,31 +1405,34 @@ private fun QuickChargingModeModal(
                                 modifier = Modifier.size(18.dp)
                             )
                         }
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Mode Pengisian Daya",
-                                fontSize = 14.sp,
+                                fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary,
-                                letterSpacing = 0.3.sp
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "Pilih prioritas kecepatan dan kontrol termal",
-                                fontSize = 10.5.sp,
-                                color = TextSecondary
+                                fontSize = 11.5.sp,
+                                color = TextSecondary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
 
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier.size(30.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = localizedUiText("Tutup"),
-                            tint = TextTertiary,
-                            modifier = Modifier.size(18.dp)
+                            tint = TextSecondary,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
@@ -1433,13 +1445,14 @@ private fun QuickChargingModeModal(
                         val isSelected = currentMode == item.id
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = if (isSelected) item.color.copy(alpha = 0.10f) else Color(0xFF131722),
+                            color = if (isSelected) item.color.copy(alpha = 0.12f) else BgElevated,
                             border = BorderStroke(
                                 width = if (isSelected) 1.2.dp else 0.8.dp,
-                                color = if (isSelected) item.color.copy(alpha = 0.85f) else Color(0x18FFFFFF)
+                                color = if (isSelected) item.color.copy(alpha = 0.85f) else BorderSubtle
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 56.dp)
                                 .clip(RoundedCornerShape(14.dp))
                                 .clickable {
                                     onSelectMode(item.id)
@@ -1482,9 +1495,9 @@ private fun QuickChargingModeModal(
                                     Spacer(Modifier.height(2.dp))
                                     Text(
                                         text = item.description,
-                                        fontSize = 10.5.sp,
+                                        fontSize = 11.5.sp,
                                         color = TextSecondary,
-                                        lineHeight = 14.sp
+                                        lineHeight = 15.sp
                                     )
                                 }
 
@@ -1509,7 +1522,7 @@ private fun QuickChargingModeModal(
                 ) {
                     Text(
                         text = "Diterapkan langsung ke kernel tanpa restart",
-                        fontSize = 9.5.sp,
+                        fontSize = 11.sp,
                         color = TextTertiary,
                         letterSpacing = 0.2.sp
                     )
@@ -1541,10 +1554,11 @@ private fun MetricMiniTile(
         ) {
             Text(
                 text = label,
-                fontSize = 9.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
                 color = TextTertiary,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(2.dp))
@@ -1555,6 +1569,7 @@ private fun MetricMiniTile(
                 color = color,
                 fontFamily = FontFamily.Monospace,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
             )
         }

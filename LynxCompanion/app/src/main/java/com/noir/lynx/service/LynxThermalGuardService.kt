@@ -57,7 +57,12 @@ class LynxThermalGuardService : Service() {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
         }
-        registerReceiver(screenReceiver, filter)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(screenReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            registerReceiver(screenReceiver, filter)
+        }
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, buildForegroundNotification(AppLocale.getString(this@LynxThermalGuardService, R.string.thermal_guard_notification_status)))
         startWatchdog()

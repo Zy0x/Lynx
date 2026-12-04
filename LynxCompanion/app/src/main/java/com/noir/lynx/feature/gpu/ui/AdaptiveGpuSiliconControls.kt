@@ -6,7 +6,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import com.noir.lynx.core.locale.LynxText as Text
@@ -34,6 +37,7 @@ fun PreemptionLevelSelector(
     isSupported: Boolean = true,
     onSetPreemptLevel: (Int) -> Unit
 ) {
+    val primaryAccent = MaterialTheme.colorScheme.primary
     val haptic = LocalHapticFeedback.current
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
@@ -53,14 +57,14 @@ fun PreemptionLevelSelector(
                 )
                 Text(
                     text = "Interupsi rendering grafis kernel Linux KGSL",
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     color = TextSecondary
                 )
             }
             Surface(
                 shape = RoundedCornerShape(6.dp),
-                color = AccentCyan.copy(alpha = 0.15f),
-                border = BorderStroke(0.6.dp, AccentCyan.copy(alpha = 0.4f))
+                color = primaryAccent.copy(alpha = 0.15f),
+                border = BorderStroke(0.6.dp, primaryAccent.copy(alpha = 0.4f))
             ) {
                 Text(
                     text = when (preemptLevel) {
@@ -69,9 +73,9 @@ fun PreemptionLevelSelector(
                         2 -> "Drawcall"
                         else -> "Lvl $preemptLevel"
                     },
-                    fontSize = 9.5.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    color = AccentCyan,
+                    color = primaryAccent,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                 )
             }
@@ -96,8 +100,8 @@ fun PreemptionLevelSelector(
                     },
                     enabled = isSupported,
                     shape = RoundedCornerShape(10.dp),
-                    color = if (isSelected) AccentCyan.copy(alpha = 0.22f) else BgElevated,
-                    border = BorderStroke(1.dp, if (isSelected) AccentCyan else BorderGlass),
+                    color = if (isSelected) primaryAccent.copy(alpha = 0.22f) else BgElevated,
+                    border = BorderStroke(1.dp, if (isSelected) primaryAccent else BorderGlass),
                     modifier = Modifier
                         .weight(1f)
                         .defaultMinSize(minHeight = 48.dp)
@@ -105,9 +109,9 @@ fun PreemptionLevelSelector(
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 8.dp)) {
                         Text(
                             text = label,
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                            color = if (isSelected) AccentCyan else TextSecondary
+                            color = if (isSelected) primaryAccent else TextSecondary
                         )
                     }
                 }
@@ -124,6 +128,7 @@ fun PwrLevelFloorCeilingRow(
     onOpenMinPwrDialog: () -> Unit,
     onOpenMaxPwrDialog: () -> Unit
 ) {
+    val primaryAccent = MaterialTheme.colorScheme.primary
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -142,14 +147,14 @@ fun PwrLevelFloorCeilingRow(
                 )
                 Text(
                     text = "Batas bawah (Min) cegah underclock, batas atas (Max) batasi clock puncak",
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     color = TextSecondary
                 )
             }
             if (numPwrLevels > 0) {
                 Text(
                     text = "Total $numPwrLevels Level",
-                    fontSize = 9.sp,
+                    fontSize = 11.sp,
                     color = TextTertiary,
                     fontWeight = FontWeight.Medium
                 )
@@ -174,8 +179,8 @@ fun PwrLevelFloorCeilingRow(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column {
-                        Text("Batas Atas (Max)", fontSize = 9.5.sp, color = TextSecondary)
-                        Text("Level $maxPwrLevel", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AccentOrange)
+                        Text("Batas Atas (Max)", fontSize = 11.sp, color = TextSecondary)
+                        Text("Level $maxPwrLevel", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = AccentOrange)
                     }
                     Icon(Icons.Default.Tune, contentDescription = null, tint = AccentOrange, modifier = Modifier.size(16.dp))
                 }
@@ -186,7 +191,7 @@ fun PwrLevelFloorCeilingRow(
                 onClick = onOpenMinPwrDialog,
                 shape = RoundedCornerShape(10.dp),
                 color = BgElevated,
-                border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.5f)),
+                border = BorderStroke(1.dp, primaryAccent.copy(alpha = 0.5f)),
                 modifier = Modifier.weight(1f).defaultMinSize(minHeight = 52.dp)
             ) {
                 Row(
@@ -195,10 +200,10 @@ fun PwrLevelFloorCeilingRow(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column {
-                        Text("Batas Bawah (Min)", fontSize = 9.5.sp, color = TextSecondary)
-                        Text("Level $minPwrLevel", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AccentCyan)
+                        Text("Batas Bawah (Min)", fontSize = 11.sp, color = TextSecondary)
+                        Text("Level $minPwrLevel", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = primaryAccent)
                     }
-                    Icon(Icons.Default.Tune, contentDescription = null, tint = AccentCyan, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Tune, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -249,6 +254,7 @@ fun SiliconSleepAndRegistersSection(
         HorizontalDivider(color = BorderGlass.copy(alpha = 0.6f), thickness = 0.7.dp)
 
         // Wake Nice Priority
+        val primaryAccent = MaterialTheme.colorScheme.primary
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -260,7 +266,7 @@ fun SiliconSleepAndRegistersSection(
                 Text("Prioritas kgsl_worker (Wake Nice)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
                 Text(
                     text = "Prioritas scheduling thread kernel GPU (-20 tertinggi s/d 19)",
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     color = TextSecondary
                 )
             }
@@ -268,20 +274,20 @@ fun SiliconSleepAndRegistersSection(
                 onClick = onOpenWakeNiceDialog,
                 shape = RoundedCornerShape(8.dp),
                 color = BgElevated,
-                border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.6f)),
-                modifier = Modifier.padding(start = 8.dp)
+                border = BorderStroke(1.dp, primaryAccent.copy(alpha = 0.6f)),
+                modifier = Modifier.padding(start = 8.dp).heightIn(min = 44.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Icon(Icons.Default.Tune, contentDescription = null, tint = AccentCyan, modifier = Modifier.size(14.dp))
+                    Icon(Icons.Default.Tune, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(15.dp))
                     Text(
                         text = "${silicon.wakeNice}",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AccentCyan
+                        color = primaryAccent
                     )
                 }
             }
@@ -292,17 +298,17 @@ fun SiliconSleepAndRegistersSection(
 @Composable
 fun SiliconImpactAccordion() {
     var showImpactDetails by remember { mutableStateOf(false) }
+    val primaryAccent = MaterialTheme.colorScheme.primary
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = BgElevated,
-        border = BorderStroke(1.dp, if (showImpactDetails) AccentCyan.copy(alpha = 0.5f) else BorderGlass),
+        color = BgSurfaceLowest,
         modifier = Modifier
             .fillMaxWidth()
             .clickable { showImpactDetails = !showImpactDetails }
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -310,20 +316,28 @@ fun SiliconImpactAccordion() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("🛡️", fontSize = 13.sp)
+                    Icon(Icons.Default.Shield, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(16.dp))
                     Text(
                         text = "Dampak & Analisis Risiko Silikon",
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
                 }
-                Text(
-                    text = if (showImpactDetails) "Tutup ▲" else "Lihat Detail ▼",
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = AccentCyan
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = if (showImpactDetails) "Tutup" else "Lihat Detail",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = primaryAccent
+                    )
+                    Icon(
+                        imageVector = if (showImpactDetails) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = primaryAccent,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
 
             if (showImpactDetails) {
@@ -359,13 +373,13 @@ private fun ImpactDetailItem(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(BgSurfaceLowest, RoundedCornerShape(8.dp))
+            .background(BgHeroSurface, RoundedCornerShape(8.dp))
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(title, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-        Text("• Keuntungan: $pro", fontSize = 10.sp, color = AccentGreen)
-        Text("• Perhatian: $con", fontSize = 10.sp, color = AccentOrange)
+        Text(title, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+        Text("• Keuntungan: $pro", fontSize = 11.sp, color = AccentGreen, lineHeight = 15.sp)
+        Text("• Perhatian: $con", fontSize = 11.sp, color = AccentOrange, lineHeight = 15.sp)
     }
 }
 
@@ -382,6 +396,7 @@ fun SiliconCustomDialogs(
     onDismissMinPwr: () -> Unit,
     onDismissMaxPwr: () -> Unit
 ) {
+    val primaryAccent = MaterialTheme.colorScheme.primary
     if (showWakeNiceDialog && silicon != null) {
         GpuCustomNumberDialog(
             title = "GPU Wake Nice Priority",
@@ -391,7 +406,7 @@ fun SiliconCustomDialogs(
             minVal = -20,
             maxVal = 19,
             step = 1,
-            accentColor = AccentCyan,
+            accentColor = primaryAccent,
             onConfirm = { newVal ->
                 onSetWakeNice(newVal)
                 onDismissWakeNice()
@@ -410,7 +425,7 @@ fun SiliconCustomDialogs(
             minVal = 0,
             maxVal = maxLevel,
             step = 1,
-            accentColor = AccentCyan,
+            accentColor = primaryAccent,
             onConfirm = { newVal ->
                 onSetMinPwrLevel(newVal)
                 onDismissMinPwr()

@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
@@ -20,6 +22,7 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -102,15 +105,17 @@ internal fun StorageHeroCard(
         }
     }
 
+    val primaryAccent = MaterialTheme.colorScheme.primary
+
     Surface(
         shape = RoundedCornerShape(22.dp),
-        color = Color(0xFF10141F),
+        color = BgHeroSurface,
         border = BorderStroke(
             0.8.dp,
             Brush.verticalGradient(
                 listOf(
-                    AccentCyan.copy(alpha = 0.28f),
-                    Color(0x15FFFFFF)
+                    primaryAccent.copy(alpha = 0.28f),
+                    BorderGlass
                 )
             )
         ),
@@ -234,7 +239,7 @@ internal fun StorageHeroCard(
                             ) {
                                 Text(
                                     text = "KESEHATAN FLASH (WEAR LEVEL)",
-                                    fontSize = 9.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = TextSecondary,
                                     maxLines = 1,
@@ -250,7 +255,7 @@ internal fun StorageHeroCard(
                                 )
                                 Text(
                                     text = wear.detail,
-                                    fontSize = 9.5.sp,
+                                    fontSize = 11.sp,
                                     fontFamily = FontFamily.Monospace,
                                     color = TextSecondary,
                                     maxLines = 1,
@@ -273,7 +278,7 @@ internal fun StorageHeroCard(
                             ) {
                                 Text(
                                     text = "I/O SCHEDULER (${dev.device})",
-                                    fontSize = 9.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = TextSecondary,
                                     maxLines = 1,
@@ -294,7 +299,7 @@ internal fun StorageHeroCard(
                                 }
                                 Text(
                                     text = queueMeta,
-                                    fontSize = 9.5.sp,
+                                    fontSize = 11.sp,
                                     fontFamily = FontFamily.Monospace,
                                     color = TextSecondary,
                                     maxLines = 1,
@@ -323,7 +328,7 @@ internal fun StorageHeroCard(
                 StorageSectionDivider()
                 Text(
                     text = "Media Eksternal: Tidak ada MicroSD / USB OTG yang terpasang saat ini.",
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     color = TextTertiary
                 )
             }
@@ -398,7 +403,7 @@ private fun ExternalVolumeRow(vol: StorageVolumeInfo) {
                     } else {
                         "Aktif"
                     },
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.SemiBold,
                     color = TextPrimary
@@ -407,7 +412,7 @@ private fun ExternalVolumeRow(vol: StorageVolumeInfo) {
             if (vol.mountPoint.isNotBlank()) {
                 Text(
                     text = vol.mountPoint,
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
                     color = TextSecondary,
                     maxLines = 1,
@@ -528,9 +533,9 @@ internal fun MountXIntegrationCard(
             if (storage.managedDisks.isEmpty() && storage.activeBindCount == 0) {
                 Text(
                     text = "MountX terpasang dalam mode siaga (belum ada partisi/bind-mount target yang dikonfigurasi di MountX). Kontrol penyimpanan Lynx bebas digunakan tanpa konflik.",
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     color = TextSecondary,
-                    lineHeight = 14.5.sp
+                    lineHeight = 15.sp
                 )
             }
 
@@ -589,7 +594,7 @@ internal fun MountXIntegrationCard(
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                                         verticalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
-                                        Text(k, fontSize = 10.sp, color = TextSecondary)
+                                        Text(k, fontSize = 11.sp, color = TextSecondary)
                                         Text(
                                             v,
                                             fontSize = 11.sp,
@@ -630,9 +635,9 @@ internal fun MountXIntegrationCard(
                             )
                             Text(
                                 text = "Lynx mengunci pengubahan otomatis agar pengaturan I/O MountX tidak tertimpa. Anda tetap bisa membuka override manual jika ingin menguji dari Lynx.",
-                                fontSize = 10.5.sp,
+                                fontSize = 11.sp,
                                 color = TextSecondary,
-                                lineHeight = 14.sp
+                                lineHeight = 15.sp
                             )
                         }
                     }
@@ -662,9 +667,9 @@ internal fun MountXIntegrationCard(
                             )
                             Text(
                                 text = "Override manual sedang terbuka untuk sesi berjalan. Perubahan berlaku langsung di kernel sysfs dan bisa dikunci kembali kapan saja.",
-                                fontSize = 10.5.sp,
+                                fontSize = 11.sp,
                                 color = AccentOrange,
-                                lineHeight = 14.sp
+                                lineHeight = 15.sp
                             )
                         }
                     }
@@ -690,7 +695,7 @@ internal fun MountXOverrideConfirmDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF141824),
+        containerColor = BgModalSheet,
         titleContentColor = TextPrimary,
         textContentColor = TextSecondary,
         icon = {
@@ -710,7 +715,13 @@ internal fun MountXOverrideConfirmDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .imePadding(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text(
                     text = "Disk target (${storage.managedDisks.joinToString(", ").ifBlank { storage.parentDevice.ifBlank { "SD" } }}) saat ini dikelola aktif oleh MountX (${storage.mountxMode}).",
                     fontSize = 12.sp,
@@ -786,13 +797,17 @@ internal fun MountXOverrideConfirmDialog(
                 colors = ButtonDefaults.textButtonColors(
                     contentColor = AccentOrange,
                     disabledContentColor = TextTertiary
-                )
+                ),
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Text("Aktifkan Override", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
                 Text("Batal", color = TextSecondary)
             }
         }

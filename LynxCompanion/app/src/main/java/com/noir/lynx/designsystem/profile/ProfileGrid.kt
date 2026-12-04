@@ -25,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -36,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.noir.lynx.core.locale.LynxText as Text
+import com.noir.lynx.designsystem.controls.LynxConfirmDialog
 import com.noir.lynx.designsystem.theme.*
 import com.noir.lynx.profiles.KernelPerformanceProfile
 import com.noir.lynx.profiles.KernelProfileCatalog
@@ -85,7 +85,7 @@ fun ProfileGrid(
         profiles.forEach { profile ->
             val item = profileItem(profile)
             val isSelected = profile.id == currentProfile
-            val targetBg = if (isSelected) Color(0xFF121622) else BgElevated
+            val targetBg = if (isSelected) BgHeroSurface else BgElevated
             val targetBorder = if (isSelected) item.color.copy(alpha = 0.35f) else BorderSubtle
             val animatedBg by animateColorAsState(targetBg, animationSpec = tween(180), label = "profile_grid_bg_${profile.id}")
             val animatedBorder by animateColorAsState(targetBorder, animationSpec = tween(180), label = "profile_grid_border_${profile.id}")
@@ -145,7 +145,7 @@ fun ProfileGrid(
                         // 1. Squircle Icon Badge
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) item.color.copy(alpha = 0.12f) else Color(0xFF141824),
+                            color = if (isSelected) item.color.copy(alpha = 0.12f) else BgCard,
                             border = BorderStroke(0.6.dp, if (isSelected) item.color.copy(alpha = 0.28f) else BorderSubtle),
                             modifier = Modifier.size(42.dp)
                         ) {
@@ -185,9 +185,9 @@ fun ProfileGrid(
                                     Text(
                                         text = "Tersuai",
                                         color = AccentOrange,
-                                        fontSize = 9.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
                                 }
                             }
@@ -195,15 +195,15 @@ fun ProfileGrid(
                             if (!profile.builtIn) {
                                 Surface(
                                     shape = RoundedCornerShape(4.dp),
-                                    color = AccentCyan.copy(alpha = 0.16f),
-                                    border = BorderStroke(0.6.dp, AccentCyan.copy(alpha = 0.45f))
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                                    border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
                                 ) {
                                     Text(
                                         text = "Kustom",
-                                        color = AccentCyan,
-                                        fontSize = 9.sp,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
                                 }
                             }
@@ -231,7 +231,7 @@ fun ProfileGrid(
                                     Text(
                                         text = "Aktif",
                                         color = item.color,
-                                        fontSize = 10.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
@@ -240,314 +240,195 @@ fun ProfileGrid(
                         }
 
                         Box {
-                            Surface(
+                            IconButton(
                                 onClick = { cardMenuExpanded = true },
-                                shape = CircleShape,
-                                color = if (cardMenuExpanded) Color(0x22FFFFFF) else Color.Transparent,
-                                modifier = Modifier.size(48.dp)
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(if (cardMenuExpanded) BgSurfaceHighest else Color.Transparent)
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Default.MoreVert,
-                                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Opsi"),
-                                        tint = if (cardMenuExpanded) AccentCyan else TextSecondary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
+                                Icon(
+                                    imageVector = Icons.Default.MoreVert,
+                                    contentDescription = com.noir.lynx.core.locale.localizedUiText("Opsi"),
+                                    tint = if (cardMenuExpanded) MaterialTheme.colorScheme.primary else TextSecondary,
+                                    modifier = Modifier.size(20.dp)
+                                )
                             }
 
-                            MaterialTheme(
-                                colorScheme = MaterialTheme.colorScheme.copy(
-                                    surface = Color(0xFF141722),
-                                    onSurface = TextPrimary
-                                ),
-                                shapes = MaterialTheme.shapes.copy(
-                                    extraSmall = RoundedCornerShape(16.dp),
-                                    small = RoundedCornerShape(16.dp),
-                                    medium = RoundedCornerShape(16.dp)
-                                )
+                            DropdownMenu(
+                                expanded = cardMenuExpanded,
+                                onDismissRequest = { cardMenuExpanded = false },
+                                modifier = Modifier
+                                    .background(BgElevated)
+                                    .border(1.dp, BorderGlass.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+                                    .widthIn(min = 220.dp)
                             ) {
-                                DropdownMenu(
-                                    expanded = cardMenuExpanded,
-                                    onDismissRequest = { cardMenuExpanded = false },
-                                    modifier = Modifier
-                                        .background(Color(0xFF141722), RoundedCornerShape(16.dp))
-                                        .border(1.dp, BorderGlass.copy(alpha = 0.7f), RoundedCornerShape(16.dp))
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .padding(vertical = 4.dp)
-                                        .widthIn(min = 210.dp)
-                                ) {
-                                    if (!profile.builtIn) {
-                                        Surface(
-                                            onClick = {
-                                                cardMenuExpanded = false
-                                                editing = profile
-                                            },
-                                            shape = RoundedCornerShape(10.dp),
-                                            color = Color.Transparent,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Surface(
-                                                    shape = RoundedCornerShape(8.dp),
-                                                    color = AccentCyan.copy(alpha = 0.14f),
-                                                    border = BorderStroke(0.6.dp, AccentCyan.copy(alpha = 0.35f)),
-                                                    modifier = Modifier.size(32.dp)
-                                                ) {
-                                                    Box(contentAlignment = Alignment.Center) {
-                                                        Icon(
-                                                            Icons.Default.Edit,
-                                                            contentDescription = null,
-                                                            tint = AccentCyan,
-                                                            modifier = Modifier.size(16.dp)
-                                                        )
-                                                    }
-                                                }
-                                                Spacer(Modifier.width(12.dp))
-                                                Column {
-                                                    Text(
-                                                        "Edit Profil",
-                                                        color = TextPrimary,
-                                                        fontSize = 12.5.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "liga 0, dlig 0, calt 0")
-                                                    )
-                                                    Text(
-                                                        "Ubah nama & parameter",
-                                                        color = TextSecondary.copy(alpha = 0.7f),
-                                                        fontSize = 10.sp,
-                                                        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "liga 0, dlig 0, calt 0")
-                                                    )
-                                                }
+                                if (!profile.builtIn) {
+                                    DropdownMenuItem(
+                                        onClick = {
+                                            cardMenuExpanded = false
+                                            editing = profile
+                                        },
+                                        modifier = Modifier.heightIn(min = 48.dp),
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Default.Edit,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
+                                        text = {
+                                            Column {
+                                                Text(
+                                                    "Edit Profil",
+                                                    color = TextPrimary,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                                Text(
+                                                    "Ubah nama & parameter",
+                                                    color = TextSecondary,
+                                                    fontSize = 11.sp
+                                                )
                                             }
                                         }
-
-                                        Surface(
-                                            onClick = {
-                                                cardMenuExpanded = false
-                                                onProfileDuplicated(profile.id)
-                                            },
-                                            shape = RoundedCornerShape(10.dp),
-                                            color = Color.Transparent,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Surface(
-                                                    shape = RoundedCornerShape(8.dp),
-                                                    color = AccentBlue.copy(alpha = 0.14f),
-                                                    border = BorderStroke(0.6.dp, AccentBlue.copy(alpha = 0.35f)),
-                                                    modifier = Modifier.size(32.dp)
-                                                ) {
-                                                    Box(contentAlignment = Alignment.Center) {
-                                                        Icon(
-                                                            Icons.Default.ContentCopy,
-                                                            contentDescription = null,
-                                                            tint = AccentBlue,
-                                                            modifier = Modifier.size(16.dp)
-                                                        )
-                                                    }
-                                                }
-                                                Spacer(Modifier.width(12.dp))
-                                                Column {
-                                                    Text(
-                                                        "Salin Profil",
-                                                        color = TextPrimary,
-                                                        fontSize = 12.5.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "liga 0, dlig 0, calt 0")
-                                                    )
-                                                    Text(
-                                                        "Duplikasi sebagai profil baru",
-                                                        color = TextSecondary.copy(alpha = 0.7f),
-                                                        fontSize = 10.sp,
-                                                        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "liga 0, dlig 0, calt 0")
-                                                    )
-                                                }
+                                    )
+                                    DropdownMenuItem(
+                                        onClick = {
+                                            cardMenuExpanded = false
+                                            onProfileDuplicated(profile.id)
+                                        },
+                                        modifier = Modifier.heightIn(min = 48.dp),
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Default.ContentCopy,
+                                                contentDescription = null,
+                                                tint = AccentBlue,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
+                                        text = {
+                                            Column {
+                                                Text(
+                                                    "Salin Profil",
+                                                    color = TextPrimary,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                                Text(
+                                                    "Duplikasi sebagai profil baru",
+                                                    color = TextSecondary,
+                                                    fontSize = 11.sp
+                                                )
                                             }
                                         }
-
+                                    )
+                                    HorizontalDivider(
+                                        color = BorderGlass.copy(alpha = 0.4f),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                    DropdownMenuItem(
+                                        onClick = {
+                                            cardMenuExpanded = false
+                                            pendingDelete = profile.id
+                                        },
+                                        modifier = Modifier.heightIn(min = 48.dp),
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Default.Delete,
+                                                contentDescription = null,
+                                                tint = AccentRed,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
+                                        text = {
+                                            Column {
+                                                Text(
+                                                    "Hapus Profil",
+                                                    color = AccentRed,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                                Text(
+                                                    "Hapus permanen dari katalog",
+                                                    color = TextSecondary,
+                                                    fontSize = 11.sp
+                                                )
+                                            }
+                                        }
+                                    )
+                                } else {
+                                    DropdownMenuItem(
+                                        onClick = {
+                                            cardMenuExpanded = false
+                                            editing = profile
+                                        },
+                                        modifier = Modifier.heightIn(min = 48.dp),
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Default.Tune,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
+                                        text = {
+                                            Column {
+                                                Text(
+                                                    "Kustomisasi",
+                                                    color = TextPrimary,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                                Text(
+                                                    "Sesuaikan parameter profil",
+                                                    color = TextSecondary,
+                                                    fontSize = 11.sp
+                                                )
+                                            }
+                                        }
+                                    )
+                                    val default = KernelPerformanceProfile.builtIns().firstOrNull { it.id == profile.id }
+                                    if (default != null && (profile.baseProfile != default.baseProfile || profile.domainProfiles != default.domainProfiles || profile.settings.isNotEmpty() || profile.includedSensitiveSettings.isNotEmpty())) {
                                         HorizontalDivider(
                                             color = BorderGlass.copy(alpha = 0.4f),
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                         )
-
-                                        Surface(
+                                        DropdownMenuItem(
                                             onClick = {
                                                 cardMenuExpanded = false
-                                                pendingDelete = profile.id
+                                                pendingRestore = profile.id
                                             },
-                                            shape = RoundedCornerShape(10.dp),
-                                            color = Color.Transparent,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Surface(
-                                                    shape = RoundedCornerShape(8.dp),
-                                                    color = AccentRed.copy(alpha = 0.14f),
-                                                    border = BorderStroke(0.6.dp, AccentRed.copy(alpha = 0.35f)),
-                                                    modifier = Modifier.size(32.dp)
-                                                ) {
-                                                    Box(contentAlignment = Alignment.Center) {
-                                                        Icon(
-                                                            Icons.Default.Delete,
-                                                            contentDescription = null,
-                                                            tint = AccentRed,
-                                                            modifier = Modifier.size(16.dp)
-                                                        )
-                                                    }
-                                                }
-                                                Spacer(Modifier.width(12.dp))
+                                            modifier = Modifier.heightIn(min = 48.dp),
+                                            leadingIcon = {
+                                                Icon(
+                                                    Icons.Default.RestartAlt,
+                                                    contentDescription = null,
+                                                    tint = AccentOrange,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            },
+                                            text = {
                                                 Column {
                                                     Text(
-                                                        "Hapus Profil",
-                                                        color = AccentRed,
-                                                        fontSize = 12.5.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "liga 0, dlig 0, calt 0")
+                                                        "Pulihkan Bawaan",
+                                                        color = AccentOrange,
+                                                        fontSize = 13.sp,
+                                                        fontWeight = FontWeight.Bold
                                                     )
                                                     Text(
-                                                        "Hapus permanen dari katalog",
-                                                        color = TextSecondary.copy(alpha = 0.7f),
-                                                        fontSize = 10.sp,
-                                                        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "liga 0, dlig 0, calt 0")
+                                                        "Reset ke nilai pabrik Lynx",
+                                                        color = TextSecondary,
+                                                        fontSize = 11.sp
                                                     )
                                                 }
                                             }
-                                        }
-                                    } else {
-                                        Surface(
-                                            onClick = {
-                                                cardMenuExpanded = false
-                                                editing = profile
-                                            },
-                                            shape = RoundedCornerShape(10.dp),
-                                            color = Color.Transparent,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Surface(
-                                                    shape = RoundedCornerShape(8.dp),
-                                                    color = AccentCyan.copy(alpha = 0.14f),
-                                                    border = BorderStroke(0.6.dp, AccentCyan.copy(alpha = 0.35f)),
-                                                    modifier = Modifier.size(32.dp)
-                                                ) {
-                                                    Box(contentAlignment = Alignment.Center) {
-                                                        Icon(
-                                                            Icons.Default.Tune,
-                                                            contentDescription = null,
-                                                            tint = AccentCyan,
-                                                            modifier = Modifier.size(16.dp)
-                                                        )
-                                                    }
-                                                }
-                                                Spacer(Modifier.width(12.dp))
-                                                Column {
-                                                    Text(
-                                                        "Kustomisasi",
-                                                        color = TextPrimary,
-                                                        fontSize = 12.5.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "liga 0, dlig 0, calt 0")
-                                                    )
-                                                    Text(
-                                                        "Sesuaikan parameter profil",
-                                                        color = TextSecondary.copy(alpha = 0.7f),
-                                                        fontSize = 10.sp,
-                                                        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "liga 0, dlig 0, calt 0")
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        val default = KernelPerformanceProfile.builtIns().firstOrNull { it.id == profile.id }
-                                        if (default != null && (profile.baseProfile != default.baseProfile || profile.domainProfiles != default.domainProfiles || profile.settings.isNotEmpty() || profile.includedSensitiveSettings.isNotEmpty())) {
-                                            HorizontalDivider(
-                                                color = BorderGlass.copy(alpha = 0.4f),
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                            )
-                                            Surface(
-                                                onClick = {
-                                                    cardMenuExpanded = false
-                                                    pendingRestore = profile.id
-                                                },
-                                                shape = RoundedCornerShape(10.dp),
-                                                color = Color.Transparent,
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Surface(
-                                                        shape = RoundedCornerShape(8.dp),
-                                                        color = AccentOrange.copy(alpha = 0.14f),
-                                                        border = BorderStroke(0.6.dp, AccentOrange.copy(alpha = 0.35f)),
-                                                        modifier = Modifier.size(32.dp)
-                                                    ) {
-                                                        Box(contentAlignment = Alignment.Center) {
-                                                            Icon(
-                                                                Icons.Default.RestartAlt,
-                                                                contentDescription = null,
-                                                                tint = AccentOrange,
-                                                                modifier = Modifier.size(16.dp)
-                                                            )
-                                                        }
-                                                    }
-                                                    Spacer(Modifier.width(12.dp))
-                                                    Column {
-                                                        Text(
-                                                            "Pulihkan Bawaan",
-                                                            color = AccentOrange,
-                                                            fontSize = 12.5.sp,
-                                                            fontWeight = FontWeight.Bold,
-                                                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "liga 0, dlig 0, calt 0")
-                                                        )
-                                                        Text(
-                                                            "Reset ke nilai pabrik Lynx",
-                                                            color = TextSecondary.copy(alpha = 0.7f),
-                                                            fontSize = 10.sp,
-                                                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "liga 0, dlig 0, calt 0")
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
+                                        )
                                     }
                                 }
+                            }
                         }
-                    }
                     }
 
                     Spacer(Modifier.height(8.dp))
@@ -572,15 +453,15 @@ fun ProfileGrid(
                         tags.forEach { tag ->
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = Color(0xFF0F131D),
+                                color = BgSurfaceLowest,
                                 border = BorderStroke(0.5.dp, BorderSubtle)
                             ) {
                                 Text(
                                     text = tag,
-                                    color = TextSecondary.copy(alpha = 0.85f),
-                                    fontSize = 9.5.sp,
+                                    color = TextSecondary,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
                             }
                         }
@@ -594,8 +475,8 @@ fun ProfileGrid(
         Surface(
             onClick = { creating = true },
             shape = RoundedCornerShape(14.dp),
-            color = Color(0xFF131724),
-            border = BorderStroke(0.8.dp, Color(0xFF222B3D)),
+            color = BgCard,
+            border = BorderStroke(0.8.dp, BorderGlass),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp)
@@ -621,8 +502,8 @@ fun ProfileGrid(
             }
         }
 
-        // Bottom spacer to ensure CTA button clears the floating dock
-        Spacer(modifier = Modifier.height(115.dp).navigationBarsPadding())
+        // Compact spacer (outer subscreen pager provides bottom inset padding)
+        Spacer(modifier = Modifier.height(8.dp))
     }
 
     if (creating || editing != null) {
@@ -656,7 +537,7 @@ fun ProfileGrid(
                     .wrapContentHeight()
                     .padding(vertical = 16.dp),
                 shape = RoundedCornerShape(22.dp),
-                color = Color(0xFF10131B),
+                color = BgModalSheet,
                 border = BorderStroke(1.dp, BorderGlass),
                 shadowElevation = 0.dp
             ) {
@@ -667,24 +548,24 @@ fun ProfileGrid(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = AccentCyan.copy(alpha = 0.15f),
-                            modifier = Modifier.size(38.dp)
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                            modifier = Modifier.size(40.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.Tune, null, tint = AccentCyan, modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.Tune, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                             }
                         }
                         Spacer(Modifier.width(12.dp))
                         Column {
-                            Text("Pengalihan Profil", color = AccentCyan, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Pengalihan Profil", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             Text("Kustomisasi Subsistem Aktif", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                     Text(
                         "Pertahankan kustomisasi subsistem saat mengganti profil global, atau reset semua subsistem mengikuti profil baru?",
                         color = TextSecondary,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp
+                        fontSize = 12.5.sp,
+                        lineHeight = 17.sp
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -695,7 +576,7 @@ fun ProfileGrid(
                             shape = RoundedCornerShape(12.dp),
                             color = BgDeepOled,
                             border = BorderStroke(0.8.dp, BorderGlass),
-                            modifier = Modifier.weight(1f).height(44.dp)
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text("Batal", color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -706,7 +587,7 @@ fun ProfileGrid(
                             shape = RoundedCornerShape(12.dp),
                             color = BgDeepOled,
                             border = BorderStroke(0.8.dp, AccentOrange.copy(alpha = 0.5f)),
-                            modifier = Modifier.weight(1.3f).height(44.dp)
+                            modifier = Modifier.weight(1.3f).heightIn(min = 48.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text("Reset Semua", color = AccentOrange, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -715,8 +596,8 @@ fun ProfileGrid(
                         Surface(
                             onClick = { onProfileSelected(selected, false); pendingSelection = null },
                             shape = RoundedCornerShape(12.dp),
-                            color = AccentCyan,
-                            modifier = Modifier.weight(1.3f).height(44.dp)
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.weight(1.3f).heightIn(min = 48.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text("Pertahankan", color = BgDeepOled, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -729,222 +610,48 @@ fun ProfileGrid(
     }
 
     pendingExtremeProfile?.let { selected ->
-        Dialog(
-            onDismissRequest = { pendingExtremeProfile = null },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth(0.92f)
-                    .wrapContentHeight()
-                    .padding(vertical = 16.dp),
-                shape = RoundedCornerShape(22.dp),
-                color = Color(0xFF10131B),
-                border = BorderStroke(1.dp, AccentRed.copy(alpha = 0.4f)),
-                shadowElevation = 0.dp
-            ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = AccentRed.copy(alpha = 0.15f),
-                            modifier = Modifier.size(38.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.LocalFireDepartment, null, tint = AccentRed, modifier = Modifier.size(20.dp))
-                            }
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text("PERINGATAN PERFORMA", color = AccentRed, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
-                            Text("Profil Acuan Ekstrem", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    Text(
-                        "Profil ini menggunakan templat acuan Ekstrem dengan pelepasan batas termal. Pastikan perangkat Anda memiliki pendinginan eksternal yang cukup guna mencegah overheat.",
-                        color = TextSecondary,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Surface(
-                            onClick = { pendingExtremeProfile = null },
-                            shape = RoundedCornerShape(12.dp),
-                            color = BgDeepOled,
-                            border = BorderStroke(0.8.dp, BorderGlass),
-                            modifier = Modifier.weight(1f).height(44.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text("Batal", color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                        Surface(
-                            onClick = {
-                                pendingExtremeProfile = null
-                                if (hasOverrides) pendingSelection = selected else onProfileSelected(selected, true)
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            color = AccentRed,
-                            modifier = Modifier.weight(1.3f).height(44.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text("Lanjutkan", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        LynxConfirmDialog(
+            title = "Profil Acuan Ekstrem",
+            message = "Profil ini menggunakan templat acuan Ekstrem dengan pelepasan batas termal. Pastikan perangkat Anda memiliki pendinginan eksternal yang cukup guna mencegah overheat.",
+            confirmLabel = "Lanjutkan",
+            onConfirm = {
+                pendingExtremeProfile = null
+                if (hasOverrides) pendingSelection = selected else onProfileSelected(selected, true)
+            },
+            onDismiss = { pendingExtremeProfile = null },
+            icon = Icons.Default.LocalFireDepartment,
+            isDestructive = true
+        )
     }
 
     pendingDelete?.let { selected ->
-        Dialog(
-            onDismissRequest = { pendingDelete = null },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth(0.90f)
-                    .wrapContentHeight()
-                    .padding(vertical = 16.dp),
-                shape = RoundedCornerShape(22.dp),
-                color = Color(0xFF10131B),
-                border = BorderStroke(1.dp, AccentRed.copy(alpha = 0.35f)),
-                shadowElevation = 0.dp
-            ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = AccentRed.copy(alpha = 0.15f),
-                            modifier = Modifier.size(38.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.Delete, null, tint = AccentRed, modifier = Modifier.size(20.dp))
-                            }
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text("KONFIRMASI PENGHAPUSAN", color = AccentRed, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
-                            Text("Hapus Profil Kustom?", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    Text(
-                        "Profil kustom ini akan dihapus permanen dari konfigurasi Lynx dan tidak dapat dipulihkan.",
-                        color = TextSecondary,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Surface(
-                            onClick = { pendingDelete = null },
-                            shape = RoundedCornerShape(12.dp),
-                            color = BgDeepOled,
-                            border = BorderStroke(0.8.dp, BorderGlass),
-                            modifier = Modifier.weight(1f).height(44.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text("Batal", color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                        Surface(
-                            onClick = { onProfileDeleted(selected); pendingDelete = null },
-                            shape = RoundedCornerShape(12.dp),
-                            color = AccentRed,
-                            modifier = Modifier.weight(1.3f).height(44.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text("Hapus Permanen", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        LynxConfirmDialog(
+            title = "Hapus Profil Kustom?",
+            message = "Profil kustom ini akan dihapus permanen dari konfigurasi Lynx dan tidak dapat dipulihkan.",
+            confirmLabel = "Hapus Permanen",
+            onConfirm = {
+                onProfileDeleted(selected)
+                pendingDelete = null
+            },
+            onDismiss = { pendingDelete = null },
+            icon = Icons.Default.Delete,
+            isDestructive = true
+        )
     }
 
     pendingRestore?.let { selected ->
-        Dialog(
-            onDismissRequest = { pendingRestore = null },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth(0.90f)
-                    .wrapContentHeight()
-                    .padding(vertical = 16.dp),
-                shape = RoundedCornerShape(22.dp),
-                color = Color(0xFF10131B),
-                border = BorderStroke(1.dp, BorderGlass),
-                shadowElevation = 0.dp
-            ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = AccentOrange.copy(alpha = 0.15f),
-                            modifier = Modifier.size(38.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.RestartAlt, null, tint = AccentOrange, modifier = Modifier.size(20.dp))
-                            }
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text("PEMULIHAN PROFIL", color = AccentOrange, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
-                            Text("Pulihkan Profil Bawaan?", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    Text(
-                        "Kustomisasi pada ${catalog.find(selected)?.name ?: selected} akan dihapus dan nilai konfigurasi pabrik Lynx akan dipulihkan secara penuh.",
-                        color = TextSecondary,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Surface(
-                            onClick = { pendingRestore = null },
-                            shape = RoundedCornerShape(12.dp),
-                            color = BgDeepOled,
-                            border = BorderStroke(0.8.dp, BorderGlass),
-                            modifier = Modifier.weight(1f).height(44.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text("Batal", color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                        Surface(
-                            onClick = { onRestoreBuiltIn(selected); pendingRestore = null },
-                            shape = RoundedCornerShape(12.dp),
-                            color = AccentOrange,
-                            modifier = Modifier.weight(1.3f).height(44.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text("Pulihkan", color = BgDeepOled, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        LynxConfirmDialog(
+            title = "Pulihkan Profil Bawaan?",
+            message = "Kustomisasi pada ${catalog.find(selected)?.name ?: selected} akan dihapus dan nilai konfigurasi pabrik Lynx akan dipulihkan secara penuh.",
+            confirmLabel = "Pulihkan",
+            onConfirm = {
+                onRestoreBuiltIn(selected)
+                pendingRestore = null
+            },
+            onDismiss = { pendingRestore = null },
+            icon = Icons.Default.RestartAlt,
+            accentColor = AccentOrange
+        )
     }
 }
 
@@ -964,18 +671,19 @@ private fun SettingOptionChips(
         Text(
             text = title,
             color = TextSecondary,
-            fontSize = 9.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.5.sp,
-            modifier = Modifier.padding(bottom = 3.dp)
+            modifier = Modifier.padding(bottom = 4.dp)
         )
+        val cols = if (options.size <= 4) 2 else 3
         val optionChunks = remember(options) {
-            if (options.size <= 4) listOf(options)
-            else options.chunked(3)
+            if (options.size <= 2) listOf(options)
+            else options.chunked(cols)
         }
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             optionChunks.forEach { chunk ->
                 Row(
@@ -986,7 +694,7 @@ private fun SettingOptionChips(
                         val selected = currentValue.equals(valKey, ignoreCase = true)
                         Surface(
                             onClick = { onSelect(valKey) },
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(10.dp),
                             color = if (selected) accentColor.copy(alpha = 0.18f) else BgElevated,
                             border = BorderStroke(
                                 if (selected) 1.dp else 0.6.dp,
@@ -994,25 +702,25 @@ private fun SettingOptionChips(
                             ),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(32.dp)
+                                .heightIn(min = 44.dp)
                         ) {
                             Box(
                                 contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(horizontal = 6.dp)
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
                             ) {
                                 Text(
                                     text = label,
                                     color = if (selected) accentColor else TextSecondary,
-                                    fontSize = 10.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "liga 0, dlig 0, calt 0"),
-                                    maxLines = 1
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
                     }
-                    if (optionChunks.size > 1 && chunk.size < 3) {
-                        repeat(3 - chunk.size) {
+                    if (optionChunks.size > 1 && chunk.size < cols) {
+                        repeat(cols - chunk.size) {
                             Spacer(Modifier.weight(1f))
                         }
                     }
@@ -1160,9 +868,10 @@ private fun ProfileEditorDialog(
             modifier = Modifier
                 .fillMaxWidth(0.94f)
                 .fillMaxHeight(0.88f)
+                .imePadding()
                 .padding(vertical = 12.dp),
             shape = RoundedCornerShape(24.dp),
-            color = Color(0xFF10131B),
+            color = BgModalSheet,
             border = BorderStroke(
                 1.dp,
                 Brush.verticalGradient(
@@ -1205,7 +914,7 @@ private fun ProfileEditorDialog(
                                 Text(
                                     text = if (source.builtIn) "KUSTOMISASI PROFIL" else "EDITOR PROFIL KUSTOM",
                                     color = accentColor,
-                                    fontSize = 9.5.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     letterSpacing = 1.sp
                                 )
@@ -1219,9 +928,9 @@ private fun ProfileEditorDialog(
                                         Text(
                                             text = "BAWAAN",
                                             color = TextSecondary,
-                                            fontSize = 8.sp,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.5.dp)
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                         )
                                     }
                                 }
@@ -1239,20 +948,19 @@ private fun ProfileEditorDialog(
                         }
                     }
 
-                    Surface(
+                    IconButton(
                         onClick = onDismiss,
-                        shape = CircleShape,
-                        color = Color(0x18FFFFFF),
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(BgElevated)
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup"),
-                                tint = TextSecondary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup"),
+                            tint = TextSecondary,
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                 }
 
@@ -1312,14 +1020,14 @@ private fun ProfileEditorDialog(
                                         Text(
                                             text = "KOMPUTASI INTI BAKU",
                                             color = TextSecondary,
-                                            fontSize = 10.sp,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             letterSpacing = 0.8.sp
                                         )
                                         Text(
                                             text = "Basis profil terkunci pada identitas ${source.name}",
-                                            color = TextSecondary.copy(alpha = 0.7f),
-                                            fontSize = 9.5.sp
+                                            color = TextSecondary.copy(alpha = 0.8f),
+                                            fontSize = 11.5.sp
                                         )
                                     }
                                 }
@@ -1356,8 +1064,8 @@ private fun ProfileEditorDialog(
                                             Text(
                                                 text = desc,
                                                 color = TextSecondary,
-                                                fontSize = 10.sp,
-                                                lineHeight = 13.5.sp
+                                                fontSize = 11.5.sp,
+                                                lineHeight = 15.5.sp
                                             )
                                         }
                                     }
@@ -1370,60 +1078,66 @@ private fun ProfileEditorDialog(
                                         Text(
                                             text = "TEMPLAT ACUAN (BASE TEMPLATE)",
                                             color = TextSecondary,
-                                            fontSize = 10.sp,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             letterSpacing = 0.8.sp
                                         )
                                         Text(
                                             text = "Profil dasar acuan untuk kebijakan kernel & termal",
-                                            color = TextSecondary.copy(alpha = 0.7f),
-                                            fontSize = 9.5.sp
+                                            color = TextSecondary.copy(alpha = 0.8f),
+                                            fontSize = 11.5.sp
                                         )
                                     }
                                 }
 
-                                // 4 Segmented Chips for Base Profile Template
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    listOf(
-                                        Triple("powersave", "Hemat Daya", Color(0xFF00E676)),
-                                        Triple("balance", "Seimbang", AccentBlue),
-                                        Triple("performance", "Performa", AccentOrange),
-                                        Triple("extreme", "Ekstrem", AccentRed)
-                                    ).forEach { (id, label, chipColor) ->
-                                        val isSelected = base.lowercase() == id
-                                        Surface(
-                                            onClick = {
-                                                base = id
-                                                unifiedPreset = id
-                                                if (!separateCpuGpu) {
-                                                    cpu = id
-                                                    gpu = when (id) {
-                                                        "powersave" -> "battery"
-                                                        "performance" -> "esports"
-                                                        "balance" -> "balanced"
-                                                        else -> id
+                                // 2x2 Grid Chips for Base Profile Template (>= 44dp touch targets)
+                                val baseTemplates = listOf(
+                                    Triple("powersave", "Hemat Daya", Color(0xFF00E676)),
+                                    Triple("balance", "Seimbang", AccentBlue),
+                                    Triple("performance", "Performa", AccentOrange),
+                                    Triple("extreme", "Ekstrem", AccentRed)
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    baseTemplates.chunked(2).forEach { rowItems ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            rowItems.forEach { (id, label, chipColor) ->
+                                                val isSelected = base.lowercase() == id
+                                                Surface(
+                                                    onClick = {
+                                                        base = id
+                                                        unifiedPreset = id
+                                                        if (!separateCpuGpu) {
+                                                            cpu = id
+                                                            gpu = when (id) {
+                                                                "powersave" -> "battery"
+                                                                "performance" -> "esports"
+                                                                "balance" -> "balanced"
+                                                                else -> id
+                                                            }
+                                                        }
+                                                    },
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    color = if (isSelected) chipColor.copy(alpha = 0.16f) else BgElevated,
+                                                    border = BorderStroke(
+                                                        if (isSelected) 1.2.dp else 0.6.dp,
+                                                        if (isSelected) chipColor else BorderGlass
+                                                    ),
+                                                    modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                                                ) {
+                                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+                                                        Text(
+                                                            text = label,
+                                                            color = if (isSelected) chipColor else TextSecondary,
+                                                            fontSize = 12.sp,
+                                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
                                                     }
                                                 }
-                                            },
-                                            shape = RoundedCornerShape(10.dp),
-                                            color = if (isSelected) chipColor.copy(alpha = 0.16f) else BgElevated,
-                                            border = BorderStroke(
-                                                if (isSelected) 1.2.dp else 0.6.dp,
-                                                if (isSelected) chipColor else BorderGlass
-                                            ),
-                                            modifier = Modifier.weight(1f).height(38.dp)
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Text(
-                                                    text = label,
-                                                    color = if (isSelected) chipColor else TextSecondary,
-                                                    fontSize = 10.5.sp,
-                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "liga 0, dlig 0, calt 0")
-                                                )
                                             }
                                         }
                                     }
@@ -1450,7 +1164,7 @@ private fun ProfileEditorDialog(
                                     Text(
                                         text = "Bebaskan kombinasi governor CPU dan profil grafis GPU",
                                         color = TextSecondary,
-                                        fontSize = 9.5.sp
+                                        fontSize = 11.sp
                                     )
                                 }
                                 Switch(
@@ -1462,8 +1176,7 @@ private fun ProfileEditorDialog(
                                         uncheckedThumbColor = TextSecondary,
                                         uncheckedTrackColor = BgElevated,
                                         uncheckedBorderColor = BorderGlass
-                                    ),
-                                    modifier = Modifier.scale(0.85f)
+                                    )
                                 )
                             }
 
@@ -1498,7 +1211,7 @@ private fun ProfileEditorDialog(
                                                 }
                                                 Spacer(Modifier.width(8.dp))
                                                 Column {
-                                                    Text("CPU PRESET", color = TextSecondary, fontSize = 7.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+                                                    Text("CPU PRESET", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
                                                     Text(
                                                         text = when (cpu.lowercase()) {
                                                             "powersave" -> "Hemat Daya"
@@ -1508,10 +1221,10 @@ private fun ProfileEditorDialog(
                                                             else -> cpu.uppercase()
                                                         },
                                                         color = TextPrimary,
-                                                        fontSize = 11.sp,
+                                                        fontSize = 12.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         maxLines = 1,
-                                                        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "liga 0, dlig 0, calt 0")
+                                                        overflow = TextOverflow.Ellipsis
                                                     )
                                                 }
                                             }
@@ -1544,7 +1257,7 @@ private fun ProfileEditorDialog(
                                                 }
                                                 Spacer(Modifier.width(8.dp))
                                                 Column {
-                                                    Text("GPU PRESET", color = TextSecondary, fontSize = 7.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+                                                    Text("GPU PRESET", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
                                                     Text(
                                                         text = when (gpu.lowercase()) {
                                                             "battery" -> "Hemat Baterai"
@@ -1554,10 +1267,10 @@ private fun ProfileEditorDialog(
                                                             else -> gpu.uppercase()
                                                         },
                                                         color = TextPrimary,
-                                                        fontSize = 11.sp,
+                                                        fontSize = 12.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         maxLines = 1,
-                                                        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "liga 0, dlig 0, calt 0")
+                                                        overflow = TextOverflow.Ellipsis
                                                     )
                                                 }
                                             }
@@ -1587,14 +1300,14 @@ private fun ProfileEditorDialog(
                                     Text(
                                         text = "PARAMETER SUBSISTEM TAMBAHAN",
                                         color = TextSecondary,
-                                        fontSize = 10.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 0.8.sp
                                     )
                                     Text(
                                         text = "Tentukan setelan spesifik yang diterapkan saat profil ini aktif",
-                                        color = TextSecondary.copy(alpha = 0.7f),
-                                        fontSize = 9.5.sp
+                                        color = TextSecondary.copy(alpha = 0.8f),
+                                        fontSize = 11.5.sp
                                     )
                                 }
                             }
@@ -1635,12 +1348,12 @@ private fun ProfileEditorDialog(
                                         }
                                         Spacer(Modifier.width(10.dp))
                                         Column {
-                                            Text("Memori & ZRAM", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("Memori & ZRAM", color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                                             Text(
                                                 if (memChecked) "Terapkan rasio swap & MGLRU kustom" else "Mengikuti setelan sistem saat ini (tidak diubah)",
                                                 color = if (memChecked) AccentCyan else TextSecondary,
-                                                fontSize = 9.5.sp,
-                                                lineHeight = 12.5.sp
+                                                fontSize = 11.sp,
+                                                lineHeight = 14.5.sp
                                             )
                                         }
                                     }
@@ -1655,8 +1368,7 @@ private fun ProfileEditorDialog(
                                             uncheckedThumbColor = TextSecondary,
                                             uncheckedTrackColor = BgElevated,
                                             uncheckedBorderColor = BorderGlass
-                                        ),
-                                        modifier = Modifier.scale(0.85f)
+                                        )
                                     )
                                 }
 
@@ -1726,12 +1438,12 @@ private fun ProfileEditorDialog(
                                         }
                                         Spacer(Modifier.width(10.dp))
                                         Column {
-                                            Text("Layar & Sentuhan", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("Layar & Sentuhan", color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                                             Text(
                                                 if (dispChecked) "Kunci refresh rate & respon sentuhan kustom" else "Mengikuti setelan sistem saat ini (tidak diubah)",
                                                 color = if (dispChecked) AccentBlue else TextSecondary,
-                                                fontSize = 9.5.sp,
-                                                lineHeight = 12.5.sp
+                                                fontSize = 11.sp,
+                                                lineHeight = 14.5.sp
                                             )
                                         }
                                     }
@@ -1746,8 +1458,7 @@ private fun ProfileEditorDialog(
                                             uncheckedThumbColor = TextSecondary,
                                             uncheckedTrackColor = BgElevated,
                                             uncheckedBorderColor = BorderGlass
-                                        ),
-                                        modifier = Modifier.scale(0.85f)
+                                        )
                                     )
                                 }
 
@@ -1813,12 +1524,12 @@ private fun ProfileEditorDialog(
                                         }
                                         Spacer(Modifier.width(10.dp))
                                         Column {
-                                            Text("Kebijakan Termal", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("Kebijakan Termal", color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                                             Text(
                                                 if (includeThermal) "Terapkan profil mitigasi suhu kustom" else "Mengikuti kebijakan OEM/sistem saat ini",
                                                 color = if (includeThermal) AccentRed else TextSecondary,
-                                                fontSize = 9.5.sp,
-                                                lineHeight = 12.5.sp
+                                                fontSize = 11.sp,
+                                                lineHeight = 14.5.sp
                                             )
                                         }
                                     }
@@ -1831,8 +1542,7 @@ private fun ProfileEditorDialog(
                                             uncheckedThumbColor = TextSecondary,
                                             uncheckedTrackColor = BgElevated,
                                             uncheckedBorderColor = BorderGlass
-                                        ),
-                                        modifier = Modifier.scale(0.85f)
+                                        )
                                     )
                                 }
 
@@ -1900,12 +1610,12 @@ private fun ProfileEditorDialog(
                                         }
                                         Spacer(Modifier.width(10.dp))
                                         Column {
-                                            Text("Batas Pengisian Baterai", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("Batas Pengisian Baterai", color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                                             Text(
                                                 if (includeBattery) "Terapkan batas AutoCut & tapering kustom" else "Mengikuti setelan pengisian sistem saat ini",
                                                 color = if (includeBattery) AccentGreen else TextSecondary,
-                                                fontSize = 9.5.sp,
-                                                lineHeight = 12.5.sp
+                                                fontSize = 11.sp,
+                                                lineHeight = 14.5.sp
                                             )
                                         }
                                     }
@@ -1918,8 +1628,7 @@ private fun ProfileEditorDialog(
                                             uncheckedThumbColor = TextSecondary,
                                             uncheckedTrackColor = BgElevated,
                                             uncheckedBorderColor = BorderGlass
-                                        ),
-                                        modifier = Modifier.scale(0.85f)
+                                        )
                                     )
                                 }
 
@@ -1989,12 +1698,12 @@ private fun ProfileEditorDialog(
                                         }
                                         Spacer(Modifier.width(10.dp))
                                         Column {
-                                            Text("Wi-Fi & Jaringan", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("Wi-Fi & Jaringan", color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                                             Text(
                                                 if (netChecked) "Terapkan algoritma TCP & stabilizer kustom" else "Mengikuti konfigurasi sistem saat ini (tidak diubah)",
                                                 color = if (netChecked) AccentGreen else TextSecondary,
-                                                fontSize = 9.5.sp,
-                                                lineHeight = 12.5.sp
+                                                fontSize = 11.sp,
+                                                lineHeight = 14.5.sp
                                             )
                                         }
                                     }
@@ -2009,8 +1718,7 @@ private fun ProfileEditorDialog(
                                             uncheckedThumbColor = TextSecondary,
                                             uncheckedTrackColor = BgElevated,
                                             uncheckedBorderColor = BorderGlass
-                                        ),
-                                        modifier = Modifier.scale(0.85f)
+                                        )
                                     )
                                 }
 
@@ -2078,12 +1786,12 @@ private fun ProfileEditorDialog(
                                         }
                                         Spacer(Modifier.width(10.dp))
                                         Column {
-                                            Text("Sound & Audio DAC", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("Sound & Audio DAC", color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                                             Text(
                                                 if (audChecked) "Terapkan bypass buffer MMAP & proteksi kustom" else "Mengikuti konfigurasi sistem saat ini (tidak diubah)",
                                                 color = if (audChecked) AccentCyan else TextSecondary,
-                                                fontSize = 9.5.sp,
-                                                lineHeight = 12.5.sp
+                                                fontSize = 11.sp,
+                                                lineHeight = 14.5.sp
                                             )
                                         }
                                     }
@@ -2098,8 +1806,7 @@ private fun ProfileEditorDialog(
                                             uncheckedThumbColor = TextSecondary,
                                             uncheckedTrackColor = BgElevated,
                                             uncheckedBorderColor = BorderGlass
-                                        ),
-                                        modifier = Modifier.scale(0.85f)
+                                        )
                                     )
                                 }
 
@@ -2182,7 +1889,7 @@ private fun ProfileEditorDialog(
                         border = BorderStroke(0.8.dp, BorderGlass),
                         modifier = Modifier
                             .weight(1f)
-                            .height(46.dp)
+                            .heightIn(min = 48.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
@@ -2215,7 +1922,7 @@ private fun ProfileEditorDialog(
                         color = accentColor,
                         modifier = Modifier
                             .weight(1.5f)
-                            .height(46.dp)
+                            .heightIn(min = 48.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxSize(),
@@ -2276,7 +1983,7 @@ private fun ProfileEditorDialog(
                     .wrapContentHeight()
                     .padding(vertical = 16.dp),
                 shape = RoundedCornerShape(22.dp),
-                color = Color(0xFF10131B),
+                color = BgModalSheet,
                 border = BorderStroke(1.dp, Brush.verticalGradient(listOf(headerColor.copy(alpha = 0.5f), BorderGlass.copy(alpha = 0.35f)))),
                 shadowElevation = 0.dp
             ) {
@@ -2308,27 +2015,26 @@ private fun ProfileEditorDialog(
                                 Text(
                                     text = title,
                                     color = headerColor,
-                                    fontSize = 9.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     letterSpacing = 0.8.sp
                                 )
                                 Text(
                                     text = subtitle,
                                     color = TextSecondary,
-                                    fontSize = 10.5.sp,
-                                    lineHeight = 13.5.sp
+                                    fontSize = 11.5.sp,
+                                    lineHeight = 15.sp
                                 )
                             }
                         }
-                        Surface(
+                        IconButton(
                             onClick = { presetMenu = "" },
-                            shape = CircleShape,
-                            color = Color(0x18FFFFFF),
-                            modifier = Modifier.size(30.dp)
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(BgElevated)
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.Close, com.noir.lynx.core.locale.localizedUiText("Tutup"), tint = TextSecondary, modifier = Modifier.size(15.dp))
-                            }
+                            Icon(Icons.Default.Close, com.noir.lynx.core.locale.localizedUiText("Tutup"), tint = TextSecondary, modifier = Modifier.size(18.dp))
                         }
                     }
 
@@ -2383,8 +2089,8 @@ private fun ProfileEditorDialog(
                                             Text(
                                                 text = opt.desc,
                                                 color = TextSecondary,
-                                                fontSize = 9.5.sp,
-                                                lineHeight = 12.5.sp
+                                                fontSize = 11.sp,
+                                                lineHeight = 14.5.sp
                                             )
                                         }
                                     }
@@ -2416,7 +2122,7 @@ private fun ProfileEditorDialog(
                     .wrapContentHeight()
                     .padding(vertical = 16.dp),
                 shape = RoundedCornerShape(22.dp),
-                color = Color(0xFF10131B),
+                color = BgModalSheet,
                 border = BorderStroke(1.dp, BorderGlass),
                 shadowElevation = 0.dp
             ) {
@@ -2439,7 +2145,7 @@ private fun ProfileEditorDialog(
                             Text(
                                 text = "SIMPAN PERUBAHAN",
                                 color = AccentOrange,
-                                fontSize = 9.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = 0.8.sp
                             )
@@ -2482,11 +2188,11 @@ private fun ProfileEditorDialog(
                             },
                             shape = RoundedCornerShape(12.dp),
                             color = BgDeepOled,
-                            border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.5f)),
-                            modifier = Modifier.weight(1f).height(44.dp)
+                            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text("Simpan Baru", color = AccentCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("Simpan Baru", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
 
@@ -2508,7 +2214,7 @@ private fun ProfileEditorDialog(
                             },
                             shape = RoundedCornerShape(12.dp),
                             color = AccentOrange,
-                            modifier = Modifier.weight(1f).height(44.dp)
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text("Timpa Bawaan", color = BgDeepOled, fontSize = 12.sp, fontWeight = FontWeight.Bold)

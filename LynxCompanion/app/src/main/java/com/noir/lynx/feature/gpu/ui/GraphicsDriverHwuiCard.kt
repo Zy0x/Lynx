@@ -70,9 +70,9 @@ fun GraphicsDriverHwuiCard(
                     Text(
                         text = if (graphics.isGameDriverSupported) "Paket Terdeteksi" else "Tidak Terpasang",
                         color = if (graphics.isGameDriverSupported) cardAccent else AccentOrange,
-                        fontSize = 9.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                     )
                 }
             }
@@ -88,8 +88,9 @@ fun GraphicsDriverHwuiCard(
                     pkgHint
                 },
                 color = TextSecondary,
-                fontSize = 10.sp,
-                modifier = Modifier.padding(bottom = 6.dp)
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+                modifier = Modifier.padding(bottom = 8.dp)
             )
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -102,13 +103,16 @@ fun GraphicsDriverHwuiCard(
                     Surface(
                         onClick = { if (canSelect) onSetGameDriver(mode) },
                         enabled = canSelect,
-                        modifier = Modifier.weight(1f).alpha(if (canSelect) 1f else 0.45f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .alpha(if (canSelect) 1f else 0.45f),
                         shape = RoundedCornerShape(10.dp),
                         color = if (isSel) cardAccent.copy(alpha = 0.22f) else BgElevated,
                         border = BorderStroke(1.2.dp, if (isSel) cardAccent else BorderGlass)
                     ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp)) {
-                            Text(label, color = if (isSel) cardAccent else TextSecondary, fontSize = 11.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal)
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp)) {
+                            Text(label, color = if (isSel) cardAccent else TextSecondary, fontSize = 11.5.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal)
                         }
                     }
                 }
@@ -134,13 +138,13 @@ fun GraphicsDriverHwuiCard(
                     Text(
                         text = "$supportedCount Engine Didukung",
                         color = cardAccent,
-                        fontSize = 9.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                     )
                 }
             }
-            Text("Pilih backend pemrosesan grafis untuk antarmuka sistem", color = TextSecondary, fontSize = 10.sp, modifier = Modifier.padding(bottom = 6.dp))
+            Text("Pilih backend pemrosesan grafis untuk antarmuka sistem", color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
 
             val backends = listOf(
                 Triple("auto", "Default", "Stabil"),
@@ -181,7 +185,7 @@ fun GraphicsDriverHwuiCard(
                                     Text(
                                         text = title,
                                         color = if (isSel) cardAccent else if (!isSupported) TextSecondary else TextPrimary,
-                                        fontSize = 11.sp,
+                                        fontSize = 11.5.sp,
                                         fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
                                     )
                                     Spacer(Modifier.height(2.dp))
@@ -193,7 +197,7 @@ fun GraphicsDriverHwuiCard(
                                         Text(
                                             text = if (!isSupported) "Tidak Didukung" else badge,
                                             color = if (isSel) cardAccent else if (!isSupported) TextSecondary.copy(alpha = 0.8f) else TextSecondary,
-                                            fontSize = 8.5.sp,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
                                         )

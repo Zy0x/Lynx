@@ -33,6 +33,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import com.noir.lynx.data.LynxUiState
+import com.noir.lynx.designsystem.theme.BgElevated
+import com.noir.lynx.designsystem.theme.BgHeroSurface
+import com.noir.lynx.designsystem.theme.BorderSubtle
+import com.noir.lynx.designsystem.theme.TextPrimary
+import com.noir.lynx.designsystem.theme.TextSecondary
 import com.noir.lynx.designsystem.theme.rememberFluidFlingBehavior
 import com.noir.lynx.ui.*
 
@@ -54,13 +59,18 @@ fun LazyListScope.tuningGpuCategoryItems(
 
     when (targetTab) {
         0 -> {
+            item(key = "gpu_silicon_init") {
+                LaunchedEffect(Unit) {
+                    viewModel.refreshGpuSilicon()
+                }
+            }
             // ── TAB 0: TUNING ──
             // ── SECTION 1: PROFIL & CLOCK OPP ──
             item(key = "section_header_profiles_clock") {
                 GpuSectionHeader(
                     title = "Profil & Clock OPP",
                     subtitle = "Harmoni preset performa & kontrol frekuensi clock fisik",
-                    accentColor = com.noir.lynx.designsystem.theme.AccentCyan,
+                    accentColor = MaterialTheme.colorScheme.primary,
                     badge = "PRESET & TUNER"
                 )
             }
@@ -77,8 +87,8 @@ fun LazyListScope.tuningGpuCategoryItems(
                 item(key = "gpu_profile_override_status") {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFF10141E),
-                        border = BorderStroke(0.6.dp, Color(0x18FFFFFF)),
+                        color = BgHeroSurface,
+                        border = BorderStroke(0.6.dp, BorderSubtle),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 2.dp)
@@ -86,18 +96,21 @@ fun LazyListScope.tuningGpuCategoryItems(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                                .padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = stringResource(R.string.profile_override_status, "GPU", overrideProfile.uppercase(), state.activeProfile.uppercase()),
-                                color = com.noir.lynx.designsystem.theme.TextSecondary.copy(alpha = 0.85f),
-                                fontSize = 10.5.sp,
+                                color = TextSecondary.copy(alpha = 0.85f),
+                                fontSize = 11.5.sp,
                                 modifier = Modifier.weight(1f)
                             )
-                            TextButton(onClick = { viewModel.resetGpuProfileToMaster(context) }) {
-                                Text("Ikuti Global", fontSize = 10.5.sp, color = com.noir.lynx.designsystem.theme.AccentCyan)
+                            TextButton(
+                                onClick = { viewModel.resetGpuProfileToMaster(context) },
+                                modifier = Modifier.heightIn(min = 44.dp)
+                            ) {
+                                Text("Ikuti Global", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
@@ -183,7 +196,7 @@ fun LazyListScope.tuningGpuCategoryItems(
                         onSetHwuiHintManager = { enabled -> viewModel.setHwuiHintManager(enabled) },
                         onSetHwuiSkipEmptyDamage = { enabled -> viewModel.setHwuiSkipEmptyDamage(enabled) }
                     )
-                    GpuShaderRebuilderCard()
+                    GpuShaderRebuilderCard(wrapInCard = false)
                 }
             }
 
@@ -192,7 +205,7 @@ fun LazyListScope.tuningGpuCategoryItems(
                 GpuCollapsibleSection(
                     title = "Pengaturan Per-Aplikasi",
                     subtitle = "Konfigurasi driver grafis & refresh rate spesifik per-paket",
-                    accentColor = com.noir.lynx.designsystem.theme.AccentCyan,
+                    accentColor = MaterialTheme.colorScheme.primary,
                     badge = "GAME & EMULATOR HUB",
                     defaultExpanded = false
                 ) {
@@ -249,7 +262,7 @@ fun LazyListScope.tuningGpuCategoryItems(
                 GpuSectionHeader(
                     title = "Touch Micro-Sense & Presisi",
                     subtitle = "Sensitivitas mikro Novatek, pelindung bezel, SPI clock & IRQ Big-Core",
-                    accentColor = com.noir.lynx.designsystem.theme.AccentCyan,
+                    accentColor = MaterialTheme.colorScheme.primary,
                     badge = "TOUCH HAL"
                 )
             }
@@ -313,18 +326,30 @@ fun LazyListScope.tuningGpuCategoryItems(
         }
         3 -> {
             // ── TAB 3: INFO (UNIFIED HARDWARE & COMPOSITOR DIAGNOSTICS) ──
-            item(key = "gpu_hardware_info") {
-                GpuHardwareInfoDashboard(
+            item(key = "gpu_info_silicon_identity") {
+                GpuSiliconIdentityCard(
                     caps = uiState.graphicsCapabilities,
-                    pipeline = uiState.displayPipeline,
-                    gpuInfo = uiState.gpuInfo,
-                    currentHz = if (uiState.displayRefreshRate > 0) uiState.displayRefreshRate else 60,
                     onRefresh = {
                         viewModel.refreshGraphicsCapabilities()
                         viewModel.refreshDisplayPipeline()
                         viewModel.refreshGpuInfo()
                     }
                 )
+            }
+            item(key = "gpu_info_opp_table") {
+                GpuOppTableCard(gpuInfo = uiState.gpuInfo)
+            }
+            item(key = "gpu_info_display_telemetry") {
+                DisplayTelemetryCard(
+                    caps = uiState.graphicsCapabilities,
+                    currentHz = if (uiState.displayRefreshRate > 0) uiState.displayRefreshRate else 60
+                )
+            }
+            item(key = "gpu_info_compositor_pipeline") {
+                CompositorPipelineCard(pipeline = uiState.displayPipeline)
+            }
+            item(key = "gpu_info_kernel_nodes") {
+                KernelNodesInspectorCard(caps = uiState.graphicsCapabilities)
             }
         }
     }
@@ -363,6 +388,9 @@ fun GpuSubscreen(
             viewModel = viewModel,
             context = context
         )
+        item(key = "gpu_standalone_bottom_spacer") {
+            Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding())
+        }
     }
 }
 
@@ -406,15 +434,15 @@ fun GpuSectionHeader(
             Column {
                 Text(
                     text = title.uppercase(),
-                    color = com.noir.lynx.designsystem.theme.TextPrimary,
-                    fontSize = 11.5.sp,
+                    color = TextPrimary,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.8.sp
                 )
                 Text(
                     text = subtitle,
-                    color = com.noir.lynx.designsystem.theme.TextSecondary.copy(alpha = 0.75f),
-                    fontSize = 9.5.sp
+                    color = TextSecondary.copy(alpha = 0.78f),
+                    fontSize = 11.sp
                 )
             }
         }
@@ -427,9 +455,9 @@ fun GpuSectionHeader(
                 Text(
                     text = badge,
                     color = accentColor,
-                    fontSize = 8.5.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp)
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                 )
             }
         }
@@ -460,10 +488,10 @@ fun GpuCollapsibleSection(
 
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF10141E),
+        color = BgHeroSurface,
         border = BorderStroke(
             0.8.dp,
-            if (isExpanded) accentColor.copy(alpha = 0.45f) else Color(0x18FFFFFF)
+            if (isExpanded) accentColor.copy(alpha = 0.45f) else BorderSubtle
         ),
         modifier = modifier
             .fillMaxWidth()
@@ -473,6 +501,7 @@ fun GpuCollapsibleSection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 48.dp)
                     .clickable {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         isExpanded = !isExpanded
@@ -495,15 +524,15 @@ fun GpuCollapsibleSection(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = title.uppercase(),
-                            color = com.noir.lynx.designsystem.theme.TextPrimary,
-                            fontSize = 11.5.sp,
+                            color = TextPrimary,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.8.sp
                         )
                         Text(
                             text = if (isExpanded) subtitle else "Ketuk untuk membuka panel pengaturan",
-                            color = com.noir.lynx.designsystem.theme.TextSecondary.copy(alpha = 0.75f),
-                            fontSize = 9.5.sp,
+                            color = TextSecondary.copy(alpha = 0.78f),
+                            fontSize = 11.sp,
                             maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
@@ -522,24 +551,24 @@ fun GpuCollapsibleSection(
                             Text(
                                 text = badge,
                                 color = accentColor,
-                                fontSize = 8.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp)
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                             )
                         }
                     }
                     Surface(
                         shape = CircleShape,
-                        color = Color(0x15FFFFFF),
-                        modifier = Modifier.size(26.dp)
+                        color = BgElevated,
+                        modifier = Modifier.size(32.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.KeyboardArrowDown,
                                 contentDescription = if (isExpanded) "Tutup" else "Buka",
-                                tint = if (isExpanded) accentColor else com.noir.lynx.designsystem.theme.TextSecondary,
+                                tint = if (isExpanded) accentColor else TextSecondary,
                                 modifier = Modifier
-                                    .size(18.dp)
+                                    .size(20.dp)
                                     .rotate(chevronRotation)
                             )
                         }
@@ -560,7 +589,7 @@ fun GpuCollapsibleSection(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     HorizontalDivider(
-                        color = Color(0x18FFFFFF),
+                        color = BorderSubtle,
                         thickness = 0.6.dp,
                         modifier = Modifier.padding(bottom = 4.dp)
                     )

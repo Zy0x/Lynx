@@ -46,6 +46,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -66,6 +67,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -114,6 +116,7 @@ internal fun BoxScope.LynxBottomNavigationDock(
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .displayCutoutPadding()
                 .navigationBarsPadding()
                 .padding(bottom = 14.dp),
             contentAlignment = Alignment.Center
@@ -179,14 +182,18 @@ internal fun BoxScope.LynxBottomNavigationDock(
                                 .height(48.dp)
                                 .defaultMinSize(minWidth = 48.dp)
                                 .clip(CircleShape)
-                                .clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    // Reselecting an active tab must not discard its subpage.
-                                    if (currentTab != index) {
-                                        android.util.Log.i("LynxNavigation", "tab $currentTab -> $index")
-                                        onSelectTab(index)
+                                .selectable(
+                                    selected = isSelected,
+                                    role = Role.Tab,
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        // Reselecting an active tab must not discard its subpage.
+                                        if (currentTab != index) {
+                                            android.util.Log.i("LynxNavigation", "tab $currentTab -> $index")
+                                            onSelectTab(index)
+                                        }
                                     }
-                                },
+                                ),
                             shape = CircleShape,
                             color = animatedBgColor,
                             border = BorderStroke(1.dp, animatedBorderColor),

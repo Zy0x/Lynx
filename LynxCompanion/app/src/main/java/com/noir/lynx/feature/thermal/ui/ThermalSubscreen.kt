@@ -3,7 +3,6 @@ package com.noir.lynx.feature.thermal.ui
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollableDefaults
@@ -33,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.data.*
 import com.noir.lynx.designsystem.card.LynxCard
+import com.noir.lynx.designsystem.card.LynxSectionHeader
+import com.noir.lynx.designsystem.controls.LynxConfirmDialog
 import com.noir.lynx.designsystem.controls.LynxSwitch
 import com.noir.lynx.designsystem.controls.LynxTabPager
 import com.noir.lynx.designsystem.controls.SafeSlider
@@ -45,71 +46,6 @@ import com.noir.lynx.ui.setThermalMode
 import com.noir.lynx.ui.selectThermalTab
 import com.noir.lynx.ui.refreshThermalCapabilities
 import com.noir.lynx.ui.refreshThermalZones
-
-/**
- * ThermalSectionHeader — Standardized luxury typographic section header with vertical accent bar.
- * 100% consistent with GpuSectionHeader and AutomationSectionHeader across Lynx.
- */
-@Composable
-fun ThermalSectionHeader(
-    title: String,
-    subtitle: String,
-    accentColor: Color = AccentRed,
-    badge: String? = null,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.weight(1f)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(width = 3.dp, height = 18.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(accentColor)
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title.uppercase(),
-                    color = TextPrimary,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp
-                )
-                Text(
-                    text = subtitle,
-                    color = TextSecondary.copy(alpha = 0.75f),
-                    fontSize = 9.5.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-        if (badge != null) {
-            Surface(
-                shape = RoundedCornerShape(6.dp),
-                color = accentColor.copy(alpha = 0.12f),
-                border = BorderStroke(0.6.dp, accentColor.copy(alpha = 0.35f))
-            ) {
-                Text(
-                    text = badge,
-                    color = accentColor,
-                    fontSize = 8.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp)
-                )
-            }
-        }
-    }
-}
 
 /**
  * ThermalSwipeableSubscreen — 2-Tab Segmented Architecture for Thermal Management.
@@ -146,9 +82,7 @@ fun ThermalSwipeableSubscreen(
             ThermalTabRow(
                 selectedTab = curPage,
                 onSelectTab = onSelect,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                modifier = Modifier.fillMaxWidth()
             )
         },
         modifier = modifier
@@ -171,11 +105,12 @@ fun ThermalSwipeableSubscreen(
                 }
 
                 item(key = "thermal_section_modes") {
-                    ThermalSectionHeader(
+                    LynxSectionHeader(
                         title = "Pilihan Mode Proteksi Termal",
                         subtitle = "Preset mitigasi hardware, toleransi throttling & performa berkelanjutan",
                         accentColor = AccentRed,
-                        badge = "4 PRESET"
+                        badgeText = "4 PRESET",
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                     )
                 }
 
@@ -184,11 +119,12 @@ fun ThermalSwipeableSubscreen(
                 }
 
                 item(key = "thermal_section_flexible") {
-                    ThermalSectionHeader(
+                    LynxSectionHeader(
                         title = "Penyesuaian Ambang Suhu & Mitigasi",
                         subtitle = "Trip point kustom, netralisasi Joyose OEM & anti-dimming",
                         accentColor = AccentOrange,
-                        badge = "TRIP POINTS"
+                        badgeText = "TRIP POINTS",
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                     )
                 }
 
@@ -198,11 +134,12 @@ fun ThermalSwipeableSubscreen(
             } else {
                 // ── TAB 1: VENDOR & SENSOR (ADVANCED & INSPECTION) ───────────
                 item(key = "thermal_section_vendor") {
-                    ThermalSectionHeader(
+                    LynxSectionHeader(
                         title = "Konfigurasi Vendor OEM",
                         subtitle = "Status bind-mount & manipulasi file konfigurasi HAL",
                         accentColor = AccentCyan,
-                        badge = "VENDOR HAL"
+                        badgeText = "VENDOR HAL",
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                     )
                 }
 
@@ -216,11 +153,12 @@ fun ThermalSwipeableSubscreen(
                 }
 
                 item(key = "thermal_section_sensors") {
-                    ThermalSectionHeader(
+                    LynxSectionHeader(
                         title = "Radar Sensor Temperatur",
                         subtitle = "Telemetri real-time 8-zona sensor termal fisik",
                         accentColor = AccentRed,
-                        badge = "${validZones.size} SENSOR"
+                        badgeText = "${validZones.size} SENSOR",
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                     )
                 }
 
@@ -229,9 +167,9 @@ fun ThermalSwipeableSubscreen(
                 }
             }
 
-            // Bottom Safe Area: Guarantees zero overlap with floating bottom dock pill
+            // Bottom Safe Area: Bottom dock is hidden on subscreens
             item(key = "thermal_p${page}_bottom") {
-                Spacer(modifier = Modifier.height(130.dp).navigationBarsPadding())
+                Spacer(modifier = Modifier.navigationBarsPadding().height(24.dp))
             }
         }
     }
@@ -257,6 +195,7 @@ private fun ThermalModeSelectionSection(
     val state = uiState.state
     val activeMode = uiState.thermalStatusDetails.activeMode
     val isDominant = activeMode == ThermalEngineMode.HARDWARE_SAFETY_DOMINANT || state.thermal.fullBypass
+    var showDominantConfirmDialog by remember { mutableStateOf(false) }
 
     val thermalModes = listOf(
         ThermalModeItem(
@@ -340,8 +279,28 @@ private fun ThermalModeSelectionSection(
             )
             ThermalBentoCard(
                 item = thermalModes[3],
-                onClick = { applyThermalPreset(viewModel, thermalModes[3]) },
+                onClick = {
+                    if (!isDominant) {
+                        showDominantConfirmDialog = true
+                    }
+                },
                 modifier = Modifier.weight(1f)
+            )
+        }
+
+        if (showDominantConfirmDialog) {
+            LynxConfirmDialog(
+                title = "Aktifkan Safety Dominant (75°C)?",
+                message = "Mode ini menonaktifkan software throttling OEM dan menaikkan batas suhu ke 75°C. Gunakan pendingin eksternal agar suhu baterai dan SoC tetap aman. Proteksi darurat kernel tetap aktif.",
+                confirmLabel = "Aktifkan",
+                dismissLabel = "Batal",
+                icon = Icons.Default.LocalFireDepartment,
+                isDestructive = true,
+                onConfirm = {
+                    showDominantConfirmDialog = false
+                    applyThermalPreset(viewModel, thermalModes[3])
+                },
+                onDismiss = { showDominantConfirmDialog = false }
             )
         }
 
@@ -382,10 +341,10 @@ private fun ThermalModeSelectionSection(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "Software throttling OEM dinonaktifkan untuk menjaga stabilitas FPS. Batas proteksi termal silikon kernel dan cutoff pengisian daya tetap aktif menjaga hardware.",
-                            color = TextSecondary.copy(alpha = 0.85f),
-                            fontSize = 10.5.sp,
-                            lineHeight = 14.sp
+                            text = "Software throttling OEM dinonaktifkan untuk menjaga stabilitas FPS. Batas proteksi silikon kernel & cutoff pengisian daya tetap aktif.",
+                            color = TextSecondary,
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp
                         )
                     }
                 }
@@ -404,6 +363,7 @@ private fun ThermalFlexibleTuningSection(
 ) {
     val state = uiState.state
     val currentTempLimit = state.thermal.customTempLimitC
+    var showDominantChipConfirm by remember { mutableStateOf(false) }
 
     LynxCard(
         title = "Penyesuaian Fleksibel & Anti-Throttling",
@@ -421,13 +381,13 @@ private fun ThermalFlexibleTuningSection(
                     Text(
                         text = "Batas Suhu Thermal (Trip Point)",
                         color = TextPrimary,
-                        fontSize = 12.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "Ambang batas mitigasi thermal daemon kernel & vendor",
+                        text = "Ambang mitigasi thermal daemon kernel & vendor",
                         color = TextSecondary,
-                        fontSize = 10.sp
+                        fontSize = 11.sp
                     )
                 }
                 Surface(
@@ -476,26 +436,54 @@ private fun ThermalFlexibleTuningSection(
                 items(quickTemps) { (t, label) ->
                     val isSelected = currentTempLimit == t
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(10.dp),
                         color = if (isSelected) AccentOrange.copy(alpha = 0.2f) else BgElevated,
                         border = BorderStroke(
-                            0.6.dp,
+                            0.8.dp,
                             if (isSelected) AccentOrange.copy(alpha = 0.7f) else BorderSubtle
                         ),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { viewModel.setCustomTempLimit(t) }
+                            .heightIn(min = 44.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                if (t >= 75 && currentTempLimit < 75) {
+                                    showDominantChipConfirm = true
+                                } else {
+                                    viewModel.setCustomTempLimit(t)
+                                }
+                            }
                     ) {
-                        Text(
-                            text = label,
-                            color = if (isSelected) AccentOrange else TextSecondary,
-                            fontSize = 10.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = label,
+                                color = if (isSelected) AccentOrange else TextSecondary,
+                                fontSize = 11.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }
+        }
+
+        if (showDominantChipConfirm) {
+            LynxConfirmDialog(
+                title = "Aktifkan Trip Point 75°C (Dominant)?",
+                message = "Batas 75°C mengaktifkan mode Safety Dominant dan menonaktifkan software throttling OEM. Disarankan menggunakan pendingin eksternal.",
+                confirmLabel = "Terapkan 75°C",
+                dismissLabel = "Batal",
+                icon = Icons.Default.LocalFireDepartment,
+                isDestructive = true,
+                onConfirm = {
+                    showDominantChipConfirm = false
+                    viewModel.setCustomTempLimit(75)
+                },
+                onDismiss = { showDominantChipConfirm = false }
+            )
         }
 
         HorizontalDivider(color = BorderGlass, modifier = Modifier.padding(vertical = 4.dp))
@@ -554,17 +542,18 @@ private fun ThermalSensorsMatrixSection(
                 ),
                 color = TextPrimary,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp
+                fontSize = 12.5.sp,
+                modifier = Modifier.weight(1f).padding(end = 8.dp)
             )
             IconButton(
                 onClick = { viewModel.refreshThermalZones() },
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.Refresh,
                     contentDescription = localizedUiText("Muat Ulang Sensor"),
                     tint = AccentCyan,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
@@ -578,23 +567,29 @@ private fun ThermalSensorsMatrixSection(
             items(filters) { f ->
                 val isSelected = selectedSensorFilter == f
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(10.dp),
                     color = if (isSelected) AccentRed.copy(alpha = 0.16f) else BgElevated,
                     border = BorderStroke(
-                        0.6.dp,
+                        0.8.dp,
                         if (isSelected) AccentRed.copy(alpha = 0.6f) else BorderSubtle
                     ),
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .heightIn(min = 44.dp)
+                        .clip(RoundedCornerShape(10.dp))
                         .clickable { selectedSensorFilter = f }
                 ) {
-                    Text(
-                        text = f,
-                        color = if (isSelected) AccentRed else TextSecondary,
-                        fontSize = 10.5.sp,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.5.dp)
-                    )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = f,
+                            color = if (isSelected) AccentRed else TextSecondary,
+                            fontSize = 11.5.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }
@@ -646,15 +641,17 @@ private fun ThermalSensorsMatrixSection(
                                 Text(
                                     formatSensorLabel(zone.type),
                                     color = TextPrimary,
-                                    fontSize = 11.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     if (zone.isWritable) "Dapat Diatur (RW)" else "Monitor (RO)",
-                                    color = TextSecondary.copy(alpha = 0.6f),
-                                    fontSize = 8.5.sp
+                                    color = TextSecondary,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             Text(
@@ -763,7 +760,8 @@ private fun ThermalBentoCard(
                         fontWeight = if (item.isActive) FontWeight.Bold else FontWeight.SemiBold,
                         color = if (item.isActive) item.accent else TextPrimary,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     if (item.isActive) {
                         Surface(
@@ -773,9 +771,10 @@ private fun ThermalBentoCard(
                             Text(
                                 "AKTIF",
                                 color = item.accent,
-                                fontSize = 8.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                             )
                         }
                     }
@@ -783,7 +782,7 @@ private fun ThermalBentoCard(
                 Spacer(Modifier.height(1.dp))
                 Text(
                     text = item.subtitle,
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     color = if (item.isActive) item.accent.copy(alpha = 0.85f) else TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

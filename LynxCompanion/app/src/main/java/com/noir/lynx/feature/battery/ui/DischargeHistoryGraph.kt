@@ -2,7 +2,8 @@ package com.noir.lynx.feature.battery.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,8 +23,10 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import com.noir.lynx.data.BatteryDrainPoint
 import com.noir.lynx.data.DischargeStepItem
 import com.noir.lynx.designsystem.theme.AccentCyan
@@ -59,41 +62,72 @@ fun DischargeHistoryGraph(
             modifier = Modifier
                 .fillMaxSize()
                 .pointerInput(series) {
-                detectHorizontalDragGestures(
-                    onDragStart = { offset ->
+                    val edgeGuardPx = 24.dp.toPx()
+                    val touchSlop = viewConfiguration.touchSlop
+                    fun indexForX(x: Float, width: Int): Int {
                         val n = series.points.size
-                        if (n < 2) return@detectHorizontalDragGestures
-                        val graphWidth = size.width - 36.dp.toPx()
+                        val graphWidth = (width - 36.dp.toPx()).coerceAtLeast(1f)
                         val stepX = graphWidth / (n - 1).coerceAtLeast(1)
-                        val index = ((offset.x - 20.dp.toPx()) / stepX).toInt().coerceIn(0, n - 1)
-                        onScrubbedIndexChange(index)
-                    },
-                    onHorizontalDrag = { change, _ ->
-                        change.consume()
-                        val n = series.points.size
-                        if (n < 2) return@detectHorizontalDragGestures
-                        val graphWidth = size.width - 36.dp.toPx()
-                        val stepX = graphWidth / (n - 1).coerceAtLeast(1)
-                        val index = ((change.position.x - 20.dp.toPx()) / stepX).toInt().coerceIn(0, n - 1)
-                        onScrubbedIndexChange(index)
-                    },
-                    onDragEnd = { onScrubbedIndexChange(null) },
-                    onDragCancel = { onScrubbedIndexChange(null) }
-                )
-            }
-            .pointerInput(series) {
-                detectTapGestures(
-                    onTap = { offset ->
-                        val n = series.points.size
-                        if (n < 2) return@detectTapGestures
-                        val graphWidth = size.width - 36.dp.toPx()
-                        val stepX = graphWidth / (n - 1).coerceAtLeast(1)
-                        val index = ((offset.x - 20.dp.toPx()) / stepX).toInt().coerceIn(0, n - 1)
-                        onScrubbedIndexChange(index)
+                        return ((x - 20.dp.toPx()) / stepX).toInt().coerceIn(0, n - 1)
                     }
-                )
-            }
-    ) {
+
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        if (series.points.size < 2 ||
+                            down.position.x < edgeGuardPx ||
+                            down.position.x > size.width - edgeGuardPx
+                        ) {
+                            return@awaitEachGesture
+                        }
+
+                        var isScrubbing = false
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Main)
+                                val pointer = event.changes.firstOrNull { it.id == down.id }
+                                if (pointer == null || !pointer.pressed) {
+                                    if (isScrubbing) pointer?.consume()
+                                    break
+                                }
+                                if (!isScrubbing) {
+                                    if (pointer.isConsumed || event.changes.any { it.id != down.id && it.pressed }) {
+                                        break
+                                    }
+                                    val dx = abs(pointer.position.x - down.position.x)
+                                    val dy = abs(pointer.position.y - down.position.y)
+                                    if (dy > touchSlop && dy > dx) {
+                                        break
+                                    }
+                                    if (dx > touchSlop && dx > dy) {
+                                        isScrubbing = true
+                                        pointer.consume()
+                                        onScrubbedIndexChange(indexForX(pointer.position.x, size.width))
+                                    }
+                                } else {
+                                    pointer.consume()
+                                    onScrubbedIndexChange(indexForX(pointer.position.x, size.width))
+                                }
+                            }
+                        } finally {
+                            if (isScrubbing) {
+                                onScrubbedIndexChange(null)
+                            }
+                        }
+                    }
+                }
+                .pointerInput(series) {
+                    detectTapGestures(
+                        onTap = { offset ->
+                            val n = series.points.size
+                            if (n < 2) return@detectTapGestures
+                            val graphWidth = (size.width - 36.dp.toPx()).coerceAtLeast(1f)
+                            val stepX = graphWidth / (n - 1).coerceAtLeast(1)
+                            val index = ((offset.x - 20.dp.toPx()) / stepX).toInt().coerceIn(0, n - 1)
+                            onScrubbedIndexChange(index)
+                        }
+                    )
+                }
+        ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val pointCount = points.size
             if (pointCount < 2) return@Canvas

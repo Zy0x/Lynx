@@ -54,11 +54,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.noir.lynx.data.*
-import com.noir.lynx.feature.cpu.ui.CpuSetsTaskShieldCard
+import com.noir.lynx.designsystem.controls.LynxModalBottomSheet
 
 import com.noir.lynx.ui.*
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CpuIdleCStatesGranularSheet(
     cpuIdle: CpuIdleInfo,
@@ -66,59 +65,22 @@ fun CpuIdleCStatesGranularSheet(
     onArmPllModeChange: (Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = BgCard,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = BorderGlass) }
+    val primaryAccent = MaterialTheme.colorScheme.primary
+    LynxModalBottomSheet(
+        title = "Kustomisasi C-States & Latensi",
+        subtitle = "Driver: ${cpuIdle.driver} • ${cpuIdle.states.size} Level",
+        onDismiss = onDismiss,
+        scrollableBody = true
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 10.dp)
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                    Text(
-                        text = "Kustomisasi C-States & Latensi",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    )
-                    Text(
-                        text = "Driver: ${cpuIdle.driver} • Kontrol status tidur inti CPU",
-                        fontSize = 11.sp,
-                        color = TextSecondary
-                    )
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = AccentBlue.copy(alpha = 0.15f),
-                    border = BorderStroke(0.8.dp, AccentBlue.copy(alpha = 0.4f))
-                ) {
-                    Text(
-                        text = "${cpuIdle.states.size} Level",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AccentBlue,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-            }
-
             Text(
                 text = "Menonaktifkan status tidur dalam (Deep C-States) akan memangkas micro-stuttering dan latensi bangun prosesor, namun sedikit meningkatkan konsumsi daya siaga.",
-                fontSize = 10.5.sp,
+                fontSize = 11.5.sp,
                 color = TextTertiary,
-                lineHeight = 14.5.sp
+                lineHeight = 16.sp
             )
 
             // C-States List
@@ -132,7 +94,7 @@ fun CpuIdleCStatesGranularSheet(
                     Box(modifier = Modifier.padding(16.dp), contentAlignment = Alignment.Center) {
                         Text(
                             text = "Tidak ada status idle spesifik yang diekspos oleh driver kernel saat ini.",
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             color = TextSecondary,
                             textAlign = TextAlign.Center
                         )
@@ -141,7 +103,7 @@ fun CpuIdleCStatesGranularSheet(
             } else {
                 cpuIdle.states.forEach { state ->
                     val isAllowed = !state.isDisabled
-                    val stateAccent = if (isAllowed) AccentCyan else TextTertiary
+                    val stateAccent = if (isAllowed) primaryAccent else TextTertiary
 
                     Surface(
                         shape = RoundedCornerShape(12.dp),
@@ -164,16 +126,16 @@ fun CpuIdleCStatesGranularSheet(
                                     ) {
                                         Text(
                                             text = "Level ${state.index}",
-                                            fontSize = 9.sp,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = stateAccent,
-                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                         )
                                     }
                                     Spacer(Modifier.width(8.dp))
                                     Text(
                                         text = state.name.ifBlank { "State ${state.index}" },
-                                        fontSize = 12.5.sp,
+                                        fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = TextPrimary
                                     )
@@ -183,7 +145,7 @@ fun CpuIdleCStatesGranularSheet(
                                     Spacer(Modifier.height(3.dp))
                                     Text(
                                         text = state.desc,
-                                        fontSize = 10.sp,
+                                        fontSize = 11.5.sp,
                                         color = TextSecondary
                                     )
                                 }
@@ -195,18 +157,18 @@ fun CpuIdleCStatesGranularSheet(
                                 ) {
                                     Text(
                                         text = "Latensi: ${state.latencyUs} µs",
-                                        fontSize = 9.5.sp,
+                                        fontSize = 11.sp,
                                         fontFamily = FontFamily.Monospace,
                                         color = TextTertiary
                                     )
                                     Text(
                                         text = "•",
-                                        fontSize = 9.5.sp,
+                                        fontSize = 11.sp,
                                         color = TextTertiary
                                     )
                                     Text(
                                         text = "Residensi: ${state.residencyUs} µs",
-                                        fontSize = 9.5.sp,
+                                        fontSize = 11.sp,
                                         fontFamily = FontFamily.Monospace,
                                         color = TextTertiary
                                     )
@@ -219,8 +181,8 @@ fun CpuIdleCStatesGranularSheet(
                                     onToggleCStateDisabled(state.index, !allowed)
                                 },
                                 colors = SwitchDefaults.colors(
-                                    checkedThumbColor = AccentCyan,
-                                    checkedTrackColor = AccentCyan.copy(alpha = 0.35f),
+                                    checkedThumbColor = primaryAccent,
+                                    checkedTrackColor = primaryAccent.copy(alpha = 0.35f),
                                     uncheckedThumbColor = TextTertiary,
                                     uncheckedTrackColor = BgElevated
                                 )
@@ -248,16 +210,16 @@ fun CpuIdleCStatesGranularSheet(
                         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                             Text(
                                 text = "ARM PLL Hardware Power-Down",
-                                fontSize = 12.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = "Matikan PLL clock generator saat seluruh core dalam kluster berada di status idle.",
-                                fontSize = 10.sp,
+                                fontSize = 11.5.sp,
                                 color = TextSecondary,
-                                lineHeight = 13.5.sp
+                                lineHeight = 15.5.sp
                             )
                         }
 
@@ -280,7 +242,7 @@ fun CpuIdleCStatesGranularSheet(
                 onClick = onDismiss,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(44.dp),
+                    .heightIn(min = 48.dp),
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = BgSurfaceLowest,
@@ -288,10 +250,8 @@ fun CpuIdleCStatesGranularSheet(
                 ),
                 border = BorderStroke(1.dp, BorderSubtle)
             ) {
-                Text("Tutup Kustomisasi", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("Tutup Kustomisasi", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
             }
-
-            Spacer(Modifier.height(8.dp))
         }
     }
 }
@@ -300,7 +260,6 @@ fun CpuIdleCStatesGranularSheet(
 //  7B. CPU SETS MANUAL MATRIX SHEET (BOTTOM SHEET)
 // ============================================================
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CpuSetsManualMatrixSheet(
     cpuSets: CpuSetsInfo,
@@ -308,6 +267,7 @@ fun CpuSetsManualMatrixSheet(
     onToggleCore: (String, Int) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val primaryAccent = MaterialTheme.colorScheme.primary
     val totalCores = cpuSets.totalCoresCount.coerceIn(4, 16)
     val isBigCore = { coreId: Int ->
         clusters.any { (it.role.contains("Big", ignoreCase = true) || it.role.contains("Prime", ignoreCase = true) || it.role.contains("Performance", ignoreCase = true) || it.id > 0) && it.containsCore(coreId) }
@@ -315,65 +275,27 @@ fun CpuSetsManualMatrixSheet(
     }
 
     val groups = listOf(
-        Triple("top-app", "Top-App (Game & Aplikasi Aktif)", AccentCyan),
+        Triple("top-app", "Top-App (Game & Aplikasi Aktif)", primaryAccent),
         Triple("foreground", "Foreground (Aplikasi Latar Depan)", AccentBlue),
         Triple("background", "Background (Tugas Latar Belakang)", AccentOrange),
         Triple("system-background", "System Background (Daemon Kernel)", TextSecondary)
     )
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = BgCard,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = BorderGlass) }
+    LynxModalBottomSheet(
+        title = "Matriks Alokasi Core (CPU Sets)",
+        subtitle = "Isolasi thread & penugasan core ($totalCores Cores)",
+        onDismiss = onDismiss,
+        scrollableBody = true
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 10.dp)
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                    Text(
-                        text = "Matriks Alokasi Core (CPU Sets)",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    )
-                    Text(
-                        text = "Isolasi thread & penugasan core per-grup cgroup",
-                        fontSize = 11.sp,
-                        color = TextSecondary
-                    )
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = AccentCyan.copy(alpha = 0.15f),
-                    border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.4f))
-                ) {
-                    Text(
-                        text = "$totalCores Cores",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AccentCyan,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-            }
-
             Text(
                 text = "Ketuk core (C0-C${totalCores - 1}) pada masing-masing kelompok tugas untuk mengizinkan atau melarang thread berjalan pada inti fisik tersebut.",
-                fontSize = 10.5.sp,
+                fontSize = 11.5.sp,
                 color = TextTertiary,
-                lineHeight = 14.5.sp
+                lineHeight = 16.sp
             )
 
             // Groups
@@ -405,9 +327,10 @@ fun CpuSetsManualMatrixSheet(
                         ) {
                             Text(
                                 text = groupTitle,
-                                fontSize = 11.5.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = TextPrimary
+                                color = TextPrimary,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp)
                             )
                             Surface(
                                 shape = RoundedCornerShape(4.dp),
@@ -416,7 +339,7 @@ fun CpuSetsManualMatrixSheet(
                             ) {
                                 Text(
                                     text = "Core: ${assignedString.ifBlank { "0" }}",
-                                    fontSize = 9.sp,
+                                    fontSize = 11.sp,
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
                                     color = groupAccent,
@@ -442,7 +365,7 @@ fun CpuSetsManualMatrixSheet(
                                         onClick = { onToggleCore(groupKey, coreId) },
                                         modifier = Modifier
                                             .weight(1f)
-                                            .defaultMinSize(minHeight = 44.dp),
+                                            .defaultMinSize(minHeight = 48.dp),
                                         shape = RoundedCornerShape(8.dp),
                                         color = if (isAssigned) groupAccent.copy(alpha = 0.2f) else BgElevated,
                                         border = BorderStroke(
@@ -451,20 +374,20 @@ fun CpuSetsManualMatrixSheet(
                                         )
                                     ) {
                                         Column(
-                                            modifier = Modifier.padding(vertical = 6.dp, horizontal = 2.dp),
+                                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 2.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.Center
                                         ) {
                                             Text(
                                                 text = "C$coreId",
-                                                fontSize = 11.sp,
+                                                fontSize = 11.5.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = if (isAssigned) groupAccent else TextTertiary
                                             )
                                             Text(
                                                 text = roleLabel,
-                                                fontSize = 8.5.sp,
-                                                color = if (isAssigned) groupAccent.copy(alpha = 0.8f) else TextTertiary
+                                                fontSize = 11.sp,
+                                                color = if (isAssigned) groupAccent.copy(alpha = 0.85f) else TextTertiary
                                             )
                                         }
                                     }
@@ -480,7 +403,7 @@ fun CpuSetsManualMatrixSheet(
                 onClick = onDismiss,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(44.dp),
+                    .heightIn(min = 48.dp),
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = BgSurfaceLowest,
@@ -488,10 +411,8 @@ fun CpuSetsManualMatrixSheet(
                 ),
                 border = BorderStroke(1.dp, BorderSubtle)
             ) {
-                Text("Selesai & Tutup", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("Selesai & Tutup", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
             }
-
-            Spacer(Modifier.height(8.dp))
         }
     }
 }

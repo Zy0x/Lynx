@@ -5,14 +5,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import com.noir.lynx.core.locale.LynxText as Text
@@ -83,56 +86,55 @@ fun LynxSwitch(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
             .clip(RoundedCornerShape(14.dp))
             .clickable(enabled = enabled) {
-                if (onInfoClick != null) {
-                    onInfoClick()
-                } else {
-                    val now = System.currentTimeMillis()
-                    if (now - lastClickTime >= 150L) {
-                        lastClickTime = now
-                        lastInteractionTime = now
-                        val next = !displayChecked
-                        if (optimistic) {
-                            localChecked = next
-                        }
-                        onCheckedChange(next)
+                val now = System.currentTimeMillis()
+                if (now - lastClickTime >= 150L) {
+                    lastClickTime = now
+                    lastInteractionTime = now
+                    val next = !displayChecked
+                    if (optimistic) {
+                        localChecked = next
                     }
+                    onCheckedChange(next)
                 }
             }
-            .padding(vertical = 10.dp, horizontal = 4.dp),
+            .padding(vertical = 8.dp, horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(end = 14.dp)
+                .padding(end = 8.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = label,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = if (enabled) TextPrimary else TextTertiary,
-                )
-                if (onInfoClick != null) {
-                    Spacer(Modifier.width(6.dp))
-                    Icon(
-                        imageVector = Icons.Default.Info,
-                        contentDescription = stringResource(R.string.full_info_guide),
-                        tint = TextTertiary,
-                        modifier = Modifier.size(13.dp)
-                    )
-                }
-            }
+            Text(
+                text = label,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (enabled) TextPrimary else TextTertiary,
+            )
             if (subLabel != null) {
                 Text(
                     text = subLabel,
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
+                    fontSize = 12.sp,
+                    lineHeight = 16.5.sp,
                     color = TextSecondary,
                     modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+        }
+        if (onInfoClick != null) {
+            IconButton(
+                onClick = onInfoClick,
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Info,
+                    contentDescription = stringResource(R.string.full_info_guide),
+                    tint = TextSecondary,
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
@@ -152,7 +154,7 @@ fun LynxSwitch(
             enabled = enabled,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = BgDeepOled,
-                checkedTrackColor = AccentCyan,
+                checkedTrackColor = MaterialTheme.colorScheme.primary,
                 uncheckedThumbColor = TextSecondary,
                 uncheckedTrackColor = BgElevated,
                 uncheckedBorderColor = BorderSubtle,

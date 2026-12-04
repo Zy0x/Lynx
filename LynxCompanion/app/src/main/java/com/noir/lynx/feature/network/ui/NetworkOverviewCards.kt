@@ -2,9 +2,7 @@ package com.noir.lynx.feature.network.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -12,7 +10,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -24,9 +21,8 @@ import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.data.NetworkEngineInfo
 import com.noir.lynx.designsystem.card.LynxCapabilityBadge
 import com.noir.lynx.designsystem.card.LynxCard
-import com.noir.lynx.designsystem.card.LynxSectionDivider
-import com.noir.lynx.designsystem.card.LynxSectionHeader
 import com.noir.lynx.designsystem.controls.LynxActionButton
+import com.noir.lynx.designsystem.controls.LynxModalBottomSheet
 import com.noir.lynx.designsystem.theme.*
 import com.noir.lynx.ui.LynxViewModel
 import com.noir.lynx.ui.applyNetworkPreset
@@ -36,7 +32,6 @@ import com.noir.lynx.ui.probeNetworkLatency
 import com.noir.lynx.ui.refreshNetworkEngineAll
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NetworkHeroCard(
     uiState: LynxUiState,
@@ -114,12 +109,12 @@ internal fun NetworkHeroCard(
         action = {
             Surface(
                 onClick = { viewModel.refreshNetworkEngineAll(runPing = true) },
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(10.dp),
                 color = heroAccent.copy(alpha = 0.14f),
                 border = BorderStroke(0.7.dp, heroAccent.copy(alpha = 0.35f)),
-                modifier = Modifier.heightIn(min = 34.dp)
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                     Text(
                         text = when {
                             isWifi -> "● WI-FI"
@@ -128,7 +123,7 @@ internal fun NetworkHeroCard(
                             else -> "○ OFFLINE"
                         },
                         color = heroAccent,
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         softWrap = false
@@ -250,7 +245,7 @@ internal fun NetworkHeroCard(
             ) {
                 Text(
                     text = engine.radioLabel.ifBlank { "Wi-Fi & Jaringan Sistem" },
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     color = TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -397,7 +392,7 @@ internal fun NetworkHeroCard(
                         shape = RoundedCornerShape(10.dp),
                         color = BgElevated,
                         border = BorderStroke(0.7.dp, BorderSubtle),
-                        modifier = Modifier.weight(1f).heightIn(min = 46.dp)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -413,7 +408,7 @@ internal fun NetworkHeroCard(
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = "Interface (${engine.interfaces.size})",
-                                fontSize = 11.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = TextPrimary,
                                 maxLines = 1,
@@ -428,7 +423,7 @@ internal fun NetworkHeroCard(
                         shape = RoundedCornerShape(10.dp),
                         color = BgElevated,
                         border = BorderStroke(0.7.dp, BorderSubtle),
-                        modifier = Modifier.weight(1f).heightIn(min = 46.dp)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -444,7 +439,7 @@ internal fun NetworkHeroCard(
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = "Buka Ookla",
-                                fontSize = 11.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = TextPrimary,
                                 maxLines = 1,
@@ -477,9 +472,9 @@ private fun NetworkMetricTile(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Text(label, color = TextSecondary, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(value, color = valueColor, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(sub, color = TextSecondary, fontSize = 9.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sub, color = TextSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -509,11 +504,9 @@ internal fun NetworkPresetCard(
                 Triple("throughput", "Unduh Cepat", "Maksimalkan kecepatan unduh & streaming")
             )
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Max),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 presets.forEach { (key, title, desc) ->
                     val selected = activePreset.equals(key, ignoreCase = true)
@@ -528,30 +521,42 @@ internal fun NetworkPresetCard(
                         color = if (selected) accent.copy(alpha = 0.16f) else BgSurfaceLowest,
                         border = BorderStroke(if (selected) 1.2.dp else 0.7.dp, if (selected) accent else BorderSubtle),
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .heightIn(min = 68.dp)
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(
-                                text = title,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (selected) accent else TextPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = desc,
-                                fontSize = 9.5.sp,
-                                lineHeight = 13.sp,
-                                color = TextSecondary,
-                                maxLines = 3,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = title,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) accent else TextPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = desc,
+                                    fontSize = 11.sp,
+                                    lineHeight = 15.sp,
+                                    color = TextSecondary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (selected) {
+                                LynxCapabilityBadge("AKTIF", accent)
+                            }
                         }
                     }
                 }
@@ -560,183 +565,133 @@ internal fun NetworkPresetCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NetworkInterfacesBottomSheet(
     engine: NetworkEngineInfo,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val maxSheetHeight = (LocalConfiguration.current.screenHeightDp * 0.80f).dp
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = BgCard,
-        dragHandle = {
-            Surface(
-                modifier = Modifier
-                    .padding(vertical = 10.dp)
-                    .size(width = 36.dp, height = 4.dp),
-                shape = RoundedCornerShape(2.dp),
-                color = BorderSubtle
-            ) {}
-        }
+    LynxModalBottomSheet(
+        title = "Inspeksi Interface Jaringan Kernel",
+        subtitle = "${engine.interfaces.size} interface non-loopback dari /sys/class/net",
+        onDismiss = onDismiss
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = maxSheetHeight)
-                .navigationBarsPadding()
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = "Inspeksi Interface Jaringan Kernel",
-                        fontSize = 15.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    )
-                    Text(
-                        text = "${engine.interfaces.size} interface non-loopback dari /sys/class/net",
-                        fontSize = 11.sp,
-                        color = TextSecondary
-                    )
+            if (engine.interfaces.isEmpty()) {
+                Text(
+                    text = "Belum ada data interface. Ketuk refresh pada kartu monitor.",
+                    fontSize = 11.5.sp,
+                    color = TextSecondary
+                )
+            } else {
+                var activeOnly by remember { mutableStateOf(true) }
+                val activeIfaces = remember(engine.interfaces, engine.activeIface) {
+                    engine.interfaces.filter {
+                        it.state.equals("up", ignoreCase = true) ||
+                            (it.name == engine.activeIface && it.name.isNotBlank())
+                    }
                 }
-                IconButton(onClick = onDismiss, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup"), tint = TextSecondary)
-                }
-            }
-
-            HorizontalDivider(color = BorderGlass, thickness = 0.6.dp, modifier = Modifier.padding(top = 6.dp))
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (engine.interfaces.isEmpty()) {
-                    Text(
-                        text = "Belum ada data interface. Ketuk refresh pada kartu monitor.",
-                        fontSize = 11.5.sp,
-                        color = TextSecondary
-                    )
+                val visibleIfaces = if (activeOnly && activeIfaces.isNotEmpty()) {
+                    activeIfaces
                 } else {
-                    var activeOnly by remember { mutableStateOf(true) }
-                    val activeIfaces = remember(engine.interfaces, engine.activeIface) {
-                        engine.interfaces.filter {
-                            it.state.equals("up", ignoreCase = true) ||
-                                (it.name == engine.activeIface && it.name.isNotBlank())
-                        }
-                    }
-                    val visibleIfaces = if (activeOnly && activeIfaces.isNotEmpty()) {
-                        activeIfaces
-                    } else {
-                        engine.interfaces
-                    }
+                    engine.interfaces
+                }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(
-                            true to "Aktif / Utama (${activeIfaces.size})",
-                            false to "Semua (${engine.interfaces.size})"
-                        ).forEach { (isAct, label) ->
-                            val selected = activeOnly == isAct
-                            Surface(
-                                onClick = { activeOnly = isAct },
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (selected) AccentCyan.copy(alpha = 0.16f) else BgSurfaceLowest,
-                                border = BorderStroke(
-                                    if (selected) 1.2.dp else 0.7.dp,
-                                    if (selected) AccentCyan else BorderSubtle
-                                ),
-                                modifier = Modifier.weight(1f).heightIn(min = 44.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
-                                    Text(
-                                        text = label,
-                                        fontSize = 11.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) AccentCyan else TextSecondary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    visibleIfaces.forEach { iface ->
-                        val isPrimaryRoute = iface.name == engine.activeIface && iface.name.isNotBlank()
-                        val isUp = iface.state.equals("up", ignoreCase = true)
-                        val rowAccent = when {
-                            isPrimaryRoute -> AccentCyan
-                            isUp -> AccentGreen
-                            else -> TextSecondary
-                        }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(
+                        true to "Aktif / Utama (${activeIfaces.size})",
+                        false to "Semua (${engine.interfaces.size})"
+                    ).forEach { (isAct, label) ->
+                        val selected = activeOnly == isAct
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = BgSurfaceLowest,
+                            onClick = { activeOnly = isAct },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (selected) AccentCyan.copy(alpha = 0.16f) else BgSurfaceLowest,
                             border = BorderStroke(
-                                0.7.dp,
-                                if (isPrimaryRoute) AccentCyan.copy(alpha = 0.45f) else BorderSubtle
+                                if (selected) 1.2.dp else 0.7.dp,
+                                if (selected) AccentCyan else BorderSubtle
                             ),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                         ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = iface.name,
-                                            fontSize = 13.sp,
-                                            fontFamily = FontFamily.Monospace,
-                                            fontWeight = FontWeight.Bold,
-                                            color = TextPrimary
-                                        )
-                                        LynxCapabilityBadge(iface.kind.uppercase(), AccentBlue)
-                                        if (isPrimaryRoute) {
-                                            LynxCapabilityBadge("RUTE UTAMA", AccentCyan)
-                                        }
-                                    }
-                                    LynxCapabilityBadge(iface.state.uppercase(), rowAccent)
-                                }
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
                                 Text(
-                                    text = "MTU ${iface.mtu} • Antrean ${iface.rxQueues} RX / ${iface.txQueues} TX • RPS ${if (iface.rpsWritable) "Writable" else "N/A"}" +
-                                        if (iface.qdisc.isNotBlank()) " • Qdisc ${iface.qdisc}" else "",
-                                    fontSize = 10.5.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = TextSecondary
+                                    text = label,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) AccentCyan else TextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
                     }
                 }
-                LynxActionButton(
-                    text = "Tutup Panel Interface",
-                    accentColor = AccentCyan,
-                    onClick = onDismiss
-                )
+
+                visibleIfaces.forEach { iface ->
+                    val isPrimaryRoute = iface.name == engine.activeIface && iface.name.isNotBlank()
+                    val isUp = iface.state.equals("up", ignoreCase = true)
+                    val rowAccent = when {
+                        isPrimaryRoute -> AccentCyan
+                        isUp -> AccentGreen
+                        else -> TextSecondary
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = BgSurfaceLowest,
+                        border = BorderStroke(
+                            0.7.dp,
+                            if (isPrimaryRoute) AccentCyan.copy(alpha = 0.45f) else BorderSubtle
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = iface.name,
+                                        fontSize = 13.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextPrimary
+                                    )
+                                    LynxCapabilityBadge(iface.kind.uppercase(), AccentBlue)
+                                    if (isPrimaryRoute) {
+                                        LynxCapabilityBadge("RUTE UTAMA", AccentCyan)
+                                    }
+                                }
+                                LynxCapabilityBadge(iface.state.uppercase(), rowAccent)
+                            }
+                            Text(
+                                text = "MTU ${iface.mtu} • Antrean ${iface.rxQueues} RX / ${iface.txQueues} TX • RPS ${if (iface.rpsWritable) "Writable" else "N/A"}" +
+                                    if (iface.qdisc.isNotBlank()) " • Qdisc ${iface.qdisc}" else "",
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = TextSecondary
+                            )
+                        }
+                    }
+                }
             }
+            LynxActionButton(
+                text = "Tutup Panel Interface",
+                accentColor = AccentCyan,
+                onClick = onDismiss
+            )
         }
     }
 }

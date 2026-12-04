@@ -152,6 +152,13 @@ fun MainDashboard(
         android.util.Log.i("LynxNavigation", "system-back toolsCategory=$selectedToolsCategory")
         selectedToolsCategory = null
     }
+    BackHandler(
+        enabled = uiState.currentTab in 1..3 &&
+            uiState.selectedTuningCategory == null &&
+            selectedToolsCategory == null
+    ) {
+        viewModel.switchTab(0)
+    }
     LaunchedEffect(selectedToolsCategory) {
         toolsSubscreenLazyState.scrollToItem(0)
     }
@@ -167,14 +174,10 @@ fun MainDashboard(
     var editingRule by remember { mutableStateOf<AppProfileRule?>(null) }
     var selectedTargetProfile by remember { mutableStateOf("performance") }
 
-    val currentAccent = when (uiState.selectedAccent) {
-        "blue" -> AccentBlue
-        "purple" -> AccentPurple
-        "orange" -> AccentOrange
-        "red" -> AccentRed
-        "green" -> AccentGreen
-        else -> AccentCyan
-    }
+    val currentAccent = resolveAccentColor(uiState.selectedAccent)
+    val showBottomDock = !(uiState.currentTab == 1 && uiState.selectedTuningCategory != null) &&
+        !(uiState.currentTab == 2 && selectedToolsCategory != null)
+    val snackbarHostState = LocalLynxSnackbar.current
 
     // ── Edit App Profile Rule Dialog (Modular Zen) ──────────
     if (editingRule != null) {
@@ -284,24 +287,55 @@ fun MainDashboard(
             )
         }
 
-        // ── 2. Subtle Bottom Atmospheric Vignette (Soft content pass-through) ──
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(115.dp)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.Transparent,
-                            BgDeepOled.copy(alpha = 0.55f),
-                            BgDeepOled.copy(alpha = 0.92f)
+        // ── 2. Bottom Vignette & Capsule Dock ONLY on Top-Level Hub Tabs ──────
+        if (showBottomDock) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(115.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.Transparent,
+                                BgDeepOled.copy(alpha = 0.55f),
+                                BgDeepOled.copy(alpha = 0.92f)
+                            )
                         )
                     )
-                )
-        )
+            )
+            LynxBottomNavigationDock(uiState.currentTab, currentAccent) { index -> viewModel.switchTab(index) }
+        }
 
-        // ── 3. Model 1: Floating Dynamic Capsule Dock (True Overlay) ────────
-        LynxBottomNavigationDock(uiState.currentTab, currentAccent) { index -> viewModel.switchTab(index) }
+        // ── 3. Material Design 3 SnackbarHost ──────────────────────────
+        if (snackbarHostState != null) {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = if (showBottomDock) 88.dp else 16.dp)
+            ) { data ->
+                Snackbar(
+                    containerColor = BgElevated,
+                    contentColor = TextPrimary,
+                    shape = RoundedCornerShape(14.dp),
+                    action = data.visuals.actionLabel?.let { label ->
+                        {
+                            TextButton(onClick = { data.performAction() }) {
+                                Text(label, color = currentAccent, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                ) {
+                    Text(
+                        text = data.visuals.message,
+                        color = TextPrimary,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp
+                    )
+                }
+            }
+        }
     }
 }
