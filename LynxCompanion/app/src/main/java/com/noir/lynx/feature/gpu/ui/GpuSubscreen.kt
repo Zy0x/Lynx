@@ -139,7 +139,7 @@ fun LazyListScope.tuningGpuCategoryItems(
                 GpuCollapsibleSection(
                     title = "Driver Hardware Kernel",
                     subtitle = kernelSub,
-                    accentColor = com.noir.lynx.designsystem.theme.AccentOrange,
+                    accentColor = MaterialTheme.colorScheme.primary,
                     badge = "KERNEL HAL",
                     defaultExpanded = false
                 ) {
@@ -175,7 +175,7 @@ fun LazyListScope.tuningGpuCategoryItems(
                 GpuCollapsibleSection(
                     title = "Compositor & Pipeline HWUI",
                     subtitle = "Backend render Vulkan, buffer swapchain & shader cache",
-                    accentColor = com.noir.lynx.designsystem.theme.AccentPurple,
+                    accentColor = MaterialTheme.colorScheme.primary,
                     badge = "RENDER ENGINE",
                     defaultExpanded = false
                 ) {
@@ -233,7 +233,7 @@ fun LazyListScope.tuningGpuCategoryItems(
                 GpuSectionHeader(
                     title = "Refresh Rate & Skala Render",
                     subtitle = "Mode fisik panel HWC, Auto Dynamic, FPS Unlocker & Render Scale",
-                    accentColor = com.noir.lynx.designsystem.theme.AccentGreen,
+                    accentColor = MaterialTheme.colorScheme.primary,
                     badge = "DISPLAY HZ"
                 )
             }
@@ -290,7 +290,7 @@ fun LazyListScope.tuningGpuCategoryItems(
                 GpuSectionHeader(
                     title = "Analisis Frame SurfaceFlinger",
                     subtitle = "Perekam frame BLAST, kalkulasi jank 1% low & log sesi",
-                    accentColor = com.noir.lynx.designsystem.theme.AccentPurple,
+                    accentColor = MaterialTheme.colorScheme.primary,
                     badge = "BLAST RECORDER"
                 )
             }
@@ -429,12 +429,12 @@ fun GpuSectionHeader(
                 modifier = Modifier
                     .size(width = 3.dp, height = 18.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(accentColor)
+                    .background(TextSecondary.copy(alpha = 0.5f))
             )
             Column {
                 Text(
                     text = title.uppercase(),
-                    color = TextPrimary,
+                    color = TextSecondary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.8.sp
@@ -449,12 +449,12 @@ fun GpuSectionHeader(
         if (badge != null) {
             Surface(
                 shape = RoundedCornerShape(6.dp),
-                color = accentColor.copy(alpha = 0.12f),
-                border = BorderStroke(0.6.dp, accentColor.copy(alpha = 0.35f))
+                color = BgElevated,
+                border = BorderStroke(0.6.dp, BorderSubtle)
             ) {
                 Text(
                     text = badge,
-                    color = accentColor,
+                    color = TextSecondary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
@@ -491,7 +491,7 @@ fun GpuCollapsibleSection(
         color = BgHeroSurface,
         border = BorderStroke(
             0.8.dp,
-            if (isExpanded) accentColor.copy(alpha = 0.45f) else BorderSubtle
+            if (isExpanded) accentColor.copy(alpha = 0.35f) else BorderSubtle
         ),
         modifier = modifier
             .fillMaxWidth()
@@ -519,7 +519,7 @@ fun GpuCollapsibleSection(
                         modifier = Modifier
                             .size(width = 3.dp, height = 20.dp)
                             .clip(RoundedCornerShape(2.dp))
-                            .background(accentColor)
+                            .background(if (isExpanded) accentColor else TextSecondary.copy(alpha = 0.5f))
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -545,12 +545,12 @@ fun GpuCollapsibleSection(
                     if (badge != null) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = accentColor.copy(alpha = 0.12f),
-                            border = BorderStroke(0.6.dp, accentColor.copy(alpha = 0.35f))
+                            color = BgElevated,
+                            border = BorderStroke(0.6.dp, BorderSubtle)
                         ) {
                             Text(
                                 text = badge,
-                                color = accentColor,
+                                color = TextSecondary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)

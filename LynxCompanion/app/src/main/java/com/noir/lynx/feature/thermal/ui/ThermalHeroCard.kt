@@ -55,12 +55,11 @@ internal fun ThermalHeroCard(uiState: LynxUiState) {
         ThermalEngineMode.DEFAULT_OEM -> "Proteksi standar pabrik • OEM throttling aktif"
         ThermalEngineMode.CUSTOM -> "Mitigasi termal dikustomisasi mandiri oleh pengguna"
     }
-    val heroAccent = when (mode) {
-        ThermalEngineMode.HARDWARE_SAFETY_DOMINANT -> AccentRed
-        ThermalEngineMode.THERMAL_STABLE -> AccentCyan
-        ThermalEngineMode.PERFORMANCE -> AccentOrange
-        ThermalEngineMode.DEFAULT_OEM -> AccentGreen
-        ThermalEngineMode.CUSTOM -> AccentCyan
+    val primaryAccent = MaterialTheme.colorScheme.primary
+    val heroAccent = when {
+        isDominant -> SemanticDanger
+        mode == ThermalEngineMode.PERFORMANCE -> SemanticWarn
+        else -> primaryAccent
     }
     val heroIcon = when (mode) {
         ThermalEngineMode.HARDWARE_SAFETY_DOMINANT -> Icons.Default.LocalFireDepartment
@@ -83,7 +82,7 @@ internal fun ThermalHeroCard(uiState: LynxUiState) {
             0.8.dp,
             Brush.verticalGradient(
                 listOf(
-                    animatedAccent.copy(alpha = 0.28f),
+                    animatedAccent.copy(alpha = 0.35f),
                     BorderSubtle
                 )
             )
@@ -135,7 +134,7 @@ internal fun ThermalHeroCard(uiState: LynxUiState) {
                 Surface(
                     shape = RoundedCornerShape(6.dp),
                     color = animatedAccent.copy(alpha = 0.12f),
-                    border = BorderStroke(0.5.dp, animatedAccent.copy(alpha = 0.35f))
+                    border = BorderStroke(0.8.dp, animatedAccent.copy(alpha = 0.35f))
                 ) {
                     Text(
                         text = statusText,
@@ -157,8 +156,8 @@ internal fun ThermalHeroCard(uiState: LynxUiState) {
             ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = animatedAccent.copy(alpha = 0.10f),
-                    border = BorderStroke(0.6.dp, animatedAccent.copy(alpha = 0.25f)),
+                    color = animatedAccent.copy(alpha = 0.12f),
+                    border = BorderStroke(0.8.dp, animatedAccent.copy(alpha = 0.35f)),
                     modifier = Modifier.size(44.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -194,14 +193,14 @@ internal fun ThermalHeroCard(uiState: LynxUiState) {
 
                 // Reassuring Live Peak Temperature Pill
                 val tempAccent = when {
-                    maxTemp >= 60f -> AccentRed
-                    maxTemp >= 48f -> AccentOrange
-                    else -> AccentGreen
+                    maxTemp >= 60f -> SemanticDanger
+                    maxTemp >= 45f -> SemanticWarn
+                    else -> SemanticSafe
                 }
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = tempAccent.copy(alpha = 0.12f),
-                    border = BorderStroke(0.6.dp, tempAccent.copy(alpha = 0.35f))
+                    border = BorderStroke(0.8.dp, tempAccent.copy(alpha = 0.35f))
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
@@ -236,7 +235,7 @@ internal fun ThermalHeroCard(uiState: LynxUiState) {
                 Icon(
                     imageVector = if (isDominant) Icons.Default.Shield else Icons.Default.CheckCircle,
                     contentDescription = null,
-                    tint = if (isDominant) AccentGreen else AccentCyan.copy(alpha = 0.8f),
+                    tint = if (isDominant) SemanticSafe else primaryAccent.copy(alpha = 0.85f),
                     modifier = Modifier.size(13.dp)
                 )
                     Text(

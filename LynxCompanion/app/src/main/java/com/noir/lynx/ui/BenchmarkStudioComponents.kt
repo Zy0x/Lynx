@@ -42,6 +42,7 @@ fun BenchmarkStudioDialog(
     uiState: LynxUiState,
     viewModel: LynxViewModel
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     val result = uiState.benchmarkResult
     val isRunning = uiState.isBenchmarking
     val context = LocalContext.current
@@ -78,12 +79,12 @@ fun BenchmarkStudioDialog(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = AccentPurple.copy(alpha = 0.2f),
-                        border = BorderStroke(1.dp, AccentPurple.copy(alpha = 0.5f)),
+                        color = BgElevated,
+                        border = BorderStroke(0.8.dp, BorderSubtle),
                         modifier = Modifier.size(36.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Speed, contentDescription = null, tint = AccentPurple, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Default.Speed, contentDescription = null, tint = primary, modifier = Modifier.size(20.dp))
                         }
                     }
                     Spacer(Modifier.width(10.dp))
@@ -144,12 +145,12 @@ fun BenchmarkStudioDialog(
                         }
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = AccentCyan.copy(alpha = 0.15f),
-                            border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.35f))
+                            color = BgSurfaceLowest,
+                            border = BorderStroke(0.8.dp, BorderSubtle)
                         ) {
                             Text(
                                 text = uiState.state.activeProfile.uppercase(),
-                                color = AccentCyan,
+                                color = TextSecondary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
@@ -162,7 +163,7 @@ fun BenchmarkStudioDialog(
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = BgElevated,
-                        border = BorderStroke(0.8.dp, AccentOrange.copy(alpha = 0.45f)),
+                        border = BorderStroke(0.8.dp, SemanticWarn.copy(alpha = 0.45f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp)
@@ -180,7 +181,7 @@ fun BenchmarkStudioDialog(
                                         (1f - (cur / total)).coerceIn(0f, 1f)
                                     },
                                     modifier = Modifier.size(72.dp),
-                                    color = AccentOrange,
+                                    color = SemanticWarn,
                                     trackColor = BgDeepOled,
                                     strokeWidth = 5.dp
                                 )
@@ -207,8 +208,8 @@ fun BenchmarkStudioDialog(
                             )
                             OutlinedButton(
                                 onClick = { viewModel.cancelBenchmark() },
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentRed),
-                                border = BorderStroke(0.8.dp, AccentRed.copy(alpha = 0.5f)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = SemanticDanger),
+                                border = BorderStroke(0.8.dp, SemanticDanger.copy(alpha = 0.5f)),
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier.heightIn(min = 48.dp)
                             ) {
@@ -222,7 +223,7 @@ fun BenchmarkStudioDialog(
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = BgElevated,
-                        border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.35f)),
+                        border = BorderStroke(0.8.dp, BorderSubtle),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
@@ -236,9 +237,9 @@ fun BenchmarkStudioDialog(
                                     Text(
                                         text = "${result.averageFps} FPS",
                                         color = when {
-                                            result.averageFps >= 50f -> AccentCyan
-                                            result.averageFps >= 35f -> AccentGreen
-                                            else -> AccentOrange
+                                            result.averageFps >= 50f -> SemanticSafe
+                                            result.averageFps >= 35f -> primary
+                                            else -> SemanticWarn
                                         },
                                         fontSize = 24.sp,
                                         fontWeight = FontWeight.ExtraBold
@@ -260,9 +261,9 @@ fun BenchmarkStudioDialog(
                             Spacer(Modifier.height(8.dp))
 
                             val (verdictText, verdictColor) = when {
-                                result.jankyFramesPercent <= 5f -> "Ultra Smooth — Frame Pacing Sangat Stabil" to AccentGreen
-                                result.jankyFramesPercent <= 15f -> "Sangat Baik — Stabilitas Tinggi" to AccentCyan
-                                else -> "Variasi Frametime Terdeteksi" to AccentOrange
+                                result.jankyFramesPercent <= 5f -> "Ultra Smooth — Frame Pacing Sangat Stabil" to SemanticSafe
+                                result.jankyFramesPercent <= 15f -> "Sangat Baik — Stabilitas Tinggi" to primary
+                                else -> "Variasi Frametime Terdeteksi" to SemanticWarn
                             }
                             Text(
                                 text = verdictText,
@@ -275,16 +276,16 @@ fun BenchmarkStudioDialog(
 
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            BenchmarkMetricTile("1% LOW FPS", "${result.fps1PercentLow} FPS", AccentCyan, Modifier.weight(1f))
-                            BenchmarkMetricTile("0.1% LOW FPS", "${result.fps01PercentLow} FPS", AccentBlue, Modifier.weight(1f))
+                            BenchmarkMetricTile("1% LOW FPS", "${result.fps1PercentLow} FPS", primary, Modifier.weight(1f))
+                            BenchmarkMetricTile("0.1% LOW FPS", "${result.fps01PercentLow} FPS", TextPrimary, Modifier.weight(1f))
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            BenchmarkMetricTile("FRAMETIME JITTER", "±${result.frametimeJitterMs} ms", AccentPurple, Modifier.weight(1f))
-                            BenchmarkMetricTile("JANKY FRAMES", "${result.jankyFramesCount} (${result.jankyFramesPercent}%)", if (result.jankyFramesPercent > 10f) AccentRed else AccentGreen, Modifier.weight(1f))
+                            BenchmarkMetricTile("FRAMETIME JITTER", "±${result.frametimeJitterMs} ms", TextPrimary, Modifier.weight(1f))
+                            BenchmarkMetricTile("JANKY FRAMES", "${result.jankyFramesCount} (${result.jankyFramesPercent}%)", if (result.jankyFramesPercent > 10f) SemanticDanger else SemanticSafe, Modifier.weight(1f))
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            BenchmarkMetricTile("MIN LATENCY", "${result.minFrametimeMs} ms", AccentGreen, Modifier.weight(1f))
-                            BenchmarkMetricTile("MAX SPIKE", "${result.maxFrametimeMs} ms", AccentOrange, Modifier.weight(1f))
+                            BenchmarkMetricTile("MIN LATENCY", "${result.minFrametimeMs} ms", SemanticSafe, Modifier.weight(1f))
+                            BenchmarkMetricTile("MAX SPIKE", "${result.maxFrametimeMs} ms", SemanticWarn, Modifier.weight(1f))
                         }
                     }
 
@@ -323,8 +324,8 @@ fun BenchmarkStudioDialog(
                                 Text("DISTRIBUSI FRAMETIME (${result.sampledFrames} FRAMES)", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(4.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("16.6ms (60 FPS)", color = AccentGreen, fontSize = 11.sp)
-                                    Text("33.3ms (30 FPS)", color = AccentOrange, fontSize = 11.sp)
+                                    Text("16.6ms (60 FPS)", color = SemanticSafe, fontSize = 11.sp)
+                                    Text("33.3ms (30 FPS)", color = SemanticWarn, fontSize = 11.sp)
                                 }
                                 Spacer(Modifier.height(8.dp))
                                 FrametimeCanvasChart(frametimes = result.frametimes, modifier = Modifier.fillMaxWidth().height(100.dp))
@@ -341,8 +342,8 @@ fun BenchmarkStudioDialog(
                             val isSel = selectedDuration == sec
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (isSel) AccentPurple.copy(alpha = 0.25f) else BgElevated,
-                                border = BorderStroke(0.8.dp, if (isSel) AccentPurple else BorderSubtle),
+                                color = if (isSel) primary.copy(alpha = 0.12f) else BgElevated,
+                                border = BorderStroke(0.8.dp, if (isSel) primary else BorderSubtle),
                                 modifier = Modifier
                                     .weight(1f)
                                     .defaultMinSize(minHeight = 48.dp)
@@ -358,7 +359,7 @@ fun BenchmarkStudioDialog(
                                 ) {
                                     Text(
                                         text = label,
-                                        color = if (isSel) AccentPurple else TextSecondary,
+                                        color = if (isSel) primary else TextSecondary,
                                         fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
                                         fontSize = 12.sp
                                     )
@@ -369,15 +370,15 @@ fun BenchmarkStudioDialog(
 
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = AccentCyan.copy(alpha = 0.08f),
-                        border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.25f)),
+                        color = primary.copy(alpha = 0.10f),
+                        border = BorderStroke(0.8.dp, primary.copy(alpha = 0.25f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
                             Modifier.padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.Info, null, tint = AccentCyan, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Info, null, tint = primary, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = "Setelah menekan Mulai, beralihlah ke game untuk menguji kestabilan frame pacing.",
@@ -426,7 +427,7 @@ fun BenchmarkStudioDialog(
 
                         Button(
                             onClick = { viewModel.startBenchmark(selectedDuration, uiState.benchmarkTargetPackage) },
-                            colors = ButtonDefaults.buttonColors(containerColor = AccentPurple),
+                            colors = ButtonDefaults.buttonColors(containerColor = primary, contentColor = BgDeepOled),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
@@ -438,7 +439,7 @@ fun BenchmarkStudioDialog(
                 } else {
                     Button(
                         onClick = { viewModel.startBenchmark(selectedDuration, uiState.benchmarkTargetPackage) },
-                        colors = ButtonDefaults.buttonColors(containerColor = AccentPurple),
+                        colors = ButtonDefaults.buttonColors(containerColor = primary, contentColor = BgDeepOled),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -484,6 +485,7 @@ fun FrametimeCanvasChart(
     frametimes: List<Float>,
     modifier: Modifier = Modifier
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     Canvas(modifier = modifier) {
         if (frametimes.isEmpty()) return@Canvas
 
@@ -495,14 +497,14 @@ fun FrametimeCanvasChart(
         val y30fps = h - ((33.33f / maxVal) * h).coerceIn(0f, h)
 
         drawLine(
-            color = Color(0x6610B981),
+            color = SemanticSafe.copy(alpha = 0.45f),
             start = Offset(0f, y60fps),
             end = Offset(w, y60fps),
             strokeWidth = 1.5f
         )
 
         drawLine(
-            color = Color(0x66FF9F2E),
+            color = SemanticWarn.copy(alpha = 0.45f),
             start = Offset(0f, y30fps),
             end = Offset(w, y30fps),
             strokeWidth = 1.5f
@@ -525,7 +527,7 @@ fun FrametimeCanvasChart(
 
             if (ft > 33.33f) {
                 drawCircle(
-                    color = AccentRed,
+                    color = SemanticDanger,
                     radius = 3f,
                     center = Offset(x, y)
                 )
@@ -534,7 +536,7 @@ fun FrametimeCanvasChart(
 
         drawPath(
             path = path,
-            color = AccentCyan,
+            color = primary,
             style = Stroke(width = 2f)
         )
     }

@@ -180,7 +180,7 @@ fun CpuTopologySpecCard(
                                 text = cciText,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = primaryAccent,
+                                color = TextPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -232,13 +232,8 @@ fun CpuTopologySpecCard(
                     val minMhz = freqs.minOrNull() ?: 0
                     val maxMhz = freqs.maxOrNull() ?: 0
                     val count = freqs.size
-                    val isPrimeCluster = cluster.role.contains("Prime", ignoreCase = true)
                     val isPerfCluster = cluster.id > 0
-                    val clusterColor = when {
-                        isPrimeCluster -> AccentPurple
-                        isPerfCluster -> AccentOrange
-                        else -> AccentGreen
-                    }
+                    val clusterColor = primaryAccent
                     val isExpanded = expandedClusters[cluster.id] ?: true
                     val rotAngle by animateFloatAsState(targetValue = if (isExpanded) 180f else 0f, label = "rot")
 
@@ -257,7 +252,7 @@ fun CpuTopologySpecCard(
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = BgSurfaceLowest,
-                        border = BorderStroke(0.6.dp, if (isExpanded) clusterColor.copy(alpha = 0.45f) else BorderSubtle),
+                        border = BorderStroke(0.6.dp, BorderSubtle),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
@@ -279,14 +274,14 @@ fun CpuTopologySpecCard(
                                 ) {
                                     Surface(
                                         shape = RoundedCornerShape(6.dp),
-                                        color = clusterColor.copy(alpha = 0.15f),
-                                        border = BorderStroke(0.5.dp, clusterColor.copy(alpha = 0.35f))
+                                        color = BgElevated,
+                                        border = BorderStroke(0.5.dp, BorderSubtle)
                                     ) {
                                         Text(
                                             text = if (isPerfCluster) "Big" else "Little",
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = clusterColor,
+                                            color = TextSecondary,
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                         )
                                     }
@@ -303,7 +298,7 @@ fun CpuTopologySpecCard(
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         fontFamily = FontFamily.Monospace,
-                                        color = clusterColor
+                                        color = TextPrimary
                                     )
                                     Icon(
                                         imageVector = Icons.Default.ExpandMore,
@@ -363,7 +358,7 @@ fun CpuTopologySpecCard(
                                                             modifier = Modifier.weight(1f)
                                                         ) {
                                                             Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                                                Text("${item.freqMhz} MHz", fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = clusterColor)
+                                                                Text("${item.freqMhz} MHz", fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = TextPrimary)
                                                                 Text(String.format(Locale.US, "%.1f%%", item.percentage), fontSize = 11.sp, color = TextSecondary)
                                                             }
                                                         }

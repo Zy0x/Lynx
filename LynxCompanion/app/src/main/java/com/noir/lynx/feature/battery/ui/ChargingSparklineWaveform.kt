@@ -32,10 +32,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.R
-import com.noir.lynx.designsystem.theme.AccentCyan
-import com.noir.lynx.designsystem.theme.AccentGreen
 import com.noir.lynx.designsystem.theme.BgSurfaceLowest
 import com.noir.lynx.designsystem.theme.BorderSubtle
+import com.noir.lynx.designsystem.theme.TextPrimary
 import com.noir.lynx.designsystem.theme.TextSecondary
 
 /**
@@ -83,7 +82,7 @@ fun ChargingSparklineWaveform(
                     text = if (currentMa > 0) "+$currentMa mA" else "$currentMa mA",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
-                    color = if (currentMa > 0) AccentGreen else AccentCyan
+                    color = if (currentMa != 0) accentColor else TextPrimary
                 )
             }
             Spacer(Modifier.height(6.dp))

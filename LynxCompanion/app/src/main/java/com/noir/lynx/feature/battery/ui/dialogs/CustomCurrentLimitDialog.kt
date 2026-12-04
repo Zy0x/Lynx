@@ -37,7 +37,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.R
-import com.noir.lynx.designsystem.theme.AccentCyan
 import com.noir.lynx.designsystem.theme.BgCard
 import com.noir.lynx.designsystem.theme.BgDeepOled
 import com.noir.lynx.designsystem.theme.BgModalSheet
@@ -56,6 +55,7 @@ fun CustomCurrentLimitDialog(
     onDismiss: () -> Unit
 ) {
     var textVal by remember { mutableStateOf(currentLimitMa.toString()) }
+    val primaryAccent = MaterialTheme.colorScheme.primary
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = BgModalSheet,
@@ -63,15 +63,15 @@ fun CustomCurrentLimitDialog(
         icon = {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = AccentCyan.copy(alpha = 0.14f),
-                border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.35f)),
+                color = primaryAccent.copy(alpha = 0.12f),
+                border = BorderStroke(0.8.dp, primaryAccent.copy(alpha = 0.35f)),
                 modifier = Modifier.size(46.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Default.Tune,
                         contentDescription = null,
-                        tint = AccentCyan,
+                        tint = primaryAccent,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -111,13 +111,13 @@ fun CustomCurrentLimitDialog(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = BgCard,
                         unfocusedContainerColor = BgCard,
-                        focusedBorderColor = AccentCyan,
+                        focusedBorderColor = primaryAccent,
                         unfocusedBorderColor = BorderSubtle,
-                        focusedLabelColor = AccentCyan,
+                        focusedLabelColor = primaryAccent,
                         unfocusedLabelColor = TextSecondary,
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary,
-                        cursorColor = AccentCyan
+                        cursorColor = primaryAccent
                     )
                 )
                 Spacer(Modifier.height(6.dp))
@@ -136,7 +136,7 @@ fun CustomCurrentLimitDialog(
                     onConfirm(ma)
                 },
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = AccentCyan, contentColor = BgDeepOled),
+                colors = ButtonDefaults.buttonColors(containerColor = primaryAccent, contentColor = BgDeepOled),
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Text(stringResource(R.string.action_apply), fontWeight = FontWeight.Bold, fontSize = 13.sp)

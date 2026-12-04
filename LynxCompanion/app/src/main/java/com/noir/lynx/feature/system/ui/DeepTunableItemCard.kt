@@ -55,6 +55,7 @@ fun DeepTunableItemCard(
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
     val haptic = LocalHapticFeedback.current
+    val primary = MaterialTheme.colorScheme.primary
 
     var editValue by remember(tunable.path) { mutableStateOf(tunable.value) }
     var sliderValue by remember(tunable.path) {
@@ -112,35 +113,27 @@ fun DeepTunableItemCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    // Category Badge
-                    val catColor = when {
-                        tunable.category.contains("CPU", true) || tunable.category.contains("Penjadwal", true) -> AccentCyan
-                        tunable.category.contains("GPU", true) || tunable.category.contains("Grafis", true) -> AccentPurple
-                        tunable.category.contains("Memory", true) || tunable.category.contains("VM", true) || tunable.category.contains("RAM", true) -> AccentBlue
-                        tunable.category.contains("Storage", true) || tunable.category.contains("I/O", true) || tunable.category.contains("Penyimpanan", true) -> AccentOrange
-                        tunable.category.contains("Power", true) || tunable.category.contains("Thermal", true) || tunable.category.contains("Baterai", true) -> AccentGreen
-                        else -> AccentCyan
-                    }
-
+                    // Category Badge (calm neutral metadata badge)
                     Surface(
-                        shape = RoundedCornerShape(5.dp),
-                        color = catColor.copy(alpha = 0.12f),
-                        border = BorderStroke(0.6.dp, catColor.copy(alpha = 0.35f))
+                        shape = RoundedCornerShape(6.dp),
+                        color = BgElevated,
+                        border = BorderStroke(0.6.dp, BorderSubtle)
                     ) {
                         Text(
                             text = localizedUiText(tunable.category),
-                            color = catColor,
+                            color = TextSecondary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp)
                         )
                     }
 
-                    // Writable Lock Status Indicator
+                    // Writable Lock Status Indicator (R/W safe vs neutral read-only lock)
+                    val lockBadgeColor = if (tunable.writable) SemanticSafe else TextTertiary
                     Surface(
-                        shape = RoundedCornerShape(5.dp),
-                        color = if (tunable.writable) AccentGreen.copy(alpha = 0.12f) else Color.Red.copy(alpha = 0.12f),
-                        border = BorderStroke(0.6.dp, if (tunable.writable) AccentGreen.copy(alpha = 0.35f) else Color.Red.copy(alpha = 0.3f))
+                        shape = RoundedCornerShape(6.dp),
+                        color = if (tunable.writable) SemanticSafe.copy(alpha = 0.12f) else BgElevated,
+                        border = BorderStroke(0.6.dp, if (tunable.writable) SemanticSafe.copy(alpha = 0.30f) else BorderSubtle)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -150,12 +143,12 @@ fun DeepTunableItemCard(
                             Icon(
                                 imageVector = if (tunable.writable) Icons.Default.LockOpen else Icons.Default.Lock,
                                 contentDescription = null,
-                                tint = if (tunable.writable) AccentGreen else Color(0xFFFF5252),
+                                tint = lockBadgeColor,
                                 modifier = Modifier.size(11.dp)
                             )
                             Text(
                                 text = if (tunable.writable) "R/W" else "KUNCI",
-                                color = if (tunable.writable) AccentGreen else Color(0xFFFF5252),
+                                color = lockBadgeColor,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -243,12 +236,12 @@ fun DeepTunableItemCard(
                                 )
                                 Surface(
                                     shape = RoundedCornerShape(5.dp),
-                                    color = AccentCyan.copy(alpha = 0.15f),
-                                    border = BorderStroke(0.6.dp, AccentCyan.copy(alpha = 0.35f))
+                                    color = primary.copy(alpha = 0.12f),
+                                    border = BorderStroke(0.6.dp, primary.copy(alpha = 0.30f))
                                 ) {
                                     Text(
                                         text = "Aktif: ${tunable.value.ifBlank { "Default" }}",
-                                        color = AccentCyan,
+                                        color = primary,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
@@ -270,8 +263,8 @@ fun DeepTunableItemCard(
                                         Surface(
                                             onClick = { onApply(tunable.path, opt.value) },
                                             shape = RoundedCornerShape(8.dp),
-                                            color = if (isSelected) AccentCyan.copy(alpha = 0.22f) else Color(0x12FFFFFF),
-                                            border = BorderStroke(1.dp, if (isSelected) AccentCyan else BorderGlass),
+                                            color = if (isSelected) primary.copy(alpha = 0.14f) else BgElevated,
+                                            border = BorderStroke(if (isSelected) 1.dp else 0.8.dp, if (isSelected) primary.copy(alpha = 0.50f) else BorderSubtle),
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .heightIn(min = 48.dp)
@@ -282,7 +275,7 @@ fun DeepTunableItemCard(
                                             ) {
                                                 Text(
                                                     text = localizedUiText(opt.label.ifBlank { opt.value }),
-                                                    color = if (isSelected) AccentCyan else TextPrimary,
+                                                    color = if (isSelected) primary else TextPrimary,
                                                     fontSize = 11.5.sp,
                                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                                     maxLines = 1,
@@ -302,7 +295,7 @@ fun DeepTunableItemCard(
                                         onClick = { isChoiceDropdownExpanded = true },
                                         shape = RoundedCornerShape(8.dp),
                                         color = BgDeepOled,
-                                        border = BorderStroke(1.dp, if (isChoiceDropdownExpanded) AccentCyan else BorderSubtle),
+                                        border = BorderStroke(1.dp, if (isChoiceDropdownExpanded) primary else BorderSubtle),
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .heightIn(min = 48.dp)
@@ -316,7 +309,7 @@ fun DeepTunableItemCard(
                                         ) {
                                             Text(
                                                 text = localizedUiText(activeLabel),
-                                                color = AccentCyan,
+                                                color = primary,
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Medium,
                                                 maxLines = 1,
@@ -344,7 +337,7 @@ fun DeepTunableItemCard(
                                                     Column {
                                                         Text(
                                                             text = localizedUiText(opt.label.ifBlank { opt.value }),
-                                                            color = if (isOptSelected) AccentCyan else TextPrimary,
+                                                            color = if (isOptSelected) primary else TextPrimary,
                                                             fontWeight = if (isOptSelected) FontWeight.Bold else FontWeight.Normal,
                                                             fontSize = 11.5.sp
                                                         )
@@ -359,7 +352,7 @@ fun DeepTunableItemCard(
                                                     }
                                                 },
                                                 trailingIcon = if (isOptSelected) {
-                                                    { Icon(Icons.Default.Check, null, tint = AccentCyan, modifier = Modifier.size(16.dp)) }
+                                                    { Icon(Icons.Default.Check, null, tint = primary, modifier = Modifier.size(16.dp)) }
                                                 } else null,
                                                 onClick = {
                                                     isChoiceDropdownExpanded = false
@@ -407,7 +400,7 @@ fun DeepTunableItemCard(
                                     "Pilih preset cepat atau ketik angka antara $minInt – $maxInt."
                                 },
                                 presets = autoPresets,
-                                accentColor = AccentCyan,
+                                accentColor = primary,
                                 onCommitValue = { newVal ->
                                     isDraggingSlider = false
                                     lastSliderInteraction = System.currentTimeMillis()
@@ -428,7 +421,7 @@ fun DeepTunableItemCard(
                                         "Pilih preset cepat atau ketik angka antara $minInt – $maxInt."
                                     },
                                     presets = autoPresets,
-                                    accentColor = AccentCyan,
+                                    accentColor = primary,
                                     onDismiss = { showCompactOverlay = false },
                                     onConfirm = { newVal ->
                                         showCompactOverlay = false
@@ -450,8 +443,8 @@ fun DeepTunableItemCard(
                                     Surface(
                                         onClick = { showCompactOverlay = true },
                                         shape = RoundedCornerShape(8.dp),
-                                        color = AccentCyan.copy(alpha = 0.2f),
-                                        border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.4f)),
+                                        color = primary.copy(alpha = 0.14f),
+                                        border = BorderStroke(0.8.dp, primary.copy(alpha = 0.35f)),
                                         modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                     ) {
                                         Box(
@@ -460,7 +453,7 @@ fun DeepTunableItemCard(
                                         ) {
                                             Text(
                                                 text = displayVal,
-                                                color = AccentCyan,
+                                                color = primary,
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold
                                             )
@@ -484,9 +477,9 @@ fun DeepTunableItemCard(
                                         ((tunable.max - tunable.min) / tunable.step).toInt() - 1
                                     } else 0,
                                     colors = SliderDefaults.colors(
-                                        thumbColor = AccentCyan,
-                                        activeTrackColor = AccentCyan,
-                                        inactiveTrackColor = Color(0xFF161A24)
+                                        thumbColor = primary,
+                                        activeTrackColor = primary,
+                                        inactiveTrackColor = BgElevated
                                     ),
                                     modifier = Modifier.fillMaxWidth()
                                 )
@@ -510,10 +503,10 @@ fun DeepTunableItemCard(
                                         },
                                         shape = RoundedCornerShape(8.dp),
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = AccentCyan.copy(alpha = 0.2f),
-                                            contentColor = AccentCyan
+                                            containerColor = primary.copy(alpha = 0.14f),
+                                            contentColor = primary
                                         ),
-                                        border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.4f)),
+                                        border = BorderStroke(0.8.dp, primary.copy(alpha = 0.35f)),
                                         modifier = Modifier.heightIn(min = 48.dp),
                                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
                                     ) {
@@ -565,12 +558,12 @@ fun DeepTunableItemCard(
 
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
-                                    color = AccentCyan.copy(alpha = 0.2f),
-                                    border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.4f))
+                                    color = primary.copy(alpha = 0.14f),
+                                    border = BorderStroke(0.8.dp, primary.copy(alpha = 0.35f))
                                 ) {
                                     Text(
                                         text = "$curInt ${tunable.unit}".trim(),
-                                        color = AccentCyan,
+                                        color = primary,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -615,7 +608,7 @@ fun DeepTunableItemCard(
                                     color = TextPrimary
                                 ),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = AccentCyan,
+                                    focusedBorderColor = primary,
                                     unfocusedBorderColor = BorderSubtle,
                                     focusedContainerColor = BgDeepOled,
                                     unfocusedContainerColor = BgDeepOled
@@ -629,10 +622,10 @@ fun DeepTunableItemCard(
                                 },
                                 shape = RoundedCornerShape(8.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = AccentCyan.copy(alpha = 0.2f),
-                                    contentColor = AccentCyan
+                                    containerColor = primary.copy(alpha = 0.14f),
+                                    contentColor = primary
                                 ),
-                                border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.4f)),
+                                border = BorderStroke(0.8.dp, primary.copy(alpha = 0.35f)),
                                 modifier = Modifier.heightIn(min = 48.dp),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
                             ) {
@@ -661,14 +654,14 @@ fun DeepTunableItemCard(
                     Icon(
                         imageVector = Icons.Default.Info,
                         contentDescription = null,
-                        tint = AccentCyan.copy(alpha = 0.7f),
+                        tint = primary.copy(alpha = 0.75f),
                         modifier = Modifier.size(15.dp)
                     )
                     Text(
                         text = if (showTechDetails) "Sembunyikan Info Teknis" else "Info Teknis & Path",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
-                        color = AccentCyan.copy(alpha = 0.85f)
+                        color = primary.copy(alpha = 0.85f)
                     )
                 }
 
@@ -704,8 +697,8 @@ fun DeepTunableItemCard(
                     if (tunable.recommendation.isNotBlank()) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = AccentGreen.copy(alpha = 0.1f),
-                            border = BorderStroke(0.6.dp, AccentGreen.copy(alpha = 0.3f)),
+                            color = SemanticSafe.copy(alpha = 0.10f),
+                            border = BorderStroke(0.6.dp, SemanticSafe.copy(alpha = 0.28f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -716,12 +709,12 @@ fun DeepTunableItemCard(
                                 Icon(
                                     imageVector = Icons.Default.TipsAndUpdates,
                                     contentDescription = null,
-                                    tint = AccentGreen,
+                                    tint = SemanticSafe,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
                                     text = "Saran: ${localizedUiText(tunable.recommendation)}",
-                                    color = AccentGreen,
+                                    color = SemanticSafe,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -759,7 +752,7 @@ fun DeepTunableItemCard(
                             Icon(
                                 imageVector = Icons.Default.ContentCopy,
                                 contentDescription = com.noir.lynx.core.locale.localizedUiText("Salin Path"),
-                                tint = AccentCyan,
+                                tint = primary,
                                 modifier = Modifier.size(15.dp)
                             )
                         }
@@ -769,14 +762,14 @@ fun DeepTunableItemCard(
                     if (tunable.help.isNotBlank()) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = Color(0x18FFB300),
-                            border = BorderStroke(0.6.dp, Color(0x40FFB300)),
+                            color = SemanticWarn.copy(alpha = 0.10f),
+                            border = BorderStroke(0.6.dp, SemanticWarn.copy(alpha = 0.28f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(8.dp)) {
                                 Text(
                                     text = "PETUNJUK VENDOR KERNEL (#):",
-                                    color = Color(0xFFFFB300),
+                                    color = SemanticWarn,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
                                 )

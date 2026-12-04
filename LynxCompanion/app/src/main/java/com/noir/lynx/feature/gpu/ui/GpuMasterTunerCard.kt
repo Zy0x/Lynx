@@ -77,7 +77,7 @@ fun GpuMasterTunerCard(
         isAdreno -> "Qualcomm Adreno QTI"
         else -> "Universal GPU"
     }
-    val cardAccent = AccentOrange
+    val cardAccent = MaterialTheme.colorScheme.primary
 
     var freqPickerTarget by remember { mutableStateOf<Boolean?>(null) } // true = min, false = max
 
@@ -117,14 +117,14 @@ fun GpuMasterTunerCard(
             // Clean, Single-Focus Temperature Badge (No Crowded Badge Piling)
             if (gpu.gpuTempC > 0f) {
                 val tempColor = when {
-                    gpu.gpuTempC >= 65f -> AccentRed
-                    gpu.gpuTempC >= 50f -> AccentOrange
-                    else -> AccentGreen
+                    gpu.gpuTempC >= 60f -> SemanticDanger
+                    gpu.gpuTempC >= 45f -> SemanticWarn
+                    else -> SemanticSafe
                 }
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = tempColor.copy(alpha = 0.12f),
-                    border = BorderStroke(0.8.dp, tempColor.copy(alpha = 0.4f))
+                    border = BorderStroke(0.8.dp, tempColor.copy(alpha = 0.35f))
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
@@ -333,7 +333,7 @@ fun GpuMasterTunerCard(
                 Surface(
                     shape = RoundedCornerShape(6.dp),
                     color = BgElevated,
-                    border = BorderStroke(0.6.dp, BorderGlass)
+                    border = BorderStroke(0.6.dp, BorderSubtle)
                 ) {
                     Text(
                         text = if (gpu.topGraphicsProcesses.isNotEmpty()) "${gpu.topGraphicsProcesses.size} Proses" else "Standby",
@@ -377,10 +377,7 @@ fun GpuMasterTunerCard(
                             else -> Icons.Default.Widgets
                         }
                         val iconTint = when (p.iconType) {
-                            "game" -> AccentGreen
-                            "system" -> MaterialTheme.colorScheme.primary
-                            "browser" -> AccentBlue
-                            "media" -> AccentPurple
+                            "game" -> MaterialTheme.colorScheme.primary
                             else -> TextSecondary
                         }
 
@@ -403,7 +400,7 @@ fun GpuMasterTunerCard(
                                         modifier = Modifier
                                             .size(22.dp)
                                             .clip(RoundedCornerShape(6.dp))
-                                            .background(iconTint.copy(alpha = 0.15f)),
+                                            .background(BgSurfaceLowest),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
@@ -437,14 +434,29 @@ fun GpuMasterTunerCard(
 
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
-                                    color = if (p.cpuPercent > 15f) AccentRed.copy(alpha = 0.18f) else cardAccent.copy(alpha = 0.15f),
-                                    border = BorderStroke(0.8.dp, if (p.cpuPercent > 15f) AccentRed.copy(alpha = 0.4f) else cardAccent.copy(alpha = 0.4f))
+                                    color = when {
+                                        p.cpuPercent > 50f -> SemanticDanger.copy(alpha = 0.12f)
+                                        p.cpuPercent > 15f -> SemanticWarn.copy(alpha = 0.12f)
+                                        else -> BgSurfaceLowest
+                                    },
+                                    border = BorderStroke(
+                                        0.6.dp,
+                                        when {
+                                            p.cpuPercent > 50f -> SemanticDanger.copy(alpha = 0.35f)
+                                            p.cpuPercent > 15f -> SemanticWarn.copy(alpha = 0.35f)
+                                            else -> BorderSubtle
+                                        }
+                                    )
                                 ) {
                                     Text(
                                         text = String.format(Locale.US, "%.1f%%", p.cpuPercent),
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (p.cpuPercent > 15f) AccentRed else cardAccent,
+                                        color = when {
+                                            p.cpuPercent > 50f -> SemanticDanger
+                                            p.cpuPercent > 15f -> SemanticWarn
+                                            else -> TextSecondary
+                                        },
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
                                 }
@@ -477,7 +489,7 @@ fun GpuMasterTunerCard(
                     onClick = { freqPickerTarget = true },
                     shape = RoundedCornerShape(10.dp),
                     color = BgSurfaceLowest,
-                    border = BorderStroke(1.dp, cardAccent.copy(alpha = 0.3f)),
+                    border = BorderStroke(0.8.dp, cardAccent.copy(alpha = 0.35f)),
                     modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp)
                 ) {
                     Row(
@@ -508,7 +520,7 @@ fun GpuMasterTunerCard(
                     onClick = { freqPickerTarget = false },
                     shape = RoundedCornerShape(10.dp),
                     color = BgSurfaceLowest,
-                    border = BorderStroke(1.dp, cardAccent.copy(alpha = 0.3f)),
+                    border = BorderStroke(0.8.dp, cardAccent.copy(alpha = 0.35f)),
                     modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp)
                 ) {
                     Row(
@@ -536,15 +548,15 @@ fun GpuMasterTunerCard(
 
                 // Lock Clock Button
                 val isLocked = gpu.isLocked
-                val lockColor = if (isLocked) AccentGreen else TextSecondary
-                val lockBg = if (isLocked) AccentGreen.copy(alpha = 0.16f) else BgSurfaceLowest
-                val lockBorder = if (isLocked) AccentGreen.copy(alpha = 0.5f) else BorderGlass
+                val lockColor = if (isLocked) SemanticWarn else TextSecondary
+                val lockBg = if (isLocked) SemanticWarn.copy(alpha = 0.12f) else BgSurfaceLowest
+                val lockBorder = if (isLocked) SemanticWarn.copy(alpha = 0.38f) else BorderSubtle
 
                 Surface(
                     onClick = { onSetLock(!isLocked) },
                     shape = RoundedCornerShape(10.dp),
                     color = lockBg,
-                    border = BorderStroke(1.dp, lockBorder),
+                    border = BorderStroke(0.8.dp, lockBorder),
                     modifier = Modifier.size(48.dp)
                 ) {
                     Box(

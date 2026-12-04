@@ -74,6 +74,7 @@ internal fun NetworkSpeedtestBottomSheet(
 ) {
     val st = uiState.speedtestState
     val context = LocalContext.current
+    val primary = MaterialTheme.colorScheme.primary
     val selectedPreset = remember(st.selectedServerId) {
         SPEEDTEST_SERVER_PRESETS.firstOrNull { it.id == st.selectedServerId }
             ?: SPEEDTEST_SERVER_PRESETS.first()
@@ -130,10 +131,10 @@ internal fun NetworkSpeedtestBottomSheet(
                         onClick = { viewModel.selectSpeedtestServer(preset.id) },
                         enabled = !st.isRunning,
                         shape = RoundedCornerShape(10.dp),
-                        color = if (selected) AccentCyan.copy(alpha = 0.16f) else BgSurfaceLowest,
+                        color = if (selected) primary.copy(alpha = 0.12f) else BgSurfaceLowest,
                         border = BorderStroke(
-                            if (selected) 1.2.dp else 0.7.dp,
-                            if (selected) AccentCyan else BorderSubtle
+                            if (selected) 1.dp else 0.8.dp,
+                            if (selected) primary.copy(alpha = 0.50f) else BorderSubtle
                         ),
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) {
@@ -145,7 +146,7 @@ internal fun NetworkSpeedtestBottomSheet(
                                 text = preset.name,
                                 fontSize = 11.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selected) AccentCyan else TextSecondary,
+                                color = if (selected) primary else TextSecondary,
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis
@@ -173,7 +174,7 @@ internal fun NetworkSpeedtestBottomSheet(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = AccentCyan,
+                        focusedBorderColor = primary,
                         unfocusedBorderColor = BorderSubtle,
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary
@@ -188,9 +189,8 @@ internal fun NetworkSpeedtestBottomSheet(
                 border = BorderStroke(
                     0.8.dp,
                     when (st.phase) {
-                        SpeedtestPhase.DOWNLOAD -> AccentCyan.copy(alpha = 0.45f)
-                        SpeedtestPhase.UPLOAD -> AccentGreen.copy(alpha = 0.45f)
-                        SpeedtestPhase.ERROR -> AccentRed.copy(alpha = 0.45f)
+                        SpeedtestPhase.DOWNLOAD, SpeedtestPhase.UPLOAD -> primary.copy(alpha = 0.40f)
+                        SpeedtestPhase.ERROR -> SemanticDanger.copy(alpha = 0.45f)
                         else -> BorderSubtle
                     }
                 ),
@@ -212,7 +212,7 @@ internal fun NetworkSpeedtestBottomSheet(
                             } else {
                                 "Kecepatan Unduh"
                             },
-                            accentColor = AccentCyan,
+                            accentColor = primary,
                             active = st.phase == SpeedtestPhase.DOWNLOAD,
                             modifier = Modifier.weight(1f)
                         )
@@ -224,17 +224,16 @@ internal fun NetworkSpeedtestBottomSheet(
                             } else {
                                 "Kecepatan Unggah"
                             },
-                            accentColor = AccentGreen,
+                            accentColor = primary,
                             active = st.phase == SpeedtestPhase.UPLOAD,
                             modifier = Modifier.weight(1f)
                         )
                     }
 
                     if (st.speedSamples.size >= 2) {
-                        val waveColor = if (st.phase == SpeedtestPhase.UPLOAD) AccentGreen else AccentCyan
                         SpeedWaveformStrip(
                             samples = st.speedSamples,
-                            lineColor = waveColor,
+                            lineColor = primary,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(42.dp)
@@ -248,9 +247,8 @@ internal fun NetworkSpeedtestBottomSheet(
                                 .fillMaxWidth()
                                 .height(5.dp),
                             color = when (st.phase) {
-                                SpeedtestPhase.UPLOAD -> AccentGreen
-                                SpeedtestPhase.ERROR -> AccentRed
-                                else -> AccentCyan
+                                SpeedtestPhase.ERROR -> SemanticDanger
+                                else -> primary
                             },
                             trackColor = BgElevated
                         )
@@ -265,7 +263,7 @@ internal fun NetworkSpeedtestBottomSheet(
                             text = st.statusText,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
-                            color = if (st.phase == SpeedtestPhase.ERROR) AccentRed else TextSecondary,
+                            color = if (st.phase == SpeedtestPhase.ERROR) SemanticDanger else TextSecondary,
                             modifier = Modifier.weight(1f).padding(end = 8.dp),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
@@ -288,7 +286,7 @@ internal fun NetworkSpeedtestBottomSheet(
                             Text(
                                 text = st.errorMessage,
                                 fontSize = 11.sp,
-                                color = AccentRed,
+                                color = SemanticDanger,
                                 lineHeight = 15.sp
                             )
                             val looksRestricted = st.errorMessage.contains("izin", ignoreCase = true) ||
@@ -299,19 +297,19 @@ internal fun NetworkSpeedtestBottomSheet(
                                 OutlinedButton(
                                     onClick = { launchAppNetworkSettings(context) },
                                     shape = RoundedCornerShape(10.dp),
-                                    border = BorderStroke(0.8.dp, AccentOrange.copy(alpha = 0.5f)),
+                                    border = BorderStroke(0.8.dp, SemanticWarn.copy(alpha = 0.45f)),
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Settings,
                                         contentDescription = null,
-                                        tint = AccentOrange,
+                                        tint = SemanticWarn,
                                         modifier = Modifier.size(15.dp)
                                     )
                                     Spacer(Modifier.width(6.dp))
                                     Text(
                                         text = "Buka Izin Jaringan Aplikasi (Setelan)",
-                                        color = AccentOrange,
+                                        color = SemanticWarn,
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
@@ -335,21 +333,21 @@ internal fun NetworkSpeedtestBottomSheet(
                     label = "PING NORMAL",
                     value = if (st.idleLatencyMs > 0f) "${"%.1f".format(Locale.US, st.idleLatencyMs)} ms" else "—",
                     sub = if (st.idleJitterMs > 0f) "Jitter ${"%.1f".format(Locale.US, st.idleJitterMs)} ms" else "Saat tenang",
-                    accent = AccentBlue,
+                    accent = primary,
                     modifier = Modifier.weight(1f).fillMaxHeight()
                 )
                 LatencyDetailTile(
                     label = "PING UNDUH",
                     value = if (st.downloadLoadedLatencyMs > 0f) "${"%.0f".format(Locale.US, st.downloadLoadedLatencyMs)} ms" else "—",
                     sub = formatLoadedDelta(st.idleLatencyMs, st.downloadLoadedLatencyMs),
-                    accent = AccentCyan,
+                    accent = primary,
                     modifier = Modifier.weight(1f).fillMaxHeight()
                 )
                 LatencyDetailTile(
                     label = "PING UNGGAH",
                     value = if (st.uploadLoadedLatencyMs > 0f) "${"%.0f".format(Locale.US, st.uploadLoadedLatencyMs)} ms" else "—",
                     sub = formatLoadedDelta(st.idleLatencyMs, st.uploadLoadedLatencyMs),
-                    accent = AccentPurple,
+                    accent = primary,
                     modifier = Modifier.weight(1f).fillMaxHeight()
                 )
             }
@@ -357,15 +355,15 @@ internal fun NetworkSpeedtestBottomSheet(
             // Bufferbloat Grade Banner
             if (st.bufferbloatGrade.isNotBlank()) {
                 val gradeColor = when (st.bufferbloatGrade) {
-                    "A+", "A" -> AccentGreen
-                    "B" -> AccentCyan
-                    "C" -> AccentOrange
-                    else -> AccentRed
+                    "A+", "A" -> SemanticSafe
+                    "B" -> primary
+                    "C" -> SemanticWarn
+                    else -> SemanticDanger
                 }
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = gradeColor.copy(alpha = 0.11f),
-                    border = BorderStroke(0.8.dp, gradeColor.copy(alpha = 0.35f)),
+                    color = gradeColor.copy(alpha = 0.12f),
+                    border = BorderStroke(0.8.dp, gradeColor.copy(alpha = 0.30f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -412,7 +410,7 @@ internal fun NetworkSpeedtestBottomSheet(
                     },
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (st.isRunning) AccentRed else AccentCyan,
+                        containerColor = if (st.isRunning) SemanticDanger else primary,
                         contentColor = if (st.isRunning) TextPrimary else BgDeepOled
                     ),
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
@@ -597,23 +595,33 @@ private fun SpeedtestBaselineSection(
     onRequestUpdateBaseline: () -> Unit,
     onClearBaseline: () -> Unit
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        LynxSectionHeader(
-            title = "Pembanding Tuning (Sebelum vs Sesudah)",
-            subtitle = if (baseline == null) {
-                "Simpan hasil saat ini sebagai patokan sebelum mengubah TCP/Qdisc"
-            } else {
-                "Patokan: ${baseline.tcpAlgo.ifBlank { "TCP" }} / ${baseline.qdisc.ifBlank { "qdisc" }} (${baseline.serverLabel})"
-            },
-            badgeText = if (baseline != null) "BASELINE AKTIF" else null,
-            accentColor = AccentPurple
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            LynxSectionHeader(
+                title = "Pembanding Tuning (Sebelum vs Sesudah)",
+                subtitle = if (baseline == null) {
+                    "Simpan hasil saat ini sebagai patokan sebelum mengubah TCP/Qdisc"
+                } else {
+                    "Patokan: ${baseline.tcpAlgo.ifBlank { "TCP" }} / ${baseline.qdisc.ifBlank { "qdisc" }} (${baseline.serverLabel})"
+                },
+                accentColor = primary,
+                modifier = Modifier.weight(1f)
+            )
+            if (baseline != null) {
+                LynxCapabilityBadge("BASELINE AKTIF", SemanticSafe)
+            }
+        }
 
         if (baseline != null && st.hasResult) {
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = BgSurfaceLowest,
-                border = BorderStroke(0.7.dp, AccentPurple.copy(alpha = 0.35f)),
+                border = BorderStroke(0.8.dp, SemanticSafe.copy(alpha = 0.30f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -655,7 +663,7 @@ private fun SpeedtestBaselineSection(
                             onClick = onRequestUpdateBaseline,
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Text("Perbarui Patokan", fontSize = 11.5.sp, color = AccentCyan, fontWeight = FontWeight.SemiBold)
+                            Text("Perbarui Patokan", fontSize = 11.5.sp, color = primary, fontWeight = FontWeight.SemiBold)
                         }
                         TextButton(
                             onClick = onClearBaseline,
@@ -670,14 +678,14 @@ private fun SpeedtestBaselineSection(
             OutlinedButton(
                 onClick = onSaveBaseline,
                 shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(0.7.dp, AccentPurple.copy(alpha = 0.45f)),
+                border = BorderStroke(0.8.dp, primary.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             ) {
-                Icon(Icons.Default.BookmarkAdd, contentDescription = null, tint = AccentPurple, modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.BookmarkAdd, contentDescription = null, tint = primary, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(
                     text = "Simpan Hasil Ini Sebagai Baseline Tuning",
-                    color = AccentPurple,
+                    color = primary,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -699,8 +707,8 @@ private fun ComparisonDeltaChip(
     val neutral = kotlin.math.abs(delta) <= 0.05f
     val color = when {
         neutral -> TextSecondary
-        good -> AccentGreen
-        else -> AccentOrange
+        good -> SemanticSafe
+        else -> SemanticWarn
     }
     val prefix = if (delta > 0f) "+" else ""
     Surface(

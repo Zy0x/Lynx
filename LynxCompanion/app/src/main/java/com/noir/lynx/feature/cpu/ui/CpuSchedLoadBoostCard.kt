@@ -65,13 +65,7 @@ fun CpuSchedLoadBoostCard(
     }
 
     val primaryAccent = MaterialTheme.colorScheme.primary
-    val presetColor = when (detectedPreset) {
-        "anti_inversion" -> primaryAccent
-        "performance" -> AccentOrange
-        "battery" -> AccentPurple
-        "balanced" -> AccentGreen
-        else -> TextSecondary
-    }
+    val presetColor = primaryAccent
 
     Surface(
         shape = RoundedCornerShape(14.dp),
@@ -128,12 +122,12 @@ fun CpuSchedLoadBoostCard(
 
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = presetColor.copy(alpha = 0.16f),
-                    border = BorderStroke(0.6.dp, presetColor.copy(alpha = 0.45f))
+                    color = BgElevated,
+                    border = BorderStroke(0.6.dp, BorderSubtle)
                 ) {
                     Text(
                         text = presetLabel,
-                        color = presetColor,
+                        color = TextSecondary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
@@ -157,9 +151,9 @@ fun CpuSchedLoadBoostCard(
             // 2x2 Tactile Bias Pills (>= 48dp touch targets)
             val biasOptions = listOf(
                 Tuple4("anti_inversion", "Anti-Inversi", "-10 / +20", primaryAccent, -10, 20),
-                Tuple4("performance", "Performa Big", "-6 / +15", AccentOrange, -6, 15),
-                Tuple4("balanced", "Seimbang", "0 / 0", AccentGreen, 0, 0),
-                Tuple4("battery", "Hemat Daya", "-6 / -6", AccentPurple, -6, -6)
+                Tuple4("performance", "Performa Big", "-6 / +15", primaryAccent, -6, 15),
+                Tuple4("balanced", "Seimbang", "0 / 0", primaryAccent, 0, 0),
+                Tuple4("battery", "Hemat Daya", "-6 / -6", primaryAccent, -6, -6)
             )
 
             Column(
@@ -181,10 +175,10 @@ fun CpuSchedLoadBoostCard(
                                     .weight(1f)
                                     .heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isSelected) optColor.copy(alpha = 0.18f) else Color.Transparent)
+                                    .background(if (isSelected) optColor.copy(alpha = 0.12f) else Color.Transparent)
                                     .border(
                                         width = if (isSelected) 0.8.dp else 0.dp,
-                                        color = if (isSelected) optColor.copy(alpha = 0.55f) else Color.Transparent,
+                                        color = if (isSelected) optColor.copy(alpha = 0.38f) else Color.Transparent,
                                         shape = RoundedCornerShape(8.dp)
                                     )
                                     .clickable {

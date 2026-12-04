@@ -98,12 +98,7 @@ fun CompactClusterRow(
     val isPrimeCluster = cluster.role.contains("Prime", ignoreCase = true)
     val isMidCluster = cluster.role.contains("Mid", ignoreCase = true)
     val isPerfCluster = cluster.id > 0
-    val clusterAccent = when {
-        isPrimeCluster -> AccentPurple
-        isMidCluster -> primaryAccent
-        isPerfCluster -> AccentOrange
-        else -> AccentGreen
-    }
+    val clusterAccent = primaryAccent
     val clusterTitle = when {
         isPrimeCluster -> "Kluster Prime"
         isMidCluster -> "Kluster $PERFORMA_LABEL Mid"
@@ -203,14 +198,14 @@ fun CompactClusterRow(
                             Spacer(Modifier.width(6.dp))
                             Surface(
                                 shape = RoundedCornerShape(5.dp),
-                                color = BgCard,
+                                color = BgElevated,
                                 border = BorderStroke(0.5.dp, BorderSubtle)
                             ) {
                                 Text(
                                     text = cluster.curGov,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = clusterAccent,
+                                    color = TextSecondary,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
@@ -223,15 +218,10 @@ fun CompactClusterRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (liveMhz != null && liveMhz > 0) {
-                        val liveColor = when {
-                            liveMhz >= (maxMhz * 0.9f) -> AccentOrange
-                            liveMhz <= (minMhz * 1.1f) -> AccentGreen
-                            else -> primaryAccent
-                        }
                         Surface(
                             shape = RoundedCornerShape(7.dp),
-                            color = liveColor.copy(alpha = 0.14f),
-                            border = BorderStroke(0.6.dp, liveColor.copy(alpha = 0.45f))
+                            color = BgElevated,
+                            border = BorderStroke(0.6.dp, BorderSubtle)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
@@ -240,16 +230,16 @@ fun CompactClusterRow(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(6.dp)
+                                        .size(5.dp)
                                         .clip(CircleShape)
-                                        .background(liveColor)
+                                        .background(primaryAccent)
                                 )
                                 Text(
                                     text = "$liveMhz MHz",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     fontFamily = FontFamily.Monospace,
-                                    color = liveColor
+                                    color = TextPrimary
                                 )
                             }
                         }
@@ -296,7 +286,7 @@ fun CompactClusterRow(
                             Icon(
                                 imageVector = Icons.Default.Tune,
                                 contentDescription = null,
-                                tint = clusterAccent,
+                                tint = TextSecondary,
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
@@ -310,7 +300,7 @@ fun CompactClusterRow(
 
                         Surface(
                             shape = RoundedCornerShape(5.dp),
-                            color = BgCard,
+                            color = BgElevated,
                             border = BorderStroke(0.5.dp, BorderSubtle)
                         ) {
                             Text(
@@ -389,7 +379,7 @@ fun CompactClusterRow(
                             modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                             shape = RoundedCornerShape(10.dp),
                             color = BgCard,
-                            border = BorderStroke(0.8.dp, clusterAccent.copy(alpha = 0.4f))
+                            border = BorderStroke(0.8.dp, clusterAccent.copy(alpha = 0.35f))
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
@@ -399,7 +389,7 @@ fun CompactClusterRow(
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Surface(
                                         shape = RoundedCornerShape(6.dp),
-                                        color = clusterAccent.copy(alpha = 0.15f),
+                                        color = clusterAccent.copy(alpha = 0.12f),
                                         modifier = Modifier.size(26.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
@@ -441,17 +431,17 @@ fun CompactClusterRow(
                             modifier = Modifier
                                 .size(52.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(if (cluster.isLocked) AccentRed.copy(alpha = 0.18f) else BgCard)
+                                .background(if (cluster.isLocked) SemanticWarn.copy(alpha = 0.12f) else BgCard)
                                 .border(
                                     0.8.dp,
-                                    if (cluster.isLocked) AccentRed.copy(alpha = 0.5f) else BorderSubtle,
+                                    if (cluster.isLocked) SemanticWarn.copy(alpha = 0.38f) else BorderSubtle,
                                     RoundedCornerShape(10.dp)
                                 )
                         ) {
                             Icon(
                                 imageVector = if (cluster.isLocked) Icons.Default.Lock else Icons.Default.LockOpen,
                                 contentDescription = localizedUiText("Kunci Frekuensi"),
-                                tint = if (cluster.isLocked) AccentRed else TextSecondary,
+                                tint = if (cluster.isLocked) SemanticWarn else TextSecondary,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -467,7 +457,7 @@ fun CompactClusterRow(
                             Icon(
                                 imageVector = Icons.Default.Speed,
                                 contentDescription = null,
-                                tint = primaryAccent,
+                                tint = TextSecondary,
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
@@ -481,13 +471,13 @@ fun CompactClusterRow(
 
                         Surface(
                             shape = RoundedCornerShape(5.dp),
-                            color = BgCard,
+                            color = BgElevated,
                             border = BorderStroke(0.5.dp, BorderSubtle)
                         ) {
                             Text(
                                 text = cluster.curGov.uppercase(),
                                 fontSize = 11.sp,
-                                color = primaryAccent,
+                                color = TextSecondary,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
@@ -594,8 +584,8 @@ fun CompactClusterRow(
                     if (cluster.isLocked) {
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = AccentRed.copy(alpha = 0.10f),
-                            border = BorderStroke(0.6.dp, AccentRed.copy(alpha = 0.35f)),
+                            color = SemanticWarn.copy(alpha = 0.12f),
+                            border = BorderStroke(0.6.dp, SemanticWarn.copy(alpha = 0.35f)),
                             modifier = Modifier.fillMaxWidth().padding(top = 2.dp)
                         ) {
                             Row(
@@ -603,11 +593,11 @@ fun CompactClusterRow(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(Icons.Default.Lock, contentDescription = null, tint = AccentRed, modifier = Modifier.size(14.dp))
+                                Icon(Icons.Default.Lock, contentDescription = null, tint = SemanticWarn, modifier = Modifier.size(14.dp))
                                 Text(
                                     text = "Kunci Frekuensi Aktif: Clock ditahan pada rentang $minMhz-$maxMhz MHz.",
                                     fontSize = 11.sp,
-                                    color = AccentRed,
+                                    color = SemanticWarn,
                                     lineHeight = 15.sp
                                 )
                             }

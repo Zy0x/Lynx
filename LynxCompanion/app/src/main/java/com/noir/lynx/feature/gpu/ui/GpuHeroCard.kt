@@ -69,7 +69,7 @@ fun GpuTelemetryStrip(
                 GpuMetricItem(
                     label = "Governor",
                     value = govShort,
-                    valueColor = primaryAccent,
+                    valueColor = TextPrimary,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -81,7 +81,7 @@ fun GpuTelemetryStrip(
                 GpuMetricItem(
                     label = "Daya",
                     value = wattText,
-                    valueColor = if (wattage > 2.0f) AccentOrange else AccentGreen,
+                    valueColor = if (wattage > 2.5f) SemanticWarn else SemanticSafe,
                     modifier = Modifier.weight(1f)
                 )
                 VerticalDivider(
@@ -148,7 +148,7 @@ fun GpuFrequencyPickerSheet(
 ) {
     val freqs = gpu.availFreqsMhz.sorted()
     val curFreq = if (targetIsMin) gpu.minFreqMhz else gpu.maxFreqMhz
-    val cardAccent = AccentOrange
+    val cardAccent = MaterialTheme.colorScheme.primary
 
     LynxModalBottomSheet(
         title = if (targetIsMin) "Pilih Frekuensi Minimum GPU" else "Pilih Frekuensi Maksimum GPU",
@@ -174,8 +174,8 @@ fun GpuFrequencyPickerSheet(
                         onDismiss()
                     },
                     shape = RoundedCornerShape(12.dp),
-                    color = if (isSelected) cardAccent.copy(alpha = 0.22f) else BgCard,
-                    border = BorderStroke(1.dp, if (isSelected) cardAccent else BorderGlass),
+                    color = if (isSelected) cardAccent.copy(alpha = 0.12f) else BgCard,
+                    border = BorderStroke(0.9.dp, if (isSelected) cardAccent.copy(alpha = 0.42f) else BorderSubtle),
                     modifier = Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 48.dp)

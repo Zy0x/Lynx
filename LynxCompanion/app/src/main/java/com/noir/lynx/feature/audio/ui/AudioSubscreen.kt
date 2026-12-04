@@ -119,6 +119,7 @@ private fun AudioPipelineGamingTab(
     val audioTelem = uiState.audioTelemetry
     val soundCtrl = uiState.soundControl
     val isMmap = state.audio.lowLatencyMmap
+    val primary = MaterialTheme.colorScheme.primary
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // ── 1. Audio Subsystem & Output Monitor Card ─────
@@ -126,7 +127,7 @@ private fun AudioPipelineGamingTab(
             title = "Audio Subsystem & Output Monitor",
             subtitle = "${audioTelem.codecDriverLabel} • ${audioTelem.serverStatus}",
             icon = Icons.AutoMirrored.Filled.VolumeUp,
-            accentColor = AccentCyan
+            accentColor = primary
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(bottom = 10.dp),
@@ -150,12 +151,12 @@ private fun AudioPipelineGamingTab(
 
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = if (isMmap) AccentCyan.copy(alpha = 0.15f) else BgElevated,
-                    border = BorderStroke(1.dp, if (isMmap) AccentCyan.copy(alpha = 0.5f) else BorderGlass)
+                    color = if (isMmap) primary.copy(alpha = 0.12f) else BgElevated,
+                    border = BorderStroke(0.8.dp, if (isMmap) primary.copy(alpha = 0.35f) else BorderSubtle)
                 ) {
                     Text(
                         if (isMmap) "● MMAP EXCLUSIVE" else "○ MIXER STANDARD",
-                        color = if (isMmap) AccentCyan else TextSecondary,
+                        color = if (isMmap) primary else TextSecondary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -166,7 +167,7 @@ private fun AudioPipelineGamingTab(
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = BgElevated,
-                border = BorderStroke(0.8.dp, BorderGlass),
+                border = BorderStroke(0.8.dp, BorderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -177,7 +178,7 @@ private fun AudioPipelineGamingTab(
                         Text("Audio HAL", color = TextSecondary, fontSize = 11.sp)
                         Text(
                             audioTelem.socVendor.uppercase() + " Audio",
-                            color = AccentCyan,
+                            color = TextPrimary,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -186,7 +187,7 @@ private fun AudioPipelineGamingTab(
                         Text("Latency Path", color = TextSecondary, fontSize = 11.sp)
                         Text(
                             if (isMmap) "MMAP Direct" else "Standard Mixer",
-                            color = if (isMmap) AccentGreen else TextSecondary,
+                            color = if (isMmap) SemanticSafe else TextSecondary,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -195,7 +196,7 @@ private fun AudioPipelineGamingTab(
                         Text("PCM Sampling", color = TextSecondary, fontSize = 11.sp)
                         Text(
                             "${audioTelem.sampleRate} • ${audioTelem.bitDepthLabel.replace(" PCM", "")}",
-                            color = AccentPurple,
+                            color = primary,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -210,7 +211,7 @@ private fun AudioPipelineGamingTab(
             title = "Quick Audio Profile (1-Tap Preset)",
             subtitle = "Pilih kombinasi konfigurasi pipeline audio instan",
             icon = Icons.Default.AutoAwesome,
-            accentColor = AccentGreen
+            accentColor = primary
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -223,18 +224,13 @@ private fun AudioPipelineGamingTab(
                 )
                 presets.forEach { (key, title, desc) ->
                     val isSelected = activePreset == key
-                    val chipAccent = when (key) {
-                        "gaming_mmap" -> AccentCyan
-                        "hires_dac" -> AccentOrange
-                        else -> AccentGreen
-                    }
                     Surface(
                         onClick = { viewModel.applyAudioPreset(key) },
                         shape = RoundedCornerShape(10.dp),
-                        color = if (isSelected) chipAccent.copy(alpha = 0.16f) else BgElevated,
+                        color = if (isSelected) primary.copy(alpha = 0.12f) else BgElevated,
                         border = BorderStroke(
-                            width = if (isSelected) 1.2.dp else 0.8.dp,
-                            color = if (isSelected) chipAccent else BorderGlass
+                            width = if (isSelected) 1.dp else 0.8.dp,
+                            color = if (isSelected) primary.copy(alpha = 0.50f) else BorderSubtle
                         ),
                         modifier = Modifier
                             .weight(1f)
@@ -247,7 +243,7 @@ private fun AudioPipelineGamingTab(
                         ) {
                             Text(
                                 title,
-                                color = if (isSelected) chipAccent else TextPrimary,
+                                color = if (isSelected) primary else TextPrimary,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -271,7 +267,7 @@ private fun AudioPipelineGamingTab(
             title = "Low-Latency Gaming Audio (MMAP)",
             subtitle = "Jalur memori audio langsung tanpa antrean mixer",
             icon = Icons.Default.Speed,
-            accentColor = AccentCyan
+            accentColor = primary
         ) {
             LynxSwitch(
                 label = "AAudio MMAP Direct DMA",
@@ -298,7 +294,7 @@ private fun AudioPipelineGamingTab(
             title = "Hi-Res DAC, Resampler & Spatial",
             subtitle = "Engine: ${audioTelem.detectedAudioEffectsLabel}",
             icon = Icons.Default.GraphicEq,
-            accentColor = AccentOrange
+            accentColor = primary
         ) {
             LynxSwitch(
                 label = "Direct DAC 32KB Offload Buffer",
@@ -380,7 +376,7 @@ private fun AudioPipelineGamingTab(
             title = "Hardware Sound Gain (DAC Amp)",
             subtitle = "Penguat sinyal register chip codec (dB Gain)",
             icon = Icons.Default.Tune,
-            accentColor = AccentPurple
+            accentColor = primary
         ) {
             if (soundCtrl.isSupported) {
                 Row(
@@ -390,7 +386,7 @@ private fun AudioPipelineGamingTab(
                 ) {
                     Text(
                         "Kernel Sound Control Aktif",
-                        color = AccentGreen,
+                        color = SemanticSafe,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f).padding(end = 8.dp)
@@ -400,7 +396,7 @@ private fun AudioPipelineGamingTab(
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) {
-                        Text("Reset 0 dB", color = AccentCyan, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                        Text("Reset 0 dB", color = SemanticDanger, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     }
                 }
 
@@ -426,7 +422,7 @@ private fun AudioPipelineGamingTab(
                         steps = 39,
                         displayValue = "${hpGain.roundToInt()} dB",
                         formatDisplay = { "${it.roundToInt()} dB" },
-                        accentColor = AccentPurple
+                        accentColor = primary
                     )
 
                     LynxSlider(
@@ -446,7 +442,7 @@ private fun AudioPipelineGamingTab(
                         steps = 39,
                         displayValue = "${spkGain.roundToInt()} dB",
                         formatDisplay = { "${it.roundToInt()} dB" },
-                        accentColor = AccentPurple
+                        accentColor = primary
                     )
 
                     LynxSlider(
@@ -466,7 +462,7 @@ private fun AudioPipelineGamingTab(
                         steps = 39,
                         displayValue = "${micGain.roundToInt()} dB",
                         formatDisplay = { "${it.roundToInt()} dB" },
-                        accentColor = AccentPurple
+                        accentColor = primary
                     )
                 }
 
@@ -509,12 +505,12 @@ private fun AudioPipelineGamingTab(
                         }
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = AccentPurple.copy(alpha = 0.14f),
-                            border = BorderStroke(0.8.dp, AccentPurple.copy(alpha = 0.45f))
+                            color = BgElevated,
+                            border = BorderStroke(0.8.dp, BorderSubtle)
                         ) {
                             Text(
                                 "CODEC MANAGED",
-                                color = AccentPurple,
+                                color = TextSecondary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
@@ -534,6 +530,7 @@ private fun AudioBluetoothDevTab(
 ) {
     val audio = uiState.state.audio
     val context = androidx.compose.ui.platform.LocalContext.current
+    val primary = MaterialTheme.colorScheme.primary
     val hasBluetoothHw = remember(context) {
         try {
             context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_BLUETOOTH) ||
@@ -549,18 +546,17 @@ private fun AudioBluetoothDevTab(
             title = "Bluetooth A2DP & Volume",
             subtitle = "Jalur offload DSP & sinkronisasi volume TWS",
             icon = Icons.Default.BluetoothAudio,
-            accentColor = AccentBlue,
+            accentColor = primary,
             action = {
                 val isHostStack = audio.disableA2dpHwOffload
-                val badgeColor = if (isHostStack) AccentCyan else AccentBlue
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = badgeColor.copy(alpha = 0.14f),
-                    border = BorderStroke(0.8.dp, badgeColor.copy(alpha = 0.45f))
+                    color = BgElevated,
+                    border = BorderStroke(0.8.dp, BorderSubtle)
                 ) {
                     Text(
                         text = if (isHostStack) "HOST STACK" else "HW OFFLOAD",
-                        color = badgeColor,
+                        color = TextSecondary,
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
@@ -603,7 +599,7 @@ private fun AudioBluetoothDevTab(
             } else {
                 Text(
                     text = "Bluetooth Absolute Volume tidak tersedia — hardware Bluetooth tidak terdeteksi pada perangkat ini.",
-                    color = AccentOrange,
+                    color = SemanticWarn,
                     fontSize = 11.sp
                 )
             }
@@ -614,7 +610,7 @@ private fun AudioBluetoothDevTab(
             title = "Codec Bluetooth, LDAC & AVRCP",
             subtitle = "Bitrate LDAC/SBC HD, aptX, LE Audio & protokol media",
             icon = Icons.Default.GraphicEq,
-            accentColor = AccentCyan
+            accentColor = primary
         ) {
             Text(
                 text = "LDAC Playback Quality & Bitrate Mode",
@@ -644,10 +640,10 @@ private fun AudioBluetoothDevTab(
                     Surface(
                         onClick = { viewModel.setAudioLdacQualityMode(key) },
                         shape = RoundedCornerShape(10.dp),
-                        color = if (selected) AccentCyan.copy(alpha = 0.16f) else BgElevated,
+                        color = if (selected) primary.copy(alpha = 0.12f) else BgElevated,
                         border = BorderStroke(
-                            width = if (selected) 1.2.dp else 0.8.dp,
-                            color = if (selected) AccentCyan else BorderGlass
+                            width = if (selected) 1.dp else 0.8.dp,
+                            color = if (selected) primary.copy(alpha = 0.50f) else BorderSubtle
                         ),
                         modifier = Modifier
                             .weight(1f)
@@ -660,7 +656,7 @@ private fun AudioBluetoothDevTab(
                         ) {
                             Text(
                                 text = title,
-                                color = if (selected) AccentCyan else TextPrimary,
+                                color = if (selected) primary else TextPrimary,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -765,10 +761,10 @@ private fun AudioBluetoothDevTab(
                             Surface(
                                 onClick = { viewModel.setAudioAvrcpVersion(key) },
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (selected) AccentBlue.copy(alpha = 0.16f) else BgElevated,
+                                color = if (selected) primary.copy(alpha = 0.12f) else BgElevated,
                                 border = BorderStroke(
-                                    width = if (selected) 1.2.dp else 0.8.dp,
-                                    color = if (selected) AccentBlue else BorderGlass
+                                    width = if (selected) 1.dp else 0.8.dp,
+                                    color = if (selected) primary.copy(alpha = 0.50f) else BorderSubtle
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
@@ -780,7 +776,7 @@ private fun AudioBluetoothDevTab(
                                 ) {
                                     Text(
                                         text = label,
-                                        color = if (selected) AccentBlue else TextPrimary,
+                                        color = if (selected) primary else TextPrimary,
                                         fontSize = 11.5.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                         maxLines = 1,
@@ -799,7 +795,7 @@ private fun AudioBluetoothDevTab(
             title = "USB Audio DAC & Routing",
             subtitle = "Kontrol pengalihan jalur audio port USB Type-C",
             icon = Icons.Default.Usb,
-            accentColor = AccentPurple
+            accentColor = primary
         ) {
             LynxSwitch(
                 label = "Disable USB Audio Automatic Routing",
@@ -819,6 +815,7 @@ private fun AudioGsiHalFixTab(
     val audio = uiState.state.audio
     val telem = uiState.audioTelemetry
     val showPhhControls = telem.isPhhGsiDetected || audio.forceShowGsiControls
+    val primary = MaterialTheme.colorScheme.primary
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // ── 1. Deteksi Treble GSI & Audio HAL Card ──────────────
@@ -826,18 +823,17 @@ private fun AudioGsiHalFixTab(
             title = "Deteksi Treble GSI & Audio HAL",
             subtitle = "Status lingkungan ROM, Audio HAL & hook PHH",
             icon = Icons.Default.Build,
-            accentColor = if (telem.isPhhGsiDetected) AccentOrange else AccentCyan,
+            accentColor = primary,
             action = {
                 val badgeText = if (telem.isPhhGsiDetected) "PHH GSI" else "TREBLE HAL"
-                val badgeColor = if (telem.isPhhGsiDetected) AccentOrange else AccentCyan
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = badgeColor.copy(alpha = 0.14f),
-                    border = BorderStroke(0.8.dp, badgeColor.copy(alpha = 0.45f))
+                    color = BgElevated,
+                    border = BorderStroke(0.8.dp, BorderSubtle)
                 ) {
                     Text(
                         text = badgeText,
-                        color = badgeColor,
+                        color = TextSecondary,
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
@@ -905,7 +901,7 @@ private fun AudioGsiHalFixTab(
                 title = "PHH Treble & GSI Workarounds",
                 subtitle = "Perbaikan Bluetooth bisu, efek DSP & telepon GSI",
                 icon = Icons.Default.Healing,
-                accentColor = AccentOrange
+                accentColor = primary
             ) {
                 LynxSwitch(
                     label = "System Bluetooth Audio HAL (GSI A2DP)",
@@ -969,7 +965,7 @@ private fun AudioGsiHalFixTab(
             title = "Kompatibilitas HAL Vendor (${telem.socVendor.uppercase()})",
             subtitle = "Penyesuaian pustaka efek & penguat audio chipset",
             icon = Icons.Default.Memory,
-            accentColor = AccentPurple
+            accentColor = primary
         ) {
             if (telem.socVendor == "qcom" || telem.hasVolumeListenerLib || showPhhControls) {
                 LynxSwitch(
@@ -1018,13 +1014,13 @@ private fun AudioGsiHalFixTab(
                 title = "Scanner Properti Audio & BT HAL",
                 subtitle = "${telem.discoveredVendorAudioProps.size} properti audio/Bluetooth aktif terdeteksi",
                 icon = Icons.Default.Search,
-                accentColor = AccentBlue
+                accentColor = primary
             ) {
                 Surface(
                     onClick = { showScanner = !showScanner },
                     shape = RoundedCornerShape(10.dp),
                     color = BgElevated,
-                    border = BorderStroke(0.8.dp, BorderGlass),
+                    border = BorderStroke(0.8.dp, BorderSubtle),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
@@ -1045,7 +1041,7 @@ private fun AudioGsiHalFixTab(
                         Icon(
                             imageVector = if (showScanner) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                             contentDescription = null,
-                            tint = AccentBlue
+                            tint = primary
                         )
                     }
                 }
@@ -1055,7 +1051,7 @@ private fun AudioGsiHalFixTab(
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = BgDeepOled,
-                        border = BorderStroke(0.6.dp, BorderGlass),
+                        border = BorderStroke(0.8.dp, BorderSubtle),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -1077,7 +1073,7 @@ private fun AudioGsiHalFixTab(
                                     )
                                     Text(
                                         text = v.ifBlank { "(empty)" },
-                                        color = AccentCyan,
+                                        color = primary,
                                         fontSize = 11.sp,
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold
@@ -1127,19 +1123,19 @@ private fun AudioGsiHalFixTab(
             title = "Reload AudioServer & Pemulihan OEM",
             subtitle = "Muat ulang layanan audio atau reset ke standar pabrik",
             icon = Icons.Default.Refresh,
-            accentColor = AccentGreen
+            accentColor = primary
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 LynxActionButton(
                     text = "Reload AudioServer & Bluetooth HAL (Tanpa Reboot)",
                     icon = Icons.Default.Refresh,
-                    accentColor = AccentCyan,
+                    accentColor = primary,
                     onClick = { showReloadAudioConfirm = true }
                 )
                 LynxActionButton(
                     text = "Restore OEM Audio Baseline (Reset Standar Pabrik)",
                     icon = Icons.Default.Restore,
-                    accentColor = AccentOrange,
+                    accentColor = SemanticDanger,
                     onClick = { showRestoreOemAudioConfirm = true }
                 )
             }

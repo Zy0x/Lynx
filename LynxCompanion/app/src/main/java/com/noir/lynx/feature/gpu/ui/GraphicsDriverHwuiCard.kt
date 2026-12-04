@@ -50,7 +50,7 @@ fun GraphicsDriverHwuiCard(
     wrapInCard: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val cardAccent = AccentPurple
+    val cardAccent = MaterialTheme.colorScheme.primary
 
     val cardContent = @Composable {
         Column(Modifier.fillMaxWidth()) {
@@ -64,12 +64,12 @@ fun GraphicsDriverHwuiCard(
                 Text("Driver Game Khusus", color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = if (graphics.isGameDriverSupported) BgElevated else BgSurfaceLowest,
-                    border = BorderStroke(0.6.dp, if (graphics.isGameDriverSupported) cardAccent.copy(alpha = 0.45f) else BorderGlass)
+                    color = BgElevated,
+                    border = BorderStroke(0.6.dp, if (graphics.isGameDriverSupported) cardAccent.copy(alpha = 0.35f) else BorderSubtle)
                 ) {
                     Text(
                         text = if (graphics.isGameDriverSupported) "Paket Terdeteksi" else "Tidak Terpasang",
-                        color = if (graphics.isGameDriverSupported) cardAccent else AccentOrange,
+                        color = if (graphics.isGameDriverSupported) cardAccent else SemanticWarn,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
@@ -108,8 +108,8 @@ fun GraphicsDriverHwuiCard(
                             .heightIn(min = 48.dp)
                             .alpha(if (canSelect) 1f else 0.45f),
                         shape = RoundedCornerShape(10.dp),
-                        color = if (isSel) cardAccent.copy(alpha = 0.22f) else BgElevated,
-                        border = BorderStroke(1.2.dp, if (isSel) cardAccent else BorderGlass)
+                        color = if (isSel) cardAccent.copy(alpha = 0.14f) else BgElevated,
+                        border = BorderStroke(if (isSel) 1.dp else 0.8.dp, if (isSel) cardAccent.copy(alpha = 0.50f) else BorderSubtle)
                     ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp)) {
                             Text(label, color = if (isSel) cardAccent else TextSecondary, fontSize = 11.5.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal)

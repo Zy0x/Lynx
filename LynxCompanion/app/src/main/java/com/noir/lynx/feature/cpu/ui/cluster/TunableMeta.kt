@@ -62,7 +62,7 @@ fun getTunableMeta(
                 stringResource(R.string.tunable_ramp_up_hint_big)
             },
             icon = Icons.AutoMirrored.Filled.TrendingUp,
-            iconColor = Color(0xFF00E5FF)
+            iconColor = clusterAccent
         )
         "down_rate_limit_us" -> TunableMetaInfo(
             title = stringResource(R.string.tunable_ramp_down_title),
@@ -73,14 +73,14 @@ fun getTunableMeta(
                 stringResource(R.string.tunable_ramp_down_hint_big)
             },
             icon = Icons.AutoMirrored.Filled.TrendingDown,
-            iconColor = Color(0xFFFF9100)
+            iconColor = clusterAccent
         )
         "iowait_boost_enable" -> TunableMetaInfo(
             title = stringResource(R.string.tunable_iowait_title),
             description = stringResource(R.string.tunable_iowait_desc),
             hint = stringResource(R.string.tunable_iowait_hint),
             icon = Icons.Default.Bolt,
-            iconColor = Color(0xFFFFD600)
+            iconColor = clusterAccent
         )
         "hispeed_freq" -> TunableMetaInfo(
             title = stringResource(R.string.tunable_hispeed_freq_title),

@@ -205,11 +205,13 @@ private fun LiveChargingSessionCard(
     onStop: () -> Unit,
     onReset: () -> Unit
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     val details = uiState.batteryDetails
     val isRunning = sessionState.isRunning
     val isCharging = details?.isCharging == true || (details?.currentMa ?: 0) > 0
     val curVolt = details?.voltageMv ?: 0
     val curMa = details?.currentMa ?: 0
+    val tempC = details?.tempC ?: 0f
     val liveWatt = if ((details?.chargerWatt ?: 0f) > 0f) details!!.chargerWatt else ((curVolt * curMa) / 1_000_000f)
     val haptic = LocalHapticFeedback.current
 
@@ -227,7 +229,7 @@ private fun LiveChargingSessionCard(
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = BgCard,
-        border = BorderStroke(0.8.dp, if (isRunning) AccentGreen.copy(alpha = 0.6f) else BorderSubtle),
+        border = BorderStroke(0.8.dp, if (isRunning) SemanticSafe.copy(alpha = 0.5f) else BorderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -250,9 +252,9 @@ private fun LiveChargingSessionCard(
                         modifier = Modifier
                             .size(42.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(if (isRunning) AccentGreen.copy(alpha = 0.16f) else BgElevated)
+                            .background(if (isRunning) SemanticSafe.copy(alpha = 0.14f) else BgElevated)
                             .border(
-                                BorderStroke(0.8.dp, if (isRunning) AccentGreen.copy(alpha = 0.5f) else BorderSubtle),
+                                BorderStroke(0.8.dp, if (isRunning) SemanticSafe.copy(alpha = 0.45f) else BorderSubtle),
                                 RoundedCornerShape(12.dp)
                             ),
                         contentAlignment = Alignment.Center
@@ -260,7 +262,7 @@ private fun LiveChargingSessionCard(
                         Icon(
                             imageVector = if (isCharging) Icons.Default.Bolt else Icons.Default.BatteryChargingFull,
                             contentDescription = null,
-                            tint = if (isRunning) AccentGreen else AccentCyan,
+                            tint = if (isRunning) SemanticSafe else primary,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -270,7 +272,7 @@ private fun LiveChargingSessionCard(
                             text = "STUDIO PENGUJIAN PENGISIAN",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (isRunning) AccentGreen else AccentCyan,
+                            color = if (isRunning) SemanticSafe else TextSecondary,
                             letterSpacing = 0.5.sp
                         )
                         Row(
@@ -282,7 +284,7 @@ private fun LiveChargingSessionCard(
                                     .size(7.dp)
                                     .clip(CircleShape)
                                     .background(
-                                        if (isRunning) AccentGreen.copy(alpha = dotAlpha)
+                                        if (isRunning) SemanticSafe.copy(alpha = dotAlpha)
                                         else TextSecondary.copy(alpha = 0.4f)
                                     )
                             )
@@ -300,8 +302,8 @@ private fun LiveChargingSessionCard(
 
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = if (isCharging) AccentGreen.copy(alpha = 0.15f) else BgElevated,
-                    border = BorderStroke(0.8.dp, if (isCharging) AccentGreen.copy(alpha = 0.4f) else BorderSubtle)
+                    color = if (isCharging) SemanticSafe.copy(alpha = 0.12f) else BgElevated,
+                    border = BorderStroke(0.8.dp, if (isCharging) SemanticSafe.copy(alpha = 0.4f) else BorderSubtle)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -309,11 +311,11 @@ private fun LiveChargingSessionCard(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         if (isCharging) {
-                            Icon(Icons.Default.Bolt, null, tint = AccentGreen, modifier = Modifier.size(12.dp))
+                            Icon(Icons.Default.Bolt, null, tint = SemanticSafe, modifier = Modifier.size(12.dp))
                         }
                         Text(
                             text = if (isCharging) "PENGISIAN" else "KONSUMSI",
-                            color = if (isCharging) AccentGreen else TextSecondary,
+                            color = if (isCharging) SemanticSafe else TextSecondary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -325,7 +327,7 @@ private fun LiveChargingSessionCard(
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = BgSurfaceLowest,
-                border = BorderStroke(0.8.dp, if (isRunning) AccentGreen.copy(alpha = 0.35f) else BorderSubtle),
+                border = BorderStroke(0.8.dp, if (isRunning) SemanticSafe.copy(alpha = 0.35f) else BorderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -344,7 +346,7 @@ private fun LiveChargingSessionCard(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = BatteryLabSessionManager.formatDuration(sessionState.elapsedSeconds),
-                        color = if (isRunning) AccentGreen else TextPrimary,
+                        color = if (isRunning) SemanticSafe else TextPrimary,
                         fontSize = 32.sp,
                         fontWeight = FontWeight.ExtraBold,
                         fontFamily = FontFamily.Monospace,
@@ -356,12 +358,12 @@ private fun LiveChargingSessionCard(
                         val delta = sessionState.currentLevel - sessionState.startLevel
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = AccentCyan.copy(alpha = 0.12f),
-                            border = BorderStroke(0.6.dp, AccentCyan.copy(alpha = 0.3f))
+                            color = BgElevated,
+                            border = BorderStroke(0.6.dp, BorderSubtle)
                         ) {
                             Text(
                                 text = "Progres: ${sessionState.startLevel}% → ${sessionState.currentLevel}% (${if (delta >= 0) "+$delta" else "$delta"}%)",
-                                color = AccentCyan,
+                                color = primary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -377,7 +379,7 @@ private fun LiveChargingSessionCard(
                 ChargingSparklineWaveform(
                     samples = currentSamples,
                     currentMa = curMa,
-                    accentColor = if (isCharging) AccentGreen else AccentCyan,
+                    accentColor = if (isCharging) SemanticSafe else primary,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -391,7 +393,7 @@ private fun LiveChargingSessionCard(
                     title = "Daya Baterai",
                     value = "${String.format(Locale.US, "%.1f", liveWatt.coerceAtLeast(0f))} W",
                     subtitle = if (sessionState.peakWatt > 0f) "Puncak: ${String.format(Locale.US, "%.1f", sessionState.peakWatt)} W" else "Daya Pengisian",
-                    accent = AccentGreen,
+                    accent = primary,
                     icon = Icons.Default.Bolt,
                     modifier = Modifier.weight(1f)
                 )
@@ -399,7 +401,7 @@ private fun LiveChargingSessionCard(
                     title = if (isCharging) "Arus Masuk" else "Arus Keluar",
                     value = "${if (curMa > 0) "+$curMa" else "$curMa"} mA",
                     subtitle = if (sessionState.peakCurrentMa > 0) "Puncak: ${sessionState.peakCurrentMa} mA" else if (isCharging) "Arus Sel" else "Beban Standby",
-                    accent = AccentCyan,
+                    accent = TextPrimary,
                     icon = Icons.Default.Speed,
                     modifier = Modifier.weight(1f)
                 )
@@ -413,15 +415,19 @@ private fun LiveChargingSessionCard(
                     title = "Tegangan Sel",
                     value = "${String.format(Locale.US, "%.2f", curVolt / 1000f)} V",
                     subtitle = "Tegangan Kerja",
-                    accent = AccentOrange,
+                    accent = TextPrimary,
                     icon = Icons.Default.FlashOn,
                     modifier = Modifier.weight(1f)
                 )
                 MetricMiniTile(
                     title = "Suhu & Energi",
-                    value = "${String.format(Locale.US, "%.1f", details?.tempC ?: 0f)}°C",
+                    value = "${String.format(Locale.US, "%.1f", tempC)}°C",
                     subtitle = "Energi: +${sessionState.absorbedMah} mAh",
-                    accent = AccentPurple,
+                    accent = when {
+                        tempC >= 43f -> SemanticDanger
+                        tempC >= 39f -> SemanticWarn
+                        else -> TextPrimary
+                    },
                     icon = Icons.Default.Thermostat,
                     modifier = Modifier.weight(1f)
                 )
@@ -439,7 +445,7 @@ private fun LiveChargingSessionCard(
                             onStart()
                         },
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AccentGreen),
+                        colors = ButtonDefaults.buttonColors(containerColor = primary),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 50.dp)
@@ -472,7 +478,7 @@ private fun LiveChargingSessionCard(
                             onStop()
                         },
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AccentRed),
+                        colors = ButtonDefaults.buttonColors(containerColor = SemanticDanger),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 50.dp)
@@ -488,14 +494,14 @@ private fun LiveChargingSessionCard(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = BgElevated,
-                    border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.35f)),
+                    border = BorderStroke(0.8.dp, BorderSubtle),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier.padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.CheckCircle, null, tint = AccentCyan, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.CheckCircle, null, tint = SemanticSafe, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(10.dp))
                         Text(
                             text = summary,
@@ -517,6 +523,7 @@ private fun LiveChargingSessionCard(
 private fun BatteryTrueCapacityAuditCard(
     uiState: LynxUiState
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     val health = uiState.batteryHealthStats
     val details = uiState.batteryDetails
 
@@ -524,11 +531,12 @@ private fun BatteryTrueCapacityAuditCard(
     val actualMah = health.actualCapacityMah.coerceAtLeast(1000)
     val healthPct = if (designMah > 0) ((actualMah.toFloat() / designMah.toFloat()) * 100f).toInt() else 100
     val isDegraded = healthPct < 80
+    val statusColor = if (isDegraded) SemanticWarn else SemanticSafe
 
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = BgCard,
-        border = BorderStroke(0.8.dp, if (isDegraded) AccentOrange.copy(alpha = 0.4f) else BorderSubtle),
+        border = BorderStroke(0.8.dp, if (isDegraded) SemanticWarn.copy(alpha = 0.4f) else BorderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -551,9 +559,9 @@ private fun BatteryTrueCapacityAuditCard(
                         modifier = Modifier
                             .size(42.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(if (isDegraded) AccentOrange.copy(alpha = 0.15f) else AccentGreen.copy(alpha = 0.15f))
+                            .background(statusColor.copy(alpha = 0.14f))
                             .border(
-                                BorderStroke(0.8.dp, if (isDegraded) AccentOrange.copy(alpha = 0.4f) else AccentGreen.copy(alpha = 0.4f)),
+                                BorderStroke(0.8.dp, statusColor.copy(alpha = 0.38f)),
                                 RoundedCornerShape(12.dp)
                             ),
                         contentAlignment = Alignment.Center
@@ -561,7 +569,7 @@ private fun BatteryTrueCapacityAuditCard(
                         Icon(
                             imageVector = if (isDegraded) Icons.Default.ShieldMoon else Icons.Default.VerifiedUser,
                             contentDescription = null,
-                            tint = if (isDegraded) AccentOrange else AccentGreen,
+                            tint = statusColor,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -571,7 +579,7 @@ private fun BatteryTrueCapacityAuditCard(
                             text = "KESEHATAN & KAPASITAS SEL",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (isDegraded) AccentOrange else AccentGreen,
+                            color = TextSecondary,
                             letterSpacing = 0.5.sp
                         )
                         Text(
@@ -585,12 +593,12 @@ private fun BatteryTrueCapacityAuditCard(
 
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = if (isDegraded) AccentOrange.copy(alpha = 0.15f) else AccentGreen.copy(alpha = 0.15f),
-                    border = BorderStroke(0.8.dp, if (isDegraded) AccentOrange.copy(alpha = 0.4f) else AccentGreen.copy(alpha = 0.4f))
+                    color = statusColor.copy(alpha = 0.14f),
+                    border = BorderStroke(0.8.dp, statusColor.copy(alpha = 0.4f))
                 ) {
                     Text(
                         text = if (isDegraded) "ADAPTIF" else "PRIMA",
-                        color = if (isDegraded) AccentOrange else AccentGreen,
+                        color = statusColor,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -617,13 +625,13 @@ private fun BatteryTrueCapacityAuditCard(
                                 modifier = Modifier
                                     .size(8.dp)
                                     .clip(CircleShape)
-                                    .background(if (isDegraded) AccentOrange else AccentGreen)
+                                    .background(statusColor)
                             )
                             Text(
                                 text = if (healthPct >= 90) "Kondisi Baterai Sangat Prima"
                                 else if (healthPct >= 80) "Kondisi Baterai Sehat Normal"
                                 else "Kapasitas Sel Beroperasi Adaptif",
-                                color = if (isDegraded) AccentOrange else AccentGreen,
+                                color = statusColor,
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -643,7 +651,7 @@ private fun BatteryTrueCapacityAuditCard(
                     ) {
                         Text(
                             text = "${details?.level ?: 0}%",
-                            color = AccentCyan,
+                            color = primary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
@@ -673,7 +681,7 @@ private fun BatteryTrueCapacityAuditCard(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = BgElevated,
-                    border = BorderStroke(0.8.dp, if (isDegraded) AccentOrange.copy(alpha = 0.35f) else BorderSubtle),
+                    border = BorderStroke(0.8.dp, if (isDegraded) SemanticWarn.copy(alpha = 0.35f) else BorderSubtle),
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(Modifier.padding(12.dp)) {
@@ -681,7 +689,7 @@ private fun BatteryTrueCapacityAuditCard(
                         Spacer(Modifier.height(4.dp))
                         Text(
                             "$actualMah mAh",
-                            color = if (isDegraded) AccentOrange else AccentGreen,
+                            color = statusColor,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -696,7 +704,7 @@ private fun BatteryTrueCapacityAuditCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text("Rasio Integritas Sel Nyata", color = TextSecondary, fontSize = 11.5.sp)
-                    Text("$healthPct%", color = if (isDegraded) AccentOrange else AccentGreen, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    Text("$healthPct%", color = statusColor, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(6.dp))
                 LinearProgressIndicator(
@@ -705,7 +713,7 @@ private fun BatteryTrueCapacityAuditCard(
                         .fillMaxWidth()
                         .height(8.dp)
                         .clip(CircleShape),
-                    color = if (isDegraded) AccentOrange else AccentGreen,
+                    color = statusColor,
                     trackColor = BgElevated
                 )
             }
@@ -713,7 +721,7 @@ private fun BatteryTrueCapacityAuditCard(
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = BgSurfaceLowest,
-                border = BorderStroke(0.8.dp, if (isDegraded) AccentOrange.copy(alpha = 0.25f) else BorderSubtle),
+                border = BorderStroke(0.8.dp, if (isDegraded) SemanticWarn.copy(alpha = 0.25f) else BorderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -724,7 +732,7 @@ private fun BatteryTrueCapacityAuditCard(
                     Icon(
                         imageVector = if (isDegraded) Icons.Default.Info else Icons.Default.Verified,
                         contentDescription = null,
-                        tint = if (isDegraded) AccentOrange else AccentGreen,
+                        tint = statusColor,
                         modifier = Modifier.size(16.dp).padding(top = 2.dp)
                     )
                     Text(
@@ -751,6 +759,7 @@ private fun BatteryDeepSleepStandbyCard(
     uiState: LynxUiState,
     viewModel: LynxViewModel
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     val wlInfo = uiState.wakelockBlockerInfo
 
     Surface(
@@ -779,9 +788,9 @@ private fun BatteryDeepSleepStandbyCard(
                         modifier = Modifier
                             .size(42.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(AccentPurple.copy(alpha = 0.15f))
+                            .background(BgElevated)
                             .border(
-                                BorderStroke(0.8.dp, AccentPurple.copy(alpha = 0.4f)),
+                                BorderStroke(0.8.dp, BorderSubtle),
                                 RoundedCornerShape(12.dp)
                             ),
                         contentAlignment = Alignment.Center
@@ -789,7 +798,7 @@ private fun BatteryDeepSleepStandbyCard(
                         Icon(
                             imageVector = Icons.Default.Bedtime,
                             contentDescription = null,
-                            tint = AccentPurple,
+                            tint = primary,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -799,7 +808,7 @@ private fun BatteryDeepSleepStandbyCard(
                             text = "EFISIENSI SIAGA & DEEP SLEEP",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = AccentPurple,
+                            color = TextSecondary,
                             letterSpacing = 0.5.sp
                         )
                         Text(
@@ -813,12 +822,12 @@ private fun BatteryDeepSleepStandbyCard(
 
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = AccentGreen.copy(alpha = 0.15f),
-                    border = BorderStroke(0.8.dp, AccentGreen.copy(alpha = 0.45f))
+                    color = SemanticSafe.copy(alpha = 0.14f),
+                    border = BorderStroke(0.8.dp, SemanticSafe.copy(alpha = 0.4f))
                 ) {
                     Text(
                         "OPTIMAL",
-                        color = AccentGreen,
+                        color = SemanticSafe,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -840,7 +849,7 @@ private fun BatteryDeepSleepStandbyCard(
                     Icon(
                         imageVector = Icons.Default.Bedtime,
                         contentDescription = null,
-                        tint = AccentCyan,
+                        tint = primary,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
@@ -883,7 +892,7 @@ private fun BatteryDeepSleepStandbyCard(
                     onClick = { viewModel.refreshWakelocks() },
                     modifier = Modifier.size(48.dp)
                 ) {
-                    Icon(Icons.Default.Refresh, localizedUiText("Segarkan"), tint = AccentPurple, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.Refresh, localizedUiText("Segarkan"), tint = primary, modifier = Modifier.size(20.dp))
                 }
             }
 
@@ -899,7 +908,7 @@ private fun BatteryDeepSleepStandbyCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Default.CheckCircle, null, tint = AccentGreen, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.CheckCircle, null, tint = SemanticSafe, modifier = Modifier.size(18.dp))
                         Text(
                             text = "Tidak ada wakelock yang menahan sistem. Konsumsi daya siaga optimal.",
                             color = TextSecondary,
@@ -919,7 +928,7 @@ private fun BatteryDeepSleepStandbyCard(
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = BgElevated,
-                            border = BorderStroke(0.8.dp, if (isBlocked) AccentOrange.copy(alpha = 0.5f) else BorderSubtle),
+                            border = BorderStroke(0.8.dp, if (isBlocked) SemanticWarn.copy(alpha = 0.45f) else BorderSubtle),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             if (wlInfo.isDriverSupported) {
@@ -934,13 +943,13 @@ private fun BatteryDeepSleepStandbyCard(
                                 Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                                     Text(
                                         text = wl.name,
-                                        color = if (isBlocked) AccentOrange else TextPrimary,
+                                        color = if (isBlocked) SemanticWarn else TextPrimary,
                                         fontSize = 12.5.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
                                         text = sub,
-                                        color = AccentCyan,
+                                        color = TextSecondary,
                                         fontSize = 11.sp,
                                         modifier = Modifier.padding(top = 2.dp)
                                     )
@@ -962,6 +971,7 @@ private fun IntelligentChargingPipelineCard(
     sessionState: BatteryLabSessionState,
     uiState: LynxUiState
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     val details = uiState.batteryDetails
     val curLevel = details?.level ?: 0
     val isCharging = details?.isCharging == true || (details?.currentMa ?: 0) > 0
@@ -986,21 +996,21 @@ private fun IntelligentChargingPipelineCard(
                     modifier = Modifier
                         .size(42.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(AccentCyan.copy(alpha = 0.16f))
-                        .border(BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.4f)), RoundedCornerShape(12.dp)),
+                        .background(BgElevated)
+                        .border(BorderStroke(0.8.dp, BorderSubtle), RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         Icons.Default.Hub,
                         contentDescription = null,
-                        tint = AccentCyan,
+                        tint = primary,
                         modifier = Modifier.size(22.dp)
                     )
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = "ALUR REGULASI PENGISIAN DAYA",
-                        color = AccentCyan,
+                        color = TextSecondary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.5.sp
@@ -1016,8 +1026,8 @@ private fun IntelligentChargingPipelineCard(
 
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = AccentCyan.copy(alpha = 0.08f),
-                border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.35f)),
+                color = primary.copy(alpha = 0.08f),
+                border = BorderStroke(0.8.dp, primary.copy(alpha = 0.3f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -1032,19 +1042,19 @@ private fun IntelligentChargingPipelineCard(
                     ) {
                         Text(
                             text = "STATUS REGULASI AKTIF:",
-                            color = AccentCyan,
+                            color = primary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )
                         if (isCharging) {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = AccentGreen.copy(alpha = 0.2f),
-                                border = BorderStroke(0.6.dp, AccentGreen.copy(alpha = 0.4f))
+                                color = SemanticSafe.copy(alpha = 0.16f),
+                                border = BorderStroke(0.6.dp, SemanticSafe.copy(alpha = 0.4f))
                             ) {
                                 Text(
                                     text = "CHARGING",
-                                    color = AccentGreen,
+                                    color = SemanticSafe,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -1104,10 +1114,10 @@ private fun IntelligentChargingPipelineCard(
                 stages.forEach { stage ->
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = if (stage.isCurrent) AccentCyan.copy(alpha = 0.12f) else BgElevated,
+                        color = if (stage.isCurrent) primary.copy(alpha = 0.12f) else BgElevated,
                         border = BorderStroke(
                             0.8.dp,
-                            if (stage.isCurrent) AccentCyan.copy(alpha = 0.6f) else BorderSubtle
+                            if (stage.isCurrent) primary.copy(alpha = 0.55f) else BorderSubtle
                         ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -1127,8 +1137,8 @@ private fun IntelligentChargingPipelineCard(
                                     modifier = Modifier
                                         .size(26.dp)
                                         .clip(CircleShape)
-                                        .background(if (stage.isCurrent) AccentCyan else BgSurfaceLowest)
-                                        .border(BorderStroke(0.8.dp, if (stage.isCurrent) AccentCyan else BorderSubtle), CircleShape),
+                                        .background(if (stage.isCurrent) primary else BgSurfaceLowest)
+                                        .border(BorderStroke(0.8.dp, if (stage.isCurrent) primary else BorderSubtle), CircleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
@@ -1141,7 +1151,7 @@ private fun IntelligentChargingPipelineCard(
                                 Column {
                                     Text(
                                         text = stage.title,
-                                        color = if (stage.isCurrent) AccentCyan else TextPrimary,
+                                        color = if (stage.isCurrent) primary else TextPrimary,
                                         fontSize = 12.5.sp,
                                         fontWeight = if (stage.isCurrent) FontWeight.Bold else FontWeight.Medium
                                     )
@@ -1156,12 +1166,12 @@ private fun IntelligentChargingPipelineCard(
 
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = if (stage.isCurrent) AccentCyan.copy(alpha = 0.2f) else BgSurfaceLowest,
-                                border = BorderStroke(0.6.dp, if (stage.isCurrent) AccentCyan.copy(alpha = 0.4f) else BorderSubtle)
+                                color = if (stage.isCurrent) primary.copy(alpha = 0.16f) else BgSurfaceLowest,
+                                border = BorderStroke(0.6.dp, if (stage.isCurrent) primary.copy(alpha = 0.4f) else BorderSubtle)
                             ) {
                                 Text(
                                     text = if (stage.isCurrent) "AKTIF" else stage.tag,
-                                    color = if (stage.isCurrent) AccentCyan else TextTertiary,
+                                    color = if (stage.isCurrent) primary else TextTertiary,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
@@ -1190,6 +1200,7 @@ private data class ChargingStageInfo(
 private fun ChargingMilestonesCard(
     sessionState: BatteryLabSessionState
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = BgCard,
@@ -1203,7 +1214,7 @@ private fun ChargingMilestonesCard(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Timeline, null, tint = AccentPurple, modifier = Modifier.size(20.dp))
+                Icon(Icons.Default.Timeline, null, tint = primary, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
                     "Milestone Capaian Sesi (${sessionState.milestones.size})",
@@ -1227,7 +1238,7 @@ private fun ChargingMilestonesCard(
                     ) {
                         Column(Modifier.weight(1f).padding(end = 8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("${m.level}%", color = AccentPurple, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text("${m.level}%", color = primary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     BatteryLabSessionManager.formatDuration(m.elapsedSeconds),
@@ -1248,7 +1259,7 @@ private fun ChargingMilestonesCard(
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
                                 "${String.format(Locale.US, "%.1f", m.watt)} W",
-                                color = AccentGreen,
+                                color = TextPrimary,
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -1275,6 +1286,7 @@ private fun SavedSessionsHistoryCard(
     onDelete: (SavedBatteryLabSession) -> Unit,
     onClearAll: () -> Unit
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     val haptic = LocalHapticFeedback.current
 
     Surface(
@@ -1303,14 +1315,14 @@ private fun SavedSessionsHistoryCard(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(AccentPurple.copy(alpha = 0.15f))
-                            .border(BorderStroke(0.8.dp, AccentPurple.copy(alpha = 0.4f)), RoundedCornerShape(10.dp)),
+                            .background(BgElevated)
+                            .border(BorderStroke(0.8.dp, BorderSubtle), RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.History,
                             contentDescription = null,
-                            tint = AccentPurple,
+                            tint = primary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -1324,7 +1336,7 @@ private fun SavedSessionsHistoryCard(
                                 text = "LOG RIWAYAT PENGUJIAN",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = AccentPurple,
+                                color = TextSecondary,
                                 letterSpacing = 0.5.sp
                             )
                             Surface(
@@ -1357,8 +1369,8 @@ private fun SavedSessionsHistoryCard(
                             onClearAll()
                         },
                         shape = RoundedCornerShape(10.dp),
-                        color = AccentRed.copy(alpha = 0.12f),
-                        border = BorderStroke(0.8.dp, AccentRed.copy(alpha = 0.4f)),
+                        color = SemanticDanger.copy(alpha = 0.12f),
+                        border = BorderStroke(0.8.dp, SemanticDanger.copy(alpha = 0.4f)),
                         modifier = Modifier.defaultMinSize(minHeight = 44.dp)
                     ) {
                         Row(
@@ -1366,8 +1378,8 @@ private fun SavedSessionsHistoryCard(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                         ) {
-                            Icon(Icons.Default.DeleteSweep, null, tint = AccentRed, modifier = Modifier.size(16.dp))
-                            Text("Bersihkan", fontSize = 11.5.sp, color = AccentRed, fontWeight = FontWeight.Bold)
+                            Icon(Icons.Default.DeleteSweep, null, tint = SemanticDanger, modifier = Modifier.size(16.dp))
+                            Text("Bersihkan", fontSize = 11.5.sp, color = SemanticDanger, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -1435,15 +1447,16 @@ private fun SavedSessionItemRow(
     onInspect: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     val haptic = LocalHapticFeedback.current
     val deltaLevel = session.endLevel - session.startLevel
     val formattedDuration = BatteryLabSessionManager.formatDuration(session.durationSeconds)
 
     val metrics = listOf(
-        Triple("LEVEL", "${session.startLevel}%→${session.endLevel}%", if (deltaLevel >= 0) AccentGreen else AccentOrange),
+        Triple("LEVEL", "${session.startLevel}%→${session.endLevel}%", if (deltaLevel >= 0) SemanticSafe else SemanticWarn),
         Triple("DURASI", formattedDuration, TextPrimary),
-        Triple("PUNCAK", "${String.format(Locale.US, "%.1f", session.peakWatt)}W", AccentCyan),
-        Triple("TERSERAP", "${session.absorbedMah}mAh", AccentPurple)
+        Triple("PUNCAK", "${String.format(Locale.US, "%.1f", session.peakWatt)}W", primary),
+        Triple("TERSERAP", "${session.absorbedMah}mAh", TextPrimary)
     )
 
     Surface(
@@ -1476,14 +1489,14 @@ private fun SavedSessionItemRow(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = AccentCyan.copy(alpha = 0.16f),
-                        border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.5f))
+                        color = BgSurfaceLowest,
+                        border = BorderStroke(0.8.dp, BorderSubtle)
                     ) {
                         Text(
                             text = "SESI #${session.sessionNumber}",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AccentCyan,
+                            color = TextSecondary,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
@@ -1506,7 +1519,7 @@ private fun SavedSessionItemRow(
                     Icon(
                         imageVector = Icons.Default.DeleteOutline,
                         contentDescription = localizedUiText("Hapus Sesi"),
-                        tint = AccentRed.copy(alpha = 0.85f),
+                        tint = SemanticDanger.copy(alpha = 0.85f),
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -1560,7 +1573,7 @@ private fun SavedSessionItemRow(
                         modifier = Modifier
                             .size(6.dp)
                             .clip(CircleShape)
-                            .background(AccentGreen)
+                            .background(SemanticSafe)
                     )
                     Text(
                         text = session.activeStageName,
@@ -1579,12 +1592,12 @@ private fun SavedSessionItemRow(
                         text = "Buka Detail",
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = AccentCyan
+                        color = primary
                     )
                     Icon(
                         imageVector = Icons.Default.ChevronRight,
                         contentDescription = null,
-                        tint = AccentCyan,
+                        tint = primary,
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -1600,6 +1613,7 @@ private fun SavedSessionItemRow(
 private fun ChargingExportReportCard(
     onExport: () -> Unit
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     val haptic = LocalHapticFeedback.current
 
     Surface(
@@ -1641,12 +1655,12 @@ private fun ChargingExportReportCard(
                     onExport()
                 },
                 shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = AccentPurple),
+                colors = ButtonDefaults.buttonColors(containerColor = primary),
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Icon(Icons.Default.ContentCopy, null, tint = TextPrimary, modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.ContentCopy, null, tint = BgDeepOled, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Salin", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Salin", color = BgDeepOled, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -1659,6 +1673,7 @@ private fun ChargingExportReportCard(
 private fun NonRedundantTuningLinkCard(
     onNavigate: () -> Unit
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     Surface(
         onClick = onNavigate,
         shape = RoundedCornerShape(22.dp),
@@ -1681,7 +1696,7 @@ private fun NonRedundantTuningLinkCard(
                     .padding(end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Default.Tune, null, tint = AccentGreen, modifier = Modifier.size(20.dp))
+                Icon(Icons.Default.Tune, null, tint = primary, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(10.dp))
                 Column {
                     Text(
@@ -1718,6 +1733,7 @@ private fun BatterySessionDetailDialog(
     onDismiss: () -> Unit,
     onExport: () -> Unit
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     val haptic = LocalHapticFeedback.current
     val deltaLevel = session.endLevel - session.startLevel
     val formattedDuration = BatteryLabSessionManager.formatDuration(session.durationSeconds)
@@ -1729,7 +1745,7 @@ private fun BatterySessionDetailDialog(
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = BgModalSheet,
-            border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.4f)),
+            border = BorderStroke(0.8.dp, BorderSubtle),
             modifier = Modifier
                 .fillMaxWidth(0.94f)
                 .fillMaxHeight(0.85f)
@@ -1749,7 +1765,7 @@ private fun BatterySessionDetailDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Default.Analytics, null, tint = AccentCyan, modifier = Modifier.size(22.dp))
+                        Icon(Icons.Default.Analytics, null, tint = primary, modifier = Modifier.size(22.dp))
                         Column {
                             Text("Detail Sesi Pengujian #${session.sessionNumber}", color = TextPrimary, fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
                             Text(session.dateFormatted, color = TextSecondary, fontSize = 11.5.sp)
@@ -1789,7 +1805,7 @@ private fun BatterySessionDetailDialog(
                                     "${session.startLevel}% → ${session.endLevel}%",
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (deltaLevel >= 0) AccentGreen else AccentOrange
+                                    color = if (deltaLevel >= 0) SemanticSafe else SemanticWarn
                                 )
                                 Text(if (deltaLevel >= 0) "+$deltaLevel%" else "$deltaLevel%", fontSize = 11.sp, color = TextSecondary)
                             }
@@ -1808,7 +1824,7 @@ private fun BatterySessionDetailDialog(
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("ENERGI", fontSize = 11.sp, color = TextTertiary, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(2.dp))
-                                Text("+${session.absorbedMah} mAh", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AccentPurple)
+                                Text("+${session.absorbedMah} mAh", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = primary)
                                 Text("Terserap", fontSize = 11.sp, color = TextSecondary)
                             }
                         }
@@ -1819,7 +1835,7 @@ private fun BatterySessionDetailDialog(
                             title = "Daya Puncak",
                             value = "${String.format(Locale.US, "%.1f", session.peakWatt)} W",
                             subtitle = "Maksimal sesi",
-                            accent = AccentGreen,
+                            accent = primary,
                             icon = Icons.Default.Bolt,
                             modifier = Modifier.weight(1f)
                         )
@@ -1827,7 +1843,7 @@ private fun BatterySessionDetailDialog(
                             title = "Arus Puncak",
                             value = "${session.peakCurrentMa} mA",
                             subtitle = "Arus masuk maks",
-                            accent = AccentCyan,
+                            accent = TextPrimary,
                             icon = Icons.Default.Speed,
                             modifier = Modifier.weight(1f)
                         )
@@ -1838,7 +1854,7 @@ private fun BatterySessionDetailDialog(
                             title = "Tegangan Akhir",
                             value = "${String.format(Locale.US, "%.2f", session.endVoltageMv / 1000f)} V",
                             subtitle = "Awal: ${String.format(Locale.US, "%.2f", session.startVoltageMv / 1000f)} V",
-                            accent = AccentOrange,
+                            accent = TextPrimary,
                             icon = Icons.Default.FlashOn,
                             modifier = Modifier.weight(1f)
                         )
@@ -1846,7 +1862,11 @@ private fun BatterySessionDetailDialog(
                             title = "Suhu Puncak",
                             value = "${String.format(Locale.US, "%.1f", session.peakTempC)} °C",
                             subtitle = "Rentang aman",
-                            accent = AccentPurple,
+                            accent = when {
+                                session.peakTempC >= 43f -> SemanticDanger
+                                session.peakTempC >= 39f -> SemanticWarn
+                                else -> TextPrimary
+                            },
                             icon = Icons.Default.Thermostat,
                             modifier = Modifier.weight(1f)
                         )
@@ -1881,7 +1901,7 @@ private fun BatterySessionDetailDialog(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text("${m.level}% (${BatteryLabSessionManager.formatDuration(m.elapsedSeconds)})", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = AccentPurple)
+                                        Text("${m.level}% (${BatteryLabSessionManager.formatDuration(m.elapsedSeconds)})", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = primary)
                                         Text("${String.format(Locale.US, "%.1f", m.watt)}W • ${m.currentMa}mA • ${String.format(Locale.US, "%.1f", m.tempC)}°C", fontSize = 11.sp, color = TextSecondary)
                                     }
                                 }
@@ -1910,14 +1930,14 @@ private fun BatterySessionDetailDialog(
                             onExport()
                         },
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AccentPurple),
+                        colors = ButtonDefaults.buttonColors(containerColor = primary),
                         modifier = Modifier
                             .weight(1.4f)
                             .heightIn(min = 48.dp)
                     ) {
-                        Icon(Icons.Default.ContentCopy, null, tint = TextPrimary, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.ContentCopy, null, tint = BgDeepOled, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Salin Laporan", color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                        Text("Salin Laporan", color = BgDeepOled, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }

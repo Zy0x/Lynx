@@ -24,7 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.R
-import com.noir.lynx.designsystem.theme.AccentOrange
+import com.noir.lynx.designsystem.theme.SemanticWarn
 import com.noir.lynx.designsystem.theme.TextSecondary
 
 /**
@@ -34,8 +34,8 @@ import com.noir.lynx.designsystem.theme.TextSecondary
 fun UnsupportedBadge(reason: String) {
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = AccentOrange.copy(alpha = 0.12f),
-        border = BorderStroke(1.dp, AccentOrange.copy(alpha = 0.35f)),
+        color = SemanticWarn.copy(alpha = 0.10f),
+        border = BorderStroke(0.8.dp, SemanticWarn.copy(alpha = 0.28f)),
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
     ) {
         Row(
@@ -44,14 +44,14 @@ fun UnsupportedBadge(reason: String) {
         ) {
             Surface(
                 shape = CircleShape,
-                color = AccentOrange.copy(alpha = 0.2f),
+                color = SemanticWarn.copy(alpha = 0.16f),
                 modifier = Modifier.size(28.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Default.Warning,
                         contentDescription = null,
-                        tint = AccentOrange,
+                        tint = SemanticWarn,
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -62,7 +62,7 @@ fun UnsupportedBadge(reason: String) {
                     text = stringResource(R.string.unsupported_badge),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = AccentOrange,
+                    color = SemanticWarn,
                     letterSpacing = 1.sp
                 )
                 Text(

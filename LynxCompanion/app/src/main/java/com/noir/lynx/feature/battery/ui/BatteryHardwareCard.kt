@@ -61,13 +61,14 @@ fun BatteryHardwareCard(
 ) {
     var showCalibrateConfirm by remember { mutableStateOf(false) }
 
+    val primaryAccent = MaterialTheme.colorScheme.primary
     val soh = stats.stateOfHealthPercent.coerceIn(0, 100)
     val wear = stats.wearLevelPercent.coerceIn(0, 100)
     val sohAccent = when {
-        soh <= 0 -> AccentCyan
-        soh >= 85 -> AccentGreen
-        soh >= 70 -> AccentCyan
-        else -> AccentOrange
+        soh <= 0 -> primaryAccent
+        soh >= 80 -> SemanticSafe
+        soh >= 65 -> SemanticWarn
+        else -> SemanticDanger
     }
     val lostMah = if (stats.designCapacityMah > stats.fullChargeCapacityMah && stats.fullChargeCapacityMah > 0) {
         stats.designCapacityMah - stats.fullChargeCapacityMah
@@ -80,14 +81,14 @@ fun BatteryHardwareCard(
         title = stringResource(R.string.battery_hardware_card_title),
         subtitle = "Kesehatan sel (SoH), kapasitas BMS & diagnostik sensor fisik",
         icon = Icons.Default.Memory,
-        accentColor = AccentBlue,
+        accentColor = primaryAccent,
         modifier = modifier
     ) {
         // 1. State of Health (SoH) & Cell Degradation Hero Banner
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = BgElevated,
-            border = BorderStroke(0.8.dp, sohAccent.copy(alpha = 0.40f)),
+            border = BorderStroke(0.8.dp, sohAccent.copy(alpha = 0.35f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
@@ -129,8 +130,8 @@ fun BatteryHardwareCard(
 
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = sohAccent.copy(alpha = 0.14f),
-                        border = BorderStroke(0.6.dp, sohAccent.copy(alpha = 0.50f))
+                        color = sohAccent.copy(alpha = 0.12f),
+                        border = BorderStroke(0.8.dp, sohAccent.copy(alpha = 0.35f))
                     ) {
                         Text(
                             text = stats.healthVerdictBadge.ifBlank { stats.kernelHealthText },
@@ -248,7 +249,7 @@ fun BatteryHardwareCard(
                         text = if (stats.fullChargeCapacityMah > 0) "${stats.fullChargeCapacityMah} mAh" else "-",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = AccentCyan
+                        color = TextPrimary
                     )
                     if (fullWh > 0f) {
                         Text(
@@ -287,7 +288,7 @@ fun BatteryHardwareCard(
                         text = if (stats.remainingChargeMah > 0) "${stats.remainingChargeMah} mAh ($currentLevel%)" else "$currentLevel%",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = AccentGreen
+                        color = TextPrimary
                     )
                 }
             }
@@ -379,7 +380,7 @@ fun BatteryHardwareCard(
                         style = MaterialTheme.typography.bodySmall,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AccentBlue,
+                        color = TextPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -428,7 +429,7 @@ fun BatteryHardwareCard(
                             style = MaterialTheme.typography.bodySmall,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AccentCyan,
+                            color = TextPrimary,
                             maxLines = 1
                         )
                     }
@@ -453,7 +454,7 @@ fun BatteryHardwareCard(
                             style = MaterialTheme.typography.bodySmall,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (stats.averageCurrentMa > 0) AccentGreen else AccentOrange,
+                            color = if (stats.averageCurrentMa > 0) primaryAccent else TextPrimary,
                             maxLines = 1
                         )
                     }
@@ -480,7 +481,7 @@ fun BatteryHardwareCard(
                             style = MaterialTheme.typography.bodySmall,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AccentCyan,
+                            color = primaryAccent,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -495,8 +496,8 @@ fun BatteryHardwareCard(
         Surface(
             onClick = onOpenDetail,
             shape = RoundedCornerShape(12.dp),
-            color = AccentCyan.copy(alpha = 0.10f),
-            border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.40f)),
+            color = primaryAccent.copy(alpha = 0.12f),
+            border = BorderStroke(0.8.dp, primaryAccent.copy(alpha = 0.35f)),
             modifier = Modifier.fillMaxWidth().height(48.dp)
         ) {
             Row(
@@ -504,9 +505,9 @@ fun BatteryHardwareCard(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Default.Analytics, contentDescription = null, tint = AccentCyan, modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.Analytics, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.battery_open_adc_matrix), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = AccentCyan)
+                Text(stringResource(R.string.battery_open_adc_matrix), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = primaryAccent)
             }
         }
 
@@ -517,8 +518,8 @@ fun BatteryHardwareCard(
             onClick = { if (!isCalibrating) showCalibrateConfirm = true },
             enabled = !isCalibrating,
             shape = RoundedCornerShape(12.dp),
-            color = AccentBlue.copy(alpha = 0.12f),
-            border = BorderStroke(0.8.dp, AccentBlue.copy(alpha = 0.45f)),
+            color = SemanticDanger.copy(alpha = 0.12f),
+            border = BorderStroke(0.8.dp, SemanticDanger.copy(alpha = 0.35f)),
             modifier = Modifier.fillMaxWidth().height(48.dp)
         ) {
             Row(
@@ -529,15 +530,15 @@ fun BatteryHardwareCard(
                 if (isCalibrating) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(16.dp),
-                        color = AccentBlue,
+                        color = SemanticDanger,
                         strokeWidth = 2.dp
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.battery_calibrating), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AccentBlue)
+                    Text(stringResource(R.string.battery_calibrating), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = SemanticDanger)
                 } else {
-                    Icon(Icons.Default.Refresh, contentDescription = null, tint = AccentBlue, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Refresh, contentDescription = null, tint = SemanticDanger, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.battery_calibrate_btn), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AccentBlue)
+                    Text(stringResource(R.string.battery_calibrate_btn), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = SemanticDanger)
                 }
             }
         }
@@ -550,7 +551,8 @@ fun BatteryHardwareCard(
             confirmLabel = "Kalibrasi Sekarang",
             dismissLabel = "Batal",
             icon = Icons.Default.Refresh,
-            accentColor = AccentCyan,
+            isDestructive = true,
+            accentColor = SemanticDanger,
             onConfirm = {
                 showCalibrateConfirm = false
                 onCalibrate()
@@ -567,14 +569,14 @@ private fun ThermalSensorChip(
     modifier: Modifier = Modifier
 ) {
     val chipColor = when {
-        tempC >= 45f -> AccentRed
-        tempC >= 41f -> AccentOrange
-        else -> AccentGreen
+        tempC >= 60f -> SemanticDanger
+        tempC >= 45f -> SemanticWarn
+        else -> SemanticSafe
     }
     Surface(
         shape = RoundedCornerShape(10.dp),
         color = BgElevated,
-        border = BorderStroke(0.6.dp, chipColor.copy(alpha = 0.35f)),
+        border = BorderStroke(0.8.dp, chipColor.copy(alpha = 0.35f)),
         modifier = modifier
     ) {
         Column(

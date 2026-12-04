@@ -127,12 +127,7 @@ fun CpuUnifiedSystemCard(
                     "extreme" -> "Mode Ekstrem Unrestricted"
                     else -> "Mode Seimbang Optimal"
                 }
-                val masterAccent = when (masterProfile) {
-                    "battery" -> AccentGreen
-                    "performance", "gaming" -> AccentOrange
-                    "extreme" -> AccentRed
-                    else -> primaryAccent
-                }
+                val masterAccent = if (masterProfile == "extreme") SemanticDanger else primaryAccent
                 val isModified = uiState.isCpuModified
 
                 Row(
@@ -201,10 +196,10 @@ fun CpuUnifiedSystemCard(
 
                 // 2x2 Harmonized System Presets Grid (>= 48dp touch targets)
                 val systemPresets = listOf(
-                    Triple("battery", "Hemat Daya", AccentGreen),
+                    Triple("battery", "Hemat Daya", primaryAccent),
                     Triple("balanced", "Seimbang", primaryAccent),
-                    Triple("gaming", "Responsif", AccentOrange),
-                    Triple("extreme", "Maksimal", AccentRed)
+                    Triple("gaming", "Responsif", primaryAccent),
+                    Triple("extreme", "Maksimal", SemanticDanger)
                 )
                 val activeSysKey = when {
                     schedInfo.activePreset.isNotBlank() -> schedInfo.activePreset.lowercase()
@@ -229,8 +224,8 @@ fun CpuUnifiedSystemCard(
                                         onApplyCpuSetPreset(if (presetKey == "extreme") "gaming" else presetKey)
                                     },
                                     shape = RoundedCornerShape(10.dp),
-                                    color = if (isSelected) presetColor.copy(alpha = 0.18f) else BgSurfaceLowest,
-                                    border = BorderStroke(if (isSelected) 1.2.dp else 0.6.dp, if (isSelected) presetColor else BorderSubtle),
+                                    color = if (isSelected) presetColor.copy(alpha = 0.12f) else BgSurfaceLowest,
+                                    border = BorderStroke(if (isSelected) 0.9.dp else 0.6.dp, if (isSelected) presetColor.copy(alpha = 0.40f) else BorderSubtle),
                                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp)) {

@@ -111,6 +111,7 @@ internal fun PrivateDnsCatalogBottomSheet(
 
     val allCatalogHosts = remember { PRIVATE_DNS_CATALOG.map { it.hostname } }
     val filteredHosts = remember(filteredCatalog) { filteredCatalog.map { it.hostname } }
+    val primary = MaterialTheme.colorScheme.primary
 
     LynxModalBottomSheet(
         title = "Katalog Private DNS (DoT)",
@@ -131,7 +132,7 @@ internal fun PrivateDnsCatalogBottomSheet(
                     enabled = !uiState.isTestingDns,
                     shape = RoundedCornerShape(10.dp),
                     color = BgElevated,
-                    border = BorderStroke(0.7.dp, AccentBlue.copy(alpha = 0.4f)),
+                    border = BorderStroke(0.8.dp, BorderSubtle),
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                 ) {
                     Row(
@@ -139,11 +140,11 @@ internal fun PrivateDnsCatalogBottomSheet(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Speed, contentDescription = null, tint = AccentBlue, modifier = Modifier.size(15.dp))
+                        Icon(Icons.Default.Speed, contentDescription = null, tint = primary, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(5.dp))
                         Text(
                             text = if (uiState.isTestingDns) "Menguji..." else "Uji Latensi",
-                            color = AccentBlue,
+                            color = TextPrimary,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -159,8 +160,8 @@ internal fun PrivateDnsCatalogBottomSheet(
                     },
                     enabled = !uiState.isTestingDns,
                     shape = RoundedCornerShape(10.dp),
-                    color = AccentCyan.copy(alpha = 0.14f),
-                    border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.45f)),
+                    color = primary.copy(alpha = 0.12f),
+                    border = BorderStroke(0.8.dp, primary.copy(alpha = 0.35f)),
                     modifier = Modifier.weight(1.3f).heightIn(min = 48.dp)
                 ) {
                     Row(
@@ -168,11 +169,11 @@ internal fun PrivateDnsCatalogBottomSheet(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Bolt, contentDescription = null, tint = AccentCyan, modifier = Modifier.size(15.dp))
+                        Icon(Icons.Default.Bolt, contentDescription = null, tint = primary, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(5.dp))
                         Text(
                             text = if (uiState.isTestingDns) "Memilih..." else "Uji & Pilih Tercepat",
-                            color = AccentCyan,
+                            color = primary,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -201,10 +202,10 @@ internal fun PrivateDnsCatalogBottomSheet(
                     Surface(
                         onClick = { selectedCategory = catId },
                         shape = RoundedCornerShape(9.dp),
-                        color = if (selected) AccentCyan.copy(alpha = 0.16f) else BgSurfaceLowest,
+                        color = if (selected) primary.copy(alpha = 0.12f) else BgSurfaceLowest,
                         border = BorderStroke(
-                            if (selected) 1.1.dp else 0.7.dp,
-                            if (selected) AccentCyan else BorderSubtle
+                            if (selected) 1.dp else 0.8.dp,
+                            if (selected) primary.copy(alpha = 0.50f) else BorderSubtle
                         ),
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) {
@@ -213,7 +214,7 @@ internal fun PrivateDnsCatalogBottomSheet(
                                 text = label,
                                 fontSize = 11.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selected) AccentCyan else TextSecondary,
+                                color = if (selected) primary else TextSecondary,
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -238,10 +239,10 @@ internal fun PrivateDnsCatalogBottomSheet(
                         Surface(
                             onClick = { viewModel.setPrivateDns("hostname", entry.hostname) },
                             shape = RoundedCornerShape(11.dp),
-                            color = if (isSelected) entry.accent.copy(alpha = 0.15f) else BgSurfaceLowest,
+                            color = if (isSelected) primary.copy(alpha = 0.12f) else BgSurfaceLowest,
                             border = BorderStroke(
-                                if (isSelected) 1.3.dp else 0.7.dp,
-                                if (isSelected) entry.accent else BorderSubtle
+                                if (isSelected) 1.dp else 0.8.dp,
+                                if (isSelected) primary.copy(alpha = 0.50f) else BorderSubtle
                             ),
                             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
                         ) {
@@ -257,7 +258,7 @@ internal fun PrivateDnsCatalogBottomSheet(
                                     ) {
                                         Text(
                                             text = entry.name,
-                                            color = if (isSelected) TextPrimary else TextPrimary.copy(alpha = 0.92f),
+                                            color = if (isSelected) primary else TextPrimary,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,
@@ -265,12 +266,12 @@ internal fun PrivateDnsCatalogBottomSheet(
                                             modifier = Modifier.weight(1f, fill = false)
                                         )
                                         if (selectedCategory == "all") {
-                                            LynxCapabilityBadge(entry.categoryLabel.uppercase(), entry.accent)
+                                            NetworkNeutralBadge(entry.categoryLabel.uppercase())
                                         }
                                     }
                                     Text(
                                         text = entry.hostname,
-                                        color = entry.accent.copy(alpha = 0.88f),
+                                        color = if (isSelected) primary.copy(alpha = 0.90f) else TextSecondary,
                                         fontSize = 11.sp,
                                         fontFamily = FontFamily.Monospace,
                                         maxLines = 1,
@@ -288,14 +289,14 @@ internal fun PrivateDnsCatalogBottomSheet(
                                     if (rtt != null) {
                                         val rttText = if (rtt > 0f) "${"%.0f".format(Locale.US, rtt)} ms" else "Timeout"
                                         val rttColor = when {
-                                            rtt <= 0f -> AccentRed
-                                            rtt <= 45f -> AccentGreen
-                                            else -> AccentOrange
+                                            rtt <= 0f -> SemanticDanger
+                                            rtt <= 45f -> SemanticSafe
+                                            else -> SemanticWarn
                                         }
                                         LynxCapabilityBadge(rttText, rttColor)
                                     }
                                     if (isSelected) {
-                                        Icon(Icons.Default.Check, contentDescription = com.noir.lynx.core.locale.localizedUiText("Aktif"), tint = entry.accent, modifier = Modifier.size(18.dp))
+                                        Icon(Icons.Default.Check, contentDescription = com.noir.lynx.core.locale.localizedUiText("Aktif"), tint = primary, modifier = Modifier.size(18.dp))
                                     }
                                 }
                             }
@@ -309,7 +310,7 @@ internal fun PrivateDnsCatalogBottomSheet(
             LynxSectionHeader(
                 title = "Custom Hostname DoT",
                 subtitle = "Masukkan alamat TLS pribadi (NextDNS ID, ControlD kustom, atau server sendiri)",
-                accentColor = AccentBlue
+                accentColor = primary
             )
 
             Row(
@@ -329,10 +330,10 @@ internal fun PrivateDnsCatalogBottomSheet(
                         color = TextPrimary
                     ),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = AccentCyan,
-                        unfocusedBorderColor = BorderGlass,
-                        focusedContainerColor = Color(0xFF0A0C12),
-                        unfocusedContainerColor = Color(0xFF0A0C12)
+                        focusedBorderColor = primary,
+                        unfocusedBorderColor = BorderSubtle,
+                        focusedContainerColor = BgDeepOled,
+                        unfocusedContainerColor = BgDeepOled
                     )
                 )
                 Button(
@@ -343,10 +344,10 @@ internal fun PrivateDnsCatalogBottomSheet(
                     enabled = customDnsInput.isNotBlank(),
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = AccentCyan.copy(alpha = 0.2f),
-                        contentColor = AccentCyan
+                        containerColor = primary.copy(alpha = 0.12f),
+                        contentColor = primary
                     ),
-                    border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.45f)),
+                    border = BorderStroke(0.8.dp, primary.copy(alpha = 0.35f)),
                     modifier = Modifier.heightIn(min = 48.dp),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
                 ) {

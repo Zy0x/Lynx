@@ -80,6 +80,7 @@ fun MediaCodecSubscreen(
     onBack: () -> Unit,
     mediaViewModel: MediaDecoderViewModel = viewModel()
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = LocalLynxSnackbar.current
@@ -176,7 +177,7 @@ fun MediaCodecSubscreen(
                 onBack = onBack,
                 backContentDescription = "Kembali ke Pusat Alat",
                 categoryIcon = Icons.Default.Videocam,
-                categoryAccent = AccentCyan,
+                categoryAccent = primary,
                 includeStatusBarPadding = true,
                 actions = {
                     IconButton(
@@ -186,7 +187,7 @@ fun MediaCodecSubscreen(
                         Icon(
                             imageVector = Icons.Default.Refresh,
                             contentDescription = localizedUiText("Segarkan Status"),
-                            tint = AccentCyan,
+                            tint = primary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -199,13 +200,13 @@ fun MediaCodecSubscreen(
                             CircularProgressIndicator(
                                 modifier = Modifier.size(18.dp),
                                 strokeWidth = 2.dp,
-                                color = AccentCyan
+                                color = primary
                             )
                         } else {
                             Icon(
                                 imageVector = Icons.Default.Healing,
                                 contentDescription = localizedUiText("Pulihkan Layanan Media"),
-                                tint = AccentGreen,
+                                tint = primary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -257,16 +258,16 @@ fun MediaCodecSubscreen(
                     title = platform,
                     subtitle = "Komponen aktif: ${state.status.activeDecoders.firstOrNull() ?: if (state.busy) "Memindai..." else "Idle"}",
                     icon = Icons.Default.Videocam,
-                    accentColor = AccentCyan,
+                    accentColor = primary,
                     action = {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = if (state.status.available) AccentGreen.copy(alpha = 0.15f) else AccentOrange.copy(alpha = 0.15f),
-                            border = BorderStroke(0.8.dp, if (state.status.available) AccentGreen.copy(alpha = 0.6f) else AccentOrange)
+                            color = if (state.status.available) SemanticSafe.copy(alpha = 0.14f) else SemanticWarn.copy(alpha = 0.14f),
+                            border = BorderStroke(0.8.dp, if (state.status.available) SemanticSafe.copy(alpha = 0.5f) else SemanticWarn.copy(alpha = 0.5f))
                         ) {
                             Text(
                                 text = if (state.status.available) "TERHUBUNG" else "STANDBY",
-                                color = if (state.status.available) AccentGreen else AccentOrange,
+                                color = if (state.status.available) SemanticSafe else SemanticWarn,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -298,8 +299,8 @@ fun MediaCodecSubscreen(
                 item(key = "asymmetry_advice") {
                     Surface(
                         shape = RoundedCornerShape(22.dp),
-                        color = Color(0x1800E5FF),
-                        border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.45f)),
+                        color = primary.copy(alpha = 0.10f),
+                        border = BorderStroke(0.8.dp, primary.copy(alpha = 0.35f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp)
@@ -312,13 +313,13 @@ fun MediaCodecSubscreen(
                             Icon(
                                 imageVector = Icons.Default.Info,
                                 contentDescription = null,
-                                tint = AccentCyan,
+                                tint = primary,
                                 modifier = Modifier.size(20.dp)
                             )
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(
                                     text = "Rekomendasi Cerdas: Asimetri Codec Terdeteksi",
-                                    color = AccentCyan,
+                                    color = primary,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -350,10 +351,10 @@ fun MediaCodecSubscreen(
                 val isSelected = state.selectedMode == modeId
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = if (isSelected) AccentCyan.copy(alpha = 0.12f) else BgCard,
+                    color = if (isSelected) primary.copy(alpha = 0.12f) else BgCard,
                     border = BorderStroke(
-                        if (isSelected) 1.2.dp else 0.8.dp,
-                        if (isSelected) AccentCyan else BorderSubtle
+                        if (isSelected) 1.dp else 0.8.dp,
+                        if (isSelected) primary else BorderSubtle
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -373,15 +374,15 @@ fun MediaCodecSubscreen(
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = if (isSelected) AccentCyan.copy(alpha = 0.2f) else Color.Transparent,
-                            border = BorderStroke(1.5.dp, if (isSelected) AccentCyan else BorderSubtle),
+                            color = if (isSelected) primary.copy(alpha = 0.2f) else Color.Transparent,
+                            border = BorderStroke(1.5.dp, if (isSelected) primary else BorderSubtle),
                             modifier = Modifier.size(20.dp)
                         ) {
                             if (isSelected) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Surface(
                                         shape = CircleShape,
-                                        color = AccentCyan,
+                                        color = primary,
                                         modifier = Modifier.size(8.dp)
                                     ) {}
                                 }
@@ -403,12 +404,12 @@ fun MediaCodecSubscreen(
                                 if (modeId == "omx_compat" && state.status.isCodecAsymmetric) {
                                     Surface(
                                         shape = RoundedCornerShape(4.dp),
-                                        color = AccentGreen.copy(alpha = 0.15f),
-                                        border = BorderStroke(0.6.dp, AccentGreen)
+                                        color = SemanticSafe.copy(alpha = 0.14f),
+                                        border = BorderStroke(0.6.dp, SemanticSafe.copy(alpha = 0.5f))
                                     ) {
                                         Text(
                                             text = "DIREKOMENDASIKAN",
-                                            color = AccentGreen,
+                                            color = SemanticSafe,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -454,7 +455,7 @@ fun MediaCodecSubscreen(
                     onClick = { showApplyCodecConfirm = true },
                     enabled = state.status.available && !state.busy,
                     shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = AccentCyan),
+                    colors = ButtonDefaults.buttonColors(containerColor = primary),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
@@ -464,14 +465,14 @@ fun MediaCodecSubscreen(
                         CircularProgressIndicator(
                             modifier = Modifier.size(18.dp),
                             strokeWidth = 2.dp,
-                            color = Color.Black
+                            color = BgDeepOled
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("Memuat Status Media...", color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("Memuat Status Media...", color = BgDeepOled, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     } else {
-                        Icon(imageVector = Icons.Default.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                        Icon(imageVector = Icons.Default.Check, contentDescription = null, tint = BgDeepOled, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Terapkan & Muat Ulang Mediaserver", color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("Terapkan & Muat Ulang Mediaserver", color = BgDeepOled, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -481,15 +482,15 @@ fun MediaCodecSubscreen(
                 item(key = "applied_banner") {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = AccentGreen.copy(alpha = 0.15f),
-                        border = BorderStroke(0.8.dp, AccentGreen.copy(alpha = 0.4f)),
+                        color = SemanticSafe.copy(alpha = 0.14f),
+                        border = BorderStroke(0.8.dp, SemanticSafe.copy(alpha = 0.4f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp)
                     ) {
                         Text(
                             "✅ Pengaturan decoder berhasil diterapkan! Layanan media telah dimuat ulang.",
-                            color = AccentGreen,
+                            color = SemanticSafe,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.padding(12.dp)
@@ -502,15 +503,15 @@ fun MediaCodecSubscreen(
                 item(key = "error_banner") {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = AccentOrange.copy(alpha = 0.15f),
-                        border = BorderStroke(0.8.dp, AccentOrange.copy(alpha = 0.4f)),
+                        color = SemanticWarn.copy(alpha = 0.14f),
+                        border = BorderStroke(0.8.dp, SemanticWarn.copy(alpha = 0.4f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp)
                     ) {
                         Text(
                             "⚠️ Gagal menerapkan konfigurasi: $err",
-                            color = AccentOrange,
+                            color = SemanticWarn,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.padding(12.dp)
@@ -525,14 +526,14 @@ fun MediaCodecSubscreen(
                     title = "Inspektur Kesehatan & Pemulihan Video",
                     subtitle = "Diagnostik ExoPlayer & pemulihan video browser",
                     icon = Icons.Default.Healing,
-                    accentColor = AccentCyan
+                    accentColor = primary
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (isSafeguardActive && protectedApp != null) {
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = AccentGreen.copy(alpha = 0.12f),
-                                border = BorderStroke(0.8.dp, AccentGreen.copy(alpha = 0.35f)),
+                                color = SemanticSafe.copy(alpha = 0.12f),
+                                border = BorderStroke(0.8.dp, SemanticSafe.copy(alpha = 0.35f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
@@ -540,10 +541,10 @@ fun MediaCodecSubscreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Icon(Icons.Default.Shield, contentDescription = null, tint = AccentGreen, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Default.Shield, contentDescription = null, tint = SemanticSafe, modifier = Modifier.size(16.dp))
                                     Text(
                                         text = "Safety Shield aktif untuk $protectedApp",
-                                        color = AccentGreen,
+                                        color = SemanticSafe,
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Medium
                                     )
@@ -566,7 +567,7 @@ fun MediaCodecSubscreen(
                                     Spacer(Modifier.height(2.dp))
                                     Text(
                                         if (effectiveCcodec == "0") "OpenMAX (OMX)" else "Codec2 (Standar)",
-                                        color = if (effectiveCcodec == "0") AccentCyan else AccentGreen,
+                                        color = if (effectiveCcodec == "0") primary else TextPrimary,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -584,7 +585,7 @@ fun MediaCodecSubscreen(
                                     Spacer(Modifier.height(2.dp))
                                     Text(
                                         if (swapIntervalProp == "0") "Bypass (Uncapped)" else "Sinkron (Aman)",
-                                        color = if (swapIntervalProp == "0") AccentOrange else AccentGreen,
+                                        color = if (swapIntervalProp == "0") SemanticWarn else SemanticSafe,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -595,7 +596,7 @@ fun MediaCodecSubscreen(
                         if (healStatus != null) {
                             Text(
                                 text = healStatus!!,
-                                color = AccentGreen,
+                                color = SemanticSafe,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -606,16 +607,16 @@ fun MediaCodecSubscreen(
                             onClick = { if (!isHealing) showSelfHealConfirm = true },
                             enabled = !isHealing,
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = AccentCyan),
+                            colors = ButtonDefaults.buttonColors(containerColor = primary),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
                         ) {
-                            Icon(imageVector = Icons.Default.Healing, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                            Icon(imageVector = Icons.Default.Healing, contentDescription = null, tint = BgDeepOled, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 if (isHealing) "Merestart Layanan Media..." else "Pulihkan Decoder (One-Click Self-Heal)",
-                                color = Color.Black,
+                                color = BgDeepOled,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -630,7 +631,7 @@ fun MediaCodecSubscreen(
                     onClick = { showCodecExplorer = true },
                     shape = RoundedCornerShape(14.dp),
                     color = BgElevated,
-                    border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.4f)),
+                    border = BorderStroke(0.8.dp, primary.copy(alpha = 0.4f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
@@ -643,11 +644,11 @@ fun MediaCodecSubscreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
-                        Icon(imageVector = Icons.Default.Search, contentDescription = null, tint = AccentCyan, modifier = Modifier.size(18.dp))
+                        Icon(imageVector = Icons.Default.Search, contentDescription = null, tint = primary, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = "Jelajahi Semua Decoder Terdaftar (${state.status.registeredDecoders.size} Entri)",
-                            color = AccentCyan,
+                            color = primary,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -661,19 +662,19 @@ fun MediaCodecSubscreen(
                     title = "Pemulihan Media Stok & Default",
                     subtitle = "Kembalikan properti Stagefright, rank codec & swapinterval ke stok pabrik",
                     icon = Icons.Default.Restore,
-                    accentColor = AccentRed
+                    accentColor = SemanticDanger
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         mediaRestoreFeedback?.let { msg ->
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = AccentGreen.copy(alpha = 0.14f),
-                                border = BorderStroke(0.8.dp, AccentGreen.copy(alpha = 0.5f)),
+                                color = SemanticSafe.copy(alpha = 0.14f),
+                                border = BorderStroke(0.8.dp, SemanticSafe.copy(alpha = 0.45f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
                                     text = msg,
-                                    color = AccentGreen,
+                                    color = SemanticSafe,
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(10.dp)
@@ -685,20 +686,20 @@ fun MediaCodecSubscreen(
                             onClick = { if (!isRestoringStockMedia) showMediaRestoreConfirm = true },
                             enabled = !isRestoringStockMedia,
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = AccentRed.copy(alpha = 0.12f)),
-                            border = BorderStroke(0.8.dp, AccentRed.copy(alpha = 0.45f)),
+                            colors = ButtonDefaults.buttonColors(containerColor = SemanticDanger.copy(alpha = 0.12f)),
+                            border = BorderStroke(0.8.dp, SemanticDanger.copy(alpha = 0.45f)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
                         ) {
                             if (isRestoringStockMedia) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = AccentRed)
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = SemanticDanger)
                                 Spacer(Modifier.width(8.dp))
-                                Text("Mengembalikan...", color = AccentRed, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                                Text("Mengembalikan...", color = SemanticDanger, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                             } else {
-                                Icon(Icons.Default.Restore, contentDescription = null, tint = AccentRed, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Restore, contentDescription = null, tint = SemanticDanger, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Kembalikan Setelan Media ke Stok", color = AccentRed, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                                Text("Kembalikan Setelan Media ke Stok", color = SemanticDanger, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -790,6 +791,7 @@ private fun CodecExplorerSheet(
     decoders: List<RegisteredDecoder>,
     onDismiss: () -> Unit
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     var searchQuery by remember { mutableStateOf("") }
     var filterType by remember { mutableStateOf("ALL") }
     val screenHeightDp = LocalConfiguration.current.screenHeightDp.dp
@@ -841,14 +843,14 @@ private fun CodecExplorerSheet(
                         )
                     },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = AccentCyan.copy(alpha = 0.2f),
-                        selectedLabelColor = AccentCyan
+                        selectedContainerColor = primary.copy(alpha = 0.14f),
+                        selectedLabelColor = primary
                     ),
                     border = FilterChipDefaults.filterChipBorder(
                         enabled = true,
                         selected = selected,
-                        selectedBorderColor = AccentCyan,
-                        borderColor = BorderGlass
+                        selectedBorderColor = primary,
+                        borderColor = BorderSubtle
                     ),
                     modifier = Modifier.heightIn(min = 48.dp)
                 )
@@ -920,12 +922,12 @@ private fun CodecExplorerSheet(
 
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
-                                    color = if (isHardware) AccentCyan.copy(alpha = 0.18f) else BgCard,
-                                    border = BorderStroke(0.8.dp, if (isHardware) AccentCyan else BorderGlass)
+                                    color = BgSurfaceLowest,
+                                    border = BorderStroke(0.8.dp, BorderSubtle)
                                 ) {
                                     Text(
                                         if (isHardware) "HARDWARE" else "SOFTWARE",
-                                        color = if (isHardware) AccentCyan else TextSecondary,
+                                        color = if (isHardware) primary else TextSecondary,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
@@ -942,16 +944,17 @@ private fun CodecExplorerSheet(
 
 @Composable
 private fun FormatPill(label: String, isHw: Boolean, modifier: Modifier = Modifier) {
+    val primary = MaterialTheme.colorScheme.primary
     Surface(
         shape = RoundedCornerShape(8.dp),
-        color = if (isHw) AccentCyan.copy(alpha = 0.12f) else BgElevated,
-        border = BorderStroke(0.8.dp, if (isHw) AccentCyan.copy(alpha = 0.45f) else BorderSubtle),
+        color = BgElevated,
+        border = BorderStroke(0.8.dp, BorderSubtle),
         modifier = modifier
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 7.dp, horizontal = 6.dp)) {
             Text(
                 text = label,
-                color = if (isHw) AccentCyan else TextSecondary,
+                color = if (isHw) primary else TextSecondary,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,

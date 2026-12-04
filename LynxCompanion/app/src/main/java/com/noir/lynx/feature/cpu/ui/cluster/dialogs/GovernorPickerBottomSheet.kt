@@ -30,7 +30,7 @@ fun GovernorPickerBottomSheet(
     onGovChange: (policyId: Int, gov: String) -> Unit
 ) {
     val primaryAccent = MaterialTheme.colorScheme.primary
-    val clusterAccent = if (cluster.id > 0) AccentOrange else primaryAccent
+    val clusterAccent = primaryAccent
 
     LynxModalBottomSheet(
         title = stringResource(R.string.cpu_cluster_pick_gov),
@@ -81,8 +81,8 @@ fun GovernorPickerBottomSheet(
                         onDismiss()
                     },
                     shape = RoundedCornerShape(12.dp),
-                    color = if (isSelected) clusterAccent.copy(alpha = 0.2f) else BgCard,
-                    border = BorderStroke(1.dp, if (isSelected) clusterAccent else BorderGlass),
+                    color = if (isSelected) clusterAccent.copy(alpha = 0.12f) else BgCard,
+                    border = BorderStroke(0.9.dp, if (isSelected) clusterAccent.copy(alpha = 0.42f) else BorderSubtle),
                     modifier = Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 52.dp)
@@ -103,13 +103,14 @@ fun GovernorPickerBottomSheet(
                                 Spacer(Modifier.width(8.dp))
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
-                                    color = if (isSelected) clusterAccent.copy(alpha = 0.2f) else BgElevated
+                                    color = BgElevated,
+                                    border = BorderStroke(0.5.dp, BorderSubtle)
                                 ) {
                                     Text(
                                         text = tag,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (isSelected) clusterAccent else TextSecondary,
+                                        color = TextSecondary,
                                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                     )
                                 }

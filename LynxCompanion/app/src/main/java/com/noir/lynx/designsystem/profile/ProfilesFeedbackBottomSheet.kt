@@ -80,10 +80,10 @@ fun ProfilesFeedbackBottomSheet(
                         }
                     },
                     shape = RoundedCornerShape(12.dp),
-                    color = if (isSelected) accent.copy(alpha = 0.09f) else BgElevated,
+                    color = if (isSelected) accent.copy(alpha = 0.12f) else BgElevated,
                     border = BorderStroke(
-                        if (isSelected) 1.dp else 0.6.dp,
-                        if (isSelected) accent.copy(alpha = 0.7f) else BorderSubtle
+                        if (isSelected) 0.9.dp else 0.6.dp,
+                        if (isSelected) accent.copy(alpha = 0.42f) else BorderSubtle
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -110,11 +110,12 @@ fun ProfilesFeedbackBottomSheet(
                                 if (key == "jewel_top") {
                                     Surface(
                                         shape = RoundedCornerShape(4.dp),
-                                        color = accent.copy(alpha = 0.15f)
+                                        color = BgSurfaceLowest,
+                                        border = BorderStroke(0.5.dp, BorderSubtle)
                                     ) {
                                         Text(
                                             text = "DEFAULT",
-                                            color = accent,
+                                            color = TextSecondary,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
@@ -230,10 +231,10 @@ fun ProfilesFeedbackBottomSheet(
             },
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = accent.copy(alpha = 0.16f),
+                containerColor = accent.copy(alpha = 0.12f),
                 contentColor = accent
             ),
-            border = BorderStroke(0.8.dp, accent.copy(alpha = 0.45f)),
+            border = BorderStroke(0.8.dp, accent.copy(alpha = 0.40f)),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)

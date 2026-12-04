@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-04` (`7.0.0-RC537`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-04` (`7.0.0-RC538`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,22 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC538` (`versionCode: 1230`) — *2026-12-04*
+- **APK**: `LynxCompanion v3.4.143` (`versionCode: 20261589`)
+- **Commit Induk**: Branch `main` (pendahulu `2683e473`, rilis `7.0.0-RC537`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `A36A4E9902DA13C82733C2DDC7A9020352326F8FA4FEB154C3DFD4F9EDB2D31F` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (Sistem Warna Tonal Calm Material Design 3 — Aturan 60-30-10)**:
+  1. **Kalibrasi Token Permukaan & Palet Tone-80 (`LynxThemeTokens.kt`, `colors.xml`, `LynxCard.kt`, `LynxTweakTile.kt`)**:
+     - Meredam latar obsidian & kontras teks putih (`BgDeepOled #0A0C10`, `BgCard #161A25`, `BgElevated #1E2331`, `BgModalSheet #12151E`, `TextPrimary #ECEFF4`, `TextSecondary #A0ACBF`, `TextTertiary #8896AC`) serta menurunkan saturasi 6 aksen (`AccentCyan #64D8B4`, `AccentBlue #79B8FF`, `AccentOrange #EBB46A`, `AccentRed #EA7D8E`, `AccentPurple #C29EFF`, `AccentGreen #68CE9E`) dengan alias semantik eksplisit (`SemanticSafe`, `SemanticWarn`, `SemanticDanger`).
+  2. **Harmonisasi Global 90+ Berkas Fitur (`ui/*`, `designsystem/*`, `feature/*`)**:
+     - Menghilangkan aksen warna acak antar-kartu pada *Dashboard*, *Profiles*, *CPU*, *GPU & Display*, *Thermal*, *Battery & Lab*, *Memory & Storage*, *Network & Audio*, *Flasher*, *Benchmark*, *Media*, *Log Center*, *System & DevOpts*, *Settings*, dan *HudMiniSettings* agar kartu mengikuti aksen primer terpadu (`MaterialTheme.colorScheme.primary`), chip metadata tampil dalam abu-abu netral (`BgElevated`/`BorderSubtle`), dan warna hijau/amber/merah hanya dipakai untuk kondisi fisik atau aksi destruktif.
+     - Memperbesar target sentuh tombol bersihkan RAM pada `TelemetryDashboardCards.kt` menjadi `44.dp`.
+- **Verifikasi Uji Nyata**:
+  - Kotlin JVM `./gradlew.bat testDebugUnitTest`: `131/131` lulus (`0` gagal, `0` error, `0` skipped), termasuk `LocalizationParityTest`.
+  - Build Release `./gradlew.bat assembleRelease`: selesai bersih (`BUILD SUCCESSFUL`).
+  - Uji live pada `Infinix X698` (`192.168.1.7:5555`, Android 14 SDK 34): `LynxCompanion v3.4.143` (`versionCode 20261589`) terpasang; verifikasi tangkapan layar langsung pada **Dashboard**, **Pusat Tuning**, **Pusat Alat & Lab**, **Pengaturan & Preferensi**, **Otomasi Aplikasi**, **Flasher & Partisi Boot**, dan **Pusat Log & Forensik** memastikan keseragaman aksen tunggal yang lembut dan lencana metadata netral.
 
 ### `7.0.0-RC537` (`versionCode: 1229`) — *2026-12-04*
 - **APK**: `LynxCompanion v3.4.142` (`versionCode: 20261588`)

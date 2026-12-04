@@ -163,7 +163,7 @@ fun BenchmarkLabSubscreen(
             message = "Semua parameter CPU, GPU, governor, thermal, dan I/O tuning akan dikembalikan ke konfigurasi bawaan OEM.",
             confirmLabel = "Reset Aman",
             isDestructive = false,
-            accentColor = AccentGreen,
+            accentColor = SemanticSafe,
             icon = Icons.Default.RestartAlt,
             onConfirm = {
                 viewModel.resetKernelToStock()
@@ -187,6 +187,7 @@ private fun LiveBenchmarkStudioHeroCard(
     onDetectTarget: () -> Unit,
     onOpenOverlay: () -> Unit
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     val haptic = LocalHapticFeedback.current
     val isRunning = uiState.isBenchmarking
     val result = uiState.benchmarkResult
@@ -207,7 +208,7 @@ private fun LiveBenchmarkStudioHeroCard(
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = BgCard,
-        border = BorderStroke(0.8.dp, if (isRunning) AccentOrange.copy(alpha = 0.6f) else BorderSubtle),
+        border = BorderStroke(0.8.dp, if (isRunning) SemanticWarn.copy(alpha = 0.5f) else BorderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -230,9 +231,9 @@ private fun LiveBenchmarkStudioHeroCard(
                         modifier = Modifier
                             .size(42.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(if (isRunning) AccentOrange.copy(alpha = 0.16f) else BgElevated)
+                            .background(if (isRunning) SemanticWarn.copy(alpha = 0.14f) else BgElevated)
                             .border(
-                                BorderStroke(0.8.dp, if (isRunning) AccentOrange.copy(alpha = 0.5f) else BorderSubtle),
+                                BorderStroke(0.8.dp, if (isRunning) SemanticWarn.copy(alpha = 0.45f) else BorderSubtle),
                                 RoundedCornerShape(12.dp)
                             ),
                         contentAlignment = Alignment.Center
@@ -240,7 +241,7 @@ private fun LiveBenchmarkStudioHeroCard(
                         Icon(
                             imageVector = Icons.Default.Speed,
                             contentDescription = null,
-                            tint = if (isRunning) AccentOrange else AccentPurple,
+                            tint = if (isRunning) SemanticWarn else primary,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -250,7 +251,7 @@ private fun LiveBenchmarkStudioHeroCard(
                             text = "STUDIO PROFILER FRAME PACING",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (isRunning) AccentOrange else AccentPurple,
+                            color = if (isRunning) SemanticWarn else TextSecondary,
                             letterSpacing = 0.5.sp
                         )
                         Row(
@@ -262,8 +263,8 @@ private fun LiveBenchmarkStudioHeroCard(
                                     .size(7.dp)
                                     .clip(CircleShape)
                                     .background(
-                                        if (isRunning) AccentOrange.copy(alpha = dotAlpha)
-                                        else AccentGreen.copy(alpha = 0.6f)
+                                        if (isRunning) SemanticWarn.copy(alpha = dotAlpha)
+                                        else SemanticSafe.copy(alpha = 0.65f)
                                     )
                             )
                             Text(
@@ -280,12 +281,12 @@ private fun LiveBenchmarkStudioHeroCard(
 
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = AccentCyan.copy(alpha = 0.16f),
-                    border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.4f))
+                    color = BgElevated,
+                    border = BorderStroke(0.8.dp, BorderSubtle)
                 ) {
                     Text(
                         text = uiState.state.activeProfile.uppercase(),
-                        color = AccentCyan,
+                        color = TextSecondary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -340,8 +341,8 @@ private fun LiveBenchmarkStudioHeroCard(
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Ganti", fontSize = 11.5.sp, color = AccentCyan, fontWeight = FontWeight.SemiBold)
-                        Icon(Icons.Default.ChevronRight, null, tint = AccentCyan, modifier = Modifier.size(16.dp))
+                        Text("Ganti", fontSize = 11.5.sp, color = primary, fontWeight = FontWeight.SemiBold)
+                        Icon(Icons.Default.ChevronRight, null, tint = primary, modifier = Modifier.size(16.dp))
                     }
                 }
             }
@@ -350,7 +351,7 @@ private fun LiveBenchmarkStudioHeroCard(
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = BgSurfaceLowest,
-                    border = BorderStroke(0.8.dp, AccentOrange.copy(alpha = 0.4f)),
+                    border = BorderStroke(0.8.dp, SemanticWarn.copy(alpha = 0.4f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -368,7 +369,7 @@ private fun LiveBenchmarkStudioHeroCard(
                                     (1f - (cur / total)).coerceIn(0f, 1f)
                                 },
                                 modifier = Modifier.size(76.dp),
-                                color = AccentOrange,
+                                color = SemanticWarn,
                                 trackColor = BgElevated,
                                 strokeWidth = 5.dp
                             )
@@ -394,8 +395,8 @@ private fun LiveBenchmarkStudioHeroCard(
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onCancelBenchmark()
                             },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentRed),
-                            border = BorderStroke(0.8.dp, AccentRed.copy(alpha = 0.5f)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = SemanticDanger),
+                            border = BorderStroke(0.8.dp, SemanticDanger.copy(alpha = 0.5f)),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
@@ -409,7 +410,7 @@ private fun LiveBenchmarkStudioHeroCard(
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = BgElevated,
-                    border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.35f)),
+                    border = BorderStroke(0.8.dp, BorderSubtle),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -423,9 +424,9 @@ private fun LiveBenchmarkStudioHeroCard(
                                 Text(
                                     text = "${String.format(Locale.US, "%.1f", result.averageFps)} FPS",
                                     color = when {
-                                        result.averageFps >= 50f -> AccentCyan
-                                        result.averageFps >= 35f -> AccentGreen
-                                        else -> AccentOrange
+                                        result.averageFps >= 50f -> SemanticSafe
+                                        result.averageFps >= 35f -> primary
+                                        else -> SemanticWarn
                                     },
                                     fontSize = 22.sp,
                                     fontWeight = FontWeight.ExtraBold
@@ -443,13 +444,13 @@ private fun LiveBenchmarkStudioHeroCard(
                         }
 
                         val (verdictText, verdictColor) = when {
-                            result.jankyFramesPercent <= 5f -> "Ultra Smooth — Frame Pacing Sangat Stabil" to AccentGreen
-                            result.jankyFramesPercent <= 15f -> "Sangat Baik — Stabilitas Tinggi" to AccentCyan
-                            else -> "Fluktuasi Moderat — Variasi Terdeteksi" to AccentOrange
+                            result.jankyFramesPercent <= 5f -> "Ultra Smooth — Frame Pacing Sangat Stabil" to SemanticSafe
+                            result.jankyFramesPercent <= 15f -> "Sangat Baik — Stabilitas Tinggi" to primary
+                            else -> "Fluktuasi Moderat — Variasi Terdeteksi" to SemanticWarn
                         }
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = verdictColor.copy(alpha = 0.15f),
+                            color = verdictColor.copy(alpha = 0.14f),
                             border = BorderStroke(0.6.dp, verdictColor.copy(alpha = 0.4f))
                         ) {
                             Text(
@@ -463,9 +464,9 @@ private fun LiveBenchmarkStudioHeroCard(
 
                         // Responsive 2x2 Metric Chips Grid
                         val heroChips = listOf(
-                            Triple("1% LOW", "${String.format(Locale.US, "%.1f", result.fps1PercentLow)} FPS", AccentCyan),
-                            Triple("JITTER", "±${String.format(Locale.US, "%.1f", result.frametimeJitterMs)} ms", AccentPurple),
-                            Triple("FRAME JANK", "${result.jankyFramesPercent}%", if (result.jankyFramesPercent > 15f) AccentOrange else AccentGreen),
+                            Triple("1% LOW", "${String.format(Locale.US, "%.1f", result.fps1PercentLow)} FPS", TextPrimary),
+                            Triple("JITTER", "±${String.format(Locale.US, "%.1f", result.frametimeJitterMs)} ms", TextPrimary),
+                            Triple("FRAME JANK", "${result.jankyFramesPercent}%", if (result.jankyFramesPercent > 15f) SemanticWarn else SemanticSafe),
                             Triple("SAMPLED", "${result.sampledFrames}", TextPrimary)
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -507,8 +508,8 @@ private fun LiveBenchmarkStudioHeroCard(
                     val isSel = selectedDuration == sec
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = if (isSel) AccentPurple.copy(alpha = 0.22f) else BgElevated,
-                        border = BorderStroke(0.8.dp, if (isSel) AccentPurple else BorderSubtle),
+                        color = if (isSel) primary.copy(alpha = 0.12f) else BgElevated,
+                        border = BorderStroke(0.8.dp, if (isSel) primary else BorderSubtle),
                         modifier = Modifier
                             .weight(1f)
                             .defaultMinSize(minHeight = 48.dp)
@@ -527,7 +528,7 @@ private fun LiveBenchmarkStudioHeroCard(
                         ) {
                             Text(
                                 text = label,
-                                color = if (isSel) AccentPurple else TextSecondary,
+                                color = if (isSel) primary else TextSecondary,
                                 fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
                                 fontSize = 12.sp
                             )
@@ -547,16 +548,16 @@ private fun LiveBenchmarkStudioHeroCard(
                     },
                     enabled = !isRunning,
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = AccentPurple),
+                    colors = ButtonDefaults.buttonColors(containerColor = primary),
                     modifier = Modifier
                         .weight(1.3f)
                         .heightIn(min = 50.dp)
                 ) {
-                    Icon(Icons.Default.PlayArrow, null, tint = TextPrimary, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.PlayArrow, null, tint = BgDeepOled, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = if (isRunning) "Menguji..." else "Mulai Benchmark",
-                        color = TextPrimary,
+                        color = BgDeepOled,
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -570,15 +571,15 @@ private fun LiveBenchmarkStudioHeroCard(
                         onOpenOverlay()
                     },
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.5f)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentCyan),
+                    border = BorderStroke(0.8.dp, primary.copy(alpha = 0.45f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = primary),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 50.dp)
                 ) {
-                    Icon(Icons.Default.PictureInPicture, null, tint = AccentCyan, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.PictureInPicture, null, tint = primary, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Overlay", color = AccentCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("Overlay", color = primary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
         }
@@ -596,6 +597,7 @@ private fun SystemOptimizationSuiteCard(
     onExportDiagnostic: () -> Unit,
     onRequestResetStock: () -> Unit
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     val haptic = LocalHapticFeedback.current
 
     Surface(
@@ -618,14 +620,14 @@ private fun SystemOptimizationSuiteCard(
                     modifier = Modifier
                         .size(38.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(AccentCyan.copy(alpha = 0.15f))
-                        .border(BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.4f)), RoundedCornerShape(10.dp)),
+                        .background(BgElevated)
+                        .border(BorderStroke(0.8.dp, BorderSubtle), RoundedCornerShape(10.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.Build, null, tint = AccentCyan, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.Build, null, tint = primary, modifier = Modifier.size(20.dp))
                 }
                 Column {
-                    Text("SUITE PEMELIHARAAN SISTEM", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = AccentCyan, letterSpacing = 0.5.sp)
+                    Text("SUITE PEMELIHARAAN SISTEM", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = TextSecondary, letterSpacing = 0.5.sp)
                     Text("Optimasi I/O Storage, RAM & Kernel", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                 }
             }
@@ -642,7 +644,7 @@ private fun SystemOptimizationSuiteCard(
                     title = "Optimasi SQLite & FSTRIM Storage",
                     subtitle = "Trim blok flash NAND & VACUUM database SQLite",
                     icon = Icons.Default.Storage,
-                    accent = AccentCyan,
+                    accent = primary,
                     buttonText = if (uiState.isMaintenanceExecuting) "Memproses..." else "Jalankan",
                     isLoading = uiState.isMaintenanceExecuting,
                     onClick = {
@@ -655,7 +657,7 @@ private fun SystemOptimizationSuiteCard(
                     title = "Pembersihan Memori (CCleaner Purge)",
                     subtitle = "Padatkan ZRAM, drop_caches 3 & bersihkan log crash",
                     icon = Icons.Default.CleaningServices,
-                    accent = AccentBlue,
+                    accent = primary,
                     buttonText = if (uiState.isMaintenanceExecuting) "Memproses..." else "Purge",
                     isLoading = uiState.isMaintenanceExecuting,
                     onClick = {
@@ -668,7 +670,7 @@ private fun SystemOptimizationSuiteCard(
                     title = "Ekspor Laporan Diagnostik (.ZIP)",
                     subtitle = "Kompilasi dmesg, logcat & sysfs ke /sdcard/Lynx/",
                     icon = Icons.Default.FolderZip,
-                    accent = AccentOrange,
+                    accent = primary,
                     buttonText = if (uiState.diagnosticHubState.isExportingZip) "Mengekspor..." else "Ekspor",
                     isLoading = uiState.diagnosticHubState.isExportingZip,
                     onClick = {
@@ -681,7 +683,7 @@ private fun SystemOptimizationSuiteCard(
                     title = "Reset Aman Konfigurasi Kernel",
                     subtitle = "Kembalikan CPU, GPU, governor & I/O ke bawaan OEM",
                     icon = Icons.Default.RestartAlt,
-                    accent = AccentGreen,
+                    accent = primary,
                     buttonText = "Reset",
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -703,6 +705,7 @@ private fun SavedBenchmarkHistoryCard(
     onDelete: (SavedBenchmarkSession) -> Unit,
     onClearAll: () -> Unit
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     val haptic = LocalHapticFeedback.current
 
     Surface(
@@ -731,18 +734,18 @@ private fun SavedBenchmarkHistoryCard(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(AccentPurple.copy(alpha = 0.15f))
-                            .border(BorderStroke(0.8.dp, AccentPurple.copy(alpha = 0.4f)), RoundedCornerShape(10.dp)),
+                            .background(BgElevated)
+                            .border(BorderStroke(0.8.dp, BorderSubtle), RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.History, null, tint = AccentPurple, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.History, null, tint = primary, modifier = Modifier.size(20.dp))
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text("RIWAYAT SESI BENCHMARK", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = AccentPurple, letterSpacing = 0.5.sp)
+                            Text("RIWAYAT SESI BENCHMARK", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = TextSecondary, letterSpacing = 0.5.sp)
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
                                 color = BgElevated,
@@ -768,8 +771,8 @@ private fun SavedBenchmarkHistoryCard(
                             onClearAll()
                         },
                         shape = RoundedCornerShape(10.dp),
-                        color = AccentRed.copy(alpha = 0.12f),
-                        border = BorderStroke(0.8.dp, AccentRed.copy(alpha = 0.4f)),
+                        color = SemanticDanger.copy(alpha = 0.12f),
+                        border = BorderStroke(0.8.dp, SemanticDanger.copy(alpha = 0.4f)),
                         modifier = Modifier.defaultMinSize(minHeight = 44.dp)
                     ) {
                         Row(
@@ -777,8 +780,8 @@ private fun SavedBenchmarkHistoryCard(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                         ) {
-                            Icon(Icons.Default.DeleteSweep, null, tint = AccentRed, modifier = Modifier.size(16.dp))
-                            Text("Bersihkan", fontSize = 11.5.sp, color = AccentRed, fontWeight = FontWeight.Bold)
+                            Icon(Icons.Default.DeleteSweep, null, tint = SemanticDanger, modifier = Modifier.size(16.dp))
+                            Text("Bersihkan", fontSize = 11.5.sp, color = SemanticDanger, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -836,11 +839,12 @@ private fun SavedBenchmarkItemRow(
     onInspect: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     val haptic = LocalHapticFeedback.current
     val chips = listOf(
-        Triple("AVG FPS", "${String.format(Locale.US, "%.1f", session.averageFps)} FPS", AccentCyan),
-        Triple("1% LOW", "${String.format(Locale.US, "%.1f", session.fps1PercentLow)} FPS", AccentBlue),
-        Triple("JITTER", "±${String.format(Locale.US, "%.1f", session.frametimeJitterMs)} ms", AccentPurple),
+        Triple("AVG FPS", "${String.format(Locale.US, "%.1f", session.averageFps)} FPS", primary),
+        Triple("1% LOW", "${String.format(Locale.US, "%.1f", session.fps1PercentLow)} FPS", TextPrimary),
+        Triple("JITTER", "±${String.format(Locale.US, "%.1f", session.frametimeJitterMs)} ms", TextPrimary),
         Triple("DURASI", "${session.durationSeconds}s", TextPrimary)
     )
 
@@ -874,14 +878,14 @@ private fun SavedBenchmarkItemRow(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = AccentPurple.copy(alpha = 0.16f),
-                        border = BorderStroke(0.8.dp, AccentPurple.copy(alpha = 0.5f))
+                        color = BgSurfaceLowest,
+                        border = BorderStroke(0.8.dp, BorderSubtle)
                     ) {
                         Text(
                             text = "SESI #${session.sessionNumber}",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AccentPurple,
+                            color = TextSecondary,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
@@ -905,7 +909,7 @@ private fun SavedBenchmarkItemRow(
                     Icon(
                         imageVector = Icons.Default.DeleteOutline,
                         contentDescription = localizedUiText("Hapus Sesi"),
-                        tint = AccentRed.copy(alpha = 0.85f),
+                        tint = SemanticDanger.copy(alpha = 0.85f),
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -940,8 +944,8 @@ private fun SavedBenchmarkItemRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text("Buka Detail", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = AccentCyan)
-                    Icon(Icons.Default.ChevronRight, null, tint = AccentCyan, modifier = Modifier.size(16.dp))
+                    Text("Buka Detail", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = primary)
+                    Icon(Icons.Default.ChevronRight, null, tint = primary, modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -957,6 +961,7 @@ private fun BenchmarkSessionDetailDialog(
     onDismiss: () -> Unit,
     onExport: () -> Unit
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     val haptic = LocalHapticFeedback.current
 
     Dialog(
@@ -966,7 +971,7 @@ private fun BenchmarkSessionDetailDialog(
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = BgModalSheet,
-            border = BorderStroke(1.dp, AccentPurple.copy(alpha = 0.4f)),
+            border = BorderStroke(0.8.dp, BorderSubtle),
             modifier = Modifier
                 .fillMaxWidth(0.94f)
                 .fillMaxHeight(0.85f)
@@ -990,11 +995,11 @@ private fun BenchmarkSessionDetailDialog(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(AccentPurple.copy(alpha = 0.16f))
-                                .border(BorderStroke(0.8.dp, AccentPurple.copy(alpha = 0.5f)), RoundedCornerShape(10.dp)),
+                                .background(BgElevated)
+                                .border(BorderStroke(0.8.dp, BorderSubtle), RoundedCornerShape(10.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.Speed, null, tint = AccentPurple, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Default.Speed, null, tint = primary, modifier = Modifier.size(20.dp))
                         }
                         Column {
                             Text(
@@ -1033,7 +1038,7 @@ private fun BenchmarkSessionDetailDialog(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("PREDIKAT STABILITAS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AccentPurple)
+                            Text("PREDIKAT STABILITAS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextSecondary)
                             Text(session.stabilityGrade, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                             Text(session.summary, fontSize = 11.5.sp, color = TextSecondary, lineHeight = 16.sp)
                         }
@@ -1042,26 +1047,34 @@ private fun BenchmarkSessionDetailDialog(
                     Text("METRIK ANALITIK SURFACEFLINGER", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextTertiary)
 
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MetricTile("Average FPS", "${String.format(Locale.US, "%.1f", session.averageFps)} FPS", AccentCyan, Modifier.weight(1f))
-                        MetricTile("1% Low FPS", "${String.format(Locale.US, "%.1f", session.fps1PercentLow)} FPS", AccentBlue, Modifier.weight(1f))
+                        MetricTile("Average FPS", "${String.format(Locale.US, "%.1f", session.averageFps)} FPS", primary, Modifier.weight(1f))
+                        MetricTile("1% Low FPS", "${String.format(Locale.US, "%.1f", session.fps1PercentLow)} FPS", TextPrimary, Modifier.weight(1f))
                     }
 
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         MetricTile("Median Latency", "${String.format(Locale.US, "%.1f", session.medianFrametimeMs)} ms", TextPrimary, Modifier.weight(1f))
-                        MetricTile("Jitter Frametime", "±${String.format(Locale.US, "%.1f", session.frametimeJitterMs)} ms", AccentPurple, Modifier.weight(1f))
+                        MetricTile("Jitter Frametime", "±${String.format(Locale.US, "%.1f", session.frametimeJitterMs)} ms", TextPrimary, Modifier.weight(1f))
                     }
 
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MetricTile("Janky Frames", "${session.jankyFramesCount} (${session.jankyFramesPercent}%)", if (session.jankyFramesPercent > 10f) AccentRed else AccentGreen, Modifier.weight(1f))
+                        MetricTile("Janky Frames", "${session.jankyFramesCount} (${session.jankyFramesPercent}%)", if (session.jankyFramesPercent > 10f) SemanticDanger else SemanticSafe, Modifier.weight(1f))
                         MetricTile("Total Sample", "${session.sampledFrames} frames", TextSecondary, Modifier.weight(1f))
                     }
 
                     Text("TELEMETRI HARDWARE SAAT PENGUJIAN", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextTertiary)
                     val hwMetrics = listOf(
                         Triple("CPU Clock", if (session.avgCpuClockMhz > 0) "${session.avgCpuClockMhz} MHz" else "--", TextPrimary),
-                        Triple("GPU Load", if (session.avgGpuClockMhz > 0) "${session.avgGpuClockMhz}MHz (${session.avgGpuLoadPct}%)" else "--", AccentCyan),
-                        Triple("Suhu", if (session.avgBatteryTempC > 0f) "${session.avgBatteryTempC}°C" else "--", AccentOrange),
-                        Triple("Daya", if (session.avgBatteryWatt > 0f) "${session.avgBatteryWatt}W" else "--", AccentGreen)
+                        Triple("GPU Load", if (session.avgGpuClockMhz > 0) "${session.avgGpuClockMhz}MHz (${session.avgGpuLoadPct}%)" else "--", TextPrimary),
+                        Triple(
+                            "Suhu",
+                            if (session.avgBatteryTempC > 0f) "${session.avgBatteryTempC}°C" else "--",
+                            when {
+                                session.avgBatteryTempC >= 43f -> SemanticDanger
+                                session.avgBatteryTempC >= 39f -> SemanticWarn
+                                else -> TextPrimary
+                            }
+                        ),
+                        Triple("Daya", if (session.avgBatteryWatt > 0f) "${session.avgBatteryWatt}W" else "--", TextPrimary)
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         hwMetrics.chunked(2).forEach { pair ->
@@ -1119,14 +1132,14 @@ private fun BenchmarkSessionDetailDialog(
                             onExport()
                         },
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AccentPurple),
+                        colors = ButtonDefaults.buttonColors(containerColor = primary),
                         modifier = Modifier
                             .weight(1.4f)
                             .heightIn(min = 50.dp)
                     ) {
-                        Icon(Icons.Default.ContentCopy, null, tint = TextPrimary, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.ContentCopy, null, tint = BgDeepOled, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Salin Laporan", color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                        Text("Salin Laporan", color = BgDeepOled, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -1216,8 +1229,8 @@ private fun OptimizationActionTile(
                     modifier = Modifier
                         .size(38.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(accent.copy(alpha = 0.15f))
-                        .border(BorderStroke(0.8.dp, accent.copy(alpha = 0.45f)), RoundedCornerShape(10.dp)),
+                        .background(BgSurfaceLowest)
+                        .border(BorderStroke(0.8.dp, BorderSubtle), RoundedCornerShape(10.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(icon, null, tint = accent, modifier = Modifier.size(19.dp))

@@ -34,6 +34,7 @@ fun VendorThermalRawEditorSheet(
     modifier: Modifier = Modifier
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val primaryAccent = MaterialTheme.colorScheme.primary
     var textValue by remember { mutableStateOf(initialContent) }
     var isSaving by remember { mutableStateOf(false) }
     var feedbackMessage by remember { mutableStateOf<String?>(null) }
@@ -51,13 +52,13 @@ fun VendorThermalRawEditorSheet(
             if (feedbackMessage != null) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = AccentCyan.copy(alpha = 0.12f),
-                    border = BorderStroke(0.6.dp, AccentCyan.copy(alpha = 0.4f)),
+                    color = primaryAccent.copy(alpha = 0.12f),
+                    border = BorderStroke(0.8.dp, primaryAccent.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = feedbackMessage.orEmpty(),
-                        color = AccentCyan,
+                        color = primaryAccent,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(10.dp)
                     )
@@ -78,9 +79,9 @@ fun VendorThermalRawEditorSheet(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = BgSurfaceLowest,
                     unfocusedContainerColor = BgSurfaceLowest,
-                    focusedBorderColor = AccentCyan,
+                    focusedBorderColor = primaryAccent,
                     unfocusedBorderColor = BorderSubtle,
-                    cursorColor = AccentCyan
+                    cursorColor = primaryAccent
                 ),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                 modifier = Modifier
@@ -128,7 +129,7 @@ fun VendorThermalRawEditorSheet(
                     enabled = !isSaving,
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = AccentCyan,
+                        containerColor = primaryAccent,
                         contentColor = BgDeepOled
                     ),
                     modifier = Modifier

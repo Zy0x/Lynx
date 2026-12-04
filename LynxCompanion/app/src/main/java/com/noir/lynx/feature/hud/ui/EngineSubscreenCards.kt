@@ -123,8 +123,8 @@ fun EngineHeroMasterCard(
                                     .size(8.dp)
                                     .clip(CircleShape)
                                     .background(
-                                        if (isActive) AccentGreen.copy(alpha = dotAlpha)
-                                        else Color(0xFF6B7280)
+                                        if (isActive) SemanticSafe.copy(alpha = dotAlpha)
+                                        else TextTertiary
                                     )
                             )
                             Text(
@@ -184,8 +184,8 @@ fun EngineHeroMasterCard(
             if (!hasOverlayPermission) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = AccentRed.copy(alpha = 0.12f),
-                    border = BorderStroke(0.8.dp, AccentRed.copy(alpha = 0.5f)),
+                    color = SemanticDanger.copy(alpha = 0.12f),
+                    border = BorderStroke(0.8.dp, SemanticDanger.copy(alpha = 0.45f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
@@ -208,7 +208,7 @@ fun EngineHeroMasterCard(
                         Icon(
                             imageVector = Icons.Default.Warning,
                             contentDescription = com.noir.lynx.core.locale.localizedUiText("Peringatan Izin"),
-                            tint = AccentRed,
+                            tint = SemanticDanger,
                             modifier = Modifier.size(20.dp)
                         )
                         Column(modifier = Modifier.weight(1f)) {
@@ -216,7 +216,7 @@ fun EngineHeroMasterCard(
                                 text = "Izin Tampilan di Atas Aplikasi Belum Aktif",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = AccentRed
+                                color = SemanticDanger
                             )
                             Text(
                                 text = "Ketuk untuk memberikan izin agar overlay dapat tampil.",
@@ -227,7 +227,7 @@ fun EngineHeroMasterCard(
                         Icon(
                             imageVector = Icons.Default.ChevronRight,
                             contentDescription = null,
-                            tint = AccentRed,
+                            tint = SemanticDanger,
                             modifier = Modifier.size(18.dp)
                         )
                     }

@@ -284,7 +284,7 @@ fun ToolsTabContent(
                     onBack = { onSelectedCategoryChange(null) },
                     backContentDescription = "Kembali ke Pusat Alat",
                     categoryIcon = cat.icon,
-                    categoryAccent = cat.accentColor
+                    categoryAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
                 )
 
                 // 2. Subscreen Scrollable Content

@@ -93,6 +93,7 @@ fun AppDrainRow(
                     (item.drainPercent / maxDrainPct).coerceIn(0.03f, 1f)
                 } else 0f
 
+                val primaryAccent = MaterialTheme.colorScheme.primary
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -107,7 +108,7 @@ fun AppDrainRow(
                             .clip(RoundedCornerShape(1.5.dp))
                             .background(
                                 Brush.horizontalGradient(
-                                    listOf(AccentCyan, AccentBlue)
+                                    listOf(primaryAccent, primaryAccent.copy(alpha = 0.65f))
                                 )
                             )
                     )
@@ -126,18 +127,19 @@ fun BatteryConsumerIcon(
     val isSystemOrHardware = packageName in listOf("screen", "idle", "wakelock", "audio", "wifi", "cell", "cellular", "system_services", "kernel", "android", "audioserver", "mediaextractor", "bluetooth", "camera")
 
     if (isSystemOrHardware) {
-        val (icon, tint) = when (packageName) {
-            "screen" -> Pair(Icons.Default.StayCurrentPortrait, AccentCyan)
-            "idle" -> Pair(Icons.Default.Bedtime, AccentBlue)
-            "wakelock" -> Pair(Icons.Default.Timer, AccentOrange)
-            "audio", "audioserver" -> Pair(Icons.Default.VolumeUp, AccentPurple)
-            "wifi" -> Pair(Icons.Default.Wifi, AccentCyan)
-            "cell", "cellular" -> Pair(Icons.Default.SignalCellularAlt, AccentGreen)
-            "kernel" -> Pair(Icons.Default.Memory, AccentGreen)
-            "android", "system_services" -> Pair(Icons.Default.Android, AccentGreen)
-            "camera" -> Pair(Icons.Default.Videocam, AccentOrange)
-            else -> Pair(Icons.Default.Memory, AccentCyan)
+        val icon = when (packageName) {
+            "screen" -> Icons.Default.StayCurrentPortrait
+            "idle" -> Icons.Default.Bedtime
+            "wakelock" -> Icons.Default.Timer
+            "audio", "audioserver" -> Icons.Default.VolumeUp
+            "wifi" -> Icons.Default.Wifi
+            "cell", "cellular" -> Icons.Default.SignalCellularAlt
+            "kernel" -> Icons.Default.Memory
+            "android", "system_services" -> Icons.Default.Android
+            "camera" -> Icons.Default.Videocam
+            else -> Icons.Default.Memory
         }
+        val tint = MaterialTheme.colorScheme.primary
         Surface(
             modifier = modifier,
             shape = RoundedCornerShape(8.dp),

@@ -92,6 +92,11 @@ fun SubsystemCategoryCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            val activePrimary = MaterialTheme.colorScheme.primary
+            val isPanicBadge = badgeText.contains("PANIC", ignoreCase = true)
+            val iconTint = if (isPanicBadge) SemanticDanger else activePrimary
+            val badgeTextColor = if (isPanicBadge) SemanticDanger else TextSecondary
+
             // Left Icon Tile (min 48x48 touch visual)
             Box(
                 modifier = Modifier
@@ -104,8 +109,8 @@ fun SubsystemCategoryCard(
                 Icon(
                     imageVector = category.icon,
                     contentDescription = com.noir.lynx.core.locale.localizedUiText(category.title),
-                    tint = category.accentColor,
-                    modifier = Modifier.size(24.dp)
+                    tint = iconTint,
+                    modifier = Modifier.size(22.dp)
                 )
             }
 
@@ -139,7 +144,7 @@ fun SubsystemCategoryCard(
                         ) {
                             Text(
                                 text = badgeText,
-                                color = category.accentColor,
+                                color = badgeTextColor,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -238,6 +243,11 @@ fun ToolCategoryCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            val activePrimary = MaterialTheme.colorScheme.primary
+            val isPanicBadge = badgeText.contains("PANIC", ignoreCase = true)
+            val iconTint = if (isPanicBadge) SemanticDanger else activePrimary
+            val badgeTextColor = if (isPanicBadge) SemanticDanger else TextSecondary
+
             // Left Icon Tile (min 48x48 touch visual)
             Box(
                 modifier = Modifier
@@ -250,8 +260,8 @@ fun ToolCategoryCard(
                 Icon(
                     imageVector = category.icon,
                     contentDescription = com.noir.lynx.core.locale.localizedUiText(category.title),
-                    tint = category.accentColor,
-                    modifier = Modifier.size(24.dp)
+                    tint = iconTint,
+                    modifier = Modifier.size(22.dp)
                 )
             }
 
@@ -285,7 +295,7 @@ fun ToolCategoryCard(
                         ) {
                             Text(
                                 text = badgeText,
-                                color = category.accentColor,
+                                color = badgeTextColor,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),

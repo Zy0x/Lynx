@@ -59,6 +59,7 @@ fun LogDiagnosticsSubscreen(
     viewModel: LynxViewModel,
     onBack: () -> Unit
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
     val snackbarHostState = LocalLynxSnackbar.current
@@ -92,7 +93,7 @@ fun LogDiagnosticsSubscreen(
                 onBack = onBack,
                 backContentDescription = "Kembali",
                 categoryIcon = Icons.Default.Terminal,
-                categoryAccent = AccentCyan,
+                categoryAccent = primary,
                 includeStatusBarPadding = true,
                 actions = {
                     IconButton(
@@ -107,7 +108,7 @@ fun LogDiagnosticsSubscreen(
                         Icon(
                             Icons.Default.ContentCopy,
                             contentDescription = localizedUiText("Salin Ringkasan"),
-                            tint = AccentCyan,
+                            tint = primary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -119,7 +120,7 @@ fun LogDiagnosticsSubscreen(
                     ) {
                         if (diagState.isExportingZip) {
                             CircularProgressIndicator(
-                                color = AccentBlue,
+                                color = primary,
                                 strokeWidth = 2.dp,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -127,7 +128,7 @@ fun LogDiagnosticsSubscreen(
                             Icon(
                                 Icons.Default.Share,
                                 contentDescription = localizedUiText("Ekspor Laporan ZIP"),
-                                tint = AccentBlue,
+                                tint = primary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -240,7 +241,7 @@ fun LogDiagnosticsSubscreen(
                     ) {
                         Text(
                             text = "JEJAK STACK TRACE",
-                            color = AccentOrange,
+                            color = TextSecondary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -252,17 +253,17 @@ fun LogDiagnosticsSubscreen(
                                 )
                             },
                             shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.5f)),
+                            border = BorderStroke(0.8.dp, primary.copy(alpha = 0.45f)),
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Icon(
                                 Icons.Default.ContentCopy,
                                 contentDescription = null,
-                                tint = AccentCyan,
+                                tint = primary,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(6.dp))
-                            Text("Salin Stack Trace", color = AccentCyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Salin Stack Trace", color = primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
 
@@ -302,6 +303,7 @@ private fun KernelPanicTabContent(
     onRefresh: () -> Unit,
     onCopy: () -> Unit
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     var showRawBuffer by rememberSaveable { mutableStateOf(false) }
     val showTerminal = showRawBuffer || panic.isAbnormalReboot
     val rawLines = remember(panic.fullLog) {
@@ -316,8 +318,8 @@ private fun KernelPanicTabContent(
             if (panic.isAbnormalReboot) {
                 Surface(
                     shape = RoundedCornerShape(22.dp),
-                    color = Color(0xFF281313),
-                    border = BorderStroke(1.dp, AccentRed.copy(alpha = 0.6f)),
+                    color = SemanticDanger.copy(alpha = 0.10f),
+                    border = BorderStroke(0.8.dp, SemanticDanger.copy(alpha = 0.5f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 12.dp)
@@ -334,12 +336,12 @@ private fun KernelPanicTabContent(
                                     .weight(1f)
                                     .padding(end = 8.dp)
                             ) {
-                                Icon(Icons.Default.Warning, null, tint = AccentRed, modifier = Modifier.size(28.dp))
+                                Icon(Icons.Default.Warning, null, tint = SemanticDanger, modifier = Modifier.size(28.dp))
                                 Spacer(Modifier.width(10.dp))
                                 Column {
                                     Text(
                                         "TERDETEKSI REBOOT TIDAK WAJAR / KERNEL PANIC",
-                                        color = AccentRed,
+                                        color = SemanticDanger,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp
                                     )
@@ -351,20 +353,20 @@ private fun KernelPanicTabContent(
                                 }
                             }
                             IconButton(onClick = onRefresh, modifier = Modifier.size(48.dp)) {
-                                Icon(Icons.Default.Refresh, localizedUiText("Segarkan"), tint = AccentRed, modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.Refresh, localizedUiText("Segarkan"), tint = SemanticDanger, modifier = Modifier.size(20.dp))
                             }
                         }
 
                         if (panic.panicSignature.isNotBlank()) {
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = Color(0xFF1B0B0B),
-                                border = BorderStroke(0.8.dp, AccentRed.copy(alpha = 0.3f)),
+                                color = BgSurfaceLowest,
+                                border = BorderStroke(0.8.dp, SemanticDanger.copy(alpha = 0.3f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
                                     panic.panicSignature,
-                                    color = Color(0xFFFF8A80),
+                                    color = SemanticDanger,
                                     fontSize = 11.sp,
                                     fontFamily = FontFamily.Monospace,
                                     modifier = Modifier.padding(10.dp)
@@ -376,8 +378,8 @@ private fun KernelPanicTabContent(
             } else {
                 Surface(
                     shape = RoundedCornerShape(22.dp),
-                    color = Color(0xFF0F1E16),
-                    border = BorderStroke(1.dp, AccentGreen.copy(alpha = 0.45f)),
+                    color = BgCard,
+                    border = BorderStroke(0.8.dp, SemanticSafe.copy(alpha = 0.4f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 12.dp)
@@ -393,12 +395,12 @@ private fun KernelPanicTabContent(
                                 .weight(1f)
                                 .padding(end = 8.dp)
                         ) {
-                            Icon(Icons.Default.CheckCircle, null, tint = AccentGreen, modifier = Modifier.size(30.dp))
+                            Icon(Icons.Default.CheckCircle, null, tint = SemanticSafe, modifier = Modifier.size(30.dp))
                             Spacer(Modifier.width(12.dp))
                             Column {
                                 Text(
                                     "Sistem Boot Normal & Bebas Panic",
-                                    color = AccentGreen,
+                                    color = SemanticSafe,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.5.sp
                                 )
@@ -412,7 +414,7 @@ private fun KernelPanicTabContent(
                             }
                         }
                         IconButton(onClick = onRefresh, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Default.Refresh, localizedUiText("Segarkan"), tint = AccentGreen, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Default.Refresh, localizedUiText("Segarkan"), tint = SemanticSafe, modifier = Modifier.size(20.dp))
                         }
                     }
                 }
@@ -445,7 +447,7 @@ private fun KernelPanicTabContent(
                         Text("Status Integritas Kernel", color = TextSecondary, fontSize = 12.sp)
                         Text(
                             if (panic.isAbnormalReboot) "Memerlukan Penyelidikan" else "Stabil & Optimal",
-                            color = if (panic.isAbnormalReboot) AccentRed else AccentGreen,
+                            color = if (panic.isAbnormalReboot) SemanticDanger else SemanticSafe,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -462,8 +464,8 @@ private fun KernelPanicTabContent(
                     .padding(bottom = 10.dp)
                     .heightIn(min = 48.dp),
                 shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.45f)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentCyan)
+                border = BorderStroke(0.8.dp, primary.copy(alpha = 0.45f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = primary)
             ) {
                 Icon(if (showRawBuffer) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
@@ -492,7 +494,7 @@ private fun KernelPanicTabContent(
                     ) {
                         Text("REKAMAN BUFFER MENTAH (RAW KMSG)", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         IconButton(onClick = onCopy, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Default.ContentCopy, localizedUiText("Salin Log"), tint = AccentCyan, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.ContentCopy, localizedUiText("Salin Log"), tint = primary, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -509,7 +511,7 @@ private fun KernelPanicTabContent(
                             .height(160.dp)
                     ) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = AccentCyan, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+                            CircularProgressIndicator(color = primary, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
                         }
                     }
                 }
@@ -564,6 +566,7 @@ private fun AndroidCrashTabContent(
     onRefresh: () -> Unit,
     onSelectIncident: (AndroidCrashIncident) -> Unit
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     var selectedFilter by rememberSaveable { mutableStateOf("ALL") }
 
     val filteredIncidents = remember(crashState.incidents, selectedFilter) {
@@ -581,8 +584,8 @@ private fun AndroidCrashTabContent(
         item(key = "crash_header_card") {
             Surface(
                 shape = RoundedCornerShape(22.dp),
-                color = if (crashState.incidents.isEmpty()) Color(0xFF0F1E16) else BgCard,
-                border = BorderStroke(0.8.dp, if (crashState.incidents.isEmpty()) AccentGreen.copy(alpha = 0.45f) else BorderSubtle),
+                color = BgCard,
+                border = BorderStroke(0.8.dp, if (crashState.incidents.isEmpty()) SemanticSafe.copy(alpha = 0.4f) else BorderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -599,14 +602,14 @@ private fun AndroidCrashTabContent(
                         Icon(
                             if (crashState.incidents.isEmpty()) Icons.Default.CheckCircle else Icons.Default.BugReport,
                             null,
-                            tint = if (crashState.incidents.isEmpty()) AccentGreen else AccentOrange,
+                            tint = if (crashState.incidents.isEmpty()) SemanticSafe else SemanticWarn,
                             modifier = Modifier.size(28.dp)
                         )
                         Spacer(Modifier.width(10.dp))
                         Column {
                             Text(
                                 if (crashState.incidents.isEmpty()) "Semua Aplikasi Berjalan Stabil" else "${crashState.incidents.size} Rekaman Crash / ANR Terdeteksi",
-                                color = if (crashState.incidents.isEmpty()) AccentGreen else TextPrimary,
+                                color = if (crashState.incidents.isEmpty()) SemanticSafe else TextPrimary,
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -621,7 +624,7 @@ private fun AndroidCrashTabContent(
                         Icon(
                             Icons.Default.Refresh,
                             localizedUiText("Segarkan"),
-                            tint = if (crashState.incidents.isEmpty()) AccentGreen else AccentCyan,
+                            tint = if (crashState.incidents.isEmpty()) SemanticSafe else primary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -646,8 +649,8 @@ private fun AndroidCrashTabContent(
                         val isSel = selectedFilter == key
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (isSel) AccentCyan.copy(alpha = 0.2f) else BgElevated,
-                            border = BorderStroke(0.8.dp, if (isSel) AccentCyan else BorderSubtle),
+                            color = if (isSel) primary.copy(alpha = 0.12f) else BgElevated,
+                            border = BorderStroke(0.8.dp, if (isSel) primary else BorderSubtle),
                             modifier = Modifier
                                 .heightIn(min = 44.dp)
                                 .clip(RoundedCornerShape(10.dp))
@@ -659,7 +662,7 @@ private fun AndroidCrashTabContent(
                             ) {
                                 Text(
                                     label,
-                                    color = if (isSel) AccentCyan else TextSecondary,
+                                    color = if (isSel) primary else TextSecondary,
                                     fontSize = 12.sp,
                                     fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
                                 )
@@ -678,7 +681,7 @@ private fun AndroidCrashTabContent(
                         .height(180.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(color = AccentCyan, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+                    CircularProgressIndicator(color = primary, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
                 }
             }
         } else if (filteredIncidents.isEmpty() && crashState.incidents.isNotEmpty()) {
@@ -701,7 +704,7 @@ private fun AndroidCrashTabContent(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("MONITOR STABILITAS ANDROID", color = AccentGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("MONITOR STABILITAS ANDROID", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         Text(
                             "Android Dropbox merekam kegagalan eksekusi aplikasi atau watchdog timeout. Saat ini sistem bersih tanpa riwayat crash.",
                             color = TextSecondary,
@@ -714,7 +717,7 @@ private fun AndroidCrashTabContent(
         } else {
             itemsIndexed(filteredIncidents, key = { index, incident -> "${incident.id}_$index" }) { _, incident ->
                 val isAnr = incident.tag.contains("anr", ignoreCase = true)
-                val tagColor = if (isAnr) AccentOrange else AccentRed
+                val tagColor = if (isAnr) SemanticWarn else SemanticDanger
 
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -788,6 +791,7 @@ private fun LynxDaemonTabContent(
     onRefresh: () -> Unit,
     onCopy: () -> Unit
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     val filters = remember {
         listOf("ALL" to "Semua", "ERRORS" to "Error & Warn", "PROFILE" to "Profil Switch", "CHARGING" to "Charging")
     }
@@ -812,7 +816,7 @@ private fun LynxDaemonTabContent(
                             .weight(1f)
                             .padding(end = 8.dp)
                     ) {
-                        Icon(Icons.Default.Memory, null, tint = AccentCyan, modifier = Modifier.size(26.dp))
+                        Icon(Icons.Default.Memory, null, tint = primary, modifier = Modifier.size(26.dp))
                         Spacer(Modifier.width(10.dp))
                         Column {
                             Text("Mesin Native Daemon (lynxd)", color = TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
@@ -824,14 +828,15 @@ private fun LynxDaemonTabContent(
                         }
                     }
 
+                    val daemonRunning = nativeStatus?.daemonRunning == true
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = AccentGreen.copy(alpha = 0.15f),
-                        border = BorderStroke(0.8.dp, AccentGreen.copy(alpha = 0.45f))
+                        color = if (daemonRunning) SemanticSafe.copy(alpha = 0.14f) else BgElevated,
+                        border = BorderStroke(0.8.dp, if (daemonRunning) SemanticSafe.copy(alpha = 0.45f) else BorderSubtle)
                     ) {
                         Text(
-                            if (nativeStatus?.daemonRunning == true) "AKTIF" else "STANDBY",
-                            color = AccentGreen,
+                            if (daemonRunning) "AKTIF" else "STANDBY",
+                            color = if (daemonRunning) SemanticSafe else TextSecondary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -855,8 +860,8 @@ private fun LynxDaemonTabContent(
                         val isSel = daemonState.filter == key
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (isSel) AccentCyan.copy(alpha = 0.2f) else BgElevated,
-                            border = BorderStroke(0.8.dp, if (isSel) AccentCyan else BorderSubtle),
+                            color = if (isSel) primary.copy(alpha = 0.12f) else BgElevated,
+                            border = BorderStroke(0.8.dp, if (isSel) primary else BorderSubtle),
                             modifier = Modifier
                                 .heightIn(min = 44.dp)
                                 .clip(RoundedCornerShape(10.dp))
@@ -865,7 +870,7 @@ private fun LynxDaemonTabContent(
                             Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
                                 Text(
                                     label,
-                                    color = if (isSel) AccentCyan else TextSecondary,
+                                    color = if (isSel) primary else TextSecondary,
                                     fontSize = 11.5.sp,
                                     fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
                                 )
@@ -876,10 +881,10 @@ private fun LynxDaemonTabContent(
 
                 Row {
                     IconButton(onClick = onCopy, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Default.ContentCopy, localizedUiText("Salin Log"), tint = AccentCyan, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.ContentCopy, localizedUiText("Salin Log"), tint = primary, modifier = Modifier.size(18.dp))
                     }
                     IconButton(onClick = onRefresh, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Default.Refresh, localizedUiText("Segarkan"), tint = AccentCyan, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Refresh, localizedUiText("Segarkan"), tint = primary, modifier = Modifier.size(20.dp))
                     }
                 }
             }
@@ -904,7 +909,7 @@ private fun LynxDaemonTabContent(
                 ) {
                     if (daemonState.isLoading) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = AccentCyan, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+                            CircularProgressIndicator(color = primary, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
                         }
                     } else if (daemonState.logs.isEmpty()) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -936,7 +941,7 @@ private fun LynxDaemonTabContent(
                 if (daemonState.isLoading) {
                     item(key = "daemon_term_loading") {
                         TerminalStatusBox {
-                            CircularProgressIndicator(color = AccentCyan, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+                            CircularProgressIndicator(color = primary, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
                         }
                     }
                 } else if (daemonState.logs.isEmpty()) {
@@ -970,11 +975,12 @@ private fun LynxDaemonTabContent(
 
 @Composable
 private fun DaemonLogLineText(line: String) {
+    val primary = MaterialTheme.colorScheme.primary
     val lineColor = when {
-        line.contains("error", ignoreCase = true) || line.contains("fail", ignoreCase = true) -> AccentRed
-        line.contains("warn", ignoreCase = true) -> AccentOrange
-        line.contains("profile", ignoreCase = true) || line.contains("commit", ignoreCase = true) -> AccentCyan
-        line.contains("telemetr", ignoreCase = true) -> AccentGreen
+        line.contains("error", ignoreCase = true) || line.contains("fail", ignoreCase = true) -> SemanticDanger
+        line.contains("warn", ignoreCase = true) -> SemanticWarn
+        line.contains("profile", ignoreCase = true) || line.contains("commit", ignoreCase = true) -> primary
+        line.contains("telemetr", ignoreCase = true) -> SemanticSafe
         else -> TextPrimary
     }
     Text(
@@ -992,6 +998,7 @@ private fun LiveDmesgTabContent(
     onLoadLogs: (String) -> Unit,
     onCopy: () -> Unit
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     var searchFilter by remember { mutableStateOf(dmesgState.filter) }
     val presets = remember {
         listOf(
@@ -1023,10 +1030,10 @@ private fun LiveDmesgTabContent(
                         .padding(end = 4.dp)
                 )
                 IconButton(onClick = onCopy, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.ContentCopy, localizedUiText("Salin"), tint = AccentCyan, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.ContentCopy, localizedUiText("Salin"), tint = primary, modifier = Modifier.size(18.dp))
                 }
                 IconButton(onClick = { onLoadLogs(searchFilter) }, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.Refresh, localizedUiText("Segarkan"), tint = AccentCyan, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.Refresh, localizedUiText("Segarkan"), tint = primary, modifier = Modifier.size(20.dp))
                 }
             }
 
@@ -1038,8 +1045,8 @@ private fun LiveDmesgTabContent(
                     val isSel = searchFilter == query
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = if (isSel) AccentCyan.copy(alpha = 0.2f) else BgElevated,
-                        border = BorderStroke(0.8.dp, if (isSel) AccentCyan else BorderSubtle),
+                        color = if (isSel) primary.copy(alpha = 0.12f) else BgElevated,
+                        border = BorderStroke(0.8.dp, if (isSel) primary else BorderSubtle),
                         modifier = Modifier
                             .heightIn(min = 44.dp)
                             .clip(RoundedCornerShape(10.dp))
@@ -1052,7 +1059,7 @@ private fun LiveDmesgTabContent(
                         Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
                             Text(
                                 label,
-                                color = if (isSel) AccentCyan else TextSecondary,
+                                color = if (isSel) primary else TextSecondary,
                                 fontSize = 11.5.sp,
                                 fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
                             )
@@ -1081,7 +1088,7 @@ private fun LiveDmesgTabContent(
                 ) {
                     if (dmesgState.isLoading) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = AccentCyan, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+                            CircularProgressIndicator(color = primary, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
                         }
                     } else if (visibleLogs.isEmpty()) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1113,7 +1120,7 @@ private fun LiveDmesgTabContent(
                 if (dmesgState.isLoading) {
                     item(key = "dmesg_term_loading") {
                         TerminalStatusBox {
-                            CircularProgressIndicator(color = AccentCyan, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+                            CircularProgressIndicator(color = primary, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
                         }
                     }
                 } else if (visibleLogs.isEmpty()) {
@@ -1147,11 +1154,12 @@ private fun LiveDmesgTabContent(
 
 @Composable
 private fun DmesgLogLineText(line: String) {
+    val primary = MaterialTheme.colorScheme.primary
     val lineColor = when {
-        line.contains("error", ignoreCase = true) || line.contains("panic", ignoreCase = true) || line.contains("fail", ignoreCase = true) -> AccentRed
-        line.contains("warn", ignoreCase = true) -> AccentOrange
-        line.contains("thermal", ignoreCase = true) -> AccentRed
-        line.contains("sched", ignoreCase = true) || line.contains("cpu", ignoreCase = true) -> AccentCyan
+        line.contains("error", ignoreCase = true) || line.contains("panic", ignoreCase = true) || line.contains("fail", ignoreCase = true) -> SemanticDanger
+        line.contains("warn", ignoreCase = true) -> SemanticWarn
+        line.contains("thermal", ignoreCase = true) -> SemanticDanger
+        line.contains("sched", ignoreCase = true) || line.contains("cpu", ignoreCase = true) -> primary
         else -> TextPrimary
     }
     Text(

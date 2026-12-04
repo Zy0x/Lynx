@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -58,20 +59,21 @@ fun MemoryVmAdvancedCard(
     val vm = uiState.vmAdvanced
     val ksm = uiState.ksmStats
     var isWritebackExpanded by remember { mutableStateOf(false) }
+    val primary = MaterialTheme.colorScheme.primary
 
     LynxCard(
         title = "Virtual Memory & Kernel Paging (VM)",
         subtitle = "Pengaturan VFS cache, pelindung aplikasi aktif (MGLRU) & tunda tulis (writeback)",
         icon = Icons.Default.Tune,
-        accentColor = AccentPurple,
+        accentColor = primary,
         action = {
             if (vm.mglruSupported) {
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = if (vm.mglruEnabled) AccentCyanDim else BgElevated,
+                    color = if (vm.mglruEnabled) primary.copy(alpha = 0.12f) else BgElevated,
                     border = BorderStroke(
-                        0.6.dp,
-                        if (vm.mglruEnabled) AccentCyan.copy(alpha = 0.35f) else BorderSubtle
+                        0.8.dp,
+                        if (vm.mglruEnabled) primary.copy(alpha = 0.30f) else BorderSubtle
                     )
                 ) {
                     Text(
@@ -79,7 +81,7 @@ fun MemoryVmAdvancedCard(
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        color = if (vm.mglruEnabled) AccentCyan else TextSecondary,
+                        color = if (vm.mglruEnabled) primary else TextSecondary,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                     )
                 }
@@ -104,7 +106,7 @@ fun MemoryVmAdvancedCard(
                     "100% • Standar" to 100,
                     "150% • Hemat RAM" to 150
                 ),
-                accentColor = AccentBlue,
+                accentColor = primary,
                 onCommitValue = { viewModel.setVfsCachePressure(it) }
             )
 
@@ -142,7 +144,7 @@ fun MemoryVmAdvancedCard(
                         "1000 ms • Optimal" to 1000,
                         "2000 ms • Kuat" to 2000
                     ),
-                    accentColor = AccentCyan,
+                    accentColor = primary,
                     onCommitValue = { viewModel.setMglruMinTtlMs(it) }
                 )
             }
@@ -167,7 +169,7 @@ fun MemoryVmAdvancedCard(
                         "2 • 4 hal" to 2,
                         "3 • 8 hal" to 3
                     ),
-                    accentColor = AccentBlue,
+                    accentColor = primary,
                     onCommitValue = { viewModel.setPageCluster(it) }
                 )
             }
@@ -180,8 +182,8 @@ fun MemoryVmAdvancedCard(
                 shape = RoundedCornerShape(10.dp),
                 color = BgElevated,
                 border = BorderStroke(
-                    0.6.dp,
-                    if (isWritebackExpanded) AccentPurple.copy(alpha = 0.50f) else BorderSubtle
+                    0.8.dp,
+                    if (isWritebackExpanded) primary.copy(alpha = 0.45f) else BorderSubtle
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -218,7 +220,7 @@ fun MemoryVmAdvancedCard(
                     Icon(
                         imageVector = if (isWritebackExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                         contentDescription = null,
-                        tint = if (isWritebackExpanded) AccentPurple else TextSecondary,
+                        tint = if (isWritebackExpanded) primary else TextSecondary,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -248,7 +250,7 @@ fun MemoryVmAdvancedCard(
                             "30% • Seimbang" to 30,
                             "40% • Besar" to 40
                         ),
-                        accentColor = AccentPurple,
+                        accentColor = primary,
                         onCommitValue = { viewModel.setDirtyRatio(it) }
                     )
 
@@ -269,7 +271,7 @@ fun MemoryVmAdvancedCard(
                             "15% • Seimbang" to 15,
                             "20% • Besar" to 20
                         ),
-                        accentColor = AccentPurple,
+                        accentColor = primary,
                         onCommitValue = { viewModel.setDirtyBackgroundRatio(it) }
                     )
 
@@ -291,7 +293,7 @@ fun MemoryVmAdvancedCard(
                             "60 dtk • Hemat" to 60,
                             "120 dtk • Santai" to 120
                         ),
-                        accentColor = AccentCyan,
+                        accentColor = primary,
                         onCommitValue = { viewModel.setDirtyExpireCentisecs(it * 100) }
                     )
 
@@ -313,7 +315,7 @@ fun MemoryVmAdvancedCard(
                             "15 dtk • Hemat" to 15,
                             "30 dtk • Santai" to 30
                         ),
-                        accentColor = AccentCyan,
+                        accentColor = primary,
                         onCommitValue = { viewModel.setDirtyWritebackCentisecs(it * 100) }
                     )
                 }
@@ -355,7 +357,7 @@ fun MemoryVmAdvancedCard(
                                 "500 hal • Aktif" to 500,
                                 "1000 hal • Kuat" to 1000
                             ),
-                            accentColor = AccentGreen,
+                            accentColor = primary,
                             onCommitValue = { viewModel.setKsmTunables(it, ksm.sleepMs) }
                         )
 
@@ -374,7 +376,7 @@ fun MemoryVmAdvancedCard(
                                 "250 ms • Hemat" to 250,
                                 "500 ms • Santai" to 500
                             ),
-                            accentColor = AccentGreen,
+                            accentColor = primary,
                             onCommitValue = { viewModel.setKsmTunables(ksm.pagesToScan, it) }
                         )
                     }

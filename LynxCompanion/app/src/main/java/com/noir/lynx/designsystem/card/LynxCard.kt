@@ -153,9 +153,9 @@ fun LynxCapabilityBadge(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(6.dp),
-        color = color.copy(alpha = 0.14f),
-        border = BorderStroke(0.6.dp, color.copy(alpha = 0.35f)),
+        shape = RoundedCornerShape(8.dp),
+        color = color.copy(alpha = 0.10f),
+        border = BorderStroke(0.6.dp, color.copy(alpha = 0.24f)),
         modifier = modifier
     ) {
         Text(

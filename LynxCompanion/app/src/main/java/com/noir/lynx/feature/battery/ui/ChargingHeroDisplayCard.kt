@@ -83,10 +83,11 @@ fun ChargingHeroDisplayCard(
     battery: BatteryDetails? = null,
     telemetry: TelemetryData? = null,
     chargingConfig: ChargingConfig = ChargingConfig(),
-    accentColor: Color = AccentCyan,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
     onSelectChargingMode: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val primaryAccent = if (accentColor != Color.Unspecified) accentColor else MaterialTheme.colorScheme.primary
     val context = LocalContext.current
     var osPlugged by remember { mutableStateOf(false) }
     var osCharging by remember { mutableStateOf(false) }
@@ -579,9 +580,9 @@ fun ChargingHeroDisplayCard(
         else -> 28f
     }
     val tempColor = when {
-        tempFloat >= 43f -> AccentRed
-        tempFloat >= 38f -> AccentOrange
-        else -> AccentCyan
+        tempFloat >= 60f -> SemanticDanger
+        tempFloat >= 45f -> SemanticWarn
+        else -> SemanticSafe
     }
 
     val hasTranHw = remember {
@@ -723,36 +724,36 @@ fun ChargingHeroDisplayCard(
     }
 
     // Banner & Theme Configuration
-    val modeInfo = remember(isPlugged, isBypass, isCharging, detectedProtocolName, liveWatts, activeChargingMode, isPropsSpoofed, chargingConfig.limitCurrentMa) {
+    val modeInfo = remember(isPlugged, isBypass, isCharging, detectedProtocolName, liveWatts, activeChargingMode, isPropsSpoofed, chargingConfig.limitCurrentMa, primaryAccent) {
         when {
             !isPlugged -> {
                 when (activeChargingMode) {
                     "hyper" -> ChargingDisplayMode(
                         title = "⚡ MODE HYPER SIAGA",
                         description = "Daya penuh aktif saat kabel terhubung",
-                        badgeColor = Color(0xFFFF9100),
-                        badgeBg = Color(0x26FF9100),
+                        badgeColor = SemanticDanger,
+                        badgeBg = SemanticDanger.copy(alpha = 0.12f),
                         icon = Icons.Default.Bolt
                     )
                     "cool" -> ChargingDisplayMode(
                         title = "❄️ MODE SEJUK SIAGA",
                         description = "Regulasi ~1.0A aktif saat terhubung",
-                        badgeColor = Color(0xFF00E5FF),
-                        badgeBg = Color(0x2200E5FF),
+                        badgeColor = primaryAccent,
+                        badgeBg = primaryAccent.copy(alpha = 0.12f),
                         icon = Icons.Default.AcUnit
                     )
                     "custom" -> ChargingDisplayMode(
                         title = "⚙️ MODE KUSTOM SIAGA",
                         description = "Limit ${chargingConfig.limitCurrentMa} mA aktif saat terhubung",
-                        badgeColor = Color(0xFFFF4081),
-                        badgeBg = Color(0x28FF4081),
+                        badgeColor = primaryAccent,
+                        badgeBg = primaryAccent.copy(alpha = 0.12f),
                         icon = Icons.Default.Tune
                     )
                     else -> ChargingDisplayMode(
                         title = "Discharging",
                         description = "Menggunakan daya baterai",
-                        badgeColor = Color(0xFF64748B),
-                        badgeBg = Color(0x1F64748B),
+                        badgeColor = TextSecondary,
+                        badgeBg = BgSurfaceLowest,
                         icon = Icons.Default.BatteryStd
                     )
                 }
@@ -760,23 +761,16 @@ fun ChargingHeroDisplayCard(
             isBypass -> ChargingDisplayMode(
                 title = "⚡ BYPASS CHARGING",
                 description = "Daya ke motherboard (0 mA)",
-                badgeColor = Color(0xFFA855F7),
-                badgeBg = Color(0x28A855F7),
+                badgeColor = SemanticWarn,
+                badgeBg = SemanticWarn.copy(alpha = 0.12f),
                 icon = Icons.Default.Shield
             )
             else -> {
                 val badgeCol = when (activeChargingMode) {
-                    "hyper" -> Color(0xFFFF9100)
-                    "cool" -> Color(0xFF00E5FF)
-                    "custom" -> Color(0xFFFF4081)
-                    else -> Color(0xFF00E676)
+                    "hyper" -> SemanticDanger
+                    else -> primaryAccent
                 }
-                val badgeB = when (activeChargingMode) {
-                    "hyper" -> Color(0x26FF9100)
-                    "cool" -> Color(0x2200E5FF)
-                    "custom" -> Color(0x28FF4081)
-                    else -> Color(0x2200E676)
-                }
+                val badgeB = badgeCol.copy(alpha = 0.12f)
                 val baseDesc = if (liveWatts > 0.5f) {
                     "Daya baterai • ${String.format(Locale.US, "%.1f", liveWatts)} W"
                 } else "Daya terhubung"
@@ -791,6 +785,7 @@ fun ChargingHeroDisplayCard(
             }
         }
     }
+    val ringAccent = if (!isPlugged && !isBypass && activeChargingMode != "hyper") primaryAccent else modeInfo.badgeColor
 
     // Layered charge animation: when plugged in or in bypass, energy sparks smoothly orbit the dial and glow breathes.
     // Dynamic orbit speed tuned per mode: Hyper (1800ms energetic), Standard/Bypass (2400ms balanced), Cool (3000ms calm).
@@ -838,7 +833,7 @@ fun ChargingHeroDisplayCard(
             .padding(horizontal = 16.dp, vertical = 6.dp),
         shape = RoundedCornerShape(22.dp),
         color = BgCard,
-        border = BorderStroke(1.dp, if (isPlugged) modeInfo.badgeColor.copy(alpha = 0.35f) else BorderGlass)
+        border = BorderStroke(0.8.dp, if (isPlugged) modeInfo.badgeColor.copy(alpha = 0.35f) else BorderSubtle)
     ) {
         Column(
             modifier = Modifier
@@ -903,18 +898,9 @@ fun ChargingHeroDisplayCard(
                                         centerOffset.y + radius * sin(nRad)
                                     )
                                 }
-                                val primaryColor = modeInfo.badgeColor
+                                val primaryColor = ringAccent
                                 val orbitRailColor = primaryColor.copy(alpha = 0.12f)
-                                val startColor = when {
-                                    isBypass -> Color(0xFF8B5CF6)
-                                    isCharging -> when (activeChargingMode) {
-                                        "hyper" -> Color(0xFFFF5E00)
-                                        "cool" -> Color(0xFF0284C7)
-                                        "custom" -> Color(0xFFE11D48)
-                                        else -> Color(0xFF00B0FF)
-                                    }
-                                    else -> Color(0xFF475569)
-                                }
+                                val startColor = primaryColor.copy(alpha = 0.72f)
                                 val arcBrush = Brush.linearGradient(
                                     colors = listOf(startColor, primaryColor),
                                     start = Offset(centerOffset.x, centerOffset.y - radius),
@@ -978,8 +964,8 @@ fun ChargingHeroDisplayCard(
                                 val centerOffset = Offset(size.width / 2f, size.height / 2f)
                                 val glowStroke = Stroke(width = glowW, cap = StrokeCap.Round)
                                 val cometStroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
-                                val primaryColor = modeInfo.badgeColor
-                                val bypassCometBaseColor = Color(0xFFA855F7)
+                                val primaryColor = ringAccent
+                                val bypassCometBaseColor = SemanticWarn
                                 val tipAuraBaseRadius = 4.5.dp.toPx()
                                 val tipCoreRadius = 2.2.dp.toPx()
                                 val sparkOuterRadii = FloatArray(3) { t -> (5.5f - t * 0.7f).dp.toPx() }
@@ -1063,7 +1049,7 @@ fun ChargingHeroDisplayCard(
                             )
                             .border(
                                 0.8.dp,
-                                modeInfo.badgeColor.copy(alpha = if (isCharging) 0.35f else 0.15f),
+                                ringAccent.copy(alpha = if (isCharging) 0.35f else 0.22f),
                                 CircleShape
                             )
                             .clickable { showChargingModeModal = true },
@@ -1095,7 +1081,7 @@ fun ChargingHeroDisplayCard(
                                             text = decimalStr,
                                             fontSize = 11.5.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = modeInfo.badgeColor,
+                                            color = ringAccent,
                                             fontFamily = FontFamily.Monospace
                                         )
                                     }
@@ -1103,7 +1089,7 @@ fun ChargingHeroDisplayCard(
                                         text = "%",
                                         fontSize = if (isCharging) 11.sp else 13.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (isCharging) modeInfo.badgeColor.copy(alpha = 0.85f) else TextSecondary.copy(alpha = 0.85f),
+                                        color = if (isCharging) ringAccent.copy(alpha = 0.85f) else TextSecondary.copy(alpha = 0.85f),
                                         fontFamily = FontFamily.SansSerif,
                                         modifier = Modifier.padding(start = if (isCharging) 1.dp else 2.dp)
                                     )
@@ -1131,12 +1117,12 @@ fun ChargingHeroDisplayCard(
                                     activeChargingMode == "custom" -> "CUSTOM"
                                     else -> "STD"
                                 }
-                                val activePillColor = modeInfo.badgeColor
+                                val activePillColor = ringAccent
 
                                 Surface(
                                     shape = RoundedCornerShape(7.dp),
-                                    color = activePillColor.copy(alpha = 0.14f),
-                                    border = BorderStroke(0.8.dp, activePillColor.copy(alpha = 0.40f))
+                                    color = activePillColor.copy(alpha = 0.12f),
+                                    border = BorderStroke(0.8.dp, activePillColor.copy(alpha = 0.35f))
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp),
@@ -1168,7 +1154,10 @@ fun ChargingHeroDisplayCard(
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = BgElevated,
-                        border = BorderStroke(0.8.dp, modeInfo.badgeColor.copy(alpha = 0.30f)),
+                        border = BorderStroke(
+                            0.8.dp,
+                            if (isPlugged || activeChargingMode == "hyper") modeInfo.badgeColor.copy(alpha = 0.35f) else BorderSubtle
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -1265,7 +1254,7 @@ fun ChargingHeroDisplayCard(
     if (showChargingModeModal) {
         QuickChargingModeModal(
             currentMode = if (isBypass || chargingConfig.bypassEnabled) "bypass" else activeChargingMode,
-            accentColor = if (accentColor != Color.Unspecified) accentColor else AccentCyan,
+            accentColor = primaryAccent,
             onSelectMode = { mode ->
                 onSelectChargingMode?.invoke(mode)
             },
@@ -1321,37 +1310,35 @@ private fun QuickChargingModeModal(
             title = "Mode Hyper",
             description = "Kecepatan pengisian maksimal dengan daya penuh",
             icon = Icons.Default.Bolt,
-            color = Color(0xFFFF9100)
+            color = SemanticDanger
         ),
         ChargingModeOption(
             id = "standard",
             title = "Mode Standar",
             description = "Keseimbangan cerdas kecepatan dan suhu perangkat",
             icon = Icons.Default.Balance,
-            color = Color(0xFF00E676)
+            color = accentColor
         ),
         ChargingModeOption(
             id = "cool",
             title = "Mode Sejuk",
             description = "Menjaga perangkat tetap dingin untuk keawetan baterai",
             icon = Icons.Default.AcUnit,
-            color = Color(0xFF00E5FF)
+            color = accentColor
         ),
         ChargingModeOption(
             id = "bypass",
             title = "Bypass Baterai",
             description = "Jika didukung perangkat, daya adaptor dialirkan ke sistem tanpa mengisi baterai.",
             icon = Icons.Default.Shield,
-            color = Color(0xFFA855F7)
+            color = SemanticWarn
         )
     )
 
     val currentModeColor = when (currentMode.lowercase()) {
-        "hyper" -> Color(0xFFFF9100)
-        "cool" -> Color(0xFF00E5FF)
-        "bypass" -> Color(0xFFA855F7)
-        "custom" -> Color(0xFFFF4081)
-        else -> Color(0xFF00E676)
+        "hyper" -> SemanticDanger
+        "bypass" -> SemanticWarn
+        else -> accentColor
     }
 
     val screenHeightDp = LocalConfiguration.current.screenHeightDp.dp
@@ -1395,7 +1382,7 @@ private fun QuickChargingModeModal(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(CircleShape)
-                                .background(currentModeColor.copy(alpha = 0.15f)),
+                                .background(currentModeColor.copy(alpha = 0.12f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -1447,8 +1434,8 @@ private fun QuickChargingModeModal(
                             shape = RoundedCornerShape(14.dp),
                             color = if (isSelected) item.color.copy(alpha = 0.12f) else BgElevated,
                             border = BorderStroke(
-                                width = if (isSelected) 1.2.dp else 0.8.dp,
-                                color = if (isSelected) item.color.copy(alpha = 0.85f) else BorderSubtle
+                                width = if (isSelected) 1.dp else 0.8.dp,
+                                color = if (isSelected) item.color.copy(alpha = 0.35f) else BorderSubtle
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1470,15 +1457,15 @@ private fun QuickChargingModeModal(
                                         .size(36.dp)
                                         .clip(CircleShape)
                                         .background(
-                                            if (isSelected) item.color.copy(alpha = 0.20f)
-                                            else item.color.copy(alpha = 0.08f)
+                                            if (isSelected) item.color.copy(alpha = 0.12f)
+                                            else BgSurfaceLowest
                                         ),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = item.icon,
                                         contentDescription = null,
-                                        tint = if (isSelected) item.color else item.color.copy(alpha = 0.70f),
+                                        tint = if (isSelected) item.color else TextSecondary,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }

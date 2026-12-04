@@ -33,15 +33,14 @@ import androidx.compose.ui.unit.sp
 import com.noir.lynx.R
 import com.noir.lynx.data.BatteryInfoStats
 import com.noir.lynx.designsystem.card.LynxCard
-import com.noir.lynx.designsystem.theme.AccentBlue
-import com.noir.lynx.designsystem.theme.AccentCyan
-import com.noir.lynx.designsystem.theme.AccentGreen
-import com.noir.lynx.designsystem.theme.AccentOrange
 import com.noir.lynx.designsystem.theme.BgElevated
 import com.noir.lynx.designsystem.theme.BgSurfaceLowest
 import com.noir.lynx.designsystem.theme.BorderSubtle
+import com.noir.lynx.designsystem.theme.SemanticSafe
+import com.noir.lynx.designsystem.theme.SemanticWarn
 import com.noir.lynx.designsystem.theme.TextPrimary
 import com.noir.lynx.designsystem.theme.TextSecondary
+import com.noir.lynx.designsystem.theme.TextTertiary
 
 /**
  * BatteryRuntimeCard — Comprehensive cycle runtime, SOT proportion, and drain rates with i18n support.
@@ -58,6 +57,12 @@ fun BatteryRuntimeCard(
     stats: BatteryInfoStats,
     currentLevel: Int
 ) {
+    val primaryAccent = MaterialTheme.colorScheme.primary
+    val heroBannerAccent = when {
+        stats.isBypassMode -> SemanticWarn
+        stats.isCharging -> primaryAccent
+        else -> SemanticSafe
+    }
     val startLevel = stats.unplugStartLevel.takeIf { it > 0 } ?: currentLevel
     val isSingleCleanCycle = !stats.isCharging &&
         startLevel > currentLevel &&
@@ -67,13 +72,13 @@ fun BatteryRuntimeCard(
         title = stringResource(R.string.battery_runtime_card_title),
         subtitle = "Proporsi SOT, deep sleep & estimasi sisa pemakaian",
         icon = Icons.Default.Timer,
-        accentColor = AccentGreen
+        accentColor = primaryAccent
     ) {
         // Hero Banner: Context-Aware Cycle Progress & Active Runtime
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = BgElevated,
-            border = BorderStroke(0.8.dp, (if (stats.isCharging) AccentCyan else AccentGreen).copy(alpha = 0.40f)),
+            border = BorderStroke(0.8.dp, if (stats.isBypassMode || stats.isCharging) heroBannerAccent.copy(alpha = 0.35f) else BorderSubtle),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -87,7 +92,7 @@ fun BatteryRuntimeCard(
                             modifier = Modifier
                                 .size(8.dp)
                                 .clip(CircleShape)
-                                .background(if (stats.isCharging) AccentCyan else AccentGreen)
+                                .background(heroBannerAccent)
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
@@ -135,8 +140,8 @@ fun BatteryRuntimeCard(
 
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = AccentGreen.copy(alpha = 0.14f),
-                    border = BorderStroke(0.8.dp, AccentGreen.copy(alpha = 0.50f))
+                    color = primaryAccent.copy(alpha = 0.12f),
+                    border = BorderStroke(0.8.dp, primaryAccent.copy(alpha = 0.35f))
                 ) {
                     Column(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -153,7 +158,7 @@ fun BatteryRuntimeCard(
                             text = stats.timeSinceUnpluggedText,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = AccentGreen
+                            color = primaryAccent
                         )
                     }
                 }
@@ -190,13 +195,16 @@ fun BatteryRuntimeCard(
                         style = MaterialTheme.typography.labelSmall,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = AccentCyan,
+                        color = primaryAccent,
                         maxLines = 1
                     )
                 }
 
                 Spacer(Modifier.height(8.dp))
 
+                val sotAccent = primaryAccent
+                val sleepAccent = primaryAccent.copy(alpha = 0.45f)
+                val awakeAccent = TextTertiary
                 val sotWeight = stats.screenOnRatioPercent.coerceAtLeast(0f)
                 val sleepWeight = stats.deepSleepRatioPercent.coerceAtLeast(0f)
                 val awakeWeight = stats.screenOffAwakeRatioPercent.coerceAtLeast(0f)
@@ -214,7 +222,7 @@ fun BatteryRuntimeCard(
                             modifier = Modifier
                                 .weight((sotWeight / totalWeight).coerceAtLeast(0.01f))
                                 .fillMaxHeight()
-                                .background(AccentGreen)
+                                .background(sotAccent)
                         )
                     }
                     if (sleepWeight > 0f) {
@@ -222,7 +230,7 @@ fun BatteryRuntimeCard(
                             modifier = Modifier
                                 .weight((sleepWeight / totalWeight).coerceAtLeast(0.01f))
                                 .fillMaxHeight()
-                                .background(AccentCyan)
+                                .background(sleepAccent)
                         )
                     }
                     if (awakeWeight > 0f) {
@@ -230,7 +238,7 @@ fun BatteryRuntimeCard(
                             modifier = Modifier
                                 .weight((awakeWeight / totalWeight).coerceAtLeast(0.01f))
                                 .fillMaxHeight()
-                                .background(AccentOrange)
+                                .background(awakeAccent)
                         )
                     }
                 }
@@ -252,21 +260,21 @@ fun BatteryRuntimeCard(
                                 label = "Layar Aktif",
                                 value = stats.screenOnTimeText,
                                 detail = sotDetail,
-                                accent = AccentGreen,
+                                accent = sotAccent,
                                 modifier = Modifier.weight(1f)
                             )
                             RuntimeBreakdownTile(
                                 label = "Deep Sleep",
                                 value = stats.deepSleepTimeText,
                                 detail = sleepDetail,
-                                accent = AccentCyan,
+                                accent = sleepAccent,
                                 modifier = Modifier.weight(1f)
                             )
                             RuntimeBreakdownTile(
                                 label = "Siaga Bangun",
                                 value = stats.screenOffAwakeTimeText,
                                 detail = awakeDetail,
-                                accent = AccentOrange,
+                                accent = awakeAccent,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -283,21 +291,21 @@ fun BatteryRuntimeCard(
                                     label = "Layar Aktif",
                                     value = stats.screenOnTimeText,
                                     detail = sotDetail,
-                                    accent = AccentGreen,
+                                    accent = sotAccent,
                                     modifier = Modifier.weight(1f)
                                 )
                                 RuntimeBreakdownTile(
                                     label = "Deep Sleep",
                                     value = stats.deepSleepTimeText,
                                     detail = sleepDetail,
-                                    accent = AccentCyan,
+                                    accent = sleepAccent,
                                     modifier = Modifier.weight(1f)
                                 )
                             }
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
                                 color = BgSurfaceLowest,
-                                border = BorderStroke(0.6.dp, AccentOrange.copy(alpha = 0.35f)),
+                                border = BorderStroke(0.6.dp, BorderSubtle),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
@@ -307,7 +315,7 @@ fun BatteryRuntimeCard(
                                 ) {
                                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(AccentOrange))
+                                            Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(awakeAccent))
                                             Spacer(Modifier.width(5.dp))
                                             Text("Siaga Bangun", fontSize = 11.5.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
@@ -324,7 +332,7 @@ fun BatteryRuntimeCard(
                                         text = stats.screenOffAwakeTimeText,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp,
-                                        color = AccentOrange
+                                        color = TextPrimary
                                     )
                                 }
                             }
@@ -354,7 +362,7 @@ fun BatteryRuntimeCard(
                         text = stats.activeDrainRatePerHour,
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AccentGreen,
+                        color = TextPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -373,7 +381,7 @@ fun BatteryRuntimeCard(
                         text = stats.idleDrainRatePerHour,
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AccentCyan,
+                        color = TextPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -400,7 +408,7 @@ fun BatteryRuntimeCard(
                         text = stats.estimatedScreenRemainingText,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = AccentOrange,
+                        color = primaryAccent,
                         maxLines = 1
                     )
                 }
@@ -418,7 +426,7 @@ fun BatteryRuntimeCard(
                         text = stats.estimatedStandbyRemainingText,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = AccentBlue,
+                        color = TextPrimary,
                         maxLines = 1
                     )
                 }
@@ -464,7 +472,7 @@ private fun RuntimeBreakdownTile(
     Surface(
         shape = RoundedCornerShape(10.dp),
         color = BgSurfaceLowest,
-        border = BorderStroke(0.6.dp, accent.copy(alpha = 0.35f)),
+        border = BorderStroke(0.6.dp, BorderSubtle),
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(9.dp)) {
@@ -484,7 +492,7 @@ private fun RuntimeBreakdownTile(
                 text = value,
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.sp,
-                color = accent,
+                color = TextPrimary,
                 maxLines = 1
             )
             Text(

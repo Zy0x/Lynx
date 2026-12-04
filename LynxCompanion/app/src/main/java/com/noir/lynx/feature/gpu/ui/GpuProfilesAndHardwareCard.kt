@@ -78,7 +78,7 @@ fun AdaptiveGpuHardwareCard(
         else -> "Akselerasi Hardware GPU"
     }
     val subtitle = "Optimasi silikon hardware GPU & respon sentuhan"
-    val cardAccent = AccentOrange
+    val cardAccent = MaterialTheme.colorScheme.primary
 
     val cardContent = @Composable {
         Column(
@@ -122,15 +122,15 @@ fun AdaptiveGpuHardwareCard(
                             val totalCount = gpu.hardwareFeatures.size
                             Text(
                                 text = stringResource(R.string.gpu_configurable_parameters, workingCount, totalCount),
-                                color = AccentGreen,
+                                color = SemanticSafe,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium
                             )
                         }
                         val ratingColor = when (gpu.backendConfidence.rating) {
-                            ConfidenceRating.HIGH_CONFIDENCE -> AccentGreen
-                            ConfidenceRating.READ_ONLY_LOCK -> AccentOrange
-                            ConfidenceRating.UNCERTAIN -> AccentOrange
+                            ConfidenceRating.HIGH_CONFIDENCE -> SemanticSafe
+                            ConfidenceRating.READ_ONLY_LOCK -> SemanticWarn
+                            ConfidenceRating.UNCERTAIN -> SemanticWarn
                             ConfidenceRating.UNAVAILABLE -> TextTertiary
                         }
                         val ratingLabel = when (gpu.backendConfidence.rating) {
@@ -509,12 +509,12 @@ fun AdaptiveGpuHardwareCard(
                                         Surface(
                                             onClick = { onSetIdleTimer(ms) },
                                             shape = RoundedCornerShape(8.dp),
-                                            color = if (isSel) AccentOrange.copy(alpha = 0.2f) else BgElevated,
-                                            border = BorderStroke(1.dp, if (isSel) AccentOrange else BorderGlass),
+                                            color = if (isSel) cardAccent.copy(alpha = 0.14f) else BgElevated,
+                                            border = BorderStroke(if (isSel) 1.dp else 0.8.dp, if (isSel) cardAccent.copy(alpha = 0.50f) else BorderSubtle),
                                             modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
-                                                Text(label, color = if (isSel) AccentOrange else TextSecondary, fontSize = 11.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                                Text(label, color = if (isSel) cardAccent else TextSecondary, fontSize = 11.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                             }
                                         }
                                     }
@@ -548,12 +548,12 @@ fun AdaptiveGpuHardwareCard(
                                         Surface(
                                             onClick = { onSetAdrenoTzTargetLoad(load) },
                                             shape = RoundedCornerShape(8.dp),
-                                            color = if (isSel) AccentOrange.copy(alpha = 0.2f) else BgElevated,
-                                            border = BorderStroke(1.dp, if (isSel) AccentOrange else BorderGlass),
+                                            color = if (isSel) cardAccent.copy(alpha = 0.14f) else BgElevated,
+                                            border = BorderStroke(if (isSel) 1.dp else 0.8.dp, if (isSel) cardAccent.copy(alpha = 0.50f) else BorderSubtle),
                                             modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
-                                                Text(label, color = if (isSel) AccentOrange else TextSecondary, fontSize = 11.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                                Text(label, color = if (isSel) cardAccent else TextSecondary, fontSize = 11.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                             }
                                         }
                                     }
@@ -609,12 +609,12 @@ fun AdaptiveGpuHardwareCard(
                                         Surface(
                                             onClick = { onSetMaliDvfsMargin(margin) },
                                             shape = RoundedCornerShape(8.dp),
-                                            color = if (isSel) AccentOrange.copy(alpha = 0.2f) else BgElevated,
-                                            border = BorderStroke(1.dp, if (isSel) AccentOrange else BorderGlass),
+                                            color = if (isSel) cardAccent.copy(alpha = 0.14f) else BgElevated,
+                                            border = BorderStroke(if (isSel) 1.dp else 0.8.dp, if (isSel) cardAccent.copy(alpha = 0.50f) else BorderSubtle),
                                             modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
-                                                Text(label, color = if (isSel) AccentOrange else TextSecondary, fontSize = 11.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                                Text(label, color = if (isSel) cardAccent else TextSecondary, fontSize = 11.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                             }
                                         }
                                     }
@@ -647,12 +647,12 @@ fun AdaptiveGpuHardwareCard(
                                 Surface(
                                     onClick = { onSetMaliPowerPolicy(pol) },
                                     shape = RoundedCornerShape(8.dp),
-                                    color = if (isSel) AccentOrange.copy(alpha = 0.2f) else BgElevated,
-                                    border = BorderStroke(1.dp, if (isSel) AccentOrange else BorderGlass),
+                                    color = if (isSel) cardAccent.copy(alpha = 0.14f) else BgElevated,
+                                    border = BorderStroke(if (isSel) 1.dp else 0.8.dp, if (isSel) cardAccent.copy(alpha = 0.50f) else BorderSubtle),
                                     modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
-                                        Text(label, color = if (isSel) AccentOrange else TextSecondary, fontSize = 11.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                        Text(label, color = if (isSel) cardAccent else TextSecondary, fontSize = 11.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                     }
                                 }
                             }
@@ -684,12 +684,12 @@ fun AdaptiveGpuHardwareCard(
                                             Surface(
                                                 onClick = { onSetGovernor(gov) },
                                                 shape = RoundedCornerShape(8.dp),
-                                                color = if (isSel) AccentOrange.copy(alpha = 0.2f) else BgElevated,
-                                                border = BorderStroke(1.dp, if (isSel) AccentOrange else BorderGlass),
+                                                color = if (isSel) cardAccent.copy(alpha = 0.14f) else BgElevated,
+                                                border = BorderStroke(if (isSel) 1.dp else 0.8.dp, if (isSel) cardAccent.copy(alpha = 0.50f) else BorderSubtle),
                                                 modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp)
                                             ) {
                                                 Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
-                                                    Text(displayGov, color = if (isSel) AccentOrange else TextSecondary, fontSize = 11.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                                    Text(displayGov, color = if (isSel) cardAccent else TextSecondary, fontSize = 11.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                                 }
                                             }
                                         }

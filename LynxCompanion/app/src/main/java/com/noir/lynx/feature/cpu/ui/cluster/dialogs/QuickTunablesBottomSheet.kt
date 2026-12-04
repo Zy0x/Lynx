@@ -47,7 +47,7 @@ fun QuickTunablesBottomSheet(
     onOpenEditTunable: (policyId: Int, gov: String, tunable: GovernorTunable) -> Unit
 ) {
     val primaryAccent = MaterialTheme.colorScheme.primary
-    val clusterAccent = if (cluster.id > 0) AccentOrange else primaryAccent
+    val clusterAccent = primaryAccent
 
     // 1. Sort tunables chronologically: Up Rate Limit first, Down Rate Limit second, then others
     val sortedTunables = remember(tunables) {
@@ -136,14 +136,14 @@ fun QuickTunablesBottomSheet(
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = clusterAccent.copy(alpha = 0.16f),
-                    border = BorderStroke(1.dp, clusterAccent.copy(alpha = 0.35f))
+                    color = BgElevated,
+                    border = BorderStroke(0.6.dp, BorderSubtle)
                 ) {
                     Text(
                         text = stringResource(R.string.cpu_cluster_params_count, tunables.size),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = clusterAccent,
+                        color = TextSecondary,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
@@ -256,8 +256,8 @@ fun QuickTunablesBottomSheet(
                                                 onOpenEditTunable(cluster.id, cluster.curGov, tunable)
                                             },
                                             shape = RoundedCornerShape(8.dp),
-                                            color = clusterAccent.copy(alpha = 0.16f),
-                                            border = BorderStroke(1.dp, clusterAccent.copy(alpha = 0.4f)),
+                                            color = clusterAccent.copy(alpha = 0.12f),
+                                            border = BorderStroke(0.8.dp, clusterAccent.copy(alpha = 0.38f)),
                                             modifier = Modifier.heightIn(min = 44.dp)
                                         ) {
                                             Row(

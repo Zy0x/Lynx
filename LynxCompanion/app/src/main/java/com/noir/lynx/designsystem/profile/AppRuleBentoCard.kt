@@ -43,9 +43,7 @@ fun AppRuleBentoCard(
     val haptic = LocalHapticFeedback.current
 
     val profDotColor = when (rule.targetProfile.lowercase().trim()) {
-        "extreme" -> AccentRed
-        "performance" -> AccentOrange
-        "powersave" -> AccentGreen
+        "extreme" -> SemanticDanger
         else -> MaterialTheme.colorScheme.primary
     }
 
@@ -57,7 +55,7 @@ fun AppRuleBentoCard(
     }
 
     val targetBg = if (rule.enabled) BgHeroSurface else BgCard.copy(alpha = 0.65f)
-    val targetBorder = if (rule.enabled) profDotColor.copy(alpha = 0.28f) else BorderSubtle
+    val targetBorder = if (rule.enabled) profDotColor.copy(alpha = 0.32f) else BorderSubtle
 
     val animatedBg by animateColorAsState(targetBg, animationSpec = tween(150), label = "rule_bg_${rule.packageName}")
     val animatedBorder by animateColorAsState(targetBorder, animationSpec = tween(150), label = "rule_border_${rule.packageName}")
@@ -116,12 +114,12 @@ fun AppRuleBentoCard(
                         if (rule.isGame) {
                             Surface(
                                 shape = RoundedCornerShape(4.dp),
-                                color = AccentOrangeDim,
-                                border = BorderStroke(0.5.dp, AccentOrange.copy(alpha = 0.4f))
+                                color = BgElevated,
+                                border = BorderStroke(0.6.dp, BorderSubtle)
                             ) {
                                 Text(
                                     text = "GAME",
-                                    color = AccentOrange,
+                                    color = TextSecondary,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
@@ -179,7 +177,7 @@ fun AppRuleBentoCard(
                     },
                     shape = RoundedCornerShape(8.dp),
                     color = BgSurfaceLowest,
-                    border = BorderStroke(0.8.dp, profDotColor.copy(alpha = if (rule.enabled) 0.45f else 0.25f)),
+                    border = BorderStroke(0.8.dp, profDotColor.copy(alpha = if (rule.enabled) 0.38f else 0.22f)),
                     modifier = Modifier.heightIn(min = 44.dp)
                 ) {
                     Row(
@@ -230,12 +228,12 @@ fun AppRuleBentoCard(
                     if (rule.autoFloatingHud) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = AccentCyanDim,
-                            border = BorderStroke(0.5.dp, AccentCyan.copy(alpha = 0.35f))
+                            color = BgElevated,
+                            border = BorderStroke(0.6.dp, BorderSubtle)
                         ) {
                             Text(
                                 text = "ENGINE",
-                                color = AccentCyan,
+                                color = TextSecondary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)

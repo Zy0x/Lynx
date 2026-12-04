@@ -22,12 +22,11 @@ import androidx.compose.ui.unit.sp
 import com.noir.lynx.R
 import com.noir.lynx.data.BatteryDetails
 import com.noir.lynx.designsystem.controls.LynxModalBottomSheet
-import com.noir.lynx.designsystem.theme.AccentCyan
-import com.noir.lynx.designsystem.theme.AccentGreen
-import com.noir.lynx.designsystem.theme.AccentOrange
-import com.noir.lynx.designsystem.theme.AccentRed
 import com.noir.lynx.designsystem.theme.BgElevated
 import com.noir.lynx.designsystem.theme.BorderSubtle
+import com.noir.lynx.designsystem.theme.SemanticDanger
+import com.noir.lynx.designsystem.theme.SemanticSafe
+import com.noir.lynx.designsystem.theme.SemanticWarn
 import com.noir.lynx.designsystem.theme.TextPrimary
 import com.noir.lynx.designsystem.theme.TextSecondary
 import java.util.Locale
@@ -58,12 +57,12 @@ fun BatteryDetailBottomSheet(
                 style = MaterialTheme.typography.labelSmall,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                color = AccentGreen
+                color = TextSecondary
             )
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = BgElevated,
-                border = BorderStroke(0.6.dp, if (battDetails.isPropsSpoofed) AccentOrange.copy(alpha = 0.5f) else BorderSubtle),
+                border = BorderStroke(0.8.dp, if (battDetails.isPropsSpoofed) SemanticWarn.copy(alpha = 0.35f) else BorderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -86,7 +85,7 @@ fun BatteryDetailBottomSheet(
                             style = MaterialTheme.typography.bodySmall,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AccentGreen,
+                            color = TextPrimary,
                             fontFamily = FontFamily.Monospace
                         )
                     }
@@ -100,7 +99,7 @@ fun BatteryDetailBottomSheet(
                                 text = stringResource(R.string.audit_spoofer_status),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontSize = 11.5.sp,
-                                color = AccentOrange,
+                                color = SemanticWarn,
                                 modifier = Modifier.weight(1f).padding(end = 8.dp),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -110,7 +109,7 @@ fun BatteryDetailBottomSheet(
                                 style = MaterialTheme.typography.bodySmall,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = AccentOrange,
+                                color = SemanticWarn,
                                 fontFamily = FontFamily.Monospace
                             )
                         }
@@ -142,7 +141,7 @@ fun BatteryDetailBottomSheet(
                                 style = MaterialTheme.typography.bodySmall,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = AccentCyan,
+                                color = SemanticSafe,
                                 fontFamily = FontFamily.Monospace
                             )
                         }
@@ -156,7 +155,7 @@ fun BatteryDetailBottomSheet(
                 style = MaterialTheme.typography.labelSmall,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                color = AccentCyan
+                color = TextSecondary
             )
             if (battDetails.rawAdcDetails.isNotEmpty()) {
                 Surface(
@@ -209,7 +208,7 @@ fun BatteryDetailBottomSheet(
                 style = MaterialTheme.typography.labelSmall,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                color = AccentOrange
+                color = TextSecondary
             )
             if (validThermalZones.isNotEmpty()) {
                 Surface(
@@ -220,7 +219,11 @@ fun BatteryDetailBottomSheet(
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         validThermalZones.forEach { (name, temp) ->
-                            val tColor = if (temp >= 46f) AccentRed else if (temp >= 42f) AccentOrange else AccentGreen
+                            val tColor = when {
+                                temp >= 60f -> SemanticDanger
+                                temp >= 45f -> SemanticWarn
+                                else -> SemanticSafe
+                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,

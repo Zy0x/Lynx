@@ -408,7 +408,7 @@ fun TuningTabContent(
                                     },
                                     backContentDescription = "Kembali ke Pusat Tuning",
                                     categoryIcon = cat.icon,
-                                    categoryAccent = cat.accentColor
+                                    categoryAccent = MaterialTheme.colorScheme.primary
                                 ) {
                                     if (currentCategory == "profiles") {
                                         IconButton(

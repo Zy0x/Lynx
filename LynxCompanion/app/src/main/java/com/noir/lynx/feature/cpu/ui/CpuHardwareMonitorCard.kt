@@ -118,12 +118,12 @@ fun CpuTelemetryHeroCard(
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = AccentGreen.copy(alpha = 0.12f),
-                        border = BorderStroke(0.5.dp, AccentGreen.copy(alpha = 0.35f)),
+                        color = primaryAccent.copy(alpha = 0.12f),
+                        border = BorderStroke(0.5.dp, primaryAccent.copy(alpha = 0.35f)),
                         modifier = Modifier.size(34.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Analytics, contentDescription = null, tint = AccentGreen, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Analytics, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(16.dp))
                         }
                     }
                     Spacer(Modifier.width(10.dp))
@@ -189,8 +189,14 @@ fun CpuTelemetryHeroCard(
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            val tempColor = when {
+                                temp <= 0 -> TextPrimary
+                                temp >= 60 -> SemanticDanger
+                                temp >= 45 -> SemanticWarn
+                                else -> SemanticSafe
+                            }
                             Text("Suhu:", fontSize = 11.sp, color = TextSecondary)
-                            Text(if (temp > 0) "${temp}°C" else "--", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace, color = TextPrimary)
+                            Text(if (temp > 0) "${temp}°C" else "--", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace, color = tempColor)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("Rata-rata:", fontSize = 11.sp, color = TextSecondary)
@@ -250,15 +256,15 @@ fun CpuTelemetryHeroCard(
                     drawPath(
                         path = fillPath,
                         brush = Brush.verticalGradient(
-                            colors = listOf(AccentGreen.copy(alpha = 0.35f), AccentGreen.copy(alpha = 0.05f), Color.Transparent)
+                            colors = listOf(primaryAccent.copy(alpha = 0.30f), primaryAccent.copy(alpha = 0.04f), Color.Transparent)
                         )
                     )
-                    drawPath(path = path, color = AccentGreen, style = Stroke(width = 2f))
+                    drawPath(path = path, color = primaryAccent, style = Stroke(width = 2f))
 
                     val lastX = w
                     val lastY = (1f - (curLoad / 100f)) * (h - 8f) + 4f
-                    drawCircle(color = AccentGreen.copy(alpha = 0.3f), radius = 6f, center = Offset(lastX, lastY))
-                    drawCircle(color = AccentGreen, radius = 3f, center = Offset(lastX, lastY))
+                    drawCircle(color = primaryAccent.copy(alpha = 0.3f), radius = 6f, center = Offset(lastX, lastY))
+                    drawCircle(color = primaryAccent, radius = 3f, center = Offset(lastX, lastY))
                 }
             }
 
@@ -296,13 +302,13 @@ fun CpuTelemetryHeroCard(
                     quad.forEach { core ->
                         val parentCluster = uiState.clusters.find { it.containsCore(core.coreId) }
                         val isPerfCore = parentCluster?.let { it.role.contains("Big", true) || it.role.contains("Perf", true) || it.id > 0 } ?: (core.coreId >= 6)
-                        val coreAccent = if (!core.isOnline) TextTertiary else if (isPerfCore) AccentOrange else AccentGreen
+                        val coreAccent = if (!core.isOnline) TextTertiary else primaryAccent
                         val load = core.loadPercent.coerceIn(0, 100)
 
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = BgSurfaceLowest,
-                            border = BorderStroke(0.6.dp, if (core.isOnline) coreAccent.copy(alpha = 0.35f) else BorderSubtle),
+                            border = BorderStroke(0.6.dp, BorderSubtle),
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 72.dp)
@@ -343,13 +349,14 @@ fun CpuTelemetryHeroCard(
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Surface(
                                             shape = RoundedCornerShape(3.dp),
-                                            color = if (isPerfCore) AccentOrange.copy(alpha = 0.15f) else AccentGreen.copy(alpha = 0.15f)
+                                            color = BgElevated,
+                                            border = BorderStroke(0.5.dp, BorderSubtle)
                                         ) {
                                             Text(
                                                 text = if (isPerfCore) "B" else "L",
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = if (isPerfCore) AccentOrange else AccentGreen,
+                                                color = TextSecondary,
                                                 modifier = Modifier.padding(horizontal = 3.dp, vertical = 0.5.dp)
                                             )
                                         }
@@ -357,7 +364,7 @@ fun CpuTelemetryHeroCard(
                                             modifier = Modifier
                                                 .size(5.dp)
                                                 .clip(CircleShape)
-                                                .background(if (core.isOnline) coreAccent else AccentRed)
+                                                .background(if (core.isOnline) SemanticSafe else SemanticDanger)
                                         )
                                     }
                                 }

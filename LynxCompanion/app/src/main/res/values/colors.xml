@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg_deep_oled">#FF07080A</color>
-    <color name="accent_cyan">#FF00F5A0</color>
-    <color name="accent_blue">#FF00A3FF</color>
+    <color name="bg_deep_oled">#FF0A0C10</color>
+    <color name="accent_cyan">#FF64D8B4</color>
+    <color name="accent_blue">#FF79B8FF</color>
 </resources>

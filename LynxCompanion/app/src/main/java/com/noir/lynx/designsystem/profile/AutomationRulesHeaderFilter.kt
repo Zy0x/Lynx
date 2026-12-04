@@ -140,8 +140,8 @@ fun AutomationSectionHeader(
                     onAddAppClick()
                 },
                 shape = RoundedCornerShape(10.dp),
-                color = accent.copy(alpha = 0.14f),
-                border = BorderStroke(0.8.dp, accent.copy(alpha = 0.45f)),
+                color = accent.copy(alpha = 0.12f),
+                border = BorderStroke(0.8.dp, accent.copy(alpha = 0.38f)),
                 modifier = Modifier.heightIn(min = 44.dp)
             ) {
                 Row(
@@ -293,12 +293,12 @@ fun AutomationSearchFilterBar(
             filterOptions.forEach { (filterKey, label, count) ->
                 val isSelected = selectedFilter == filterKey
                 val animBg by animateColorAsState(
-                    targetValue = if (isSelected) accent.copy(alpha = 0.16f) else BgSurfaceLow,
+                    targetValue = if (isSelected) accent.copy(alpha = 0.12f) else BgSurfaceLow,
                     animationSpec = tween(150),
                     label = "filter_bg_$filterKey"
                 )
                 val animBorder by animateColorAsState(
-                    targetValue = if (isSelected) accent.copy(alpha = 0.50f) else BorderSubtle,
+                    targetValue = if (isSelected) accent.copy(alpha = 0.40f) else BorderSubtle,
                     animationSpec = tween(150),
                     label = "filter_border_$filterKey"
                 )
@@ -409,8 +409,8 @@ fun AutomationEmptyRulesCard(
                     },
                     enabled = !uiState.isScanningInstalledGames,
                     shape = RoundedCornerShape(10.dp),
-                    color = accent.copy(alpha = 0.16f),
-                    border = BorderStroke(0.8.dp, accent.copy(alpha = 0.45f)),
+                    color = accent.copy(alpha = 0.12f),
+                    border = BorderStroke(0.8.dp, accent.copy(alpha = 0.38f)),
                     modifier = Modifier.heightIn(min = 44.dp)
                 ) {
                     Row(

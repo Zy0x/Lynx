@@ -47,12 +47,13 @@ fun AudioHapticTab(
         mutableFloatStateOf(hapticInfo.strengthPct.coerceIn(0, hapticInfo.maxStrengthPct).toFloat())
     }
 
+    val primary = MaterialTheme.colorScheme.primary
     val currentPct = sliderPct.roundToInt()
     val isBoosted = currentPct > 100
     val accent = when {
         currentPct == 0 -> TextSecondary
-        isBoosted -> AccentOrange
-        else -> AccentCyan
+        isBoosted -> SemanticWarn
+        else -> primary
     }
 
     Column(
@@ -64,7 +65,7 @@ fun AudioHapticTab(
             title = "Universal Haptic & Vibrator",
             subtitle = if (hapticInfo.isSupported) hapticInfo.driverLabel else "Driver tidak terdeteksi",
             icon = Icons.Default.Vibration,
-            accentColor = accent,
+            accentColor = primary,
             action = {
                 IconButton(
                     onClick = {
@@ -76,7 +77,7 @@ fun AudioHapticTab(
                     Icon(
                         imageVector = Icons.Default.Refresh,
                         contentDescription = com.noir.lynx.core.locale.localizedUiText("Segarkan status haptic"),
-                        tint = AccentCyan,
+                        tint = primary,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -98,14 +99,14 @@ fun AudioHapticTab(
                             HapticTelemetryChip(
                                 label = "VMAX",
                                 value = "${hapticInfo.vmaxMv} mV",
-                                valueColor = AccentGreen,
+                                valueColor = primary,
                                 modifier = Modifier.weight(1f)
                             )
                         } else if (hapticInfo.gainHex.isNotEmpty()) {
                             HapticTelemetryChip(
                                 label = "GAIN REG",
                                 value = hapticInfo.gainHex,
-                                valueColor = AccentGreen,
+                                valueColor = primary,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -113,7 +114,7 @@ fun AudioHapticTab(
                             HapticTelemetryChip(
                                 label = "LRA F0",
                                 value = hapticInfo.resonantF0Label,
-                                valueColor = AccentPurple,
+                                valueColor = TextPrimary,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -122,7 +123,7 @@ fun AudioHapticTab(
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = BgSurfaceLowest,
-                        border = BorderStroke(0.6.dp, BorderSubtle),
+                        border = BorderStroke(0.8.dp, BorderSubtle),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -143,7 +144,7 @@ fun AudioHapticTab(
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     text = hapticInfo.gainHex,
-                                    color = AccentCyan,
+                                    color = primary,
                                     fontSize = 11.sp,
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.SemiBold
@@ -154,8 +155,8 @@ fun AudioHapticTab(
                 } else {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = AccentOrange.copy(alpha = 0.10f),
-                        border = BorderStroke(0.6.dp, AccentOrange.copy(alpha = 0.30f)),
+                        color = SemanticWarn.copy(alpha = 0.12f),
+                        border = BorderStroke(0.8.dp, SemanticWarn.copy(alpha = 0.30f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -181,7 +182,7 @@ fun AudioHapticTab(
                     "Skala linear 0–100% sesuai kapasitas driver kernel"
                 },
                 icon = Icons.Default.Tune,
-                accentColor = accent
+                accentColor = primary
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     key(presetEpoch) {
@@ -225,7 +226,7 @@ fun AudioHapticTab(
                             ) {
                                 rowPresets.forEach { (label, pct) ->
                                     val selected = currentPct == pct
-                                    val pillAccent = if (pct > 100) AccentOrange else AccentCyan
+                                    val pillAccent = if (pct > 100) SemanticWarn else primary
                                     Surface(
                                         onClick = {
                                             sliderPct = pct.toFloat()
@@ -233,10 +234,10 @@ fun AudioHapticTab(
                                             viewModel.setHapticStrength(pct, hapticInfo.applyOnBoot, pulseFeedback = pct > 0)
                                         },
                                         shape = RoundedCornerShape(10.dp),
-                                        color = if (selected) pillAccent.copy(alpha = 0.18f) else BgElevated,
+                                        color = if (selected) pillAccent.copy(alpha = 0.12f) else BgElevated,
                                         border = BorderStroke(
-                                            width = if (selected) 1.dp else 0.6.dp,
-                                            color = if (selected) pillAccent.copy(alpha = 0.65f) else BorderSubtle
+                                            width = if (selected) 1.dp else 0.8.dp,
+                                            color = if (selected) pillAccent.copy(alpha = 0.50f) else BorderSubtle
                                         ),
                                         modifier = Modifier
                                             .weight(1f)
@@ -274,13 +275,13 @@ fun AudioHapticTab(
                     if (isBoosted) {
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = AccentOrange.copy(alpha = 0.10f),
-                            border = BorderStroke(0.6.dp, AccentOrange.copy(alpha = 0.35f)),
+                            color = SemanticWarn.copy(alpha = 0.12f),
+                            border = BorderStroke(0.8.dp, SemanticWarn.copy(alpha = 0.35f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
                                 text = "Mode Boost LRA aktif ($currentPct%). Tetap di bawah batas proteksi tegangan IC, namun penggunaan getar panjang terus-menerus sedikit meningkatkan konsumsi daya motor.",
-                                color = AccentOrange,
+                                color = SemanticWarn,
                                 fontSize = 11.sp,
                                 lineHeight = 15.sp,
                                 modifier = Modifier.padding(10.dp)
@@ -294,7 +295,7 @@ fun AudioHapticTab(
             LynxCard(
                 title = "Uji Respons Getar",
                 icon = Icons.Default.TouchApp,
-                accentColor = AccentPurple
+                accentColor = primary
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
@@ -309,8 +310,8 @@ fun AudioHapticTab(
                         Surface(
                             onClick = { viewModel.testHapticPulse(25) },
                             shape = RoundedCornerShape(10.dp),
-                            color = AccentCyan.copy(alpha = 0.12f),
-                            border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.45f)),
+                            color = primary.copy(alpha = 0.12f),
+                            border = BorderStroke(0.8.dp, primary.copy(alpha = 0.35f)),
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 48.dp)
@@ -325,7 +326,7 @@ fun AudioHapticTab(
                                 Icon(
                                     imageVector = Icons.Default.TouchApp,
                                     contentDescription = null,
-                                    tint = AccentCyan,
+                                    tint = primary,
                                     modifier = Modifier.size(17.dp)
                                 )
                                 Spacer(Modifier.width(6.dp))
@@ -343,8 +344,8 @@ fun AudioHapticTab(
                         Surface(
                             onClick = { viewModel.testHapticPulse(200) },
                             shape = RoundedCornerShape(10.dp),
-                            color = AccentPurple.copy(alpha = 0.12f),
-                            border = BorderStroke(0.8.dp, AccentPurple.copy(alpha = 0.45f)),
+                            color = primary.copy(alpha = 0.12f),
+                            border = BorderStroke(0.8.dp, primary.copy(alpha = 0.35f)),
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 48.dp)
@@ -359,7 +360,7 @@ fun AudioHapticTab(
                                 Icon(
                                     imageVector = Icons.Default.Vibration,
                                     contentDescription = null,
-                                    tint = AccentPurple,
+                                    tint = primary,
                                     modifier = Modifier.size(17.dp)
                                 )
                                 Spacer(Modifier.width(6.dp))
@@ -381,7 +382,7 @@ fun AudioHapticTab(
             LynxCard(
                 title = "Opsi Lanjutan & Persistensi",
                 icon = Icons.Default.Settings,
-                accentColor = AccentBlue
+                accentColor = primary
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     LynxSwitch(

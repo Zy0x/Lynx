@@ -71,10 +71,11 @@ internal fun StorageHeroCard(
     val usedRatio = if (totalBytes > 0L) (usedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f) else 0f
     val usedPercent = (usedRatio * 100f).roundToInt()
 
+    val primaryAccent = MaterialTheme.colorScheme.primary
     val healthColor = when {
-        usedPercent >= 90 -> AccentRed
-        usedPercent >= 75 -> AccentOrange
-        else -> AccentCyan
+        usedPercent >= 90 -> SemanticDanger
+        usedPercent >= 75 -> SemanticWarn
+        else -> primaryAccent
     }
 
     val busLabel = storage.primaryStorageType
@@ -104,8 +105,6 @@ internal fun StorageHeroCard(
             grp.isBlank() || grp in listOf("sd", "usb", "external")
         }
     }
-
-    val primaryAccent = MaterialTheme.colorScheme.primary
 
     Surface(
         shape = RoundedCornerShape(22.dp),
@@ -173,8 +172,7 @@ internal fun StorageHeroCard(
                     }
                 }
                 StorageMetaBadge(
-                    text = if (fsLabel.isNotBlank()) "$busLabel • $fsLabel" else busLabel,
-                    color = AccentCyan
+                    text = if (fsLabel.isNotBlank()) "$busLabel • $fsLabel" else busLabel
                 )
             }
             HorizontalDivider(color = BorderSubtle, thickness = 0.7.dp)
@@ -318,7 +316,7 @@ internal fun StorageHeroCard(
                         title = "Media Eksternal Terpasang",
                         subtitle = "Partisi SD Card, USB OTG, atau mount eksternal aktif",
                         badgeText = "${externalVolumes.size} PARTISI",
-                        accentColor = AccentBlue
+                        accentColor = primaryAccent
                     )
                     externalVolumes.forEach { vol ->
                         ExternalVolumeRow(vol = vol)
@@ -339,11 +337,7 @@ internal fun StorageHeroCard(
 @Composable
 private fun ExternalVolumeRow(vol: StorageVolumeInfo) {
     val isUsb = vol.group.equals("usb", ignoreCase = true) || vol.deviceType.equals("usb", ignoreCase = true)
-    val accent = when {
-        vol.isMountxTarget -> AccentCyan
-        isUsb -> AccentPurple
-        else -> AccentBlue
-    }
+    val accent = MaterialTheme.colorScheme.primary
     val total = if (vol.totalBytes > 0L) vol.totalBytes else vol.partitionSizeBytes
     val avail = vol.availBytes.coerceIn(0L, total)
     val used = if (vol.totalBytes > 0L) (vol.totalBytes - avail).coerceAtLeast(0L) else 0L
@@ -352,7 +346,7 @@ private fun ExternalVolumeRow(vol: StorageVolumeInfo) {
     Surface(
         shape = RoundedCornerShape(10.dp),
         color = BgSurfaceLowest,
-        border = BorderStroke(0.6.dp, accent.copy(alpha = 0.28f)),
+        border = BorderStroke(0.8.dp, BorderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -389,10 +383,10 @@ private fun ExternalVolumeRow(vol: StorageVolumeInfo) {
                         overflow = TextOverflow.Ellipsis
                     )
                     if (vol.fsType.isNotBlank()) {
-                        StorageMetaBadge(vol.fsType.uppercase(), accent)
+                        StorageMetaBadge(vol.fsType.uppercase())
                     }
                     if (vol.isMountxTarget) {
-                        StorageMetaBadge("MOUNTX", AccentGreen)
+                        StorageMetaBadge("MOUNTX", SemanticSafe)
                     }
                 }
                 Text(
@@ -447,11 +441,7 @@ internal fun MountXIntegrationCard(
     onRelockToMountX: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val accent = when {
-        !storage.mountxInstalled -> TextSecondary
-        storage.overrideUnlocked -> AccentOrange
-        else -> AccentCyan
-    }
+    val primary = MaterialTheme.colorScheme.primary
 
     LynxCard(
         title = "Integrasi MountX",
@@ -463,14 +453,14 @@ internal fun MountXIntegrationCard(
             else -> "Ekosistem Terhubung"
         },
         icon = Icons.Default.SdStorage,
-        accentColor = accent,
+        accentColor = primary,
         modifier = modifier
     ) {
         if (!storage.mountxInstalled) {
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = BgSurfaceLowest,
-                border = BorderStroke(0.6.dp, BorderSubtle),
+                border = BorderStroke(0.8.dp, BorderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -487,7 +477,7 @@ internal fun MountXIntegrationCard(
                         lineHeight = 14.5.sp,
                         modifier = Modifier.weight(1f).padding(end = 8.dp)
                     )
-                    StorageMetaBadge("MANDIRI", AccentCyan)
+                    StorageMetaBadge("MANDIRI")
                 }
             }
             return@LynxCard
@@ -509,9 +499,9 @@ internal fun MountXIntegrationCard(
                         "module" -> "MODUL ROOT"
                         else -> "APP ONLY"
                     }
-                    StorageMetaBadge(modeText, AccentCyan)
+                    StorageMetaBadge(modeText)
                     if (storage.moduleVersion.isNotBlank()) {
-                        StorageMetaBadge(storage.moduleVersion, AccentBlue)
+                        StorageMetaBadge(storage.moduleVersion)
                     }
                 }
                 StorageMetaBadge(
@@ -522,10 +512,10 @@ internal fun MountXIntegrationCard(
                         else -> "TERPASANG"
                     },
                     color = when {
-                        storage.managedDisks.isEmpty() -> AccentBlue
-                        storage.overrideUnlocked -> AccentOrange
-                        storage.ioTweaksActive -> AccentGreen
-                        else -> AccentBlue
+                        storage.managedDisks.isEmpty() -> null
+                        storage.overrideUnlocked -> SemanticWarn
+                        storage.ioTweaksActive -> SemanticSafe
+                        else -> null
                     }
                 )
             }
@@ -575,7 +565,7 @@ internal fun MountXIntegrationCard(
                 StorageSectionHeader(
                     title = "Parameter & Proteksi MountX",
                     subtitle = "Target volume serta profil I/O yang dikelola aktif",
-                    accentColor = accent
+                    accentColor = primary
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     metaPairs.chunked(2).forEach { rowPairs ->
@@ -618,8 +608,8 @@ internal fun MountXIntegrationCard(
                 if (!storage.overrideUnlocked) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = AccentCyan.copy(alpha = 0.08f),
-                        border = BorderStroke(0.6.dp, AccentCyan.copy(alpha = 0.30f)),
+                        color = primary.copy(alpha = 0.12f),
+                        border = BorderStroke(0.8.dp, primary.copy(alpha = 0.30f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -630,7 +620,7 @@ internal fun MountXIntegrationCard(
                             Icon(
                                 imageVector = Icons.Default.Shield,
                                 contentDescription = null,
-                                tint = AccentCyan,
+                                tint = primary,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
@@ -644,14 +634,14 @@ internal fun MountXIntegrationCard(
                     LynxActionButton(
                         text = "Buka Kunci / Override Lanjutan",
                         icon = Icons.Default.LockOpen,
-                        accentColor = AccentOrange,
+                        accentColor = SemanticWarn,
                         onClick = onRequestOverrideUnlock
                     )
                 } else {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = AccentOrange.copy(alpha = 0.10f),
-                        border = BorderStroke(0.6.dp, AccentOrange.copy(alpha = 0.35f)),
+                        color = SemanticWarn.copy(alpha = 0.12f),
+                        border = BorderStroke(0.8.dp, SemanticWarn.copy(alpha = 0.35f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -662,13 +652,13 @@ internal fun MountXIntegrationCard(
                             Icon(
                                 imageVector = Icons.Default.Warning,
                                 contentDescription = null,
-                                tint = AccentOrange,
+                                tint = SemanticWarn,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 text = "Override manual sedang terbuka untuk sesi berjalan. Perubahan berlaku langsung di kernel sysfs dan bisa dikunci kembali kapan saja.",
                                 fontSize = 11.sp,
-                                color = AccentOrange,
+                                color = SemanticWarn,
                                 lineHeight = 15.sp
                             )
                         }
@@ -676,7 +666,7 @@ internal fun MountXIntegrationCard(
                     LynxActionButton(
                         text = "Kunci Kembali (Serahkan ke MountX)",
                         icon = Icons.Default.Lock,
-                        accentColor = AccentCyan,
+                        accentColor = primary,
                         onClick = onRelockToMountX
                     )
                 }
@@ -744,7 +734,7 @@ internal fun MountXOverrideConfirmDialog(
                         }
                         val ra = storage.configuredReadAheadKb ?: storage.currentReadAheadKb
                         val sch = storage.configuredScheduler.ifBlank { storage.currentScheduler }
-                        Text("• Setting MountX: RA $ra KB | Scheduler $sch", fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = AccentCyan)
+                        Text("• Setting MountX: RA $ra KB | Scheduler $sch", fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = TextPrimary)
                     }
                 }
                 Text(
@@ -823,19 +813,50 @@ internal fun StorageSectionHeader(
     title: String,
     subtitle: String? = null,
     badgeText: String? = null,
-    accentColor: Color = AccentCyan,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
     modifier: Modifier = Modifier
-) = LynxSectionHeader(
-    title = title,
-    subtitle = subtitle,
-    badgeText = badgeText,
-    accentColor = accentColor,
-    modifier = modifier
-)
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        LynxSectionHeader(
+            title = title,
+            subtitle = subtitle,
+            badgeText = null,
+            accentColor = accentColor,
+            modifier = Modifier.weight(1f)
+        )
+        if (!badgeText.isNullOrBlank()) {
+            StorageMetaBadge(text = badgeText)
+        }
+    }
+}
 
 @Composable
-internal fun StorageMetaBadge(text: String, color: Color) =
-    LynxCapabilityBadge(text = text, color = color)
+internal fun StorageMetaBadge(text: String, color: Color? = null) {
+    if (color == null) {
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = BgElevated,
+            border = BorderStroke(0.8.dp, BorderSubtle)
+        ) {
+            Text(
+                text = text,
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                color = TextSecondary,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+            )
+        }
+    } else {
+        LynxCapabilityBadge(text = text, color = color)
+    }
+}
 
 internal fun formatStorageGb(bytes: Long, includeUnit: Boolean = true): String {
     if (bytes <= 0L) return if (includeUnit) "0.0 GB" else "0.0"
@@ -868,12 +889,12 @@ internal fun formatEmmcWearLabel(raw: String): EmmcWearInfo? {
         "Usia pakai sel >100% ($sensorRaw)"
     }
     return when {
-        worst == 0x01 -> EmmcWearInfo("Sangat Sehat (Sisa 90–100%)", detail, AccentGreen)
-        worst in 0x02..0x03 -> EmmcWearInfo("Sehat (Sisa $remLower–$remUpper%)", detail, AccentGreen)
-        worst in 0x04..0x06 -> EmmcWearInfo("Normal (Sisa $remLower–$remUpper%)", detail, AccentCyan)
-        worst in 0x07..0x09 -> EmmcWearInfo("Mulai Menua (Sisa $remLower–$remUpper%)", detail, AccentOrange)
-        worst == 0x0A -> EmmcWearInfo("Kritis (Sisa <10%)", detail, AccentRed)
-        worst >= 0x0B -> EmmcWearInfo("Melewati Batas Umur", detail, AccentRed)
+        worst == 0x01 -> EmmcWearInfo("Sangat Sehat (Sisa 90–100%)", detail, SemanticSafe)
+        worst in 0x02..0x03 -> EmmcWearInfo("Sehat (Sisa $remLower–$remUpper%)", detail, SemanticSafe)
+        worst in 0x04..0x06 -> EmmcWearInfo("Normal (Sisa $remLower–$remUpper%)", detail, TextPrimary)
+        worst in 0x07..0x09 -> EmmcWearInfo("Mulai Menua (Sisa $remLower–$remUpper%)", detail, SemanticWarn)
+        worst == 0x0A -> EmmcWearInfo("Kritis (Sisa <10%)", detail, SemanticDanger)
+        worst >= 0x0B -> EmmcWearInfo("Melewati Batas Umur", detail, SemanticDanger)
         else -> null
     }
 }

@@ -100,19 +100,19 @@ fun ProcessIcon(
         val primaryAccent = MaterialTheme.colorScheme.primary
         val (fallbackIcon, fallbackTint) = when {
             processName.contains("media", ignoreCase = true) || processName.contains("codec", ignoreCase = true) || processName.contains("audio", ignoreCase = true) ->
-                Pair(Icons.Default.VolumeUp, primaryAccent)
+                Pair(Icons.Default.VolumeUp, TextSecondary)
             processName.contains("surfaceflinger", ignoreCase = true) || processName.contains("render", ignoreCase = true) || processName.contains("composer", ignoreCase = true) ->
-                Pair(Icons.Default.Layers, AccentPurple)
+                Pair(Icons.Default.Layers, TextSecondary)
             processName.contains("camera", ignoreCase = true) ->
-                Pair(Icons.Default.Videocam, AccentOrange)
+                Pair(Icons.Default.Videocam, TextSecondary)
             processName.contains("system_server", ignoreCase = true) || processName.contains("systemui", ignoreCase = true) || processName.contains("android", ignoreCase = true) ->
-                Pair(Icons.Default.Android, AccentGreen)
+                Pair(Icons.Default.Android, primaryAccent)
             processName.contains("sh", ignoreCase = true) || processName.contains("top", ignoreCase = true) || processName.contains("su", ignoreCase = true) || processName.contains("shell", ignoreCase = true) ->
-                Pair(Icons.Default.Terminal, AccentOrange)
+                Pair(Icons.Default.Terminal, TextSecondary)
             processName.contains("kworker", ignoreCase = true) || processName.contains("ksoftirqd", ignoreCase = true) || processName.contains("rcu", ignoreCase = true) ->
                 Pair(Icons.Default.Memory, TextSecondary)
             else ->
-                Pair(Icons.Default.Memory, primaryAccent)
+                Pair(Icons.Default.Memory, TextSecondary)
         }
 
         Box(
@@ -174,12 +174,12 @@ fun TopProcessListCard(
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = AccentOrange.copy(alpha = 0.12f),
-                        border = BorderStroke(0.5.dp, AccentOrange.copy(alpha = 0.35f)),
+                        color = primaryAccent.copy(alpha = 0.12f),
+                        border = BorderStroke(0.5.dp, primaryAccent.copy(alpha = 0.35f)),
                         modifier = Modifier.size(34.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Terminal, contentDescription = null, tint = AccentOrange, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Terminal, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(16.dp))
                         }
                     }
                     Spacer(Modifier.width(10.dp))
@@ -353,13 +353,13 @@ fun TopProcessListCard(
                                     text = if (isExpanded) "Tampilkan Ringkas (5 Teratas)" else "Lihat ${activeProcs.size.coerceAtMost(15)} Proses Aktif",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = AccentOrange
+                                    color = primaryAccent
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Icon(
                                     imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                                     contentDescription = null,
-                                    tint = AccentOrange,
+                                    tint = primaryAccent,
                                     modifier = Modifier.size(16.dp)
                                 )
                             }

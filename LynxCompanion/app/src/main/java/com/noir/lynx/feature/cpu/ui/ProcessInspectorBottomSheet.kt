@@ -128,17 +128,17 @@ fun ProcessInspectorBottomSheet(
 
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = if (detail.isSystemCritical) AccentOrange.copy(alpha = 0.14f) else primaryAccent.copy(alpha = 0.14f),
+                    color = if (detail.isSystemCritical) SemanticWarn.copy(alpha = 0.12f) else BgElevated,
                     border = BorderStroke(
                         0.8.dp,
-                        if (detail.isSystemCritical) AccentOrange.copy(alpha = 0.4f) else primaryAccent.copy(alpha = 0.4f)
+                        if (detail.isSystemCritical) SemanticWarn.copy(alpha = 0.38f) else BorderSubtle
                     )
                 ) {
                     Text(
                         text = if (detail.isSystemCritical) "SISTEM INTI" else String.format(Locale.US, "%.1f%% CPU", process.cpuPercent),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (detail.isSystemCritical) AccentOrange else primaryAccent,
+                        color = if (detail.isSystemCritical) SemanticWarn else TextPrimary,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
@@ -224,7 +224,7 @@ fun ProcessInspectorBottomSheet(
                             text = if (isLoading) "..." else "Core ${detail.cpusAllowedList}",
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AccentGreen
+                            color = TextPrimary
                         )
                     }
                 }
@@ -249,8 +249,8 @@ fun ProcessInspectorBottomSheet(
                     )
                     val niceOptions = listOf(
                         Triple(-15, "Tinggi [-15]", primaryAccent),
-                        Triple(0, "Normal [0]", AccentGreen),
-                        Triple(10, "Latar [+10]", AccentOrange)
+                        Triple(0, "Normal [0]", primaryAccent),
+                        Triple(10, "Latar [+10]", primaryAccent)
                     )
                     Row(
                         modifier = Modifier
@@ -270,10 +270,10 @@ fun ProcessInspectorBottomSheet(
                                     .weight(1f)
                                     .heightIn(min = 44.dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isSelected) color.copy(alpha = 0.16f) else Color.Transparent)
+                                    .background(if (isSelected) color.copy(alpha = 0.12f) else Color.Transparent)
                                     .border(
-                                        width = if (isSelected) 1.dp else 0.dp,
-                                        color = if (isSelected) color.copy(alpha = 0.55f) else Color.Transparent,
+                                        width = if (isSelected) 0.9.dp else 0.dp,
+                                        color = if (isSelected) color.copy(alpha = 0.40f) else Color.Transparent,
                                         shape = RoundedCornerShape(8.dp)
                                     )
                                     .clickable {
@@ -362,8 +362,8 @@ fun ProcessInspectorBottomSheet(
 
                     val affinityOptions = listOf(
                         Triple(allHex, "Semua ($allRangeStr)", primaryAccent),
-                        Triple(bigHex, "Big ($bigRangeStr)", AccentOrange),
-                        Triple(littleHex, "Little ($littleRangeStr)", AccentGreen)
+                        Triple(bigHex, "Big ($bigRangeStr)", primaryAccent),
+                        Triple(littleHex, "Little ($littleRangeStr)", primaryAccent)
                     )
                     Row(
                         modifier = Modifier
@@ -383,10 +383,10 @@ fun ProcessInspectorBottomSheet(
                                     .weight(1f)
                                     .heightIn(min = 44.dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isSelected) color.copy(alpha = 0.16f) else Color.Transparent)
+                                    .background(if (isSelected) color.copy(alpha = 0.12f) else Color.Transparent)
                                     .border(
-                                        width = if (isSelected) 1.dp else 0.dp,
-                                        color = if (isSelected) color.copy(alpha = 0.55f) else Color.Transparent,
+                                        width = if (isSelected) 0.9.dp else 0.dp,
+                                        color = if (isSelected) color.copy(alpha = 0.40f) else Color.Transparent,
                                         shape = RoundedCornerShape(8.dp)
                                     )
                                     .clickable {

@@ -134,7 +134,7 @@ fun KcalHardwareCard(
                                     ) {
                                         Text(
                                             text = name,
-                                            color = AccentPurple,
+                                            color = cardAccent,
                                             fontSize = 11.5.sp,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -149,7 +149,7 @@ fun KcalHardwareCard(
 
                 // Saturation Slider
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Saturasi Hardware: $kcalSat", color = AccentPurple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Saturasi Hardware: $kcalSat", color = cardAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Text("Standar: 256", color = TextTertiary, fontSize = 11.sp)
                 }
                 Slider(
@@ -165,7 +165,7 @@ fun KcalHardwareCard(
                         onSetKcal(true, kcalR, kcalG, kcalB, kcalSat, kcalVal, kcalCont, 0)
                     },
                     valueRange = 128f..384f,
-                    colors = SliderDefaults.colors(thumbColor = AccentPurple, activeTrackColor = AccentPurple)
+                    colors = SliderDefaults.colors(thumbColor = cardAccent, activeTrackColor = cardAccent)
                 )
 
                 Spacer(Modifier.height(8.dp))
@@ -195,7 +195,7 @@ fun KcalHardwareCard(
 
                 // Value / Brightness Slider
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Kecerahan Panel (Value): $kcalVal", color = AccentBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Kecerahan Panel (Value): $kcalVal", color = cardAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Text("Standar: 256", color = TextTertiary, fontSize = 11.sp)
                 }
                 Slider(
@@ -211,7 +211,7 @@ fun KcalHardwareCard(
                         onSetKcal(true, kcalR, kcalG, kcalB, kcalSat, kcalVal, kcalCont, 0)
                     },
                     valueRange = 128f..384f,
-                    colors = SliderDefaults.colors(thumbColor = AccentBlue, activeTrackColor = AccentBlue)
+                    colors = SliderDefaults.colors(thumbColor = cardAccent, activeTrackColor = cardAccent)
                 )
             }
         }

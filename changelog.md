@@ -1,3 +1,17 @@
+# Lynx Universal [Sistem Warna Tonal Calm Material Design 3 & Harmonisasi Antarmuka Menyeluruh] 7.0.0-RC538
+Released on: 2026-12-04
+> Lynx Kernel Manager v3.4.143 (Bundled `lynxd rev=1230`)
+
+### Sistem Warna Tonal Calm Material Design 3 (Aturan 60-30-10)
+- **Kalibrasi Token Permukaan & Aksen Lembut (`LynxThemeTokens.kt`, `colors.xml`)**:
+  - Menurunkan silau permukaan OLED dan kontras teks putih keras ke palet gelap obsidian lembut (`BgDeepOled #0A0C10`, `BgCard #161A25`, `BgElevated #1E2331`, `BgModalSheet #12151E`, `TextPrimary #ECEFF4`, `TextSecondary #A0ACBF`, `TextTertiary #8896AC`).
+  - Mengganti warna aksen neon tajam dengan **MD3 Tone-80 Tonal Accents** yang lebih tenang di mata (`AccentCyan #64D8B4`, `AccentBlue #79B8FF`, `AccentOrange #EBB46A`, `AccentRed #EA7D8E`, `AccentPurple #C29EFF`, `AccentGreen #68CE9E`) serta memisahkan alias status semantik fisik (`SemanticSafe`, `SemanticWarn`, `SemanticDanger`).
+- **Eliminasi "Rainbow Card" & Lencana Dekoratif di 90+ Berkas Antarmuka**:
+  - **Shell, Profil, CPU & GPU**: Menyatukan ikon header kartu, slider, tab aktif, grafik telemetri, dan kontrol `LynxTweakTile` / `LynxNavigationCards` / `DashboardHeaderItem` / `TelemetryDashboardCards` agar mengikuti aksen utama tema pengguna (`MaterialTheme.colorScheme.primary`), sedangkan lencana metadata netral (*Balanced*, *8/8 Inti*, *495 MHz*, *ZIP*, *BENCH*, *1 BACKUP*, *SDK*, kategori kernel, read-only lock) dipindahkan ke chip netral (`BgElevated`, `BorderSubtle`, `TextSecondary`).
+  - **Baterai, Termal, Memori, Jaringan & Audio**: Mengharmonisasikan `ChargingHeroDisplayCard`, `FastChargingControlCard`, `BatteryLabSubscreen`, `ThermalSubscreen`, `MemoryHeroCard`, `StorageOverviewCards`, `MountXStorageCard`, `NetworkOverviewCards`, `NetworkTuningCards`, dan `AudioSubscreen` sehingga warna hijau/kuning/merah hanya tampil untuk kondisi fisik nyata (suhu aman/hangat/panas, status panic, bypass/limit aktif, atau dialog konfirmasi destruktif).
+  - **Alat, Flasher, Log, Sistem, Pengaturan & HUD Settings**: Mengharmonisasikan `FlasherSubscreen`, `BenchmarkLabSubscreen`, `MediaCodecSubscreen`, `LogDiagnosticsSubscreen`, `DmesgViewerCard`, `SystemSubscreen`, `SystemDevOptsTab`, `CustomScriptManagerCard`, `DeepTunableItemCard`, `SettingsTabContent`, dan `HudMiniSettings` agar bebas bentrokan warna antar-bagian, serta memperbesar target sentuh tombol bersih RAM di Dasbor (`44.dp`).
+- **Verifikasi Paritas & Perangkat Uji**: `131/131` tes JVM (termasuk `LocalizationParityTest`), build `assembleRelease`, sinkronisasi biner `lynxd` ARM64 (`rev 1230`), serta verifikasi visual langsung di **Infinix X698** (`v3.4.143`).
+
 # Lynx Universal [Perombakan Total Material Design 3, Konsolidasi Arsitektur UI & Standarisasi Ergonomi Menyeluruh] 7.0.0-RC537
 Released on: 2026-12-04
 > Lynx Kernel Manager v3.4.142 (Bundled `lynxd rev=1229`)

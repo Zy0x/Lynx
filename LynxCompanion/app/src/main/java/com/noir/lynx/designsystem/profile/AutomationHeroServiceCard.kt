@@ -233,15 +233,15 @@ fun AutomationHeroServiceCard(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = if (isAutomationRunning) AccentGreenDim else BgElevated,
+                        color = if (isAutomationRunning) SemanticSafe.copy(alpha = 0.12f) else BgElevated,
                         border = BorderStroke(
-                            0.5.dp,
-                            if (isAutomationRunning) AccentGreen.copy(alpha = 0.35f) else BorderSubtle
+                            0.6.dp,
+                            if (isAutomationRunning) SemanticSafe.copy(alpha = 0.35f) else BorderSubtle
                         )
                     ) {
                         Text(
                             text = if (isAutomationRunning) "Aktif" else "Siaga",
-                            color = if (isAutomationRunning) AccentGreen else TextSecondary,
+                            color = if (isAutomationRunning) SemanticSafe else TextSecondary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
@@ -251,12 +251,12 @@ fun AutomationHeroServiceCard(
                     if (hasOverride) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = AccentOrangeDim,
-                            border = BorderStroke(0.5.dp, AccentOrange.copy(alpha = 0.35f))
+                            color = SemanticWarn.copy(alpha = 0.12f),
+                            border = BorderStroke(0.6.dp, SemanticWarn.copy(alpha = 0.35f))
                         ) {
                             Text(
                                 text = if (activeGameName != null) "Override: $activeGameName" else "Override Aktif",
-                                color = AccentOrange,
+                                color = SemanticWarn,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -368,7 +368,7 @@ fun AutomationHeroServiceCard(
                         )
                         Text(
                             text = baselineDisplayName,
-                            color = accent,
+                            color = TextPrimary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
@@ -390,7 +390,7 @@ fun AutomationHeroServiceCard(
                         )
                         Text(
                             text = "Deep Sleep",
-                            color = AccentGreen,
+                            color = TextSecondary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -424,12 +424,12 @@ fun AutomationHeroServiceCard(
 
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = accent.copy(alpha = 0.12f),
-                    border = BorderStroke(0.5.dp, accent.copy(alpha = 0.3f))
+                    color = BgElevated,
+                    border = BorderStroke(0.6.dp, BorderSubtle)
                 ) {
                     Text(
                         text = cooldownLabel,
-                        color = accent,
+                        color = TextSecondary,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 11.sp,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
@@ -462,7 +462,7 @@ fun AutomationHeroServiceCard(
                     cooldownOptions.forEach { (sec, label) ->
                         val isSelected = uiState.appAutomationCooldownSeconds == sec
                         val animBg by animateColorAsState(
-                            targetValue = if (isSelected) accent.copy(alpha = 0.20f) else Color.Transparent,
+                            targetValue = if (isSelected) accent.copy(alpha = 0.12f) else Color.Transparent,
                             animationSpec = tween(150),
                             label = "cd_bg_$sec"
                         )
@@ -481,7 +481,7 @@ fun AutomationHeroServiceCard(
                             },
                             shape = RoundedCornerShape(8.dp),
                             color = animBg,
-                            border = if (isSelected) BorderStroke(0.6.dp, accent.copy(alpha = 0.5f)) else null,
+                            border = if (isSelected) BorderStroke(0.8.dp, accent.copy(alpha = 0.40f)) else null,
                             modifier = Modifier.weight(1f).heightIn(min = 42.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {

@@ -100,12 +100,7 @@ fun CpuDashboardHeroCard(
         else -> "Seimbang adaptif untuk harian & multitasking"
     }
     val primaryAccent = MaterialTheme.colorScheme.primary
-    val profileAccent = when (currentProfile) {
-        "battery" -> AccentGreen
-        "performance", "gaming" -> AccentOrange
-        "extreme" -> AccentRed
-        else -> primaryAccent
-    }
+    val profileAccent = if (currentProfile == "extreme") SemanticDanger else primaryAccent
     val profileIcon = when (currentProfile) {
         "battery" -> Icons.Default.BatteryChargingFull
         "performance", "gaming" -> Icons.Default.Bolt
@@ -118,10 +113,9 @@ fun CpuDashboardHeroCard(
     val isThrottled = uiState.isCpuThermalThrottled
     val healthQuality = uiState.cpuHealthQuality
     val healthAccent = when {
-        isThrottled -> AccentRed
-        isGuardActive && healthQuality == CpuHealthQuality.WARM -> primaryAccent
-        healthQuality == CpuHealthQuality.WARM -> AccentOrange
-        else -> AccentGreen
+        isThrottled -> SemanticDanger
+        healthQuality == CpuHealthQuality.WARM -> SemanticWarn
+        else -> SemanticSafe
     }
 
     Surface(
@@ -193,8 +187,8 @@ fun CpuDashboardHeroCard(
 
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = healthAccent.copy(alpha = 0.14f),
-                        border = BorderStroke(0.5.dp, healthAccent.copy(alpha = 0.35f))
+                        color = healthAccent.copy(alpha = 0.12f),
+                        border = BorderStroke(0.6.dp, healthAccent.copy(alpha = 0.35f))
                     ) {
                         Text(
                             text = when {
@@ -263,9 +257,9 @@ fun CpuDashboardHeroCard(
             val tempStr = if (tempC > 0) "$tempC°C" else "--"
             val tempColor = when {
                 tempC <= 0 -> TextSecondary
-                tempC >= 75 -> AccentRed
-                tempC >= 60 -> AccentOrange
-                else -> AccentGreen
+                tempC >= 60 -> SemanticDanger
+                tempC >= 45 -> SemanticWarn
+                else -> SemanticSafe
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
@@ -301,7 +295,7 @@ fun CpuDashboardHeroCard(
                     CpuHeroMetricCell(
                         label = "Guard Termal",
                         value = ceilingStr,
-                        valueColor = if (isGuardActive) primaryAccent else TextPrimary,
+                        valueColor = if (isGuardActive) SemanticWarn else TextPrimary,
                         monospace = false,
                         modifier = Modifier.weight(1f)
                     )
@@ -369,6 +363,7 @@ fun CpuSmartRecommendationBanner(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val primaryAccent = MaterialTheme.colorScheme.primary
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = BgHeroSurface,
@@ -376,7 +371,7 @@ fun CpuSmartRecommendationBanner(
             0.8.dp,
             Brush.verticalGradient(
                 listOf(
-                    AccentOrange.copy(alpha = 0.35f),
+                    primaryAccent.copy(alpha = 0.32f),
                     BorderSubtle
                 )
             )
@@ -396,14 +391,14 @@ fun CpuSmartRecommendationBanner(
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = AccentOrange.copy(alpha = 0.12f),
+                    color = primaryAccent.copy(alpha = 0.12f),
                     modifier = Modifier.size(32.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Default.Lightbulb,
                             contentDescription = null,
-                            tint = AccentOrange,
+                            tint = primaryAccent,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -423,8 +418,8 @@ fun CpuSmartRecommendationBanner(
                 Surface(
                     onClick = onApplyRecommendation,
                     shape = RoundedCornerShape(10.dp),
-                    color = AccentOrange.copy(alpha = 0.18f),
-                    border = BorderStroke(0.6.dp, AccentOrange.copy(alpha = 0.45f)),
+                    color = primaryAccent.copy(alpha = 0.12f),
+                    border = BorderStroke(0.8.dp, primaryAccent.copy(alpha = 0.38f)),
                     modifier = Modifier.heightIn(min = 44.dp)
                 ) {
                     Box(
@@ -435,7 +430,7 @@ fun CpuSmartRecommendationBanner(
                             text = "Terapkan",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = AccentOrange
+                            color = primaryAccent
                         )
                     }
                 }

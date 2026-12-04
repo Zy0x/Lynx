@@ -48,6 +48,7 @@ fun CustomScriptManagerCard(
 ) {
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
+    val primary = MaterialTheme.colorScheme.primary
 
     var showAddDialog by remember { mutableStateOf(false) }
     var editingScript by remember { mutableStateOf<CustomScriptItem?>(null) }
@@ -96,7 +97,7 @@ fun CustomScriptManagerCard(
                             .fillMaxWidth()
                             .padding(bottom = 8.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = AccentCyan,
+                            focusedBorderColor = primary,
                             unfocusedBorderColor = BorderGlass,
                             focusedTextColor = TextPrimary,
                             unfocusedTextColor = TextPrimary
@@ -125,8 +126,8 @@ fun CustomScriptManagerCard(
                                 chunk.forEach { (label, code) ->
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = AccentCyan.copy(alpha = 0.12f),
-                                        border = BorderStroke(0.6.dp, AccentCyan.copy(alpha = 0.35f)),
+                                        color = primary.copy(alpha = 0.12f),
+                                        border = BorderStroke(0.8.dp, primary.copy(alpha = 0.30f)),
                                         modifier = Modifier
                                             .weight(1f)
                                             .heightIn(min = 48.dp),
@@ -140,7 +141,7 @@ fun CustomScriptManagerCard(
                                         ) {
                                             Text(
                                                 text = "+ $label",
-                                                color = AccentCyan,
+                                                color = primary,
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 maxLines = 1,
@@ -171,7 +172,7 @@ fun CustomScriptManagerCard(
                             color = TextPrimary
                         ),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = AccentCyan,
+                            focusedBorderColor = primary,
                             unfocusedBorderColor = BorderGlass,
                             focusedTextColor = TextPrimary,
                             unfocusedTextColor = TextPrimary
@@ -214,7 +215,7 @@ fun CustomScriptManagerCard(
                         }
                     },
                     shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = AccentCyan, contentColor = BgDeepOled),
+                    colors = ButtonDefaults.buttonColors(containerColor = primary, contentColor = BgDeepOled),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text("Simpan Skrip", fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -260,7 +261,7 @@ fun CustomScriptManagerCard(
                             .fillMaxWidth()
                             .padding(bottom = 8.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = AccentBlue,
+                            focusedBorderColor = primary,
                             unfocusedBorderColor = BorderGlass,
                             focusedTextColor = TextPrimary,
                             unfocusedTextColor = TextPrimary
@@ -289,8 +290,8 @@ fun CustomScriptManagerCard(
                                 chunk.forEach { (label, code) ->
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = AccentBlue.copy(alpha = 0.12f),
-                                        border = BorderStroke(0.6.dp, AccentBlue.copy(alpha = 0.35f)),
+                                        color = primary.copy(alpha = 0.12f),
+                                        border = BorderStroke(0.8.dp, primary.copy(alpha = 0.30f)),
                                         modifier = Modifier
                                             .weight(1f)
                                             .heightIn(min = 48.dp),
@@ -304,7 +305,7 @@ fun CustomScriptManagerCard(
                                         ) {
                                             Text(
                                                 text = "+ $label",
-                                                color = AccentBlue,
+                                                color = primary,
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 maxLines = 1,
@@ -332,7 +333,7 @@ fun CustomScriptManagerCard(
                             color = TextPrimary
                         ),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = AccentBlue,
+                            focusedBorderColor = primary,
                             unfocusedBorderColor = BorderGlass,
                             focusedTextColor = TextPrimary,
                             unfocusedTextColor = TextPrimary
@@ -371,7 +372,7 @@ fun CustomScriptManagerCard(
                         }
                     },
                     shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = AccentBlue, contentColor = TextPrimary),
+                    colors = ButtonDefaults.buttonColors(containerColor = primary, contentColor = BgDeepOled),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text("Perbarui Skrip", fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -409,7 +410,7 @@ fun CustomScriptManagerCard(
     LynxCard(
         title = "Pengelola Skrip Shell & Boot",
         icon = Icons.Default.Terminal,
-        accentColor = AccentCyan
+        accentColor = primary
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -436,10 +437,10 @@ fun CustomScriptManagerCard(
                     },
                     shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = AccentCyan.copy(alpha = 0.18f),
-                        contentColor = AccentCyan
+                        containerColor = primary.copy(alpha = 0.14f),
+                        contentColor = primary
                     ),
-                    border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.45f)),
+                    border = BorderStroke(0.8.dp, primary.copy(alpha = 0.35f)),
                     modifier = Modifier.heightIn(min = 48.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                 ) {
@@ -502,16 +503,16 @@ fun CustomScriptManagerCard(
                                 ) {
                                     if (item.runOnBoot) {
                                         Surface(
-                                            shape = RoundedCornerShape(4.dp),
-                                            color = AccentCyan.copy(alpha = 0.15f),
-                                            border = BorderStroke(0.5.dp, AccentCyan.copy(alpha = 0.35f))
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = BgSurfaceLowest,
+                                            border = BorderStroke(0.6.dp, BorderSubtle)
                                         ) {
                                             Text(
                                                 text = "Auto Run Boot",
-                                                color = AccentCyan,
+                                                color = TextSecondary,
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                             )
                                         }
                                     }
@@ -536,7 +537,7 @@ fun CustomScriptManagerCard(
                                     Icon(
                                         imageVector = Icons.Default.PlayArrow,
                                         contentDescription = com.noir.lynx.core.locale.localizedUiText("Jalankan Skrip"),
-                                        tint = AccentCyan,
+                                        tint = primary,
                                         modifier = Modifier.size(22.dp)
                                     )
                                 }
@@ -554,7 +555,7 @@ fun CustomScriptManagerCard(
                                     Icon(
                                         imageVector = Icons.Default.Edit,
                                         contentDescription = com.noir.lynx.core.locale.localizedUiText("Edit Skrip"),
-                                        tint = AccentBlue,
+                                        tint = TextSecondary,
                                         modifier = Modifier.size(19.dp)
                                     )
                                 }
@@ -567,7 +568,7 @@ fun CustomScriptManagerCard(
                                     Icon(
                                         imageVector = Icons.Default.Delete,
                                         contentDescription = com.noir.lynx.core.locale.localizedUiText("Hapus Skrip"),
-                                        tint = AccentRed.copy(alpha = 0.85f),
+                                        tint = SemanticDanger.copy(alpha = 0.85f),
                                         modifier = Modifier.size(19.dp)
                                     )
                                 }
@@ -598,7 +599,7 @@ fun CustomScriptManagerCard(
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
                                 color = BgSurfaceLowest,
-                                border = BorderStroke(0.8.dp, if (item.lastExitCode == 0) AccentCyan.copy(alpha = 0.25f) else AccentOrange.copy(alpha = 0.35f)),
+                                border = BorderStroke(0.8.dp, if (item.lastExitCode == 0) SemanticSafe.copy(alpha = 0.25f) else SemanticWarn.copy(alpha = 0.35f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -614,12 +615,12 @@ fun CustomScriptManagerCard(
                                         ) {
                                             Surface(
                                                 shape = RoundedCornerShape(4.dp),
-                                                color = if (item.lastExitCode == 0) AccentGreen.copy(alpha = 0.18f) else AccentOrange.copy(alpha = 0.18f),
-                                                border = BorderStroke(0.5.dp, if (item.lastExitCode == 0) AccentGreen.copy(alpha = 0.4f) else AccentOrange.copy(alpha = 0.4f))
+                                                color = if (item.lastExitCode == 0) SemanticSafe.copy(alpha = 0.14f) else SemanticWarn.copy(alpha = 0.14f),
+                                                border = BorderStroke(0.6.dp, if (item.lastExitCode == 0) SemanticSafe.copy(alpha = 0.35f) else SemanticWarn.copy(alpha = 0.35f))
                                             ) {
                                                 Text(
                                                     text = if (item.lastExitCode == 0) "✓ Sukses (Exit: 0)" else "✗ Gagal (Exit: ${item.lastExitCode ?: -1})",
-                                                    color = if (item.lastExitCode == 0) AccentGreen else AccentOrange,
+                                                    color = if (item.lastExitCode == 0) SemanticSafe else SemanticWarn,
                                                     fontSize = 11.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -664,7 +665,7 @@ fun CustomScriptManagerCard(
                                     if (item.lastOutput.isNotBlank()) {
                                         Text(
                                             text = item.lastOutput,
-                                            color = if (item.lastExitCode == 0) AccentCyan else AccentOrange,
+                                            color = if (item.lastExitCode == 0) primary else SemanticWarn,
                                             fontFamily = FontFamily.Monospace,
                                             fontSize = 11.sp,
                                             lineHeight = 15.sp
@@ -674,7 +675,7 @@ fun CustomScriptManagerCard(
                                     if (item.lastErrorOutput.isNotBlank()) {
                                         Text(
                                             text = "[STDERR]: ${item.lastErrorOutput}",
-                                            color = AccentOrange,
+                                            color = SemanticWarn,
                                             fontFamily = FontFamily.Monospace,
                                             fontSize = 11.sp,
                                             lineHeight = 15.sp
@@ -684,7 +685,7 @@ fun CustomScriptManagerCard(
                                     if (item.lastRunFailure.isNotBlank()) {
                                         Text(
                                             text = "Gagal Eksekusi: ${item.lastRunFailure}",
-                                            color = AccentRed,
+                                            color = SemanticDanger,
                                             fontFamily = FontFamily.Monospace,
                                             fontSize = 11.sp
                                         )

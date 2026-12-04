@@ -110,13 +110,10 @@ fun LazyListScope.tuningProfilesCategoryItems(
             // â”€â”€ 1. Active Status Hero Card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             item(key = "tab0_hero_active_card") {
                 val activeProfileId = state.activeProfile
-                val activeColor = when (activeProfileId.lowercase()) {
-                    "powersave" -> AccentGreen
-                    "balance" -> AccentBlue
-                    "performance" -> AccentOrange
-                    "extreme" -> AccentRed
-                    "auto" -> MaterialTheme.colorScheme.primary
-                    else -> MaterialTheme.colorScheme.primary
+                val activeColor = if (activeProfileId.equals("extreme", ignoreCase = true)) {
+                    SemanticDanger
+                } else {
+                    MaterialTheme.colorScheme.primary
                 }
                 val activeIcon = when (activeProfileId.lowercase()) {
                     "powersave" -> Icons.Default.BatteryChargingFull
@@ -204,12 +201,12 @@ fun LazyListScope.tuningProfilesCategoryItems(
                                     if (isAutoRunning) {
                                         Surface(
                                             shape = RoundedCornerShape(6.dp),
-                                            color = AccentGreenDim,
-                                            border = BorderStroke(0.5.dp, AccentGreen.copy(alpha = 0.35f))
+                                            color = SemanticSafe.copy(alpha = 0.12f),
+                                            border = BorderStroke(0.6.dp, SemanticSafe.copy(alpha = 0.35f))
                                         ) {
                                             Text(
                                                 text = "Otomasi Aktif",
-                                                color = AccentGreen,
+                                                color = SemanticSafe,
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 maxLines = 1,
@@ -223,12 +220,12 @@ fun LazyListScope.tuningProfilesCategoryItems(
                                     if (state.profileOverrides.isNotEmpty() || activeGamePkg != null) {
                                         Surface(
                                             shape = RoundedCornerShape(6.dp),
-                                            color = AccentOrangeDim,
-                                            border = BorderStroke(0.5.dp, AccentOrange.copy(alpha = 0.35f))
+                                            color = SemanticWarn.copy(alpha = 0.12f),
+                                            border = BorderStroke(0.6.dp, SemanticWarn.copy(alpha = 0.35f))
                                         ) {
                                             Text(
                                                 text = if (activeGameName != null) "Override: $activeGameName" else "Override Aktif",
-                                                color = AccentOrange,
+                                                color = SemanticWarn,
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 maxLines = 1,
@@ -398,8 +395,8 @@ fun LazyListScope.tuningProfilesCategoryItems(
                                             viewModel.selectKernelPerformanceProfile(activeProfileId, context, true)
                                         },
                                         shape = RoundedCornerShape(10.dp),
-                                        color = AccentOrangeDim,
-                                        border = BorderStroke(0.6.dp, AccentOrange.copy(alpha = 0.35f)),
+                                        color = SemanticWarn.copy(alpha = 0.12f),
+                                        border = BorderStroke(0.8.dp, SemanticWarn.copy(alpha = 0.35f)),
                                         modifier = Modifier.heightIn(min = 44.dp)
                                     ) {
                                         Row(
@@ -410,13 +407,13 @@ fun LazyListScope.tuningProfilesCategoryItems(
                                             Icon(
                                                 imageVector = Icons.Default.RestartAlt,
                                                 contentDescription = null,
-                                                tint = AccentOrange,
+                                                tint = SemanticWarn,
                                                 modifier = Modifier.size(15.dp)
                                             )
                                             Spacer(Modifier.width(5.dp))
                                             Text(
                                                 text = "Reset Override",
-                                                color = AccentOrange,
+                                                color = SemanticWarn,
                                                 fontSize = 11.5.sp,
                                                 fontWeight = FontWeight.SemiBold
                                             )

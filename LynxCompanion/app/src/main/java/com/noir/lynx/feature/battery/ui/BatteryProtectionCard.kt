@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import com.noir.lynx.core.locale.LynxText as Text
 import androidx.compose.runtime.*
@@ -50,18 +51,19 @@ fun BatteryProtectionCard(
     var showSmartLimitWarningDialog by remember { mutableStateOf(false) }
     var showBypassWarningDialog by remember { mutableStateOf(false) }
     var showBypassRequiresChargerDialog by remember { mutableStateOf(false) }
+    val primaryAccent = MaterialTheme.colorScheme.primary
 
     LynxCard(
         title = stringResource(R.string.battery_protection_bypass_title),
         subtitle = "Isolasi arus baterai, auto-cut cerdas & pengisian malam",
         icon = Icons.Default.Shield,
-        accentColor = AccentPurple,
+        accentColor = primaryAccent,
         modifier = modifier,
         action = {
             Surface(
                 shape = RoundedCornerShape(6.dp),
-                color = AccentGreen.copy(alpha = 0.12f),
-                border = BorderStroke(0.6.dp, AccentGreen.copy(alpha = 0.35f))
+                color = SemanticSafe.copy(alpha = 0.12f),
+                border = BorderStroke(0.8.dp, SemanticSafe.copy(alpha = 0.35f))
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
@@ -70,13 +72,13 @@ fun BatteryProtectionCard(
                     Icon(
                         imageVector = Icons.Default.Security,
                         contentDescription = null,
-                        tint = AccentGreen,
+                        tint = SemanticSafe,
                         modifier = Modifier.size(12.dp)
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
                         text = "Guard ≥41°C",
-                        color = AccentGreen,
+                        color = SemanticSafe,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -179,7 +181,7 @@ fun BatteryProtectionCard(
                         val p = round(v).toInt()
                         if (p >= 100) smartLimitFull else "$p% (Auto-Cut)"
                     },
-                    accentColor = AccentGreen
+                    accentColor = primaryAccent
                 )
 
                 // Quick Preset Chips (1-Tap Convenience)
@@ -198,10 +200,10 @@ fun BatteryProtectionCard(
                         val isSelected = round(maxBatteryValue).toInt() == pct
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) AccentGreen.copy(alpha = 0.18f) else BgElevated,
+                            color = if (isSelected) primaryAccent.copy(alpha = 0.12f) else BgElevated,
                             border = BorderStroke(
-                                0.8.dp,
-                                if (isSelected) AccentGreen.copy(alpha = 0.65f) else BorderSubtle
+                                if (isSelected) 1.dp else 0.8.dp,
+                                if (isSelected) primaryAccent.copy(alpha = 0.35f) else BorderSubtle
                             ),
                             modifier = Modifier
                                 .heightIn(min = 44.dp)
@@ -217,7 +219,7 @@ fun BatteryProtectionCard(
                             ) {
                                 Text(
                                     text = label,
-                                    color = if (isSelected) AccentGreen else TextSecondary,
+                                    color = if (isSelected) primaryAccent else TextSecondary,
                                     fontSize = 11.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     maxLines = 1
@@ -248,7 +250,7 @@ fun BatteryProtectionCard(
             confirmLabel = stringResource(R.string.action_understand_activate),
             dismissLabel = stringResource(R.string.action_cancel),
             icon = Icons.Default.Shield,
-            accentColor = AccentGreen,
+            accentColor = primaryAccent,
             onConfirm = {
                 showSmartLimitWarningDialog = false
                 viewModel.setAutoCutEnabled(true)
@@ -265,7 +267,7 @@ fun BatteryProtectionCard(
             confirmLabel = stringResource(R.string.action_understand_activate),
             dismissLabel = stringResource(R.string.action_cancel),
             icon = Icons.Default.Warning,
-            accentColor = AccentOrange,
+            accentColor = SemanticWarn,
             onConfirm = {
                 showBypassWarningDialog = false
                 viewModel.setBypassCharging(true)
@@ -282,7 +284,7 @@ fun BatteryProtectionCard(
             confirmLabel = "Mengerti",
             dismissLabel = "Tutup",
             icon = Icons.Default.Warning,
-            accentColor = AccentOrange,
+            accentColor = SemanticWarn,
             onConfirm = { showBypassRequiresChargerDialog = false },
             onDismiss = { showBypassRequiresChargerDialog = false }
         )

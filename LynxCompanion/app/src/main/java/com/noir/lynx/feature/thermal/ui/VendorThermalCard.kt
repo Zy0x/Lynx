@@ -55,11 +55,12 @@ fun VendorThermalCard(
     }
 
     val state = studioState
+    val primaryAccent = MaterialTheme.colorScheme.primary
 
     LynxCard(
         title = "Konfigurasi Termal Vendor",
         icon = Icons.Default.Layers,
-        accentColor = AccentCyan,
+        accentColor = primaryAccent,
         modifier = modifier
     ) {
         if (state == null) {
@@ -72,7 +73,7 @@ fun VendorThermalCard(
                 CircularProgressIndicator(
                     modifier = Modifier.size(24.dp),
                     strokeWidth = 2.dp,
-                    color = AccentCyan
+                    color = primaryAccent
                 )
             }
             return@LynxCard
@@ -121,7 +122,7 @@ fun VendorThermalCard(
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = BgElevated,
-                border = BorderStroke(0.8.dp, if (isMounted) AccentCyan.copy(alpha = 0.4f) else BorderSubtle),
+                border = BorderStroke(0.8.dp, if (isMounted) primaryAccent.copy(alpha = 0.35f) else BorderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -139,7 +140,7 @@ fun VendorThermalCard(
                                 modifier = Modifier
                                     .size(8.dp)
                                     .clip(CircleShape)
-                                    .background(if (isMounted) AccentCyan else AccentGreen)
+                                    .background(if (isMounted) primaryAccent else TextSecondary)
                             )
                             Text(
                                 text = archName,
@@ -153,12 +154,12 @@ fun VendorThermalCard(
 
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = if (isMounted) AccentCyan.copy(alpha = 0.15f) else AccentGreen.copy(alpha = 0.15f),
-                            border = BorderStroke(0.5.dp, if (isMounted) AccentCyan.copy(alpha = 0.5f) else AccentGreen.copy(alpha = 0.5f))
+                            color = if (isMounted) primaryAccent.copy(alpha = 0.12f) else BgSurfaceLowest,
+                            border = BorderStroke(0.8.dp, if (isMounted) primaryAccent.copy(alpha = 0.35f) else BorderSubtle)
                         ) {
                             Text(
                                 text = if (state.isLiveBindMounted) "LIVE BIND MOUNT" else if (state.isOverlayActive) "OVERLAY AKTIF" else "BASELINE OEM",
-                                color = if (isMounted) AccentCyan else AccentGreen,
+                                color = if (isMounted) primaryAccent else TextSecondary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -193,7 +194,7 @@ fun VendorThermalCard(
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
                             contentDescription = null,
-                            tint = AccentCyan,
+                            tint = primaryAccent,
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
@@ -208,13 +209,13 @@ fun VendorThermalCard(
             AnimatedVisibility(visible = actionMessage != null) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = AccentCyan.copy(alpha = 0.12f),
-                    border = BorderStroke(0.6.dp, AccentCyan.copy(alpha = 0.4f)),
+                    color = primaryAccent.copy(alpha = 0.12f),
+                    border = BorderStroke(0.8.dp, primaryAccent.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = actionMessage.orEmpty(),
-                        color = AccentCyan,
+                        color = primaryAccent,
                         fontSize = 11.sp,
                         modifier = Modifier.padding(8.dp)
                     )
@@ -259,10 +260,10 @@ fun VendorThermalCard(
                     },
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = AccentCyan.copy(alpha = 0.18f),
-                        contentColor = AccentCyan
+                        containerColor = primaryAccent.copy(alpha = 0.12f),
+                        contentColor = primaryAccent
                     ),
-                    border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.4f)),
+                    border = BorderStroke(0.8.dp, primaryAccent.copy(alpha = 0.35f)),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)

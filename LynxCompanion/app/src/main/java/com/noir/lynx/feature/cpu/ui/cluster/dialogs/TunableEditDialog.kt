@@ -33,7 +33,7 @@ fun TunableEditDialog(
 ) {
     var editValueText by remember { mutableStateOf(tunable.currentValue) }
     val isPerfCluster = policyId > 0
-    val clusterAccent = if (isPerfCluster) AccentOrange else MaterialTheme.colorScheme.primary
+    val clusterAccent = MaterialTheme.colorScheme.primary
 
     val cleanTitle = when (tunable.key.lowercase()) {
         "up_rate_limit_us", "rate_limit_us" -> stringResource(R.string.tunable_ramp_up_title)
@@ -205,8 +205,8 @@ fun TunableEditDialog(
                                     Surface(
                                         onClick = { editValueText = valStr },
                                         shape = RoundedCornerShape(10.dp),
-                                        color = if (isSelected) clusterAccent.copy(alpha = 0.2f) else BgElevated,
-                                        border = BorderStroke(1.dp, if (isSelected) clusterAccent else BorderGlass),
+                                        color = if (isSelected) clusterAccent.copy(alpha = 0.12f) else BgElevated,
+                                        border = BorderStroke(0.9.dp, if (isSelected) clusterAccent.copy(alpha = 0.42f) else BorderSubtle),
                                         modifier = Modifier
                                             .weight(1f)
                                             .heightIn(min = 44.dp)

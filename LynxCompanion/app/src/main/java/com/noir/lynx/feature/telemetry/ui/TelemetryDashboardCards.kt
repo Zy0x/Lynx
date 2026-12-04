@@ -74,8 +74,7 @@ fun TelemetryGaugesCard(
 
     LynxCard(
         title = "Telemetri & Clock Hardware",
-        icon = Icons.Default.Speed,
-        accentColor = AccentCyan
+        icon = Icons.Default.Speed
     ) {
         // Bento Row: GPU & CPU Dual Hardware Engines
         Row(
@@ -106,7 +105,7 @@ fun TelemetryGaugesCard(
                         Icon(
                             imageVector = Icons.Default.Memory,
                             contentDescription = null,
-                            tint = AccentCyan,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -183,7 +182,7 @@ fun TelemetryGaugesCard(
                         Icon(
                             imageVector = Icons.Default.Speed,
                             contentDescription = null,
-                            tint = AccentBlue,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -242,14 +241,15 @@ fun TelemetryMemoryCard(
 
     LynxCard(
         title = "Alokasi Memori, ZRAM & Swap",
-        icon = Icons.Default.Storage,
-        accentColor = AccentBlue
+        icon = Icons.Default.Storage
     ) {
+        val primaryAccent = MaterialTheme.colorScheme.primary
         val ramProgress = if (tel.ramTotalMb > 0) {
             (tel.ramUsedMb.toFloat() / tel.ramTotalMb.toFloat()).coerceIn(0f, 1f)
         } else 0f
         val ramPercent = if (tel.ramTotalMb > 0) (ramProgress * 100).toInt() else 0
         val freeRamMb = (tel.ramTotalMb - tel.ramUsedMb).coerceAtLeast(0)
+        val ramBarTint = if (ramPercent >= 90) SemanticWarn else primaryAccent
 
         // ── 1. BAR RAM FISIK (Dominan & Menonjol) ────────────
         Row(
@@ -261,7 +261,7 @@ fun TelemetryMemoryCard(
                 Icon(
                     imageVector = Icons.Default.Storage,
                     contentDescription = null,
-                    tint = AccentCyan,
+                    tint = ramBarTint,
                     modifier = Modifier
                         .size(14.dp)
                         .padding(end = 4.dp)
@@ -278,7 +278,7 @@ fun TelemetryMemoryCard(
                 text = "${tel.ramUsedMb} / ${tel.ramTotalMb} MB ($ramPercent%)",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
-                color = AccentCyan
+                color = ramBarTint
             )
         }
 
@@ -294,25 +294,21 @@ fun TelemetryMemoryCard(
                     .weight(1f)
                     .height(8.dp)
                     .clip(RoundedCornerShape(4.dp))
-                    .background(Color(0xFF0E121B))
+                    .background(BgSurfaceLowest)
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(ramProgress)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(4.dp))
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(AccentCyan.copy(alpha = 0.85f), AccentCyan)
-                            )
-                        )
+                        .background(ramBarTint.copy(alpha = 0.90f))
                 )
             }
 
             Spacer(Modifier.width(8.dp))
 
-            // Compact and precise RAM cleanup button (icon only).
-            Surface(
+            // Accessible clean RAM button (>= 44dp hit box)
+            IconButton(
                 onClick = {
                     if (!isCleaning) {
                         if (onCleanRam != null) {
@@ -326,31 +322,35 @@ fun TelemetryMemoryCard(
                         }
                     }
                 },
-                shape = RoundedCornerShape(6.dp),
-                color = if (isCleaning) AccentCyan.copy(alpha = 0.20f) else Color(0xFF0E1A17),
-                border = BorderStroke(
-                    0.8.dp,
-                    if (isCleaning) AccentCyan else AccentCyan.copy(alpha = 0.45f)
-                ),
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(44.dp)
             ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.fillMaxSize()
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isCleaning) primaryAccent.copy(alpha = 0.20f) else BgElevated,
+                    border = BorderStroke(
+                        0.8.dp,
+                        if (isCleaning) primaryAccent else BorderSubtle
+                    ),
+                    modifier = Modifier.size(32.dp)
                 ) {
-                    if (isCleaning) {
-                        CircularProgressIndicator(
-                            strokeWidth = 1.4.dp,
-                            color = AccentCyan,
-                            modifier = Modifier.size(12.dp)
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Default.DeleteSweep,
-                            contentDescription = localizedUiText("Bersihkan RAM"),
-                            tint = AccentCyan,
-                            modifier = Modifier.size(13.dp)
-                        )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        if (isCleaning) {
+                            CircularProgressIndicator(
+                                strokeWidth = 1.6.dp,
+                                color = primaryAccent,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.DeleteSweep,
+                                contentDescription = localizedUiText("Bersihkan RAM"),
+                                tint = primaryAccent,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -398,7 +398,7 @@ fun TelemetryMemoryCard(
                     Icon(
                         imageVector = Icons.Default.Layers,
                         contentDescription = null,
-                        tint = AccentBlue,
+                        tint = TextSecondary,
                         modifier = Modifier
                             .size(13.dp)
                             .padding(end = 4.dp)
@@ -415,7 +415,7 @@ fun TelemetryMemoryCard(
                     text = "${tel.zramUsedMb} / ${tel.zramTotalMb} MB ($zramPercent%)",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = AccentBlue
+                    color = primaryAccent.copy(alpha = 0.90f)
                 )
             }
 
@@ -427,18 +427,14 @@ fun TelemetryMemoryCard(
                     .fillMaxWidth()
                     .height(4.5.dp)
                     .clip(RoundedCornerShape(2.5.dp))
-                    .background(Color(0xFF0E121B))
+                    .background(BgSurfaceLowest)
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(zramProgress)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(2.5.dp))
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(AccentBlue.copy(alpha = 0.75f), AccentBlue)
-                            )
-                        )
+                        .background(primaryAccent.copy(alpha = 0.72f))
                 )
             }
 
@@ -524,7 +520,7 @@ fun TelemetryMemoryCard(
                     Icon(
                         imageVector = Icons.Default.SwapHoriz,
                         contentDescription = null,
-                        tint = AccentPurple,
+                        tint = TextSecondary,
                         modifier = Modifier
                             .size(13.dp)
                             .padding(end = 4.dp)
@@ -541,7 +537,7 @@ fun TelemetryMemoryCard(
                     text = "$extraSwapUsed / $extraSwapTotal MB ($swapPercent%)",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = AccentPurple
+                    color = TextSecondary
                 )
             }
 
@@ -553,18 +549,14 @@ fun TelemetryMemoryCard(
                     .fillMaxWidth()
                     .height(4.5.dp)
                     .clip(RoundedCornerShape(2.5.dp))
-                    .background(Color(0xFF0E121B))
+                    .background(BgSurfaceLowest)
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(swapProgress)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(2.5.dp))
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(AccentPurple.copy(alpha = 0.75f), AccentPurple)
-                            )
-                        )
+                        .background(primaryAccent.copy(alpha = 0.55f))
                 )
             }
 

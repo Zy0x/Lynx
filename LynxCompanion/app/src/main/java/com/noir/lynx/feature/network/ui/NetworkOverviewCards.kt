@@ -49,12 +49,8 @@ internal fun NetworkHeroCard(
     val isEthernet = !isWifi && !isCellular && (tele.activeTransport == "ethernet" || engine.activeTransport == "ethernet")
     val isOnline = isWifi || isCellular || isEthernet || tele.activeIface.isNotBlank()
 
-    val heroAccent = when {
-        isWifi -> AccentGreen
-        isCellular -> AccentCyan
-        isEthernet -> AccentBlue
-        else -> AccentOrange
-    }
+    val primary = MaterialTheme.colorScheme.primary
+    val statusBadgeColor = if (isOnline) SemanticSafe else SemanticDanger
     val heroIcon = when {
         isWifi -> Icons.Default.Wifi
         isCellular -> Icons.Default.SignalCellularAlt
@@ -105,13 +101,13 @@ internal fun NetworkHeroCard(
         title = "Monitor Tautan & Radio",
         subtitle = "Status sinyal, kecepatan tautan & uji performa jaringan",
         icon = heroIcon,
-        accentColor = heroAccent,
+        accentColor = primary,
         action = {
             Surface(
                 onClick = { viewModel.refreshNetworkEngineAll(runPing = true) },
                 shape = RoundedCornerShape(10.dp),
-                color = heroAccent.copy(alpha = 0.14f),
-                border = BorderStroke(0.7.dp, heroAccent.copy(alpha = 0.35f)),
+                color = statusBadgeColor.copy(alpha = 0.12f),
+                border = BorderStroke(0.8.dp, statusBadgeColor.copy(alpha = 0.30f)),
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -122,7 +118,7 @@ internal fun NetworkHeroCard(
                             isEthernet -> "● KABEL"
                             else -> "○ OFFLINE"
                         },
-                        color = heroAccent,
+                        color = statusBadgeColor,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -172,13 +168,13 @@ internal fun NetworkHeroCard(
                             label = "LINK SPEED",
                             value = if (tele.linkSpeedMbps > 0) "${tele.linkSpeedMbps} Mbps" else "—",
                             sub = if (tele.maxLinkSpeedMbps > 0) "Maks ${tele.maxLinkSpeedMbps} Mbps" else "Wi-Fi Link",
-                            valueColor = AccentCyan,
+                            valueColor = primary,
                             modifier = Modifier.weight(1f).fillMaxHeight()
                         )
                         val rssiColor = when {
                             tele.rssiDbm == 0 -> TextSecondary
-                            tele.rssiDbm > -70 -> AccentGreen
-                            else -> AccentOrange
+                            tele.rssiDbm > -70 -> SemanticSafe
+                            else -> SemanticWarn
                         }
                         val rssiDesc = when {
                             tele.rssiDbm == 0 -> "Tidak terbaca"
@@ -198,14 +194,14 @@ internal fun NetworkHeroCard(
                             label = "TRANSPORT",
                             value = tele.cellularNetworkType.ifBlank { engine.activeTransport.uppercase() },
                             sub = activeIface.ifBlank { "Rute aktif" },
-                            valueColor = AccentCyan,
+                            valueColor = primary,
                             modifier = Modifier.weight(1f).fillMaxHeight()
                         )
                         NetworkMetricTile(
                             label = "MTU & IP",
                             value = "MTU ${if (tele.activeMtu > 0) tele.activeMtu else engine.activeMtu}",
                             sub = tele.ipAddress.ifBlank { engine.srcIp }.ifBlank { "IP aktif" },
-                            valueColor = AccentBlue,
+                            valueColor = TextPrimary,
                             modifier = Modifier.weight(1f).fillMaxHeight()
                         )
                     }
@@ -223,9 +219,10 @@ internal fun NetworkHeroCard(
                         else -> "Ketuk Uji Ping"
                     }
                     val pingColor = when {
-                        uiState.isProbingNetwork -> AccentCyan
-                        tele.probeReachable && tele.gatewayPingMs <= 25f -> AccentGreen
-                        tele.probeReachable -> AccentOrange
+                        uiState.isProbingNetwork -> primary
+                        tele.probeReachable && tele.gatewayPingMs <= 25f -> SemanticSafe
+                        tele.probeReachable -> SemanticWarn
+                        tele.gatewayLossPct >= 100f && tele.gatewayIp.isNotBlank() -> SemanticDanger
                         else -> TextSecondary
                     }
                     NetworkMetricTile(
@@ -252,13 +249,11 @@ internal fun NetworkHeroCard(
                     modifier = Modifier.weight(1f).padding(end = 8.dp)
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    LynxCapabilityBadge(
-                        text = "TCP: ${engine.currentAlgo.ifBlank { uiState.currentTcpCongestion.ifBlank { "?" } }.uppercase()}",
-                        color = AccentCyan
+                    NetworkNeutralBadge(
+                        text = "TCP: ${engine.currentAlgo.ifBlank { uiState.currentTcpCongestion.ifBlank { "?" } }.uppercase()}"
                     )
-                    LynxCapabilityBadge(
-                        text = "Antrean: ${engine.currentQdisc.ifBlank { "?" }}",
-                        color = AccentPurple
+                    NetworkNeutralBadge(
+                        text = "Antrean: ${engine.currentQdisc.ifBlank { "?" }}"
                     )
                 }
             }
@@ -268,7 +263,7 @@ internal fun NetworkHeroCard(
                     onClick = { viewModel.openSpeedtestSheet() },
                     shape = RoundedCornerShape(10.dp),
                     color = BgSurfaceLowest,
-                    border = BorderStroke(0.7.dp, AccentGreen.copy(alpha = 0.35f)),
+                    border = BorderStroke(0.8.dp, BorderSubtle),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -286,7 +281,7 @@ internal fun NetworkHeroCard(
                                 fontSize = 11.5.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
-                                color = AccentCyan,
+                                color = primary,
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -295,15 +290,21 @@ internal fun NetworkHeroCard(
                                 fontSize = 11.5.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
-                                color = AccentGreen,
+                                color = TextPrimary,
                                 maxLines = 1,
                                 softWrap = false
                             )
                         }
                         if (st.bufferbloatGrade.isNotBlank()) {
-                            LynxCapabilityBadge("GRADE ${st.bufferbloatGrade}", AccentGreen)
+                            val gradeColor = when (st.bufferbloatGrade) {
+                                "A+", "A" -> SemanticSafe
+                                "B" -> primary
+                                "C" -> SemanticWarn
+                                else -> SemanticDanger
+                            }
+                            LynxCapabilityBadge("GRADE ${st.bufferbloatGrade}", gradeColor)
                         } else if (st.isRunning) {
-                            LynxCapabilityBadge("${(st.progress * 100).toInt()}%", AccentCyan)
+                            LynxCapabilityBadge("${(st.progress * 100).toInt()}%", primary)
                         }
                     }
                 }
@@ -318,8 +319,8 @@ internal fun NetworkHeroCard(
                         onClick = { viewModel.probeNetworkLatency() },
                         enabled = !uiState.isProbingNetwork && isOnline,
                         shape = RoundedCornerShape(10.dp),
-                        color = AccentCyan.copy(alpha = 0.14f),
-                        border = BorderStroke(0.7.dp, AccentCyan.copy(alpha = 0.35f)),
+                        color = primary.copy(alpha = 0.12f),
+                        border = BorderStroke(0.8.dp, primary.copy(alpha = 0.30f)),
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) {
                         Row(
@@ -330,7 +331,7 @@ internal fun NetworkHeroCard(
                             Icon(
                                 imageVector = Icons.Default.NetworkPing,
                                 contentDescription = null,
-                                tint = if (isOnline) AccentCyan else TextTertiary,
+                                tint = if (isOnline) primary else TextTertiary,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(6.dp))
@@ -338,7 +339,7 @@ internal fun NetworkHeroCard(
                                 text = if (uiState.isProbingNetwork) "Menguji Ping..." else "Uji Ping & Jitter",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isOnline) AccentCyan else TextTertiary,
+                                color = if (isOnline) primary else TextTertiary,
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis
@@ -350,8 +351,8 @@ internal fun NetworkHeroCard(
                         onClick = { viewModel.openSpeedtestSheet() },
                         enabled = isOnline || st.hasResult || st.isRunning,
                         shape = RoundedCornerShape(10.dp),
-                        color = AccentGreen.copy(alpha = 0.15f),
-                        border = BorderStroke(0.8.dp, AccentGreen.copy(alpha = 0.42f)),
+                        color = primary.copy(alpha = 0.12f),
+                        border = BorderStroke(0.8.dp, primary.copy(alpha = 0.30f)),
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) {
                         Row(
@@ -362,7 +363,7 @@ internal fun NetworkHeroCard(
                             Icon(
                                 imageVector = Icons.Default.Speed,
                                 contentDescription = null,
-                                tint = if (isOnline || st.hasResult) AccentGreen else TextTertiary,
+                                tint = if (isOnline || st.hasResult) primary else TextTertiary,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(6.dp))
@@ -374,7 +375,7 @@ internal fun NetworkHeroCard(
                                 },
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isOnline || st.hasResult) AccentGreen else TextTertiary,
+                                color = if (isOnline || st.hasResult) primary else TextTertiary,
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis
@@ -486,13 +487,13 @@ internal fun NetworkPresetCard(
     modifier: Modifier = Modifier
 ) {
     val activePreset = uiState.state.network.activePreset
-    val engine = uiState.networkEngineInfo
+    val primary = MaterialTheme.colorScheme.primary
 
     LynxCard(
         title = "Mode Jaringan Cepat",
         subtitle = "Pilih profil optimasi instan sesuai aktivitas Anda",
         icon = Icons.Default.Tune,
-        accentColor = AccentCyan,
+        accentColor = primary,
         modifier = modifier
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -510,16 +511,11 @@ internal fun NetworkPresetCard(
             ) {
                 presets.forEach { (key, title, desc) ->
                     val selected = activePreset.equals(key, ignoreCase = true)
-                    val accent = when (key) {
-                        "oem" -> AccentBlue
-                        "gaming" -> AccentCyan
-                        else -> AccentPurple
-                    }
                     Surface(
                         onClick = { viewModel.applyNetworkPreset(key) },
                         shape = RoundedCornerShape(12.dp),
-                        color = if (selected) accent.copy(alpha = 0.16f) else BgSurfaceLowest,
-                        border = BorderStroke(if (selected) 1.2.dp else 0.7.dp, if (selected) accent else BorderSubtle),
+                        color = if (selected) primary.copy(alpha = 0.12f) else BgSurfaceLowest,
+                        border = BorderStroke(if (selected) 1.dp else 0.8.dp, if (selected) primary.copy(alpha = 0.50f) else BorderSubtle),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
@@ -541,7 +537,7 @@ internal fun NetworkPresetCard(
                                     text = title,
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (selected) accent else TextPrimary,
+                                    color = if (selected) primary else TextPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -555,7 +551,7 @@ internal fun NetworkPresetCard(
                                 )
                             }
                             if (selected) {
-                                LynxCapabilityBadge("AKTIF", accent)
+                                LynxCapabilityBadge("AKTIF", primary)
                             }
                         }
                     }
@@ -566,10 +562,32 @@ internal fun NetworkPresetCard(
 }
 
 @Composable
+internal fun NetworkNeutralBadge(text: String, modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = BgElevated,
+        border = BorderStroke(0.8.dp, BorderSubtle),
+        modifier = modifier
+    ) {
+        Text(
+            text = text,
+            fontSize = 11.sp,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Bold,
+            color = TextSecondary,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+        )
+    }
+}
+
+@Composable
 private fun NetworkInterfacesBottomSheet(
     engine: NetworkEngineInfo,
     onDismiss: () -> Unit
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     LynxModalBottomSheet(
         title = "Inspeksi Interface Jaringan Kernel",
         subtitle = "${engine.interfaces.size} interface non-loopback dari /sys/class/net",
@@ -611,10 +629,10 @@ private fun NetworkInterfacesBottomSheet(
                         Surface(
                             onClick = { activeOnly = isAct },
                             shape = RoundedCornerShape(10.dp),
-                            color = if (selected) AccentCyan.copy(alpha = 0.16f) else BgSurfaceLowest,
+                            color = if (selected) primary.copy(alpha = 0.12f) else BgSurfaceLowest,
                             border = BorderStroke(
-                                if (selected) 1.2.dp else 0.7.dp,
-                                if (selected) AccentCyan else BorderSubtle
+                                if (selected) 1.dp else 0.8.dp,
+                                if (selected) primary.copy(alpha = 0.50f) else BorderSubtle
                             ),
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                         ) {
@@ -623,7 +641,7 @@ private fun NetworkInterfacesBottomSheet(
                                     text = label,
                                     fontSize = 11.5.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) AccentCyan else TextSecondary,
+                                    color = if (selected) primary else TextSecondary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -635,17 +653,12 @@ private fun NetworkInterfacesBottomSheet(
                 visibleIfaces.forEach { iface ->
                     val isPrimaryRoute = iface.name == engine.activeIface && iface.name.isNotBlank()
                     val isUp = iface.state.equals("up", ignoreCase = true)
-                    val rowAccent = when {
-                        isPrimaryRoute -> AccentCyan
-                        isUp -> AccentGreen
-                        else -> TextSecondary
-                    }
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = BgSurfaceLowest,
                         border = BorderStroke(
-                            0.7.dp,
-                            if (isPrimaryRoute) AccentCyan.copy(alpha = 0.45f) else BorderSubtle
+                            0.8.dp,
+                            if (isPrimaryRoute) primary.copy(alpha = 0.40f) else BorderSubtle
                         ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -669,12 +682,16 @@ private fun NetworkInterfacesBottomSheet(
                                         fontWeight = FontWeight.Bold,
                                         color = TextPrimary
                                     )
-                                    LynxCapabilityBadge(iface.kind.uppercase(), AccentBlue)
+                                    NetworkNeutralBadge(iface.kind.uppercase())
                                     if (isPrimaryRoute) {
-                                        LynxCapabilityBadge("RUTE UTAMA", AccentCyan)
+                                        NetworkNeutralBadge("RUTE UTAMA")
                                     }
                                 }
-                                LynxCapabilityBadge(iface.state.uppercase(), rowAccent)
+                                if (isUp) {
+                                    LynxCapabilityBadge(iface.state.uppercase(), SemanticSafe)
+                                } else {
+                                    NetworkNeutralBadge(iface.state.uppercase())
+                                }
                             }
                             Text(
                                 text = "MTU ${iface.mtu} • Antrean ${iface.rxQueues} RX / ${iface.txQueues} TX • RPS ${if (iface.rpsWritable) "Writable" else "N/A"}" +
@@ -689,7 +706,7 @@ private fun NetworkInterfacesBottomSheet(
             }
             LynxActionButton(
                 text = "Tutup Panel Interface",
-                accentColor = AccentCyan,
+                accentColor = primary,
                 onClick = onDismiss
             )
         }

@@ -206,7 +206,7 @@ fun AddAppRuleDialog(
                 ) {
                     listOf(
                         Triple("ALL", "Semua" to availableApps.size, accent),
-                        Triple("GAME", "Game" to availableGameCount, AccentOrange),
+                        Triple("GAME", "Game" to availableGameCount, accent),
                         Triple("APP", "Aplikasi" to availableRegularCount, accent),
                     ).forEach { (key, meta, chipAccent) ->
                         val (label, count) = meta
@@ -217,8 +217,8 @@ fun AddAppRuleDialog(
                                 activeCategoryFilter = key
                             },
                             shape = RoundedCornerShape(10.dp),
-                            color = if (isSel) chipAccent.copy(alpha = 0.16f) else BgSurfaceLowest,
-                            border = BorderStroke(0.8.dp, if (isSel) chipAccent.copy(alpha = 0.55f) else BorderSubtle),
+                            color = if (isSel) chipAccent.copy(alpha = 0.12f) else BgSurfaceLowest,
+                            border = BorderStroke(0.8.dp, if (isSel) chipAccent.copy(alpha = 0.40f) else BorderSubtle),
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 44.dp)
@@ -411,12 +411,12 @@ fun AddAppRuleDialog(
                                                     Spacer(Modifier.width(6.dp))
                                                     Surface(
                                                         shape = RoundedCornerShape(4.dp),
-                                                        color = AccentOrangeDim,
-                                                        border = BorderStroke(0.6.dp, AccentOrange.copy(alpha = 0.4f))
+                                                        color = BgElevated,
+                                                        border = BorderStroke(0.6.dp, BorderSubtle)
                                                     ) {
                                                         Text(
                                                             text = "GAME",
-                                                            color = AccentOrange,
+                                                            color = TextSecondary,
                                                             fontSize = 11.sp,
                                                             fontWeight = FontWeight.ExtraBold,
                                                             modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
@@ -490,8 +490,8 @@ fun AddAppRuleDialog(
                             }
                         },
                         shape = RoundedCornerShape(12.dp),
-                        color = if (isAlreadyConfigured) AccentOrangeDim else accent.copy(alpha = 0.14f),
-                        border = BorderStroke(0.8.dp, if (isAlreadyConfigured) AccentOrange.copy(alpha = 0.4f) else accent.copy(alpha = 0.45f)),
+                        color = if (isAlreadyConfigured) SemanticWarn.copy(alpha = 0.12f) else accent.copy(alpha = 0.12f),
+                        border = BorderStroke(0.8.dp, if (isAlreadyConfigured) SemanticWarn.copy(alpha = 0.38f) else accent.copy(alpha = 0.38f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)

@@ -148,14 +148,14 @@ fun PlatformHardwareEngineCard(
                             Spacer(Modifier.width(6.dp))
                             Surface(
                                 shape = RoundedCornerShape(5.dp),
-                                color = BgCard,
+                                color = BgElevated,
                                 border = BorderStroke(0.5.dp, BorderSubtle)
                             ) {
                                 Text(
                                     text = platformLabel,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = primaryAccent,
+                                    color = TextSecondary,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
@@ -234,8 +234,8 @@ fun PlatformHardwareEngineCard(
 
                                 val powerModes = listOf(
                                     Triple(0, "Standar", primaryAccent),
-                                    Triple(1, "Hemat", AccentGreen),
-                                    Triple(3, "Performa", AccentOrange)
+                                    Triple(1, "Hemat", primaryAccent),
+                                    Triple(3, "Performa", primaryAccent)
                                 )
                                 Row(
                                     modifier = Modifier
@@ -251,10 +251,10 @@ fun PlatformHardwareEngineCard(
                                                 .weight(1f)
                                                 .heightIn(min = 44.dp)
                                                 .clip(RoundedCornerShape(8.dp))
-                                                .background(if (isSelected) activeColor.copy(alpha = 0.16f) else Color.Transparent)
+                                                .background(if (isSelected) activeColor.copy(alpha = 0.12f) else Color.Transparent)
                                                 .border(
                                                     width = if (isSelected) 0.8.dp else 0.dp,
-                                                    color = if (isSelected) activeColor.copy(alpha = 0.55f) else Color.Transparent,
+                                                    color = if (isSelected) activeColor.copy(alpha = 0.38f) else Color.Transparent,
                                                     shape = RoundedCornerShape(8.dp)
                                                 )
                                                 .clickable {
@@ -388,15 +388,12 @@ fun PlatformHardwareEngineCard(
 
                                     Surface(
                                         shape = RoundedCornerShape(6.dp),
-                                        color = if (activeBusProfile == "max") AccentOrange.copy(alpha = 0.14f) else primaryAccent.copy(alpha = 0.12f),
-                                        border = BorderStroke(
-                                            0.6.dp,
-                                            if (activeBusProfile == "max") AccentOrange.copy(alpha = 0.45f) else primaryAccent.copy(alpha = 0.38f)
-                                        )
+                                        color = BgElevated,
+                                        border = BorderStroke(0.6.dp, BorderSubtle)
                                     ) {
                                         Text(
                                             text = liveBusTelemetryText,
-                                            color = if (activeBusProfile == "max") AccentOrange else primaryAccent,
+                                            color = TextSecondary,
                                             fontSize = 11.sp,
                                             fontFamily = FontFamily.Monospace,
                                             fontWeight = FontWeight.SemiBold,
@@ -414,9 +411,9 @@ fun PlatformHardwareEngineCard(
 
                                 val busOptions = listOf(
                                     BusSegmentOption("auto", "Otomatis", "Dinamis", primaryAccent),
-                                    BusSegmentOption("eco", "Efisien", if (ecoDdrMhz > 0) "$ecoDdrMhz $freqUnit" else "Hemat", AccentGreen),
-                                    BusSegmentOption("balanced", "Seimbang", if (midDdrMhz > 0) "$midDdrMhz $freqUnit" else "Stabil", AccentBlue),
-                                    BusSegmentOption("max", "Maksimum", if (maxDdrMhz > 0) "$maxDdrMhz $freqUnit" else "Puncak", AccentOrange)
+                                    BusSegmentOption("eco", "Efisien", if (ecoDdrMhz > 0) "$ecoDdrMhz $freqUnit" else "Hemat", primaryAccent),
+                                    BusSegmentOption("balanced", "Seimbang", if (midDdrMhz > 0) "$midDdrMhz $freqUnit" else "Stabil", primaryAccent),
+                                    BusSegmentOption("max", "Maksimum", if (maxDdrMhz > 0) "$maxDdrMhz $freqUnit" else "Puncak", primaryAccent)
                                 )
 
                                 Column(
@@ -438,10 +435,10 @@ fun PlatformHardwareEngineCard(
                                                         .weight(1f)
                                                         .heightIn(min = 48.dp)
                                                         .clip(RoundedCornerShape(8.dp))
-                                                        .background(if (isSelected) opt.color.copy(alpha = 0.16f) else Color.Transparent)
+                                                        .background(if (isSelected) opt.color.copy(alpha = 0.12f) else Color.Transparent)
                                                         .border(
                                                             width = if (isSelected) 0.8.dp else 0.dp,
-                                                            color = if (isSelected) opt.color.copy(alpha = 0.55f) else Color.Transparent,
+                                                            color = if (isSelected) opt.color.copy(alpha = 0.38f) else Color.Transparent,
                                                             shape = RoundedCornerShape(8.dp)
                                                         )
                                                         .clickable {

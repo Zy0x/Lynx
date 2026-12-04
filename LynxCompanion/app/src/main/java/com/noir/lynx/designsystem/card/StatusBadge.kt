@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import com.noir.lynx.core.locale.LynxText as Text
 import androidx.compose.runtime.Composable
@@ -23,12 +24,13 @@ import com.noir.lynx.designsystem.theme.*
 
 @Composable
 fun StatusBadge(profile: String) {
+    val primary = MaterialTheme.colorScheme.primary
     val (labelRes, color) = when (profile) {
-        "auto"        -> R.string.profile_auto to AccentCyan
-        "balance"     -> R.string.profile_balance to AccentBlue
-        "performance" -> R.string.profile_performance to AccentOrange
-        "extreme"     -> R.string.profile_extreme to AccentRed
-        "powersave"   -> R.string.profile_powersave to Color(0xFF00E676)
+        "auto"        -> R.string.profile_auto to primary
+        "balance"     -> R.string.profile_balance to primary
+        "performance" -> R.string.profile_performance to primary
+        "extreme"     -> R.string.profile_extreme to SemanticDanger
+        "powersave"   -> R.string.profile_powersave to SemanticSafe
         else          -> R.string.profile_standby to TextSecondary
     }
     Surface(

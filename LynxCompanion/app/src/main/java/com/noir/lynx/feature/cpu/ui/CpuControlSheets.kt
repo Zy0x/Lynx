@@ -227,8 +227,8 @@ fun CpuIdleCStatesGranularSheet(
                             checked = cpuIdle.armPllMode,
                             onCheckedChange = onArmPllModeChange,
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = AccentBlue,
-                                checkedTrackColor = AccentBlue.copy(alpha = 0.35f),
+                                checkedThumbColor = primaryAccent,
+                                checkedTrackColor = primaryAccent.copy(alpha = 0.35f),
                                 uncheckedThumbColor = TextTertiary,
                                 uncheckedTrackColor = BgElevated
                             )
@@ -276,9 +276,9 @@ fun CpuSetsManualMatrixSheet(
 
     val groups = listOf(
         Triple("top-app", "Top-App (Game & Aplikasi Aktif)", primaryAccent),
-        Triple("foreground", "Foreground (Aplikasi Latar Depan)", AccentBlue),
-        Triple("background", "Background (Tugas Latar Belakang)", AccentOrange),
-        Triple("system-background", "System Background (Daemon Kernel)", TextSecondary)
+        Triple("foreground", "Foreground (Aplikasi Latar Depan)", primaryAccent),
+        Triple("background", "Background (Tugas Latar Belakang)", primaryAccent),
+        Triple("system-background", "System Background (Daemon Kernel)", primaryAccent)
     )
 
     LynxModalBottomSheet(
@@ -334,15 +334,15 @@ fun CpuSetsManualMatrixSheet(
                             )
                             Surface(
                                 shape = RoundedCornerShape(4.dp),
-                                color = groupAccent.copy(alpha = 0.16f),
-                                border = BorderStroke(0.6.dp, groupAccent.copy(alpha = 0.4f))
+                                color = BgElevated,
+                                border = BorderStroke(0.6.dp, BorderSubtle)
                             ) {
                                 Text(
                                     text = "Core: ${assignedString.ifBlank { "0" }}",
                                     fontSize = 11.sp,
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
-                                    color = groupAccent,
+                                    color = TextSecondary,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
@@ -367,10 +367,10 @@ fun CpuSetsManualMatrixSheet(
                                             .weight(1f)
                                             .defaultMinSize(minHeight = 48.dp),
                                         shape = RoundedCornerShape(8.dp),
-                                        color = if (isAssigned) groupAccent.copy(alpha = 0.2f) else BgElevated,
+                                        color = if (isAssigned) groupAccent.copy(alpha = 0.12f) else BgElevated,
                                         border = BorderStroke(
-                                            width = if (isAssigned) 1.2.dp else 0.8.dp,
-                                            color = if (isAssigned) groupAccent else BorderSubtle
+                                            width = if (isAssigned) 0.9.dp else 0.8.dp,
+                                            color = if (isAssigned) groupAccent.copy(alpha = 0.42f) else BorderSubtle
                                         )
                                     ) {
                                         Column(

@@ -85,8 +85,8 @@ fun ProfileGrid(
         profiles.forEach { profile ->
             val item = profileItem(profile)
             val isSelected = profile.id == currentProfile
-            val targetBg = if (isSelected) BgHeroSurface else BgElevated
-            val targetBorder = if (isSelected) item.color.copy(alpha = 0.35f) else BorderSubtle
+            val targetBg = if (isSelected) item.color.copy(alpha = 0.12f) else BgElevated
+            val targetBorder = if (isSelected) item.color.copy(alpha = 0.38f) else BorderSubtle
             val animatedBg by animateColorAsState(targetBg, animationSpec = tween(180), label = "profile_grid_bg_${profile.id}")
             val animatedBorder by animateColorAsState(targetBorder, animationSpec = tween(180), label = "profile_grid_border_${profile.id}")
             var cardMenuExpanded by remember { mutableStateOf(false) }
@@ -129,7 +129,7 @@ fun ProfileGrid(
                 },
                 shape = RoundedCornerShape(16.dp),
                 color = animatedBg,
-                border = BorderStroke(if (isSelected) 1.2.dp else 0.8.dp, animatedBorder),
+                border = BorderStroke(if (isSelected) 1.dp else 0.8.dp, animatedBorder),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -146,14 +146,14 @@ fun ProfileGrid(
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = if (isSelected) item.color.copy(alpha = 0.12f) else BgCard,
-                            border = BorderStroke(0.6.dp, if (isSelected) item.color.copy(alpha = 0.28f) else BorderSubtle),
+                            border = BorderStroke(0.6.dp, if (isSelected) item.color.copy(alpha = 0.32f) else BorderSubtle),
                             modifier = Modifier.size(42.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = item.icon,
                                     contentDescription = null,
-                                    tint = item.color,
+                                    tint = if (isSelected) item.color else TextSecondary,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -179,12 +179,12 @@ fun ProfileGrid(
                             if (isModified) {
                                 Surface(
                                     shape = RoundedCornerShape(4.dp),
-                                    color = AccentOrange.copy(alpha = 0.16f),
-                                    border = BorderStroke(0.6.dp, AccentOrange.copy(alpha = 0.45f))
+                                    color = SemanticWarn.copy(alpha = 0.12f),
+                                    border = BorderStroke(0.6.dp, SemanticWarn.copy(alpha = 0.35f))
                                 ) {
                                     Text(
                                         text = "Tersuai",
-                                        color = AccentOrange,
+                                        color = SemanticWarn,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -195,12 +195,12 @@ fun ProfileGrid(
                             if (!profile.builtIn) {
                                 Surface(
                                     shape = RoundedCornerShape(4.dp),
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                                    border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+                                    color = BgCard,
+                                    border = BorderStroke(0.6.dp, BorderSubtle)
                                 ) {
                                     Text(
                                         text = "Kustom",
-                                        color = MaterialTheme.colorScheme.primary,
+                                        color = TextSecondary,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -304,7 +304,7 @@ fun ProfileGrid(
                                             Icon(
                                                 Icons.Default.ContentCopy,
                                                 contentDescription = null,
-                                                tint = AccentBlue,
+                                                tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         },
@@ -695,10 +695,10 @@ private fun SettingOptionChips(
                         Surface(
                             onClick = { onSelect(valKey) },
                             shape = RoundedCornerShape(10.dp),
-                            color = if (selected) accentColor.copy(alpha = 0.18f) else BgElevated,
+                            color = if (selected) accentColor.copy(alpha = 0.12f) else BgElevated,
                             border = BorderStroke(
-                                if (selected) 1.dp else 0.6.dp,
-                                if (selected) accentColor else BorderGlass
+                                if (selected) 0.9.dp else 0.6.dp,
+                                if (selected) accentColor.copy(alpha = 0.42f) else BorderSubtle
                             ),
                             modifier = Modifier
                                 .weight(1f)
@@ -811,22 +811,11 @@ private fun ProfileEditorDialog(
         }
     }
 
+    val primaryAccent = MaterialTheme.colorScheme.primary
     val accentColor = if (source.builtIn) {
-        when (source.id.lowercase()) {
-            "powersave" -> Color(0xFF00E676)
-            "balance" -> AccentBlue
-            "performance" -> AccentOrange
-            "extreme" -> AccentRed
-            else -> AccentCyan
-        }
+        if (source.id.equals("extreme", ignoreCase = true)) SemanticDanger else primaryAccent
     } else {
-        when (base.lowercase()) {
-            "powersave" -> Color(0xFF00E676)
-            "balance" -> AccentBlue
-            "performance" -> AccentOrange
-            "extreme" -> AccentRed
-            else -> AccentCyan
-        }
+        if (base.equals("extreme", ignoreCase = true)) SemanticDanger else primaryAccent
     }
 
     val headerIcon = if (source.builtIn) {
@@ -1092,10 +1081,10 @@ private fun ProfileEditorDialog(
 
                                 // 2x2 Grid Chips for Base Profile Template (>= 44dp touch targets)
                                 val baseTemplates = listOf(
-                                    Triple("powersave", "Hemat Daya", Color(0xFF00E676)),
-                                    Triple("balance", "Seimbang", AccentBlue),
-                                    Triple("performance", "Performa", AccentOrange),
-                                    Triple("extreme", "Ekstrem", AccentRed)
+                                    Triple("powersave", "Hemat Daya", primaryAccent),
+                                    Triple("balance", "Seimbang", primaryAccent),
+                                    Triple("performance", "Performa", primaryAccent),
+                                    Triple("extreme", "Ekstrem", SemanticDanger)
                                 )
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     baseTemplates.chunked(2).forEach { rowItems ->
@@ -1120,10 +1109,10 @@ private fun ProfileEditorDialog(
                                                         }
                                                     },
                                                     shape = RoundedCornerShape(10.dp),
-                                                    color = if (isSelected) chipColor.copy(alpha = 0.16f) else BgElevated,
+                                                    color = if (isSelected) chipColor.copy(alpha = 0.12f) else BgElevated,
                                                     border = BorderStroke(
-                                                        if (isSelected) 1.2.dp else 0.6.dp,
-                                                        if (isSelected) chipColor else BorderGlass
+                                                        if (isSelected) 0.9.dp else 0.6.dp,
+                                                        if (isSelected) chipColor.copy(alpha = 0.42f) else BorderSubtle
                                                     ),
                                                     modifier = Modifier.weight(1f).heightIn(min = 44.dp)
                                                 ) {
@@ -1202,11 +1191,11 @@ private fun ProfileEditorDialog(
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 Surface(
                                                     shape = RoundedCornerShape(6.dp),
-                                                    color = AccentCyan.copy(alpha = 0.15f),
+                                                    color = primaryAccent.copy(alpha = 0.12f),
                                                     modifier = Modifier.size(26.dp)
                                                 ) {
                                                     Box(contentAlignment = Alignment.Center) {
-                                                        Icon(Icons.Default.Memory, null, tint = AccentCyan, modifier = Modifier.size(15.dp))
+                                                        Icon(Icons.Default.Memory, null, tint = primaryAccent, modifier = Modifier.size(15.dp))
                                                     }
                                                 }
                                                 Spacer(Modifier.width(8.dp))
@@ -1248,11 +1237,11 @@ private fun ProfileEditorDialog(
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 Surface(
                                                     shape = RoundedCornerShape(6.dp),
-                                                    color = AccentOrange.copy(alpha = 0.15f),
+                                                    color = primaryAccent.copy(alpha = 0.12f),
                                                     modifier = Modifier.size(26.dp)
                                                 ) {
                                                     Box(contentAlignment = Alignment.Center) {
-                                                        Icon(Icons.Default.SportsEsports, null, tint = AccentOrange, modifier = Modifier.size(15.dp))
+                                                        Icon(Icons.Default.SportsEsports, null, tint = primaryAccent, modifier = Modifier.size(15.dp))
                                                     }
                                                 }
                                                 Spacer(Modifier.width(8.dp))
@@ -1320,7 +1309,7 @@ private fun ProfileEditorDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(if (memChecked) AccentCyan.copy(alpha = 0.05f) else Color.Transparent)
+                                    .background(if (memChecked) primaryAccent.copy(alpha = 0.05f) else Color.Transparent)
                                     .padding(horizontal = 6.dp, vertical = 6.dp)
                             ) {
                                 Row(
@@ -1339,11 +1328,11 @@ private fun ProfileEditorDialog(
                                     ) {
                                         Surface(
                                             shape = RoundedCornerShape(8.dp),
-                                            color = AccentCyan.copy(alpha = 0.12f),
+                                            color = if (memChecked) primaryAccent.copy(alpha = 0.12f) else BgElevated,
                                             modifier = Modifier.size(30.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
-                                                Icon(Icons.Default.Storage, null, tint = AccentCyan, modifier = Modifier.size(15.dp))
+                                                Icon(Icons.Default.Storage, null, tint = if (memChecked) primaryAccent else TextSecondary, modifier = Modifier.size(15.dp))
                                             }
                                         }
                                         Spacer(Modifier.width(10.dp))
@@ -1351,7 +1340,7 @@ private fun ProfileEditorDialog(
                                             Text("Memori & ZRAM", color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                                             Text(
                                                 if (memChecked) "Terapkan rasio swap & MGLRU kustom" else "Mengikuti setelan sistem saat ini (tidak diubah)",
-                                                color = if (memChecked) AccentCyan else TextSecondary,
+                                                color = if (memChecked) primaryAccent else TextSecondary,
                                                 fontSize = 11.sp,
                                                 lineHeight = 14.5.sp
                                             )
@@ -1364,7 +1353,7 @@ private fun ProfileEditorDialog(
                                         },
                                         colors = SwitchDefaults.colors(
                                             checkedThumbColor = BgDeepOled,
-                                            checkedTrackColor = AccentCyan,
+                                            checkedTrackColor = primaryAccent,
                                             uncheckedThumbColor = TextSecondary,
                                             uncheckedTrackColor = BgElevated,
                                             uncheckedBorderColor = BorderGlass
@@ -1387,7 +1376,7 @@ private fun ProfileEditorDialog(
                                                 "160" to "160% (Game)",
                                                 "200" to "200% (Maks)"
                                             ),
-                                            accentColor = AccentCyan,
+                                            accentColor = primaryAccent,
                                             onSelect = { customSettings["memory.swappiness"] = it }
                                         )
                                         SettingOptionChips(
@@ -1397,7 +1386,7 @@ private fun ProfileEditorDialog(
                                                 "true" to "Aktif (Disarankan)",
                                                 "false" to "Nonaktif"
                                             ),
-                                            accentColor = AccentCyan,
+                                            accentColor = primaryAccent,
                                             onSelect = { customSettings["memory.mglru_enabled"] = it }
                                         )
                                     }
@@ -1410,7 +1399,7 @@ private fun ProfileEditorDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(if (dispChecked) AccentBlue.copy(alpha = 0.05f) else Color.Transparent)
+                                    .background(if (dispChecked) primaryAccent.copy(alpha = 0.05f) else Color.Transparent)
                                     .padding(horizontal = 6.dp, vertical = 6.dp)
                             ) {
                                 Row(
@@ -1429,11 +1418,11 @@ private fun ProfileEditorDialog(
                                     ) {
                                         Surface(
                                             shape = RoundedCornerShape(8.dp),
-                                            color = AccentBlue.copy(alpha = 0.12f),
+                                            color = if (dispChecked) primaryAccent.copy(alpha = 0.12f) else BgElevated,
                                             modifier = Modifier.size(30.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
-                                                Icon(Icons.Default.Smartphone, null, tint = AccentBlue, modifier = Modifier.size(15.dp))
+                                                Icon(Icons.Default.Smartphone, null, tint = if (dispChecked) primaryAccent else TextSecondary, modifier = Modifier.size(15.dp))
                                             }
                                         }
                                         Spacer(Modifier.width(10.dp))
@@ -1441,7 +1430,7 @@ private fun ProfileEditorDialog(
                                             Text("Layar & Sentuhan", color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                                             Text(
                                                 if (dispChecked) "Kunci refresh rate & respon sentuhan kustom" else "Mengikuti setelan sistem saat ini (tidak diubah)",
-                                                color = if (dispChecked) AccentBlue else TextSecondary,
+                                                color = if (dispChecked) primaryAccent else TextSecondary,
                                                 fontSize = 11.sp,
                                                 lineHeight = 14.5.sp
                                             )
@@ -1454,7 +1443,7 @@ private fun ProfileEditorDialog(
                                         },
                                         colors = SwitchDefaults.colors(
                                             checkedThumbColor = BgDeepOled,
-                                            checkedTrackColor = AccentBlue,
+                                            checkedTrackColor = primaryAccent,
                                             uncheckedThumbColor = TextSecondary,
                                             uncheckedTrackColor = BgElevated,
                                             uncheckedBorderColor = BorderGlass
@@ -1476,7 +1465,7 @@ private fun ProfileEditorDialog(
                                                 "90" to "90 Hz",
                                                 "120" to "120 Hz"
                                             ),
-                                            accentColor = AccentBlue,
+                                            accentColor = primaryAccent,
                                             onSelect = { customSettings["display_touch.refresh_rate_lock"] = it }
                                         )
                                         SettingOptionChips(
@@ -1486,7 +1475,7 @@ private fun ProfileEditorDialog(
                                                 "true" to "TouchBoost Aktif",
                                                 "false" to "Standar (Off)"
                                             ),
-                                            accentColor = AccentBlue,
+                                            accentColor = primaryAccent,
                                             onSelect = { customSettings["display_touch.touchboost"] = it }
                                         )
                                     }
@@ -1498,7 +1487,7 @@ private fun ProfileEditorDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(if (includeThermal) AccentRed.copy(alpha = 0.05f) else Color.Transparent)
+                                    .background(if (includeThermal) primaryAccent.copy(alpha = 0.05f) else Color.Transparent)
                                     .padding(horizontal = 6.dp, vertical = 6.dp)
                             ) {
                                 Row(
@@ -1515,11 +1504,11 @@ private fun ProfileEditorDialog(
                                     ) {
                                         Surface(
                                             shape = RoundedCornerShape(8.dp),
-                                            color = AccentRed.copy(alpha = 0.12f),
+                                            color = if (includeThermal) primaryAccent.copy(alpha = 0.12f) else BgElevated,
                                             modifier = Modifier.size(30.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
-                                                Icon(Icons.Default.LocalFireDepartment, null, tint = AccentRed, modifier = Modifier.size(15.dp))
+                                                Icon(Icons.Default.LocalFireDepartment, null, tint = if (includeThermal) primaryAccent else TextSecondary, modifier = Modifier.size(15.dp))
                                             }
                                         }
                                         Spacer(Modifier.width(10.dp))
@@ -1527,7 +1516,7 @@ private fun ProfileEditorDialog(
                                             Text("Kebijakan Termal", color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                                             Text(
                                                 if (includeThermal) "Terapkan profil mitigasi suhu kustom" else "Mengikuti kebijakan OEM/sistem saat ini",
-                                                color = if (includeThermal) AccentRed else TextSecondary,
+                                                color = if (includeThermal) primaryAccent else TextSecondary,
                                                 fontSize = 11.sp,
                                                 lineHeight = 14.5.sp
                                             )
@@ -1538,7 +1527,7 @@ private fun ProfileEditorDialog(
                                         onCheckedChange = { includeThermal = it },
                                         colors = SwitchDefaults.colors(
                                             checkedThumbColor = BgDeepOled,
-                                            checkedTrackColor = AccentRed,
+                                            checkedTrackColor = primaryAccent,
                                             uncheckedThumbColor = TextSecondary,
                                             uncheckedTrackColor = BgElevated,
                                             uncheckedBorderColor = BorderGlass
@@ -1559,7 +1548,7 @@ private fun ProfileEditorDialog(
                                                 "stable" to "Stabil Dingin",
                                                 "performance" to "Performa Tinggi"
                                             ),
-                                            accentColor = AccentRed,
+                                            accentColor = primaryAccent,
                                             onSelect = { customSettings["thermal.mode"] = it }
                                         )
                                         SettingOptionChips(
@@ -1572,7 +1561,7 @@ private fun ProfileEditorDialog(
                                                 "50" to "50°C (Game)",
                                                 "55" to "55°C (Ekstrem)"
                                             ),
-                                            accentColor = AccentRed,
+                                            accentColor = primaryAccent,
                                             onSelect = { customSettings["thermal.custom_temp_limit_c"] = it }
                                         )
                                     }
@@ -1584,7 +1573,7 @@ private fun ProfileEditorDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(if (includeBattery) AccentGreen.copy(alpha = 0.05f) else Color.Transparent)
+                                    .background(if (includeBattery) primaryAccent.copy(alpha = 0.05f) else Color.Transparent)
                                     .padding(horizontal = 6.dp, vertical = 6.dp)
                             ) {
                                 Row(
@@ -1601,11 +1590,11 @@ private fun ProfileEditorDialog(
                                     ) {
                                         Surface(
                                             shape = RoundedCornerShape(8.dp),
-                                            color = AccentGreen.copy(alpha = 0.12f),
+                                            color = if (includeBattery) primaryAccent.copy(alpha = 0.12f) else BgElevated,
                                             modifier = Modifier.size(30.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
-                                                Icon(Icons.Default.BatteryChargingFull, null, tint = AccentGreen, modifier = Modifier.size(15.dp))
+                                                Icon(Icons.Default.BatteryChargingFull, null, tint = if (includeBattery) primaryAccent else TextSecondary, modifier = Modifier.size(15.dp))
                                             }
                                         }
                                         Spacer(Modifier.width(10.dp))
@@ -1613,7 +1602,7 @@ private fun ProfileEditorDialog(
                                             Text("Batas Pengisian Baterai", color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                                             Text(
                                                 if (includeBattery) "Terapkan batas AutoCut & tapering kustom" else "Mengikuti setelan pengisian sistem saat ini",
-                                                color = if (includeBattery) AccentGreen else TextSecondary,
+                                                color = if (includeBattery) primaryAccent else TextSecondary,
                                                 fontSize = 11.sp,
                                                 lineHeight = 14.5.sp
                                             )
@@ -1624,7 +1613,7 @@ private fun ProfileEditorDialog(
                                         onCheckedChange = { includeBattery = it },
                                         colors = SwitchDefaults.colors(
                                             checkedThumbColor = BgDeepOled,
-                                            checkedTrackColor = AccentGreen,
+                                            checkedTrackColor = primaryAccent,
                                             uncheckedThumbColor = TextSecondary,
                                             uncheckedTrackColor = BgElevated,
                                             uncheckedBorderColor = BorderGlass
@@ -1647,7 +1636,7 @@ private fun ProfileEditorDialog(
                                                 "90" to "90%",
                                                 "100" to "100% (Penuh)"
                                             ),
-                                            accentColor = AccentGreen,
+                                            accentColor = primaryAccent,
                                             onSelect = { customSettings["charging.max_battery_percent"] = it }
                                         )
                                         SettingOptionChips(
@@ -1657,7 +1646,7 @@ private fun ProfileEditorDialog(
                                                 "true" to "Smart Tapering Aktif",
                                                 "false" to "Standar"
                                             ),
-                                            accentColor = AccentGreen,
+                                            accentColor = primaryAccent,
                                             onSelect = { customSettings["charging.smart_tapering_enabled"] = it }
                                         )
                                     }
@@ -1670,7 +1659,7 @@ private fun ProfileEditorDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(if (netChecked) AccentGreen.copy(alpha = 0.05f) else Color.Transparent)
+                                    .background(if (netChecked) primaryAccent.copy(alpha = 0.05f) else Color.Transparent)
                                     .padding(horizontal = 6.dp, vertical = 6.dp)
                             ) {
                                 Row(
@@ -1689,11 +1678,11 @@ private fun ProfileEditorDialog(
                                     ) {
                                         Surface(
                                             shape = RoundedCornerShape(8.dp),
-                                            color = AccentGreen.copy(alpha = 0.12f),
+                                            color = if (netChecked) primaryAccent.copy(alpha = 0.12f) else BgElevated,
                                             modifier = Modifier.size(30.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
-                                                Icon(Icons.Default.Wifi, null, tint = AccentGreen, modifier = Modifier.size(15.dp))
+                                                Icon(Icons.Default.Wifi, null, tint = if (netChecked) primaryAccent else TextSecondary, modifier = Modifier.size(15.dp))
                                             }
                                         }
                                         Spacer(Modifier.width(10.dp))
@@ -1701,7 +1690,7 @@ private fun ProfileEditorDialog(
                                             Text("Wi-Fi & Jaringan", color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                                             Text(
                                                 if (netChecked) "Terapkan algoritma TCP & stabilizer kustom" else "Mengikuti konfigurasi sistem saat ini (tidak diubah)",
-                                                color = if (netChecked) AccentGreen else TextSecondary,
+                                                color = if (netChecked) primaryAccent else TextSecondary,
                                                 fontSize = 11.sp,
                                                 lineHeight = 14.5.sp
                                             )
@@ -1714,7 +1703,7 @@ private fun ProfileEditorDialog(
                                         },
                                         colors = SwitchDefaults.colors(
                                             checkedThumbColor = BgDeepOled,
-                                            checkedTrackColor = AccentGreen,
+                                            checkedTrackColor = primaryAccent,
                                             uncheckedThumbColor = TextSecondary,
                                             uncheckedTrackColor = BgElevated,
                                             uncheckedBorderColor = BorderGlass
@@ -1735,7 +1724,7 @@ private fun ProfileEditorDialog(
                                                 "cubic" to "Cubic (Standar)",
                                                 "westwood" to "Westwood"
                                             ),
-                                            accentColor = AccentGreen,
+                                            accentColor = primaryAccent,
                                             onSelect = { customSettings["network.tcp_congestion"] = it }
                                         )
                                         SettingOptionChips(
@@ -1745,7 +1734,7 @@ private fun ProfileEditorDialog(
                                                 "true" to "Stabilizer Aktif",
                                                 "false" to "Nonaktif"
                                             ),
-                                            accentColor = AccentGreen,
+                                            accentColor = primaryAccent,
                                             onSelect = { customSettings["network.wifi_ping_stabilizer"] = it }
                                         )
                                     }
@@ -1758,7 +1747,7 @@ private fun ProfileEditorDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(if (audChecked) AccentCyan.copy(alpha = 0.05f) else Color.Transparent)
+                                    .background(if (audChecked) primaryAccent.copy(alpha = 0.05f) else Color.Transparent)
                                     .padding(horizontal = 6.dp, vertical = 6.dp)
                             ) {
                                 Row(
@@ -1777,11 +1766,11 @@ private fun ProfileEditorDialog(
                                     ) {
                                         Surface(
                                             shape = RoundedCornerShape(8.dp),
-                                            color = AccentCyan.copy(alpha = 0.12f),
+                                            color = if (audChecked) primaryAccent.copy(alpha = 0.12f) else BgElevated,
                                             modifier = Modifier.size(30.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
-                                                Icon(Icons.AutoMirrored.Filled.VolumeUp, null, tint = AccentCyan, modifier = Modifier.size(15.dp))
+                                                Icon(Icons.AutoMirrored.Filled.VolumeUp, null, tint = if (audChecked) primaryAccent else TextSecondary, modifier = Modifier.size(15.dp))
                                             }
                                         }
                                         Spacer(Modifier.width(10.dp))
@@ -1789,7 +1778,7 @@ private fun ProfileEditorDialog(
                                             Text("Sound & Audio DAC", color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                                             Text(
                                                 if (audChecked) "Terapkan bypass buffer MMAP & proteksi kustom" else "Mengikuti konfigurasi sistem saat ini (tidak diubah)",
-                                                color = if (audChecked) AccentCyan else TextSecondary,
+                                                color = if (audChecked) primaryAccent else TextSecondary,
                                                 fontSize = 11.sp,
                                                 lineHeight = 14.5.sp
                                             )
@@ -1802,7 +1791,7 @@ private fun ProfileEditorDialog(
                                         },
                                         colors = SwitchDefaults.colors(
                                             checkedThumbColor = BgDeepOled,
-                                            checkedTrackColor = AccentCyan,
+                                            checkedTrackColor = primaryAccent,
                                             uncheckedThumbColor = TextSecondary,
                                             uncheckedTrackColor = BgElevated,
                                             uncheckedBorderColor = BorderGlass
@@ -1822,7 +1811,7 @@ private fun ProfileEditorDialog(
                                                 "true" to "MMAP Bypass Aktif",
                                                 "false" to "Standar"
                                             ),
-                                            accentColor = AccentCyan,
+                                            accentColor = primaryAccent,
                                             onSelect = { customSettings["audio.low_latency_mmap"] = it }
                                         )
                                         SettingOptionChips(
@@ -1832,7 +1821,7 @@ private fun ProfileEditorDialog(
                                                 "true" to "Proteksi Aktif",
                                                 "false" to "Standar"
                                             ),
-                                            accentColor = AccentCyan,
+                                            accentColor = primaryAccent,
                                             onSelect = { customSettings["audio.bt_crackle_guard"] = it }
                                         )
                                     }
@@ -1845,8 +1834,8 @@ private fun ProfileEditorDialog(
                     if (source.builtIn) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = AccentCyan.copy(alpha = 0.08f),
-                            border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.25f)),
+                            color = BgElevated,
+                            border = BorderStroke(0.8.dp, BorderSubtle),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -1856,7 +1845,7 @@ private fun ProfileEditorDialog(
                                 Icon(
                                     imageVector = Icons.Default.Info,
                                     contentDescription = null,
-                                    tint = AccentCyan,
+                                    tint = TextSecondary,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(Modifier.width(8.dp))
@@ -1953,22 +1942,22 @@ private fun ProfileEditorDialog(
         val isCpu = presetMenu == "cpu"
         val title = if (isCpu) "PILIH PRESET CPU" else "PILIH PRESET GPU"
         val subtitle = if (isCpu) "Tentukan profil frekuensi & alokasi core CPU" else "Tentukan perilaku clock & scaling governor GPU"
-        val headerColor = if (isCpu) AccentBlue else AccentOrange
+        val headerColor = primaryAccent
         val presetHeaderIcon = if (isCpu) Icons.Default.Memory else Icons.Default.SportsEsports
 
         val options = if (isCpu) {
             listOf(
-                PresetOption("powersave", "Hemat Daya", "Mode hemat konsumsi daya, batas frekuensi rendah", Icons.Default.BatteryChargingFull, Color(0xFF00E676)),
-                PresetOption("balance", "Seimbang", "Rasio efisiensi & respon standar harian", Icons.Default.Tune, AccentBlue),
-                PresetOption("performance", "Performa", "Respon instan, frekuensi tinggi untuk multitasking", Icons.Default.Bolt, AccentOrange),
-                PresetOption("extreme", "Ekstrem", "Frekuensi maksimum tanpa batasan clock CPU", Icons.Default.LocalFireDepartment, AccentRed)
+                PresetOption("powersave", "Hemat Daya", "Mode hemat konsumsi daya, batas frekuensi rendah", Icons.Default.BatteryChargingFull, primaryAccent),
+                PresetOption("balance", "Seimbang", "Rasio efisiensi & respon standar harian", Icons.Default.Tune, primaryAccent),
+                PresetOption("performance", "Performa", "Respon instan, frekuensi tinggi untuk multitasking", Icons.Default.Bolt, primaryAccent),
+                PresetOption("extreme", "Ekstrem", "Frekuensi maksimum tanpa batasan clock CPU", Icons.Default.LocalFireDepartment, SemanticDanger)
             )
         } else {
             listOf(
-                PresetOption("battery", "Hemat Baterai", "Clock GPU minimal, efisiensi termal maksimal", Icons.Default.BatteryChargingFull, Color(0xFF00E676)),
-                PresetOption("balanced", "Seimbang", "Skala dinamis seimbang sesuai beban grafis", Icons.Default.Tune, AccentBlue),
-                PresetOption("esports", "Esports", "Clock GPU menengah-tinggi untuk frame rate stabil", Icons.Default.SportsEsports, AccentOrange),
-                PresetOption("extreme", "Ekstrem", "Clock GPU maksimum terkunci tanpa downclock", Icons.Default.LocalFireDepartment, AccentRed)
+                PresetOption("battery", "Hemat Baterai", "Clock GPU minimal, efisiensi termal maksimal", Icons.Default.BatteryChargingFull, primaryAccent),
+                PresetOption("balanced", "Seimbang", "Skala dinamis seimbang sesuai beban grafis", Icons.Default.Tune, primaryAccent),
+                PresetOption("esports", "Esports", "Clock GPU menengah-tinggi untuk frame rate stabil", Icons.Default.SportsEsports, primaryAccent),
+                PresetOption("extreme", "Ekstrem", "Clock GPU maksimum terkunci tanpa downclock", Icons.Default.LocalFireDepartment, SemanticDanger)
             )
         }
         val currentSelection = if (isCpu) cpu.lowercase() else gpu.lowercase()
@@ -2049,10 +2038,10 @@ private fun ProfileEditorDialog(
                                     presetMenu = ""
                                 },
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (isSelected) opt.color.copy(alpha = 0.14f) else BgDeepOled,
+                                color = if (isSelected) opt.color.copy(alpha = 0.12f) else BgDeepOled,
                                 border = BorderStroke(
-                                    if (isSelected) 1.2.dp else 0.8.dp,
-                                    if (isSelected) opt.color.copy(alpha = 0.8f) else BorderGlass
+                                    if (isSelected) 0.9.dp else 0.8.dp,
+                                    if (isSelected) opt.color.copy(alpha = 0.42f) else BorderSubtle
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -2229,11 +2218,15 @@ private fun ProfileEditorDialog(
 
 private data class Item(val name: String, val color: Color, val icon: ImageVector)
 
-private fun profileItem(profile: KernelPerformanceProfile) = when (profile.id) {
-    "auto" -> Item(profile.name, AccentCyan, Icons.Default.Bolt)
-    "performance" -> Item(profile.name, AccentOrange, Icons.Default.Speed)
-    "extreme" -> Item(profile.name, AccentRed, Icons.Default.LocalFireDepartment)
-    "powersave" -> Item(profile.name, Color(0xFF00E676), Icons.Default.BatteryChargingFull)
-    "balance" -> Item(profile.name, AccentBlue, Icons.Default.Tune)
-    else -> Item(profile.name, AccentCyan, Icons.Default.Tune)
+@Composable
+private fun profileItem(profile: KernelPerformanceProfile): Item {
+    val primaryAccent = MaterialTheme.colorScheme.primary
+    return when (profile.id) {
+        "auto" -> Item(profile.name, primaryAccent, Icons.Default.Bolt)
+        "performance" -> Item(profile.name, primaryAccent, Icons.Default.Speed)
+        "extreme" -> Item(profile.name, SemanticDanger, Icons.Default.LocalFireDepartment)
+        "powersave" -> Item(profile.name, primaryAccent, Icons.Default.BatteryChargingFull)
+        "balance" -> Item(profile.name, primaryAccent, Icons.Default.Tune)
+        else -> Item(profile.name, primaryAccent, Icons.Default.Tune)
+    }
 }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -29,10 +30,9 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import com.noir.lynx.data.BatteryDrainPoint
 import com.noir.lynx.data.DischargeStepItem
-import com.noir.lynx.designsystem.theme.AccentCyan
-import com.noir.lynx.designsystem.theme.AccentGreen
 import com.noir.lynx.designsystem.theme.BgElevated
 import com.noir.lynx.designsystem.theme.BorderSubtle
+import com.noir.lynx.designsystem.theme.TextSecondary
 
 /** Immutable boundary lets the graph skip battery-only updates when its history is unchanged. */
 @Immutable
@@ -49,6 +49,8 @@ fun DischargeHistoryGraph(
     modifier: Modifier = Modifier
 ) {
     val points = series.points
+    val primaryAccent = MaterialTheme.colorScheme.primary
+    val screenOffColor = TextSecondary.copy(alpha = 0.45f)
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = BgElevated,
@@ -165,7 +167,7 @@ fun DischargeHistoryGraph(
                 val start = coords[index]
                 val end = coords[index + 1]
                 drawRect(
-                    color = if (points[index + 1].isScreenOn) AccentGreen.copy(alpha = 0.85f) else AccentCyan.copy(alpha = 0.45f),
+                    color = if (points[index + 1].isScreenOn) primaryAccent.copy(alpha = 0.85f) else screenOffColor,
                     topLeft = Offset(start.x, stripY),
                     size = androidx.compose.ui.geometry.Size(end.x - start.x, stripHeight)
                 )
@@ -184,21 +186,21 @@ fun DischargeHistoryGraph(
             drawPath(
                 path = fillPath,
                 brush = Brush.verticalGradient(
-                    colors = listOf(AccentCyan.copy(alpha = 0.25f), Color.Transparent),
+                    colors = listOf(primaryAccent.copy(alpha = 0.25f), Color.Transparent),
                     startY = padTop,
                     endY = size.height - padBottom
                 )
             )
             drawPath(
                 path = strokePath,
-                color = AccentCyan,
+                color = primaryAccent,
                 style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
             )
 
             val activeIndex = (scrubbedIndex ?: pointCount - 1).coerceIn(0, pointCount - 1)
             val activePoint = points[activeIndex]
             val activeCoord = coords[activeIndex]
-            val activeColor = if (activePoint.isScreenOn) AccentGreen else AccentCyan
+            val activeColor = if (activePoint.isScreenOn) primaryAccent else TextSecondary
             drawLine(
                 color = activeColor.copy(alpha = 0.5f),
                 start = Offset(activeCoord.x, padTop),

@@ -156,8 +156,8 @@ fun SchedutilCustomRateDialog(
                                 rowChips.forEach { (presetVal, chipLabel) ->
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = if (upVal == presetVal) primaryAccent.copy(alpha = 0.18f) else BgCard,
-                                        border = BorderStroke(0.6.dp, if (upVal == presetVal) primaryAccent else BorderSubtle),
+                                        color = if (upVal == presetVal) primaryAccent.copy(alpha = 0.12f) else BgCard,
+                                        border = BorderStroke(0.8.dp, if (upVal == presetVal) primaryAccent.copy(alpha = 0.40f) else BorderSubtle),
                                         modifier = Modifier
                                             .weight(1f)
                                             .heightIn(min = 44.dp)
@@ -190,7 +190,7 @@ fun SchedutilCustomRateDialog(
                         text = stringResource(R.string.cpu_schedutil_down_label),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = AccentOrange
+                        color = primaryAccent
                     )
 
                     OutlinedTextField(
@@ -203,11 +203,11 @@ fun SchedutilCustomRateDialog(
                             Text(
                                 text = if (!isDownValid && downText.isNotEmpty()) "Batas aman: 100 s/d 100.000 µs" else "Waktu penahanan clock tinggi (menjaga FPS stabil)",
                                 fontSize = 11.sp,
-                                color = if (!isDownValid && downText.isNotEmpty()) AccentRed else TextSecondary
+                                color = if (!isDownValid && downText.isNotEmpty()) SemanticDanger else TextSecondary
                             )
                         },
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = AccentOrange,
+                            focusedBorderColor = primaryAccent,
                             unfocusedBorderColor = BorderGlass,
                             focusedContainerColor = BgSurfaceLowest,
                             unfocusedContainerColor = BgSurfaceLowest,
@@ -233,8 +233,8 @@ fun SchedutilCustomRateDialog(
                                 rowChips.forEach { (presetVal, chipLabel) ->
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = if (downVal == presetVal) AccentOrange.copy(alpha = 0.18f) else BgCard,
-                                        border = BorderStroke(0.6.dp, if (downVal == presetVal) AccentOrange else BorderSubtle),
+                                        color = if (downVal == presetVal) primaryAccent.copy(alpha = 0.12f) else BgCard,
+                                        border = BorderStroke(0.8.dp, if (downVal == presetVal) primaryAccent.copy(alpha = 0.40f) else BorderSubtle),
                                         modifier = Modifier
                                             .weight(1f)
                                             .heightIn(min = 44.dp)
@@ -248,7 +248,7 @@ fun SchedutilCustomRateDialog(
                                                 text = chipLabel,
                                                 fontSize = 11.5.sp,
                                                 fontWeight = if (downVal == presetVal) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (downVal == presetVal) AccentOrange else TextSecondary,
+                                                color = if (downVal == presetVal) primaryAccent else TextSecondary,
                                                 maxLines = 1
                                             )
                                         }

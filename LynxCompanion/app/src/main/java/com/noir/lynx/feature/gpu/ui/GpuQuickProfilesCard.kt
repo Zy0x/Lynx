@@ -47,7 +47,7 @@ fun GpuQuickProfilesCard(
             title = "Hemat Daya",
             subtitle = "Batas 60% • Irit baterai",
             icon = Icons.Default.BatteryChargingFull,
-            accent = AccentGreen
+            accent = primaryAccent
         ),
         GpuProfilePresetItem(
             id = "balanced",
@@ -61,14 +61,14 @@ fun GpuQuickProfilesCard(
             title = "Esports",
             subtitle = "Latensi rendah • Stabil",
             icon = Icons.Default.SportsEsports,
-            accent = AccentOrange
+            accent = primaryAccent
         ),
         GpuProfilePresetItem(
             id = "extreme",
             title = "Ekstrem",
             subtitle = "Clock puncak tanpa batas",
             icon = Icons.Default.LocalFireDepartment,
-            accent = AccentRed
+            accent = SemanticDanger
         )
     )
 
@@ -162,7 +162,7 @@ private fun GpuBentoProfileCard(
         label = "gpu_bento_bg_${item.id}"
     )
     val cardBorder by animateColorAsState(
-        targetValue = if (isSelected) item.accent.copy(alpha = 0.7f) else BorderSubtle,
+        targetValue = if (isSelected) item.accent.copy(alpha = 0.38f) else BorderSubtle,
         animationSpec = tween(durationMillis = 180),
         label = "gpu_bento_border_${item.id}"
     )
@@ -170,7 +170,7 @@ private fun GpuBentoProfileCard(
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = cardBg,
-        border = BorderStroke(if (isSelected) 1.dp else 0.8.dp, cardBorder),
+        border = BorderStroke(if (isSelected) 0.9.dp else 0.8.dp, cardBorder),
         modifier = modifier
             .heightIn(min = 60.dp)
             .clip(RoundedCornerShape(14.dp))
@@ -187,8 +187,8 @@ private fun GpuBentoProfileCard(
         ) {
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = if (isSelected) item.accent.copy(alpha = 0.20f) else BgCard,
-                border = BorderStroke(0.5.dp, if (isSelected) item.accent.copy(alpha = 0.3f) else BorderSubtle),
+                color = if (isSelected) item.accent.copy(alpha = 0.14f) else BgCard,
+                border = BorderStroke(0.6.dp, if (isSelected) item.accent.copy(alpha = 0.32f) else BorderSubtle),
                 modifier = Modifier.size(38.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -237,7 +237,7 @@ private fun GpuBentoProfileCard(
                     text = item.subtitle,
                     fontSize = 11.sp,
                     lineHeight = 14.5.sp,
-                    color = if (isSelected) item.accent.copy(alpha = 0.9f) else TextSecondary,
+                    color = TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

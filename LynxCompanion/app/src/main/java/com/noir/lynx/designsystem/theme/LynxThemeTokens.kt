@@ -10,37 +10,43 @@ import androidx.compose.ui.graphics.vector.ImageVector
 fun rememberFluidFlingBehavior(): FlingBehavior = ScrollableDefaults.flingBehavior()
 
 // ============================================================
-//  Material 3 Expressive — Clean Minimalist Obsidian Design Tokens
+//  Material 3 Tonal — Calm, Low-Glare Dark Obsidian Design Tokens
 // ============================================================
 
-val BgDeepOled       = Color(0xFF07080A) // Midnight Obsidian (True OLED)
-val BgSurfaceLowest  = Color(0xFF090A0F) // Surface Container Lowest
-val BgSurfaceLow     = Color(0xFF0E1118) // Surface Container Low
-val BgHeroSurface    = Color(0xFF10141F) // Surface Hero / Highlight Container
-val BgCard           = Color(0xFF12141D) // Deep Graphite Container (Surface Container)
-val BgElevated       = Color(0xFF181B26) // Elevated Tile Container (Surface Container High)
-val BgSurfaceHighest = Color(0xFF212636) // Surface Container Highest
-val BgModalSheet     = Color(0xFF0F121B) // Modal BottomSheet & Dialog Surface
-val BgHeaderSticky   = Color(0xF5090B10) // Pinned Sticky TopAppBar Backdrop
-val BgGlassPill      = Color(0x14FFFFFF) // Subtle Frosted Pill Background
+val BgDeepOled       = Color(0xFF0A0C10) // Deep Calm Obsidian
+val BgSurfaceLowest  = Color(0xFF0D1016) // Surface Container Lowest
+val BgSurfaceLow     = Color(0xFF11141C) // Surface Container Low
+val BgHeroSurface    = Color(0xFF141822) // Surface Hero Container
+val BgCard           = Color(0xFF161A25) // Surface Container (Soft Charcoal Slate)
+val BgElevated       = Color(0xFF1E2331) // Surface Container High
+val BgSurfaceHighest = Color(0xFF262D3F) // Surface Container Highest
+val BgModalSheet     = Color(0xFF12151E) // Modal BottomSheet & Dialog Surface
+val BgHeaderSticky   = Color(0xF50B0E14) // Pinned Sticky TopAppBar Backdrop
+val BgGlassPill      = Color(0x12FFFFFF) // Gentle Frosted Pill Background
 
-val AccentCyan       = Color(0xFF00F5A0) // Luminous Cyber Mint
-val AccentCyanDim    = Color(0x1F00F5A0)
-val AccentBlue       = Color(0xFF00A3FF) // Electric Azure
-val AccentBlueDim    = Color(0x1F00A3FF)
-val AccentOrange     = Color(0xFFFF9F2E) // Sunset Amber Flame
-val AccentOrangeDim  = Color(0x1FFF9F2E)
-val AccentRed        = Color(0xFFFF3B5C) // Neon Crimson
-val AccentRedDim     = Color(0x1FFF3B5C)
-val AccentPurple     = Color(0xFFA855F7) // Royal Amethyst
-val AccentGreen      = Color(0xFF10B981) // Emerald Mint
-val AccentGreenDim   = Color(0x1F10B981)
+// Soft MD3 Tone-80 Tonal Accents (Zero Neon Glare)
+val AccentCyan       = Color(0xFF64D8B4) // Soft Cyber Sage-Mint
+val AccentCyanDim    = Color(0x1C64D8B4)
+val AccentBlue       = Color(0xFF79B8FF) // Soft Sky Sapphire
+val AccentBlueDim    = Color(0x1C79B8FF)
+val AccentOrange     = Color(0xFFEBB46A) // Warm Pastel Amber
+val AccentOrangeDim  = Color(0x1CEBB46A)
+val AccentRed        = Color(0xFFEA7D8E) // Calm Rose Crimson
+val AccentRedDim     = Color(0x1CEA7D8E)
+val AccentPurple     = Color(0xFFC29EFF) // Soft Lavender Amethyst
+val AccentGreen      = Color(0xFF68CE9E) // Soft Sage Emerald
+val AccentGreenDim   = Color(0x1C68CE9E)
 
-val TextPrimary      = Color(0xFFF8FAFC) // Ultra Clean Soft White (>14:1 contrast)
-val TextSecondary    = Color(0xFF94A3B8) // Cool Slate Grey (~6.2:1 on BgCard)
-val TextTertiary     = Color(0xFF8899B0) // Readable Metallic Slate (~5.3:1 on BgCard, WCAG AA)
+// Strict Semantic Physical Status Roles
+val SemanticSafe     = AccentGreen       // Cool temps, Optimal, Healthy
+val SemanticWarn     = AccentOrange      // Warm temps, Moderation, Bypass Active
+val SemanticDanger   = AccentRed         // Hot/Critical temps, Extreme Mode, Destructive
+
+val TextPrimary      = Color(0xFFECEFF4) // Warm Soft Off-White (~13:1 contrast, low eye glare)
+val TextSecondary    = Color(0xFFA0ACBF) // Gentle Slate Grey
+val TextTertiary     = Color(0xFF8896AC) // Readable Metallic Slate (WCAG AA compliant)
 val BorderSubtle     = Color(0x14FFFFFF) // Hairline 8% Border
-val BorderGlass      = Color(0x1EFFFFFF) // Subtle 12% Border
+val BorderGlass      = Color(0x1CFFFFFF) // Soft 11% Border
 
 data class LynxPresetOption(
     val key: String,

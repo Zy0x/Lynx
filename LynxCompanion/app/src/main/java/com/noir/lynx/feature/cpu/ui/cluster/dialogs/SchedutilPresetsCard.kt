@@ -49,14 +49,7 @@ fun SchedutilPresetsCard(
     }
 
     val primaryAccent = MaterialTheme.colorScheme.primary
-    val presetBadgeColor = when (detectedPreset) {
-        "esports" -> AccentRed
-        "responsive" -> primaryAccent
-        "balanced" -> AccentGreen
-        "powersave" -> AccentPurple
-        "oem" -> AccentOrange
-        else -> TextSecondary
-    }
+    val presetBadgeColor = TextSecondary
 
     Surface(
         shape = RoundedCornerShape(14.dp),
@@ -88,8 +81,8 @@ fun SchedutilPresetsCard(
                 }
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = presetBadgeColor.copy(alpha = 0.16f),
-                    border = BorderStroke(0.8.dp, presetBadgeColor.copy(alpha = 0.35f))
+                    color = BgCard,
+                    border = BorderStroke(0.6.dp, BorderSubtle)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -155,14 +148,7 @@ fun SchedutilPresetsCard(
                     ) {
                         rowPresets.forEach { (preset, label, note) ->
                             val isCurrentPreset = detectedPreset == preset
-                            val cardColor = when (preset) {
-                                "esports" -> AccentRed
-                                "responsive" -> primaryAccent
-                                "balanced" -> AccentGreen
-                                "powersave" -> AccentPurple
-                                "oem" -> AccentOrange
-                                else -> clusterAccent
-                            }
+                            val cardColor = primaryAccent
                             val icon = when (preset) {
                                 "esports" -> Icons.Default.SportsEsports
                                 "responsive" -> Icons.Default.Bolt
@@ -180,8 +166,8 @@ fun SchedutilPresetsCard(
                                     .weight(1f)
                                     .heightIn(min = 52.dp),
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (isCurrentPreset) cardColor.copy(alpha = 0.18f) else BgCard,
-                                border = BorderStroke(1.dp, if (isCurrentPreset) cardColor else BorderSubtle)
+                                color = if (isCurrentPreset) cardColor.copy(alpha = 0.12f) else BgCard,
+                                border = BorderStroke(0.9.dp, if (isCurrentPreset) cardColor.copy(alpha = 0.42f) else BorderSubtle)
                             ) {
                                 Column(
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
@@ -256,7 +242,7 @@ fun SchedutilPresetsCard(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             fontFamily = FontFamily.Monospace,
-                            color = clusterAccent
+                            color = TextPrimary
                         )
                     }
                 }

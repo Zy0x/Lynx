@@ -72,13 +72,14 @@ fun DmesgViewerCard(
             line.contains("warn", ignoreCase = true)
         }
     }
+    val primary = MaterialTheme.colorScheme.primary
     val visibleLogs = remember(dmesgState.logs) { dmesgState.logs.takeLast(150) }
 
     LynxCard(
         title = "Konsol Log Kernel (dmesg)",
         subtitle = "Ring buffer kernel real-time untuk diagnosa stabilitas.",
         icon = Icons.Default.Description,
-        accentColor = AccentBlue
+        accentColor = primary
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             // 1. Severity Counter Ribbon
@@ -105,8 +106,8 @@ fun DmesgViewerCard(
 
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = if (errorCount > 0) AccentRed.copy(alpha = 0.14f) else BgElevated,
-                    border = BorderStroke(0.6.dp, if (errorCount > 0) AccentRed.copy(alpha = 0.45f) else BorderSubtle),
+                    color = if (errorCount > 0) SemanticDanger.copy(alpha = 0.12f) else BgElevated,
+                    border = BorderStroke(0.6.dp, if (errorCount > 0) SemanticDanger.copy(alpha = 0.35f) else BorderSubtle),
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(
@@ -115,13 +116,13 @@ fun DmesgViewerCard(
                     ) {
                         Text(
                             text = "$errorCount",
-                            color = if (errorCount > 0) AccentRed else TextSecondary,
+                            color = if (errorCount > 0) SemanticDanger else TextSecondary,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.5.sp
                         )
                         Text(
                             text = "Error / Panic",
-                            color = if (errorCount > 0) AccentRed else TextTertiary,
+                            color = if (errorCount > 0) SemanticDanger else TextTertiary,
                             fontSize = 11.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -131,8 +132,8 @@ fun DmesgViewerCard(
 
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = if (warnCount > 0) AccentOrange.copy(alpha = 0.14f) else BgElevated,
-                    border = BorderStroke(0.6.dp, if (warnCount > 0) AccentOrange.copy(alpha = 0.45f) else BorderSubtle),
+                    color = if (warnCount > 0) SemanticWarn.copy(alpha = 0.12f) else BgElevated,
+                    border = BorderStroke(0.6.dp, if (warnCount > 0) SemanticWarn.copy(alpha = 0.35f) else BorderSubtle),
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(
@@ -141,13 +142,13 @@ fun DmesgViewerCard(
                     ) {
                         Text(
                             text = "$warnCount",
-                            color = if (warnCount > 0) AccentOrange else TextSecondary,
+                            color = if (warnCount > 0) SemanticWarn else TextSecondary,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.5.sp
                         )
                         Text(
                             text = "Peringatan",
-                            color = if (warnCount > 0) AccentOrange else TextTertiary,
+                            color = if (warnCount > 0) SemanticWarn else TextTertiary,
                             fontSize = 11.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -176,10 +177,10 @@ fun DmesgViewerCard(
                                 val isSelected = activeFilterChip == label
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
-                                    color = if (isSelected) AccentBlue.copy(alpha = 0.22f) else BgElevated,
+                                    color = if (isSelected) primary.copy(alpha = 0.12f) else BgElevated,
                                     border = BorderStroke(
                                         0.8.dp,
-                                        if (isSelected) AccentBlue.copy(alpha = 0.6f) else BorderSubtle
+                                        if (isSelected) primary.copy(alpha = 0.50f) else BorderSubtle
                                     ),
                                     modifier = Modifier
                                         .weight(1f)
@@ -199,7 +200,7 @@ fun DmesgViewerCard(
                                     ) {
                                         Text(
                                             text = label,
-                                            color = if (isSelected) AccentBlue else TextSecondary,
+                                            color = if (isSelected) primary else TextSecondary,
                                             fontSize = 11.sp,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                             maxLines = 1,
@@ -234,7 +235,7 @@ fun DmesgViewerCard(
                         onLoadLogs(it)
                     },
                     placeholder = "Cari keyword teks di dmesg...",
-                    accentColor = AccentBlue,
+                    accentColor = primary,
                     modifier = Modifier.weight(1f)
                 )
 
@@ -243,12 +244,12 @@ fun DmesgViewerCard(
                     modifier = Modifier.size(48.dp)
                 ) {
                     if (dmesgState.isLoading) {
-                        CircularProgressIndicator(color = AccentBlue, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                        CircularProgressIndicator(color = primary, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
                     } else {
                         Icon(
                             Icons.Default.Refresh,
                             contentDescription = localizedUiText("Segarkan"),
-                            tint = AccentBlue,
+                            tint = primary,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -295,7 +296,7 @@ fun DmesgViewerCard(
                 if (dmesgState.isLoading) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator(color = AccentBlue, strokeWidth = 2.dp, modifier = Modifier.size(26.dp))
+                            CircularProgressIndicator(color = primary, strokeWidth = 2.dp, modifier = Modifier.size(26.dp))
                             Spacer(Modifier.height(8.dp))
                             Text("Membaca ring buffer kernel...", color = TextSecondary, fontSize = 11.5.sp)
                         }
@@ -321,10 +322,10 @@ fun DmesgViewerCard(
                                     line.contains("error", ignoreCase = true) ||
                                         line.contains("panic", ignoreCase = true) ||
                                         line.contains("fatal", ignoreCase = true) ||
-                                        line.contains("fail", ignoreCase = true) -> AccentRed
-                                    line.contains("warn", ignoreCase = true) -> AccentOrange
-                                    line.contains("lynx", ignoreCase = true) -> AccentCyan
-                                    line.contains("thermal", ignoreCase = true) -> AccentOrange
+                                        line.contains("fail", ignoreCase = true) -> SemanticDanger
+                                    line.contains("warn", ignoreCase = true) -> SemanticWarn
+                                    line.contains("lynx", ignoreCase = true) -> primary
+                                    line.contains("thermal", ignoreCase = true) -> SemanticWarn
                                     else -> TextSecondary
                                 },
                                 fontFamily = FontFamily.Monospace,
@@ -343,7 +344,7 @@ fun DmesgViewerCard(
                 text = "Ekspor Log Lengkap ke /sdcard/Debug/",
                 icon = Icons.Default.FileDownload,
                 onClick = onExport,
-                accentColor = AccentBlue
+                accentColor = primary
             )
         }
     }

@@ -95,14 +95,13 @@ fun ChargingLiveTelemetryHeroCard(
         else -> "Pengisian Daya Terhubung"
     }
 
+    val primaryAccent = MaterialTheme.colorScheme.primary
     val heroAccent = when {
-        !isPlugged -> AccentCyan
-        isOvernightLatched || isLimitLatched || isManualBypass -> AccentPurple
-        isNightGentle -> AccentBlue
-        activeMode == "hyper" -> AccentOrange
-        activeMode == "cool" -> AccentCyan
-        activeMode == "custom" -> AccentPurple
-        else -> AccentGreen
+        !isPlugged -> primaryAccent
+        isOvernightLatched || isLimitLatched -> SemanticSafe
+        isManualBypass -> SemanticWarn
+        activeMode == "hyper" -> SemanticDanger
+        else -> primaryAccent
     }
 
     val animatedAccent by animateColorAsState(
@@ -116,9 +115,9 @@ fun ChargingLiveTelemetryHeroCard(
         ?: uiState.telemetry?.temp?.toFloatOrNull()
         ?: 0f
     val tempColor = when {
-        tempC >= 43f -> AccentRed
-        tempC >= 39f -> AccentOrange
-        else -> AccentCyan
+        tempC >= 60f -> SemanticDanger
+        tempC >= 45f -> SemanticWarn
+        else -> SemanticSafe
     }
 
     Surface(
@@ -128,7 +127,7 @@ fun ChargingLiveTelemetryHeroCard(
             0.8.dp,
             Brush.verticalGradient(
                 listOf(
-                    animatedAccent.copy(alpha = 0.32f),
+                    animatedAccent.copy(alpha = 0.35f),
                     BorderSubtle
                 )
             )
@@ -178,7 +177,7 @@ fun ChargingLiveTelemetryHeroCard(
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = tempColor.copy(alpha = 0.12f),
-                        border = BorderStroke(0.6.dp, tempColor.copy(alpha = 0.35f))
+                        border = BorderStroke(0.8.dp, tempColor.copy(alpha = 0.35f))
                     ) {
                         Text(
                             text = String.format(Locale.US, "%.1f°C", tempC),
@@ -221,9 +220,10 @@ fun ChargingLiveTelemetryHeroCard(
                             )
                             Spacer(Modifier.height(2.dp))
                             val wattColor = when {
-                                !isPlugged -> AccentCyan
-                                isBypassState -> AccentPurple
-                                battDetails.currentMa > 100 -> AccentGreen
+                                !isPlugged -> TextPrimary
+                                isManualBypass -> SemanticWarn
+                                isOvernightLatched || isLimitLatched -> SemanticSafe
+                                battDetails.currentMa > 100 -> primaryAccent
                                 else -> TextPrimary
                             }
                             val displayedWatt = if (!isPlugged) dischargingWatt else netWattDisplay
@@ -290,7 +290,11 @@ fun ChargingLiveTelemetryHeroCard(
             ChargingSparklineWaveform(
                 samples = battDetails?.currentHistorySamples ?: emptyList(),
                 currentMa = battDetails?.currentMa ?: 0,
-                accentColor = if (isCharging) AccentGreen else AccentCyan
+                accentColor = when {
+                    isManualBypass -> SemanticWarn
+                    isPlugged && activeMode == "hyper" -> SemanticDanger
+                    else -> primaryAccent
+                }
             )
         }
     }
@@ -316,34 +320,35 @@ fun FastChargingControlCard(
         state.charging.limitCurrentMa
     ) { resolveActiveChargingModeKey(uiState) }
 
+    val primaryAccent = MaterialTheme.colorScheme.primary
     val modes = listOf(
         ChargingModeItem(
             id = "cool",
             title = stringResource(R.string.battery_mode_cool),
             sub = "Limit Arus ~1.0A",
             icon = Icons.Default.AcUnit,
-            accent = AccentCyan
+            accent = primaryAccent
         ),
         ChargingModeItem(
             id = "standard",
             title = stringResource(R.string.battery_mode_standard),
             sub = "Regulasi OEM",
             icon = Icons.Default.Balance,
-            accent = AccentGreen
+            accent = primaryAccent
         ),
         ChargingModeItem(
             id = "hyper",
             title = stringResource(R.string.battery_mode_hyper),
             sub = "Daya Maksimal",
             icon = Icons.Default.Bolt,
-            accent = AccentOrange
+            accent = SemanticDanger
         ),
         ChargingModeItem(
             id = "custom",
             title = stringResource(R.string.battery_mode_custom),
             sub = if (activeMode == "custom") "${state.charging.limitCurrentMa} mA" else "Atur Manual (mA)",
             icon = Icons.Default.Tune,
-            accent = AccentPurple
+            accent = primaryAccent
         )
     )
 
@@ -411,7 +416,8 @@ fun FastChargingControlCard(
             confirmLabel = stringResource(R.string.action_apply),
             dismissLabel = stringResource(R.string.action_cancel),
             icon = Icons.Default.Bolt,
-            accentColor = AccentOrange,
+            isDestructive = true,
+            accentColor = SemanticDanger,
             onConfirm = {
                 showHyperConfirmDialog = false
                 viewModel.setChargingMode("hyper")
@@ -437,12 +443,12 @@ private fun ChargingModeCard(
     modifier: Modifier = Modifier
 ) {
     val cardBg by animateColorAsState(
-        targetValue = if (isSelected) item.accent.copy(alpha = 0.14f) else BgCard,
+        targetValue = if (isSelected) item.accent.copy(alpha = 0.12f) else BgCard,
         animationSpec = tween(durationMillis = 180),
         label = "charging_card_bg_${item.id}"
     )
     val borderStroke by animateColorAsState(
-        targetValue = if (isSelected) item.accent.copy(alpha = 0.70f) else BorderSubtle,
+        targetValue = if (isSelected) item.accent.copy(alpha = 0.35f) else BorderSubtle,
         animationSpec = tween(durationMillis = 180),
         label = "charging_card_border_${item.id}"
     )
@@ -462,8 +468,8 @@ private fun ChargingModeCard(
         ) {
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = if (isSelected) item.accent.copy(alpha = 0.20f) else BgElevated,
-                border = BorderStroke(0.6.dp, if (isSelected) item.accent.copy(alpha = 0.35f) else BorderSubtle),
+                color = if (isSelected) item.accent.copy(alpha = 0.12f) else BgElevated,
+                border = BorderStroke(0.8.dp, if (isSelected) item.accent.copy(alpha = 0.35f) else BorderSubtle),
                 modifier = Modifier.size(36.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -497,7 +503,8 @@ private fun ChargingModeCard(
                     if (isSelected) {
                         Surface(
                             shape = RoundedCornerShape(4.dp),
-                            color = item.accent.copy(alpha = 0.2f)
+                            color = item.accent.copy(alpha = 0.12f),
+                            border = BorderStroke(0.6.dp, item.accent.copy(alpha = 0.35f))
                         ) {
                             Text(
                                 "AKTIF",

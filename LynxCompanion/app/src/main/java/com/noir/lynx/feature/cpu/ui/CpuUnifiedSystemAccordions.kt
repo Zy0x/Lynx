@@ -138,8 +138,8 @@ fun CpuSchedulerAccordion(
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("Arsitektur Penjadwalan Inti", fontSize = 11.5.sp, color = TextSecondary, fontWeight = FontWeight.Medium)
                             val archModes = buildList {
-                                add(Triple("hmp", "HMP [0]", AccentOrange))
-                                add(Triple("eas", "EAS [1]", AccentGreen))
+                                add(Triple("hmp", "HMP [0]", primaryAccent))
+                                add(Triple("eas", "EAS [1]", primaryAccent))
                                 if (schedInfo.isHybridSupported) add(Triple("hybrid", "Hybrid [2]", primaryAccent))
                             }
                             val currentArch = schedInfo.activeArchitectureMode.lowercase()
@@ -152,8 +152,8 @@ fun CpuSchedulerAccordion(
                                     Surface(
                                         onClick = { onArchitectureModeChange(archKey) },
                                         shape = RoundedCornerShape(8.dp),
-                                        color = if (isSel) archColor.copy(alpha = 0.16f) else BgHeroSurface,
-                                        border = BorderStroke(if (isSel) 1.dp else 0.5.dp, if (isSel) archColor.copy(alpha = 0.55f) else BorderSubtle),
+                                        color = if (isSel) archColor.copy(alpha = 0.12f) else BgHeroSurface,
+                                        border = BorderStroke(if (isSel) 0.9.dp else 0.5.dp, if (isSel) archColor.copy(alpha = 0.40f) else BorderSubtle),
                                         modifier = Modifier.weight(1f).heightIn(min = 44.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
@@ -416,12 +416,12 @@ fun CpuIdleEfficiencyAccordion(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = AccentBlue.copy(alpha = 0.12f),
-                        border = BorderStroke(0.5.dp, AccentBlue.copy(alpha = 0.3f)),
+                        color = primaryAccent.copy(alpha = 0.12f),
+                        border = BorderStroke(0.5.dp, primaryAccent.copy(alpha = 0.3f)),
                         modifier = Modifier.size(34.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Nightlight, contentDescription = null, tint = AccentBlue, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Nightlight, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(16.dp))
                         }
                     }
                     Spacer(Modifier.width(10.dp))
@@ -454,8 +454,8 @@ fun CpuIdleEfficiencyAccordion(
                         Text("Kebijakan Hotplug & Core Parking", fontSize = 11.5.sp, color = TextSecondary, fontWeight = FontWeight.Medium)
                         val parkingModes = listOf(
                             Triple("dynamic", "Dinamis (OEM)", primaryAccent),
-                            Triple("unpark_all", "Siaga Penuh", AccentOrange),
-                            Triple("park_big", "Parkir Big", AccentGreen)
+                            Triple("unpark_all", "Siaga Penuh", primaryAccent),
+                            Triple("park_big", "Parkir Big", primaryAccent)
                         )
                         val curPark = cpuIdle.coreParkingMode.lowercase()
                         Row(
@@ -467,8 +467,8 @@ fun CpuIdleEfficiencyAccordion(
                                 Surface(
                                     onClick = { onSetCoreParkingMode(pKey) },
                                     shape = RoundedCornerShape(8.dp),
-                                    color = if (isSel) pColor.copy(alpha = 0.16f) else BgHeroSurface,
-                                    border = BorderStroke(if (isSel) 1.dp else 0.5.dp, if (isSel) pColor.copy(alpha = 0.55f) else BorderSubtle),
+                                    color = if (isSel) pColor.copy(alpha = 0.12f) else BgHeroSurface,
+                                    border = BorderStroke(if (isSel) 0.9.dp else 0.5.dp, if (isSel) pColor.copy(alpha = 0.40f) else BorderSubtle),
                                     modifier = Modifier.weight(1f).heightIn(min = 44.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
@@ -484,7 +484,7 @@ fun CpuIdleEfficiencyAccordion(
                         onClick = onOpenCStateSheet,
                         shape = RoundedCornerShape(10.dp),
                         color = BgHeroSurface,
-                        border = BorderStroke(0.6.dp, AccentBlue.copy(alpha = 0.4f)),
+                        border = BorderStroke(0.8.dp, primaryAccent.copy(alpha = 0.38f)),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     ) {
                         Row(
@@ -493,11 +493,11 @@ fun CpuIdleEfficiencyAccordion(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Tune, contentDescription = null, tint = AccentBlue, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Tune, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Konfigurasi Granular C-States Kernel", fontSize = 12.sp, color = AccentBlue, fontWeight = FontWeight.SemiBold)
+                                Text("Konfigurasi Granular C-States Kernel", fontSize = 12.sp, color = primaryAccent, fontWeight = FontWeight.SemiBold)
                             }
-                            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = AccentBlue.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = primaryAccent.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
                         }
                     }
 
@@ -571,12 +571,12 @@ fun CpuSetsIsolationAccordion(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = AccentGreen.copy(alpha = 0.12f),
-                        border = BorderStroke(0.5.dp, AccentGreen.copy(alpha = 0.3f)),
+                        color = primaryAccent.copy(alpha = 0.12f),
+                        border = BorderStroke(0.5.dp, primaryAccent.copy(alpha = 0.3f)),
                         modifier = Modifier.size(34.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Shield, contentDescription = null, tint = AccentGreen, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Shield, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(16.dp))
                         }
                     }
                     Spacer(Modifier.width(10.dp))
@@ -609,8 +609,8 @@ fun CpuSetsIsolationAccordion(
                         Text("Preset Alokasi Tugas Cepat", fontSize = 11.5.sp, color = TextSecondary, fontWeight = FontWeight.Medium)
                         val setsPresets = listOf(
                             Triple("balanced", "Standar OEM", primaryAccent),
-                            Triple("gaming", "Gaming Shield", AccentOrange),
-                            Triple("battery", "Latar Depan", AccentGreen)
+                            Triple("gaming", "Gaming Shield", primaryAccent),
+                            Triple("battery", "Latar Depan", primaryAccent)
                         )
                         val curSetsKey = cpuSets.activePreset.lowercase()
                         Row(
@@ -622,8 +622,8 @@ fun CpuSetsIsolationAccordion(
                                 Surface(
                                     onClick = { onApplyCpuSetPreset(pKey) },
                                     shape = RoundedCornerShape(8.dp),
-                                    color = if (isSel) pColor.copy(alpha = 0.16f) else BgHeroSurface,
-                                    border = BorderStroke(if (isSel) 1.dp else 0.5.dp, if (isSel) pColor.copy(alpha = 0.55f) else BorderSubtle),
+                                    color = if (isSel) pColor.copy(alpha = 0.12f) else BgHeroSurface,
+                                    border = BorderStroke(if (isSel) 0.9.dp else 0.5.dp, if (isSel) pColor.copy(alpha = 0.40f) else BorderSubtle),
                                     modifier = Modifier.weight(1f).heightIn(min = 44.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
@@ -639,7 +639,7 @@ fun CpuSetsIsolationAccordion(
                         onClick = onOpenCpuSetSheet,
                         shape = RoundedCornerShape(10.dp),
                         color = BgHeroSurface,
-                        border = BorderStroke(0.6.dp, AccentGreen.copy(alpha = 0.4f)),
+                        border = BorderStroke(0.8.dp, primaryAccent.copy(alpha = 0.38f)),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     ) {
                         Row(
@@ -648,11 +648,11 @@ fun CpuSetsIsolationAccordion(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.GridView, contentDescription = null, tint = AccentGreen, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.GridView, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Matriks Alokasi Inti Manual", fontSize = 12.sp, color = AccentGreen, fontWeight = FontWeight.SemiBold)
+                                Text("Matriks Alokasi Inti Manual", fontSize = 12.sp, color = primaryAccent, fontWeight = FontWeight.SemiBold)
                             }
-                            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = AccentGreen.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = primaryAccent.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
                         }
                     }
 
@@ -684,8 +684,8 @@ private fun CpuAccordionResetAction(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(10.dp),
-        color = AccentOrange.copy(alpha = 0.08f),
-        border = BorderStroke(0.6.dp, AccentOrange.copy(alpha = 0.35f)),
+        color = SemanticDanger.copy(alpha = 0.08f),
+        border = BorderStroke(0.6.dp, SemanticDanger.copy(alpha = 0.35f)),
         modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
     ) {
         Row(
@@ -693,9 +693,9 @@ private fun CpuAccordionResetAction(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Default.RestartAlt, contentDescription = null, tint = AccentOrange, modifier = Modifier.size(15.dp))
+            Icon(Icons.Default.RestartAlt, contentDescription = null, tint = SemanticDanger, modifier = Modifier.size(15.dp))
             Spacer(Modifier.width(6.dp))
-            Text(label, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = AccentOrange)
+            Text(label, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = SemanticDanger)
         }
     }
 }

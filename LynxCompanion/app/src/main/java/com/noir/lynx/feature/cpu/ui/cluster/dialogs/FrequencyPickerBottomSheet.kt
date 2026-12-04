@@ -32,7 +32,7 @@ fun FrequencyPickerBottomSheet(
     onFreqChange: (policyId: Int, minFreq: Long?, maxFreq: Long?) -> Unit
 ) {
     val primaryAccent = MaterialTheme.colorScheme.primary
-    val clusterAccent = if (cluster.id > 0) AccentOrange else primaryAccent
+    val clusterAccent = primaryAccent
     val freqs = cluster.availFreqs.sorted()
     val curFreq = if (isMinPicker) cluster.curMin else cluster.curMax
 
@@ -73,16 +73,16 @@ fun FrequencyPickerBottomSheet(
                             },
                             shape = RoundedCornerShape(12.dp),
                             color = when {
-                                isSelected -> clusterAccent.copy(alpha = 0.22f)
-                                isAutoAdjust -> AccentOrangeDim
+                                isSelected -> clusterAccent.copy(alpha = 0.12f)
+                                isAutoAdjust -> SemanticWarn.copy(alpha = 0.12f)
                                 else -> BgCard
                             },
                             border = BorderStroke(
-                                1.dp,
+                                0.9.dp,
                                 when {
-                                    isSelected -> clusterAccent
-                                    isAutoAdjust -> AccentOrange.copy(alpha = 0.45f)
-                                    else -> BorderGlass
+                                    isSelected -> clusterAccent.copy(alpha = 0.42f)
+                                    isAutoAdjust -> SemanticWarn.copy(alpha = 0.38f)
+                                    else -> BorderSubtle
                                 }
                             ),
                             modifier = Modifier

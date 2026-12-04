@@ -60,6 +60,7 @@ fun GpuShaderRebuilderCard(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // ── HEADER ──
+            val primary = MaterialTheme.colorScheme.primary
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -73,13 +74,13 @@ fun GpuShaderRebuilderCard(
                     Box(
                         modifier = Modifier
                             .size(36.dp)
-                            .background(AccentPurple.copy(alpha = 0.12f), RoundedCornerShape(10.dp)),
+                            .background(primary.copy(alpha = 0.12f), RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.DataObject,
                             contentDescription = null,
-                            tint = AccentPurple,
+                            tint = primary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -100,14 +101,14 @@ fun GpuShaderRebuilderCard(
 
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = AccentPurple.copy(alpha = 0.15f),
-                    border = BorderStroke(0.5.dp, AccentPurple.copy(alpha = 0.4f))
+                    color = BgElevated,
+                    border = BorderStroke(0.6.dp, BorderSubtle)
                 ) {
                     Text(
                         text = "SHADER",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AccentPurple,
+                        color = TextSecondary,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
@@ -125,7 +126,7 @@ fun GpuShaderRebuilderCard(
             cleanResultMsg?.let { msg ->
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = AccentGreen.copy(alpha = 0.15f),
+                    color = SemanticSafe.copy(alpha = 0.12f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -133,11 +134,11 @@ fun GpuShaderRebuilderCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = AccentGreen, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = SemanticSafe, modifier = Modifier.size(16.dp))
                         Text(
                             text = msg,
                             fontSize = 11.5.sp,
-                            color = AccentGreen,
+                            color = SemanticSafe,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -149,7 +150,7 @@ fun GpuShaderRebuilderCard(
                 enabled = !isCleaning,
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = AccentPurple,
+                    containerColor = primary,
                     contentColor = BgDeepOled
                 ),
                 modifier = Modifier

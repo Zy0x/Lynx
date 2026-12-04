@@ -120,12 +120,12 @@ fun EditAppRuleDialog(
                                     Spacer(Modifier.width(6.dp))
                                     Surface(
                                         shape = RoundedCornerShape(4.dp),
-                                        color = AccentOrangeDim,
-                                        border = BorderStroke(0.6.dp, AccentOrange.copy(alpha = 0.4f))
+                                        color = BgElevated,
+                                        border = BorderStroke(0.6.dp, BorderSubtle)
                                     ) {
                                         Text(
                                             text = "GAME",
-                                            color = AccentOrange,
+                                            color = TextSecondary,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
@@ -243,10 +243,10 @@ fun EditAppRuleDialog(
                             Spacer(Modifier.height(10.dp))
 
                             val profOptions = listOf(
-                                "extreme" to ("Ekstrem" to AccentRed),
-                                "performance" to ("Performa" to AccentOrange),
+                                "extreme" to ("Ekstrem" to SemanticDanger),
+                                "performance" to ("Performa" to accent),
                                 "balance" to ("Seimbang" to accent),
-                                "powersave" to ("Hemat" to AccentGreen),
+                                "powersave" to ("Hemat" to accent),
                             )
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 profOptions.chunked(2).forEach { chunk ->
@@ -263,10 +263,10 @@ fun EditAppRuleDialog(
                                                     targetProf = prof
                                                 },
                                                 shape = RoundedCornerShape(10.dp),
-                                                color = if (isSel) profColor.copy(alpha = 0.20f) else BgElevated,
+                                                color = if (isSel) profColor.copy(alpha = 0.12f) else BgElevated,
                                                 border = BorderStroke(
-                                                    if (isSel) 1.dp else 0.6.dp,
-                                                    if (isSel) profColor.copy(alpha = 0.65f) else BorderSubtle
+                                                    if (isSel) 0.9.dp else 0.6.dp,
+                                                    if (isSel) profColor.copy(alpha = 0.42f) else BorderSubtle
                                                 ),
                                                 modifier = Modifier
                                                     .weight(1f)
@@ -337,10 +337,10 @@ fun EditAppRuleDialog(
                                                     targetHz = hz
                                                 },
                                                 shape = RoundedCornerShape(10.dp),
-                                                color = if (isSel) AccentPurple.copy(alpha = 0.20f) else BgElevated,
+                                                color = if (isSel) accent.copy(alpha = 0.12f) else BgElevated,
                                                 border = BorderStroke(
-                                                    if (isSel) 1.dp else 0.6.dp,
-                                                    if (isSel) AccentPurple.copy(alpha = 0.65f) else BorderSubtle
+                                                    if (isSel) 0.9.dp else 0.6.dp,
+                                                    if (isSel) accent.copy(alpha = 0.42f) else BorderSubtle
                                                 ),
                                                 modifier = Modifier
                                                     .weight(1f)
@@ -352,7 +352,7 @@ fun EditAppRuleDialog(
                                                 ) {
                                                     Text(
                                                         text = label,
-                                                        color = if (isSel) AccentPurple else TextSecondary,
+                                                        color = if (isSel) accent else TextSecondary,
                                                         fontSize = 11.5.sp,
                                                         fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
                                                         maxLines = 1,
@@ -499,8 +499,8 @@ fun EditAppRuleDialog(
                             onSave(updated)
                         },
                         shape = RoundedCornerShape(12.dp),
-                        color = accent.copy(alpha = 0.18f),
-                        border = BorderStroke(0.8.dp, accent.copy(alpha = 0.60f)),
+                        color = accent.copy(alpha = 0.12f),
+                        border = BorderStroke(0.8.dp, accent.copy(alpha = 0.42f)),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)

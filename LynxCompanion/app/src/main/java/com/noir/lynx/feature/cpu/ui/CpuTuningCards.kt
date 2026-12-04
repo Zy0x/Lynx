@@ -139,13 +139,9 @@ fun CpuMasterProfileCard(
                 ) {
                     standardProfiles.forEach { (key, label, icon) ->
                         val isSelected = currentProfile == key || (key == "performance" && currentProfile == "gaming")
-                        val pillAccent = when (key) {
-                            "battery" -> AccentGreen
-                            "performance" -> AccentOrange
-                            else -> primaryAccent
-                        }
-                        val targetBg = if (isSelected) pillAccent.copy(alpha = 0.16f) else BgCard
-                        val targetBorder = if (isSelected) pillAccent.copy(alpha = 0.6f) else BorderSubtle
+                        val pillAccent = primaryAccent
+                        val targetBg = if (isSelected) pillAccent.copy(alpha = 0.12f) else BgCard
+                        val targetBorder = if (isSelected) pillAccent.copy(alpha = 0.38f) else BorderSubtle
                         val animatedBg by animateColorAsState(targetBg, animationSpec = tween(150), label = "cpu_pill_bg_$key")
                         val animatedBorder by animateColorAsState(targetBorder, animationSpec = tween(150), label = "cpu_pill_border_$key")
 
@@ -189,8 +185,8 @@ fun CpuMasterProfileCard(
 
                     // +1 Ekstrem Profile Pill
                     val isExtremeSelected = currentProfile == "extreme"
-                    val targetExtremeBg = if (isExtremeSelected) AccentRed.copy(alpha = 0.16f) else BgCard
-                    val targetExtremeBorder = if (isExtremeSelected) AccentRed.copy(alpha = 0.6f) else BorderSubtle
+                    val targetExtremeBg = if (isExtremeSelected) SemanticDanger.copy(alpha = 0.12f) else BgCard
+                    val targetExtremeBorder = if (isExtremeSelected) SemanticDanger.copy(alpha = 0.38f) else BorderSubtle
                     val animatedExtremeBg by animateColorAsState(targetExtremeBg, animationSpec = tween(150), label = "cpu_extreme_bg")
                     val animatedExtremeBorder by animateColorAsState(targetExtremeBorder, animationSpec = tween(150), label = "cpu_extreme_border")
 
@@ -220,7 +216,7 @@ fun CpuMasterProfileCard(
                             Icon(
                                 imageVector = Icons.Default.LocalFireDepartment,
                                 contentDescription = localizedUiText("Ekstrem"),
-                                tint = if (isExtremeSelected) AccentRed else TextSecondary,
+                                tint = if (isExtremeSelected) SemanticDanger else TextSecondary,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.height(4.dp))

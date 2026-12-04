@@ -36,19 +36,19 @@ internal fun MemoryOptionChip(
     label: String,
     selected: Boolean,
     enabled: Boolean = true,
-    accentColor: Color = AccentCyan,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
     val bgColor = when {
         !enabled -> BgElevated.copy(alpha = 0.45f)
-        selected -> accentColor.copy(alpha = 0.18f)
+        selected -> accentColor.copy(alpha = 0.12f)
         else -> BgElevated
     }
     val borderColor = when {
         !enabled -> BorderSubtle.copy(alpha = 0.4f)
-        selected -> accentColor.copy(alpha = 0.65f)
+        selected -> accentColor.copy(alpha = 0.50f)
         else -> BorderSubtle
     }
     val textColor = when {
@@ -67,7 +67,7 @@ internal fun MemoryOptionChip(
             },
         shape = RoundedCornerShape(12.dp),
         color = bgColor,
-        border = BorderStroke(if (selected) 1.dp else 0.6.dp, borderColor)
+        border = BorderStroke(if (selected) 1.dp else 0.8.dp, borderColor)
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -97,7 +97,7 @@ internal fun CustomNumericInputDialog(
     max: Int,
     hint: String = "",
     presets: List<Pair<String, Int>> = emptyList(),
-    accentColor: Color = AccentCyan,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
     onDismiss: () -> Unit,
     onConfirm: (Int) -> Unit
 ) {
@@ -146,7 +146,7 @@ internal fun CustomZramGbDialog(
     maxSafeMb: Int,
     ramTotalMb: Int,
     recommendedMaxMb: Int = (ramTotalMb / 2).coerceAtLeast(128),
-    accentColor: Color = AccentCyan,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
     onDismiss: () -> Unit,
     onConfirmMb: (Int) -> Unit
 ) {
@@ -197,8 +197,8 @@ internal fun CustomZramGbDialog(
         icon = {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = accentColor.copy(alpha = 0.14f),
-                border = BorderStroke(0.8.dp, accentColor.copy(alpha = 0.35f)),
+                color = accentColor.copy(alpha = 0.12f),
+                border = BorderStroke(0.8.dp, accentColor.copy(alpha = 0.30f)),
                 modifier = Modifier.size(46.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -241,13 +241,13 @@ internal fun CustomZramGbDialog(
                         ) {
                             rowPresets.forEach { (presetTag, presetMb) ->
                                 val selected = computedMb == presetMb
-                                val chipAccent = if (presetMb == 0) AccentOrange else accentColor
+                                val chipAccent = if (presetMb == 0) SemanticWarn else accentColor
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
-                                    color = if (selected) chipAccent.copy(alpha = 0.18f) else BgElevated,
+                                    color = if (selected) chipAccent.copy(alpha = 0.12f) else BgElevated,
                                     border = BorderStroke(
-                                        if (selected) 1.dp else 0.6.dp,
-                                        if (selected) chipAccent.copy(alpha = 0.65f) else BorderSubtle
+                                        if (selected) 1.dp else 0.8.dp,
+                                        if (selected) chipAccent.copy(alpha = 0.50f) else BorderSubtle
                                     ),
                                     modifier = Modifier
                                         .weight(1f)
@@ -311,7 +311,7 @@ internal fun CustomZramGbDialog(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = accentColor,
                         unfocusedBorderColor = BorderSubtle,
-                        errorBorderColor = AccentRed,
+                        errorBorderColor = SemanticDanger,
                         focusedLabelColor = accentColor,
                         unfocusedLabelColor = TextSecondary,
                         focusedTextColor = TextPrimary,
@@ -335,8 +335,8 @@ internal fun CustomZramGbDialog(
                     },
                     fontSize = 11.sp,
                     color = when {
-                        !isValid && text.isNotEmpty() -> AccentRed
-                        computedMb != null && (computedMb == 0 || computedMb > recommendedMaxMb) -> AccentOrange
+                        !isValid && text.isNotEmpty() -> SemanticDanger
+                        computedMb != null && (computedMb == 0 || computedMb > recommendedMaxMb) -> SemanticWarn
                         else -> TextSecondary
                     },
                     lineHeight = 15.sp

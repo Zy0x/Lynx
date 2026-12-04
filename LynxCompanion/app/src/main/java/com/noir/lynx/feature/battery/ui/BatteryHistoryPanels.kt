@@ -133,6 +133,7 @@ internal fun BatteryHistoryTimePanel(
 ) {
     val points = historySeries.points
     val steps = historySeries.steps
+    val primaryAccent = MaterialTheme.colorScheme.primary
 
     if (points.size >= 2) {
                 val activePoint = scrubbedIndex?.let { points.getOrNull(it) } ?: points.lastOrNull()
@@ -140,7 +141,7 @@ internal fun BatteryHistoryTimePanel(
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = BgElevated,
-                    border = BorderStroke(0.6.dp, if (scrubbedIndex != null) AccentCyan.copy(alpha = 0.7f) else BorderSubtle),
+                    border = BorderStroke(0.8.dp, if (scrubbedIndex != null) primaryAccent.copy(alpha = 0.35f) else BorderSubtle),
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
                 ) {
                     Row(
@@ -156,7 +157,7 @@ internal fun BatteryHistoryTimePanel(
                                 modifier = Modifier
                                     .size(10.dp)
                                     .clip(CircleShape)
-                                    .background(if (activePoint?.isScreenOn == true) AccentGreen else AccentCyan)
+                                    .background(if (activePoint?.isScreenOn == true) primaryAccent else TextSecondary)
                             )
                             Spacer(Modifier.width(8.dp))
                             Column {
@@ -181,14 +182,14 @@ internal fun BatteryHistoryTimePanel(
 
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = if (activePoint?.isScreenOn == true) AccentGreen.copy(alpha = 0.15f) else AccentCyan.copy(alpha = 0.15f),
-                            border = BorderStroke(0.6.dp, if (activePoint?.isScreenOn == true) AccentGreen.copy(alpha = 0.5f) else AccentCyan.copy(alpha = 0.5f))
+                            color = if (activePoint?.isScreenOn == true) primaryAccent.copy(alpha = 0.12f) else BgSurfaceLowest,
+                            border = BorderStroke(0.8.dp, if (activePoint?.isScreenOn == true) primaryAccent.copy(alpha = 0.35f) else BorderSubtle)
                         ) {
                             Text(
                                 text = if (activePoint?.isScreenOn == true) stringResource(R.string.battery_screen_on_tag) else stringResource(R.string.battery_screen_off_tag),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (activePoint?.isScreenOn == true) AccentGreen else AccentCyan,
+                                color = if (activePoint?.isScreenOn == true) primaryAccent else TextSecondary,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
@@ -243,7 +244,7 @@ internal fun BatteryHistoryTimePanel(
                                     text = formatStepAvgDuration(avgActiveStepMs),
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = AccentGreen
+                                    color = TextPrimary
                                 )
                             }
                         }
@@ -260,7 +261,7 @@ internal fun BatteryHistoryTimePanel(
                                     text = formatStepAvgDuration(avgIdleStepMs),
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = AccentCyan
+                                    color = TextPrimary
                                 )
                             }
                         }
@@ -271,7 +272,7 @@ internal fun BatteryHistoryTimePanel(
                     onClick = { onToggleStepsExpanded(!isStepsExpanded) },
                     shape = RoundedCornerShape(10.dp),
                     color = BgElevated,
-                    border = BorderStroke(0.6.dp, if (isStepsExpanded) AccentCyan.copy(alpha = 0.5f) else BorderSubtle),
+                    border = BorderStroke(0.8.dp, if (isStepsExpanded) primaryAccent.copy(alpha = 0.35f) else BorderSubtle),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
@@ -290,7 +291,7 @@ internal fun BatteryHistoryTimePanel(
                             Icon(
                                 imageVector = Icons.Default.History,
                                 contentDescription = null,
-                                tint = if (isStepsExpanded) AccentCyan else TextSecondary,
+                                tint = if (isStepsExpanded) primaryAccent else TextSecondary,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(8.dp))
@@ -316,7 +317,7 @@ internal fun BatteryHistoryTimePanel(
                         Icon(
                             imageVector = if (isStepsExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                             contentDescription = localizedUiText(if (isStepsExpanded) "Tutup" else "Buka"),
-                            tint = if (isStepsExpanded) AccentCyan else TextSecondary,
+                            tint = if (isStepsExpanded) primaryAccent else TextSecondary,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -358,14 +359,14 @@ internal fun BatteryHistoryTimePanel(
                                         Spacer(Modifier.width(8.dp))
                                         Surface(
                                             shape = RoundedCornerShape(5.dp),
-                                            color = if (step.isScreenOn) AccentGreen.copy(alpha = 0.15f) else AccentCyan.copy(alpha = 0.12f),
-                                            border = BorderStroke(0.5.dp, if (step.isScreenOn) AccentGreen.copy(alpha = 0.6f) else AccentCyan.copy(alpha = 0.5f))
+                                            color = if (step.isScreenOn) primaryAccent.copy(alpha = 0.12f) else BgElevated,
+                                            border = BorderStroke(0.6.dp, if (step.isScreenOn) primaryAccent.copy(alpha = 0.35f) else BorderSubtle)
                                         ) {
                                             Text(
                                                 text = if (step.isScreenOn) stringResource(R.string.battery_screen_on_tag) else if (step.isDeviceIdle) stringResource(R.string.battery_deep_doze_tag) else stringResource(R.string.battery_screen_off_tag),
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = if (step.isScreenOn) AccentGreen else AccentCyan,
+                                                color = if (step.isScreenOn) primaryAccent else TextSecondary,
                                                 maxLines = 1,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                             )
@@ -376,7 +377,7 @@ internal fun BatteryHistoryTimePanel(
                                         text = step.durationText,
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (step.isScreenOn) AccentGreen else TextPrimary
+                                        color = if (step.isScreenOn) primaryAccent else TextPrimary
                                     )
                                 }
                             }
@@ -406,6 +407,7 @@ internal fun BatteryHistoryAppPanel(
     onToggleAppsExpanded: (Boolean) -> Unit
 ) {
     // Segment 1: App and system usage (minimal, elegant layout).
+            val primaryAccent = MaterialTheme.colorScheme.primary
             val apps = stats.topDrainApps
             if (apps.isEmpty()) {
                 Surface(
@@ -452,7 +454,7 @@ internal fun BatteryHistoryAppPanel(
                             onClick = { onToggleAppsExpanded(!isAppsExpanded) },
                             shape = RoundedCornerShape(10.dp),
                             color = BgElevated,
-                            border = BorderStroke(0.6.dp, if (isAppsExpanded) AccentCyan.copy(alpha = 0.5f) else BorderSubtle),
+                            border = BorderStroke(0.8.dp, if (isAppsExpanded) primaryAccent.copy(alpha = 0.35f) else BorderSubtle),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
@@ -467,7 +469,7 @@ internal fun BatteryHistoryAppPanel(
                                 Icon(
                                     imageVector = if (isAppsExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                                     contentDescription = null,
-                                    tint = AccentCyan,
+                                    tint = primaryAccent,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(Modifier.width(6.dp))
@@ -475,7 +477,7 @@ internal fun BatteryHistoryAppPanel(
                                     text = if (isAppsExpanded) stringResource(R.string.battery_show_less) else stringResource(R.string.battery_show_more_apps, apps.size - 5),
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = AccentCyan,
+                                    color = primaryAccent,
                                     fontSize = 11.5.sp
                                 )
                             }

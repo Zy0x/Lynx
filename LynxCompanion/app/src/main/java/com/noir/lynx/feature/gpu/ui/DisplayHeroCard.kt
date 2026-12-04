@@ -41,11 +41,7 @@ fun DisplayHeroCard(
     val dcDimming = graphics.dcDimmingEnabled
 
     val primaryColor = MaterialTheme.colorScheme.primary
-    val heroAccent = when {
-        curHz >= 120 -> primaryColor
-        curHz >= 90 -> AccentBlue
-        else -> AccentGreen
-    }
+    val heroAccent = primaryColor
 
     val animatedAccent by animateColorAsState(
         targetValue = heroAccent,
@@ -117,12 +113,12 @@ fun DisplayHeroCard(
 
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = animatedAccent.copy(alpha = 0.12f),
-                    border = BorderStroke(0.5.dp, animatedAccent.copy(alpha = 0.35f))
+                    color = BgElevated,
+                    border = BorderStroke(0.6.dp, BorderSubtle)
                 ) {
                     Text(
                         text = profileTitle,
-                        color = animatedAccent,
+                        color = TextSecondary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -177,12 +173,12 @@ fun DisplayHeroCard(
                 // Refresh Rate Pill
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = animatedAccent.copy(alpha = 0.12f),
-                    border = BorderStroke(0.6.dp, animatedAccent.copy(alpha = 0.35f))
+                    color = BgElevated,
+                    border = BorderStroke(0.6.dp, BorderSubtle)
                 ) {
                     Text(
                         text = "${curHz}Hz",
-                        color = animatedAccent,
+                        color = TextPrimary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
@@ -218,7 +214,7 @@ fun DisplayHeroCard(
                         DisplayMetricTile(
                             label = "Refresh",
                             value = "${curHz}Hz",
-                            valueColor = animatedAccent.copy(alpha = 0.95f),
+                            valueColor = TextPrimary,
                             modifier = Modifier.weight(1f)
                         )
                         DisplayMetricTile(
@@ -236,13 +232,13 @@ fun DisplayHeroCard(
                         DisplayMetricTile(
                             label = "Resolusi",
                             value = resShort,
-                            valueColor = primaryColor.copy(alpha = 0.95f),
+                            valueColor = TextPrimary,
                             modifier = Modifier.weight(1f)
                         )
                         DisplayMetricTile(
                             label = "DC Dimming",
                             value = dcText,
-                            valueColor = if (dcDimming) AccentGreen else TextSecondary,
+                            valueColor = if (dcDimming) SemanticSafe else TextSecondary,
                             modifier = Modifier.weight(1f)
                         )
                     }

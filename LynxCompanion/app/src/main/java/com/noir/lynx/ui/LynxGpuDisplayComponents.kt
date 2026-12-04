@@ -91,7 +91,7 @@ fun PerAppGraphicsHubCard(
     wrapInCard: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val cardAccent = AccentGreen
+    val cardAccent = MaterialTheme.colorScheme.primary
     var showAppPicker by remember { mutableStateOf(false) }
     var editingRule by remember { mutableStateOf<PerAppGraphicsRule?>(null) }
     var pendingDeleteRule by remember { mutableStateOf<PerAppGraphicsRule?>(null) }
@@ -200,7 +200,7 @@ fun PerAppGraphicsHubCard(
                                         Icon(
                                             imageVector = Icons.Default.DeleteOutline,
                                             contentDescription = localizedUiText("Hapus Aturan"),
-                                            tint = AccentRed,
+                                            tint = SemanticDanger,
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
@@ -214,14 +214,14 @@ fun PerAppGraphicsHubCard(
                             ) {
                                 // Driver Type Badge
                                 val (driverLabel, driverColor) = when (rule.driverType) {
-                                    "game" -> Pair("Game Driver", AccentGreen)
-                                    "prerelease" -> Pair("Prerelease Driver", AccentOrange)
+                                    "game" -> Pair("Game Driver", cardAccent)
+                                    "prerelease" -> Pair("Prerelease Driver", SemanticWarn)
                                     else -> Pair("Bawaan Sistem", TextSecondary)
                                 }
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
-                                    color = driverColor.copy(alpha = 0.15f),
-                                    border = BorderStroke(0.6.dp, driverColor.copy(alpha = 0.4f))
+                                    color = if (rule.driverType == "default") BgElevated else driverColor.copy(alpha = 0.12f),
+                                    border = BorderStroke(0.6.dp, if (rule.driverType == "default") BorderSubtle else driverColor.copy(alpha = 0.30f))
                                 ) {
                                     Text(
                                         text = driverLabel,
@@ -234,15 +234,14 @@ fun PerAppGraphicsHubCard(
 
                                 // ANGLE Badge
                                 if (rule.useAngle) {
-                                    val angleAccent = MaterialTheme.colorScheme.primary
                                     Surface(
                                         shape = RoundedCornerShape(6.dp),
-                                        color = angleAccent.copy(alpha = 0.15f),
-                                        border = BorderStroke(0.6.dp, angleAccent.copy(alpha = 0.4f))
+                                        color = cardAccent.copy(alpha = 0.12f),
+                                        border = BorderStroke(0.6.dp, cardAccent.copy(alpha = 0.30f))
                                     ) {
                                         Text(
                                             text = "ANGLE Vulkan",
-                                            color = angleAccent,
+                                            color = cardAccent,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -250,16 +249,16 @@ fun PerAppGraphicsHubCard(
                                     }
                                 }
 
-                                // Refresh Rate Badge
+                                // Refresh Rate Badge (neutral metadata pill)
                                 if (rule.targetRefreshRate > 0) {
                                     Surface(
                                         shape = RoundedCornerShape(6.dp),
-                                        color = AccentBlue.copy(alpha = 0.15f),
-                                        border = BorderStroke(0.6.dp, AccentBlue.copy(alpha = 0.4f))
+                                        color = BgElevated,
+                                        border = BorderStroke(0.6.dp, BorderSubtle)
                                     ) {
                                         Text(
                                             text = "${rule.targetRefreshRate} Hz",
-                                            color = AccentBlue,
+                                            color = TextSecondary,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -405,7 +404,7 @@ fun PerAppGraphicsHubCard(
                                             modifier = Modifier
                                                 .size(32.dp)
                                                 .clip(RoundedCornerShape(7.dp))
-                                                .background(if (app.isGame) AccentGreen.copy(alpha = 0.15f) else BgSurfaceLowest),
+                                                .background(if (app.isGame) cardAccent.copy(alpha = 0.12f) else BgSurfaceLowest),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             AppIconImage(
@@ -453,7 +452,7 @@ fun PerAppGraphicsHubCard(
             message = "Konfigurasi driver dan refresh rate untuk ${target.appName.ifBlank { target.packageName }} akan dikembalikan ke bawaan sistem.",
             confirmLabel = "Hapus Aturan",
             isDestructive = true,
-            accentColor = AccentRed,
+            accentColor = SemanticDanger,
             onConfirm = {
                 onDeleteRule(target.packageName)
                 pendingDeleteRule = null
@@ -517,7 +516,7 @@ fun PerAppGraphicsHubCard(
                         } else {
                             "Paket Game/Prerelease Driver tidak terpasang pada ROM ini — tetap menggunakan driver bawaan sistem."
                         }
-                        Text(driverSubtitle, fontSize = 11.sp, color = if (isGameDriverSupported) TextSecondary else AccentOrange, modifier = Modifier.padding(bottom = 6.dp))
+                        Text(driverSubtitle, fontSize = 11.sp, color = if (isGameDriverSupported) TextSecondary else SemanticWarn, modifier = Modifier.padding(bottom = 6.dp))
                         if (isGameDriverSupported) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf(
@@ -574,7 +573,7 @@ fun PerAppGraphicsHubCard(
                                     ) {
                                         Text(
                                             text = "Bawaan Terkunci",
-                                            color = AccentOrange,
+                                            color = SemanticWarn,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -609,7 +608,7 @@ fun PerAppGraphicsHubCard(
                             ) {
                                 Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                     Text("Translasi ANGLE (OpenGL → Vulkan)", color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                    Text("Tidak didukung pada OS/Hardware ini", color = AccentOrange, fontSize = 11.sp)
+                                    Text("Tidak didukung pada OS/Hardware ini", color = SemanticWarn, fontSize = 11.sp)
                                 }
                                 Surface(
                                     shape = RoundedCornerShape(4.dp),
@@ -647,15 +646,15 @@ fun PerAppGraphicsHubCard(
                                             onClick = { selectedRefreshRate = hz },
                                             modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                                             shape = RoundedCornerShape(8.dp),
-                                            color = if (isSel) AccentBlue.copy(alpha = 0.2f) else BgElevated,
-                                            border = BorderStroke(1.dp, if (isSel) AccentBlue else BorderGlass)
+                                            color = if (isSel) cardAccent.copy(alpha = 0.14f) else BgElevated,
+                                            border = BorderStroke(if (isSel) 1.dp else 0.8.dp, if (isSel) cardAccent.copy(alpha = 0.50f) else BorderSubtle)
                                         ) {
                                             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
                                                 Text(
                                                     text = label,
                                                     fontSize = 11.5.sp,
                                                     fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
-                                                    color = if (isSel) AccentBlue else TextSecondary,
+                                                    color = if (isSel) cardAccent else TextSecondary,
                                                     textAlign = TextAlign.Center
                                                 )
                                             }

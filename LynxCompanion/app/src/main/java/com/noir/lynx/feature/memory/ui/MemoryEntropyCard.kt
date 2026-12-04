@@ -50,6 +50,7 @@ fun MemoryEntropyCard(
     val writeMax = maxOf(128, poolSize)
 
     var showCustomLmkDialog by remember { mutableStateOf(false) }
+    val primary = MaterialTheme.colorScheme.primary
 
     if (showCustomLmkDialog) {
         CustomLmkMinfreeDialog(
@@ -71,29 +72,28 @@ fun MemoryEntropyCard(
             title = "Low Memory Killer (LMK / LMKD)",
             subtitle = "Pengatur batas penutupan aplikasi latar saat RAM hampir penuh",
             icon = Icons.Default.Security,
-            accentColor = AccentCyan,
+            accentColor = primary,
             action = {
                 val badgeText = when {
                     !memoryEntropy.isLmkLegacySupported -> "LMKD USERSPACE"
                     memoryEntropy.isLmkWritable -> "MINFREE AKTIF"
                     else -> "READ-ONLY"
                 }
-                val badgeColor = when {
-                    !memoryEntropy.isLmkLegacySupported -> AccentBlue
-                    memoryEntropy.isLmkWritable -> AccentCyan
-                    else -> TextTertiary
-                }
+                val isMinfreeActive = memoryEntropy.isLmkLegacySupported && memoryEntropy.isLmkWritable
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = badgeColor.copy(alpha = 0.14f),
-                    border = BorderStroke(0.6.dp, badgeColor.copy(alpha = 0.35f))
+                    color = if (isMinfreeActive) primary.copy(alpha = 0.12f) else BgElevated,
+                    border = BorderStroke(
+                        0.8.dp,
+                        if (isMinfreeActive) primary.copy(alpha = 0.30f) else BorderSubtle
+                    )
                 ) {
                     Text(
                         text = badgeText,
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        color = badgeColor,
+                        color = if (isMinfreeActive) primary else TextSecondary,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                     )
                 }
@@ -129,10 +129,18 @@ fun MemoryEntropyCard(
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 if (memoryEntropy.psiMemorySomeAvg10.isNotBlank()) {
-                                    PsiPill("Some ${memoryEntropy.psiMemorySomeAvg10}%", AccentBlue)
+                                    val someVal = memoryEntropy.psiMemorySomeAvg10.toFloatOrNull() ?: 0f
+                                    PsiPill(
+                                        label = "Some ${memoryEntropy.psiMemorySomeAvg10}%",
+                                        isHighPressure = someVal >= 15f
+                                    )
                                 }
                                 if (memoryEntropy.psiMemoryFullAvg10.isNotBlank()) {
-                                    PsiPill("Full ${memoryEntropy.psiMemoryFullAvg10}%", AccentOrange)
+                                    val fullVal = memoryEntropy.psiMemoryFullAvg10.toFloatOrNull() ?: 0f
+                                    PsiPill(
+                                        label = "Full ${memoryEntropy.psiMemoryFullAvg10}%",
+                                        isHighPressure = fullVal >= 5f
+                                    )
                                 }
                             }
                         }
@@ -176,7 +184,7 @@ fun MemoryEntropyCard(
                                     fontSize = 12.sp,
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
-                                    color = AccentCyan
+                                    color = primary
                                 )
                             }
                         }
@@ -194,10 +202,10 @@ fun MemoryEntropyCard(
                         }
 
                         val lmkOptions = listOf(
-                            Triple("conservative", "Multitasking", AccentGreen),
-                            Triple("balanced", "Seimbang", AccentBlue),
-                            Triple("gaming", "Mode Gaming", AccentCyan),
-                            Triple("aggressive", "Lega Maksimal", AccentOrange)
+                            "conservative" to "Multitasking",
+                            "balanced" to "Seimbang",
+                            "gaming" to "Mode Gaming",
+                            "aggressive" to "Lega Maksimal"
                         )
 
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -206,11 +214,11 @@ fun MemoryEntropyCard(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    pair.forEach { (key, label, color) ->
+                                    pair.forEach { (key, label) ->
                                         MemoryOptionChip(
                                             label = label,
                                             selected = activePreset == key,
-                                            accentColor = color,
+                                            accentColor = primary,
                                             onClick = { onApplyLmkPreset(key) },
                                             modifier = Modifier.weight(1f)
                                         )
@@ -221,7 +229,7 @@ fun MemoryEntropyCard(
                             MemoryOptionChip(
                                 label = if (activePreset == "custom") "Atur Manual 6 Tier Minfree (Aktif)" else "Atur Manual 6 Tier Minfree (MB)",
                                 selected = activePreset == "custom",
-                                accentColor = AccentPurple,
+                                accentColor = primary,
                                 onClick = { showCustomLmkDialog = true },
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -243,19 +251,19 @@ fun MemoryEntropyCard(
                 title = "Kernel Entropy Pool (RNG)",
                 subtitle = "Cadangan bit acak kriptografi untuk mempercepat enkripsi & pembukaan sesi aplikasi",
                 icon = Icons.Default.Tune,
-                accentColor = AccentBlue,
+                accentColor = primary,
                 action = {
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = AccentCyanDim,
-                        border = BorderStroke(0.6.dp, AccentCyan.copy(alpha = 0.35f))
+                        color = BgElevated,
+                        border = BorderStroke(0.8.dp, BorderSubtle)
                     ) {
                         Text(
                             text = "$entropyAvail / $poolSize bit",
                             fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = AccentCyan,
+                            color = TextSecondary,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                         )
                     }
@@ -264,7 +272,7 @@ fun MemoryEntropyCard(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     LinearProgressIndicator(
                         progress = { entropyRatio },
-                        color = AccentCyan,
+                        color = primary,
                         trackColor = BgSurfaceLowest,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -296,7 +304,7 @@ fun MemoryEntropyCard(
                             unit = "bit",
                             dialogHint = "Ambang minimum pembacaan data acak (kapasitas: $poolSize bit).",
                             presets = readPresets,
-                            accentColor = AccentCyan,
+                            accentColor = primary,
                             onCommitValue = { newRead ->
                                 onApplyEntropy(newRead, memoryEntropy.writeThreshold)
                             }
@@ -320,7 +328,7 @@ fun MemoryEntropyCard(
                             unit = "bit",
                             dialogHint = "Target pengisian cadangan entropi di latar belakang.",
                             presets = writePresets,
-                            accentColor = AccentBlue,
+                            accentColor = primary,
                             onCommitValue = { newWrite ->
                                 onApplyEntropy(memoryEntropy.readThreshold, newWrite)
                             }
@@ -333,18 +341,21 @@ fun MemoryEntropyCard(
 }
 
 @Composable
-private fun PsiPill(label: String, color: Color) {
+private fun PsiPill(label: String, isHighPressure: Boolean) {
     Surface(
         shape = RoundedCornerShape(8.dp),
-        color = color.copy(alpha = 0.14f),
-        border = BorderStroke(0.6.dp, color.copy(alpha = 0.35f))
+        color = if (isHighPressure) SemanticWarn.copy(alpha = 0.12f) else BgElevated,
+        border = BorderStroke(
+            0.8.dp,
+            if (isHighPressure) SemanticWarn.copy(alpha = 0.35f) else BorderSubtle
+        )
     ) {
         Text(
             text = label,
             fontSize = 11.sp,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
-            color = color,
+            color = if (isHighPressure) SemanticWarn else TextSecondary,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         )
     }
@@ -356,6 +367,7 @@ private fun CustomLmkMinfreeDialog(
     onDismiss: () -> Unit,
     onConfirm: (List<Int>) -> Unit
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     val tierLabels = listOf(
         "Foreground",
         "Visible",
@@ -380,15 +392,15 @@ private fun CustomLmkMinfreeDialog(
         icon = {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = AccentPurple.copy(alpha = 0.14f),
-                border = BorderStroke(0.8.dp, AccentPurple.copy(alpha = 0.35f)),
+                color = primary.copy(alpha = 0.12f),
+                border = BorderStroke(0.8.dp, primary.copy(alpha = 0.30f)),
                 modifier = Modifier.size(46.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Default.Edit,
                         contentDescription = null,
-                        tint = AccentPurple,
+                        tint = primary,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -437,9 +449,9 @@ private fun CustomLmkMinfreeDialog(
                                 label = { Text("$label (MB)", fontSize = 11.sp) },
                                 isError = !validItem,
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = AccentPurple,
+                                    focusedBorderColor = primary,
                                     unfocusedBorderColor = BorderSubtle,
-                                    focusedLabelColor = AccentPurple,
+                                    focusedLabelColor = primary,
                                     unfocusedLabelColor = TextSecondary,
                                     focusedTextColor = TextPrimary,
                                     unfocusedTextColor = TextPrimary
@@ -459,7 +471,7 @@ private fun CustomLmkMinfreeDialog(
                 },
                 enabled = allValid,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = AccentPurple,
+                    containerColor = primary,
                     contentColor = BgDeepOled
                 ),
                 shape = RoundedCornerShape(10.dp),

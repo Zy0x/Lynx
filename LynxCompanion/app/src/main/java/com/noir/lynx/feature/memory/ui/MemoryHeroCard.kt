@@ -46,10 +46,11 @@ internal fun MemoryHeroCard(
     val ramAvailMb = (ramTotalMb - ramUsedMb).coerceAtLeast(0)
     val ramRatio = if (ramTotalMb > 0) (ramUsedMb.toFloat() / ramTotalMb.toFloat()).coerceIn(0f, 1f) else 0f
     val ramPercent = (ramRatio * 100f).toInt()
+    val primary = MaterialTheme.colorScheme.primary
     val ramHealthColor = when {
-        ramPercent >= 85 -> AccentOrange
-        ramPercent >= 70 -> AccentCyan
-        else -> AccentGreen
+        ramPercent >= 85 -> SemanticWarn
+        ramPercent >= 70 -> primary
+        else -> SemanticSafe
     }
 
     // ── ZRAM Swap (strictly isolated section in GB) ──
@@ -64,11 +65,9 @@ internal fun MemoryHeroCard(
     val swappiness = uiState.vmAdvanced.swappiness
     val zramColor = when {
         zramTotalMb <= 0 -> TextTertiary
-        zramPercent >= 85 -> AccentOrange
-        else -> AccentPurple
+        zramPercent >= 85 -> SemanticWarn
+        else -> primary
     }
-
-    val activeAccent = MaterialTheme.colorScheme.primary
 
     Surface(
         shape = RoundedCornerShape(18.dp),
@@ -77,7 +76,7 @@ internal fun MemoryHeroCard(
             0.8.dp,
             Brush.verticalGradient(
                 listOf(
-                    activeAccent.copy(alpha = 0.28f),
+                    primary.copy(alpha = 0.28f),
                     BorderGlass
                 )
             )
@@ -113,7 +112,7 @@ internal fun MemoryHeroCard(
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = ramHealthColor.copy(alpha = 0.12f),
-                        border = BorderStroke(0.6.dp, ramHealthColor.copy(alpha = 0.35f))
+                        border = BorderStroke(0.8.dp, ramHealthColor.copy(alpha = 0.30f))
                     ) {
                         Text(
                             text = "$ramPercent% Terpakai",
@@ -139,7 +138,7 @@ internal fun MemoryHeroCard(
                             Icon(
                                 imageVector = Icons.Default.Memory,
                                 contentDescription = null,
-                                tint = AccentCyan,
+                                tint = primary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -176,7 +175,7 @@ internal fun MemoryHeroCard(
                             .fillMaxWidth(ramRatio.coerceAtLeast(0.02f))
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(3.dp))
-                            .background(Brush.horizontalGradient(listOf(AccentBlue, ramHealthColor)))
+                            .background(Brush.horizontalGradient(listOf(primary.copy(alpha = 0.72f), ramHealthColor)))
                     )
                 }
             }
@@ -205,8 +204,11 @@ internal fun MemoryHeroCard(
                     }
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = zramColor.copy(alpha = 0.12f),
-                        border = BorderStroke(0.6.dp, zramColor.copy(alpha = 0.35f))
+                        color = if (zramTotalMb > 0) zramColor.copy(alpha = 0.12f) else BgElevated,
+                        border = BorderStroke(
+                            0.8.dp,
+                            if (zramTotalMb > 0) zramColor.copy(alpha = 0.30f) else BorderSubtle
+                        )
                     ) {
                         Text(
                             text = if (zramTotalMb > 0) {
@@ -214,7 +216,7 @@ internal fun MemoryHeroCard(
                             } else {
                                 "NONAKTIF"
                             },
-                            color = zramColor,
+                            color = if (zramTotalMb > 0) zramColor else TextSecondary,
                             fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
@@ -283,7 +285,7 @@ internal fun MemoryHeroCard(
                                 .fillMaxWidth(zramRatio.coerceAtLeast(0.02f))
                                 .fillMaxHeight()
                                 .clip(RoundedCornerShape(3.dp))
-                                .background(Brush.horizontalGradient(listOf(AccentCyan, zramColor)))
+                                .background(Brush.horizontalGradient(listOf(primary.copy(alpha = 0.72f), zramColor)))
                         )
                     }
                 }
@@ -294,7 +296,7 @@ internal fun MemoryHeroCard(
                 text = if (uiState.isCleaningRam) "Membersihkan Cache Latar..." else "Bersihkan Cache & Buffer RAM",
                 icon = Icons.Default.CleaningServices,
                 isLoading = uiState.isCleaningRam,
-                accentColor = activeAccent,
+                accentColor = primary,
                 onClick = { viewModel.cleanRam() }
             )
         }

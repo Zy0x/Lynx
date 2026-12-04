@@ -231,7 +231,7 @@ fun SettingsTabContent(
             if (feedbackBanner != null) {
                 item(key = "feedback_banner") {
                     val (isErr, msg) = feedbackBanner!!
-                    val bannerColor = if (isErr) AccentRed else AccentGreen
+                    val bannerColor = if (isErr) SemanticDanger else SemanticSafe
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = bannerColor.copy(alpha = 0.14f),
@@ -292,7 +292,7 @@ fun SettingsTabContent(
                         color = BgElevated,
                         border = BorderStroke(
                             0.8.dp,
-                            if (daemonRunning) AccentGreen.copy(alpha = 0.35f) else AccentRed.copy(alpha = 0.4f)
+                            if (daemonRunning) SemanticSafe.copy(alpha = 0.30f) else SemanticDanger.copy(alpha = 0.35f)
                         ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -305,7 +305,7 @@ fun SettingsTabContent(
                                 modifier = Modifier
                                     .size(10.dp)
                                     .clip(CircleShape)
-                                    .background(if (daemonRunning) AccentGreen else AccentRed)
+                                    .background(if (daemonRunning) SemanticSafe else SemanticDanger)
                             )
                             Column(Modifier.weight(1f)) {
                                 Text(
@@ -372,19 +372,19 @@ fun SettingsTabContent(
                     EcosystemInfoRow(
                         label = "Manajer Root",
                         value = rootText,
-                        valueColor = if (rootEnv?.isRootGranted == true) AccentGreen else AccentRed
+                        valueColor = if (rootEnv?.isRootGranted == true) SemanticSafe else SemanticDanger
                     )
                     HorizontalDivider(color = BorderGlass.copy(alpha = 0.35f))
                     EcosystemInfoRow(
                         label = "Arsitektur Chipset",
                         value = spoofingText,
-                        valueColor = if (isSpoofed) AccentOrange else AccentCyan
+                        valueColor = if (isSpoofed) SemanticWarn else currentAccent
                     )
                     HorizontalDivider(color = BorderGlass.copy(alpha = 0.35f))
                     EcosystemInfoRow(
                         label = "SELinux",
                         value = selinuxVal,
-                        valueColor = if (selinuxVal.equals("Enforcing", ignoreCase = true)) AccentGreen else AccentOrange
+                        valueColor = if (selinuxVal.equals("Enforcing", ignoreCase = true)) SemanticSafe else SemanticWarn
                     )
                 }
             }
@@ -593,7 +593,7 @@ fun SettingsTabContent(
                             title = "Salin Ringkasan Diagnostik",
                             subtitle = "Salin profil aktif, SoC, versi modul & status sistem ke papan klip",
                             icon = Icons.Default.ContentCopy,
-                            accent = AccentBlue,
+                            accent = currentAccent,
                             enabled = !isConfigBusy,
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -605,7 +605,7 @@ fun SettingsTabContent(
                             title = "Cadangkan Konfigurasi Lynx",
                             subtitle = "Simpan config.json & aturan per-aplikasi ke /sdcard/Lynx/",
                             icon = Icons.Default.Backup,
-                            accent = AccentGreen,
+                            accent = currentAccent,
                             enabled = !isConfigBusy,
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -637,7 +637,7 @@ fun SettingsTabContent(
                                 title = "Pulihkan Cadangan Konfigurasi",
                                 subtitle = "Timpa config.json aktif dengan cadangan dari /sdcard/Lynx/",
                                 icon = Icons.Default.RestorePage,
-                                accent = AccentOrange,
+                                accent = SemanticWarn,
                                 enabled = !isConfigBusy,
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -650,7 +650,7 @@ fun SettingsTabContent(
                             title = "Reset Konfigurasi Lynx ke Default",
                             subtitle = "Kembalikan semua profil, tuning & lock ke standar awal (aman tanpa ubah partisi)",
                             icon = Icons.Default.RestartAlt,
-                            accent = AccentRed,
+                            accent = SemanticDanger,
                             enabled = !isConfigBusy,
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -675,13 +675,13 @@ fun SettingsTabContent(
                 "Pulihkan Cadangan Konfigurasi?",
                 "Konfigurasi Lynx aktif saat ini akan digantikan oleh berkas cadangan di /sdcard/Lynx/lynx_config_backup.json dan profil akan disinkronkan ulang.",
                 "Pulihkan",
-                AccentOrange
+                SemanticWarn
             )
             SettingsConfirmAction.RESET_CONFIG_DEFAULT -> Quad(
                 "Reset Konfigurasi ke Default?",
                 "Seluruh setelan pada config.json akan diatur ulang ke standar Seimbang (Balance) yang aman. Partisi sistem dan cadangan di /sdcard/Lynx/ tidak akan dihapus.",
                 "Reset Default",
-                AccentRed
+                SemanticDanger
             )
         }
 

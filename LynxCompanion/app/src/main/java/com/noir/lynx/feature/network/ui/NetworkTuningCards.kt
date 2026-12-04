@@ -37,6 +37,7 @@ internal fun RadioEngineCard(
 ) {
     val state = uiState.state
     val engine = uiState.networkEngineInfo
+    val primary = MaterialTheme.colorScheme.primary
 
     val radioTitle = when (engine.radioVendor) {
         "mediatek_proc" -> "Optimasi Driver Radio MediaTek"
@@ -59,7 +60,7 @@ internal fun RadioEngineCard(
         title = "Optimasi Sinyal & Radio Wi-Fi",
         subtitle = "Stabilkan respon sinyal, redam gangguan scan & siaga seluler",
         icon = Icons.Default.Router,
-        accentColor = AccentBlue,
+        accentColor = primary,
         modifier = modifier
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -112,12 +113,19 @@ internal fun RadioEngineCard(
             if (engine.supportsHwRadio) {
                 LynxSectionDivider()
 
-                LynxSectionHeader(
-                    title = radioTitle,
-                    subtitle = engine.radioLabel,
-                    badgeText = "TERSEDIA",
-                    accentColor = AccentOrange
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    LynxSectionHeader(
+                        title = radioTitle,
+                        subtitle = engine.radioLabel,
+                        accentColor = primary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    NetworkNeutralBadge("TERSEDIA")
+                }
 
                 LynxSwitch(
                     label = "Akselerasi Driver Radio Hardware",
@@ -129,7 +137,7 @@ internal fun RadioEngineCard(
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = BgSurfaceLowest,
-                    border = BorderStroke(0.6.dp, BorderSubtle),
+                    border = BorderStroke(0.8.dp, BorderSubtle),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -143,7 +151,7 @@ internal fun RadioEngineCard(
                             color = TextSecondary,
                             modifier = Modifier.weight(1f).padding(end = 8.dp)
                         )
-                        LynxCapabilityBadge("OTOMATIS", AccentBlue)
+                        NetworkNeutralBadge("OTOMATIS")
                     }
                 }
             }
@@ -159,6 +167,7 @@ internal fun KernelNetworkStackCard(
 ) {
     val state = uiState.state
     val engine = uiState.networkEngineInfo
+    val primary = MaterialTheme.colorScheme.primary
     val currentAlg = uiState.currentTcpCongestion
         .ifBlank { engine.currentAlgo }
         .ifBlank { state.network.tcpCongestion }
@@ -170,18 +179,27 @@ internal fun KernelNetworkStackCard(
         title = "Optimasi Protokol & Jalur Data",
         subtitle = "Atur algoritma kecepatan, antrean paket & kapasitas memori jaringan",
         icon = Icons.Default.NetworkCheck,
-        accentColor = AccentCyan,
+        accentColor = primary,
         modifier = modifier
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             HorizontalDivider(color = BorderSubtle, thickness = 0.7.dp)
 
-            LynxSectionHeader(
-                title = "Algoritma Transmisi (TCP)",
-                subtitle = "Mengatur cara pengiriman data agar cepat dan tahan gangguan sinyal",
-                badgeText = if (currentAlg.isNotBlank()) currentAlg.uppercase() else null,
-                accentColor = AccentCyan
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                LynxSectionHeader(
+                    title = "Algoritma Transmisi (TCP)",
+                    subtitle = "Mengatur cara pengiriman data agar cepat dan tahan gangguan sinyal",
+                    accentColor = primary,
+                    modifier = Modifier.weight(1f)
+                )
+                if (currentAlg.isNotBlank()) {
+                    NetworkNeutralBadge(currentAlg.uppercase())
+                }
+            }
 
             if (algs.isEmpty()) {
                 UnsupportedBadge(
@@ -216,10 +234,10 @@ internal fun KernelNetworkStackCard(
                                 onClick = { viewModel.setTcpCongestion(alg) },
                                 modifier = Modifier.weight(1f).heightIn(min = 56.dp),
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (isActive) AccentCyan.copy(alpha = 0.16f) else BgSurfaceLowest,
+                                color = if (isActive) primary.copy(alpha = 0.12f) else BgSurfaceLowest,
                                 border = BorderStroke(
-                                    if (isActive) 1.3.dp else 0.7.dp,
-                                    if (isActive) AccentCyan else BorderSubtle
+                                    if (isActive) 1.dp else 0.8.dp,
+                                    if (isActive) primary.copy(alpha = 0.50f) else BorderSubtle
                                 )
                             ) {
                                 Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -230,14 +248,14 @@ internal fun KernelNetworkStackCard(
                                     ) {
                                         Text(
                                             text = info?.first ?: alg.uppercase(),
-                                            color = if (isActive) AccentCyan else TextPrimary,
+                                            color = if (isActive) primary else TextPrimary,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 12.sp
                                         )
                                         if (isActive) {
-                                            LynxCapabilityBadge("AKTIF", AccentCyan)
+                                            LynxCapabilityBadge("AKTIF", primary)
                                         } else if (isRecommended) {
-                                            LynxCapabilityBadge("REKOM", AccentGreen)
+                                            NetworkNeutralBadge("REKOM")
                                         }
                                     }
                                     Text(
@@ -258,14 +276,14 @@ internal fun KernelNetworkStackCard(
                 if (currentAlg.startsWith("bbr", ignoreCase = true) && currentQdisc == "pfifo_fast") {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = AccentOrange.copy(alpha = 0.09f),
-                        border = BorderStroke(0.6.dp, AccentOrange.copy(alpha = 0.35f)),
+                        color = SemanticWarn.copy(alpha = 0.12f),
+                        border = BorderStroke(0.8.dp, SemanticWarn.copy(alpha = 0.35f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = "Tips BBR: BBR bekerja paling stabil jika dipasangkan dengan qdisc 'fq' atau 'fq_codel', bukan pfifo_fast.",
                             fontSize = 11.sp,
-                            color = AccentOrange,
+                            color = SemanticWarn,
                             lineHeight = 15.sp,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                         )
@@ -275,12 +293,21 @@ internal fun KernelNetworkStackCard(
 
             LynxSectionDivider()
 
-            LynxSectionHeader(
-                title = "Pengatur Antrean Paket (Anti-Lag)",
-                subtitle = "Mencegah ping melonjak saat jaringan sedang dipakai mengunduh atau mengunggah",
-                badgeText = currentQdisc.ifBlank { null }?.uppercase(),
-                accentColor = AccentPurple
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                LynxSectionHeader(
+                    title = "Pengatur Antrean Paket (Anti-Lag)",
+                    subtitle = "Mencegah ping melonjak saat jaringan sedang dipakai mengunduh atau mengunggah",
+                    accentColor = primary,
+                    modifier = Modifier.weight(1f)
+                )
+                if (currentQdisc.isNotBlank()) {
+                    NetworkNeutralBadge(currentQdisc.uppercase())
+                }
+            }
 
             if (qdiscs.isEmpty()) {
                 UnsupportedBadge(
@@ -301,8 +328,8 @@ internal fun KernelNetworkStackCard(
                                 Surface(
                                     onClick = { viewModel.setNetworkQdisc(q) },
                                     shape = RoundedCornerShape(10.dp),
-                                    color = if (selected) AccentPurple.copy(alpha = 0.16f) else BgSurfaceLowest,
-                                    border = BorderStroke(if (selected) 1.2.dp else 0.7.dp, if (selected) AccentPurple else BorderSubtle),
+                                    color = if (selected) primary.copy(alpha = 0.12f) else BgSurfaceLowest,
+                                    border = BorderStroke(if (selected) 1.dp else 0.8.dp, if (selected) primary.copy(alpha = 0.50f) else BorderSubtle),
                                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
@@ -311,7 +338,7 @@ internal fun KernelNetworkStackCard(
                                             fontSize = 11.5.sp,
                                             fontFamily = FontFamily.Monospace,
                                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (selected) AccentPurple else TextPrimary,
+                                            color = if (selected) primary else TextPrimary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -326,12 +353,21 @@ internal fun KernelNetworkStackCard(
 
             LynxSectionDivider()
 
-            LynxSectionHeader(
-                title = "Memori & Jalur Koneksi Lanjutan",
-                subtitle = "Pemerataan beban prosesor, kapasitas buffer & prioritas koneksi",
-                badgeText = engine.ramTierLabel.ifBlank { null },
-                accentColor = AccentBlue
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                LynxSectionHeader(
+                    title = "Memori & Jalur Koneksi Lanjutan",
+                    subtitle = "Pemerataan beban prosesor, kapasitas buffer & prioritas koneksi",
+                    accentColor = primary,
+                    modifier = Modifier.weight(1f)
+                )
+                if (engine.ramTierLabel.isNotBlank()) {
+                    NetworkNeutralBadge(engine.ramTierLabel)
+                }
+            }
 
             LynxSwitch(
                 label = "Pemerataan Beban Jaringan CPU",
@@ -394,11 +430,12 @@ internal fun PrivateDnsCard(
     val activeCatalogItem = remember(uiState.privateDnsMode, uiState.privateDnsSpecifier) {
         if (uiState.privateDnsMode == "hostname") findDnsCatalogEntry(uiState.privateDnsSpecifier) else null
     }
+    val primary = MaterialTheme.colorScheme.primary
     val quickFavorites = remember {
         listOf(
-            Triple("Cloudflare", "1dot1dot1dot1.cloudflare-dns.com", AccentCyan),
-            Triple("Google", "dns.google", AccentBlue),
-            Triple("AdGuard", "dns.adguard-dns.com", AccentGreen)
+            "Cloudflare" to "1dot1dot1dot1.cloudflare-dns.com",
+            "Google" to "dns.google",
+            "AdGuard" to "dns.adguard-dns.com"
         )
     }
 
@@ -406,22 +443,15 @@ internal fun PrivateDnsCard(
         title = "Private DNS & Pemblokir Iklan",
         subtitle = "Amankan koneksi DNS, saring iklan, atau pilih server tercepat",
         icon = Icons.Default.Dns,
-        accentColor = AccentCyan,
+        accentColor = primary,
         action = {
             val isDot = uiState.privateDnsMode == "hostname"
             val isAuto = uiState.privateDnsMode == "opportunistic"
-            LynxCapabilityBadge(
-                text = when {
-                    isDot -> "🔒 TLS AKTIF"
-                    isAuto -> "⚡ OTOMATIS"
-                    else -> "○ ISP/OFF"
-                },
-                color = when {
-                    isDot -> AccentCyan
-                    isAuto -> AccentBlue
-                    else -> TextSecondary
-                }
-            )
+            when {
+                isDot -> LynxCapabilityBadge("🔒 TLS AKTIF", SemanticSafe)
+                isAuto -> LynxCapabilityBadge("⚡ OTOMATIS", primary)
+                else -> NetworkNeutralBadge("○ ISP/OFF")
+            }
         },
         modifier = modifier
     ) {
@@ -472,7 +502,7 @@ internal fun PrivateDnsCard(
                     }
                     if (activeRtt != null) {
                         val txt = if (activeRtt > 0f) "${"%.0f".format(Locale.US, activeRtt)} ms" else "Timeout"
-                        val clr = if (activeRtt > 0f && activeRtt <= 45f) AccentGreen else if (activeRtt > 0f) AccentOrange else AccentRed
+                        val clr = if (activeRtt > 0f && activeRtt <= 45f) SemanticSafe else if (activeRtt > 0f) SemanticWarn else SemanticDanger
                         LynxCapabilityBadge(txt, clr)
                     }
                 }
@@ -488,18 +518,17 @@ internal fun PrivateDnsCard(
                     "opportunistic" to "Otomatis"
                 ).forEach { (modeKey, modeLabel) ->
                     val selected = uiState.privateDnsMode == modeKey
-                    val clr = if (modeKey == "opportunistic") AccentBlue else TextSecondary
                     Surface(
                         onClick = { viewModel.setPrivateDns(modeKey, "") },
                         shape = RoundedCornerShape(10.dp),
-                        color = if (selected) clr.copy(alpha = 0.16f) else BgSurfaceLowest,
-                        border = BorderStroke(if (selected) 1.2.dp else 0.7.dp, if (selected) clr else BorderSubtle),
+                        color = if (selected) primary.copy(alpha = 0.12f) else BgSurfaceLowest,
+                        border = BorderStroke(if (selected) 1.dp else 0.8.dp, if (selected) primary.copy(alpha = 0.50f) else BorderSubtle),
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
                             Text(
                                 text = modeLabel,
-                                color = if (selected) TextPrimary else TextSecondary,
+                                color = if (selected) primary else TextSecondary,
                                 fontSize = 11.5.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                 maxLines = 1,
@@ -515,20 +544,20 @@ internal fun PrivateDnsCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                quickFavorites.forEach { (shortLabel, host, clr) ->
+                quickFavorites.forEach { (shortLabel, host) ->
                     val selected = uiState.privateDnsMode == "hostname" &&
                         uiState.privateDnsSpecifier.equals(host, ignoreCase = true)
                     Surface(
                         onClick = { viewModel.setPrivateDns("hostname", host) },
                         shape = RoundedCornerShape(10.dp),
-                        color = if (selected) clr.copy(alpha = 0.16f) else BgSurfaceLowest,
-                        border = BorderStroke(if (selected) 1.2.dp else 0.7.dp, if (selected) clr else BorderSubtle),
+                        color = if (selected) primary.copy(alpha = 0.12f) else BgSurfaceLowest,
+                        border = BorderStroke(if (selected) 1.dp else 0.8.dp, if (selected) primary.copy(alpha = 0.50f) else BorderSubtle),
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
                             Text(
                                 text = shortLabel,
-                                color = if (selected) clr else TextPrimary,
+                                color = if (selected) primary else TextPrimary,
                                 fontSize = 11.5.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                 maxLines = 1,
@@ -543,8 +572,8 @@ internal fun PrivateDnsCard(
             Surface(
                 onClick = { showDnsCatalogSheet = true },
                 shape = RoundedCornerShape(12.dp),
-                color = AccentCyan.copy(alpha = 0.14f),
-                border = BorderStroke(0.8.dp, AccentCyan.copy(alpha = 0.45f)),
+                color = primary.copy(alpha = 0.12f),
+                border = BorderStroke(0.8.dp, primary.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             ) {
                 Row(
@@ -553,15 +582,15 @@ internal fun PrivateDnsCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Default.Dns, contentDescription = null, tint = AccentCyan, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Dns, contentDescription = null, tint = primary, modifier = Modifier.size(18.dp))
                         Text(
                             text = "Buka Katalog DNS (${PRIVATE_DNS_CATALOG.size} Server) & Custom",
-                            color = AccentCyan,
+                            color = primary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
-                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = AccentCyan, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = primary, modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -574,13 +603,9 @@ internal fun AdbKeepAliveCard(
     viewModel: LynxViewModel,
     modifier: Modifier = Modifier
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     val isPortLocked = uiState.adbKeepAliveEnabled && uiState.isAdbListening
     val isPortRestoring = uiState.adbKeepAliveEnabled && !uiState.isAdbListening
-    val badgeColor = when {
-        isPortLocked -> AccentGreen
-        isPortRestoring -> AccentOrange
-        else -> TextSecondary
-    }
     val badgeText = when {
         isPortLocked -> "● LOCKED :${uiState.adbPort}"
         isPortRestoring -> "⚡ PULIHKAN :${uiState.adbPort}"
@@ -591,8 +616,14 @@ internal fun AdbKeepAliveCard(
         title = "Kunci Koneksi ADB Nirkabel",
         subtitle = "Jaga sambungan ADB Wi-Fi tetap aktif meski layar ponsel mati",
         icon = Icons.Default.Terminal,
-        accentColor = AccentGreen,
-        action = { LynxCapabilityBadge(text = badgeText, color = badgeColor) },
+        accentColor = primary,
+        action = {
+            when {
+                isPortLocked -> LynxCapabilityBadge(text = badgeText, color = SemanticSafe)
+                isPortRestoring -> LynxCapabilityBadge(text = badgeText, color = SemanticWarn)
+                else -> NetworkNeutralBadge(text = badgeText)
+            }
+        },
         modifier = modifier
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -610,7 +641,7 @@ internal fun AdbKeepAliveCard(
             LynxSectionHeader(
                 title = "Pilihan Port ADB (1024 – 65535)",
                 subtitle = "Pilih port standar atau masukkan nomor port khusus",
-                accentColor = AccentGreen
+                accentColor = primary
             )
 
             Row(
@@ -622,8 +653,8 @@ internal fun AdbKeepAliveCard(
                     Surface(
                         onClick = { viewModel.applyAdbCustomPort(presetPort.toString()) },
                         shape = RoundedCornerShape(10.dp),
-                        color = if (isSelected) AccentGreen.copy(alpha = 0.16f) else BgSurfaceLowest,
-                        border = BorderStroke(if (isSelected) 1.2.dp else 0.7.dp, if (isSelected) AccentGreen else BorderSubtle),
+                        color = if (isSelected) primary.copy(alpha = 0.12f) else BgSurfaceLowest,
+                        border = BorderStroke(if (isSelected) 1.dp else 0.8.dp, if (isSelected) primary.copy(alpha = 0.50f) else BorderSubtle),
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) {
                         Box(
@@ -632,7 +663,7 @@ internal fun AdbKeepAliveCard(
                         ) {
                             Text(
                                 text = label,
-                                color = if (isSelected) AccentGreen else TextSecondary,
+                                color = if (isSelected) primary else TextSecondary,
                                 fontSize = 11.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 maxLines = 1,
@@ -662,10 +693,10 @@ internal fun AdbKeepAliveCard(
                         color = TextPrimary
                     ),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = AccentGreen,
-                        unfocusedBorderColor = BorderGlass,
-                        focusedContainerColor = Color(0xFF0A0C12),
-                        unfocusedContainerColor = Color(0xFF0A0C12)
+                        focusedBorderColor = primary,
+                        unfocusedBorderColor = BorderSubtle,
+                        focusedContainerColor = BgDeepOled,
+                        unfocusedContainerColor = BgDeepOled
                     )
                 )
 
@@ -673,10 +704,10 @@ internal fun AdbKeepAliveCard(
                     onClick = { viewModel.applyAdbCustomPort(uiState.adbPortInput) },
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = AccentGreen.copy(alpha = 0.2f),
-                        contentColor = AccentGreen
+                        containerColor = primary.copy(alpha = 0.12f),
+                        contentColor = primary
                     ),
-                    border = BorderStroke(1.dp, AccentGreen.copy(alpha = 0.45f)),
+                    border = BorderStroke(0.8.dp, primary.copy(alpha = 0.35f)),
                     modifier = Modifier.heightIn(min = 48.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
                 ) {
@@ -695,7 +726,7 @@ internal fun AdbKeepAliveCard(
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = BgSurfaceLowest,
-                        border = BorderStroke(0.7.dp, BorderSubtle),
+                        border = BorderStroke(0.8.dp, BorderSubtle),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -708,13 +739,13 @@ internal fun AdbKeepAliveCard(
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = AccentCyan
+                                color = primary
                             )
                             Text(
                                 text = if (uiState.isAdbListening) "Tersambung" else "Memulihkan...",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (uiState.isAdbListening) AccentGreen else AccentOrange
+                                color = if (uiState.isAdbListening) SemanticSafe else SemanticWarn
                             )
                         }
                     }

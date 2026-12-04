@@ -285,7 +285,7 @@ private fun DashboardHeaderCard(
                             onClick = onNavigateToProfilesCatalog,
                             shape = RoundedCornerShape(10.dp),
                             color = BgElevated,
-                            border = BorderStroke(0.8.dp, AccentOrange.copy(alpha = 0.45f)),
+                            border = BorderStroke(0.8.dp, currentAccent.copy(alpha = 0.32f)),
                             modifier = Modifier.defaultMinSize(minHeight = 44.dp)
                         ) {
                             Row(
@@ -294,7 +294,7 @@ private fun DashboardHeaderCard(
                             ) {
                                 Text(
                                     text = "Kustom",
-                                    color = AccentOrange,
+                                    color = currentAccent,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "liga 0, dlig 0, calt 0")
@@ -303,7 +303,7 @@ private fun DashboardHeaderCard(
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                                     contentDescription = localizedUiText("Buka Profil Kustom"),
-                                    tint = AccentOrange,
+                                    tint = currentAccent,
                                     modifier = Modifier.size(14.dp)
                                 )
                             }
@@ -396,11 +396,7 @@ private fun DashboardHeaderCard(
                 }
 
                 if (isAutoProfile || hasOverrides || isAutoRunning) {
-                    val pillAccent = when {
-                        hasOverrides -> AccentOrange
-                        isAutoProfile -> AccentCyan
-                        else -> AccentGreen
-                    }
+                    val pillAccent = if (hasOverrides) SemanticWarn else currentAccent
                     val pillIcon = when {
                         hasOverrides -> Icons.Default.SportsEsports
                         isAutoProfile -> Icons.Default.AutoMode
@@ -420,9 +416,9 @@ private fun DashboardHeaderCard(
 
                     Surface(
                         onClick = onNavigateToProfilesCatalog,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = BgElevated,
-                        border = BorderStroke(0.8.dp, pillAccent.copy(alpha = 0.45f)),
+                        border = BorderStroke(0.8.dp, BorderSubtle),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 10.dp)
@@ -505,10 +501,10 @@ private fun DashboardHeaderCard(
 
                 // ── BARIS 2: 4-Way Segmented Kernel Performance Profiles ──
                 val standardProfiles = listOf(
-                    HeaderModeItem("powersave", "Hemat", "Efisien", Color(0xFF10B981), Icons.Default.BatteryChargingFull),
-                    HeaderModeItem("balance", "Seimbang", if (isAutoProfile) "Auto (AI)" else "Harian", if (isAutoProfile) currentAccent else AccentBlue, Icons.Default.Tune),
-                    HeaderModeItem("performance", "Performa", "Gaming", AccentOrange, Icons.Default.Speed),
-                    HeaderModeItem("extreme", "Extreme", "Maksimal", AccentRed, Icons.Default.LocalFireDepartment),
+                    HeaderModeItem("powersave", "Hemat", "Efisien", currentAccent, Icons.Default.BatteryChargingFull),
+                    HeaderModeItem("balance", "Seimbang", if (isAutoProfile) "Auto (AI)" else "Harian", currentAccent, Icons.Default.Tune),
+                    HeaderModeItem("performance", "Performa", "Gaming", currentAccent, Icons.Default.Speed),
+                    HeaderModeItem("extreme", "Extreme", "Maksimal", SemanticDanger, Icons.Default.LocalFireDepartment),
                 )
 
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -524,13 +520,13 @@ private fun DashboardHeaderCard(
                                     val isPhysicallyActive = activeProfile.equals(item.id, ignoreCase = true)
                                     val isSelected = if (isAutoProfile) (item.id == "balance") else isPhysicallyActive
                                     val animatedBgColor by animateColorAsState(
-                                        targetValue = if (isSelected) item.accentColor.copy(alpha = 0.18f) else BgElevated,
-                                        animationSpec = tween(durationMillis = 150),
+                                        targetValue = if (isSelected) item.accentColor.copy(alpha = 0.13f) else BgElevated,
+                                        animationSpec = tween(durationMillis = 180),
                                         label = "mode_bg_${item.id}"
                                     )
                                     val animatedBorderColor by animateColorAsState(
-                                        targetValue = if (isSelected) item.accentColor else BorderSubtle,
-                                        animationSpec = tween(durationMillis = 150),
+                                        targetValue = if (isSelected) item.accentColor.copy(alpha = 0.55f) else BorderSubtle,
+                                        animationSpec = tween(durationMillis = 180),
                                         label = "mode_border_${item.id}"
                                     )
                                     Surface(
@@ -544,7 +540,7 @@ private fun DashboardHeaderCard(
                                         shape = RoundedCornerShape(12.dp),
                                         color = animatedBgColor,
                                         border = BorderStroke(
-                                            width = if (isSelected) 1.4.dp else 0.8.dp,
+                                            width = if (isSelected) 1.dp else 0.8.dp,
                                             color = animatedBorderColor
                                         ),
                                         modifier = Modifier

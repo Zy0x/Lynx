@@ -72,6 +72,7 @@ fun MemoryVmZramCard(
     val liveAlgo = uiState.zramCompAlgorithm.ifBlank { kernelAlgos.firstOrNull().orEmpty() }
     val swappinessMax = uiState.vmAdvanced.swappinessMax.coerceAtLeast(100)
 
+    val primary = MaterialTheme.colorScheme.primary
     var stagedAlgo by remember(liveAlgo) { mutableStateOf(liveAlgo) }
     var stagedZramMb by remember(liveZramMb) { mutableIntStateOf(liveZramMb) }
     var showHazardConfirmDialog by remember { mutableStateOf(false) }
@@ -83,7 +84,7 @@ fun MemoryVmZramCard(
             maxSafeMb = maxAllowedZramMb,
             recommendedMaxMb = recommendedMaxZramMb,
             ramTotalMb = ramTotalMb,
-            accentColor = AccentCyan,
+            accentColor = primary,
             onDismiss = { showZramCapacityOverlay = false },
             onConfirmMb = { customMb ->
                 stagedZramMb = customMb
@@ -103,7 +104,7 @@ fun MemoryVmZramCard(
             message = desc,
             confirmLabel = "Ya, Terapkan",
             icon = Icons.Default.Warning,
-            accentColor = if (stagedZramMb == 0) AccentOrange else MaterialTheme.colorScheme.primary,
+            accentColor = if (stagedZramMb == 0) SemanticWarn else primary,
             onConfirm = {
                 showHazardConfirmDialog = false
                 viewModel.applyZramConfiguration(stagedAlgo, stagedZramMb)
@@ -121,7 +122,7 @@ fun MemoryVmZramCard(
             title = "Pengaturan RAM Virtual (ZRAM)",
             subtitle = "Pilih metode kompresi & kapasitas tambahan RAM",
             icon = Icons.Default.Memory,
-            accentColor = AccentCyan,
+            accentColor = primary,
             action = {
                 if (zramSupported) {
                     val activeText = if (liveZramMb > 0) {
@@ -131,18 +132,15 @@ fun MemoryVmZramCard(
                     }
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = if (liveZramMb > 0) AccentCyanDim else BgElevated,
-                        border = BorderStroke(
-                            0.6.dp,
-                            if (liveZramMb > 0) AccentCyan.copy(alpha = 0.35f) else BorderSubtle
-                        )
+                        color = BgElevated,
+                        border = BorderStroke(0.8.dp, BorderSubtle)
                     ) {
                         Text(
                             text = activeText,
                             fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = if (liveZramMb > 0) AccentCyan else TextSecondary,
+                            color = TextSecondary,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                         )
                     }
@@ -171,7 +169,7 @@ fun MemoryVmZramCard(
                                 Text(
                                     text = describeCompressionAlgo(stagedAlgo),
                                     fontSize = 11.sp,
-                                    color = AccentCyan.copy(alpha = 0.85f),
+                                    color = primary.copy(alpha = 0.85f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -186,7 +184,7 @@ fun MemoryVmZramCard(
                                             label = algo.uppercase(),
                                             selected = stagedAlgo == algo,
                                             enabled = !uiState.isApplyingZram,
-                                            accentColor = AccentCyan,
+                                            accentColor = primary,
                                             onClick = { stagedAlgo = algo },
                                             modifier = Modifier.weight(1f)
                                         )
@@ -205,8 +203,8 @@ fun MemoryVmZramCard(
                         shape = RoundedCornerShape(12.dp),
                         color = BgElevated,
                         border = BorderStroke(
-                            if (isDirtySize) 0.9.dp else 0.6.dp,
-                            if (isDirtySize) AccentCyan.copy(alpha = 0.55f) else BorderSubtle
+                            if (isDirtySize) 0.9.dp else 0.8.dp,
+                            if (isDirtySize) primary.copy(alpha = 0.50f) else BorderSubtle
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -243,7 +241,7 @@ fun MemoryVmZramCard(
                                         "Ketuk untuk memilih kapasitas GB"
                                     },
                                     fontSize = 11.sp,
-                                    color = if (isDirtySize) AccentCyan else TextSecondary,
+                                    color = if (isDirtySize) primary else TextSecondary,
                                     maxLines = 2,
                                     lineHeight = 14.sp,
                                     overflow = TextOverflow.Ellipsis
@@ -252,8 +250,8 @@ fun MemoryVmZramCard(
 
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = AccentCyan.copy(alpha = 0.14f),
-                                border = BorderStroke(0.6.dp, AccentCyan.copy(alpha = 0.35f))
+                                color = primary.copy(alpha = 0.12f),
+                                border = BorderStroke(0.8.dp, primary.copy(alpha = 0.30f))
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -265,13 +263,13 @@ fun MemoryVmZramCard(
                                         fontSize = 11.5.sp,
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold,
-                                        color = AccentCyan,
+                                        color = primary,
                                         maxLines = 1
                                     )
                                     Icon(
                                         imageVector = Icons.Default.Edit,
                                         contentDescription = com.noir.lynx.core.locale.localizedUiText("Ubah Kapasitas Target ZRAM"),
-                                        tint = AccentCyan.copy(alpha = 0.85f),
+                                        tint = primary.copy(alpha = 0.85f),
                                         modifier = Modifier.size(12.dp)
                                     )
                                 }
@@ -295,7 +293,7 @@ fun MemoryVmZramCard(
                             text = actionLabel,
                             icon = Icons.Default.Bolt,
                             isLoading = uiState.isApplyingZram,
-                            accentColor = if (stagedZramMb == 0) AccentOrange else AccentCyan,
+                            accentColor = if (stagedZramMb == 0) SemanticWarn else primary,
                             onClick = {
                                 if (uiState.isApplyingZram) return@LynxActionButton
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -319,20 +317,20 @@ fun MemoryVmZramCard(
             title = "Prioritas RAM vs ZRAM",
             subtitle = "Atur seberapa sering data dipindahkan ke ZRAM",
             icon = Icons.Default.Speed,
-            accentColor = AccentBlue,
+            accentColor = primary,
             action = {
                 if (uiState.vmAdvanced.activePreset == "custom") {
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = AccentPurple.copy(alpha = 0.14f),
-                        border = BorderStroke(0.6.dp, AccentPurple.copy(alpha = 0.35f))
+                        color = BgElevated,
+                        border = BorderStroke(0.8.dp, BorderSubtle)
                     ) {
                         Text(
                             text = "KUSTOM",
                             fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = AccentPurple,
+                            color = TextSecondary,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                         )
                     }
@@ -341,19 +339,19 @@ fun MemoryVmZramCard(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val vmPresets = listOf(
-                    Triple("gaming", "Mode Gaming", AccentOrange),
-                    Triple("balanced", "Seimbang", AccentBlue),
-                    Triple("battery", "Hemat Daya", AccentGreen)
+                    "gaming" to "Mode Gaming",
+                    "balanced" to "Seimbang",
+                    "battery" to "Hemat Daya"
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    vmPresets.forEach { (presetKey, label, color) ->
+                    vmPresets.forEach { (presetKey, label) ->
                         MemoryOptionChip(
                             label = label,
                             selected = uiState.vmAdvanced.activePreset == presetKey,
-                            accentColor = color,
+                            accentColor = primary,
                             onClick = { viewModel.applyVmPreset(presetKey) },
                             modifier = Modifier.weight(1f)
                         )
@@ -386,7 +384,7 @@ fun MemoryVmZramCard(
                     dialogTitle = "Atur Agresivitas ZRAM",
                     dialogHint = "Nilai rendah menahan aplikasi lebih lama di RAM fisik; nilai tinggi lebih aktif memindahkan data ke ZRAM (0 – $swappinessMax).",
                     presets = swappinessPresets,
-                    accentColor = AccentBlue,
+                    accentColor = primary,
                     onCommitValue = { viewModel.setSwappiness(it) }
                 )
             }

@@ -49,6 +49,7 @@ fun SystemDevOptsTabContent(
 
     val devOpts = uiState.devOptsState
     val caps = devOpts.capabilities
+    val primary = MaterialTheme.colorScheme.primary
     var showStayAwakeConfirm by remember { mutableStateOf(false) }
     var showRestoreConfirm by remember { mutableStateOf(false) }
 
@@ -61,11 +62,11 @@ fun SystemDevOptsTabContent(
             title = "Animasi & Komposisi UI",
             subtitle = "Kontrol terpisah skala jendela, transisi, animator & efek blur sistem",
             icon = Icons.Default.Animation,
-            accentColor = AccentCyan,
+            accentColor = primary,
             action = {
                 DevOptsStatusBadge(
                     label = if (devOpts.isLoaded) "SDK ${caps.sdkVersion}" else "PROBE",
-                    color = AccentCyan
+                    color = null
                 )
             }
         ) {
@@ -93,7 +94,7 @@ fun SystemDevOptsTabContent(
                             DevOptsChip(
                                 label = label,
                                 selected = allMatch,
-                                accent = AccentCyan,
+                                accent = primary,
                                 modifier = Modifier.weight(1f),
                                 onClick = { viewModel.setDevOpt("all_animation_scales", preset.toString()) }
                             )
@@ -108,7 +109,7 @@ fun SystemDevOptsTabContent(
                 title = "Window Animation Scale",
                 subtitle = "Durasi buka/tutup jendela dialog & popup",
                 current = devOpts.windowAnimationScale,
-                accent = AccentCyan,
+                accent = primary,
                 onSelect = { viewModel.setDevOpt("window_animation_scale", it.toString()) }
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -116,7 +117,7 @@ fun SystemDevOptsTabContent(
                 title = "Transition Animation Scale",
                 subtitle = "Durasi perpindahan antar Activity / layar",
                 current = devOpts.transitionAnimationScale,
-                accent = AccentCyan,
+                accent = primary,
                 onSelect = { viewModel.setDevOpt("transition_animation_scale", it.toString()) }
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -124,7 +125,7 @@ fun SystemDevOptsTabContent(
                 title = "Animator Duration Scale",
                 subtitle = "Kecepatan animasi komponen UI & ripple internal",
                 current = devOpts.animatorDurationScale,
-                accent = AccentCyan,
+                accent = primary,
                 onSelect = { viewModel.setDevOpt("animator_duration_scale", it.toString()) }
             )
 
@@ -148,12 +149,12 @@ fun SystemDevOptsTabContent(
                         } else {
                             "SurfaceFlinger Window Blurs membutuhkan Android 12+ (SDK 31)"
                         },
-                        color = if (caps.supportsWindowBlurs) TextSecondary else AccentOrange,
+                        color = if (caps.supportsWindowBlurs) TextSecondary else SemanticWarn,
                         fontSize = 11.sp
                     )
                 }
                 if (!caps.supportsWindowBlurs) {
-                    DevOptsStatusBadge(label = "SDK 31+", color = AccentOrange)
+                    DevOptsStatusBadge(label = "SDK 31+", color = SemanticWarn)
                 }
             }
             Spacer(modifier = Modifier.height(6.dp))
@@ -169,7 +170,7 @@ fun SystemDevOptsTabContent(
                     DevOptsChip(
                         label = label,
                         selected = devOpts.blursMode == mode,
-                        accent = AccentCyan,
+                        accent = primary,
                         enabled = caps.supportsWindowBlurs,
                         modifier = Modifier.weight(1f),
                         onClick = { viewModel.setDevOpt("blurs_mode", mode) }
@@ -183,7 +184,7 @@ fun SystemDevOptsTabContent(
             title = "Manajemen Proses & Memori",
             subtitle = "Pembekuan aplikasi cached, batas proses game & penjaga proses background",
             icon = Icons.Default.Memory,
-            accentColor = AccentPurple
+            accentColor = primary
         ) {
             // Cached Apps Freezer (strictly gated by kernel cgroup freezer + SDK >= 30)
             Row(
@@ -204,12 +205,12 @@ fun SystemDevOptsTabContent(
                         } else {
                             "Kernel cgroup freezer tidak tersedia/aktif pada perangkat ini"
                         },
-                        color = if (caps.supportsCachedAppsFreezer) TextSecondary else AccentOrange,
+                        color = if (caps.supportsCachedAppsFreezer) TextSecondary else SemanticWarn,
                         fontSize = 11.sp
                     )
                 }
                 if (!caps.supportsCachedAppsFreezer) {
-                    DevOptsStatusBadge(label = "UNSUPPORTED", color = AccentOrange)
+                    DevOptsStatusBadge(label = "UNSUPPORTED", color = SemanticWarn)
                 }
             }
             Spacer(modifier = Modifier.height(6.dp))
@@ -225,7 +226,7 @@ fun SystemDevOptsTabContent(
                     DevOptsChip(
                         label = label,
                         selected = devOpts.cachedAppsFreezer == valKey,
-                        accent = AccentPurple,
+                        accent = primary,
                         enabled = caps.supportsCachedAppsFreezer,
                         modifier = Modifier.weight(1f),
                         onClick = { viewModel.setDevOpt("cached_apps_freezer", valKey) }
@@ -263,7 +264,7 @@ fun SystemDevOptsTabContent(
                             DevOptsChip(
                                 label = label,
                                 selected = devOpts.gameBgProcessLimit == limit,
-                                accent = AccentPurple,
+                                accent = primary,
                                 modifier = Modifier.weight(1f),
                                 onClick = { viewModel.setDevOpt("game_bg_process_limit", limit.toString()) }
                             )
@@ -285,7 +286,7 @@ fun SystemDevOptsTabContent(
             } else {
                 Text(
                     text = "Phantom Process Guard hanya berlaku pada Android 12+ (SDK 31).",
-                    color = AccentOrange,
+                    color = SemanticWarn,
                     fontSize = 11.sp
                 )
             }
@@ -296,7 +297,7 @@ fun SystemDevOptsTabContent(
             title = "Debugging & Efisiensi Sistem",
             subtitle = "Buffer log kernel/logd, verifikasi instalasi ADB & opsi layar pengisian daya",
             icon = Icons.Default.BugReport,
-            accentColor = AccentGreen
+            accentColor = primary
         ) {
             Text(
                 text = "Logger Buffer Size (persist.logd.size)",
@@ -339,7 +340,7 @@ fun SystemDevOptsTabContent(
                             DevOptsChip(
                                 label = label,
                                 selected = normalizedLogd.equals(sz, ignoreCase = true),
-                                accent = AccentGreen,
+                                accent = primary,
                                 modifier = Modifier.weight(1f),
                                 onClick = { viewModel.setDevOpt("logd_size", sz) }
                             )
@@ -378,11 +379,11 @@ fun SystemDevOptsTabContent(
             title = "Snapshot & Pemulihan OEM",
             subtitle = "Cadangan kondisi awal pabrik sebelum modifikasi Opsi Pengembang",
             icon = Icons.Default.Restore,
-            accentColor = AccentOrange,
+            accentColor = primary,
             action = {
                 DevOptsStatusBadge(
                     label = if (devOpts.baselineCaptured) "TERSIMPAN" else "STOK",
-                    color = if (devOpts.baselineCaptured) AccentGreen else AccentOrange
+                    color = if (devOpts.baselineCaptured) SemanticSafe else null
                 )
             }
         ) {
@@ -432,7 +433,7 @@ fun SystemDevOptsTabContent(
             LynxActionButton(
                 text = "Kembalikan Opsi Pengembang ke Bawaan OEM",
                 onClick = { showRestoreConfirm = true },
-                accentColor = AccentOrange,
+                accentColor = SemanticDanger,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             )
         }
@@ -444,7 +445,7 @@ fun SystemDevOptsTabContent(
             message = "Fitur Stay Awake While Charging (AC/USB) menahan layar terus menyala selama terhubung ke pengisi daya. Pada panel AMOLED/OLED, tampilan statis berkepanjangan dapat memicu burn-in dan meningkatkan suhu pengisian daya.",
             confirmLabel = "Aktifkan",
             icon = Icons.Default.WarningAmber,
-            accentColor = AccentOrange,
+            accentColor = SemanticWarn,
             onConfirm = {
                 showStayAwakeConfirm = false
                 viewModel.setDevOpt("stay_awake", "1")
@@ -460,7 +461,7 @@ fun SystemDevOptsTabContent(
             confirmLabel = "Pulihkan OEM",
             icon = Icons.Default.Restore,
             isDestructive = true,
-            accentColor = AccentOrange,
+            accentColor = SemanticDanger,
             onConfirm = {
                 showRestoreConfirm = false
                 viewModel.restoreDevOptsBaseline()
@@ -539,8 +540,8 @@ private fun DevOptsChip(
             .heightIn(min = 48.dp)
             .alpha(if (enabled) 1f else 0.42f),
         shape = RoundedCornerShape(10.dp),
-        color = if (selected) accent.copy(alpha = 0.20f) else BgElevated,
-        border = BorderStroke(1.dp, if (selected) accent else BorderGlass)
+        color = if (selected) accent.copy(alpha = 0.12f) else BgElevated,
+        border = BorderStroke(if (selected) 1.dp else 0.8.dp, if (selected) accent.copy(alpha = 0.50f) else BorderSubtle)
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -562,16 +563,19 @@ private fun DevOptsChip(
 @Composable
 private fun DevOptsStatusBadge(
     label: String,
-    color: Color
+    color: Color? = null
 ) {
+    val bgColor = color?.copy(alpha = 0.12f) ?: BgElevated
+    val borderColor = color?.copy(alpha = 0.35f) ?: BorderSubtle
+    val textColor = color ?: TextSecondary
     Surface(
         shape = RoundedCornerShape(6.dp),
-        color = color.copy(alpha = 0.14f),
-        border = BorderStroke(0.8.dp, color.copy(alpha = 0.45f))
+        color = bgColor,
+        border = BorderStroke(0.8.dp, borderColor)
     ) {
         Text(
             text = label,
-            color = color,
+            color = textColor,
             fontSize = 11.sp,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,

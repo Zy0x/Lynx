@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -60,7 +61,6 @@ private data class BlockGroupDescriptor(
     val shortTitle: String,
     val busSubtitle: String,
     val icon: ImageVector,
-    val accent: Color,
     val devices: List<IoDeviceInfo>,
     val volumes: List<StorageVolumeInfo>
 )
@@ -119,6 +119,8 @@ fun MountXStorageCard(
         )
     }
 
+    val primary = MaterialTheme.colorScheme.primary
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -133,7 +135,7 @@ fun MountXStorageCard(
             title = "Optimasi Kecepatan Baca/Tulis",
             subtitle = "Pilih kategori penyimpanan untuk mengatur kecepatan antrean data",
             icon = Icons.Default.Storage,
-            accentColor = AccentCyan
+            accentColor = primary
         ) {
             if (allGroups.isEmpty()) {
                 UnsupportedBadge(
@@ -147,7 +149,7 @@ fun MountXStorageCard(
                             title = "Media Penyimpanan Utama",
                             subtitle = "Memori internal, kartu MicroSD & penyimpanan eksternal",
                             badgeText = "${storageGroups.size} KATEGORI",
-                            accentColor = AccentCyan
+                            accentColor = primary
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             storageGroups.forEach { grp ->
@@ -171,13 +173,13 @@ fun MountXStorageCard(
                             title = "Partisi Sistem & Virtual (Lanjutan)",
                             subtitle = "Partisi terenkripsi, ZRAM swap & blok sistem internal",
                             badgeText = "${nonStorageGroups.size} KATEGORI",
-                            accentColor = AccentPurple
+                            accentColor = primary
                         )
                         Surface(
                             onClick = { showNonStorageAccordion = !showNonStorageAccordion },
                             shape = RoundedCornerShape(12.dp),
                             color = BgSurfaceLowest,
-                            border = BorderStroke(0.6.dp, BorderSubtle),
+                            border = BorderStroke(0.8.dp, BorderSubtle),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
@@ -216,7 +218,7 @@ fun MountXStorageCard(
                                 Icon(
                                     imageVector = if (showNonStorageAccordion) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                                     contentDescription = null,
-                                    tint = AccentPurple,
+                                    tint = primary,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -273,6 +275,7 @@ private fun BlockGroupDirectoryRow(
     } else {
         "${grp.devices.size} blok aktif"
     }
+    val primary = MaterialTheme.colorScheme.primary
     val previewNames = grp.devices.take(3).joinToString(", ") { it.device } +
         if (grp.devices.size > 3) " (+${grp.devices.size - 3})" else ""
 
@@ -281,8 +284,8 @@ private fun BlockGroupDirectoryRow(
         shape = RoundedCornerShape(14.dp),
         color = BgSurfaceLowest,
         border = BorderStroke(
-            0.7.dp,
-            if (allProtected) AccentOrange.copy(alpha = 0.40f) else grp.accent.copy(alpha = 0.25f)
+            0.8.dp,
+            if (allProtected) SemanticWarn.copy(alpha = 0.35f) else BorderSubtle
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -297,15 +300,15 @@ private fun BlockGroupDirectoryRow(
         ) {
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = grp.accent.copy(alpha = 0.14f),
-                border = BorderStroke(0.6.dp, grp.accent.copy(alpha = 0.35f)),
+                color = primary.copy(alpha = 0.12f),
+                border = BorderStroke(0.8.dp, primary.copy(alpha = 0.28f)),
                 modifier = Modifier.size(38.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = grp.icon,
                         contentDescription = null,
-                        tint = grp.accent,
+                        tint = primary,
                         modifier = Modifier.size(19.dp)
                     )
                 }
@@ -329,9 +332,9 @@ private fun BlockGroupDirectoryRow(
                         modifier = Modifier.weight(1f, fill = false)
                     )
                     if (allProtected) {
-                        StorageMetaBadge("MOUNTX", AccentOrange)
+                        StorageMetaBadge("MOUNTX", SemanticWarn)
                     } else if (grp.busSubtitle.isNotBlank()) {
-                        StorageMetaBadge(grp.busSubtitle, grp.accent)
+                        StorageMetaBadge(grp.busSubtitle)
                     }
                 }
                 Text(
@@ -353,7 +356,7 @@ private fun BlockGroupDirectoryRow(
                     text = metricLine,
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
-                    color = grp.accent.copy(alpha = 0.9f),
+                    color = TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -428,12 +431,13 @@ private fun StorageBlockGroupBottomSheet(
 
 @Composable
 private fun CategoryVolumesSection(activeGroup: BlockGroupDescriptor) {
+    val primary = MaterialTheme.colorScheme.primary
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         StorageSectionHeader(
             title = "Partisi & Titik Mount",
             subtitle = "Volume dan filesystem aktif dalam kategori ini",
             badgeText = "${activeGroup.volumes.size} PARTISI",
-            accentColor = AccentBlue
+            accentColor = primary
         )
         activeGroup.volumes.forEach { vol ->
             val total = if (vol.totalBytes > 0L) vol.totalBytes else vol.partitionSizeBytes
@@ -465,10 +469,10 @@ private fun CategoryVolumesSection(activeGroup: BlockGroupDescriptor) {
                                 color = TextPrimary
                             )
                             if (vol.fsType.isNotBlank()) {
-                                StorageMetaBadge(vol.fsType.uppercase(), AccentBlue)
+                                StorageMetaBadge(vol.fsType.uppercase())
                             }
                             if (vol.isMountxTarget) {
-                                StorageMetaBadge("MOUNTX", AccentGreen)
+                                StorageMetaBadge("MOUNTX", SemanticSafe)
                             }
                         }
                         if (total > 0L) {
@@ -518,6 +522,7 @@ private fun CategoryMasterTuningSection(
         .map { it.fsType.uppercase() }
         .filter { it.isNotBlank() }
         .distinct()
+    val primary = MaterialTheme.colorScheme.primary
     val hasF2fs = activeGroup.volumes.any { it.fsType.equals("f2fs", ignoreCase = true) || it.f2fsSysfsExists }
     val previewMembers = activeGroup.devices.take(5).joinToString(", ") { it.device } +
         if (activeGroup.devices.size > 5) " (+${activeGroup.devices.size - 5} lagi)" else ""
@@ -526,13 +531,13 @@ private fun CategoryMasterTuningSection(
         title = "Target Pengaturan",
         subtitle = "Blok penyimpanan dalam kelompok ${activeGroup.shortTitle}",
         badgeText = "${writableDevs.size}/${activeGroup.devices.size} AKTIF",
-        accentColor = activeGroup.accent
+        accentColor = primary
     )
 
     Surface(
         shape = RoundedCornerShape(10.dp),
         color = BgSurfaceLowest,
-        border = BorderStroke(0.6.dp, BorderSubtle),
+        border = BorderStroke(0.8.dp, BorderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -554,12 +559,12 @@ private fun CategoryMasterTuningSection(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    StorageMetaBadge("OVERRIDE SESI AKTIF", AccentOrange)
+                    StorageMetaBadge("OVERRIDE SESI AKTIF", SemanticWarn)
                     Surface(
                         onClick = onRelockToMountX,
                         shape = RoundedCornerShape(8.dp),
-                        color = AccentCyan.copy(alpha = 0.14f),
-                        border = BorderStroke(0.6.dp, AccentCyan.copy(alpha = 0.4f)),
+                        color = primary.copy(alpha = 0.12f),
+                        border = BorderStroke(0.8.dp, primary.copy(alpha = 0.30f)),
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Box(
@@ -570,7 +575,7 @@ private fun CategoryMasterTuningSection(
                                 text = "Kunci ke MountX",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = AccentCyan
+                                color = primary
                             )
                         }
                     }
@@ -586,8 +591,8 @@ private fun CategoryMasterTuningSection(
     } else if (allProtected) {
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = AccentOrange.copy(alpha = 0.08f),
-            border = BorderStroke(0.7.dp, AccentOrange.copy(alpha = 0.35f)),
+            color = SemanticWarn.copy(alpha = 0.12f),
+            border = BorderStroke(0.8.dp, SemanticWarn.copy(alpha = 0.35f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
@@ -601,7 +606,7 @@ private fun CategoryMasterTuningSection(
                     Icon(
                         imageVector = Icons.Default.Lock,
                         contentDescription = null,
-                        tint = AccentOrange,
+                        tint = SemanticWarn,
                         modifier = Modifier.size(18.dp)
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -609,7 +614,7 @@ private fun CategoryMasterTuningSection(
                             text = "Kategori Dikunci oleh MountX",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AccentOrange
+                            color = SemanticWarn
                         )
                         Text(
                             text = "Parameter blok ini dijaga agar tidak menimpa setting I/O MountX. Buka Override Lanjutan untuk mengaturnya dari Lynx.",
@@ -622,7 +627,7 @@ private fun CategoryMasterTuningSection(
                 LynxActionButton(
                     text = "Buka Override (Konfirmasi Lanjutan)",
                     icon = Icons.Default.LockOpen,
-                    accentColor = AccentOrange,
+                    accentColor = SemanticWarn,
                     onClick = onRequestOverrideUnlock
                 )
             }
@@ -632,7 +637,7 @@ private fun CategoryMasterTuningSection(
             Text(
                 text = "Sebagian blok dikunci MountX; perubahan induk hanya diterapkan ke ${unlockedWritableDevs.size} blok yang bebas.",
                 fontSize = 11.sp,
-                color = AccentOrange
+                color = SemanticWarn
             )
         }
 
@@ -641,7 +646,7 @@ private fun CategoryMasterTuningSection(
         StorageSectionHeader(
             title = "Mode Cepat",
             subtitle = "Terapkan profil baca/tulis ke ${unlockedWritableDevs.size} blok ${activeGroup.shortTitle}",
-            accentColor = activeGroup.accent
+            accentColor = primary
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -655,11 +660,7 @@ private fun CategoryMasterTuningSection(
                 MemoryOptionChip(
                     label = label,
                     selected = false,
-                    accentColor = when (presetKey) {
-                        "powersave" -> AccentGreen
-                        "performance" -> AccentOrange
-                        else -> activeGroup.accent
-                    },
+                    accentColor = primary,
                     onClick = {
                         viewModel.applyBlockGroupPreset(
                             groupId = activeGroup.id,
@@ -677,7 +678,7 @@ private fun CategoryMasterTuningSection(
         StorageSectionHeader(
             title = "Pengaturan Antrean Baca/Tulis",
             subtitle = "Atur penjadwal, ukuran baca-awal (Read-Ahead) & kapasitas antrean",
-            accentColor = activeGroup.accent
+            accentColor = primary
         )
 
         val commonScheds = unlockedWritableDevs
@@ -735,7 +736,7 @@ private fun CategoryMasterTuningSection(
             rqAffinity = if (rqaVals.isEmpty()) null else rqaUniform,
             iostats = iosChecked,
             addRandom = randChecked,
-            accentColor = activeGroup.accent,
+            accentColor = primary,
             onSelectScheduler = { sched ->
                 viewModel.tuneBlockGroup(activeGroup.id, unlockedWritableDevs, "scheduler", sched)
             },
@@ -771,8 +772,8 @@ private fun CategoryMasterTuningSection(
     }
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = activeGroup.accent.copy(alpha = 0.06f),
-        border = BorderStroke(0.6.dp, activeGroup.accent.copy(alpha = 0.25f)),
+        color = BgElevated,
+        border = BorderStroke(0.8.dp, BorderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -783,7 +784,7 @@ private fun CategoryMasterTuningSection(
                 text = "CATATAN KARAKTERISTIK",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                color = activeGroup.accent
+                color = TextPrimary
             )
             Text(
                 text = categoryNote,
@@ -816,18 +817,20 @@ private fun CategoryPerBlockSection(
         if (showAllNodes || filteredList.size <= 12) filteredList else filteredList.take(12)
     }
 
+    val primary = MaterialTheme.colorScheme.primary
+
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         StorageSectionHeader(
             title = "Inspeksi Blok Individual (Lanjutan)",
             subtitle = "Override setelan satu node blok saja bila dibutuhkan",
             badgeText = "${activeGroup.devices.size} BLOK",
-            accentColor = AccentPurple
+            accentColor = primary
         )
         Surface(
             onClick = { expanded = !expanded },
             shape = RoundedCornerShape(12.dp),
             color = BgSurfaceLowest,
-            border = BorderStroke(0.6.dp, AccentPurple.copy(alpha = 0.35f)),
+            border = BorderStroke(0.8.dp, BorderSubtle),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
@@ -845,7 +848,7 @@ private fun CategoryPerBlockSection(
                     Icon(
                         imageVector = Icons.Default.Tune,
                         contentDescription = null,
-                        tint = AccentPurple,
+                        tint = primary,
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
@@ -864,7 +867,7 @@ private fun CategoryPerBlockSection(
                 Icon(
                     imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                     contentDescription = null,
-                    tint = AccentPurple,
+                    tint = primary,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -885,14 +888,14 @@ private fun CategoryPerBlockSection(
                         MemoryOptionChip(
                             label = "Writable Saja ($wCount)",
                             selected = writableOnlyFilter,
-                            accentColor = AccentPurple,
+                            accentColor = primary,
                             onClick = { writableOnlyFilter = true },
                             modifier = Modifier.weight(1f)
                         )
                         MemoryOptionChip(
                             label = "Semua + RO (${activeGroup.devices.size})",
                             selected = !writableOnlyFilter,
-                            accentColor = AccentPurple,
+                            accentColor = primary,
                             onClick = { writableOnlyFilter = false },
                             modifier = Modifier.weight(1f)
                         )
@@ -918,7 +921,7 @@ private fun CategoryPerBlockSection(
                 if (!showAllNodes && filteredList.size > visibleDevices.size) {
                     LynxActionButton(
                         text = "Tampilkan Semua (${filteredList.size} blok)",
-                        accentColor = AccentPurple,
+                        accentColor = primary,
                         onClick = { showAllNodes = true }
                     )
                 }
@@ -942,15 +945,16 @@ private fun IoBlockDevicePanel(
 ) {
     var expanded by remember(dev.device) { mutableStateOf(defaultExpanded) }
     val groupId = remember(dev.device, dev.group, dev.deviceType) { dev.resolvedGroup() }
+    val primary = MaterialTheme.colorScheme.primary
 
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = BgSurfaceLowest,
         border = BorderStroke(
-            0.6.dp,
+            0.8.dp,
             when {
-                isLockedByMountX -> AccentOrange.copy(alpha = 0.45f)
-                dev.isPrimary -> AccentCyan.copy(alpha = 0.35f)
+                isLockedByMountX -> SemanticWarn.copy(alpha = 0.40f)
+                dev.isPrimary -> primary.copy(alpha = 0.35f)
                 else -> BorderSubtle
             }
         ),
@@ -985,16 +989,16 @@ private fun IoBlockDevicePanel(
                                 color = TextPrimary
                             )
                             if (dev.deviceType.isNotBlank()) {
-                                StorageMetaBadge(dev.deviceType.uppercase(), AccentBlue)
+                                StorageMetaBadge(dev.deviceType.uppercase())
                             }
                             if (dev.isPrimary) {
-                                StorageMetaBadge("UTAMA", AccentCyan)
+                                StorageMetaBadge("UTAMA")
                             }
                             if (dev.isReadOnly) {
-                                StorageMetaBadge("RO", TextSecondary)
+                                StorageMetaBadge("RO")
                             }
                             if (isLockedByMountX) {
-                                StorageMetaBadge("MOUNTX", AccentOrange)
+                                StorageMetaBadge("MOUNTX", SemanticWarn)
                             }
                         }
                         val metaLine = buildString {
@@ -1040,12 +1044,12 @@ private fun IoBlockDevicePanel(
                         Text(
                             text = "Blok ini dilindungi oleh MountX. Aktifkan Override Lanjutan untuk mengedit langsung.",
                             fontSize = 11.sp,
-                            color = AccentOrange
+                            color = SemanticWarn
                         )
                         LynxActionButton(
                             text = "Buka Override (Konfirmasi)",
                             icon = Icons.Default.LockOpen,
-                            accentColor = AccentOrange,
+                            accentColor = SemanticWarn,
                             onClick = onRequestOverrideUnlock
                         )
                     } else {
@@ -1064,7 +1068,7 @@ private fun IoBlockDevicePanel(
                             rqAffinity = dev.rqAffinity,
                             iostats = dev.iostats?.let { it != 0 },
                             addRandom = dev.addRandom?.let { it != 0 },
-                            accentColor = AccentCyan,
+                            accentColor = primary,
                             onSelectScheduler = onSelectScheduler,
                             onCommitReadAhead = onCommitReadAhead,
                             onCommitNrRequests = onCommitNrRequests,
@@ -1186,7 +1190,7 @@ private fun IoQueueTuningSection(
                 dialogTitle = "Kapasitas Antrean ($scopeLabel)",
                 dialogHint = "Mengatur banyaknya antrean permintaan baca/tulis yang dapat diproses sekaligus.",
                 presets = nrPresets,
-                accentColor = AccentBlue,
+                accentColor = accentColor,
                 onCommitValue = onCommitNrRequests
             )
         }
@@ -1228,7 +1232,7 @@ private fun IoQueueTuningSection(
                     MemoryOptionChip(
                         label = label,
                         selected = rqAffinity == valOpt,
-                        accentColor = AccentBlue,
+                        accentColor = accentColor,
                         onClick = { onSelectRqAffinity(valOpt) },
                         modifier = Modifier.weight(1f)
                     )
@@ -1292,7 +1296,6 @@ private fun buildSeparatedBlockGroups(
                     shortTitle = "Internal",
                     busSubtitle = primaryType.uppercase().ifBlank { "Flash" },
                     icon = Icons.Default.Storage,
-                    accent = AccentCyan,
                     devices = devs,
                     volumes = vols
                 )
@@ -1303,7 +1306,6 @@ private fun buildSeparatedBlockGroups(
                     shortTitle = "MicroSD",
                     busSubtitle = "SD Card",
                     icon = Icons.Default.SdStorage,
-                    accent = AccentBlue,
                     devices = devs,
                     volumes = vols
                 )
@@ -1314,7 +1316,6 @@ private fun buildSeparatedBlockGroups(
                     shortTitle = "USB OTG",
                     busSubtitle = "USB",
                     icon = Icons.Default.Usb,
-                    accent = AccentPurple,
                     devices = devs,
                     volumes = vols
                 )
@@ -1325,7 +1326,6 @@ private fun buildSeparatedBlockGroups(
                     shortTitle = "Eksternal",
                     busSubtitle = primaryType.uppercase().ifBlank { "Ext" },
                     icon = Icons.Default.SdStorage,
-                    accent = AccentGreen,
                     devices = devs,
                     volumes = vols
                 )
@@ -1336,7 +1336,6 @@ private fun buildSeparatedBlockGroups(
                     shortTitle = "DM Mapper",
                     busSubtitle = "DM",
                     icon = Icons.Default.Tune,
-                    accent = AccentPurple,
                     devices = devs,
                     volumes = emptyList()
                 )
@@ -1347,7 +1346,6 @@ private fun buildSeparatedBlockGroups(
                     shortTitle = "Loopback",
                     busSubtitle = "LOOP",
                     icon = Icons.Default.Tune,
-                    accent = AccentBlue,
                     devices = devs,
                     volumes = emptyList()
                 )
@@ -1358,7 +1356,6 @@ private fun buildSeparatedBlockGroups(
                     shortTitle = "ZRAM",
                     busSubtitle = "ZRAM",
                     icon = Icons.Default.Memory,
-                    accent = AccentGreen,
                     devices = devs,
                     volumes = emptyList()
                 )
@@ -1369,7 +1366,6 @@ private fun buildSeparatedBlockGroups(
                     shortTitle = "Boot/RPMB",
                     busSubtitle = "HW BOOT",
                     icon = Icons.Default.Memory,
-                    accent = AccentOrange,
                     devices = devs,
                     volumes = emptyList()
                 )
@@ -1380,7 +1376,6 @@ private fun buildSeparatedBlockGroups(
                     shortTitle = "RAMDisk",
                     busSubtitle = "RAM",
                     icon = Icons.Default.Memory,
-                    accent = AccentOrange,
                     devices = devs,
                     volumes = emptyList()
                 )
@@ -1391,7 +1386,6 @@ private fun buildSeparatedBlockGroups(
                     shortTitle = key.uppercase(),
                     busSubtitle = key.uppercase(),
                     icon = Icons.Default.Tune,
-                    accent = AccentBlue,
                     devices = devs,
                     volumes = emptyList()
                 )

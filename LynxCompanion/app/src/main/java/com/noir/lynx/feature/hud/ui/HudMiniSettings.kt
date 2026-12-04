@@ -100,7 +100,7 @@ internal fun HudMetricSelection(
             MetricGroupUi(
                 title = "Prosesor & Grafis",
                 icon = Icons.Default.Memory,
-                accentColor = Color(0xFF60A5FA), // Accent Blue
+                accentColor = accent,
                 items = listOf(
                     MetricUiItem(HudMetric.CPU_LOAD, "Beban CPU", "%", Icons.Default.Memory, "38%"),
                     MetricUiItem(HudMetric.CPU_CLOCK, "Clock CPU", "MHz", Icons.Default.DeveloperBoard, "1958 MHz"),
@@ -111,7 +111,7 @@ internal fun HudMetricSelection(
             MetricGroupUi(
                 title = "Memori & Suhu",
                 icon = Icons.Default.DeviceThermostat,
-                accentColor = Color(0xFFFB923C), // Accent Orange
+                accentColor = accent,
                 items = listOf(
                     MetricUiItem(HudMetric.RAM_USED, "RAM Terpakai", "GiB", Icons.Default.Storage, "2.7 GiB"),
                     MetricUiItem(HudMetric.SOC_TEMP, "Suhu SoC", "°C", Icons.Default.DeviceThermostat, "41°C"),
@@ -122,7 +122,7 @@ internal fun HudMetricSelection(
             MetricGroupUi(
                 title = "Daya & Baterai",
                 icon = Icons.Default.BatteryChargingFull,
-                accentColor = Color(0xFF34D399), // Accent Green
+                accentColor = accent,
                 items = listOf(
                     MetricUiItem(HudMetric.BATTERY_LEVEL, "Level Baterai", "%", Icons.Default.BatteryChargingFull, "86%"),
                     MetricUiItem(HudMetric.BATTERY_TEMP, "Suhu Baterai", "°C", Icons.Default.Thermostat, "39.4°C"),
@@ -250,7 +250,7 @@ internal fun HudMetricSelection(
                             modifier = Modifier
                                 .size(8.dp)
                                 .clip(CircleShape)
-                                .background(AccentGreen)
+                                .background(SemanticSafe)
                         )
                         Text(
                             text = "SIMULASI KAPSUL MINI OVERLAY",
@@ -389,7 +389,7 @@ internal fun HudMetricSelection(
                     QuickPresetPill(
                         title = "Hardware",
                         icon = Icons.Default.Memory,
-                        accentColor = Color(0xFF60A5FA),
+                        accentColor = accent,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             store.selectBatch(setOf("fps", "cpu_load", "gpu_load", "soc_temp"))
@@ -401,7 +401,7 @@ internal fun HudMetricSelection(
                     QuickPresetPill(
                         title = "Lengkap",
                         icon = Icons.Default.Analytics,
-                        accentColor = Color(0xFFFB923C),
+                        accentColor = accent,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             store.selectBatch(
