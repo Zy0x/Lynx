@@ -1,3 +1,13 @@
+# Lynx Universal [Pemadatan Kartu Status Baterai Dashboard (Opsi 1)] 7.0.0-RC545
+Released on: 2026-12-05
+> Lynx Kernel Manager v3.4.150 (Bundled `lynxd rev=1237`)
+
+### Pemadatan Kartu Status Baterai (`ChargingHeroDisplayCard.kt`)
+- **Opsi 1 Tata Letak Sejajar Dial ([ChargingHeroDisplayCard.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/battery/ui/ChargingHeroDisplayCard.kt))**:
+  - Memadatkan banner mode (*Mode Hyper Siaga*, *Mode Standar*, dsb.) menjadi **1 baris bersih** dengan tombol `Ubah` di kanan (`minHeight = 38.dp`, ikon `Tune`), serta menyusun 4 kotak telemetri (`Daya`, `Suhu`, `Volt`, `Arus`) secara horizontal (`MetricMiniTile` 1-baris).
+  - Menyesuaikan dial ring ke `94.dp` (`76.dp` dial dalam) agar sejajar pas dengan kolom kanan tanpa ruang kosong berlebih sehingga seluruh kartu *Alokasi Memori & ZRAM Swap* kini muat penuh di layar utama tanpa terpotong dock navigasi.
+- **Verifikasi**: `131/131` tes JVM lulus (`testDebugUnitTest`), build `assembleRelease` (`v3.4.150`) sukses, biner `lynxd` (`rev=1237`, `SHA256: 957D36F8...99104946`) sinkron bit-identik di 4 lokasi, serta terverifikasi langsung pada **`192.168.0.162:5555`** (*Infinix X698*) dalam **Dark Mode** maupun **Light Mode** (*Forest Emerald*).
+
 # Lynx Universal [Diferensiasi Aksen Triad MD3 (Primary/Secondary/Tertiary + Container) pada Dashboard] 7.0.0-RC544
 Released on: 2026-12-05
 > Lynx Kernel Manager v3.4.149 (Bundled `lynxd rev=1236`)

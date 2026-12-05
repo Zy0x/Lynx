@@ -852,7 +852,7 @@ fun ChargingHeroDisplayCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp)
+                .padding(11.dp)
         ) {
             // Header Row: unified LynxCard-style icon + title + direct jump to Battery subscreen
             Row(
@@ -922,16 +922,16 @@ fun ChargingHeroDisplayCard(
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
 
-            // Horizontal Split: Ring Gauge on Left, Clickable Mode Banner & Metrics 2x2 on Right
+            // Horizontal Split: Ring Gauge on Left, Single-Line Mode Banner & Compact 2x2 Horizontal Tiles on Right
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Central Ring Gauge: Battery Percentage & Active Lynx Charging Mode
                 Box(
-                    modifier = Modifier.size(98.dp),
+                    modifier = Modifier.size(94.dp),
                     contentAlignment = Alignment.Center
                 ) {
                 key(ringAccent, secondaryAccent, tertiaryAccent, trackBgColor, outlineSoft, tipCoreColor) {
@@ -1104,7 +1104,7 @@ fun ChargingHeroDisplayCard(
                     val dialBottom = MaterialTheme.colorScheme.surfaceContainerLowest
                     Box(
                         modifier = Modifier
-                            .size(80.dp)
+                            .size(76.dp)
                             .clip(CircleShape)
                             .background(
                                 Brush.radialGradient(
@@ -1133,7 +1133,7 @@ fun ChargingHeroDisplayCard(
                             ) {
                                 Text(
                                     text = integerStr,
-                                    fontSize = if (isCharging) 25.sp else 30.sp,
+                                    fontSize = if (isCharging) 23.sp else 27.sp,
                                     fontWeight = FontWeight.Black,
                                     color = TextPrimary,
                                     fontFamily = FontFamily.SansSerif,
@@ -1211,14 +1211,14 @@ fun ChargingHeroDisplayCard(
                 }
                 }
 
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(10.dp))
 
-                // Right Column: Clickable Mode Banner + 2x2 Bento Metrics Grid
+                // Right Column: Compact 1-Line Mode Banner + 2x2 Horizontal Telemetry Tiles
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    // Protocol / Mode Selector Banner (expressive MD3 tonal container; clickable for QuickChargingModeModal)
+                    // Protocol / Mode Selector Banner (single-line compact MD3 tonal row; clickable for QuickChargingModeModal)
                     val semanticColors = LocalLynxSemanticColors.current
                     val bannerBg = when {
                         isBypass -> semanticColors.warnContainer.copy(alpha = 0.55f)
@@ -1249,7 +1249,9 @@ fun ChargingHeroDisplayCard(
                             0.8.dp,
                             modeInfo.badgeColor.copy(alpha = 0.36f)
                         ),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 38.dp)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
@@ -1257,7 +1259,7 @@ fun ChargingHeroDisplayCard(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(24.dp)
+                                    .size(22.dp)
                                     .clip(CircleShape)
                                     .background(bannerBadgeBg),
                                 contentAlignment = Alignment.Center
@@ -1266,56 +1268,62 @@ fun ChargingHeroDisplayCard(
                                     imageVector = modeInfo.icon,
                                     contentDescription = null,
                                     tint = bannerBadgeTint,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(7.dp))
+                            Text(
+                                text = if (isPlugged && !isBypass && liveWatts > 0.5f) {
+                                    "${modeInfo.title} • ${String.format(Locale.US, "%.1f", liveWatts)} W"
+                                } else {
+                                    modeInfo.title
+                                },
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = TextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    text = "Ubah",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = bannerBadgeTint
+                                )
+                                Icon(
+                                    imageVector = Icons.Default.Tune,
+                                    contentDescription = localizedUiText("Ketuk untuk ubah mode"),
+                                    tint = bannerBadgeTint,
                                     modifier = Modifier.size(13.dp)
                                 )
                             }
-                            Spacer(Modifier.width(8.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = modeInfo.title,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = TextPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = if (!isPlugged && !isBypass) "${modeInfo.description} • Ketuk untuk ubah" else modeInfo.description,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = TextSecondary,
-                                    lineHeight = 14.sp,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Icon(
-                                imageVector = Icons.Default.Tune,
-                                contentDescription = localizedUiText("Ketuk untuk ubah mode"),
-                                tint = TextTertiary,
-                                modifier = Modifier.size(15.dp)
-                            )
                         }
                     }
 
-                    // 2x2 Hardware Telemetry Bento Grid: Direct Battery Cell & Fuel Gauge Telemetry
+                    // 2x2 Hardware Telemetry Bento Grid (Horizontal Single-Row Tiles matching Dial height)
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             MetricMiniTile(
-                                label = if (isCharging) "Daya Baterai" else "Konsumsi",
-                                value = "${String.format(Locale.US, "%.1f", liveWatts)} W",
+                                label = "Daya",
+                                value = "${String.format(Locale.US, "%.1f", liveWatts)}W",
                                 color = TextPrimary,
                                 modifier = Modifier.weight(1f)
                             )
                             MetricMiniTile(
-                                label = "Suhu Baterai",
-                                value = "${String.format(Locale.US, "%.1f", tempFloat)} °C",
+                                label = "Suhu",
+                                value = "${String.format(Locale.US, "%.1f", tempFloat)}°C",
                                 color = tempColor,
                                 modifier = Modifier.weight(1f)
                             )
@@ -1323,21 +1331,21 @@ fun ChargingHeroDisplayCard(
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             MetricMiniTile(
-                                label = "Tegangan Sel",
-                                value = "${String.format(Locale.US, "%.2f", liveVolts)} V",
+                                label = "Volt",
+                                value = "${String.format(Locale.US, "%.2f", liveVolts)}V",
                                 color = TextPrimary,
                                 modifier = Modifier.weight(1f)
                             )
                             MetricMiniTile(
-                                label = "Arus Baterai",
+                                label = "Arus",
                                 value = when {
-                                    isBypass -> "0 mA (Bypass)"
-                                    isCharging -> "+${effectiveCurrentMa.roundToInt()} mA"
-                                    rawCurrentMa > 0 -> "+${rawCurrentMa} mA"
-                                    else -> "${rawCurrentMa} mA"
+                                    isBypass -> "0 mA"
+                                    isCharging -> "+${effectiveCurrentMa.roundToInt()}mA"
+                                    rawCurrentMa > 0 -> "+${rawCurrentMa}mA"
+                                    else -> "${rawCurrentMa}mA"
                                 },
                                 color = TextPrimary,
                                 modifier = Modifier.weight(1f)
@@ -1626,16 +1634,16 @@ private fun MetricMiniTile(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(9.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(0.6.dp, BorderSubtle)
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 5.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = label,
@@ -1643,19 +1651,17 @@ private fun MetricMiniTile(
                 fontWeight = FontWeight.Medium,
                 color = TextTertiary,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
+                overflow = TextOverflow.Ellipsis
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.width(4.dp))
             Text(
                 text = value,
-                fontSize = 11.5.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = color,
                 fontFamily = FontFamily.Monospace,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
+                softWrap = false
             )
         }
     }

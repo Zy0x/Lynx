@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC544`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC545`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,18 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC545` (`versionCode: 1237`) — *2026-12-05*
+- **APK**: `LynxCompanion v3.4.150` (`versionCode: 20261596`)
+- **Commit Induk**: Branch `main` (pendahulu `6078ee04`, rilis `7.0.0-RC544`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `957D36F8E9B384886B63040E4227DD0C611F2F7FD19787061B488D5C99104946` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (Pemadatan Kartu Status Baterai — Opsi 1)**:
+  - Mengubah banner mode pengisian menjadi **1 baris** (`Mode Hyper Siaga` + `Ubah`), mengubah 4 `MetricMiniTile` (`Daya`, `Suhu`, `Volt`, `Arus`) ke tata letak horizontal, dan menyelaraskan ukuran dial (`94.dp`) dengan kolom kanan di `ChargingHeroDisplayCard.kt`.
+- **Verifikasi Rilis**:
+  - JVM unit test (`testDebugUnitTest`): `131/131` tes lulus (`0` fail, `0` error, `0` skipped).
+  - Release APK build (`assembleRelease`): Sukses (`v3.4.150`).
+  - Uji langsung pada **Infinix X698** (`192.168.0.162:5555`, *Forest Emerald Dark & Light Mode*): Kartu Status Baterai sejajar pas dengan dial dan kartu *Alokasi Memori & ZRAM Swap* tampil penuh di layar utama.
 
 ### `7.0.0-RC544` (`versionCode: 1236`) — *2026-12-05*
 - **APK**: `LynxCompanion v3.4.149` (`versionCode: 20261595`)
