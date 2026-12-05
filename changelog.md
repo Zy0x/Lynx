@@ -1,3 +1,13 @@
+# Lynx Universal [Badge Lingkaran Status Daya Hanya Tampil Saat Charging Aktif] 7.0.0-RC560
+Released on: 2026-12-05
+> Lynx Kernel Manager v3.4.165 (Bundled `lynxd rev=1252`)
+
+### Penyempurnaan Dial Baterai (`ChargingHeroDisplayCard.kt`)
+- **Kondisi Tampil Badge Mode Dalam Lingkaran ([ChargingHeroDisplayCard.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/battery/ui/ChargingHeroDisplayCard.kt))**:
+  - Membatasi badge kapsul (`HYPER`, `STD`, `COOL`, `CUSTOM`, `BYPASS`) serta aksen `%` di dalam lingkaran *Status Daya & Baterai* agar hanya tampil saat perangkat benar-benar sedang **charging** (`isCharging || isBypass`).
+  - Saat perangkat beroperasi memakai baterai (discharging), bagian dalam lingkaran tetap menampilkan persentase kapasitas (`25%`) terpusat secara bersih dan tenang.
+- **Verifikasi**: `131/131` tes JVM lulus (`testDebugUnitTest`), build `assembleRelease` (`v3.4.165`) sukses, biner `lynxd` (`rev=1252`, `SHA256: 7EF2EF10...E78E`) sinkron bit-identik di 4 lokasi, serta terverifikasi langsung pada **`192.168.1.7:5555`** (*Infinix X698*) dalam **Light Mode** maupun **Dark Mode**.
+
 # Lynx Universal [Perapian Tipografi Baseline MHz Inti, Indikator Kluster Minimalis & Strip Inti Ramping] 7.0.0-RC559
 Released on: 2026-12-05
 > Lynx Kernel Manager v3.4.164 (Bundled `lynxd rev=1251`)

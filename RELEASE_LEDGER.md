@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC559`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC560`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,18 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC560` (`versionCode: 1252`) — *2026-12-05*
+- **APK**: `LynxCompanion v3.4.165` (`versionCode: 20261611`)
+- **Commit Induk**: Branch `main` (`019d5f6b`, rilis `7.0.0-RC559`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `7EF2EF10E720AE3099FCCA20071DA5DC5903FE2AA5172FDEAD0CF994BFEDE78E` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (`ChargingHeroDisplayCard.kt`)**:
+  - Membatasi badge kapsul mode (`HYPER`, `STD`, `COOL`, `CUSTOM`, `BYPASS`) dan aksen `%` di dalam dial lingkaran *Status Daya & Baterai* agar hanya tampil ketika `isCharging || isBypass` bernilai benar.
+- **Verifikasi Nyata**:
+  - JVM unit test (`testDebugUnitTest`): `131/131` tes lulus (`0` fail, `0` error, `0` skipped dari `32` berkas tes).
+  - Release APK build (`assembleRelease`): sukses (`1m 58s`, `v3.4.165`).
+  - Perangkat fisik **`192.168.1.7:5555`** (*Infinix X698*, `1080×2460`): terverifikasi pada **Light Mode** dan **Dark Mode** dalam kondisi tidak charging (persentase baterai terpusat bersih tanpa badge).
 
 ### `7.0.0-RC559` (`versionCode: 1251`) — *2026-12-05*
 - **APK**: `LynxCompanion v3.4.164` (`versionCode: 20261610`)

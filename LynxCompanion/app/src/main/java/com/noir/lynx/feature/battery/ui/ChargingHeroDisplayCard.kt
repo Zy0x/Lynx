@@ -1165,7 +1165,7 @@ fun ChargingHeroDisplayCard(
                                         text = "%",
                                         fontSize = if (decimalStr.isNotEmpty()) 10.sp else 11.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (isCharging || activeChargingMode == "hyper") ringAccent.copy(alpha = 0.85f) else TextSecondary.copy(alpha = 0.85f),
+                                        color = if (isCharging || isBypass) ringAccent.copy(alpha = 0.85f) else TextSecondary.copy(alpha = 0.85f),
                                         fontFamily = FontFamily.SansSerif,
                                         modifier = Modifier.padding(start = 1.dp)
                                     )
@@ -1184,43 +1184,45 @@ fun ChargingHeroDisplayCard(
                                 )
                             }
 
-                            Spacer(Modifier.height(1.5.dp))
+                            if (isCharging || isBypass) {
+                                Spacer(Modifier.height(1.5.dp))
 
-                            val ringModeText = when {
-                                isBypass -> "BYPASS"
-                                activeChargingMode == "hyper" -> "HYPER"
-                                activeChargingMode == "cool" -> "COOL"
-                                activeChargingMode == "custom" -> "CUSTOM"
-                                else -> "STD"
-                            }
-                            val activePillColor = ringAccent
+                                val ringModeText = when {
+                                    isBypass -> "BYPASS"
+                                    activeChargingMode == "hyper" -> "HYPER"
+                                    activeChargingMode == "cool" -> "COOL"
+                                    activeChargingMode == "custom" -> "CUSTOM"
+                                    else -> "STD"
+                                }
+                                val activePillColor = ringAccent
 
-                            Surface(
-                                shape = CircleShape,
-                                color = activePillColor.copy(alpha = 0.14f),
-                                border = BorderStroke(0.75.dp, activePillColor.copy(alpha = 0.42f))
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 5.5.dp, vertical = 1.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                Surface(
+                                    shape = CircleShape,
+                                    color = activePillColor.copy(alpha = 0.14f),
+                                    border = BorderStroke(0.75.dp, activePillColor.copy(alpha = 0.42f))
                                 ) {
-                                    Icon(
-                                        imageVector = modeInfo.icon,
-                                        contentDescription = localizedUiText("Ketuk untuk ubah mode"),
-                                        tint = activePillColor,
-                                        modifier = Modifier.size(8.dp)
-                                    )
-                                    Spacer(Modifier.width(2.dp))
-                                    Text(
-                                        text = ringModeText,
-                                        fontSize = 7.sp,
-                                        lineHeight = 9.5.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = activePillColor,
-                                        letterSpacing = 0.3.sp,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 5.5.dp, vertical = 1.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = modeInfo.icon,
+                                            contentDescription = localizedUiText("Ketuk untuk ubah mode"),
+                                            tint = activePillColor,
+                                            modifier = Modifier.size(8.dp)
+                                        )
+                                        Spacer(Modifier.width(2.dp))
+                                        Text(
+                                            text = ringModeText,
+                                            fontSize = 7.sp,
+                                            lineHeight = 9.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = activePillColor,
+                                            letterSpacing = 0.3.sp,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
                                 }
                             }
                         }
