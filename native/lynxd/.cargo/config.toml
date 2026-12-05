@@ -3,3 +3,4 @@ linker = "F:/AutoGram/.toolchains/android-sdk/ndk/27.0.12077973/toolchains/llvm/
 
 [build]
 target = "aarch64-linux-android"
+jobs = 4

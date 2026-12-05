@@ -11,7 +11,7 @@ description = "Lynx Universal Native Root Engine"
 
 [profile.release]
 opt-level = "z"
-lto = true
-codegen-units = 1
+lto = "thin"
+codegen-units = 2
 panic = "abort"
 strip = true

@@ -1,3 +1,14 @@
+# Lynx Universal [Optimasi Kecepatan Kompilasi Gradle & Cargo ThinLTO Anti-Lag] 7.0.0-RC546
+Released on: 2026-12-05
+> Lynx Kernel Manager v3.4.151 (Bundled `lynxd rev=1238`)
+
+### Optimasi Pipeline Build (`gradle.properties`, `Cargo.toml`, `.cargo/config.toml`)
+- **Gradle Paralel Terkendali & Reuse Daemon ([gradle.properties](file:///e:/Data/GitHub/Lynx/LynxCompanion/gradle.properties))**:
+  - Menaikkan `org.gradle.workers.max` dari `1` → `3` (terkendali untuk CPU 12-thread agar sistem tetap responsif bebas lag), mengaktifkan `org.gradle.parallel=true`, `org.gradle.vfs.watch=true`, dan `kotlin.incremental=true` dengan heap daemon seragam `-Xmx2560m`.
+- **Rust ThinLTO Multi-Thread ([Cargo.toml](file:///e:/Data/GitHub/Lynx/native/lynxd/Cargo.toml), [.cargo/config.toml](file:///e:/Data/GitHub/Lynx/native/lynxd/.cargo/config.toml))**:
+  - Mengalihkan profil rilis `lynxd` ke `lto = "thin"` dan `codegen-units = 2` dengan batas `jobs = 4` di `.cargo/config.toml`, memangkas waktu kompilasi `lynxd` dari ~32–42 detik menjadi **`18.36s`**.
+- **Verifikasi**: `131/131` tes JVM lulus (`1m 26s` termasuk Rust build), `assembleRelease` hangat tuntas dalam **`1m 53s`** (`v3.4.151`), dan keempat salinan biner `lynxd` sinkron bit-identik.
+
 # Lynx Universal [Pemadatan Kartu Status Baterai Dashboard (Opsi 1)] 7.0.0-RC545
 Released on: 2026-12-05
 > Lynx Kernel Manager v3.4.150 (Bundled `lynxd rev=1237`)

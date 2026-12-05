@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC545`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC546`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,16 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC546` (`versionCode: 1238`) — *2026-12-05*
+- **APK**: `LynxCompanion v3.4.151` (`versionCode: 20261597`)
+- **Commit Induk**: Branch `main` (pendahulu `2f88b2bd`, rilis `7.0.0-RC545`)
+- **Perubahan Nyata (Optimasi Kompilasi Anti-Lag)**:
+  - Menyetel `org.gradle.workers.max=3`, `org.gradle.parallel=true`, `org.gradle.vfs.watch=true`, dan `kotlin.incremental=true` pada `LynxCompanion/gradle.properties`, serta `lto = "thin"`, `codegen-units = 2`, dan `jobs = 4` pada konfigurasi Rust `native/lynxd`.
+- **Hasil Benchmark & Verifikasi Nyata**:
+  - Rust `cargo build --release` (`lynxd`): **`18.36s`** (turun dari ~32–42s).
+  - JVM unit test (`testDebugUnitTest`): **`1m 26s`**, `131/131` tes lulus (`0` fail, `0` error, `0` skipped).
+  - Release APK build (`assembleRelease` daemon hangat): **`1m 53s`** (`v3.4.151`).
 
 ### `7.0.0-RC545` (`versionCode: 1237`) — *2026-12-05*
 - **APK**: `LynxCompanion v3.4.150` (`versionCode: 20261596`)
