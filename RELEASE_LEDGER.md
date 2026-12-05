@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC554`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC555`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,20 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC555` (`versionCode: 1247`) — *2026-12-05*
+- **APK**: `LynxCompanion v3.4.160` (`versionCode: 20261606`)
+- **Commit Induk**: Branch `main` (`8e1ba079`, rilis `7.0.0-RC554`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `463B508DDFB23DAF330AAA435AEC9650E5F6A99FF082DA563553F37C53F950A7` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (`TelemetryDashboardCards.kt`, `DashboardTabContent.kt`, `TelemetryCpuTopologyCards.kt`)**:
+  - Merombak `TelemetryGaugesCard` ke desain **Option 5** (*Segmented Pill Switch* `Ringkas | Kluster | Inti`) dengan format clock presisi **2 desimal GHz** (`"1.57"` / `1.57G` / `1.57 GHz`) dan angka tabular (`tnum`).
+  - Memisahkan zona **Clock** (`GPU MHz`, `CPU GHz`, *N-core equalizer*, *2-col micro cluster chips* anti-truncate untuk 1–4 kluster) secara tegas dari zona **Beban** (`TelemetryProgressTrack` + pill beban murni) di mode `Ringkas`, serta menambahkan tampilan adaptif `Kluster` (1–4 kluster) dan matriks 4-kolom `Inti` (`C0..CN`).
+  - Merapikan `TelemetryCpuTopologyCard` agar mendukung topologi `clusters` dinamis, format GHz presisi 2 desimal, dan token permukaan MD3.
+- **Verifikasi Nyata**:
+  - JVM unit test (`testDebugUnitTest`): `131/131` tes lulus (`0` fail, `0` error, `0` skipped dari `32` berkas tes).
+  - Release APK build (`assembleRelease`): sukses (`2m 43s`, `v3.4.160`).
+  - Perangkat fisik **`192.168.0.162:5555`**: belum diuji karena koneksi ADB ke perangkat tidak terjangkau (`not found` / offline) saat rilis dibuat.
 
 ### `7.0.0-RC554` (`versionCode: 1246`) — *2026-12-05*
 - **APK**: `LynxCompanion v3.4.159` (`versionCode: 20261605`)

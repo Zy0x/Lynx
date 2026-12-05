@@ -1,3 +1,21 @@
+# Lynx Universal [Perombakan Telemetri & Clock Hardware Option 5 (Ringkas | Kluster | Inti) Presisi GHz & Multi-Kluster Dinamis] 7.0.0-RC555
+Released on: 2026-12-05
+> Lynx Kernel Manager v3.4.160 (Bundled `lynxd rev=1247`)
+
+### Perombakan Telemetri & Clock Hardware (`TelemetryDashboardCards.kt`, `DashboardTabContent.kt`, `TelemetryCpuTopologyCards.kt`)
+- **Segmented Mode Switch `Ringkas | Kluster | Inti` ([TelemetryDashboardCards.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/telemetry/ui/TelemetryDashboardCards.kt), [DashboardTabContent.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/DashboardTabContent.kt))**:
+  - Menambahkan pengalih mode **Material 3 Segmented Pill** (`Ringkas | Kluster | Inti`) yang menyimpan state tab via `rememberSaveable` serta transisi `AnimatedContent` halus (180ms).
+  - Mengkalibrasi format clock CPU/kluster ke **presisi 2 desimal GHz (`"%.2f"`, mis. `1.57 GHz` / `1.57G`)** dengan `tnum` tabular figures agar tidak goyang saat frekuensi bergerak.
+  - **Mode `Ringkas` Bebas Truncation & Zona Terpisah**:
+    - Zona **Clock** (`Grafis (GPU)` MHz & `Prosesor (CPU)` GHz + *N-core mini equalizer* berwarna per kluster + *micro-chip clock* 2-kolom `L 1.57G` / `B 2.05G` / 2×2 untuk 1–4 kluster) dipisahkan tegas dari zona **Beban** di bagian bawah (`TelemetryProgressTrack` + pill beban murni `Beban X% • Mali/Adreno` dan `Beban X% • Y/Z Inti`), tanpa mencampur persentase beban dengan clock kluster.
+  - **Mode `Kluster` Adaptif 1–4 Kluster**:
+    - Menyajikan ringkasan kompak `GPU | CPU` di atas bento grid dinamis `clusters.chunked(2)` yang mendukung arsitektur 1, 2, 3 (`2 + full-width`), maupun 4 (`2×2`) kluster secara otomatis (peran kluster, rentang inti `C0-5`, clock `GHz` + `MHz`, rentang `min-max MHz`, serta governor aktif).
+  - **Mode `Inti` Matriks Per-Core Dinamis**:
+    - Menampilkan grid 4 kolom (`cores.chunked(4)`) untuk seluruh inti aktif/parkir (`C0..CN`) lengkap dengan lencana kluster induk (`L/M/B/P`), clock presisi `1.57G` / `MHz`, dan bar skala frekuensi per inti.
+- **Pembersihan `TelemetryCpuTopologyCard` ([TelemetryCpuTopologyCards.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/telemetry/ui/TelemetryCpuTopologyCards.kt))**:
+  - Menghapus asumsi statis `6x Cortex-A55` / `2x Cortex-A76` dan `BgElevated`, digantikan pembacaan topologi `clusters` dinamis, permukaan MD3 (`surfaceContainerHigh`), serta format clock presisi `1.57G`.
+- **Verifikasi**: `131/131` tes JVM lulus (`testDebugUnitTest`), build `assembleRelease` (`v3.4.160`) sukses, dan biner `lynxd` (`rev=1247`, `SHA256: 463B508D...50A7`) sinkron bit-identik di 4 lokasi *(uji visual perangkat `192.168.0.162:5555` dilewati karena target ADB tidak terhubung)*.
+
 # Lynx Universal [Penyelarasan Judul Mode Pengisian, Subteks Standby Konstan & Popup 5 Mode Compact] 7.0.0-RC554
 Released on: 2026-12-05
 > Lynx Kernel Manager v3.4.159 (Bundled `lynxd rev=1246`)

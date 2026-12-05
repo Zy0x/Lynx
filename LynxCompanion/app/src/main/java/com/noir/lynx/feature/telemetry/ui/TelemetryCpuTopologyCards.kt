@@ -61,107 +61,70 @@ import com.noir.lynx.feature.navigation.model.TuningCategory
 import com.noir.lynx.ui.*
 
 @Composable
-fun TelemetryCpuTopologyCard(telemetry: TelemetryData?) {
+fun TelemetryCpuTopologyCard(
+    telemetry: TelemetryData?,
+    clusters: List<CpuClusterInfo> = emptyList()
+) {
     val tel = telemetry ?: TelemetryData()
-
     val primaryAccent = MaterialTheme.colorScheme.primary
+    val cores = tel.cpu
+    val totalCores = cores.size
 
     LynxCard(
-        title = "Topologi Arsitektur Octa-Core",
+        title = if (totalCores > 0) "Topologi Arsitektur ${totalCores}-Core" else "Topologi Arsitektur CPU",
         icon = Icons.Default.Memory,
         accentColor = primaryAccent
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.Memory,
-                    contentDescription = null,
-                    tint = primaryAccent,
-                    modifier = Modifier
-                        .size(16.dp)
-                        .padding(end = 4.dp)
-                )
-                Text(
-                    text = "Octa-Core SoC Topology",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = TextPrimary,
-                    letterSpacing = 0.sp
-                )
-            }
-            Surface(
-                shape = RoundedCornerShape(6.dp),
-                color = BgElevated,
-                border = BorderStroke(0.8.dp, BorderSubtle)
-            ) {
-                Text(
-                    text = "ARMv8.2-A",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = TextSecondary,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                )
-            }
+        if (cores.isEmpty()) {
+            Text(
+                text = "Memindai frekuensi inti CPU…",
+                fontSize = 12.sp,
+                color = TextSecondary
+            )
+            return@LynxCard
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        val resolvedClusters = if (clusters.isNotEmpty()) {
+            clusters.mapIndexed { idx, cluster ->
+                val indices = (0 until totalCores).filter { cluster.containsCore(it) }
+                val roleLabel = cluster.role.ifBlank { "Kluster $idx" }
+                val maxKhz = maxOf(cluster.curMax, cluster.availFreqs.maxOrNull() ?: 0L, 1_000_000L)
+                Triple(roleLabel, indices, Pair(maxKhz, idx > 0))
+            }.filter { it.second.isNotEmpty() }
+        } else {
+            listOf(Triple("Semua Inti ($totalCores)", (0 until totalCores).toList(), Pair(2_400_000L, false)))
+        }
 
-        val cores = if (tel.cpu.isNotEmpty()) tel.cpu else listOf(2000000L, 2000000L, 2000000L, 2000000L, 2000000L, 2000000L, 2050000L, 2050000L)
-        val littleCores = cores.take(6)
-        val bigCores = cores.drop(6)
-
-        // Cluster 0: Efficiency Cores (0-5)
-        Text(
-            text = "Cluster 0: Efficiency (6x Cortex-A55)",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium,
-            color = TextSecondary,
-            modifier = Modifier.padding(bottom = 6.dp)
-        )
-        littleCores.chunked(3).forEachIndexed { rowIdx, rowItems ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                rowItems.forEachIndexed { colIdx, freqHz ->
-                    val coreIdx = rowIdx * 3 + colIdx
-                    CpuCoreBentoTile(
-                        coreIdx = coreIdx,
-                        freqHz = freqHz,
-                        isBigCore = false,
-                        modifier = Modifier.weight(1f)
-                    )
+        resolvedClusters.forEachIndexed { clusterIdx, (title, memberIndices, scaleInfo) ->
+            if (clusterIdx > 0) {
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+            Text(
+                text = "$title (${memberIndices.size}x Inti)",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                color = TextSecondary,
+                modifier = Modifier.padding(bottom = 6.dp)
+            )
+            memberIndices.chunked(4).forEach { rowIndices ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    rowIndices.forEach { coreIdx ->
+                        CpuCoreBentoTile(
+                            coreIdx = coreIdx,
+                            freqKhz = cores.getOrElse(coreIdx) { 0L },
+                            maxScaleKhz = scaleInfo.first,
+                            isPerfCluster = scaleInfo.second,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    repeat((4 - rowIndices.size).coerceAtLeast(0)) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
                 }
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-        }
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-            // Cluster 1: Performance cores (6-7).
-        Text(
-            text = "Kluster 1: Performa (2x Cortex-A76)",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium,
-            color = TextSecondary,
-            modifier = Modifier.padding(bottom = 6.dp)
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            bigCores.forEachIndexed { idx, freqHz ->
-                val coreIdx = 6 + idx
-                CpuCoreBentoTile(
-                    coreIdx = coreIdx,
-                    freqHz = freqHz,
-                    isBigCore = true,
-                    modifier = Modifier.weight(1f)
-                )
+                Spacer(modifier = Modifier.height(6.dp))
             }
         }
     }
@@ -179,21 +142,22 @@ fun LiveTelemetryCard(telemetry: TelemetryData?) {
 @Composable
 private fun CpuCoreBentoTile(
     coreIdx: Int,
-    freqHz: Long,
-    isBigCore: Boolean,
+    freqKhz: Long,
+    maxScaleKhz: Long,
+    isPerfCluster: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val mhz = (freqHz / 1000).toInt()
-    val isOnline = mhz > 0
-    val maxScale = if (isBigCore) 2400f else 2000f
-    val progress = if (isOnline) (mhz / maxScale).coerceIn(0.1f, 1f) else 0f
-    val accent = if (isBigCore) AccentOrange else MaterialTheme.colorScheme.primary
+    val isOnline = freqKhz > 0L
+    val ghzText = if (isOnline) String.format(Locale.US, "%.2f", freqKhz / 1_000_000.0) else "OFF"
+    val mhz = (freqKhz / 1000L).toInt()
+    val progress = if (isOnline && maxScaleKhz > 0L) (freqKhz.toFloat() / maxScaleKhz.toFloat()).coerceIn(0.1f, 1f) else 0f
+    val accent = if (isPerfCluster) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
 
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(12.dp),
-        color = BgElevated,
-        border = BorderStroke(0.8.dp, BorderSubtle)
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
@@ -205,15 +169,15 @@ private fun CpuCoreBentoTile(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "CPU $coreIdx",
+                    text = "C$coreIdx",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     color = TextSecondary
                 )
-                if (isBigCore) {
+                if (isPerfCluster) {
                     Surface(
                         shape = CircleShape,
-                        color = AccentOrange,
+                        color = accent,
                         modifier = Modifier.size(4.dp)
                     ) {}
                 }
@@ -222,16 +186,20 @@ private fun CpuCoreBentoTile(
             Spacer(modifier = Modifier.height(2.dp))
 
             Text(
-                text = if (isOnline) "$mhz" else "OFF",
+                text = if (isOnline) "${ghzText}G" else "OFF",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = if (isOnline) TextPrimary else TextTertiary,
+                maxLines = 1,
+                softWrap = false
             )
 
             Text(
-                text = "MHz",
-                fontSize = 11.sp,
+                text = if (isOnline) "$mhz MHz" else "Parkir",
+                fontSize = 9.5.sp,
                 color = TextTertiary,
+                maxLines = 1,
+                softWrap = false
             )
 
             Spacer(modifier = Modifier.height(4.dp))
@@ -239,16 +207,16 @@ private fun CpuCoreBentoTile(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(2.dp)
-                    .clip(RoundedCornerShape(1.dp))
-                    .background(BgSurfaceLowest)
+                    .height(2.5.dp)
+                    .clip(RoundedCornerShape(1.5.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(progress)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(1.dp))
-                        .background(accent.copy(alpha = 0.8f))
+                        .clip(RoundedCornerShape(1.5.dp))
+                        .background(accent.copy(alpha = 0.85f))
                 )
             }
         }

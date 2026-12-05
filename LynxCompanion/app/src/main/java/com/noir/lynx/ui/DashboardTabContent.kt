@@ -191,6 +191,8 @@ fun DashboardTabContent(
                             cpuLoad = uiState.totalCpuLoadPercent,
                             gpuLoad = if (uiState.gpuInfo.gpuLoadPercent > 0) uiState.gpuInfo.gpuLoadPercent else uiState.telemetry?.gpuBusy ?: 0,
                             gpuArchLabel = archLabel,
+                            clusters = uiState.clusters,
+                            cpuCores = uiState.cpuCores,
                             onOpenGpu = { onNavigateToTuningCategory("gpu") },
                             onOpenCpu = { onNavigateToTuningCategory("cpu") }
                         )
