@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-06` (`7.0.0-RC564`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-06` (`7.0.0-RC565`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,19 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC565` (`versionCode: 1257`) — *2026-12-06*
+- **APK**: `LynxCompanion v3.4.170` (`versionCode: 20261616`)
+- **Commit Induk**: Branch `main` (`9b338e32`, rilis `7.0.0-RC564`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `46350DE20A63319E4D3004E8D422BA728F51616CBF893DD41A153811554C38B3` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (`KernelPerformanceProfile.kt`, `TuningProfilesCategory.kt`, `ProfileGrid.kt`, `AutomationHeroServiceCard.kt`, `AutomationRulesHeaderFilter.kt`, `AppRuleBentoCard.kt`, `KernelPerformanceProfileTest.kt`)**:
+  - Menambahkan `isModifiedFromBuiltIn()` pada `KernelPerformanceProfile` agar profil bawaan yang tidak diubah tidak lagi salah menampilkan badge `Tersuai` maupun menu `Pulihkan Bawaan`, sekaligus menyeragamkan label `Extreme` → `Ekstrem`, tag `Auto (AI)`, serta deskripsi `60 Hz Target`.
+  - Merombak Hero Card Tab 0 (`Profil Sistem Aktif`), katalog profil (`ProfileGrid`), Hero Card Tab 1 (`Layanan Latar` / `Pemantauan Per-App`), filter header (`AutomationRulesHeaderFilter`), dan kartu aturan (`AppRuleBentoCard`, termasuk `ENGINE` → `HUD`) ke token Material 3 dinamis (`surfaceContainer*` & `CircleShape`) dengan status otomasi reaktif.
+- **Verifikasi Nyata**:
+  - JVM unit test (`testDebugUnitTest`): `141/141` tes lulus (`34` suite, `0` fail, `0` error, `0` skipped — termasuk `builtInsAreNotMarkedModifiedAndOnlyRealEditsTriggerModifiedFlag`).
+  - Build APK release (`assembleRelease` -> `v3.4.170` / `versionCode: 20261616`) sukses (`BUILD SUCCESSFUL`).
+  - Verifikasi langsung via ADB pada **`192.168.1.7:5555`** (*Infinix X698*): Tab 0 & Tab 1 terpasang (`v3.4.170`), profil bawaan bersih dari false `Tersuai` (hanya profil dengan override nyata yang bertanda `Tersuai`), serta konsisten pada skema MD3.
 
 ### `7.0.0-RC564` (`versionCode: 1256`) — *2026-12-06*
 - **APK**: `LynxCompanion v3.4.169` (`versionCode: 20261615`)

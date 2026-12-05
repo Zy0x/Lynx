@@ -85,18 +85,17 @@ fun ProfileGrid(
         profiles.forEach { profile ->
             val item = profileItem(profile)
             val isSelected = profile.id == currentProfile
-            val targetBg = if (isSelected) item.color.copy(alpha = 0.12f) else BgElevated
-            val targetBorder = if (isSelected) item.color.copy(alpha = 0.38f) else BorderSubtle
+            val targetBg = if (isSelected) item.containerColor else MaterialTheme.colorScheme.surfaceContainer
+            val targetBorder = if (isSelected) item.color.copy(alpha = 0.55f) else BorderSubtle
             val animatedBg by animateColorAsState(targetBg, animationSpec = tween(180), label = "profile_grid_bg_${profile.id}")
             val animatedBorder by animateColorAsState(targetBorder, animationSpec = tween(180), label = "profile_grid_border_${profile.id}")
             var cardMenuExpanded by remember { mutableStateOf(false) }
 
-            val defaultProf = KernelPerformanceProfile.builtIns().firstOrNull { it.id == profile.id }
-            val isModified = profile.builtIn && defaultProf != null && (profile.baseProfile != defaultProf.baseProfile || profile.domainProfiles != defaultProf.domainProfiles || profile.settings.isNotEmpty() || profile.includedSensitiveSettings.isNotEmpty())
+            val isModified = profile.isModifiedFromBuiltIn()
 
             val shortDesc = when (profile.id.lowercase()) {
                 "auto" -> "Adaptif otomatis • Seimbang di app biasa, boost saat gaming"
-                "powersave" -> "Hemat daya baterai • Dibatasi 60 FPS & downclock siaga"
+                "powersave" -> "Hemat daya baterai • Clock rendah & efisiensi daya maksimal"
                 "balance" -> "Ideal harian • Responsif, dingin & efisiensi daya seimbang"
                 "performance" -> if (isMtk) {
                     "Fokus gaming • Clock tinggi, GED boost cepat & respons instan"
@@ -108,11 +107,11 @@ fun ProfileGrid(
             }
 
             val tags = when (profile.id.lowercase()) {
-                "auto" -> listOf("AI Dynamic", "Adaptive", "Zero-Lag")
-                "powersave" -> listOf("Maks 60 FPS", "Idle Clock", "Hemat Daya")
+                "auto" -> listOf("AI Adaptif", "Otomatis", "Zero-Lag")
+                "powersave" -> listOf("Hemat Daya", "Idle Clock", "60 Hz Target")
                 "balance" -> listOf("Schedutil", dynamicScalingTag, "Sejuk & Stabil")
-                "performance" -> listOf(perfBoostTag, "High Clock", "Gaming")
-                "extreme" -> listOf("Bypass Termal", peakClockTag, "Performa Puncak")
+                "performance" -> listOf(perfBoostTag, "Clock Tinggi", "Gaming")
+                "extreme" -> listOf("Bypass Termal", peakClockTag, "Maksimal")
                 else -> listOf(
                     "CPU: ${profile.domainProfiles[ProfileDomain.CPU] ?: profile.baseProfile}",
                     "GPU: ${profile.domainProfiles[ProfileDomain.GPU] ?: "balanced"}"
@@ -145,9 +144,9 @@ fun ProfileGrid(
                         // 1. Squircle Icon Badge
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) item.color.copy(alpha = 0.12f) else BgCard,
-                            border = BorderStroke(0.6.dp, if (isSelected) item.color.copy(alpha = 0.32f) else BorderSubtle),
-                            modifier = Modifier.size(42.dp)
+                            color = if (isSelected) item.color.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(0.6.dp, if (isSelected) item.color.copy(alpha = 0.35f) else BorderSubtle),
+                            modifier = Modifier.size(40.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
@@ -195,7 +194,7 @@ fun ProfileGrid(
                             if (!profile.builtIn) {
                                 Surface(
                                     shape = RoundedCornerShape(4.dp),
-                                    color = BgCard,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                     border = BorderStroke(0.6.dp, BorderSubtle)
                                 ) {
                                     Text(
@@ -214,12 +213,12 @@ fun ProfileGrid(
                         // 3. Right Status & Actions (Active Pill + 48dp Menu Button)
                         if (isSelected) {
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = item.color.copy(alpha = 0.10f),
-                                border = BorderStroke(0.6.dp, item.color.copy(alpha = 0.30f))
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                                border = BorderStroke(0.7.dp, item.color.copy(alpha = 0.40f))
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.5.dp),
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
@@ -232,20 +231,20 @@ fun ProfileGrid(
                                         text = "Aktif",
                                         color = item.color,
                                         fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
                             }
-                            Spacer(Modifier.width(4.dp))
+                            Spacer(Modifier.width(2.dp))
                         }
 
                         Box {
                             IconButton(
                                 onClick = { cardMenuExpanded = true },
                                 modifier = Modifier
-                                    .size(48.dp)
+                                    .size(44.dp)
                                     .clip(CircleShape)
-                                    .background(if (cardMenuExpanded) BgSurfaceHighest else Color.Transparent)
+                                    .background(if (cardMenuExpanded) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.MoreVert,
@@ -259,8 +258,8 @@ fun ProfileGrid(
                                 expanded = cardMenuExpanded,
                                 onDismissRequest = { cardMenuExpanded = false },
                                 modifier = Modifier
-                                    .background(BgElevated)
-                                    .border(1.dp, BorderGlass.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                    .border(0.8.dp, BorderGlass.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
                                     .widthIn(min = 220.dp)
                             ) {
                                 if (!profile.builtIn) {
@@ -389,8 +388,7 @@ fun ProfileGrid(
                                             }
                                         }
                                     )
-                                    val default = KernelPerformanceProfile.builtIns().firstOrNull { it.id == profile.id }
-                                    if (default != null && (profile.baseProfile != default.baseProfile || profile.domainProfiles != default.domainProfiles || profile.settings.isNotEmpty() || profile.includedSensitiveSettings.isNotEmpty())) {
+                                    if (isModified) {
                                         HorizontalDivider(
                                             color = BorderGlass.copy(alpha = 0.4f),
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -452,8 +450,8 @@ fun ProfileGrid(
                     ) {
                         tags.forEach { tag ->
                             Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = BgSurfaceLowest,
+                                shape = RoundedCornerShape(7.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
                                 border = BorderStroke(0.5.dp, BorderSubtle)
                             ) {
                                 Text(
@@ -470,16 +468,16 @@ fun ProfileGrid(
             }
         }
 
-        // Action CTA: Create / Save Current Profile (Machined Calm Dark Button)
-        Spacer(Modifier.height(6.dp))
+        // Action CTA: Create / Save Current Profile (MD3 Tonal Primary Capsule Card)
+        Spacer(Modifier.height(4.dp))
         Surface(
             onClick = { creating = true },
             shape = RoundedCornerShape(14.dp),
-            color = BgCard,
-            border = BorderStroke(0.8.dp, BorderGlass),
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp)
+                .height(48.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
@@ -489,15 +487,15 @@ fun ProfileGrid(
                 Icon(
                     imageVector = Icons.Default.Add,
                     contentDescription = null,
-                    tint = TextSecondary,
-                    modifier = Modifier.size(16.dp)
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(17.dp)
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(7.dp))
                 Text(
                     text = "Simpan Profil Kustom",
-                    color = TextPrimary,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.SemiBold
                 )
             }
         }
@@ -2216,17 +2214,46 @@ private fun ProfileEditorDialog(
     }
 }
 
-private data class Item(val name: String, val color: Color, val icon: ImageVector)
+private data class Item(
+    val name: String,
+    val color: Color,
+    val containerColor: Color,
+    val icon: ImageVector
+)
 
 @Composable
 private fun profileItem(profile: KernelPerformanceProfile): Item {
-    val primaryAccent = MaterialTheme.colorScheme.primary
+    val displayName = if (profile.id == "extreme" && profile.name == "Extreme") "Ekstrem" else profile.name
     return when (profile.id) {
-        "auto" -> Item(profile.name, primaryAccent, Icons.Default.Bolt)
-        "performance" -> Item(profile.name, primaryAccent, Icons.Default.Speed)
-        "extreme" -> Item(profile.name, SemanticDanger, Icons.Default.LocalFireDepartment)
-        "powersave" -> Item(profile.name, primaryAccent, Icons.Default.BatteryChargingFull)
-        "balance" -> Item(profile.name, primaryAccent, Icons.Default.Tune)
-        else -> Item(profile.name, primaryAccent, Icons.Default.Tune)
+        "auto" -> Item(
+            name = displayName,
+            color = MaterialTheme.colorScheme.primary,
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+            icon = Icons.Default.Bolt
+        )
+        "performance" -> Item(
+            name = displayName,
+            color = MaterialTheme.colorScheme.secondary,
+            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+            icon = Icons.Default.Speed
+        )
+        "extreme" -> Item(
+            name = displayName,
+            color = SemanticDanger,
+            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.42f),
+            icon = Icons.Default.LocalFireDepartment
+        )
+        "powersave" -> Item(
+            name = displayName,
+            color = MaterialTheme.colorScheme.tertiary,
+            containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f),
+            icon = Icons.Default.BatteryChargingFull
+        )
+        else -> Item(
+            name = displayName,
+            color = MaterialTheme.colorScheme.primary,
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+            icon = Icons.Default.Tune
+        )
     }
 }

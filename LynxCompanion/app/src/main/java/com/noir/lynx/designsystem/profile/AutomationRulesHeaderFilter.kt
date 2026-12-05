@@ -71,8 +71,8 @@ fun AutomationSectionHeader(
                 modifier = Modifier.weight(1f, fill = false)
             )
             Surface(
-                shape = RoundedCornerShape(6.dp),
-                color = BgElevated,
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 border = BorderStroke(0.6.dp, BorderSubtle)
             ) {
                 Text(
@@ -81,7 +81,7 @@ fun AutomationSectionHeader(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                 )
             }
         }
@@ -99,7 +99,7 @@ fun AutomationSectionHeader(
                 },
                 enabled = !uiState.isScanningInstalledGames,
                 shape = RoundedCornerShape(10.dp),
-                color = BgElevated,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 border = BorderStroke(0.6.dp, BorderSubtle),
                 modifier = Modifier.heightIn(min = 44.dp)
             ) {
@@ -145,7 +145,7 @@ fun AutomationSectionHeader(
                     onAddAppClick()
                 },
                 shape = RoundedCornerShape(10.dp),
-                color = accent.copy(alpha = 0.12f),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
                 border = BorderStroke(0.8.dp, accent.copy(alpha = 0.38f)),
                 modifier = Modifier.heightIn(min = 44.dp)
             ) {
@@ -156,13 +156,13 @@ fun AutomationSectionHeader(
                     Icon(
                         imageVector = Icons.Default.Add,
                         contentDescription = null,
-                        tint = accent,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
                         text = "Tambah",
-                        color = accent,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1
@@ -180,7 +180,7 @@ fun AutomationSectionHeader(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(BgElevated)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                         .border(0.6.dp, BorderSubtle, RoundedCornerShape(10.dp))
                 ) {
                     Icon(
@@ -195,7 +195,7 @@ fun AutomationSectionHeader(
                     expanded = showOverflowMenu,
                     onDismissRequest = onOverflowMenuDismiss,
                     modifier = Modifier
-                        .background(BgElevated)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                         .border(0.8.dp, BorderGlass, RoundedCornerShape(12.dp))
                         .widthIn(min = 200.dp)
                 ) {
@@ -299,7 +299,7 @@ fun AutomationSearchFilterBar(
             filterOptions.forEach { (filterKey, label, count) ->
                 val isSelected = selectedFilter == filterKey
                 val animBg by animateColorAsState(
-                    targetValue = if (isSelected) accent.copy(alpha = 0.12f) else BgSurfaceLow,
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceContainerLow,
                     animationSpec = tween(150),
                     label = "filter_bg_$filterKey"
                 )

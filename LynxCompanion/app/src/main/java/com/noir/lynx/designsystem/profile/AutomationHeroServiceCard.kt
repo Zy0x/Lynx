@@ -47,10 +47,13 @@ fun AutomationHeroServiceCard(
 
     val isAutomationRunning = uiState.isAppAutomationActive || com.noir.lynx.service.LynxAppAutomationService.isRunning
     val activeGamePkg = com.noir.lynx.service.LynxAppAutomationService.activeGamePackage
-    val activeGameName = com.noir.lynx.service.LynxAppAutomationService.activeGameName
+    val activeGameName = uiState.automationActiveGameName ?: com.noir.lynx.service.LynxAppAutomationService.activeGameName
     val hasOverride = uiState.state.profileOverrides.isNotEmpty() || activeGamePkg != null
+    val enabledRulesCount = uiState.appProfileRules.count { it.enabled }
 
-    val baselineId = com.noir.lynx.service.LynxAppAutomationService.currentBaseline
+    val baselineId = uiState.automationBaselineProfile.ifBlank {
+        com.noir.lynx.service.LynxAppAutomationService.currentBaseline
+    }
     val baselineDisplayName = when (baselineId.lowercase().trim()) {
         "performance" -> "Performa Tinggi"
         "extreme" -> "Ekstrem"
@@ -181,20 +184,15 @@ fun AutomationHeroServiceCard(
 
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = BgHeroSurface,
+        color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(
             0.8.dp,
-            Brush.verticalGradient(
-                listOf(
-                    (if (isAutomationRunning) accent else TextSecondary).copy(alpha = if (isAutomationRunning) 0.28f else 0.14f),
-                    BorderSubtle
-                )
-            )
+            if (isAutomationRunning) accent.copy(alpha = 0.28f) else BorderSubtle
         ),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
-            // Row 1: Status Bar (Status Otomasi & Indicators)
+            // Row 1: Compact Status Bar (Layanan Latar & Indicators)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -217,7 +215,7 @@ fun AutomationHeroServiceCard(
                         ) {}
                     }
                     Text(
-                        text = "Status Otomasi",
+                        text = "Layanan Latar",
                         color = TextSecondary,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium
@@ -232,36 +230,36 @@ fun AutomationHeroServiceCard(
                     modifier = Modifier.weight(1f, fill = false)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = if (isAutomationRunning) SemanticSafe.copy(alpha = 0.12f) else BgElevated,
+                        shape = CircleShape,
+                        color = if (isAutomationRunning) SemanticSafe.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceContainerHigh,
                         border = BorderStroke(
                             0.6.dp,
                             if (isAutomationRunning) SemanticSafe.copy(alpha = 0.35f) else BorderSubtle
                         )
                     ) {
                         Text(
-                            text = if (isAutomationRunning) "Aktif" else "Siaga",
+                            text = if (isAutomationRunning) "Aktif" else "Nonaktif",
                             color = if (isAutomationRunning) SemanticSafe else TextSecondary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp)
                         )
                     }
 
                     if (hasOverride) {
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
+                            shape = CircleShape,
                             color = SemanticWarn.copy(alpha = 0.12f),
                             border = BorderStroke(0.6.dp, SemanticWarn.copy(alpha = 0.35f))
                         ) {
                             Text(
-                                text = if (activeGameName != null) "Override: $activeGameName" else "Override Aktif",
+                                text = if (activeGameName != null) "Mengunci: $activeGameName" else "Override Aktif",
                                 color = SemanticWarn,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp)
                             )
                         }
                     }
@@ -279,10 +277,10 @@ fun AutomationHeroServiceCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = if (isAutomationRunning) accent.copy(alpha = 0.12f) else BgElevated,
+                    color = if (isAutomationRunning) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f) else MaterialTheme.colorScheme.surfaceContainerHigh,
                     border = BorderStroke(
                         0.6.dp,
-                        if (isAutomationRunning) accent.copy(alpha = 0.28f) else BorderSubtle
+                        if (isAutomationRunning) accent.copy(alpha = 0.32f) else BorderSubtle
                     ),
                     modifier = Modifier.size(40.dp)
                 ) {
@@ -290,7 +288,7 @@ fun AutomationHeroServiceCard(
                         Icon(
                             imageVector = Icons.Default.AutoMode,
                             contentDescription = null,
-                            tint = if (isAutomationRunning) accent else TextSecondary,
+                            tint = if (isAutomationRunning) MaterialTheme.colorScheme.onPrimaryContainer else TextSecondary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -300,7 +298,7 @@ fun AutomationHeroServiceCard(
 
                 Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                     Text(
-                        text = "Otomasi Aplikasi",
+                        text = "Pemantauan Per-App",
                         color = TextPrimary,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -308,7 +306,7 @@ fun AutomationHeroServiceCard(
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "Otomatis beralih ke profil performa saat aplikasi dibuka.",
+                        text = "Terapkan profil otomatis saat app atau game dibuka.",
                         color = TextSecondary,
                         fontSize = 11.5.sp,
                         lineHeight = 15.5.sp
@@ -330,10 +328,10 @@ fun AutomationHeroServiceCard(
                         }
                     },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = BgDeepOled,
+                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                         checkedTrackColor = accent,
                         uncheckedThumbColor = TextSecondary,
-                        uncheckedTrackColor = BgElevated,
+                        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         uncheckedBorderColor = BorderGlass
                     )
                 )
@@ -341,10 +339,10 @@ fun AutomationHeroServiceCard(
 
             Spacer(Modifier.height(8.dp))
 
-            // Row 3: Tranquil Baseline Recovery Strip
+            // Row 3: Baseline & Active Rules Info Strip
             Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = BgSurfaceLowest,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(0.5.dp, BorderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -361,7 +359,7 @@ fun AutomationHeroServiceCard(
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(
-                            text = "Profil Dasar:",
+                            text = "Pulih ke:",
                             color = TextTertiary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium
@@ -383,14 +381,14 @@ fun AutomationHeroServiceCard(
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Text(
-                            text = "Layar Mati:",
+                            text = "Aturan:",
                             color = TextTertiary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium
                         )
                         Text(
-                            text = "Deep Sleep",
-                            color = TextSecondary,
+                            text = "$enabledRulesCount aktif",
+                            color = MaterialTheme.colorScheme.primary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -423,8 +421,8 @@ fun AutomationHeroServiceCard(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = BgElevated,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     border = BorderStroke(0.6.dp, BorderSubtle)
                 ) {
                     Text(
@@ -432,7 +430,7 @@ fun AutomationHeroServiceCard(
                         color = TextSecondary,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 11.sp,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp)
                     )
                 }
             }
@@ -450,7 +448,7 @@ fun AutomationHeroServiceCard(
             // Segmented Pills (>= 44dp touch height)
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = BgSurfaceLowest,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(0.6.dp, BorderSubtle),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp)
             ) {
@@ -462,12 +460,12 @@ fun AutomationHeroServiceCard(
                     cooldownOptions.forEach { (sec, label) ->
                         val isSelected = uiState.appAutomationCooldownSeconds == sec
                         val animBg by animateColorAsState(
-                            targetValue = if (isSelected) accent.copy(alpha = 0.12f) else Color.Transparent,
+                            targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f) else Color.Transparent,
                             animationSpec = tween(150),
                             label = "cd_bg_$sec"
                         )
                         val animText by animateColorAsState(
-                            targetValue = if (isSelected) accent else TextSecondary,
+                            targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else TextSecondary,
                             animationSpec = tween(150),
                             label = "cd_txt_$sec"
                         )

@@ -90,6 +90,16 @@ data class KernelPerformanceProfile(
         put("included_sensitive_settings", JsonArray(includedSensitiveSettings.sorted().map(::JsonPrimitive)))
     }
 
+    fun isModifiedFromBuiltIn(): Boolean {
+        if (!builtIn) return false
+        val defaultProf = builtIns().firstOrNull { it.id == id } ?: return false
+        return baseProfile != defaultProf.baseProfile ||
+            domainProfiles != defaultProf.domainProfiles ||
+            includedDomains != defaultProf.includedDomains ||
+            settings != defaultProf.settings ||
+            includedSensitiveSettings != defaultProf.includedSensitiveSettings
+    }
+
     companion object {
         const val CATALOG_VERSION = 1
         val BUILT_IN_IDS = setOf("auto", "balance", "performance", "extreme", "powersave")
@@ -135,7 +145,7 @@ data class KernelPerformanceProfile(
             builtin("auto", "Auto (AI)", "balance"),
             builtin("balance", "Seimbang", "balance"),
             builtin("performance", "Performa", "performance"),
-            builtin("extreme", "Extreme", "extreme"),
+            builtin("extreme", "Ekstrem", "extreme"),
             builtin("powersave", "Hemat Daya", "powersave"),
         )
 

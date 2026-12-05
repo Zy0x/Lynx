@@ -1,3 +1,17 @@
+# Lynx Universal [Perombakan Total Profil Performa Kernel (Katalog & Otomasi Aplikasi)] 7.0.0-RC565
+Released on: 2026-12-06
+> Lynx Kernel Manager v3.4.170 (Bundled `lynxd rev=1257`)
+
+### Perombakan Total `Profil Performa Kernel` (`Tab 0 Katalog Profil` & `Tab 1 Otomasi Aplikasi`)
+- **Perbaikan Bug Deteksi `Tersuai` & Standarisasi Label ([KernelPerformanceProfile.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/profiles/KernelPerformanceProfile.kt), [KernelPerformanceProfileTest.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/test/java/com/noir/lynx/profiles/KernelPerformanceProfileTest.kt))**:
+  - Menambahkan `isModifiedFromBuiltIn()` agar profil bawaan tidak lagi salah ditandai kuning `Tersuai` maupun menampilkan opsi `Pulihkan Bawaan` jika belum benar-benar diubah dari setelan pabrik.
+  - Menyeragamkan label bawaan `Extreme` → `Ekstrem`, mengganti klaim `Maks 60 FPS` menjadi `60 Hz Target`, serta memperbaiki tag `Auto (AI)` menjadi `AI Adaptif • Otomatis • Zero-Lag`.
+- **Harmonisasi MD3 & Ringkasan Hero Tab 0 ([TuningProfilesCategory.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/designsystem/profile/TuningProfilesCategory.kt), [ProfileGrid.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/designsystem/profile/ProfileGrid.kt))**:
+  - Merampingkan Hero Card Tab 0 (`Profil Sistem Aktif`), melokalisasi label (`CPU`, `GPU`, `Termal: OEM Aman / Stabil / Agresif / Bypass / Kustom`), mengganti clock GPU yang berfluktuasi dengan preset GPU stabil, menangani status `Dormant`, serta menyelaraskan kartu, badge `Aktif`/`Tersuai` (`CircleShape`), tag, dan tombol `+ Simpan Profil Kustom` ke token Material 3 dinamis (`surfaceContainer*` & semantic containers).
+- **Perombakan Tab 1 `Otomasi Aplikasi` ([AutomationHeroServiceCard.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/designsystem/profile/AutomationHeroServiceCard.kt), [AutomationRulesHeaderFilter.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/designsystem/profile/AutomationRulesHeaderFilter.kt), [AppRuleBentoCard.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/designsystem/profile/AppRuleBentoCard.kt))**:
+  - Menghilangkan pengulangan label `"Otomasi"` pada Hero Card Tab 1 (`Layanan Latar` + `Pemantauan Per-App` + strip reaktif `Pulih ke: <baseline> • Aturan: <N> aktif` dari `uiState.automationActiveGameName` & `automationBaselineProfile`), menyelaraskan kontrol `Jeda Transisi`, `Pindai`, `+ Tambah`, filter chip, serta `AppRuleBentoCard` (termasuk mengganti badge `ENGINE` → `HUD`) ke token MD3 dinamis.
+- **Verifikasi**: `141/141` tes JVM lulus (`34` suite, `testDebugUnitTest`), build `assembleRelease` (`v3.4.170`) sukses, biner `lynxd` (`SHA256: 46350DE2...38B3`) sinkron bit-identik di 4 lokasi, serta terverifikasi langsung pada **`192.168.1.7:5555`** (*Infinix X698*) di Tab 0 (`Katalog Profil`) & Tab 1 (`Otomasi Aplikasi`).
+
 # Lynx Universal [Penyempurnaan Header Dashboard, Kapsul Otomasi Per-App & Rute Tab Otomasi] 7.0.0-RC564
 Released on: 2026-12-06
 > Lynx Kernel Manager v3.4.169 (Bundled `lynxd rev=1256`)

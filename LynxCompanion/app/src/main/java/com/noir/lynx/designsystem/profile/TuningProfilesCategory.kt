@@ -107,13 +107,16 @@ fun LazyListScope.tuningProfilesCategoryItems(
             // TAB 0: PROFILE
             // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
-            // â”€â”€ 1. Active Status Hero Card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+            // ── 1. Compact Active Status Hero Card (MD3 Cohesive) ───────
             item(key = "tab0_hero_active_card") {
                 val activeProfileId = state.activeProfile
-                val activeColor = if (activeProfileId.equals("extreme", ignoreCase = true)) {
-                    SemanticDanger
-                } else {
-                    MaterialTheme.colorScheme.primary
+                val isDormant = activeProfileId.equals("dormant", ignoreCase = true)
+                val activeColor = when {
+                    isDormant -> SemanticWarn
+                    activeProfileId.equals("extreme", ignoreCase = true) -> SemanticDanger
+                    activeProfileId.equals("powersave", ignoreCase = true) -> MaterialTheme.colorScheme.tertiary
+                    activeProfileId.equals("performance", ignoreCase = true) -> MaterialTheme.colorScheme.secondary
+                    else -> MaterialTheme.colorScheme.primary
                 }
                 val activeIcon = when (activeProfileId.lowercase()) {
                     "powersave" -> Icons.Default.BatteryChargingFull
@@ -121,42 +124,43 @@ fun LazyListScope.tuningProfilesCategoryItems(
                     "performance" -> Icons.Default.Bolt
                     "extreme" -> Icons.Default.LocalFireDepartment
                     "auto" -> Icons.Default.AutoMode
+                    "dormant" -> Icons.Default.Shield
                     else -> Icons.Default.Widgets
                 }
                 val activeTitle = when (activeProfileId.lowercase()) {
-                    "powersave" -> "Hemat Daya (Powersave)"
-                    "balance" -> "Seimbang (Balance)"
-                    "performance" -> "Performa Tinggi (Performance)"
-                    "extreme" -> "Ekstrem (Extreme)"
-                    "auto" -> "Auto (AI Adaptive)"
-                    else -> activeProfileId.replaceFirstChar { it.uppercase() }
+                    "powersave" -> "Hemat Daya"
+                    "balance" -> "Seimbang"
+                    "performance" -> "Performa Tinggi"
+                    "extreme" -> "Ekstrem"
+                    "auto" -> "Auto (AI Adaptif)"
+                    "dormant" -> "Siaga Awal (Dormant)"
+                    else -> uiState.kernelProfileCatalog.find(activeProfileId)?.name
+                        ?: activeProfileId.replaceFirstChar { it.uppercase() }
                 }
                 val activeDesc = when (activeProfileId.lowercase()) {
-                    "powersave" -> "Efisiensi daya maksimal untuk penggunaan baterai tahan lama"
-                    "balance" -> "Responsif, dingin, dan optimal untuk seluruh aktivitas harian"
-                    "performance" -> "Prioritas clock tinggi, devfreq responsif, dan frame rate stabil"
-                    "extreme" -> "Bypass batasan termal, clock maksimal tanpa batas untuk gaming berat"
-                    "auto" -> "Otomatis berpindah profil performa saat bermain game dan kembali ke profil dasar"
-                    else -> "Profil aktif saat ini"
+                    "powersave" -> "Efisiensi maksimal untuk daya tahan baterai panjang"
+                    "balance" -> "Responsif & dingin untuk aktivitas harian"
+                    "performance" -> "Clock tinggi & boost agresif untuk frame rate stabil"
+                    "extreme" -> "Bypass batasan termal & clock puncak tanpa batas"
+                    "auto" -> "Beralih ke performa saat gaming & pulih saat keluar"
+                    "dormant" -> "Modul siaga; pilih profil di bawah untuk aktifkan tuning"
+                    else -> "Profil kustom aktif pada sistem"
                 }
+
+                val isAutoRunning = uiState.isAppAutomationActive || com.noir.lynx.service.LynxAppAutomationService.isRunning
+                val activeGamePkg = com.noir.lynx.service.LynxAppAutomationService.activeGamePackage
+                val activeGameName = uiState.automationActiveGameName ?: com.noir.lynx.service.LynxAppAutomationService.activeGameName
+                val hasAnyOverrides = state.profileOverrides.isNotEmpty() || activeGamePkg != null
 
                 Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = BgHeroSurface,
-                        border = BorderStroke(
-                            0.8.dp,
-                            Brush.verticalGradient(
-                                listOf(
-                                    activeColor.copy(alpha = 0.28f),
-                                    BorderSubtle
-                                )
-                            )
-                        ),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        border = BorderStroke(0.8.dp, activeColor.copy(alpha = 0.28f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            // Top Row: Zen Reassurance Status Bar
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            // Top Row: Compact Status & Badges
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -164,175 +168,184 @@ fun LazyListScope.tuningProfilesCategoryItems(
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     modifier = Modifier.weight(1f, fill = false)
                                 ) {
-                                    // Subtle Zen Pulse Indicator
                                     Box(contentAlignment = Alignment.Center) {
                                         Surface(
                                             shape = CircleShape,
                                             color = activeColor.copy(alpha = 0.18f),
-                                            modifier = Modifier.size(12.dp)
+                                            modifier = Modifier.size(11.dp)
                                         ) {}
                                         Surface(
                                             shape = CircleShape,
                                             color = activeColor,
-                                            modifier = Modifier.size(6.dp)
+                                            modifier = Modifier.size(5.5.dp)
                                         ) {}
                                     }
                                     Text(
-                                        text = if (activeProfileId == "auto") "Mesin Otomatis Adaptif" else "Profil Sistem Aktif",
+                                        text = when {
+                                            isDormant -> "Status Siaga Awal"
+                                            activeProfileId.equals("auto", ignoreCase = true) -> "Mesin Otomatis Adaptif"
+                                            else -> "Profil Sistem Aktif"
+                                        },
                                         color = TextSecondary,
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
 
-                                Spacer(Modifier.width(8.dp))
-
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier.weight(1f, fill = false)
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
-                                    val isAutoRunning = uiState.isAppAutomationActive || com.noir.lynx.service.LynxAppAutomationService.isRunning
                                     if (isAutoRunning) {
                                         Surface(
-                                            shape = RoundedCornerShape(6.dp),
+                                            shape = CircleShape,
                                             color = SemanticSafe.copy(alpha = 0.12f),
                                             border = BorderStroke(0.6.dp, SemanticSafe.copy(alpha = 0.35f))
                                         ) {
                                             Text(
                                                 text = "Otomasi Aktif",
                                                 color = SemanticSafe,
-                                                fontSize = 11.sp,
+                                                fontSize = 10.5.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 maxLines = 1,
-                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp)
                                             )
                                         }
                                     }
-
-                                    val activeGamePkg = com.noir.lynx.service.LynxAppAutomationService.activeGamePackage
-                                    val activeGameName = com.noir.lynx.service.LynxAppAutomationService.activeGameName
-                                    if (state.profileOverrides.isNotEmpty() || activeGamePkg != null) {
+                                    if (hasAnyOverrides) {
                                         Surface(
-                                            shape = RoundedCornerShape(6.dp),
+                                            shape = CircleShape,
                                             color = SemanticWarn.copy(alpha = 0.12f),
                                             border = BorderStroke(0.6.dp, SemanticWarn.copy(alpha = 0.35f))
                                         ) {
                                             Text(
-                                                text = if (activeGameName != null) "Override: $activeGameName" else "Override Aktif",
+                                                text = if (activeGameName != null) "Mengunci: $activeGameName" else "Override Aktif",
                                                 color = SemanticWarn,
-                                                fontSize = 11.sp,
+                                                fontSize = 10.5.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp)
                                             )
                                         }
                                     }
                                 }
                             }
 
-                            Spacer(Modifier.height(13.dp))
+                            Spacer(Modifier.height(10.dp))
 
-                            // Main Row: Icon + Title & Desc
+                            // Main Row: Squircle + Concise Title & Desc
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = activeColor.copy(alpha = 0.10f),
-                                    border = BorderStroke(0.6.dp, activeColor.copy(alpha = 0.25f)),
-                                    modifier = Modifier.size(44.dp)
+                                    color = activeColor.copy(alpha = 0.12f),
+                                    border = BorderStroke(0.6.dp, activeColor.copy(alpha = 0.28f)),
+                                    modifier = Modifier.size(40.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = activeIcon,
                                             contentDescription = null,
                                             tint = activeColor,
-                                            modifier = Modifier.size(22.dp)
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 }
-                                Spacer(Modifier.width(12.dp))
+                                Spacer(Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = activeTitle,
                                         color = TextPrimary,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        letterSpacing = (-0.2).sp
+                                        fontSize = 15.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = (-0.2).sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
-                                    Spacer(Modifier.height(2.dp))
                                     Text(
                                         text = activeDesc,
-                                        color = TextSecondary.copy(alpha = 0.75f),
+                                        color = TextSecondary,
                                         fontSize = 11.5.sp,
-                                        lineHeight = 15.sp
+                                        lineHeight = 15.sp,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
 
-                            // Subsystem telemetry specs (Calm unified ribbon)
-                            Spacer(Modifier.height(13.dp))
+                            // Subsystem Domain Specs Ribbon (Localized & Meaningful)
+                            Spacer(Modifier.height(10.dp))
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = BgSurfaceLowest,
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
                                 border = BorderStroke(0.6.dp, BorderSubtle),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                                        .padding(horizontal = 10.dp, vertical = 7.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    val cpuGov = uiState.clusters.firstOrNull()?.curGov?.ifEmpty { "Schedutil" } ?: "Schedutil"
-                                    val thermalMode = state.thermal.mode.ifEmpty { "Dinamis" }.replaceFirstChar { it.uppercase() }
-                                    val defaultGpuFallback = when (uiState.gpuInfo.platform) {
-                                        "adreno" -> "Adreno Boost"
-                                        "mali_ged", "mali_kbase" -> "GED Boost"
-                                        else -> "GPU Boost"
+                                    val cpuGov = uiState.clusters.firstOrNull()?.curGov
+                                        ?.ifBlank { "Schedutil" }
+                                        ?.replaceFirstChar { it.uppercase() } ?: "Schedutil"
+                                    val gpuPreset = when (uiState.kernelProfileCatalog.find(activeProfileId)?.domainProfiles?.get(ProfileDomain.GPU)?.lowercase()) {
+                                        "battery", "powersave" -> "Hemat"
+                                        "esports", "performance" -> "Esports"
+                                        "extreme" -> "Maksimal"
+                                        "balanced", "balance" -> "Seimbang"
+                                        else -> if (state.profileOverrides.containsKey(ProfileDomain.GPU)) "Kustom" else "Seimbang"
                                     }
-                                    val gpuState = if (uiState.telemetry != null && uiState.telemetry.gpuFreq > 0) "${uiState.telemetry.gpuFreq}MHz" else defaultGpuFallback
+                                    val thermalLabel = when (state.thermal.mode.lowercase().trim()) {
+                                        "extreme", "bypass" -> "Bypass"
+                                        "performance" -> "Agresif"
+                                        "default_oem", "powersave" -> "OEM Aman"
+                                        "custom" -> "Kustom"
+                                        else -> "Stabil"
+                                    }
 
                                     Row(
                                         modifier = Modifier.weight(1f),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        Text("CPU", color = TextTertiary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                        Text("CPU", color = TextTertiary, fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
                                         Text(cpuGov, color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
-                                    Text("•", color = TextTertiary, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                                    Text("•", color = TextTertiary, fontSize = 10.5.sp, modifier = Modifier.padding(horizontal = 4.dp))
                                     Row(
                                         modifier = Modifier.weight(1f),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        Text("GPU", color = TextTertiary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                                        Text(gpuState, color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text("GPU", color = TextTertiary, fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
+                                        Text(gpuPreset, color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
-                                    Text("•", color = TextTertiary, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                                    Text("•", color = TextTertiary, fontSize = 10.5.sp, modifier = Modifier.padding(horizontal = 4.dp))
                                     Row(
                                         modifier = Modifier.weight(1f),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        Text("Termal", color = TextTertiary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                                        Text(thermalMode, color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text("Termal", color = TextTertiary, fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
+                                        Text(thermalLabel, color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             }
 
-                            val isAutoRunning = uiState.isAppAutomationActive || com.noir.lynx.service.LynxAppAutomationService.isRunning
-                            val baselineId = com.noir.lynx.service.LynxAppAutomationService.currentBaseline
+                            val baselineId = uiState.automationBaselineProfile.ifBlank {
+                                com.noir.lynx.service.LynxAppAutomationService.currentBaseline
+                            }
                             val baselineDisplayName = when (baselineId.lowercase().trim()) {
                                 "performance" -> "Performa Tinggi"
                                 "extreme" -> "Ekstrem"
@@ -340,41 +353,7 @@ fun LazyListScope.tuningProfilesCategoryItems(
                                 else -> "Seimbang"
                             }
 
-                            if (isAutoRunning || activeProfileId == "auto") {
-                                Spacer(Modifier.height(8.dp))
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            imageVector = Icons.Default.Restore,
-                                            contentDescription = null,
-                                            tint = TextSecondary,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Spacer(Modifier.width(5.dp))
-                                        Text(
-                                            text = "Pemulihan saat keluar app:",
-                                            color = TextSecondary,
-                                            fontSize = 11.5.sp
-                                        )
-                                    }
-                                    Text(
-                                        text = baselineDisplayName,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                            }
-
                             if (state.profileOverrides.isNotEmpty()) {
-                                Spacer(Modifier.height(8.dp))
-                                HorizontalDivider(color = BorderSubtle, thickness = 0.6.dp)
                                 Spacer(Modifier.height(8.dp))
                                 val overrides = state.profileOverrides.entries
                                     .sortedBy { it.key.storageKey }
@@ -387,38 +366,68 @@ fun LazyListScope.tuningProfilesCategoryItems(
                                     Text(
                                         text = "Override aktif: $overrides",
                                         color = TextSecondary,
-                                        fontSize = 11.5.sp,
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f).padding(end = 8.dp)
                                     )
                                     Surface(
                                         onClick = {
                                             viewModel.selectKernelPerformanceProfile(activeProfileId, context, true)
                                         },
-                                        shape = RoundedCornerShape(10.dp),
+                                        shape = CircleShape,
                                         color = SemanticWarn.copy(alpha = 0.12f),
                                         border = BorderStroke(0.8.dp, SemanticWarn.copy(alpha = 0.35f)),
-                                        modifier = Modifier.heightIn(min = 44.dp)
+                                        modifier = Modifier.defaultMinSize(minHeight = 36.dp)
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                             horizontalArrangement = Arrangement.Center
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.RestartAlt,
                                                 contentDescription = null,
                                                 tint = SemanticWarn,
-                                                modifier = Modifier.size(15.dp)
+                                                modifier = Modifier.size(14.dp)
                                             )
-                                            Spacer(Modifier.width(5.dp))
+                                            Spacer(Modifier.width(4.dp))
                                             Text(
-                                                text = "Reset Override",
+                                                text = "Reset",
                                                 color = SemanticWarn,
-                                                fontSize = 11.5.sp,
+                                                fontSize = 11.sp,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                         }
                                     }
+                                }
+                            } else if (activeProfileId.equals("auto", ignoreCase = true)) {
+                                Spacer(Modifier.height(7.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.Default.Restore,
+                                            contentDescription = null,
+                                            tint = TextSecondary,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(Modifier.width(5.dp))
+                                        Text(
+                                            text = "Pemulihan dasar saat keluar app:",
+                                            color = TextSecondary,
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                    Text(
+                                        text = baselineDisplayName,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
                                 }
                             }
                         }
@@ -426,35 +435,35 @@ fun LazyListScope.tuningProfilesCategoryItems(
                 }
             }
 
-            // â”€â”€ 2. Section Header: Katalog Profil â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+            // ── 2. Section Header: Katalog Profil ────────────
             item(key = "tab0_profiles_section_header") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 4.dp),
+                        .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 2.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = "Katalog Profil",
-                            color = TextSecondary.copy(alpha = 0.85f),
+                            color = TextSecondary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = 0.2.sp
                         )
                         Spacer(Modifier.width(8.dp))
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = BgElevated,
-                            border = BorderStroke(0.5.dp, BorderSubtle)
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(0.6.dp, BorderSubtle)
                         ) {
                             Text(
                                 text = "${uiState.kernelProfileCatalog.profiles.size} Pilihan",
                                 color = TextSecondary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
                         }
                     }

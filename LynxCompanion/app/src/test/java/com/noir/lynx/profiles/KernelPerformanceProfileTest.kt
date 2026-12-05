@@ -1,7 +1,9 @@
 package com.noir.lynx.profiles
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -75,6 +77,31 @@ class KernelPerformanceProfileTest {
         val catalog = defaults.copy(profiles = defaults.profiles.filterNot { it.id == "balance" } + replacement)
         assertEquals("My Balance", KernelProfileCatalog.parse(catalog.toJson()).find("balance")?.name)
         assertEquals("balance", KernelProfileCatalog.parse("{\"schema_version\":99}").activeId)
-        assertNotNull(KernelProfileCatalog.parse("{}").find("balance"))
+        assertTrue(KernelProfileCatalog.parse("{}").find("balance") != null)
+    }
+
+    @Test
+    fun builtInsAreNotMarkedModifiedAndOnlyRealEditsTriggerModifiedFlag() {
+        val builtIns = KernelPerformanceProfile.builtIns()
+        assertEquals("Ekstrem", builtIns.first { it.id == "extreme" }.name)
+        builtIns.forEach { profile ->
+            assertFalse("Built-in ${profile.id} must not report modified initially", profile.isModifiedFromBuiltIn())
+        }
+
+        // Round-trip through JSON must remain unmodified
+        val roundTripped = KernelProfileCatalog.parse(KernelProfileCatalog(profiles = builtIns).toJson())
+        roundTripped.profiles.forEach { profile ->
+            assertFalse("Round-tripped ${profile.id} must not report modified", profile.isModifiedFromBuiltIn())
+        }
+
+        // Modifying a domain preset or setting must accurately mark as modified
+        val editedBalance = builtIns.first { it.id == "balance" }.copy(
+            settings = builtIns.first { it.id == "balance" }.settings + ("thermal.custom_temp_limit_c" to "60")
+        )
+        assertTrue(editedBalance.isModifiedFromBuiltIn())
+
+        // Non-built-in custom profile never uses built-in modified badge
+        val custom = KernelPerformanceProfile("custom_fast", "Fast", baseProfile = "performance", builtIn = false)
+        assertFalse(custom.isModifiedFromBuiltIn())
     }
 }
