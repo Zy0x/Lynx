@@ -58,6 +58,8 @@ import com.noir.lynx.data.*
 import com.noir.lynx.designsystem.theme.*
 import com.noir.lynx.designsystem.card.*
 import com.noir.lynx.designsystem.controls.*
+import com.noir.lynx.feature.thermal.model.ThermalSeverity
+import com.noir.lynx.feature.thermal.model.ThermalZoneClassifier
 import com.noir.lynx.designsystem.tweak.*
 import com.noir.lynx.designsystem.profile.*
 import com.noir.lynx.feature.memory.ui.formatZramGb
@@ -1852,6 +1854,136 @@ private fun MemoryActionPillButton(
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
+        }
+    }
+}
+
+/**
+ * Compact 2x3 Dashboard thermal zone summary card keeping clean pill layout while
+ * fixing cross-OEM domain classification, battery alias deduplication, calibrated
+ * per-component severity coloring, and US-locale tabular temperature alignment.
+ */
+@Composable
+fun TelemetryThermalCard(
+    thermalZones: List<ThermalZoneInfo>,
+    fallbackBatteryTempC: Float? = null,
+    onOpenThermal: () -> Unit
+) {
+    val displaySensors = remember(thermalZones, fallbackBatteryTempC) {
+        ThermalZoneClassifier.selectCompactThermalTiles(
+            zones = thermalZones,
+            fallbackBatteryTempC = fallbackBatteryTempC,
+            maxCount = 6
+        )
+    }
+    val tnumStyle = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+
+    LynxCard(
+        title = "Sensor Suhu Perangkat",
+        icon = Icons.Default.Thermostat,
+        accentColor = MaterialTheme.colorScheme.tertiary,
+        iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+        iconContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        compact = true,
+        onClick = onOpenThermal,
+        action = {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
+                border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.25f))
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 4.dp)
+                ) {
+                    Text(
+                        text = "Detail",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                    )
+                    Icon(
+                        imageVector = Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+            }
+        }
+    ) {
+        if (displaySensors.isEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Thermostat,
+                    contentDescription = null,
+                    tint = TextSecondary,
+                    modifier = Modifier.size(15.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "Sinkronisasi sensor termal kernel...",
+                    color = TextSecondary,
+                    fontSize = 11.5.sp
+                )
+            }
+        } else {
+            displaySensors.chunked(2).forEach { row ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    row.forEach { sensor ->
+                        val tempColor = when (sensor.severity) {
+                            ThermalSeverity.DANGER -> SemanticDanger
+                            ThermalSeverity.WARN -> SemanticWarn
+                            ThermalSeverity.SAFE -> SemanticSafe
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(0.8.dp, BorderSubtle),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Row(
+                                Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = sensor.compactLabel,
+                                    color = TextSecondary,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 6.dp)
+                                )
+                                Text(
+                                    text = "${ThermalZoneClassifier.formatTempC(sensor.zone.tempC)}°C",
+                                    color = tempColor,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    style = tnumStyle,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
         }
     }
 }

@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC562`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-06` (`7.0.0-RC563`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,19 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC563` (`versionCode: 1255`) — *2026-12-06*
+- **APK**: `LynxCompanion v3.4.168` (`versionCode: 20261614`)
+- **Commit Induk**: Branch `main` (`3d296a6c`, rilis `7.0.0-RC562`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `FC1898D566933F09DE95DA8DD0A8327760533D9AB2B2D636FC485E839F78DBC6` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (`ThermalZoneClassifier.kt`, `ThermalZoneClassifierTest.kt`, `TelemetryDashboardCards.kt`, `DashboardTabContent.kt`)**:
+  - Menambahkan `ThermalZoneClassifier` untuk klasifikasi domain termal lintas-SoC (MediaTek, Qualcomm, Exynos/Tensor, OEM thermistors), deduplikasi baterai & kluster multi-core, *disambiguated backfill*, sintesis baterai `power_supply`, ambang warna per jenis komponen, serta format `Locale.US` + `tnum`.
+  - Mengekstrak kartu ringkas 2×3 ke `TelemetryThermalCard` dengan mempertahankan tampilan kompak yang sama persis.
+- **Verifikasi Nyata**:
+  - JVM unit test (`testDebugUnitTest`): `140/140` tes lulus (`0` fail, `0` error, `0` skipped, termasuk `ThermalZoneClassifierTest`).
+  - Build Android release (`assembleRelease`): `BUILD SUCCESSFUL` (`v3.4.168`).
+  - Live device check pada `192.168.1.7:5555` (*Infinix X698*): Terverifikasi menampilkan `CPU`, `AP / SoC`, `PMIC`, `RF / PA`, `Baterai`, dan `Bodi` tanpa duplikat dan format titik konsisten.
 
 ### `7.0.0-RC562` (`versionCode: 1254`) — *2026-12-05*
 - **APK**: `LynxCompanion v3.4.167` (`versionCode: 20261613`)

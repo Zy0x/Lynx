@@ -1,3 +1,15 @@
+# Lynx Universal [Klasifikasi Cerdas Lintas-OEM & Deduplikasi Sensor Suhu Perangkat] 7.0.0-RC563
+Released on: 2026-12-06
+> Lynx Kernel Manager v3.4.168 (Bundled `lynxd rev=1255`)
+
+### Penyempurnaan Penamaan, Deduplikasi & Kalibrasi `Sensor Suhu Perangkat` (`ThermalZoneClassifier`, `TelemetryThermalCard`)
+- **Klasifikasi Cerdas Lintas-SoC & Deduplikasi ([ThermalZoneClassifier.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/thermal/model/ThermalZoneClassifier.kt))**:
+  - Menambahkan mesin klasifikasi domain termal multi-vendor (**MediaTek** `mtkts*`, **Qualcomm** `cpuss`/`gpuss`/`pm*`/`xo-therm`/`nskintherm`/`pa_therm`/`tsens`, **Exynos/Tensor** `BIG`/`G3D`/`TPU`/`s2mps*`, **Xiaomi/OEM** `shell_*`/`quiet_therm`/`chg_therm`, serta **Generic**) dengan pengecekan batas kata guna mencegah salah label.
+  - Menghilangkan duplikasi sensor kembar (`mtktsbattery` vs `battery`) dan menyusutkan multi-inti `cpuss-*`/`gpuss-*` menjadi wakil terpanas per subsistem sehingga 6 kotak tetap menampilkan komponen berbeda (`CPU`, `AP / SoC`, `PMIC`, `RF / PA`, `Baterai`, `Bodi`), lengkap dengan *disambiguated backfill* dan fallback suhu baterai `power_supply`.
+- **Kalibrasi Warna, Format Konsisten & Ekstraksi Komponen ([TelemetryDashboardCards.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/telemetry/ui/TelemetryDashboardCards.kt), [DashboardTabContent.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/DashboardTabContent.kt), [ThermalZoneClassifierTest.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/test/java/com/noir/lynx/feature/thermal/model/ThermalZoneClassifierTest.kt))**:
+  - Mempertahankan tata letak pil 2×3 ringkas (`TelemetryThermalCard`), memisahkan ambang warna status per komponen (Silikon vs Daya/RF vs Baterai/Bodi), dan menyeragamkan format angka titik desimal (`Locale.US`) + tabular `tnum`.
+- **Verifikasi**: `140/140` tes JVM lulus (`testDebugUnitTest`, +5 kasus uji `ThermalZoneClassifierTest`), build `assembleRelease` (`v3.4.168`) sukses, biner `lynxd` (`SHA256: FC1898D5...DBC6`) sinkron bit-identik di 4 lokasi, serta terverifikasi langsung pada **`192.168.1.7:5555`** (*Infinix X698*) menampilkan `CPU`, `AP / SoC`, `PMIC`, `RF / PA`, `Baterai`, dan `Bodi`.
+
 # Lynx Universal [Progress Bar Live, ETA Adaptif & Tombol Stop pada Tarik ZRAM ke RAM] 7.0.0-RC562
 Released on: 2026-12-05
 > Lynx Kernel Manager v3.4.167 (Bundled `lynxd rev=1254`)
