@@ -901,24 +901,6 @@ fun ChargingHeroDisplayCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (isPlugged || isBypass) {
-                        Spacer(Modifier.width(8.dp))
-                        Surface(
-                            shape = CircleShape,
-                            color = modeBadgeBg.copy(alpha = 0.72f),
-                            border = BorderStroke(0.6.dp, modeInfo.badgeColor.copy(alpha = 0.30f))
-                        ) {
-                            Text(
-                                text = if (isBypass) "Bypass" else detectedProtocolName,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = modeBadgeTint,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
                 }
                 if (onOpenBatterySettings != null) {
                     Surface(
@@ -950,14 +932,14 @@ fun ChargingHeroDisplayCard(
 
             Spacer(Modifier.height(8.dp))
 
-            // Horizontal Split: Large 108dp Interactive Ring Gauge (with Mode Pill Inside) ↔ Flush 2x2 Metrics Grid
+            // Horizontal Split: Compact 98dp Interactive Ring Gauge (Mode Pill Inside) + Protocol Banner Above 2x2 Grid
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Central Ring Gauge: 108dp crisp dial with embedded Mode Selector Pill
+                // Central Ring Gauge: Battery Percentage & Active Mode Pill inside the circle
                 Box(
-                    modifier = Modifier.size(108.dp),
+                    modifier = Modifier.size(98.dp),
                     contentAlignment = Alignment.Center
                 ) {
                 key(ringAccent, secondaryAccent, tertiaryAccent, trackBgColor, outlineSoft, tipCoreColor) {
@@ -1125,12 +1107,12 @@ fun ChargingHeroDisplayCard(
                             }
                     )
 
-                    // Inner Dial Face (88dp large clickable circle with percentage & active Mode Pill inside)
+                    // Inner Dial Face (80dp sleek clickable circle matching compact historical proportions)
                     val dialTop = MaterialTheme.colorScheme.surfaceContainerHigh
                     val dialBottom = MaterialTheme.colorScheme.surfaceContainerLowest
                     Box(
                         modifier = Modifier
-                            .size(88.dp)
+                            .size(80.dp)
                             .clip(CircleShape)
                             .background(
                                 Brush.radialGradient(
@@ -1159,20 +1141,20 @@ fun ChargingHeroDisplayCard(
                             ) {
                                 Text(
                                     text = integerStr,
-                                    fontSize = if (decimalStr.isNotEmpty()) 23.sp else 27.sp,
+                                    fontSize = if (decimalStr.isNotEmpty()) 21.sp else 23.sp,
                                     fontWeight = FontWeight.Black,
                                     color = TextPrimary,
                                     fontFamily = FontFamily.SansSerif,
-                                    letterSpacing = (-1.0).sp
+                                    letterSpacing = (-0.8).sp
                                 )
                                 Row(
-                                    modifier = Modifier.padding(bottom = if (decimalStr.isNotEmpty()) 2.dp else 4.dp, start = 1.dp),
+                                    modifier = Modifier.padding(bottom = if (decimalStr.isNotEmpty()) 2.dp else 3.dp, start = 1.dp),
                                     verticalAlignment = Alignment.Bottom
                                 ) {
                                     if (decimalStr.isNotEmpty()) {
                                         Text(
                                             text = decimalStr,
-                                            fontSize = 11.sp,
+                                            fontSize = 10.5.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = ringAccent,
                                             fontFamily = FontFamily.Monospace
@@ -1180,7 +1162,7 @@ fun ChargingHeroDisplayCard(
                                     }
                                     Text(
                                         text = "%",
-                                        fontSize = 12.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (isCharging) ringAccent else TextSecondary,
                                         fontFamily = FontFamily.SansSerif,
@@ -1189,9 +1171,9 @@ fun ChargingHeroDisplayCard(
                                 }
                             }
 
-                            Spacer(Modifier.height(3.dp))
+                            Spacer(Modifier.height(2.dp))
 
-                            // Always-visible Mode Pill inside the Battery Circle (tapping dial opens QuickChargingModeModal)
+                            // Compact Mode Pill permanently inside Battery Circle (matches historical ⚡ HYPER style)
                             val ringModeText = when {
                                 isBypass -> "BYPASS"
                                 activeChargingMode == "hyper" -> "HYPER"
@@ -1203,27 +1185,27 @@ fun ChargingHeroDisplayCard(
                             Surface(
                                 shape = CircleShape,
                                 color = modeBadgeBg,
-                                border = BorderStroke(0.7.dp, modeInfo.badgeColor.copy(alpha = 0.40f))
+                                border = BorderStroke(0.6.dp, modeInfo.badgeColor.copy(alpha = 0.40f))
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                    modifier = Modifier.padding(horizontal = 5.5.dp, vertical = 1.5.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    Icon(
+                                        imageVector = modeInfo.icon,
+                                        contentDescription = localizedUiText("Ketuk untuk ubah mode"),
+                                        tint = modeBadgeTint,
+                                        modifier = Modifier.size(10.dp)
+                                    )
+                                    Spacer(Modifier.width(2.dp))
                                     Text(
                                         text = ringModeText,
-                                        fontSize = 11.sp,
+                                        fontSize = 10.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = modeBadgeTint,
                                         letterSpacing = 0.2.sp,
                                         maxLines = 1,
                                         softWrap = false
-                                    )
-                                    Spacer(Modifier.width(1.dp))
-                                    Icon(
-                                        imageVector = Icons.Default.KeyboardArrowDown,
-                                        contentDescription = localizedUiText("Ketuk untuk ubah mode"),
-                                        tint = modeBadgeTint,
-                                        modifier = Modifier.size(12.dp)
                                     )
                                 }
                             }
@@ -1234,14 +1216,68 @@ fun ChargingHeroDisplayCard(
 
                 Spacer(Modifier.width(12.dp))
 
-                // Right Column: Clean 2x2 Hardware Telemetry Bento Grid (1:1 flush height with 108dp Dial)
+                // Right Column: Compact Protocol/Mode Banner Above 2x2 Telemetry Grid
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
+                    // Compact Top Protocol / Mode Banner (shows Transsion Super Charge, USB-PD, or Standby Mode)
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(
+                            0.8.dp,
+                            if (isPlugged) modeInfo.badgeColor.copy(alpha = 0.35f)
+                            else ringAccent.copy(alpha = 0.24f)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { showChargingModeModal = true }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(modeBadgeBg),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = modeInfo.icon,
+                                    contentDescription = null,
+                                    tint = modeBadgeTint,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(7.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = modeInfo.title,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TextPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = modeInfo.description,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = TextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         MetricMiniTile(
                             label = "Daya",
@@ -1259,7 +1295,7 @@ fun ChargingHeroDisplayCard(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         MetricMiniTile(
                             label = "Tegangan",
@@ -1560,33 +1596,31 @@ private fun MetricMiniTile(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 49.dp),
-        shape = RoundedCornerShape(10.dp),
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(9.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(0.6.dp, BorderSubtle)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 7.dp),
+                .padding(horizontal = 6.dp, vertical = 5.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Text(
                 text = label,
-                fontSize = 11.sp,
+                fontSize = 10.5.sp,
                 fontWeight = FontWeight.Medium,
                 color = TextTertiary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(1.dp))
             Text(
                 text = value,
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold,
                 color = color,
                 fontFamily = FontFamily.Monospace,

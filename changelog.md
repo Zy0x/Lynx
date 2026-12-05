@@ -1,3 +1,13 @@
+# Lynx Universal [Restorasi Layout Compact Dial Baterai 98dp + Banner Protokol di Atas Kisi 2x2] 7.0.0-RC548
+Released on: 2026-12-05
+> Lynx Kernel Manager v3.4.153 (Bundled `lynxd rev=1240`)
+
+### Penyelarasan Dial Baterai & Banner Protokol (`ChargingHeroDisplayCard.kt`)
+- **Dial Ringkas `98.dp` (`80.dp`) + Mode Pill di Dalam Lingkaran ([ChargingHeroDisplayCard.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/battery/ui/ChargingHeroDisplayCard.kt))**:
+  - Mengembalikan ukuran dial baterai dari `108.dp` ke ukuran ringkas proporsional **`98.dp`** (area ketuk dalam **`80.dp`**) lengkap dengan persentase proporsional (`23.sp`/`21.sp`) dan pill mode bergaya ikon (`⚡ HYPER`, `⚡ STD`, `❄️ COOL`, `⚙️ CUSTOM`, `🛡️ BYPASS`) tertanam di dalam lingkaran.
+  - Mengembalikan banner protokol/mode ringkas 1-baris (*Transsion Super Charge (PE+)* / *USB-PD* / *Mode Siaga*) di bagian kanan tepat **di atas kisi 2×2** (*Daya*, *Suhu*, *Tegangan*, *Arus*) tanpa mempertinggi kartu secara berlebihan, mengikuti desain historis yang terverifikasi pada tangkapan layar charging.
+- **Verifikasi**: `131/131` tes JVM lulus (`testDebugUnitTest`), build `assembleRelease` (`v3.4.153`) sukses, biner `lynxd` (`rev=1240`, `SHA256: 613863B9...F9F9`) sinkron bit-identik di 4 lokasi, serta terverifikasi langsung pada **`192.168.0.162:5555`** (*Infinix X698*) dalam **Dark Mode** maupun **Light Mode** (*Forest Emerald*).
+
 # Lynx Universal [Perbesar Dial Baterai 108dp & Mode Pill Tersemat di Lingkaran] 7.0.0-RC547
 Released on: 2026-12-05
 > Lynx Kernel Manager v3.4.152 (Bundled `lynxd rev=1239`)

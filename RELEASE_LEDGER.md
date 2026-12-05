@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC547`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC548`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,19 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC548` (`versionCode: 1240`) — *2026-12-05*
+- **APK**: `LynxCompanion v3.4.153` (`versionCode: 20261599`)
+- **Commit Induk**: Branch `main` (pendahulu `ca55272d`, rilis `7.0.0-RC547`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `613863B9BDEEE9FF0137591C609638AC41EB17DA4CE9F9A025905F6B2AFDF9F9` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (`ChargingHeroDisplayCard.kt`)**:
+  - Mengembalikan ukuran *Battery Circle Dial* ke **`98.dp`** (dial dalam **`80.dp`**) dengan persentase proporsional (`23.sp`/`21.sp`) dan pill mode bergaya ikon (`⚡ HYPER`, `⚡ STD`, `❄️ COOL`, `⚙️ CUSTOM`, `🛡️ BYPASS`) tertanam di dalam lingkaran.
+  - Mengembalikan banner protokol/mode ringkas tepat **di atas 4 kotak metrik** (`Daya`, `Suhu`, `Tegangan`, `Arus`) dengan padding ringkas (`vertical = 5.dp`) agar proporsional dan nyaman dibaca di Dark & Light Mode.
+- **Verifikasi Nyata**:
+  - JVM unit test (`testDebugUnitTest`): `131/131` tes lulus (`0` fail, `0` error, `0` skipped) dalam `1m 38s` (termasuk Cargo build `lynxd` `21.57s`).
+  - Release APK build (`assembleRelease`): sukses (`1m 50s`, `v3.4.153`).
+  - Perangkat fisik **`192.168.0.162:5555`** (*Infinix X698*, `1080×2460`): terverifikasi visual pada Dark Mode & Light Mode (*Forest Emerald*).
 
 ### `7.0.0-RC547` (`versionCode: 1239`) — *2026-12-05*
 - **APK**: `LynxCompanion v3.4.152` (`versionCode: 20261598`)
