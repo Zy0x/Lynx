@@ -171,18 +171,47 @@ fun LynxViewModel.cleanRam() {
 fun LynxViewModel.flushZramToRam() {
     val state = _uiState.value
     if (state.isFlushingZram || state.isApplyingZram || state.isCleaningRam) return
-    _uiState.update { it.copy(isFlushingZram = true) }
+    val initialZramMb = state.telemetry?.zramUsedMb ?: 0
+    _uiState.update {
+        it.copy(
+            isFlushingZram = true,
+            zramFlushProgress = com.noir.lynx.data.ZramFlushProgress(
+                fraction = 0f,
+                percent = 0,
+                initialUsedMb = initialZramMb,
+                remainingMb = initialZramMb
+            )
+        )
+    }
     viewModelScope.launch(Dispatchers.IO) {
-        val result = LynxRepository.flushZramToRam()
+        val result = LynxRepository.flushZramToRam { progress ->
+            _uiState.update { current ->
+                current.copy(zramFlushProgress = progress)
+            }
+        }
         val tel = LynxRepository.readTelemetry()
         _uiState.update {
             it.copy(
                 isFlushingZram = false,
-                telemetry = tel,
+                zramFlushProgress = null,
+                telemetry = tel ?: it.telemetry,
                 successMessage = if (result.success) result.message else null,
                 errorMessage = if (!result.success) result.message else null
             )
         }
+    }
+}
+
+fun LynxViewModel.stopFlushZramToRam() {
+    val state = _uiState.value
+    if (!state.isFlushingZram) return
+    _uiState.update { current ->
+        current.copy(
+            zramFlushProgress = current.zramFlushProgress?.copy(isStopping = true)
+        )
+    }
+    viewModelScope.launch(Dispatchers.IO) {
+        LynxRepository.stopFlushZramToRam()
     }
 }
 

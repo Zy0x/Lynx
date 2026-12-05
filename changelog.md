@@ -1,3 +1,15 @@
+# Lynx Universal [Progress Bar Live, ETA Adaptif & Tombol Stop pada Tarik ZRAM ke RAM] 7.0.0-RC562
+Released on: 2026-12-05
+> Lynx Kernel Manager v3.4.167 (Bundled `lynxd rev=1254`)
+
+### Peningkatan Reclaim ZRAM Asinkron & Compact In-Place UI (`TelemetryDashboardCards`, `LynxVmTuningRepository`)
+- **Eksekusi Reclaim Non-Blocking & Tombol `Stop` Aman ([LynxVmTuningRepository.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/data/LynxVmTuningRepository.kt), [LynxViewModelStorageThermal.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/LynxViewModelStorageThermal.kt), [LynxRepository.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/data/LynxRepository.kt), [LynxGpuModels.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/data/LynxGpuModels.kt))**:
+  - Memindahkan eksekusi `swapoff /dev/block/zram0 -> reset -> mkswap -> swapon` ke pekerja root latar terpisah (`/dev/lynx_zram_flush.sh`) dengan pelestarian ukuran `disksize` byte presisi agar antrean `Shell.cmd` utama (`libsu`) dan telemetri dashboard tidak ikut terhenti selama proses berlangsung.
+  - Menambahkan polling progres kernel ke `/proc/swaps` (`450 ms`), kalkulasi **ETA adaptif** (*smoothed rate* + rata-rata berjalan setelah >= 4 MB & >= 1.5 detik), serta kontrol **`stopFlushZramToRam()`** untuk menghentikan `swapoff` di tengah jalan dengan pengaman re-aktivasi `zram0` otomatis bila `swapoff` keburu selesai tepat saat pembatalan.
+- **Pil Progres Kompak *In-Place* Tanpa Menambah Tinggi Kartu ([TelemetryDashboardCards.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/telemetry/ui/TelemetryDashboardCards.kt), [DashboardTabContent.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/DashboardTabContent.kt))**:
+  - Mengunci tinggi baris tombol aksi di `44.dp` agar identik dengan tata letak sebelumnya. Saat menarik berjalan, pil kanan menampilkan *liquid fill progress*, garis progres `2.5.dp`, teks dua baris mikro (`Menarik XX%` + `YYY MB · ~XXd`), dan chip aksi **`Stop`** dengan target sentuh penuh `44.dp`.
+- **Verifikasi**: `135/135` tes JVM lulus (`testDebugUnitTest`), build `assembleRelease` (`v3.4.167`) sukses, dan biner `lynxd` (`SHA256: 6ECF36AE...D1A2`) sinkron bit-identik di 4 lokasi; uji pasang APK langsung ke `192.168.1.7:5555` belum berjalan karena perangkat terputus / tidak merespons ping Wi-Fi.
+
 # Lynx Universal [Perombakan Bento Simetris Alokasi Memori & ZRAM + Reclaim ZRAM ke RAM Terproteksi] 7.0.0-RC561
 Released on: 2026-12-05
 > Lynx Kernel Manager v3.4.166 (Bundled `lynxd rev=1253`)

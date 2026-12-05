@@ -566,6 +566,17 @@ data class ModeToastData(
 )
 
 @Immutable
+data class ZramFlushProgress(
+    val fraction: Float = 0f,
+    val percent: Int = 0,
+    val initialUsedMb: Int = 0,
+    val remainingMb: Int = 0,
+    val etaSeconds: Int? = null,
+    val isFinalizing: Boolean = false,
+    val isStopping: Boolean = false
+)
+
+@Immutable
 data class LynxUiState(
     val isLoading: Boolean = true,
     val isRootAvailable: Boolean = false,
@@ -587,6 +598,7 @@ data class LynxUiState(
     val exportRunning: Boolean = false,
     val isCleaningRam: Boolean = false,
     val isFlushingZram: Boolean = false,
+    val zramFlushProgress: ZramFlushProgress? = null,
     val isApplyingZram: Boolean = false,
     // Phase 1 & 2 Feature Additions
     val gpuInfo: GpuInfo = GpuInfo(),

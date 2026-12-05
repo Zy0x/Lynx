@@ -1157,15 +1157,19 @@ fun TelemetryMemoryCard(
     onCleanRam: (() -> Unit)? = null,
     isCleaningRam: Boolean = false,
     onFlushZram: (() -> Unit)? = null,
+    onStopFlushZram: (() -> Unit)? = null,
     isFlushingZram: Boolean = false,
+    zramFlushProgress: ZramFlushProgress? = null,
     onOpenMemory: (() -> Unit)? = null
 ) {
     val tel = telemetry ?: TelemetryData()
     var localIsCleaning by remember { mutableStateOf(false) }
     var localIsFlushing by remember { mutableStateOf(false) }
+    var localFlushProgress by remember { mutableStateOf<ZramFlushProgress?>(null) }
     var showZramFlushDialog by remember { mutableStateOf(false) }
     val isCleaning = isCleaningRam || localIsCleaning
     val isFlushing = isFlushingZram || localIsFlushing
+    val activeFlushProgress = zramFlushProgress ?: localFlushProgress
     val coroutineScope = rememberCoroutineScope()
 
     val ramTotalMb = tel.ramTotalMb.coerceAtLeast(0)
@@ -1211,7 +1215,14 @@ fun TelemetryMemoryCard(
                     } else {
                         coroutineScope.launch {
                             localIsFlushing = true
-                            LynxRepository.flushZramToRam()
+                            localFlushProgress = ZramFlushProgress(
+                                initialUsedMb = zramUsedMb,
+                                remainingMb = zramUsedMb
+                            )
+                            LynxRepository.flushZramToRam { progress ->
+                                localFlushProgress = progress
+                            }
+                            localFlushProgress = null
                             localIsFlushing = false
                         }
                     }
@@ -1327,9 +1338,11 @@ fun TelemetryMemoryCard(
 
         Spacer(modifier = Modifier.height(7.dp))
 
-        // Row 2: Dual Action Pills (Bersihkan RAM | Tarik ke RAM)
+        // Row 2: Dual Action Pills (Bersihkan RAM | Tarik ke RAM / Live Progress + Stop)
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp),
             horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             MemoryActionPillButton(
@@ -1353,29 +1366,56 @@ fun TelemetryMemoryCard(
                         }
                     }
                 },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             )
 
-            MemoryActionPillButton(
-                label = when {
-                    isFlushing -> "Menarik..."
-                    !isZramActive -> "ZRAM Off"
-                    zramUsedMb <= 0 -> "ZRAM Kosong"
-                    else -> "Tarik ke RAM"
-                },
-                icon = Icons.Default.Sync,
-                isLoading = isFlushing,
-                enabled = canFlushZram && !isFlushing && !isCleaning,
-                containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f),
-                borderColor = tertiaryAccent.copy(alpha = 0.28f),
-                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                onClick = {
-                    if (canFlushZram && !isFlushing && !isCleaning) {
-                        showZramFlushDialog = true
-                    }
-                },
-                modifier = Modifier.weight(1f)
-            )
+            if (isFlushing) {
+                val progressState = activeFlushProgress ?: ZramFlushProgress(
+                    initialUsedMb = zramUsedMb,
+                    remainingMb = zramUsedMb
+                )
+                ZramFlushProgressPillButton(
+                    progress = progressState,
+                    accent = tertiaryAccent,
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.48f),
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    onStopFlush = {
+                        if (onStopFlushZram != null) {
+                            onStopFlushZram()
+                        } else {
+                            localFlushProgress = localFlushProgress?.copy(isStopping = true)
+                            coroutineScope.launch { LynxRepository.stopFlushZramToRam() }
+                        }
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+            } else {
+                MemoryActionPillButton(
+                    label = when {
+                        !isZramActive -> "ZRAM Off"
+                        zramUsedMb <= 0 -> "ZRAM Kosong"
+                        else -> "Tarik ke RAM"
+                    },
+                    icon = Icons.Default.Sync,
+                    isLoading = false,
+                    enabled = canFlushZram && !isCleaning,
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f),
+                    borderColor = tertiaryAccent.copy(alpha = 0.28f),
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    onClick = {
+                        if (canFlushZram && !isCleaning) {
+                            showZramFlushDialog = true
+                        }
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+            }
         }
     }
 }
@@ -1607,6 +1647,157 @@ private fun MemoryDiskSwapStrip(
                 heightDp = 2.5f
             )
         }
+    }
+}
+
+@Composable
+private fun ZramFlushProgressPillButton(
+    progress: ZramFlushProgress,
+    accent: Color,
+    containerColor: Color,
+    contentColor: Color,
+    onStopFlush: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(10.dp)
+    val tnumStyle = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+    val animatedFraction by animateFloatAsState(
+        targetValue = progress.fraction.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+        label = "zramFlushFraction"
+    )
+    val stopEnabled = !progress.isStopping && !progress.isFinalizing
+
+    val titleText = when {
+        progress.isStopping -> "Menghentikan..."
+        progress.isFinalizing -> "Finalisasi..."
+        else -> "Menarik ${progress.percent}%"
+    }
+    val etaLabel = formatFlushEtaCompact(progress.etaSeconds)
+    val subText = when {
+        progress.isStopping -> "${progress.remainingMb} MB tersisa"
+        progress.isFinalizing -> "Reset & aktifkan swap"
+        etaLabel != null -> "${progress.remainingMb} MB · $etaLabel"
+        else -> "${progress.remainingMb} MB · hitung..."
+    }
+
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(containerColor)
+            .border(0.7.dp, accent.copy(alpha = 0.36f), shape)
+    ) {
+        // Liquid background fill tracking live kernel progress
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(animatedFraction)
+                .background(accent.copy(alpha = 0.22f))
+                .align(Alignment.CenterStart)
+        )
+
+        // Subtle crisp bottom progress strip
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(2.5.dp)
+                .align(Alignment.BottomStart)
+                .background(accent.copy(alpha = 0.14f))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(animatedFraction)
+                    .background(accent.copy(alpha = 0.85f))
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = 8.dp, end = 4.dp, bottom = 1.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = titleText,
+                    fontSize = 10.sp,
+                    lineHeight = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = contentColor,
+                    style = tnumStyle,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subText,
+                    fontSize = 8.5.sp,
+                    lineHeight = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = contentColor.copy(alpha = 0.80f),
+                    style = tnumStyle,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .clickable(enabled = stopEnabled, onClick = onStopFlush)
+                    .padding(horizontal = 2.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(7.dp),
+                    color = SemanticDanger.copy(alpha = if (stopEnabled) 0.16f else 0.08f),
+                    border = BorderStroke(
+                        0.7.dp,
+                        SemanticDanger.copy(alpha = if (stopEnabled) 0.45f else 0.2f)
+                    ),
+                    modifier = Modifier.alpha(if (stopEnabled) 1f else 0.5f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Stop,
+                            contentDescription = "Hentikan Penarikan",
+                            tint = SemanticDanger,
+                            modifier = Modifier.size(11.dp)
+                        )
+                        Text(
+                            text = "Stop",
+                            fontSize = 9.5.sp,
+                            lineHeight = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = SemanticDanger,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun formatFlushEtaCompact(seconds: Int?): String? {
+    if (seconds == null || seconds <= 0) return null
+    val m = seconds / 60
+    val s = seconds % 60
+    return when {
+        m > 0 && s > 0 -> "~${m}m ${s}d"
+        m > 0 -> "~${m}m"
+        else -> "~${s}d"
     }
 }
 

@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC561`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC562`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,19 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC562` (`versionCode: 1254`) — *2026-12-05*
+- **APK**: `LynxCompanion v3.4.167` (`versionCode: 20261613`)
+- **Commit Induk**: Branch `main` (`5065e256`, rilis `7.0.0-RC561`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `6ECF36AE46299B67C981340BE698F4438F0430170113655E52BC831E2D8BD1A2` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (`TelemetryDashboardCards.kt`, `DashboardTabContent.kt`, `LynxVmTuningRepository.kt`, `LynxViewModelStorageThermal.kt`, `LynxRepository.kt`, `LynxGpuModels.kt`)**:
+  - Mengubah `flushZramToRam()` menjadi pekerja root latar asinkron (`/dev/lynx_zram_flush.sh`) dengan polling progres `/proc/swaps` (`450 ms`), estimasi waktu adaptif (*smoothed rate* + rata-rata berjalan), pelestarian `disksize` byte persisi, dan aksi pembatalan aman `stopFlushZramToRam()`.
+  - Menambahkan `ZramFlushProgressPillButton` (*liquid fill* + strip `2.5.dp` + sub-label sisa MB & ETA + chip `Stop`) di dalam baris tombol `44.dp` yang identik tingginya dengan kondisi idle.
+- **Verifikasi Nyata**:
+  - JVM unit test (`testDebugUnitTest`): `135/135` tes lulus (`0` fail, `0` error, `0` skipped dari `33` berkas tes).
+  - Build Android release (`assembleRelease`): `BUILD SUCCESSFUL` (`v3.4.167`).
+  - Uji pasang APK langsung pada `192.168.1.7:5555` tertunda karena perangkat tidak merespons ping/ADB (`10060`).
 
 ### `7.0.0-RC561` (`versionCode: 1253`) — *2026-12-05*
 - **APK**: `LynxCompanion v3.4.166` (`versionCode: 20261612`)

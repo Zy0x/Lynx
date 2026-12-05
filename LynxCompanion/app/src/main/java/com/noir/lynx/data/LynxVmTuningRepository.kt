@@ -1,6 +1,9 @@
 package com.noir.lynx.data
 import com.topjohnwu.superuser.Shell
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.ceil
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 data class RamReclaimResult(
@@ -20,10 +23,17 @@ data class ZramFlushResult(
     val success: Boolean,
     val usedBeforeMb: Int = 0,
     val usedAfterMb: Int = 0,
+    val stopped: Boolean = false,
     val message: String = ""
 )
 
 internal object LynxVmTuningRepository {
+    private val flushStopRequested = AtomicBoolean(false)
+
+    private const val FLUSH_SCRIPT_PATH = "/dev/lynx_zram_flush.sh"
+    private const val FLUSH_STATUS_PATH = "/dev/lynx_zram_flush.status"
+    private const val FLUSH_PID_PATH = "/dev/lynx_zram_flush.swapoff_pid"
+    private const val FLUSH_CANCEL_PATH = "/dev/lynx_zram_flush.cancel"
     suspend fun cleanRam(): RamReclaimResult = withContext(Dispatchers.IO) {
         try {
             // Measure MemAvailable rather than MemFree because it includes reclaimable memory.
@@ -71,12 +81,17 @@ internal object LynxVmTuningRepository {
     }
 
     /**
-     * Pulls active ZRAM compressed swap pages back into physical RAM using an atomic
-     * swapoff -> reset -> swapon cycle, preserving current disk size and compression
-     * algorithm while enforcing a 512 MB MemAvailable headroom safety guard.
+     * Pulls active ZRAM compressed swap pages back into physical RAM using an async,
+     * cancellable swapoff -> reset -> swapon cycle with live kernel progress & ETA,
+     * preserving exact disksize bytes and compression algorithm while keeping a 512 MB
+     * MemAvailable headroom safety guard.
      */
-    suspend fun flushZramToRam(): ZramFlushResult = withContext(Dispatchers.IO) {
+    suspend fun flushZramToRam(
+        onProgress: ((ZramFlushProgress) -> Unit)? = null
+    ): ZramFlushResult = withContext(Dispatchers.IO) {
         try {
+            flushStopRequested.set(false)
+
             val probe = Shell.cmd("""
                 [ -e /sys/block/zram0/disksize ] || { echo "PROBE_ERR:no_zram"; exit 2; }
                 awk '/^MemAvailable:/{a=${'$'}2} /^MemFree:/{f=${'$'}2} /^Cached:/{c=${'$'}2} END{if(a=="") a=f+c; printf "MEM|%d\n", a+0}' /proc/meminfo 2>/dev/null
@@ -114,14 +129,14 @@ internal object LynxVmTuningRepository {
             }
 
             val curDiskMb = (curDiskBytes / 1_048_576L).toInt()
-            if (curDiskMb <= 0) {
+            if (curDiskMb <= 0 || curDiskBytes <= 0L) {
                 return@withContext ZramFlushResult(
                     success = false,
                     message = "ZRAM saat ini sedang nonaktif (0 MB)."
                 )
             }
 
-            val beforeUsedMb = (swapUsedKb / 1024L).toInt()
+            val beforeUsedMb = ((swapUsedKb + 512L) / 1024L).toInt()
             if (swapUsedKb <= 0L) {
                 return@withContext ZramFlushResult(
                     success = true,
@@ -142,35 +157,308 @@ internal object LynxVmTuningRepository {
                 )
             }
 
-            val res = LynxSystemTuningRepository.applyZramConfiguration(activeAlgo, curDiskMb)
-            kotlinx.coroutines.delay(250L)
+            val safeAlgo = activeAlgo.replace(Regex("[^a-zA-Z0-9_-]"), "").ifBlank { "lz4" }
+            val rearmCmd = """
+                reset_ok=0
+                for i in 1 2 3 4 5 6; do
+                    if echo 1 > /sys/block/zram0/reset 2>/dev/null; then reset_ok=1; break; fi
+                    sleep 0.1 2>/dev/null || usleep 100000 2>/dev/null || sleep 1
+                done
+                if [ "${'$'}reset_ok" = "1" ]; then
+                    if [ -n "$safeAlgo" ] && [ -e /sys/block/zram0/comp_algorithm ]; then
+                        if grep -qw "$safeAlgo" /sys/block/zram0/comp_algorithm 2>/dev/null; then
+                            echo "$safeAlgo" > /sys/block/zram0/comp_algorithm 2>/dev/null || true
+                        fi
+                    fi
+                    echo "$curDiskBytes" > /sys/block/zram0/disksize 2>/dev/null || true
+                    mkswap /dev/block/zram0 >/dev/null 2>&1 || true
+                    swapon /dev/block/zram0 >/dev/null 2>&1 || swapon -p 32758 /dev/block/zram0 >/dev/null 2>&1 || true
+                fi
+            """.trimIndent()
 
-            val afterProbe = Shell.cmd("awk '/zram0/{print ${'$'}4+0; found=1} END{if(!found) print 0}' /proc/swaps 2>/dev/null").exec()
-            val afterUsedKb = afterProbe.out.firstOrNull()?.trim()?.toLongOrNull() ?: 0L
-            val afterUsedMb = (afterUsedKb / 1024L).toInt()
+            val launchRes = Shell.cmd("""
+                rm -f '$FLUSH_CANCEL_PATH' '$FLUSH_PID_PATH' '$FLUSH_STATUS_PATH'
+                cat <<'LYNX_EOF' > '$FLUSH_SCRIPT_PATH'
+#!/system/bin/sh
+echo "RUNNING|${'$'}${'$'}" > '$FLUSH_STATUS_PATH'
+if grep -q 'zram0' /proc/swaps 2>/dev/null; then
+    swapoff /dev/block/zram0 >/dev/null 2>&1 &
+    SPID=${'$'}!
+    echo "${'$'}SPID" > '$FLUSH_PID_PATH'
+    wait "${'$'}SPID"
+    RC=${'$'}?
+    rm -f '$FLUSH_PID_PATH'
+    if [ -f '$FLUSH_CANCEL_PATH' ]; then
+        if ! grep -q 'zram0' /proc/swaps 2>/dev/null; then
+            $rearmCmd
+        fi
+        echo "STOPPED" > '$FLUSH_STATUS_PATH'
+        exit 0
+    fi
+    if [ "${'$'}RC" != "0" ]; then
+        echo "ERR|swapoff|${'$'}RC" > '$FLUSH_STATUS_PATH'
+        exit 11
+    fi
+fi
+rm -f '$FLUSH_PID_PATH'
+if [ -f '$FLUSH_CANCEL_PATH' ]; then
+    if ! grep -q 'zram0' /proc/swaps 2>/dev/null; then
+        $rearmCmd
+    fi
+    echo "STOPPED" > '$FLUSH_STATUS_PATH'
+    exit 0
+fi
+echo "FINALIZING" > '$FLUSH_STATUS_PATH'
+reset_ok=0
+for i in 1 2 3 4 5 6; do
+    if echo 1 > /sys/block/zram0/reset 2>/dev/null; then reset_ok=1; break; fi
+    sleep 0.1 2>/dev/null || usleep 100000 2>/dev/null || sleep 1
+done
+[ "${'$'}reset_ok" = "1" ] || { echo "ERR|reset|12" > '$FLUSH_STATUS_PATH'; exit 12; }
+if [ -n "$safeAlgo" ] && [ -e /sys/block/zram0/comp_algorithm ]; then
+    if grep -qw "$safeAlgo" /sys/block/zram0/comp_algorithm 2>/dev/null; then
+        echo "$safeAlgo" > /sys/block/zram0/comp_algorithm 2>/dev/null || true
+    fi
+fi
+echo "$curDiskBytes" > /sys/block/zram0/disksize 2>/dev/null || true
+actual_bytes=${'$'}(cat /sys/block/zram0/disksize 2>/dev/null || echo 0)
+if [ "${'$'}actual_bytes" = "0" ] || [ -z "${'$'}actual_bytes" ]; then
+    echo "ERR|disksize|14" > '$FLUSH_STATUS_PATH'; exit 14
+fi
+mkswap /dev/block/zram0 >/dev/null 2>&1 || { echo "ERR|mkswap|16" > '$FLUSH_STATUS_PATH'; exit 16; }
+swapon /dev/block/zram0 >/dev/null 2>&1 || swapon -p 32758 /dev/block/zram0 >/dev/null 2>&1 || { echo "ERR|swapon|17" > '$FLUSH_STATUS_PATH'; exit 17; }
+active_a=${'$'}(sed -n 's/.*\[\([^]]*\)\].*/\1/p' /sys/block/zram0/comp_algorithm 2>/dev/null | head -n1)
+echo "OK|${'$'}actual_bytes|${'$'}active_a" > '$FLUSH_STATUS_PATH'
+LYNX_EOF
+                chmod 700 '$FLUSH_SCRIPT_PATH' 2>/dev/null
+                if command -v setsid >/dev/null 2>&1; then
+                    setsid sh '$FLUSH_SCRIPT_PATH' </dev/null >/dev/null 2>&1 &
+                else
+                    sh '$FLUSH_SCRIPT_PATH' </dev/null >/dev/null 2>&1 &
+                fi
+                echo "LAUNCHED"
+            """.trimIndent()).exec()
 
-            val msg = if (res.success) {
-                val reclaimed = (beforeUsedMb - afterUsedMb).coerceAtLeast(0)
-                if (reclaimed > 0) {
-                    "Berhasil menarik ${reclaimed} MB isi ZRAM ke RAM fisik (${beforeUsedMb} -> ${afterUsedMb} MB)."
-                } else {
-                    "Siklus reclaim ZRAM selesai (${afterUsedMb} MB aktif)."
-                }
-            } else {
-                res.message.ifBlank { "Gagal menarik isi ZRAM ke RAM fisik." }
+            if (!launchRes.isSuccess || launchRes.out.none { it.trim() == "LAUNCHED" }) {
+                return@withContext ZramFlushResult(
+                    success = false,
+                    usedBeforeMb = beforeUsedMb,
+                    usedAfterMb = beforeUsedMb,
+                    message = "Gagal memulai proses penarikan ZRAM di latar belakang."
+                )
             }
 
-            ZramFlushResult(
-                success = res.success,
-                usedBeforeMb = beforeUsedMb,
-                usedAfterMb = afterUsedMb,
-                message = msg
+            onProgress?.invoke(
+                ZramFlushProgress(
+                    fraction = 0f,
+                    percent = 0,
+                    initialUsedMb = beforeUsedMb,
+                    remainingMb = beforeUsedMb,
+                    etaSeconds = null,
+                    isFinalizing = false,
+                    isStopping = false
+                )
             )
+
+            val startedAtMs = System.currentTimeMillis()
+            var lastSampleMs = startedAtMs
+            var lastReclaimedKb = 0L
+            var smoothedRateKbPerSec = 0.0
+            var finalStatus = ""
+            val maxWaitMs = 480_000L
+
+            while (System.currentTimeMillis() - startedAtMs < maxWaitMs) {
+                delay(450L)
+                val poll = Shell.cmd("""
+                    ST=${'$'}(cat '$FLUSH_STATUS_PATH' 2>/dev/null || echo "")
+                    echo "ST|${'$'}ST"
+                    awk '/zram0/{printf "USED|%d\n", ${'$'}4+0; found=1} END{if(!found) print "USED|0"}' /proc/swaps 2>/dev/null
+                    WPID=${'$'}{ST#RUNNING|}
+                    if [ "${'$'}ST" != "${'$'}WPID" ] && [ -n "${'$'}WPID" ]; then
+                        kill -0 "${'$'}WPID" 2>/dev/null && echo "ALIVE|1" || echo "ALIVE|0"
+                    else
+                        echo "ALIVE|1"
+                    fi
+                """.trimIndent()).exec()
+
+                var stLine = ""
+                var curUsedKb = swapUsedKb
+                var workerAlive = true
+                for (line in poll.out) {
+                    val t = line.trim()
+                    when {
+                        t.startsWith("ST|") -> stLine = t.removePrefix("ST|").trim()
+                        t.startsWith("USED|") -> curUsedKb = t.removePrefix("USED|").toLongOrNull() ?: curUsedKb
+                        t.startsWith("ALIVE|") -> workerAlive = t.removePrefix("ALIVE|") == "1"
+                    }
+                }
+
+                if (stLine.startsWith("OK|") || stLine == "STOPPED" || stLine.startsWith("ERR|")) {
+                    finalStatus = stLine
+                    break
+                }
+                if (stLine.startsWith("RUNNING|") && !workerAlive) {
+                    val retrySt = Shell.cmd("cat '$FLUSH_STATUS_PATH' 2>/dev/null || echo ''").exec().out.firstOrNull()?.trim().orEmpty()
+                    if (retrySt.startsWith("OK|") || retrySt == "STOPPED" || retrySt.startsWith("ERR|")) {
+                        finalStatus = retrySt
+                        break
+                    }
+                    finalStatus = "ERR|aborted|1"
+                    break
+                }
+
+                val now = System.currentTimeMillis()
+                val elapsedMs = (now - startedAtMs).coerceAtLeast(1L)
+                val deltaWindowMs = (now - lastSampleMs).coerceAtLeast(1L)
+                val reclaimedKb = (swapUsedKb - curUsedKb).coerceIn(0L, swapUsedKb)
+
+                if (reclaimedKb > lastReclaimedKb) {
+                    val instRate = ((reclaimedKb - lastReclaimedKb).toDouble() * 1000.0) / deltaWindowMs.toDouble()
+                    smoothedRateKbPerSec = if (smoothedRateKbPerSec <= 0.0) {
+                        instRate
+                    } else {
+                        0.35 * instRate + 0.65 * smoothedRateKbPerSec
+                    }
+                    lastReclaimedKb = reclaimedKb
+                    lastSampleMs = now
+                } else if (deltaWindowMs >= 4000L && smoothedRateKbPerSec > 0.0) {
+                    smoothedRateKbPerSec *= 0.85
+                    lastSampleMs = now
+                }
+
+                val isFinalizing = stLine == "FINALIZING"
+                val isStopping = flushStopRequested.get()
+                val fraction = if (isFinalizing) {
+                    1f
+                } else {
+                    (reclaimedKb.toFloat() / swapUsedKb.toFloat()).coerceIn(0f, 0.99f)
+                }
+                val percent = (fraction * 100f).toInt().coerceIn(0, 100)
+                val remainingMb = if (isFinalizing) 0 else ((curUsedKb + 512L) / 1024L).toInt().coerceAtLeast(0)
+
+                val avgRateKbPerSec = (reclaimedKb.toDouble() * 1000.0) / elapsedMs.toDouble()
+                val effectiveRate = if (smoothedRateKbPerSec > 0.0) {
+                    0.5 * smoothedRateKbPerSec + 0.5 * avgRateKbPerSec
+                } else {
+                    avgRateKbPerSec
+                }
+
+                val etaSeconds = if (!isFinalizing && !isStopping && elapsedMs >= 1500L && reclaimedKb >= 4096L && effectiveRate > 64.0) {
+                    ceil(curUsedKb.toDouble() / effectiveRate).toInt().coerceIn(1, 3599)
+                } else {
+                    null
+                }
+
+                onProgress?.invoke(
+                    ZramFlushProgress(
+                        fraction = fraction,
+                        percent = percent,
+                        initialUsedMb = beforeUsedMb,
+                        remainingMb = remainingMb,
+                        etaSeconds = etaSeconds,
+                        isFinalizing = isFinalizing,
+                        isStopping = isStopping
+                    )
+                )
+            }
+
+            delay(150L)
+            val afterProbe = Shell.cmd("awk '/zram0/{print ${'$'}4+0; found=1} END{if(!found) print 0}' /proc/swaps 2>/dev/null").exec()
+            val afterUsedKb = afterProbe.out.firstOrNull()?.trim()?.toLongOrNull() ?: 0L
+            val afterUsedMb = ((afterUsedKb + 512L) / 1024L).toInt()
+            val reclaimedMb = (beforeUsedMb - afterUsedMb).coerceAtLeast(0)
+
+            Shell.cmd("rm -f '$FLUSH_SCRIPT_PATH' '$FLUSH_STATUS_PATH' '$FLUSH_PID_PATH' '$FLUSH_CANCEL_PATH' 2>/dev/null").exec()
+
+            return@withContext when {
+                finalStatus == "STOPPED" -> {
+                    ZramFlushResult(
+                        success = true,
+                        usedBeforeMb = beforeUsedMb,
+                        usedAfterMb = afterUsedMb,
+                        stopped = true,
+                        message = if (reclaimedMb > 0) {
+                            "Penarikan ZRAM dihentikan. $reclaimedMb MB berhasil ditarik ke RAM, tersisa $afterUsedMb MB di ZRAM."
+                        } else {
+                            "Penarikan ZRAM dihentikan ($afterUsedMb MB masih di ZRAM)."
+                        }
+                    )
+                }
+                finalStatus.startsWith("OK|") -> {
+                    val parts = finalStatus.split('|')
+                    val actualBytes = parts.getOrNull(1)?.toLongOrNull() ?: curDiskBytes
+                    val verifiedMb = (actualBytes / 1_048_576L).toInt()
+                    val verifiedAlgo = parts.getOrNull(2).orEmpty().ifBlank { safeAlgo }
+                    LynxRepository.writeStateKey("memory.zram_size_mb", verifiedMb.toString(), "val")
+                    if (verifiedAlgo.isNotEmpty()) {
+                        LynxRepository.writeStateKey("memory.comp_algorithm", verifiedAlgo, "str")
+                    }
+                    val msg = if (reclaimedMb > 0) {
+                        "Berhasil menarik $reclaimedMb MB isi ZRAM ke RAM fisik ($beforeUsedMb -> $afterUsedMb MB)."
+                    } else {
+                        "Siklus reclaim ZRAM selesai ($afterUsedMb MB aktif)."
+                    }
+                    ZramFlushResult(
+                        success = true,
+                        usedBeforeMb = beforeUsedMb,
+                        usedAfterMb = afterUsedMb,
+                        message = msg
+                    )
+                }
+                finalStatus.startsWith("ERR|") -> {
+                    val errKind = finalStatus.split('|').getOrNull(1).orEmpty()
+                    val errMsg = when (errKind) {
+                        "swapoff" -> "swapoff gagal memindahkan halaman ZRAM kembali ke RAM (memori sedang sibuk)."
+                        "reset" -> "Kernel masih mengunci perangkat ZRAM (/sys/block/zram0/reset sibuk)."
+                        "disksize" -> "Kernel gagal menetapkan ulang ukuran ZRAM."
+                        "mkswap" -> "Format swap (mkswap /dev/block/zram0) gagal."
+                        "swapon" -> "Aktivasi ulang swap (swapon /dev/block/zram0) ditolak kernel."
+                        else -> "Proses penarikan ZRAM terhenti tak terduga."
+                    }
+                    ZramFlushResult(
+                        success = false,
+                        usedBeforeMb = beforeUsedMb,
+                        usedAfterMb = afterUsedMb,
+                        message = errMsg
+                    )
+                }
+                else -> {
+                    ZramFlushResult(
+                        success = false,
+                        usedBeforeMb = beforeUsedMb,
+                        usedAfterMb = afterUsedMb,
+                        message = "Waktu tunggu penarikan ZRAM habis. Tersisa $afterUsedMb MB di ZRAM."
+                    )
+                }
+            }
         } catch (_: Exception) {
             ZramFlushResult(
                 success = false,
                 message = "Gagal menjalankan reclaim ZRAM. Pastikan akses root aktif."
             )
+        } finally {
+            flushStopRequested.set(false)
+        }
+    }
+
+    suspend fun stopFlushZramToRam(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            flushStopRequested.set(true)
+            val res = Shell.cmd("""
+                touch '$FLUSH_CANCEL_PATH'
+                SPID=${'$'}(cat '$FLUSH_PID_PATH' 2>/dev/null || echo "")
+                if [ -n "${'$'}SPID" ]; then
+                    kill -TERM "${'$'}SPID" 2>/dev/null || true
+                    sleep 0.2 2>/dev/null || usleep 200000 2>/dev/null || sleep 1
+                    if kill -0 "${'$'}SPID" 2>/dev/null; then
+                        kill -KILL "${'$'}SPID" 2>/dev/null || true
+                    fi
+                fi
+                echo "OK"
+            """.trimIndent()).exec()
+            res.isSuccess && res.out.any { it.trim() == "OK" }
+        } catch (_: Exception) {
+            false
         }
     }
 
