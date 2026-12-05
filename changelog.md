@@ -14,7 +14,7 @@ Released on: 2026-12-05
     - Menampilkan grid 4 kolom (`cores.chunked(4)`) untuk seluruh inti aktif/parkir (`C0..CN`) lengkap dengan lencana kluster induk (`L/M/B/P`), clock presisi `1.57G` / `MHz`, dan bar skala frekuensi per inti.
 - **Pembersihan `TelemetryCpuTopologyCard` ([TelemetryCpuTopologyCards.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/telemetry/ui/TelemetryCpuTopologyCards.kt))**:
   - Menghapus asumsi statis `6x Cortex-A55` / `2x Cortex-A76` dan `BgElevated`, digantikan pembacaan topologi `clusters` dinamis, permukaan MD3 (`surfaceContainerHigh`), serta format clock presisi `1.57G`.
-- **Verifikasi**: `131/131` tes JVM lulus (`testDebugUnitTest`), build `assembleRelease` (`v3.4.160`) sukses, dan biner `lynxd` (`rev=1247`, `SHA256: 463B508D...50A7`) sinkron bit-identik di 4 lokasi *(uji visual perangkat `192.168.0.162:5555` dilewati karena target ADB tidak terhubung)*.
+- **Verifikasi**: `131/131` tes JVM lulus (`testDebugUnitTest`), build `assembleRelease` (`v3.4.160`) sukses, biner `lynxd` (`rev=1247`, `SHA256: 463B508D...50A7`) sinkron bit-identik di 4 lokasi, serta terverifikasi langsung pada **`192.168.1.7:5555`** (*Infinix X698*) di **Light Mode** maupun **Dark Mode** untuk ketiga tab (`Ringkas`, `Kluster`, `Inti`).
 
 # Lynx Universal [Penyelarasan Judul Mode Pengisian, Subteks Standby Konstan & Popup 5 Mode Compact] 7.0.0-RC554
 Released on: 2026-12-05

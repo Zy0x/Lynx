@@ -30,7 +30,7 @@
 - **Verifikasi Nyata**:
   - JVM unit test (`testDebugUnitTest`): `131/131` tes lulus (`0` fail, `0` error, `0` skipped dari `32` berkas tes).
   - Release APK build (`assembleRelease`): sukses (`2m 43s`, `v3.4.160`).
-  - Perangkat fisik **`192.168.0.162:5555`**: belum diuji karena koneksi ADB ke perangkat tidak terjangkau (`not found` / offline) saat rilis dibuat.
+  - Perangkat fisik **`192.168.1.7:5555`** (*Infinix X698*, `1080×2460`): terverifikasi visual pada **Light Mode** dan **Dark Mode** di seluruh tab `Ringkas`, `Kluster`, dan `Inti`.
 
 ### `7.0.0-RC554` (`versionCode: 1246`) — *2026-12-05*
 - **APK**: `LynxCompanion v3.4.159` (`versionCode: 20261605`)
