@@ -1,3 +1,12 @@
+# Lynx Universal [Restorasi Penuh Kartu Status Baterai Sesuai Versi 7.0.0-RC544] 7.0.0-RC549
+Released on: 2026-12-05
+> Lynx Kernel Manager v3.4.154 (Bundled `lynxd rev=1241`)
+
+### Restorasi Kartu Status Baterai (`ChargingHeroDisplayCard.kt`)
+- **Restorasi Persis dari Commit `6078ee04` ([ChargingHeroDisplayCard.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/battery/ui/ChargingHeroDisplayCard.kt))**:
+  - Mengembalikan `ChargingHeroDisplayCard.kt` secara utuh persis seperti di rilis `7.0.0-RC544` (`6078ee04`) tanpa desain ulang: dial baterai `98.dp` (`80.dp` dial dalam) dengan pill mode tertanam di dalam lingkaran saat charging/bypass, banner mode/protokol bertonal kontainer MD3 beserta ikon `Tune` di atas 4 kotak metrik (*Konsumsi* / *Daya Baterai*, *Suhu Baterai*, *Tegangan Sel*, *Arus Baterai*).
+- **Verifikasi**: `131/131` tes JVM lulus (`testDebugUnitTest`), build `assembleRelease` (`v3.4.154`) sukses, biner `lynxd` (`rev=1241`, `SHA256: 15CA1EB3...0CA49`) sinkron bit-identik di 4 lokasi, serta terverifikasi langsung pada **`192.168.0.162:5555`** (*Infinix X698*) dalam **Dark Mode** maupun **Light Mode** (*Forest Emerald*).
+
 # Lynx Universal [Restorasi Layout Compact Dial Baterai 98dp + Banner Protokol di Atas Kisi 2x2] 7.0.0-RC548
 Released on: 2026-12-05
 > Lynx Kernel Manager v3.4.153 (Bundled `lynxd rev=1240`)

@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC548`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC549`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,18 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC549` (`versionCode: 1241`) — *2026-12-05*
+- **APK**: `LynxCompanion v3.4.154` (`versionCode: 20261600`)
+- **Commit Induk**: Branch `main` (pendahulu `c8704811`, rilis `7.0.0-RC548`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `15CA1EB3FBB5F10082FCA011B0CEE3367309FD994BB56C8092D977F22820CA49` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (`ChargingHeroDisplayCard.kt`)**:
+  - Restorasi verbatim `ChargingHeroDisplayCard.kt` dari commit `6078ee04` (`7.0.0-RC544`): dial `98.dp` / `80.dp`, pill mode di dalam lingkaran saat charging/bypass, banner mode/protokol MD3 tonal container dengan ikon `Tune` di atas kisi 2×2 (*Konsumsi* / *Daya Baterai*, *Suhu Baterai*, *Tegangan Sel*, *Arus Baterai*).
+- **Verifikasi Nyata**:
+  - JVM unit test (`testDebugUnitTest`): `131/131` tes lulus (`0` fail, `0` error, `0` skipped) dalam `1m 34s` (termasuk Cargo build `lynxd` `19.39s`).
+  - Release APK build (`assembleRelease`): sukses (`2m 20s`, `v3.4.154`).
+  - Perangkat fisik **`192.168.0.162:5555`** (*Infinix X698*, `1080×2460`): terverifikasi visual pada Dark Mode & Light Mode (*Forest Emerald*).
 
 ### `7.0.0-RC548` (`versionCode: 1240`) — *2026-12-05*
 - **APK**: `LynxCompanion v3.4.153` (`versionCode: 20261599`)
