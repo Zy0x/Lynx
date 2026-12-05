@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC546`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC547`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,19 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC547` (`versionCode: 1239`) — *2026-12-05*
+- **APK**: `LynxCompanion v3.4.152` (`versionCode: 20261598`)
+- **Commit Induk**: Branch `main` (pendahulu `8f35651c`, rilis `7.0.0-RC546`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `5ABC91E69CF7F750680DA5CA86A832579DADB5422A7060AFE811AA598A6ACA50` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (`ChargingHeroDisplayCard.kt`)**:
+  - Memperbesar *Battery Circle Dial* dari `94.dp` → **`108.dp`** (dial klik dalam `76.dp` → **`88.dp`**) dan menyematkan kapsul pill mode (`HYPER ▾`, `STD ▾`, `COOL ▾`, `CUSTOM ▾`, `BYPASS ▾`) permanen di dalam lingkaran baterai; mengetuk dial membuka `QuickChargingModeModal` (*Mode Pengisian Daya*).
+  - Menggantikan banner mode di sisi kanan menjadi kisi 2×2 simetris (*Daya*, *Suhu*, *Tegangan*, *Arus*) sejajar 1:1 dengan tinggi dial `108.dp`, serta memindahkan pill protokol aktif ke baris header.
+- **Verifikasi Nyata**:
+  - JVM unit test (`testDebugUnitTest`): `131/131` tes lulus (`0` fail, `0` error, `0` skipped) dalam `45s`.
+  - Release APK build (`assembleRelease`): sukses (`2m 2s`, `v3.4.152`).
+  - Perangkat fisik **`192.168.0.162:5555`** (*Infinix X698*, `1080×2460`): terverifikasi visual pada Dark Mode, klik dial `[213, 1013]` membuka modal *Mode Pengisian Daya*, dan Light Mode.
 
 ### `7.0.0-RC546` (`versionCode: 1238`) — *2026-12-05*
 - **APK**: `LynxCompanion v3.4.151` (`versionCode: 20261597`)

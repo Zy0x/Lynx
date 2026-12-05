@@ -1,3 +1,13 @@
+# Lynx Universal [Perbesar Dial Baterai 108dp & Mode Pill Tersemat di Lingkaran] 7.0.0-RC547
+Released on: 2026-12-05
+> Lynx Kernel Manager v3.4.152 (Bundled `lynxd rev=1239`)
+
+### Penyempurnaan Dial Lingkaran Baterai (`ChargingHeroDisplayCard.kt`)
+- **Circle Baterai Lebih Besar (`108.dp` / `88.dp`) & Mode Pill Permanen ([ChargingHeroDisplayCard.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/battery/ui/ChargingHeroDisplayCard.kt))**:
+  - Memperbesar ukuran luar *Ring Gauge* baterai dari `94.dp` → **`108.dp`** dan area sentuh dial dalam dari `76.dp` → **`88.dp`**, menampilkan persentase baterai besar dengan kapsul mode pengisian (`HYPER ▾`, `STD ▾`, `COOL ▾`, `CUSTOM ▾`, `BYPASS ▾`) tertanam langsung di dalam lingkaran secara permanen baik saat siaga maupun mengisi daya (`QuickChargingModeModal` terbuka saat lingkaran diketuk).
+  - Menghilangkan banner mode terpisah di kolom kanan sehingga kolom kanan menjadi kisi **2×2 seimbang** (*Daya*, *Suhu*, *Tegangan*, *Arus*) sejajar 1:1 dengan tinggi lingkaran `108.dp`, sementara chip protokol charging/bypass dipindahkan ke baris header di samping judul *Status Baterai*.
+- **Verifikasi**: `131/131` tes JVM lulus (`testDebugUnitTest`), build `assembleRelease` (`v3.4.152`) sukses, biner `lynxd` (`rev=1239`, `SHA256: 5ABC91E6...8A6ACA50`) sinkron bit-identik di 4 lokasi, serta terverifikasi langsung pada **`192.168.0.162:5555`** (*Infinix X698*) dalam **Dark Mode**, **Modal Mode Pengisian Daya**, maupun **Light Mode** (*Forest Emerald*).
+
 # Lynx Universal [Optimasi Kecepatan Kompilasi Gradle & Cargo ThinLTO Anti-Lag] 7.0.0-RC546
 Released on: 2026-12-05
 > Lynx Kernel Manager v3.4.151 (Bundled `lynxd rev=1238`)
