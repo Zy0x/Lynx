@@ -61,6 +61,8 @@ fun LynxCard(
     subtitle: String? = null,
     icon: ImageVector? = null,
     accentColor: Color = MaterialTheme.colorScheme.primary,
+    iconContainerColor: Color = Color.Unspecified,
+    iconContentColor: Color = Color.Unspecified,
     compact: Boolean = false,
     onClick: (() -> Unit)? = null,
     action: @Composable (() -> Unit)? = null,
@@ -69,6 +71,21 @@ fun LynxCard(
     val cardModifier = modifier
         .fillMaxWidth()
         .padding(horizontal = 16.dp, vertical = if (compact) 4.dp else 5.dp)
+    val resolvedIconBg = if (iconContainerColor != Color.Unspecified) {
+        iconContainerColor
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val resolvedIconTint = if (iconContentColor != Color.Unspecified) {
+        iconContentColor
+    } else {
+        accentColor
+    }
+    val resolvedIconBorder = if (iconContainerColor != Color.Unspecified) {
+        accentColor.copy(alpha = 0.28f)
+    } else {
+        BorderSubtle
+    }
     val innerContent: @Composable () -> Unit = {
         Column(modifier = Modifier.padding(if (compact) 12.dp else 14.dp)) {
             if (title.isNotBlank() || action != null) {
@@ -81,14 +98,14 @@ fun LynxCard(
                     if (icon != null) {
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(0.8.dp, BorderSubtle),
+                            color = resolvedIconBg,
+                            border = BorderStroke(0.8.dp, resolvedIconBorder),
                             modifier = Modifier.padding(end = 9.dp)
                         ) {
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
-                                tint = accentColor,
+                                tint = resolvedIconTint,
                                 modifier = Modifier
                                     .padding(5.dp)
                                     .size(16.dp)

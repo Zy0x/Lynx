@@ -77,15 +77,21 @@ fun TelemetryGaugesCard(
     LynxCard(
         title = "Telemetri & Clock Hardware",
         icon = Icons.Default.Speed,
+        accentColor = MaterialTheme.colorScheme.primary,
+        iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
+        iconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         compact = true
     ) {
-        // Bento Row: GPU & CPU Dual Hardware Engines
+        // Bento Row: GPU (Primary role) & CPU (Tertiary role) for calm MD3 visual separation
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // GPU Bento Box (clickable shortcut to GPU & Display)
+            // GPU Bento Box (Primary MD3 accent)
             val effectiveGpuLoad = if (gpuLoad > 0) gpuLoad else tel.gpuBusy
+            val gpuAccent = MaterialTheme.colorScheme.primary
+            val gpuContainer = MaterialTheme.colorScheme.primaryContainer
+            val gpuOnContainer = MaterialTheme.colorScheme.onPrimaryContainer
             val gpuInner: @Composable () -> Unit = {
                 Column(modifier = Modifier.padding(10.dp)) {
                     Row(
@@ -97,13 +103,13 @@ fun TelemetryGaugesCard(
                             text = "Grafis (GPU)",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = TextSecondary,
+                            color = gpuAccent,
                             letterSpacing = 0.sp
                         )
                         Icon(
                             imageVector = if (onOpenGpu != null) Icons.Default.ChevronRight else Icons.Default.Memory,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = gpuAccent,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -132,8 +138,8 @@ fun TelemetryGaugesCard(
 
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        border = BorderStroke(0.8.dp, BorderSubtle)
+                        color = gpuContainer.copy(alpha = 0.65f),
+                        border = BorderStroke(0.6.dp, gpuAccent.copy(alpha = 0.25f))
                     ) {
                         val archSuffix = if (gpuArchLabel.isNotBlank()) " • $gpuArchLabel" else ""
                         val gpuLoadText = if (effectiveGpuLoad > 0) {
@@ -144,9 +150,9 @@ fun TelemetryGaugesCard(
                         Text(
                             text = gpuLoadText,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = TextSecondary,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            fontWeight = FontWeight.SemiBold,
+                            color = gpuOnContainer,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -158,24 +164,27 @@ fun TelemetryGaugesCard(
                     onClick = onOpenGpu,
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    color = gpuContainer.copy(alpha = 0.22f),
+                    border = BorderStroke(0.8.dp, gpuAccent.copy(alpha = 0.28f)),
                     content = gpuInner
                 )
             } else {
                 Surface(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    color = gpuContainer.copy(alpha = 0.22f),
+                    border = BorderStroke(0.8.dp, gpuAccent.copy(alpha = 0.28f)),
                     content = gpuInner
                 )
             }
 
-            // CPU Bento Box (clickable shortcut to CPU Performa)
+            // CPU Bento Box (Tertiary MD3 accent)
             val peakCpuKhz = tel.cpu.maxOrNull() ?: 0L
             val peakCpuMhz = (peakCpuKhz / 1000).toInt()
             val activeCoresCount = if (tel.cpu.isNotEmpty()) tel.cpu.count { it > 0 } else 8
+            val cpuAccent = MaterialTheme.colorScheme.tertiary
+            val cpuContainer = MaterialTheme.colorScheme.tertiaryContainer
+            val cpuOnContainer = MaterialTheme.colorScheme.onTertiaryContainer
 
             val cpuInner: @Composable () -> Unit = {
                 Column(modifier = Modifier.padding(10.dp)) {
@@ -188,13 +197,13 @@ fun TelemetryGaugesCard(
                             text = "Prosesor (CPU)",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = TextSecondary,
+                            color = cpuAccent,
                             letterSpacing = 0.sp
                         )
                         Icon(
                             imageVector = if (onOpenCpu != null) Icons.Default.ChevronRight else Icons.Default.Speed,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary,
+                            tint = cpuAccent,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -223,8 +232,8 @@ fun TelemetryGaugesCard(
 
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        border = BorderStroke(0.8.dp, BorderSubtle)
+                        color = cpuContainer.copy(alpha = 0.68f),
+                        border = BorderStroke(0.6.dp, cpuAccent.copy(alpha = 0.25f))
                     ) {
                         Text(
                             text = if (cpuLoad > 0) {
@@ -233,9 +242,9 @@ fun TelemetryGaugesCard(
                                 "Siaga • ${activeCoresCount} Inti"
                             },
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = TextSecondary,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            fontWeight = FontWeight.SemiBold,
+                            color = cpuOnContainer,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -247,16 +256,16 @@ fun TelemetryGaugesCard(
                     onClick = onOpenCpu,
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    color = cpuContainer.copy(alpha = 0.24f),
+                    border = BorderStroke(0.8.dp, cpuAccent.copy(alpha = 0.28f)),
                     content = cpuInner
                 )
             } else {
                 Surface(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    color = cpuContainer.copy(alpha = 0.24f),
+                    border = BorderStroke(0.8.dp, cpuAccent.copy(alpha = 0.28f)),
                     content = cpuInner
                 )
             }
@@ -279,31 +288,42 @@ fun TelemetryMemoryCard(
     LynxCard(
         title = "Alokasi Memori, ZRAM & Swap",
         icon = Icons.Default.Storage,
+        accentColor = MaterialTheme.colorScheme.secondary,
+        iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+        iconContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         compact = true,
         onClick = onOpenMemory,
         action = if (onOpenMemory != null) {
             {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Detail",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Icon(
-                        imageVector = Icons.Default.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp)
-                    )
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                    border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f))
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 4.dp)
+                    ) {
+                        Text(
+                            text = "Detail",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        Icon(
+                            imageVector = Icons.Default.ChevronRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
                 }
             }
         } else null
     ) {
         val primaryAccent = MaterialTheme.colorScheme.primary
-        val secondaryAccent = MaterialTheme.colorScheme.secondary
+        val tertiaryAccent = MaterialTheme.colorScheme.tertiary
         val surfaceLowest = MaterialTheme.colorScheme.surfaceContainerLowest
-        val surfaceElevated = MaterialTheme.colorScheme.surfaceContainerHigh
         val ramProgress = if (tel.ramTotalMb > 0) {
             (tel.ramUsedMb.toFloat() / tel.ramTotalMb.toFloat()).coerceIn(0f, 1f)
         } else 0f
@@ -386,10 +406,10 @@ fun TelemetryMemoryCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = if (isCleaning) primaryAccent.copy(alpha = 0.20f) else surfaceElevated,
+                    color = MaterialTheme.colorScheme.primaryContainer,
                     border = BorderStroke(
                         0.8.dp,
-                        if (isCleaning) primaryAccent else BorderSubtle
+                        if (isCleaning) primaryAccent else primaryAccent.copy(alpha = 0.28f)
                     ),
                     modifier = Modifier.size(32.dp)
                 ) {
@@ -400,14 +420,14 @@ fun TelemetryMemoryCard(
                         if (isCleaning) {
                             CircularProgressIndicator(
                                 strokeWidth = 1.6.dp,
-                                color = primaryAccent,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.size(14.dp)
                             )
                         } else {
                             Icon(
                                 imageVector = Icons.Default.DeleteSweep,
                                 contentDescription = localizedUiText("Bersihkan RAM"),
-                                tint = primaryAccent,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -448,7 +468,7 @@ fun TelemetryMemoryCard(
                     Icon(
                         imageVector = Icons.Default.Layers,
                         contentDescription = null,
-                        tint = secondaryAccent,
+                        tint = tertiaryAccent,
                         modifier = Modifier
                             .size(13.dp)
                             .padding(end = 4.dp)
@@ -465,13 +485,13 @@ fun TelemetryMemoryCard(
                     text = "${tel.zramUsedMb} / ${tel.zramTotalMb} MB ($zramPercent%)",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = secondaryAccent.copy(alpha = 0.95f)
+                    color = tertiaryAccent
                 )
             }
 
             Spacer(modifier = Modifier.height(5.dp))
 
-            // ZRAM Progress Bar (4.dp)
+            // ZRAM Progress Bar (4.5.dp, Tertiary accent for visual distinction vs Primary RAM bar)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -484,7 +504,7 @@ fun TelemetryMemoryCard(
                         .fillMaxWidth(zramProgress)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(2.5.dp))
-                        .background(secondaryAccent.copy(alpha = 0.85f))
+                        .background(tertiaryAccent.copy(alpha = 0.90f))
                 )
             }
 

@@ -1,3 +1,18 @@
+# Lynx Universal [Diferensiasi Aksen Triad MD3 (Primary/Secondary/Tertiary + Container) pada Dashboard] 7.0.0-RC544
+Released on: 2026-12-05
+> Lynx Kernel Manager v3.4.149 (Bundled `lynxd rev=1236`)
+
+### Penyempurnaan Aksen Non-Monoton Material Design 3 di Dashboard
+- **Kapsul Kontainer Peran Kartu ([LynxCard.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/designsystem/card/LynxCard.kt), [DashboardTabContent.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/DashboardTabContent.kt))**:
+  - Menambahkan parameter `iconContainerColor` & `iconContentColor` pada `LynxCard` serta membedakan tanda pengenal warna tiap kartu: *Status Baterai* (`primaryContainer`), *Telemetri & Clock Hardware* (`primaryContainer`), *Alokasi Memori, ZRAM & Swap* (`secondaryContainer`), dan *Sensor Suhu Perangkat* (`tertiaryContainer`) lengkap dengan pill tombol `Detail ›` bertonal serasi.
+- **Triad Warna Header, Profil & Banner ([DashboardHeaderItem.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/DashboardHeaderItem.kt))**:
+  - Membedakan 4 mode performa memakai seluruh spektrum peran MD3 (*Hemat* → `tertiaryContainer`/`onTertiaryContainer`, *Seimbang* → `primaryContainer`/`onPrimaryContainer`, *Performa* → `secondaryContainer`/`onSecondaryContainer`, *Ekstrem* → `errorContainer`/`onErrorContainer`).
+  - Memperbarui tombol `Kustom ->` ke `primaryContainer` tonal dan banner otomasi ke `tertiaryContainer` / `warnContainer`.
+- **Dual-Accent GPU vs CPU, RAM vs ZRAM & Ring Baterai Dua-Nada ([TelemetryDashboardCards.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/telemetry/ui/TelemetryDashboardCards.kt), [ChargingHeroDisplayCard.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/battery/ui/ChargingHeroDisplayCard.kt))**:
+  - Memisahkan kotak **Grafis (GPU)** pada peran **`primary` / `primaryContainer`** dengan kotak **Prosesor (CPU)** pada peran **`tertiary` / `tertiaryContainer`**, serta bar **RAM Fisik** (`primary`) vs **ZRAM Swap** (`tertiary`).
+  - Menambahkan lengkung progres baterai dua-nada (`tertiary → primary`, dengan kunci invalidasi tema `key(...)`) dan latar kontainer tonal pada banner interaktif pengisian daya agar terpisah jelas dari tile metrik pasif di bawahnya.
+- **Verifikasi**: `131/131` tes JVM lulus (`LocalizationParityTest` 100% lulus), build `assembleRelease` (`v3.4.149`) sukses, biner `lynxd` (`rev=1236`, `SHA256: A3A7762A...66A15493`) sinkron bit-identik di 4 lokasi, serta terverifikasi langsung pada **`192.168.0.162:5555`** (*Infinix X698*) dalam **Dark Mode** maupun **Light Mode** (*Rose Berry*, mode *Seimbang* & *Hemat*, Dashboard atas/bawah).
+
 # Lynx Universal [Perombakan Total Halaman Dashboard: Compactness, Psikologi Warna, Bahasa Alami & Pintasan Interaktif] 7.0.0-RC543
 Released on: 2026-12-05
 > Lynx Kernel Manager v3.4.148 (Bundled `lynxd rev=1235`)

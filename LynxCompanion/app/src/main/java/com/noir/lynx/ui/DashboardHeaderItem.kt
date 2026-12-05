@@ -322,8 +322,8 @@ private fun DashboardHeaderCard(
                         Surface(
                             onClick = onNavigateToProfilesCatalog,
                             shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(0.8.dp, currentAccent.copy(alpha = 0.32f)),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                            border = BorderStroke(0.8.dp, currentAccent.copy(alpha = 0.36f)),
                             modifier = Modifier.defaultMinSize(minHeight = 44.dp)
                         ) {
                             Row(
@@ -332,7 +332,7 @@ private fun DashboardHeaderCard(
                             ) {
                                 Text(
                                     text = "Kustom",
-                                    color = currentAccent,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "liga 0, dlig 0, calt 0")
@@ -341,7 +341,7 @@ private fun DashboardHeaderCard(
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                                     contentDescription = localizedUiText("Buka Profil Kustom"),
-                                    tint = currentAccent,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                     modifier = Modifier.size(13.dp)
                                 )
                             }
@@ -494,7 +494,11 @@ private fun DashboardHeaderCard(
                 }
 
                 if (isAutoProfile || hasOverrides || isAutoRunning) {
-                    val pillAccent = if (hasOverrides) SemanticWarn else currentAccent
+                    val semantic = LocalLynxSemanticColors.current
+                    val pillAccent = if (hasOverrides) SemanticWarn else MaterialTheme.colorScheme.tertiary
+                    val pillSurface = if (hasOverrides) semantic.warnContainer.copy(alpha = 0.42f) else MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.42f)
+                    val pillBadgeBg = if (hasOverrides) semantic.warnContainer else MaterialTheme.colorScheme.tertiaryContainer
+                    val pillBadgeTint = if (hasOverrides) semantic.onWarnContainer else MaterialTheme.colorScheme.onTertiaryContainer
                     val pillIcon = when {
                         hasOverrides -> Icons.Default.SportsEsports
                         isAutoProfile -> Icons.Default.AutoMode
@@ -515,8 +519,8 @@ private fun DashboardHeaderCard(
                     Surface(
                         onClick = onNavigateToProfilesCatalog,
                         shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        border = BorderStroke(0.8.dp, BorderSubtle),
+                        color = pillSurface,
+                        border = BorderStroke(0.8.dp, pillAccent.copy(alpha = 0.35f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 10.dp)
@@ -534,15 +538,15 @@ private fun DashboardHeaderCard(
                             ) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = pillAccent.copy(alpha = 0.16f),
-                                    border = BorderStroke(0.6.dp, pillAccent.copy(alpha = 0.5f)),
+                                    color = pillBadgeBg,
+                                    border = BorderStroke(0.6.dp, pillAccent.copy(alpha = 0.45f)),
                                     modifier = Modifier.size(24.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = pillIcon,
                                             contentDescription = null,
-                                            tint = pillAccent,
+                                            tint = pillBadgeTint,
                                             modifier = Modifier.size(13.dp)
                                         )
                                     }
@@ -597,12 +601,44 @@ private fun DashboardHeaderCard(
                     }
                 }
 
-                // ── BARIS 2: 4-Way Segmented Kernel Performance Profiles ──
+                // ── BARIS 2: 4-Way Segmented Kernel Performance Profiles (MD3 Role Triad) ──
                 val standardProfiles = listOf(
-                    HeaderModeItem("powersave", "Hemat", "Efisien", currentAccent, Icons.Default.BatteryChargingFull),
-                    HeaderModeItem("balance", "Seimbang", if (isAutoProfile) "Auto (AI)" else "Harian", currentAccent, Icons.Default.Tune),
-                    HeaderModeItem("performance", "Performa", "Gaming", currentAccent, Icons.Default.Speed),
-                    HeaderModeItem("extreme", "Ekstrem", "Maksimal", SemanticDanger, Icons.Default.LocalFireDepartment),
+                    HeaderModeItem(
+                        id = "powersave",
+                        label = "Hemat",
+                        subtitle = "Efisien",
+                        accentColor = MaterialTheme.colorScheme.tertiary,
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        onContainerColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                        icon = Icons.Default.BatteryChargingFull
+                    ),
+                    HeaderModeItem(
+                        id = "balance",
+                        label = "Seimbang",
+                        subtitle = if (isAutoProfile) "Auto (AI)" else "Harian",
+                        accentColor = MaterialTheme.colorScheme.primary,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        onContainerColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        icon = Icons.Default.Tune
+                    ),
+                    HeaderModeItem(
+                        id = "performance",
+                        label = "Performa",
+                        subtitle = "Gaming",
+                        accentColor = MaterialTheme.colorScheme.secondary,
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        onContainerColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        icon = Icons.Default.Speed
+                    ),
+                    HeaderModeItem(
+                        id = "extreme",
+                        label = "Ekstrem",
+                        subtitle = "Maksimal",
+                        accentColor = SemanticDanger,
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        onContainerColor = MaterialTheme.colorScheme.onErrorContainer,
+                        icon = Icons.Default.LocalFireDepartment
+                    ),
                 )
 
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -618,12 +654,12 @@ private fun DashboardHeaderCard(
                                     val isPhysicallyActive = activeProfile.equals(item.id, ignoreCase = true)
                                     val isSelected = if (isAutoProfile) (item.id == "balance") else isPhysicallyActive
                                     val animatedBgColor by animateColorAsState(
-                                        targetValue = if (isSelected) item.accentColor.copy(alpha = 0.13f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        targetValue = if (isSelected) item.containerColor.copy(alpha = 0.78f) else MaterialTheme.colorScheme.surfaceContainerHigh,
                                         animationSpec = tween(durationMillis = 180),
                                         label = "mode_bg_${item.id}"
                                     )
                                     val animatedBorderColor by animateColorAsState(
-                                        targetValue = if (isSelected) item.accentColor.copy(alpha = 0.55f) else BorderSubtle,
+                                        targetValue = if (isSelected) item.accentColor.copy(alpha = 0.65f) else BorderSubtle,
                                         animationSpec = tween(durationMillis = 180),
                                         label = "mode_border_${item.id}"
                                     )
@@ -655,7 +691,7 @@ private fun DashboardHeaderCard(
                                             Icon(
                                                 imageVector = item.icon,
                                                 contentDescription = localizedUiText(item.label),
-                                                tint = if (isSelected) item.accentColor else TextSecondary,
+                                                tint = if (isSelected) item.onContainerColor else TextSecondary,
                                                 modifier = Modifier.size(18.dp)
                                             )
 
@@ -663,7 +699,7 @@ private fun DashboardHeaderCard(
 
                                             Text(
                                                 text = item.label,
-                                                color = if (isSelected) item.accentColor else TextPrimary,
+                                                color = if (isSelected) item.onContainerColor else TextPrimary,
                                                 fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
                                                 fontSize = 12.sp,
                                                 style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "liga 0, dlig 0, calt 0"),
@@ -673,7 +709,7 @@ private fun DashboardHeaderCard(
 
                                             Text(
                                                 text = item.subtitle,
-                                                color = if (isSelected) item.accentColor.copy(alpha = 0.9f) else TextTertiary,
+                                                color = if (isSelected) item.onContainerColor.copy(alpha = 0.84f) else TextTertiary,
                                                 fontSize = 11.sp,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -737,6 +773,8 @@ private data class HeaderModeItem(
     val label: String,
     val subtitle: String,
     val accentColor: Color,
+    val containerColor: Color,
+    val onContainerColor: Color,
     val icon: ImageVector
 )
 

@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC543`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC544`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,19 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC544` (`versionCode: 1236`) — *2026-12-05*
+- **APK**: `LynxCompanion v3.4.149` (`versionCode: 20261595`)
+- **Commit Induk**: Branch `main` (pendahulu `b3bdb4b1`, rilis `7.0.0-RC543`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `A3A7762A509BE0C075E4944DF02A5577EE4FD44EF760EB60C0C5FA8466A15493` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (Triad Warna MD3 Non-Monoton di Dashboard)**:
+  1. **Diferensiasi Kontainer Kartu & Mode (`LynxCard.kt`, `DashboardHeaderItem.kt`, `DashboardTabContent.kt`)**: Memberi kapsul ikon & tombol `Detail ›` warna kontainer peran masing-masing (`primaryContainer`, `secondaryContainer`, `tertiaryContainer`), tombol `Kustom ->` bertonal `primaryContainer`, banner otomasi `tertiaryContainer`/`warnContainer`, serta 4 mode performa berbeda peran (*Hemat* `tertiary`, *Seimbang* `primary`, *Performa* `secondary`, *Ekstrem* `error`).
+  2. **Kontras Harmonis GPU vs CPU, RAM vs ZRAM & Ring Baterai (`TelemetryDashboardCards.kt`, `ChargingHeroDisplayCard.kt`)**: Mengubah kotak **Prosesor (CPU)** dan bar **ZRAM Swap** ke aksen **`tertiary` / `tertiaryContainer`** agar kontras harmonis dengan **Grafis (GPU)** & **RAM Fisik** (`primary`), serta menambahkan gradasi dua-nada (`tertiary → primary`) pada dial baterai.
+- **Verifikasi Rilis**:
+  - JVM unit test (`testDebugUnitTest`): `131/131` tes lulus (`0` fail, `0` error, `0` skipped) termasuk `LocalizationParityTest`.
+  - Release APK build (`assembleRelease`): Sukses (`v3.4.149`).
+  - Uji langsung pada **Infinix X698** (`192.168.0.162:5555`, *Rose Berry Dark & Light Mode*): Terverifikasi rapi pada Dashboard atas & bawah serta transisi warna mode *Seimbang* ↔ *Hemat*.
 
 ### `7.0.0-RC543` (`versionCode: 1235`) — *2026-12-05*
 - **APK**: `LynxCompanion v3.4.148` (`versionCode: 20261594`)

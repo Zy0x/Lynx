@@ -861,16 +861,27 @@ fun ChargingHeroDisplayCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    val semanticColors = LocalLynxSemanticColors.current
+                    val headerIconBg = when {
+                        isBypass -> semanticColors.warnContainer
+                        isPlugged && activeChargingMode == "hyper" -> MaterialTheme.colorScheme.errorContainer
+                        else -> MaterialTheme.colorScheme.primaryContainer
+                    }
+                    val headerIconTint = when {
+                        isBypass -> semanticColors.onWarnContainer
+                        isPlugged && activeChargingMode == "hyper" -> MaterialTheme.colorScheme.onErrorContainer
+                        else -> MaterialTheme.colorScheme.onPrimaryContainer
+                    }
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        border = BorderStroke(0.8.dp, BorderSubtle),
+                        color = headerIconBg,
+                        border = BorderStroke(0.8.dp, ringAccent.copy(alpha = 0.28f)),
                         modifier = Modifier.padding(end = 9.dp)
                     ) {
                         Icon(
                             imageVector = if (isPlugged) Icons.Default.Bolt else Icons.Default.BatteryFull,
                             contentDescription = null,
-                            tint = if (isPlugged || isBypass) modeInfo.badgeColor else primaryAccent,
+                            tint = headerIconTint,
                             modifier = Modifier.padding(5.dp).size(16.dp)
                         )
                     }
@@ -884,25 +895,29 @@ fun ChargingHeroDisplayCard(
                     )
                 }
                 if (onOpenBatterySettings != null) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(onClick = onOpenBatterySettings)
-                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                    Surface(
+                        onClick = onOpenBatterySettings,
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.60f),
+                        border = BorderStroke(0.6.dp, primaryAccent.copy(alpha = 0.25f))
                     ) {
-                        Text(
-                            text = "Detail",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = primaryAccent
-                        )
-                        Icon(
-                            imageVector = Icons.Default.ChevronRight,
-                            contentDescription = null,
-                            tint = primaryAccent,
-                            modifier = Modifier.size(16.dp)
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 4.dp)
+                        ) {
+                            Text(
+                                text = "Detail",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Icon(
+                                imageVector = Icons.Default.ChevronRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -919,7 +934,8 @@ fun ChargingHeroDisplayCard(
                     modifier = Modifier.size(98.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    // Layer 1: Cached recessed bezel, notches, and energy gradient arc (redraws only on SOC change)
+                key(ringAccent, secondaryAccent, tertiaryAccent, trackBgColor, outlineSoft, tipCoreColor) {
+                    // Layer 1: Cached recessed bezel, notches, and two-tone MD3 energy gradient arc
                     Spacer(
                         modifier = Modifier
                             .fillMaxSize()
@@ -949,7 +965,7 @@ fun ChargingHeroDisplayCard(
                                 val guideInnerColor = outlineSoft.copy(alpha = 0.45f)
                                 val notchColor = outlineSoft
                                 val orbitRailColor = primaryColor.copy(alpha = 0.12f)
-                                val startColor = primaryColor.copy(alpha = 0.72f)
+                                val startColor = if (isBypass) semanticWarn else tertiaryAccent.copy(alpha = 0.88f)
                                 val arcBrush = Brush.linearGradient(
                                     colors = listOf(startColor, primaryColor),
                                     start = Offset(centerOffset.x, centerOffset.y - radius),
@@ -1193,6 +1209,7 @@ fun ChargingHeroDisplayCard(
                         }
                     }
                 }
+                }
 
                 Spacer(Modifier.width(12.dp))
 
@@ -1201,14 +1218,36 @@ fun ChargingHeroDisplayCard(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    // Protocol / Mode Selector Banner (clickable to open QuickChargingModeModal)
+                    // Protocol / Mode Selector Banner (expressive MD3 tonal container; clickable for QuickChargingModeModal)
+                    val semanticColors = LocalLynxSemanticColors.current
+                    val bannerBg = when {
+                        isBypass -> semanticColors.warnContainer.copy(alpha = 0.55f)
+                        isPlugged && activeChargingMode == "hyper" -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.52f)
+                        activeChargingMode == "hyper" || activeChargingMode == "custom" -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.48f)
+                        activeChargingMode == "cool" -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+                        else -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                    }
+                    val bannerBadgeBg = when {
+                        isBypass -> semanticColors.warnContainer
+                        isPlugged && activeChargingMode == "hyper" -> MaterialTheme.colorScheme.errorContainer
+                        activeChargingMode == "hyper" || activeChargingMode == "custom" -> MaterialTheme.colorScheme.tertiaryContainer
+                        activeChargingMode == "cool" -> MaterialTheme.colorScheme.secondaryContainer
+                        else -> MaterialTheme.colorScheme.primaryContainer
+                    }
+                    val bannerBadgeTint = when {
+                        isBypass -> semanticColors.onWarnContainer
+                        isPlugged && activeChargingMode == "hyper" -> MaterialTheme.colorScheme.onErrorContainer
+                        activeChargingMode == "hyper" || activeChargingMode == "custom" -> MaterialTheme.colorScheme.onTertiaryContainer
+                        activeChargingMode == "cool" -> MaterialTheme.colorScheme.onSecondaryContainer
+                        else -> MaterialTheme.colorScheme.onPrimaryContainer
+                    }
                     Surface(
                         onClick = { showChargingModeModal = true },
                         shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        color = bannerBg,
                         border = BorderStroke(
                             0.8.dp,
-                            if (isPlugged || isBypass) modeInfo.badgeColor.copy(alpha = 0.35f) else BorderSubtle
+                            modeInfo.badgeColor.copy(alpha = 0.36f)
                         ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -1220,13 +1259,13 @@ fun ChargingHeroDisplayCard(
                                 modifier = Modifier
                                     .size(24.dp)
                                     .clip(CircleShape)
-                                    .background(modeInfo.badgeBg),
+                                    .background(bannerBadgeBg),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = modeInfo.icon,
                                     contentDescription = null,
-                                    tint = modeInfo.badgeColor,
+                                    tint = bannerBadgeTint,
                                     modifier = Modifier.size(13.dp)
                                 )
                             }
