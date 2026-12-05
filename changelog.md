@@ -1,3 +1,15 @@
+# Lynx Universal [Penyelarasan Judul Mode Pengisian, Subteks Standby Konstan & Popup 5 Mode Compact] 7.0.0-RC554
+Released on: 2026-12-05
+> Lynx Kernel Manager v3.4.159 (Bundled `lynxd rev=1246`)
+
+### Penyempurnaan Teks & Layout Popup Pengisian (`ChargingHeroDisplayCard.kt`)
+- **Judul Banner Standby Seragam & Subteks Konstan ([ChargingHeroDisplayCard.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/battery/ui/ChargingHeroDisplayCard.kt))**:
+  - Mengubah judul banner siaga dari kapital/emoji ke Title Case bersih: **`Pengisian Hyper`**, **`Pengisian Standar`**, **`Pengisian Sejuk`**, **`Pengisian Kustom`**, serta **`Bypass Charging`**.
+  - Menetapkan subteks standby konstan **`Aktif saat charger dicolok`** *(otomatis menambah `• Cutoff <target>%` bila Auto-Cut aktif)* di seluruh mode non-bypass.
+- **Popup Pemilih Mode 5 Opsi Bebas Wrapping (`QuickChargingModeModal`)**:
+  - Menyelaraskan kelima judul popup (*Pengisian Hyper / Standar / Sejuk / Kustom / Bypass Baterai*), meringkas seluruh deskripsi menjadi **1 baris seragam** (`maxLines = 1, overflow = TextOverflow.Ellipsis`), dan memadatkan padding/tinggi kartu opsi (`heightIn(min = 52.dp)`, `vertical = 10.dp`) agar tidak ada kata menggantung atau *warping*.
+- **Verifikasi**: `131/131` tes JVM lulus (`testDebugUnitTest`), build `assembleRelease` (`v3.4.159`) sukses, biner `lynxd` (`rev=1246`, `SHA256: 153158B8...9364`) sinkron bit-identik di 4 lokasi, serta terverifikasi langsung pada **`192.168.0.162:5555`** (*Infinix X698*) dalam **Light Mode**, **Dark Mode**, dan **Popup Mode Pengisian Daya**.
+
 # Lynx Universal [Perombakan Menyeluruh Pengalaman Charging, ETA Penuh, Modal 5 Mode & Subscreen MD3 Triad] 7.0.0-RC553
 Released on: 2026-12-05
 > Lynx Kernel Manager v3.4.158 (Bundled `lynxd rev=1245`)

@@ -753,35 +753,36 @@ fun ChargingHeroDisplayCard(
     val modeInfo = remember(isPlugged, isBypass, isCharging, detectedProtocolName, baseLevel, batt.isSmartLimitLatched, etaDuration, activeChargingMode, isPropsSpoofed, chargingConfig.limitCurrentMa, chargingConfig.autoCutEnabled, targetSoc, primaryAccent, secondaryAccent, tertiaryAccent, hyperAccent, bypassAccent) {
         when {
             !isPlugged -> {
+                val standbyDesc = if (chargingConfig.autoCutEnabled && targetSoc < 100) {
+                    "Aktif saat charger dicolok • Cutoff $targetSoc%"
+                } else {
+                    "Aktif saat charger dicolok"
+                }
                 when (activeChargingMode) {
                     "hyper" -> ChargingDisplayMode(
-                        title = "⚡ MODE HYPER SIAGA",
-                        description = "Daya penuh aktif saat kabel terhubung",
+                        title = "Pengisian Hyper",
+                        description = standbyDesc,
                         badgeColor = hyperAccent,
                         badgeBg = hyperAccent.copy(alpha = 0.14f),
                         icon = Icons.Default.Bolt
                     )
                     "cool" -> ChargingDisplayMode(
-                        title = "❄️ MODE SEJUK SIAGA",
-                        description = "Regulasi ~1.0A aktif saat terhubung",
+                        title = "Pengisian Sejuk",
+                        description = standbyDesc,
                         badgeColor = secondaryAccent,
                         badgeBg = secondaryAccent.copy(alpha = 0.14f),
                         icon = Icons.Default.AcUnit
                     )
                     "custom" -> ChargingDisplayMode(
-                        title = "⚙️ MODE KUSTOM SIAGA",
-                        description = "Limit ${chargingConfig.limitCurrentMa} mA aktif saat terhubung",
+                        title = "Pengisian Kustom",
+                        description = standbyDesc,
                         badgeColor = tertiaryAccent,
                         badgeBg = tertiaryAccent.copy(alpha = 0.14f),
                         icon = Icons.Default.Tune
                     )
                     else -> ChargingDisplayMode(
-                        title = "MODE STANDAR",
-                        description = if (chargingConfig.autoCutEnabled && targetSoc < 100) {
-                            "Daya baterai • Auto-Cut $targetSoc%"
-                        } else {
-                            "Menggunakan daya baterai"
-                        },
+                        title = "Pengisian Standar",
+                        description = standbyDesc,
                         badgeColor = primaryAccent,
                         badgeBg = primaryAccent.copy(alpha = 0.14f),
                         icon = Icons.Default.BatteryStd
@@ -789,8 +790,8 @@ fun ChargingHeroDisplayCard(
                 }
             }
             isBypass -> ChargingDisplayMode(
-                title = "⚡ BYPASS CHARGING",
-                description = "Daya ke motherboard (0 mA ke sel)",
+                title = "Bypass Charging",
+                description = "Daya langsung ke mesin (0 mA ke sel)",
                 badgeColor = bypassAccent,
                 badgeBg = bypassAccent.copy(alpha = 0.14f),
                 icon = Icons.Default.Shield
@@ -1408,36 +1409,36 @@ private fun QuickChargingModeModal(
     val modes = listOf(
         ChargingModeOption(
             id = "hyper",
-            title = "Mode Hyper",
-            description = "Kecepatan pengisian maksimal dengan daya penuh",
+            title = "Pengisian Hyper",
+            description = "Daya penuh maksimal sesuai adaptor",
             icon = Icons.Default.Bolt,
             color = hyperAccent
         ),
         ChargingModeOption(
             id = "standard",
-            title = "Mode Standar",
-            description = "Keseimbangan cerdas kecepatan dan suhu perangkat",
+            title = "Pengisian Standar",
+            description = "Keseimbangan kecepatan & suhu OEM",
             icon = Icons.Default.Balance,
             color = accentColor
         ),
         ChargingModeOption(
             id = "cool",
-            title = "Mode Sejuk",
-            description = "Limit arus ~1.0A menjaga baterai tetap dingin",
+            title = "Pengisian Sejuk",
+            description = "Limit ~1.0A menjaga baterai tetap dingin",
             icon = Icons.Default.AcUnit,
             color = coolAccent
         ),
         ChargingModeOption(
             id = "custom",
-            title = "Mode Kustom",
-            description = "Atur batas arus manual (${customLimitMa} mA)",
+            title = "Pengisian Kustom",
+            description = "Batas arus manual (${customLimitMa} mA)",
             icon = Icons.Default.Tune,
             color = customAccent
         ),
         ChargingModeOption(
             id = "bypass",
             title = "Bypass Baterai",
-            description = "Daya adaptor dialirkan ke mesin (0 mA ke sel)",
+            description = "Daya langsung ke mesin (0 mA ke sel)",
             icon = Icons.Default.Shield,
             color = bypassAccent
         )
@@ -1475,9 +1476,9 @@ private fun QuickChargingModeModal(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp, vertical = 18.dp)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
             ) {
-                // Header (Clean MD3 Style)
+                // Header (Compact Clean MD3 Style)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1486,11 +1487,11 @@ private fun QuickChargingModeModal(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        modifier = Modifier.weight(1f).padding(end = 6.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(34.dp)
                                 .clip(CircleShape)
                                 .background(currentModeColor.copy(alpha = 0.14f)),
                             contentAlignment = Alignment.Center
@@ -1499,13 +1500,13 @@ private fun QuickChargingModeModal(
                                 imageVector = Icons.Default.Bolt,
                                 contentDescription = null,
                                 tint = currentModeColor,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(17.dp)
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Mode Pengisian Daya",
-                                fontSize = 15.sp,
+                                fontSize = 14.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary,
                                 maxLines = 1,
@@ -1513,9 +1514,9 @@ private fun QuickChargingModeModal(
                             )
                             Text(
                                 text = "Pilih prioritas kecepatan dan kontrol termal",
-                                fontSize = 11.5.sp,
+                                fontSize = 11.sp,
                                 color = TextSecondary,
-                                maxLines = 2,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -1523,25 +1524,25 @@ private fun QuickChargingModeModal(
 
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier.size(48.dp)
+                        modifier = Modifier.size(44.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = localizedUiText("Tutup"),
                             tint = TextSecondary,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(19.dp)
                         )
                     }
                 }
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(10.dp))
 
-                // Mode Selection Cards (MD3 Tonal Containers matching Dashboard Triad)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Mode Selection Cards (Compact Single-Line Descriptions, Zero Orphan-Word Wrapping)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     modes.forEach { item ->
                         val isSelected = currentMode == item.id
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(13.dp),
                             color = if (isSelected) item.color.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerLow,
                             border = BorderStroke(
                                 width = if (isSelected) 1.dp else 0.8.dp,
@@ -1549,8 +1550,8 @@ private fun QuickChargingModeModal(
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 56.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .heightIn(min = 52.dp)
+                                .clip(RoundedCornerShape(13.dp))
                                 .clickable {
                                     onSelectMode(item.id)
                                     onDismiss()
@@ -1559,12 +1560,12 @@ private fun QuickChargingModeModal(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(36.dp)
+                                        .size(32.dp)
                                         .clip(CircleShape)
                                         .background(
                                             if (isSelected) item.color.copy(alpha = 0.16f)
@@ -1576,11 +1577,11 @@ private fun QuickChargingModeModal(
                                         imageVector = item.icon,
                                         contentDescription = null,
                                         tint = if (isSelected) item.color else TextSecondary,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
 
-                                Spacer(Modifier.width(12.dp))
+                                Spacer(Modifier.width(10.dp))
 
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(
@@ -1589,11 +1590,12 @@ private fun QuickChargingModeModal(
                                     ) {
                                         Text(
                                             text = item.title,
-                                            fontSize = 13.5.sp,
+                                            fontSize = 13.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = if (isSelected) TextPrimary else TextPrimary.copy(alpha = 0.90f),
                                             maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
                                         )
                                         if (isSelected) {
                                             Surface(
@@ -1603,20 +1605,23 @@ private fun QuickChargingModeModal(
                                             ) {
                                                 Text(
                                                     text = "AKTIF",
-                                                    fontSize = 9.5.sp,
+                                                    fontSize = 9.sp,
                                                     fontWeight = FontWeight.ExtraBold,
                                                     color = item.color,
+                                                    maxLines = 1,
+                                                    softWrap = false,
                                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                                                 )
                                             }
                                         }
                                     }
-                                    Spacer(Modifier.height(2.dp))
+                                    Spacer(Modifier.height(1.5.dp))
                                     Text(
                                         text = item.description,
-                                        fontSize = 11.5.sp,
+                                        fontSize = 11.sp,
                                         color = TextSecondary,
-                                        lineHeight = 15.sp
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
 
@@ -1631,7 +1636,7 @@ private fun QuickChargingModeModal(
                     }
                 }
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(10.dp))
 
                 // Footer (Minimalist Status)
                 Row(
@@ -1641,9 +1646,11 @@ private fun QuickChargingModeModal(
                 ) {
                     Text(
                         text = "Diterapkan langsung ke kernel tanpa restart",
-                        fontSize = 11.sp,
+                        fontSize = 10.5.sp,
                         color = TextTertiary,
-                        letterSpacing = 0.2.sp
+                        letterSpacing = 0.2.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

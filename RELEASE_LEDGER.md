@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC553`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC554`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,19 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC554` (`versionCode: 1246`) — *2026-12-05*
+- **APK**: `LynxCompanion v3.4.159` (`versionCode: 20261605`)
+- **Commit Induk**: Branch `main` (pendahulu `7dd35b7a`, rilis `7.0.0-RC553`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `153158B89E6F3914AA371DD31A7A466460FB4B55EF464DC43099D07828539364` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (`ChargingHeroDisplayCard.kt`)**:
+  - Mengubah judul mode standby ke Title Case bersih (`Pengisian Hyper`, `Pengisian Standar`, `Pengisian Sejuk`, `Pengisian Kustom`, `Bypass Charging`) dengan subteks konstan `Aktif saat charger dicolok` (`• Cutoff <target>%` bila Auto-Cut aktif).
+  - Menyelaraskan judul `QuickChargingModeModal` beserta deskripsi 1-baris kompak (`heightIn(min = 52.dp)`, `vertical = 10.dp`, `maxLines = 1`) sehingga bebas orphan-word wrapping.
+- **Verifikasi Nyata**:
+  - JVM unit test (`testDebugUnitTest`): `131/131` tes lulus (`0` fail, `0` error, `0` skipped).
+  - Release APK build (`assembleRelease`): sukses (`2m 26s`, `v3.4.159`).
+  - Perangkat fisik **`192.168.0.162:5555`** (*Infinix X698*, `1080×2460`): terverifikasi visual pada Light Mode, Dark Mode, dan `QuickChargingModeModal`.
 
 ### `7.0.0-RC553` (`versionCode: 1245`) — *2026-12-05*
 - **APK**: `LynxCompanion v3.4.158` (`versionCode: 20261604`)
