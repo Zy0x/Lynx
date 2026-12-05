@@ -1,3 +1,12 @@
+# Lynx Universal [Pill Mode Rounded Compact di Dalam Dial Baterai & Verifikasi Live Charging] 7.0.0-RC552
+Released on: 2026-12-05
+> Lynx Kernel Manager v3.4.157 (Bundled `lynxd rev=1244`)
+
+### Penyempurnaan Pill Mode Dial Baterai (`ChargingHeroDisplayCard.kt`)
+- **Pill Rounded `CircleShape` Compact ([ChargingHeroDisplayCard.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/battery/ui/ChargingHeroDisplayCard.kt))**:
+  - Mengubah badge mode di dalam dial baterai menjadi kapsul rounded penuh (`CircleShape`) yang ringkas (`padding(horizontal = 6.dp, vertical = 1.dp)`, ikon `8.5.dp`, teks `7.5.sp`, `HYPER`/`STD`/`COOL`/`CUSTOM`/`BYPASS`) serta merapatkan ritme vertikal `89.0%` + `LIVE PRECISION` agar memiliki ruang lega di semua mode tanpa terpotong.
+- **Verifikasi**: `131/131` tes JVM lulus (`testDebugUnitTest`), build `assembleRelease` (`v3.4.157`) sukses, biner `lynxd` (`rev=1244`, `SHA256: 7100AB9D...29B5`) sinkron bit-identik di 4 lokasi, serta terverifikasi langsung dalam kondisi **Live Charging (`Transsion Super Charge (PE+)`, `+2439 mA` / `+2211 mA`)** pada **`192.168.0.162:5555`** (*Infinix X698*) di **Dark Mode** maupun **Light Mode** (*Forest Emerald*).
+
 # Lynx Universal [Restorasi 1:1 Gaya Historis RC426 (`rn7_check_now.png`) + Keseragaman Aksen MD3 Dark/Light] 7.0.0-RC551
 Released on: 2026-12-05
 > Lynx Kernel Manager v3.4.156 (Bundled `lynxd rev=1243`)

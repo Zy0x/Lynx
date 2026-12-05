@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC551`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC552`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,18 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC552` (`versionCode: 1244`) — *2026-12-05*
+- **APK**: `LynxCompanion v3.4.157` (`versionCode: 20261603`)
+- **Commit Induk**: Branch `main` (pendahulu `0466e1d8`, rilis `7.0.0-RC551`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `7100AB9DA1708EEB1AA0C906CDD3097604B0C15377C70D6A2E583C76334129B5` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (`ChargingHeroDisplayCard.kt`)**:
+  - Mengubah badge mode di dalam dial baterai menjadi pill rounded penuh (`CircleShape`) ringkas (`padding(horizontal = 6.dp, vertical = 1.dp)`, ikon `8.5.dp`, teks `7.5.sp`, `HYPER`/`STD`/`COOL`/`CUSTOM`/`BYPASS`) dan merapatkan spasi angka persentase + `LIVE PRECISION` agar lega sempurna saat *charging*.
+- **Verifikasi Nyata**:
+  - JVM unit test (`testDebugUnitTest`): `131/131` tes lulus (`0` fail, `0` error, `0` skipped) dalam `1m 35s` (termasuk Cargo build `lynxd` `18.24s`).
+  - Release APK build (`assembleRelease`): sukses (`1m 50s`, `v3.4.157`).
+  - Perangkat fisik **`192.168.0.162:5555`** (*Infinix X698*, `1080×2460`) saat **Live Charging (`Transsion Super Charge (PE+)`, `10.6 W` / `11.1 W`, `+2439 mA` / `+2211 mA`)**: terverifikasi visual pada Dark Mode & Light Mode (*Forest Emerald*).
 
 ### `7.0.0-RC551` (`versionCode: 1243`) — *2026-12-05*
 - **APK**: `LynxCompanion v3.4.156` (`versionCode: 20261602`)

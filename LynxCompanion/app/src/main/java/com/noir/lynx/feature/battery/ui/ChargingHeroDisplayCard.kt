@@ -95,7 +95,6 @@ fun ChargingHeroDisplayCard(
     val outlineSoft = BorderSubtle
     val tipCoreColor = TextPrimary
     val semanticWarn = SemanticWarn
-    val semanticDanger = SemanticDanger
     val textSecondary = TextSecondary
     val context = LocalContext.current
     var osPlugged by remember { mutableStateOf(false) }
@@ -1115,20 +1114,21 @@ fun ChargingHeroDisplayCard(
                             ) {
                                 Text(
                                     text = integerStr,
-                                    fontSize = if (decimalStr.isNotEmpty()) 26.sp else 28.sp,
+                                    fontSize = if (decimalStr.isNotEmpty()) 23.sp else 26.sp,
+                                    lineHeight = if (decimalStr.isNotEmpty()) 25.sp else 28.sp,
                                     fontWeight = FontWeight.Black,
                                     color = TextPrimary,
                                     fontFamily = FontFamily.SansSerif,
-                                    letterSpacing = (-1.0).sp
+                                    letterSpacing = (-0.8).sp
                                 )
                                 Row(
-                                    modifier = Modifier.padding(bottom = 4.dp, start = 1.dp),
+                                    modifier = Modifier.padding(bottom = 3.dp, start = 1.dp),
                                     verticalAlignment = Alignment.Bottom
                                 ) {
                                     if (decimalStr.isNotEmpty()) {
                                         Text(
                                             text = decimalStr,
-                                            fontSize = 12.sp,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = ringAccent,
                                             fontFamily = FontFamily.Monospace
@@ -1136,11 +1136,11 @@ fun ChargingHeroDisplayCard(
                                     }
                                     Text(
                                         text = "%",
-                                        fontSize = if (decimalStr.isNotEmpty()) 11.sp else 13.sp,
+                                        fontSize = if (decimalStr.isNotEmpty()) 10.5.sp else 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (isCharging || activeChargingMode == "hyper") ringAccent.copy(alpha = 0.85f) else TextSecondary.copy(alpha = 0.85f),
                                         fontFamily = FontFamily.SansSerif,
-                                        modifier = Modifier.padding(start = if (decimalStr.isNotEmpty()) 1.dp else 2.dp)
+                                        modifier = Modifier.padding(start = if (decimalStr.isNotEmpty()) 1.dp else 1.5.dp)
                                     )
                                 }
                             }
@@ -1148,47 +1148,49 @@ fun ChargingHeroDisplayCard(
                             if (decimalStr.isNotEmpty()) {
                                 Text(
                                     text = "LIVE PRECISION",
-                                    fontSize = 7.sp,
+                                    fontSize = 6.5.sp,
+                                    lineHeight = 8.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = TextTertiary,
-                                    letterSpacing = 0.8.sp,
+                                    letterSpacing = 0.5.sp,
                                     maxLines = 1
                                 )
                             }
 
-                            Spacer(Modifier.height(3.dp))
+                            Spacer(Modifier.height(2.dp))
 
                             val ringModeText = when {
                                 isBypass -> "BYPASS"
                                 activeChargingMode == "hyper" -> "HYPER"
                                 activeChargingMode == "cool" -> "COOL"
                                 activeChargingMode == "custom" -> "CUSTOM"
-                                else -> "STANDARD"
+                                else -> "STD"
                             }
                             val activePillColor = ringAccent
 
                             Surface(
-                                shape = RoundedCornerShape(7.dp),
-                                color = activePillColor.copy(alpha = 0.12f),
-                                border = BorderStroke(0.8.dp, activePillColor.copy(alpha = 0.40f))
+                                shape = CircleShape,
+                                color = activePillColor.copy(alpha = 0.14f),
+                                border = BorderStroke(0.75.dp, activePillColor.copy(alpha = 0.42f))
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
                                         imageVector = modeInfo.icon,
                                         contentDescription = localizedUiText("Ketuk untuk ubah mode"),
                                         tint = activePillColor,
-                                        modifier = Modifier.size(10.dp)
+                                        modifier = Modifier.size(8.5.dp)
                                     )
-                                    Spacer(Modifier.width(2.5.dp))
+                                    Spacer(Modifier.width(2.dp))
                                     Text(
                                         text = ringModeText,
-                                        fontSize = 8.sp,
+                                        fontSize = 7.5.sp,
+                                        lineHeight = 10.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = activePillColor,
-                                        letterSpacing = 0.5.sp,
+                                        letterSpacing = 0.3.sp,
                                         maxLines = 1,
                                         softWrap = false
                                     )
