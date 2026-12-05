@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC556`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC557`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,19 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC557` (`versionCode: 1249`) — *2026-12-05*
+- **APK**: `LynxCompanion v3.4.162` (`versionCode: 20261608`)
+- **Commit Induk**: Branch `main` (`3d3ad376`, rilis `7.0.0-RC556`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `E3DE36120484604105AF063CDA4DA6BD10AB383D6C6F9E6F75F9BAFA06D61413` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (`TelemetryDashboardCards.kt`)**:
+  - Menghilangkan `minimumInteractiveComponentSize` 48dp Material3 pada `TelemetryMiniModeSwitch` sehingga kapsul tab `Ringkas | Kluster | Inti` sejajar presisi dan ramping di header `Clock Hardware`.
+  - Memadatkan padding dan spasi vertikal di `HardwareMainHeroRow`, `TelemetryKlusterGrid`, `TelemetryIntiClusterSummaryStrip`, dan `TelemetryIntiCoreGrid`, serta mengganti label `(N)` ke `• N` untuk mencegah substitusi glif ligatur `⑥`.
+- **Verifikasi Nyata**:
+  - JVM unit test (`testDebugUnitTest`): `131/131` tes lulus (`0` fail, `0` error, `0` skipped dari `32` berkas tes).
+  - Release APK build (`assembleRelease`): sukses (`2m 4s`, `v3.4.162`).
+  - Perangkat fisik **`192.168.1.7:5555`** (*Infinix X698*, `1080×2460`): terverifikasi visual pada **Light Mode** dan **Dark Mode** di seluruh tab `Ringkas`, `Kluster`, dan `Inti`.
 
 ### `7.0.0-RC556` (`versionCode: 1248`) — *2026-12-05*
 - **APK**: `LynxCompanion v3.4.161` (`versionCode: 20261607`)

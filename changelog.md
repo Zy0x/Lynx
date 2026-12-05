@@ -1,3 +1,15 @@
+# Lynx Universal [Kalibrasi Presisi Kompak Tab Mini Header, Hero GPU/CPU & Grid Inti Clock Hardware] 7.0.0-RC557
+Released on: 2026-12-05
+> Lynx Kernel Manager v3.4.162 (Bundled `lynxd rev=1249`)
+
+### Pemadatan Presisi `Clock Hardware` (`TelemetryDashboardCards.kt`)
+- **Penghilangan Bloat `48dp` pada Tab Mini Header ([TelemetryDashboardCards.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/telemetry/ui/TelemetryDashboardCards.kt))**:
+  - Mengganti `Surface(onClick)` di dalam `TelemetryMiniModeSwitch` dengan `Box` + `clickable` agar Material3 tidak memaksakan tinggi/lebar minimum `48dp`, menghasilkan kapsul tab **`Ringkas | Kluster | Inti`** yang jauh lebih ringkas dan proporsional di pojok kanan judul `Clock Hardware`.
+- **Pemadatan Proporsi Bento `Hero`, `Kluster`, dan `Inti`**:
+  - Memangkas celah kosong di dalam `HardwareMainHeroRow` (`vertical = 7.dp`, font `21.sp`) serta merapatkan jarak vertikal dan padding sub-kartu pada `TelemetryKlusterGrid` dan `TelemetryIntiCoreGrid` sehingga seluruh isi mode `Inti` (GPU/CPU + strip kluster + 8 inti) tampil bersih dalam satu tampilan layar tanpa terpotong navbar bawah.
+  - Mengganti format jumlah inti strip kluster pada mode `Inti` dari `(6)` ke **`• 6`** agar bebas substitusi ligatur simbol bulat font sistem (`⑥`).
+- **Verifikasi**: `131/131` tes JVM lulus (`testDebugUnitTest`), build `assembleRelease` (`v3.4.162`) sukses, biner `lynxd` (`rev=1249`, `SHA256: E3DE3612...1413`) sinkron bit-identik di 4 lokasi, serta terverifikasi langsung pada **`192.168.1.7:5555`** (*Infinix X698*) di **Light Mode** maupun **Dark Mode** untuk seluruh tab (`Ringkas`, `Kluster`, `Inti`).
+
 # Lynx Universal [Penyempurnaan Clock Hardware (Tab Mini Header, Mode Ringkas GPU+CPU Murni, Hirarki Kluster 2+1 & Inti Maks Clock/Scheduler)] 7.0.0-RC556
 Released on: 2026-12-05
 > Lynx Kernel Manager v3.4.161 (Bundled `lynxd rev=1248`)
