@@ -586,6 +586,7 @@ data class LynxUiState(
     val maintenanceRunning: Boolean = false,
     val exportRunning: Boolean = false,
     val isCleaningRam: Boolean = false,
+    val isFlushingZram: Boolean = false,
     val isApplyingZram: Boolean = false,
     // Phase 1 & 2 Feature Additions
     val gpuInfo: GpuInfo = GpuInfo(),

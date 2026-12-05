@@ -60,6 +60,7 @@ import com.noir.lynx.designsystem.card.*
 import com.noir.lynx.designsystem.controls.*
 import com.noir.lynx.designsystem.tweak.*
 import com.noir.lynx.designsystem.profile.*
+import com.noir.lynx.feature.memory.ui.formatZramGb
 import com.noir.lynx.feature.navigation.model.TuningCategory
 
 // ============================================================
@@ -1152,17 +1153,86 @@ private fun TelemetryIntiCoreGrid(
 @Composable
 fun TelemetryMemoryCard(
     telemetry: TelemetryData?,
+    zramAlgo: String = "",
     onCleanRam: (() -> Unit)? = null,
     isCleaningRam: Boolean = false,
+    onFlushZram: (() -> Unit)? = null,
+    isFlushingZram: Boolean = false,
     onOpenMemory: (() -> Unit)? = null
 ) {
     val tel = telemetry ?: TelemetryData()
     var localIsCleaning by remember { mutableStateOf(false) }
+    var localIsFlushing by remember { mutableStateOf(false) }
+    var showZramFlushDialog by remember { mutableStateOf(false) }
     val isCleaning = isCleaningRam || localIsCleaning
+    val isFlushing = isFlushingZram || localIsFlushing
     val coroutineScope = rememberCoroutineScope()
 
+    val ramTotalMb = tel.ramTotalMb.coerceAtLeast(0)
+    val ramUsedMb = tel.ramUsedMb.coerceIn(0, ramTotalMb.coerceAtLeast(1))
+    val ramFraction = if (ramTotalMb > 0) (ramUsedMb.toFloat() / ramTotalMb.toFloat()).coerceIn(0f, 1f) else 0f
+    val ramPercent = if (ramTotalMb > 0) (ramFraction * 100).toInt() else 0
+    val freeRamMb = (ramTotalMb - ramUsedMb).coerceAtLeast(0)
+
+    val isZramActive = tel.zramTotalMb > 0
+    val zramTotalMb = tel.zramTotalMb.coerceAtLeast(0)
+    val zramUsedMb = if (isZramActive) tel.zramUsedMb.coerceIn(0, zramTotalMb) else 0
+    val zramFraction = if (isZramActive) (zramUsedMb.toFloat() / zramTotalMb.toFloat()).coerceIn(0f, 1f) else 0f
+    val zramPercent = if (isZramActive) (zramFraction * 100).toInt() else 0
+    val freeZramMb = (zramTotalMb - zramUsedMb).coerceAtLeast(0)
+
+    val primaryAccent = MaterialTheme.colorScheme.primary
+    val tertiaryAccent = MaterialTheme.colorScheme.tertiary
+    val ramAccent = if (ramPercent >= 90) SemanticWarn else primaryAccent
+    val ramContainer = if (ramPercent >= 90) SemanticWarn.copy(alpha = 0.14f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.24f)
+    val ramPillBg = if (ramPercent >= 90) SemanticWarn.copy(alpha = 0.22f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f)
+    val ramPillText = if (ramPercent >= 90) SemanticWarn else MaterialTheme.colorScheme.onPrimaryContainer
+
+    val hasHeadroomForFlush = freeRamMb >= (zramUsedMb + 512)
+    val canFlushZram = isZramActive && zramUsedMb > 0
+
+    if (showZramFlushDialog) {
+        val message = if (hasHeadroomForFlush) {
+            "ZRAM saat ini menampung ${formatZramGb(zramUsedMb)} ($zramUsedMb MB). Sisa RAM tersedia ${formatZramGb(freeRamMb)} ($freeRamMb MB), memenuhi cadangan aman minimal 512 MB.\n\nSeluruh data ZRAM akan didekompresi kembali ke RAM fisik lalu ZRAM dikosongkan ke 0 MB."
+        } else {
+            "Sisa RAM tersedia (${formatZramGb(freeRamMb)} / $freeRamMb MB) terlalu sempit untuk menarik ${formatZramGb(zramUsedMb)} ($zramUsedMb MB) isi ZRAM karena membutuhkan cadangan aman minimal 512 MB.\n\nBersihkan cache & proses latar RAM terlebih dahulu sebelum menarik ZRAM."
+        }
+        LynxConfirmDialog(
+            title = if (hasHeadroomForFlush) "Tarik ZRAM ke RAM?" else "Headroom RAM Terlalu Sempit",
+            message = message,
+            confirmLabel = if (hasHeadroomForFlush) "Ya, Tarik Sekarang" else "Bersihkan RAM Dulu",
+            icon = if (hasHeadroomForFlush) Icons.Default.Sync else Icons.Default.Warning,
+            accentColor = if (hasHeadroomForFlush) tertiaryAccent else SemanticWarn,
+            onConfirm = {
+                showZramFlushDialog = false
+                if (hasHeadroomForFlush) {
+                    if (onFlushZram != null) {
+                        onFlushZram()
+                    } else {
+                        coroutineScope.launch {
+                            localIsFlushing = true
+                            LynxRepository.flushZramToRam()
+                            localIsFlushing = false
+                        }
+                    }
+                } else if (!isCleaning) {
+                    if (onCleanRam != null) {
+                        onCleanRam()
+                    } else {
+                        coroutineScope.launch {
+                            localIsCleaning = true
+                            LynxRepository.cleanRam()
+                            localIsCleaning = false
+                        }
+                    }
+                }
+            },
+            onDismiss = { showZramFlushDialog = false }
+        )
+    }
+
     LynxCard(
-        title = "Alokasi Memori, ZRAM & Swap",
+        title = "Alokasi Memori & ZRAM",
         icon = Icons.Default.Storage,
         accentColor = MaterialTheme.colorScheme.secondary,
         iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -1197,256 +1267,308 @@ fun TelemetryMemoryCard(
             }
         } else null
     ) {
-        val primaryAccent = MaterialTheme.colorScheme.primary
-        val tertiaryAccent = MaterialTheme.colorScheme.tertiary
-        val surfaceLowest = MaterialTheme.colorScheme.surfaceContainerLowest
-        val ramProgress = if (tel.ramTotalMb > 0) {
-            (tel.ramUsedMb.toFloat() / tel.ramTotalMb.toFloat()).coerceIn(0f, 1f)
-        } else 0f
-        val ramPercent = if (tel.ramTotalMb > 0) (ramProgress * 100).toInt() else 0
-        val freeRamMb = (tel.ramTotalMb - tel.ramUsedMb).coerceAtLeast(0)
-        val ramBarTint = if (ramPercent >= 90) SemanticWarn else primaryAccent
-
-        // ── 1. BAR RAM FISIK (Dominan & Menonjol) ────────────
+        // Row 1: Twin Symmetric Memory Bento Boxes (RAM Fisik & ZRAM Swap)
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.Storage,
-                    contentDescription = null,
-                    tint = ramBarTint,
-                    modifier = Modifier
-                        .size(14.dp)
-                        .padding(end = 4.dp)
-                )
-                Text(
-                    text = "RAM Fisik",
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary,
-                    letterSpacing = 0.sp
-                )
-            }
-            Text(
-                text = "${tel.ramUsedMb} / ${tel.ramTotalMb} MB ($ramPercent%)",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = ramBarTint
+            MemoryBentoTile(
+                label = "RAM Fisik",
+                badgeText = "$ramPercent%",
+                usedText = if (ramTotalMb > 0) formatZramGb(ramUsedMb, includeUnit = false, includeZeroDecimal = true) else "—",
+                totalSuffix = if (ramTotalMb > 0) " / ${formatZramGb(ramTotalMb)}" else "",
+                fraction = ramFraction,
+                statusText = if (ramTotalMb > 0) "Sisa ${formatZramGb(freeRamMb)}" else "Memindai...",
+                rightTag = if (ramPercent >= 90) "Padat" else "Aktif",
+                accent = ramAccent,
+                cardBgColor = ramContainer,
+                pillBgColor = ramPillBg,
+                pillTextColor = ramPillText,
+                onClick = onOpenMemory,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            )
+
+            MemoryBentoTile(
+                label = "ZRAM Swap",
+                badgeText = if (isZramActive) "$zramPercent%" else "Off",
+                usedText = if (isZramActive) formatZramGb(zramUsedMb, includeUnit = false, includeZeroDecimal = true) else "0 GB",
+                totalSuffix = if (isZramActive) " / ${formatZramGb(zramTotalMb)}" else "",
+                fraction = zramFraction,
+                statusText = if (isZramActive) "Bebas ${formatZramGb(freeZramMb)}" else "Nonaktif",
+                rightTag = if (isZramActive) zramAlgo.ifBlank { "Aktif" }.uppercase() else "0 MB",
+                accent = tertiaryAccent,
+                cardBgColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.26f),
+                pillBgColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
+                pillTextColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                onClick = onOpenMemory,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             )
         }
 
-        Spacer(modifier = Modifier.height(5.5.dp))
+        // Optional Virtual Disk Swap Strip (rendered ONLY when extra swapfile/zswap > 64 MB is present)
+        val hasDedicatedDiskSwap = (tel.swapTotalMb > tel.zramTotalMb && (tel.swapTotalMb - tel.zramTotalMb) >= 64) ||
+                (tel.swapTotalMb > 0 && !isZramActive)
+        if (hasDedicatedDiskSwap) {
+            Spacer(modifier = Modifier.height(6.dp))
+            val extraSwapTotal = if (isZramActive) tel.swapTotalMb - tel.zramTotalMb else tel.swapTotalMb
+            val extraSwapUsed = if (isZramActive) (tel.swapUsedMb - tel.zramUsedMb).coerceAtLeast(0) else tel.swapUsedMb
+            MemoryDiskSwapStrip(
+                usedMb = extraSwapUsed,
+                totalMb = extraSwapTotal,
+                accent = primaryAccent
+            )
+        }
 
-        // Prominent Physical RAM Progress Bar with Quick Clean Icon Button on the Right
+        Spacer(modifier = Modifier.height(7.dp))
+
+        // Row 2: Dual Action Pills (Bersihkan RAM | Tarik ke RAM)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(surfaceLowest)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(ramProgress)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(ramBarTint.copy(alpha = 0.90f))
-                )
-            }
-
-            Spacer(Modifier.width(8.dp))
-
-            // Accessible clean RAM button (>= 44dp hit box)
-            IconButton(
+            MemoryActionPillButton(
+                label = if (isCleaning) "Membersihkan..." else "Bersihkan RAM",
+                icon = Icons.Default.DeleteSweep,
+                isLoading = isCleaning,
+                enabled = !isCleaning && !isFlushing,
+                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                borderColor = primaryAccent.copy(alpha = 0.28f),
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 onClick = {
-                    if (!isCleaning) {
+                    if (!isCleaning && !isFlushing) {
                         if (onCleanRam != null) {
                             onCleanRam()
                         } else {
                             coroutineScope.launch {
                                 localIsCleaning = true
-                                com.noir.lynx.data.LynxRepository.cleanRam()
+                                LynxRepository.cleanRam()
                                 localIsCleaning = false
                             }
                         }
                     }
                 },
-                modifier = Modifier.size(44.dp)
+                modifier = Modifier.weight(1f)
+            )
+
+            MemoryActionPillButton(
+                label = when {
+                    isFlushing -> "Menarik..."
+                    !isZramActive -> "ZRAM Off"
+                    zramUsedMb <= 0 -> "ZRAM Kosong"
+                    else -> "Tarik ke RAM"
+                },
+                icon = Icons.Default.Sync,
+                isLoading = isFlushing,
+                enabled = canFlushZram && !isFlushing && !isCleaning,
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f),
+                borderColor = tertiaryAccent.copy(alpha = 0.28f),
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                onClick = {
+                    if (canFlushZram && !isFlushing && !isCleaning) {
+                        showZramFlushDialog = true
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun MemoryBentoTile(
+    label: String,
+    badgeText: String,
+    usedText: String,
+    totalSuffix: String,
+    fraction: Float,
+    statusText: String,
+    rightTag: String,
+    accent: Color,
+    cardBgColor: Color,
+    pillBgColor: Color,
+    pillTextColor: Color,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    val tnumStyle = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+    val inner: @Composable () -> Unit = {
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .padding(horizontal = 9.dp, vertical = 7.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                Text(
+                    text = label,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = accent,
+                    maxLines = 1,
+                    softWrap = false
+                )
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    border = BorderStroke(
-                        0.8.dp,
-                        if (isCleaning) primaryAccent else primaryAccent.copy(alpha = 0.28f)
-                    ),
-                    modifier = Modifier.size(32.dp)
+                    shape = RoundedCornerShape(5.dp),
+                    color = accent.copy(alpha = 0.14f)
                 ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.fillMaxSize()
+                    Text(
+                        text = badgeText,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = accent,
+                        style = tnumStyle,
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(3.dp))
+
+            val metricText = buildAnnotatedString {
+                withStyle(
+                    SpanStyle(
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary
+                    )
+                ) {
+                    append(usedText)
+                }
+                if (totalSuffix.isNotEmpty()) {
+                    withStyle(
+                        SpanStyle(
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = TextSecondary
+                        )
                     ) {
-                        if (isCleaning) {
-                            CircularProgressIndicator(
-                                strokeWidth = 1.6.dp,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(14.dp)
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Default.DeleteSweep,
-                                contentDescription = localizedUiText("Bersihkan RAM"),
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
+                        append(totalSuffix)
+                    }
+                }
+            }
+            Text(
+                text = metricText,
+                style = tnumStyle,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip
+            )
+
+            Spacer(modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.height(5.dp))
+
+            TelemetryProgressTrack(
+                fraction = fraction,
+                accent = accent,
+                heightDp = 3f
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = pillBgColor,
+                border = BorderStroke(0.6.dp, accent.copy(alpha = 0.22f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 2.5.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f, fill = false)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(4.5.dp)
+                                .clip(CircleShape)
+                                .background(accent)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = statusText,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = pillTextColor,
+                            style = tnumStyle,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip
+                        )
+                    }
+                    if (rightTag.isNotBlank()) {
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = rightTag,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = pillTextColor.copy(alpha = 0.85f),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip
+                        )
                     }
                 }
             }
         }
+    }
 
-        Spacer(modifier = Modifier.height(4.5.dp))
-
-        Text(
-            text = "Tersedia: $freeRamMb MB",
-            fontSize = 11.sp,
-            color = TextSecondary
+    if (onClick != null) {
+        Surface(
+            onClick = onClick,
+            modifier = modifier,
+            shape = RoundedCornerShape(12.dp),
+            color = cardBgColor,
+            border = BorderStroke(0.8.dp, accent.copy(alpha = 0.28f)),
+            content = inner
         )
+    } else {
+        Surface(
+            modifier = modifier,
+            shape = RoundedCornerShape(12.dp),
+            color = cardBgColor,
+            border = BorderStroke(0.8.dp, accent.copy(alpha = 0.28f)),
+            content = inner
+        )
+    }
+}
 
-        // ── 2. ZRAM disk swap bar (dynamic calculation) ────────
-        val isZramActive = tel.zramTotalMb > 0
-        if (isZramActive) {
-            Spacer(modifier = Modifier.height(10.dp))
-            HorizontalDivider(
-                color = BorderSubtle,
-                thickness = 0.6.dp,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-
-            val zramProgress = (tel.zramUsedMb.toFloat() / tel.zramTotalMb.toFloat()).coerceIn(0f, 1f)
-            val zramPercent = (zramProgress * 100).toInt()
-            val freeZramMb = (tel.zramTotalMb - tel.zramUsedMb).coerceAtLeast(0)
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Layers,
-                        contentDescription = null,
-                        tint = tertiaryAccent,
-                        modifier = Modifier
-                            .size(13.dp)
-                            .padding(end = 4.dp)
-                    )
-                    Text(
-                        text = "ZRAM Swap",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = TextPrimary,
-                        letterSpacing = 0.sp
-                    )
-                }
-                Text(
-                    text = "${tel.zramUsedMb} / ${tel.zramTotalMb} MB ($zramPercent%)",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = tertiaryAccent
-                )
-            }
-
-            Spacer(modifier = Modifier.height(5.dp))
-
-            // ZRAM Progress Bar (4.5.dp, Tertiary accent for visual distinction vs Primary RAM bar)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.5.dp)
-                    .clip(RoundedCornerShape(2.5.dp))
-                    .background(surfaceLowest)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(zramProgress)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(2.5.dp))
-                        .background(tertiaryAccent.copy(alpha = 0.90f))
-                )
-            }
-
-            Spacer(modifier = Modifier.height(5.dp))
-
-            Text(
-                text = "Bebas: $freeZramMb MB",
-                fontSize = 11.sp,
-                color = TextSecondary
-            )
-        } else if (tel.swapTotalMb == 0) {
-            Spacer(modifier = Modifier.height(10.dp))
-            HorizontalDivider(
-                color = BorderSubtle,
-                thickness = 0.6.dp,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Layers,
-                        contentDescription = null,
-                        tint = TextSecondary,
-                        modifier = Modifier
-                            .size(13.dp)
-                            .padding(end = 4.dp)
-                    )
-                    Text(
-                        text = "ZRAM Swap",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = TextSecondary,
-                        letterSpacing = 0.sp
-                    )
-                }
-                Text(
-                    text = "Nonaktif (0 MB)",
-                    fontSize = 11.sp,
-                    color = TextSecondary
-                )
-            }
-        }
-
-        // ── 3. Swap memory bar (dynamic disk swap calculation) ─
-        val hasDedicatedDiskSwap = (tel.swapTotalMb > tel.zramTotalMb && (tel.swapTotalMb - tel.zramTotalMb) >= 64) ||
-                (tel.swapTotalMb > 0 && !isZramActive)
-        if (hasDedicatedDiskSwap) {
-            Spacer(modifier = Modifier.height(10.dp))
-            HorizontalDivider(
-                color = BorderSubtle,
-                thickness = 0.6.dp,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-
-            val extraSwapTotal = if (isZramActive) tel.swapTotalMb - tel.zramTotalMb else tel.swapTotalMb
-            val extraSwapUsed = if (isZramActive) (tel.swapUsedMb - tel.zramUsedMb).coerceAtLeast(0) else tel.swapUsedMb
-            val swapProgress = if (extraSwapTotal > 0) (extraSwapUsed.toFloat() / extraSwapTotal.toFloat()).coerceIn(0f, 1f) else 0f
-            val swapPercent = (swapProgress * 100).toInt()
-            val freeSwapMb = (extraSwapTotal - extraSwapUsed).coerceAtLeast(0)
-
+@Composable
+private fun MemoryDiskSwapStrip(
+    usedMb: Int,
+    totalMb: Int,
+    accent: Color
+) {
+    val tnumStyle = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+    val fraction = if (totalMb > 0) (usedMb.toFloat() / totalMb.toFloat()).coerceIn(0f, 1f) else 0f
+    val pct = (fraction * 100).toInt()
+    Surface(
+        shape = RoundedCornerShape(9.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
+        border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 9.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(3.5.dp)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1457,62 +1579,88 @@ fun TelemetryMemoryCard(
                         imageVector = Icons.Default.SwapHoriz,
                         contentDescription = null,
                         tint = TextSecondary,
-                        modifier = Modifier
-                            .size(13.dp)
-                            .padding(end = 4.dp)
+                        modifier = Modifier.size(12.dp)
                     )
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "Swap Virtual Disk",
-                        fontSize = 11.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = TextPrimary,
-                        letterSpacing = 0.sp
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
                 Text(
-                    text = "$extraSwapUsed / $extraSwapTotal MB ($swapPercent%)",
-                    fontSize = 11.sp,
+                    text = "${formatZramGb(usedMb, includeUnit = false)} / ${formatZramGb(totalMb)} ($pct%)",
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = TextSecondary
+                    color = TextSecondary,
+                    style = tnumStyle,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
+            TelemetryProgressTrack(
+                fraction = fraction,
+                accent = accent.copy(alpha = 0.65f),
+                heightDp = 2.5f
+            )
+        }
+    }
+}
 
-            Spacer(modifier = Modifier.height(5.dp))
-
-            // Swap Progress Bar (4.dp)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.5.dp)
-                    .clip(RoundedCornerShape(2.5.dp))
-                    .background(BgSurfaceLowest)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(swapProgress)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(2.5.dp))
-                        .background(primaryAccent.copy(alpha = 0.55f))
+@Composable
+private fun MemoryActionPillButton(
+    label: String,
+    icon: ImageVector,
+    isLoading: Boolean,
+    enabled: Boolean,
+    containerColor: Color,
+    borderColor: Color,
+    contentColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        modifier = modifier
+            .alpha(if (enabled || isLoading) 1f else 0.45f)
+            .clip(shape)
+            .background(containerColor)
+            .border(0.7.dp, borderColor, shape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            if (isLoading) {
+                CircularProgressIndicator(
+                    strokeWidth = 1.6.dp,
+                    color = contentColor,
+                    modifier = Modifier.size(13.dp)
+                )
+            } else {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(14.dp)
                 )
             }
-
-            Spacer(modifier = Modifier.height(5.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "Bebas: $freeSwapMb MB",
-                    fontSize = 11.sp,
-                    color = TextSecondary
-                )
-                Text(
-                    text = "Paging Disk File",
-                    fontSize = 11.sp,
-                    color = TextSecondary
-                )
-            }
+            Spacer(modifier = Modifier.width(5.dp))
+            Text(
+                text = label,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = contentColor,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

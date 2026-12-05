@@ -845,6 +845,7 @@ object LynxRepository {
     // ----------------------------------------------------------------
 
     suspend fun cleanRam(): RamReclaimResult = LynxVmTuningRepository.cleanRam()
+    suspend fun flushZramToRam(): ZramFlushResult = LynxVmTuningRepository.flushZramToRam()
     suspend fun dropCaches(): Boolean = LynxVmTuningRepository.dropCaches()
     suspend fun readDirtyRatio(): Int = LynxVmTuningRepository.readDirtyRatio()
     suspend fun setDirtyRatio(ratio: Int): Boolean = LynxVmTuningRepository.setDirtyRatio(ratio)

@@ -168,6 +168,24 @@ fun LynxViewModel.cleanRam() {
     }
 }
 
+fun LynxViewModel.flushZramToRam() {
+    val state = _uiState.value
+    if (state.isFlushingZram || state.isApplyingZram || state.isCleaningRam) return
+    _uiState.update { it.copy(isFlushingZram = true) }
+    viewModelScope.launch(Dispatchers.IO) {
+        val result = LynxRepository.flushZramToRam()
+        val tel = LynxRepository.readTelemetry()
+        _uiState.update {
+            it.copy(
+                isFlushingZram = false,
+                telemetry = tel,
+                successMessage = if (result.success) result.message else null,
+                errorMessage = if (!result.success) result.message else null
+            )
+        }
+    }
+}
+
 fun LynxViewModel.dropCaches() {
     viewModelScope.launch(Dispatchers.IO) {
         val ok = LynxRepository.dropCaches()

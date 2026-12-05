@@ -16,6 +16,13 @@ data class RamReclaimResult(
         }
 }
 
+data class ZramFlushResult(
+    val success: Boolean,
+    val usedBeforeMb: Int = 0,
+    val usedAfterMb: Int = 0,
+    val message: String = ""
+)
+
 internal object LynxVmTuningRepository {
     suspend fun cleanRam(): RamReclaimResult = withContext(Dispatchers.IO) {
         try {
@@ -60,6 +67,110 @@ internal object LynxVmTuningRepository {
             }
         } catch (_: Exception) {
             RamReclaimResult(success = false)
+        }
+    }
+
+    /**
+     * Pulls active ZRAM compressed swap pages back into physical RAM using an atomic
+     * swapoff -> reset -> swapon cycle, preserving current disk size and compression
+     * algorithm while enforcing a 512 MB MemAvailable headroom safety guard.
+     */
+    suspend fun flushZramToRam(): ZramFlushResult = withContext(Dispatchers.IO) {
+        try {
+            val probe = Shell.cmd("""
+                [ -e /sys/block/zram0/disksize ] || { echo "PROBE_ERR:no_zram"; exit 2; }
+                awk '/^MemAvailable:/{a=${'$'}2} /^MemFree:/{f=${'$'}2} /^Cached:/{c=${'$'}2} END{if(a=="") a=f+c; printf "MEM|%d\n", a+0}' /proc/meminfo 2>/dev/null
+                awk '/zram0/{printf "SWAP|%d|%d\n", ${'$'}3+0, ${'$'}4+0; found=1} END{if(!found) print "SWAP|0|0"}' /proc/swaps 2>/dev/null
+                DISK_BYTES=${'$'}(cat /sys/block/zram0/disksize 2>/dev/null || echo 0)
+                ALGO_RAW=${'$'}(cat /sys/block/zram0/comp_algorithm 2>/dev/null || echo "lz4")
+                echo "DISK|${'$'}DISK_BYTES"
+                echo "ALGO|${'$'}ALGO_RAW"
+            """.trimIndent()).exec()
+
+            val lines = probe.out.map { it.trim() }
+            if (!probe.isSuccess || lines.any { it.startsWith("PROBE_ERR:no_zram") }) {
+                return@withContext ZramFlushResult(
+                    success = false,
+                    message = "Perangkat ZRAM tidak tersedia pada kernel ini."
+                )
+            }
+
+            var memAvailKb = 0L
+            var swapUsedKb = 0L
+            var curDiskBytes = 0L
+            var activeAlgo = "lz4"
+            for (line in lines) {
+                val p = line.split('|')
+                when (p.firstOrNull()) {
+                    "MEM" -> memAvailKb = p.getOrNull(1)?.toLongOrNull() ?: 0L
+                    "SWAP" -> swapUsedKb = p.getOrNull(2)?.toLongOrNull() ?: 0L
+                    "DISK" -> curDiskBytes = p.getOrNull(1)?.toLongOrNull() ?: 0L
+                    "ALGO" -> {
+                        val raw = p.getOrNull(1).orEmpty()
+                        val bracketed = Regex("\\[([^\\]]+)\\]").find(raw)?.groupValues?.getOrNull(1)
+                        activeAlgo = (bracketed ?: raw.split(Regex("\\s+")).firstOrNull { it.isNotBlank() } ?: "lz4").trim()
+                    }
+                }
+            }
+
+            val curDiskMb = (curDiskBytes / 1_048_576L).toInt()
+            if (curDiskMb <= 0) {
+                return@withContext ZramFlushResult(
+                    success = false,
+                    message = "ZRAM saat ini sedang nonaktif (0 MB)."
+                )
+            }
+
+            val beforeUsedMb = (swapUsedKb / 1024L).toInt()
+            if (swapUsedKb <= 0L) {
+                return@withContext ZramFlushResult(
+                    success = true,
+                    usedBeforeMb = 0,
+                    usedAfterMb = 0,
+                    message = "ZRAM sudah kosong (0 MB terpakai)."
+                )
+            }
+
+            val safetyHeadroomKb = 524_288L // 512 MB buffer
+            if (memAvailKb > 0L && memAvailKb < swapUsedKb + safetyHeadroomKb) {
+                val availMb = (memAvailKb / 1024L).toInt()
+                return@withContext ZramFlushResult(
+                    success = false,
+                    usedBeforeMb = beforeUsedMb,
+                    usedAfterMb = beforeUsedMb,
+                    message = "RAM tersedia (${availMb} MB) belum cukup untuk menarik ${beforeUsedMb} MB isi ZRAM (butuh headroom min 512 MB). Bersihkan RAM terlebih dahulu."
+                )
+            }
+
+            val res = LynxSystemTuningRepository.applyZramConfiguration(activeAlgo, curDiskMb)
+            kotlinx.coroutines.delay(250L)
+
+            val afterProbe = Shell.cmd("awk '/zram0/{print ${'$'}4+0; found=1} END{if(!found) print 0}' /proc/swaps 2>/dev/null").exec()
+            val afterUsedKb = afterProbe.out.firstOrNull()?.trim()?.toLongOrNull() ?: 0L
+            val afterUsedMb = (afterUsedKb / 1024L).toInt()
+
+            val msg = if (res.success) {
+                val reclaimed = (beforeUsedMb - afterUsedMb).coerceAtLeast(0)
+                if (reclaimed > 0) {
+                    "Berhasil menarik ${reclaimed} MB isi ZRAM ke RAM fisik (${beforeUsedMb} -> ${afterUsedMb} MB)."
+                } else {
+                    "Siklus reclaim ZRAM selesai (${afterUsedMb} MB aktif)."
+                }
+            } else {
+                res.message.ifBlank { "Gagal menarik isi ZRAM ke RAM fisik." }
+            }
+
+            ZramFlushResult(
+                success = res.success,
+                usedBeforeMb = beforeUsedMb,
+                usedAfterMb = afterUsedMb,
+                message = msg
+            )
+        } catch (_: Exception) {
+            ZramFlushResult(
+                success = false,
+                message = "Gagal menjalankan reclaim ZRAM. Pastikan akses root aktif."
+            )
         }
     }
 

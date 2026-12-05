@@ -200,10 +200,14 @@ fun DashboardTabContent(
 
                     item(key = "telemetry_memory") {
                         val onClean = remember(viewModel) { { viewModel.cleanRam() } }
+                        val onFlushZram = remember(viewModel) { { viewModel.flushZramToRam() } }
                         TelemetryMemoryCard(
                             telemetry = uiState.telemetry,
+                            zramAlgo = uiState.zramCompAlgorithm,
                             onCleanRam = onClean,
                             isCleaningRam = uiState.isCleaningRam,
+                            onFlushZram = onFlushZram,
+                            isFlushingZram = uiState.isFlushingZram,
                             onOpenMemory = { onNavigateToTuningCategory("memory") }
                         )
                     }

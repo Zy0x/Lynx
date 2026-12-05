@@ -1,3 +1,14 @@
+# Lynx Universal [Perombakan Bento Simetris Alokasi Memori & ZRAM + Reclaim ZRAM ke RAM Terproteksi] 7.0.0-RC561
+Released on: 2026-12-05
+> Lynx Kernel Manager v3.4.166 (Bundled `lynxd rev=1253`)
+
+### Perombakan Kartu `Alokasi Memori & ZRAM` (`TelemetryMemoryCard`, `LynxVmTuningRepository`)
+- **Bento Kembar Simetris `RAM Fisik` | `ZRAM Swap` ([TelemetryDashboardCards.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/telemetry/ui/TelemetryDashboardCards.kt), [DashboardTabContent.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/DashboardTabContent.kt))**:
+  - Merombak kartu vertikal lama (~`225 dp` dengan lubang kosong tombol sapu) menjadi dua kotak bento sejajar (`RAM Fisik` Primary & `ZRAM Swap` Tertiary) memakai satuan **GB presisi 2 desimal (`formatZramGb`)**, angka tabular `tnum` *baseline* rata (`AnnotatedString`), bar progres teranimasi halus (`animateFloatAsState`), badge persentase & algoritma (`LZ4`), serta strip opsional `Swap Virtual Disk` berbasis token MD3 (`surfaceContainerHigh`).
+- **Fitur Baru Aman `Tarik ke RAM` (`Flush ZRAM`) ([LynxVmTuningRepository.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/data/LynxVmTuningRepository.kt), [LynxViewModelStorageThermal.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/LynxViewModelStorageThermal.kt), [LynxRepository.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/data/LynxRepository.kt), [LynxGpuModels.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/data/LynxGpuModels.kt))**:
+  - Menempatkan dua tombol aksi seimbang (`Bersihkan RAM` & `Tarik ke RAM`) di bawah bento dengan **Safety Headroom Guard `512 MB`** (`MemAvailable >= ZRAM + 512 MB`), dialog konfirmasi kalkulasi headroom (`LynxConfirmDialog`), dan eksekusi siklus atomik `swapoff -> reset -> swapon` guna menarik halaman ZRAM terkompresi kembali ke RAM fisik sambil menjaga algoritma & ukuran disk aktif.
+- **Verifikasi**: `135/135` tes JVM lulus (`testDebugUnitTest`), build `assembleRelease` (`v3.4.166`) sukses, biner `lynxd` (`rev=1253`, `SHA256: D1DFD743...1A32`) sinkron bit-identik di 4 lokasi, serta terverifikasi langsung pada **`192.168.1.7:5555`** (*Infinix X698*) di **Light Mode**, **Dark Mode**, dan **Modal Konfirmasi Tarik ZRAM ke RAM**.
+
 # Lynx Universal [Badge Lingkaran Status Daya Hanya Tampil Saat Charging Aktif] 7.0.0-RC560
 Released on: 2026-12-05
 > Lynx Kernel Manager v3.4.165 (Bundled `lynxd rev=1252`)
