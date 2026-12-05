@@ -138,6 +138,11 @@ fun ChargingHeroDisplayCard(
     var liveHardwareVoltageMv by remember { mutableIntStateOf(0) }
     var liveHardwareTempC by remember { mutableFloatStateOf(0f) }
     var liveHardwareCapacity by remember { mutableIntStateOf(-1) }
+    var liveHardwareSocCentiRaw by remember { mutableStateOf("") }
+    var liveKernelHyperCharge by remember { mutableStateOf(false) }
+    var liveKernelRfcFastTa by remember { mutableStateOf(false) }
+    var liveHardwareAdapterMv by remember { mutableIntStateOf(0) }
+    var liveHardwarePdActive by remember { mutableStateOf(false) }
     var liveHardwareChargeCounterUah by remember { mutableStateOf(0L) }
     var liveHardwareFullChargeUah by remember { mutableStateOf(0L) }
     var liveHardwareUsbOnline by remember { mutableIntStateOf(0) }
@@ -190,6 +195,15 @@ fun ChargingHeroDisplayCard(
             File("/sys/class/power_supply/ac/online"),
             File("/sys/class/power_supply/charger/online")
         )
+        val adapterVoltageNodes = listOf(
+            File("/sys/devices/platform/charger/ADC_Charger_Voltage"),
+            File("/sys/devices/platform/odm/odm:tran_battery/Pump_Express_VCharger"),
+            File("/sys/class/power_supply/usb/voltage_now"),
+            File("/sys/class/power_supply/battery/charger_voltage")
+        )
+        val socCentiNode = File("/proc/lynx/soc_centi")
+        val lynxHyperNode = File("/proc/lynx/hyper_charge")
+        val lynxStatusNode = File("/proc/lynx/status")
         val statusNodes = listOf(
             File("/sys/class/power_supply/battery/status"),
             File("/sys/class/power_supply/bms/status")
@@ -206,6 +220,11 @@ fun ChargingHeroDisplayCard(
             var sampledChargeCounterUah = liveHardwareChargeCounterUah
             var sampledFullChargeUah = liveHardwareFullChargeUah
             var sampledProtocol = liveHardwareProtocol
+            var sampledSocCentiRaw = liveHardwareSocCentiRaw
+            var sampledKernelHyper = liveKernelHyperCharge
+            var sampledKernelTa = liveKernelRfcFastTa
+            var sampledAdpMv = liveHardwareAdapterMv
+            var sampledPdActive = liveHardwarePdActive
 
             // 1. Direct read of current (<0.05ms)
             var readCurrentUa: Long? = null
@@ -352,6 +371,27 @@ fun ChargingHeroDisplayCard(
                     val ptyp = (usbRealType.ifBlank { usbType }).ifBlank { mtkChgType }
                     val qcSig = qcType.ifBlank { qcomQc }
                     val pdSig = pdActive.ifBlank { typecPd }
+                    sampledPdActive = (pdSig == "1" || pdSig == "2" || mtkChgType == "4" || mtkChgType == "7" ||
+                        typecPartnerPd.equals("yes", ignoreCase = true) ||
+                        usbTypeDetails.contains("PD", ignoreCase = true) ||
+                        ptyp.contains("PD", ignoreCase = true))
+
+                    sampledAdpMv = 0
+                    for (node in adapterVoltageNodes) {
+                        val rawAdp = runCatching { if (node.exists() && node.canRead()) node.readText().trim().toIntOrNull() else null }.getOrNull()
+                        if (rawAdp != null && rawAdp > 100) {
+                            sampledAdpMv = if (rawAdp > 100_000) rawAdp / 1000 else rawAdp
+                            if (sampledAdpMv >= 3500) break
+                        }
+                    }
+
+                    sampledKernelTa = runCatching {
+                        if (lynxStatusNode.exists() && lynxStatusNode.canRead()) {
+                            lynxStatusNode.readText().lineSequence().any {
+                                it.contains("Transsion RFC Fast TA") && it.trimEnd().endsWith(": 1")
+                            }
+                        } else false
+                    }.getOrDefault(false)
 
                     sampledProtocol = resolveHardwareProtocolDirect(
                         rawPtyp = ptyp,
@@ -367,7 +407,17 @@ fun ChargingHeroDisplayCard(
                 } catch (_: Exception) {}
             } else {
                 sampledProtocol = ""
+                sampledKernelTa = false
+                sampledAdpMv = 0
+                sampledPdActive = false
             }
+
+            sampledKernelHyper = runCatching {
+                lynxHyperNode.exists() && lynxHyperNode.canRead() && lynxHyperNode.readText().trim() == "1"
+            }.getOrDefault(false)
+            sampledSocCentiRaw = runCatching {
+                if (socCentiNode.exists() && socCentiNode.canRead()) socCentiNode.readText().trim() else ""
+            }.getOrDefault("")
 
             if (liveHardwareCurrentUa != sampledCurrentUa ||
                 liveHardwareCurrentMa != sampledCurrentMa ||
@@ -378,7 +428,12 @@ fun ChargingHeroDisplayCard(
                 liveHardwareFullChargeUah != sampledFullChargeUah ||
                 liveHardwareUsbOnline != anyOnline ||
                 liveHardwareStatus != sampledStatus ||
-                liveHardwareProtocol != sampledProtocol
+                liveHardwareProtocol != sampledProtocol ||
+                liveHardwareSocCentiRaw != sampledSocCentiRaw ||
+                liveKernelHyperCharge != sampledKernelHyper ||
+                liveKernelRfcFastTa != sampledKernelTa ||
+                liveHardwareAdapterMv != sampledAdpMv ||
+                liveHardwarePdActive != sampledPdActive
             ) {
                 androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
                     if (liveHardwareCurrentUa != sampledCurrentUa) liveHardwareCurrentUa = sampledCurrentUa
@@ -391,6 +446,11 @@ fun ChargingHeroDisplayCard(
                     if (liveHardwareUsbOnline != anyOnline) liveHardwareUsbOnline = anyOnline
                     if (liveHardwareStatus != sampledStatus) liveHardwareStatus = sampledStatus
                     if (liveHardwareProtocol != sampledProtocol) liveHardwareProtocol = sampledProtocol
+                    if (liveHardwareSocCentiRaw != sampledSocCentiRaw) liveHardwareSocCentiRaw = sampledSocCentiRaw
+                    if (liveKernelHyperCharge != sampledKernelHyper) liveKernelHyperCharge = sampledKernelHyper
+                    if (liveKernelRfcFastTa != sampledKernelTa) liveKernelRfcFastTa = sampledKernelTa
+                    if (liveHardwareAdapterMv != sampledAdpMv) liveHardwareAdapterMv = sampledAdpMv
+                    if (liveHardwarePdActive != sampledPdActive) liveHardwarePdActive = sampledPdActive
                 }
             }
 
@@ -425,7 +485,7 @@ fun ChargingHeroDisplayCard(
                 }
             } catch (_: Exception) {}
 
-                    delay(2000L) // Calm 2.0s hardware tick on IO dispatcher
+                    delay(if (sampledStatus.equals("Charging", ignoreCase = true) || anyOnline == 1) 1000L else 2000L) // Fast 1.0s cadence while charging, calm 2.0s idle
                 }
             }
         }
@@ -464,83 +524,6 @@ fun ChargingHeroDisplayCard(
         ?: (batt.chargeCounterMah.toLong() * 1000L)
     val fullChargeUah = liveHardwareFullChargeUah.takeIf { it > 0L }
         ?: (batt.fullChargeCapacityMah.toLong() * 1000L)
-    val cellCurrentUa = liveHardwareCurrentUa.takeIf { it != 0L }
-        ?: (batt.currentMa.toLong() * 1000L)
-    val counterUahState = rememberUpdatedState(remainingChargeUah)
-    val fullChargeUahState = rememberUpdatedState(fullChargeUah)
-    val cellCurrentUaState = rememberUpdatedState(cellCurrentUa)
-    var integratedChargeUah by remember { mutableStateOf(0.0) }
-    var hasIntegratedCharge by remember { mutableStateOf(false) }
-    var currentCalibrationGain by remember { mutableStateOf(1.0) }
-
-    // Coulomb counting: ΔQ(µAh) = I(µA) × Δt(seconds) / 3600.
-    // Anchored strictly to baseLevel: fractional tenths advance from .0 to .9 as current flows.
-    LaunchedEffect(lifecycleOwner, isCharging, isBypass, baseLevel) {
-        hasIntegratedCharge = false
-        integratedChargeUah = 0.0
-        currentCalibrationGain = 1.0
-        if (!isCharging || isBypass) return@LaunchedEffect
-
-        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            hasIntegratedCharge = false
-            integratedChargeUah = 0.0
-            currentCalibrationGain = 1.0
-            var lastTickNs = System.nanoTime()
-            var counterAnchorUah = 0L
-            var uncalibratedChargeSinceAnchorUah = 0.0
-            while (isActive) {
-                delay(1000L) // 1.0s tick prevents 4x/sec recompositions on low-end devices
-                val nowNs = System.nanoTime()
-                val fullUah = fullChargeUahState.value
-                val measuredUah = counterUahState.value
-                val effectiveFullUah = if (fullUah in 100_000L..30_000_000L) fullUah else 3_000_000L
-
-                if (!hasIntegratedCharge) {
-                    // If fuel-gauge remainder is within current baseLevel, use it; otherwise anchor to baseLevel
-                    val directPercent = if (measuredUah > 0L) (measuredUah.toDouble() / effectiveFullUah.toDouble() * 100.0) else -1.0
-                    val validOffset = if (directPercent >= baseLevel.toDouble() && directPercent < (baseLevel + 1).toDouble()) {
-                        measuredUah.toDouble()
-                    } else {
-                        effectiveFullUah.toDouble() * baseLevel / 100.0
-                    }
-                    integratedChargeUah = validOffset
-                    counterAnchorUah = if (measuredUah > 0L) measuredUah else 0L
-                    hasIntegratedCharge = true
-                    lastTickNs = nowNs
-                    continue
-                }
-
-                val elapsedSeconds = ((nowNs - lastTickNs).coerceAtLeast(0L) / 1_000_000_000.0)
-                    .coerceAtMost(1.0)
-                lastTickNs = nowNs
-                val measuredCurrentUa = kotlin.math.abs(cellCurrentUaState.value)
-                var uncalibratedDeltaUah = 0.0
-                if (measuredCurrentUa in 10_000L..30_000_000L && elapsedSeconds > 0.0) {
-                    uncalibratedDeltaUah = measuredCurrentUa.toDouble() * elapsedSeconds / 3600.0
-                    uncalibratedChargeSinceAnchorUah += uncalibratedDeltaUah
-                    val calibratedDelta = uncalibratedDeltaUah * currentCalibrationGain
-                    integratedChargeUah += calibratedDelta
-                }
-
-                if (counterAnchorUah <= 0L && measuredUah in 1L..(effectiveFullUah * 1.05).toLong()) {
-                    counterAnchorUah = measuredUah
-                    uncalibratedChargeSinceAnchorUah = 0.0
-                }
-                val counterDeltaUah = measuredUah - counterAnchorUah
-                if (counterAnchorUah > 0L && measuredUah > 0L && measuredUah <= effectiveFullUah * 1.05 &&
-                    counterDeltaUah > 0L && counterDeltaUah >= (effectiveFullUah * 0.0025).toLong() &&
-                    uncalibratedChargeSinceAnchorUah >= effectiveFullUah * 0.0025
-                ) {
-                    val sampledGain = (counterDeltaUah.toDouble() /
-                        uncalibratedChargeSinceAnchorUah).coerceIn(0.20, 1.50)
-                    currentCalibrationGain = sampledGain
-                    counterAnchorUah = measuredUah
-                    uncalibratedChargeSinceAnchorUah = 0.0
-                }
-            }
-        }
-    }
-
     val effectiveCurrentMa = when {
         isBypass || !isCharging -> 0f
         rawCurrentMa > 50 -> rawCurrentMa.toFloat()
@@ -549,38 +532,125 @@ fun ChargingHeroDisplayCard(
         else -> 0f
     }
 
-    // High Precision Tenths Decimal SOC within current baseLevel integer:
-    val uahPerOnePercent = if (fullChargeUah in 100_000L..30_000_000L) (fullChargeUah.toDouble() / 100.0) else 30_000.0
-    val fractionWithinLevel = if (isCharging && !isBypass && hasIntegratedCharge && uahPerOnePercent > 0.0) {
-        val baseUah = uahPerOnePercent * baseLevel
-        val deltaFromBase = (integratedChargeUah - baseUah).coerceAtLeast(0.0)
-        (deltaFromBase / uahPerOnePercent).coerceIn(0.0, 0.95)
-    } else null
+    // Hardware Electrical Telemetry Calculations
+    val liveVolts = (if (liveHardwareVoltageMv > 0) liveHardwareVoltageMv else if (batt.voltageMv > 0) batt.voltageMv else tel.battVoltMv) / 1000f
+    val liveWatts = if (isBypass) 0.0f else if (tel.battWatt > 0.05f) tel.battWatt else {
+        ((liveVolts * (if (isCharging) effectiveCurrentMa else kotlin.math.abs(rawCurrentMa.toFloat()))) / 1000f)
+    }
+    val effectiveAdapterMv = if (liveHardwareAdapterMv > 0) liveHardwareAdapterMv else batt.adapterVoltageMv
+    val effectiveRfcFastTa = liveKernelRfcFastTa || batt.kernelRfcFastTa
+    val activeChargingModePreview = when {
+        chargingConfig.chargingMode.equals("hyper", ignoreCase = true) || chargingConfig.extremeChargingEnabled -> "hyper"
+        liveChargingStateMode.isNotBlank() && !liveChargingStateMode.startsWith("bypass") -> liveChargingStateMode
+        chargingConfig.chargingMode.isNotBlank() -> chargingConfig.chargingMode.lowercase()
+        else -> "standard"
+    }
+    val isFastHardwareProtocol = HyperSocPrecision.isFastHardwareProtocolName(liveHardwareProtocol) ||
+        HyperSocPrecision.isFastHardwareProtocolName(batt.fastChargeProtocol)
+    val isHyperDecimalSupported = HyperSocPrecision.isHyperDecimalChargingEligible(
+        isCharging = isCharging,
+        isBypass = isBypass,
+        baseLevel = baseLevel,
+        liveWatts = liveWatts,
+        effectiveCurrentMa = effectiveCurrentMa,
+        adapterVoltageMv = effectiveAdapterMv,
+        kernelRfcFastTa = effectiveRfcFastTa,
+        isPdContract = liveHardwarePdActive,
+        isFastHardwareProtocol = isFastHardwareProtocol,
+        activeChargingMode = activeChargingModePreview,
+        kernelHyperCharge = liveKernelHyperCharge
+    )
 
-    val tenths = if (fractionWithinLevel != null) {
-        kotlin.math.floor(fractionWithinLevel * 10.0 + 0.0001).toInt().coerceIn(0, 9)
-    } else null
+    val kernelAnchorCenti = remember(liveHardwareSocCentiRaw, batt.capacityCenti, baseLevel) {
+        HyperSocPrecision.parseKernelSocCenti(liveHardwareSocCentiRaw, baseLevel)
+            ?: batt.capacityCenti.takeIf { it in (baseLevel * 100)..(if (baseLevel >= 100) 10_000 else baseLevel * 100 + 99) }
+    }
+    val coulombAnchorCenti = remember(remainingChargeUah, fullChargeUah, baseLevel, kernelAnchorCenti) {
+        if (kernelAnchorCenti != null) null
+        else HyperSocPrecision.resolveSubpercentFromCoulomb(remainingChargeUah, fullChargeUah, baseLevel)
+    }
+    val resolvedAnchorCenti = kernelAnchorCenti ?: coulombAnchorCenti
+    val resolvedTier = when {
+        kernelAnchorCenti != null -> 1
+        coulombAnchorCenti != null -> 2
+        else -> 3
+    }
+
+    val anchorCentiState = rememberUpdatedState(resolvedAnchorCenti)
+    val sourceTierState = rememberUpdatedState(resolvedTier)
+    val baseLevelState = rememberUpdatedState(baseLevel)
+    val rawCurrentMaState = rememberUpdatedState(rawCurrentMa)
+    val fullChargeUahState = rememberUpdatedState(fullChargeUah)
+    var precisionState by remember { mutableStateOf(HyperSocPrecisionState()) }
+
+    // Visual 250ms ticker ONLY active when foregrounded & genuine Hyper/Turbo Fast Charge is supported.
+    // Anchored strictly to baseLevel & hardware centi-SOC with monotonic hold and micro-horizon brake.
+    LaunchedEffect(lifecycleOwner, isHyperDecimalSupported, baseLevel) {
+        if (!isHyperDecimalSupported) {
+            precisionState = HyperSocPrecisionState(
+                baseLevel = baseLevel,
+                displayFloatCenti = (baseLevel * 100).toDouble(),
+                displayCenti = baseLevel * 100,
+                lastAnchorCenti = resolvedAnchorCenti ?: -1,
+                sourceTier = resolvedTier
+            )
+            return@LaunchedEffect
+        }
+
+        precisionState = HyperSocPrecision.stepHyperSocCenti(
+            prev = if (precisionState.baseLevel == baseLevel) precisionState else HyperSocPrecisionState(),
+            baseLevel = baseLevel,
+            anchorCenti = anchorCentiState.value,
+            sourceTier = sourceTierState.value,
+            elapsedSeconds = 0.0,
+            rawCurrentMa = rawCurrentMaState.value,
+            fullChargeUah = fullChargeUahState.value
+        )
+
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var lastTickNs = System.nanoTime()
+            while (isActive) {
+                delay(250L)
+                val nowNs = System.nanoTime()
+                val dt = ((nowNs - lastTickNs).coerceAtLeast(0L) / 1_000_000_000.0).coerceIn(0.05, 1.5)
+                lastTickNs = nowNs
+                precisionState = HyperSocPrecision.stepHyperSocCenti(
+                    prev = precisionState,
+                    baseLevel = baseLevelState.value,
+                    anchorCenti = anchorCentiState.value,
+                    sourceTier = sourceTierState.value,
+                    elapsedSeconds = dt,
+                    rawCurrentMa = rawCurrentMaState.value,
+                    fullChargeUah = fullChargeUahState.value
+                )
+            }
+        }
+    }
+
+    val clampedDisplayCenti = if (isHyperDecimalSupported) {
+        val low = baseLevel * 100
+        val high = if (baseLevel >= 100) 10_000 else low + 99
+        precisionState.displayCenti.coerceIn(low, high)
+    } else {
+        baseLevel * 100
+    }
 
     // Strictly anchored to baseLevel so integer NEVER desyncs with status bar:
     val integerStr = baseLevel.toString()
-    val decimalStr = if (isCharging && !isBypass && tenths != null) ".$tenths" else ""
-    val displayedSoc = if (isCharging && !isBypass && tenths != null) {
-        baseLevel.toFloat() + (tenths.toFloat() / 10f)
+    val decimalStr = if (isHyperDecimalSupported) {
+        String.format(Locale.US, ".%02d", clampedDisplayCenti % 100)
+    } else ""
+    val displayedSoc = if (isHyperDecimalSupported) {
+        clampedDisplayCenti.toFloat() / 100f
     } else {
         baseLevel.toFloat()
     }
 
     val animatedSocState = animateFloatAsState(
         targetValue = displayedSoc,
-        animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
         label = "battery_soc_ring"
     )
-
-    // Hardware Electrical Telemetry Calculations
-    val liveVolts = (if (liveHardwareVoltageMv > 0) liveHardwareVoltageMv else if (batt.voltageMv > 0) batt.voltageMv else tel.battVoltMv) / 1000f
-    val liveWatts = if (isBypass) 0.0f else if (tel.battWatt > 0.05f) tel.battWatt else {
-        ((liveVolts * (if (isCharging) effectiveCurrentMa else kotlin.math.abs(rawCurrentMa.toFloat()))) / 1000f)
-    }
 
 
     val tempFloat = when {
@@ -897,7 +967,12 @@ fun ChargingHeroDisplayCard(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = if (isPlugged) "TAMPILAN PENGISIAN TURBO" else "STATUS DAYA & BATERAI",
+                        text = when {
+                            isHyperDecimalSupported && activeChargingMode == "hyper" -> "TAMPILAN PENGISIAN HYPER"
+                            isHyperDecimalSupported -> "TAMPILAN PENGISIAN TURBO"
+                            isPlugged -> "STATUS PENGISIAN DAYA"
+                            else -> "STATUS DAYA & BATERAI"
+                        },
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = TextSecondary,
@@ -1134,52 +1209,65 @@ fun ChargingHeroDisplayCard(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            // Main Percentage Row
+                            // Main Percentage Row (2-decimal tabular display ONLY when Hyper/Turbo Fast Charge active)
+                            val showDecimals = decimalStr.isNotEmpty()
+                            val intFontSize = when {
+                                showDecimals && baseLevel >= 100 -> 17.sp
+                                showDecimals -> 19.sp
+                                else -> 24.sp
+                            }
+                            val intLineHeight = when {
+                                showDecimals && baseLevel >= 100 -> 19.sp
+                                showDecimals -> 21.sp
+                                else -> 26.sp
+                            }
                             Row(
                                 verticalAlignment = Alignment.Bottom,
                                 horizontalArrangement = Arrangement.Center
                             ) {
                                 Text(
                                     text = integerStr,
-                                    fontSize = if (decimalStr.isNotEmpty()) 21.sp else 24.sp,
-                                    lineHeight = if (decimalStr.isNotEmpty()) 23.sp else 26.sp,
+                                    fontSize = intFontSize,
+                                    lineHeight = intLineHeight,
                                     fontWeight = FontWeight.Black,
                                     color = TextPrimary,
                                     fontFamily = FontFamily.SansSerif,
-                                    letterSpacing = (-0.8).sp
+                                    letterSpacing = (-0.8).sp,
+                                    style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                                 )
                                 Row(
-                                    modifier = Modifier.padding(bottom = 2.5.dp, start = 1.dp),
+                                    modifier = Modifier.padding(bottom = 2.dp, start = 0.5.dp),
                                     verticalAlignment = Alignment.Bottom
                                 ) {
-                                    if (decimalStr.isNotEmpty()) {
+                                    if (showDecimals) {
                                         Text(
                                             text = decimalStr,
-                                            fontSize = 10.sp,
+                                            fontSize = if (baseLevel >= 100) 8.5.sp else 9.5.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = ringAccent,
-                                            fontFamily = FontFamily.Monospace
+                                            fontFamily = FontFamily.Monospace,
+                                            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                                         )
                                     }
                                     Text(
                                         text = "%",
-                                        fontSize = if (decimalStr.isNotEmpty()) 10.sp else 11.5.sp,
+                                        fontSize = if (showDecimals) 9.sp else 11.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (isCharging || isBypass) ringAccent.copy(alpha = 0.85f) else TextSecondary.copy(alpha = 0.85f),
                                         fontFamily = FontFamily.SansSerif,
-                                        modifier = Modifier.padding(start = 1.dp)
+                                        modifier = Modifier.padding(start = 0.5.dp)
                                     )
                                 }
                             }
 
-                            if (decimalStr.isNotEmpty()) {
+                            if (showDecimals) {
                                 Text(
-                                    text = "LIVE PRECISION",
-                                    fontSize = 6.sp,
-                                    lineHeight = 7.5.sp,
+                                    text = if (resolvedTier == 1) "HYPER PRECISION" else "TURBO PRECISION",
+                                    fontSize = 5.5.sp,
+                                    lineHeight = 7.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = TextTertiary,
-                                    letterSpacing = 0.4.sp,
+                                    letterSpacing = 0.35.sp,
                                     maxLines = 1
                                 )
                             }

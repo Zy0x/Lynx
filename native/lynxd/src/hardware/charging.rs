@@ -52,6 +52,8 @@ const CLABCCT_LCMOFF_NODE: &str = "/proc/driver/thermal/clabcct_lcmoff";
 const LYNX_KERNEL_BYPASS_NODE: &str = "/proc/lynx/bypass_charging";
 const LYNX_KERNEL_FULL_BYPASS_NODE: &str = "/proc/lynx/full_bypass";
 const LYNX_KERNEL_BYPASS_ACTIVE_NODE: &str = "/proc/lynx/bypass_active";
+const LYNX_KERNEL_SOC_CENTI_NODE: &str = "/proc/lynx/soc_centi";
+const LYNX_KERNEL_HYPER_CHARGE_NODE: &str = "/proc/lynx/hyper_charge";
 
 const DISCONNECT_CHARGING_RESETS: &[(&str, &str)] = &[
     (LYNX_KERNEL_BYPASS_NODE, "0"),
@@ -6193,10 +6195,34 @@ impl ChargingRegulator {
 
         let _now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
         let effective_temp_dc = if temp_raw > 0 { temp_raw } else { real_dc };
+        let kernel_hyper_charge = Self::is_flag_enabled(
+            Self::read_node(LYNX_KERNEL_HYPER_CHARGE_NODE).as_deref(),
+        );
+        let (capacity_centi, precise_soc_source) = Self::resolve_precise_soc_centi(cap);
+        let hyper_decimal_active = Self::is_hyper_decimal_eligible(
+            is_chg,
+            is_bypass_active,
+            &stat,
+            cap,
+            v_clean,
+            c_clean,
+            adpv,
+            ibus_val,
+            rfc_auth,
+            is_pd_active,
+            protocol,
+            &cfg.charging_mode,
+            cfg.extreme_charging_enabled,
+            kernel_hyper_charge,
+        );
 
         format!(
-            "{{\n  \"capacity\": {},\n  \"status\": \"{}\",\n  \"health\": \"{}\",\n  \"temperature_c\": {:.1},\n  \"real_physical_temp_c\": {:.1},\n  \"voltage_mv\": {},\n  \"current_ma\": {},\n  \"adapter_voltage_mv\": {},\n  \"adapter_current_ma\": {},\n  \"active_ic\": \"{}\",\n  \"detected_hardware_chips\": \"{}\",\n  \"dynamic_scanned_nodes_count\": {},\n  \"fast_charge_protocol\": \"{}\",\n  \"rfc_authenticated\": {},\n  \"hardware_platform\": \"{}\",\n  \"is_props_spoofed\": {},\n  \"spoof_detail\": \"{}\",\n  \"emergency_guard_active\": {},\n  \"overnight_bypass_latched\": {},\n  \"smart_limit_latched\": {},\n  \"bypass_active\": {},\n  \"smart_tapering_active\": {},\n  \"pd_contract_active\": {},\n  \"charging_mode\": \"{}\",\n  \"bypass_enabled\": {},\n  \"extreme_charging_enabled\": {},\n  \"limit_current_ma\": {},\n  \"max_battery_percent\": {},\n  \"high_current_target_percent\": {},\n  \"temp_cutoff_c\": {},\n  \"thermal_lockout_bypass_enabled\": {},\n  \"smart_tapering_enabled\": {},\n  \"emergency_temp_guard_enabled\": {},\n  \"night_sleep_guard_enabled\": {},\n  \"auto_cut_enabled\": {}\n}}",
+            "{{\n  \"capacity\": {},\n  \"capacity_centi\": {},\n  \"capacity_precise\": {:.2},\n  \"precise_soc_source\": \"{}\",\n  \"hyper_decimal_active\": {},\n  \"status\": \"{}\",\n  \"health\": \"{}\",\n  \"temperature_c\": {:.1},\n  \"real_physical_temp_c\": {:.1},\n  \"voltage_mv\": {},\n  \"current_ma\": {},\n  \"adapter_voltage_mv\": {},\n  \"adapter_current_ma\": {},\n  \"active_ic\": \"{}\",\n  \"detected_hardware_chips\": \"{}\",\n  \"dynamic_scanned_nodes_count\": {},\n  \"fast_charge_protocol\": \"{}\",\n  \"rfc_authenticated\": {},\n  \"hardware_platform\": \"{}\",\n  \"is_props_spoofed\": {},\n  \"spoof_detail\": \"{}\",\n  \"emergency_guard_active\": {},\n  \"overnight_bypass_latched\": {},\n  \"smart_limit_latched\": {},\n  \"bypass_active\": {},\n  \"smart_tapering_active\": {},\n  \"pd_contract_active\": {},\n  \"charging_mode\": \"{}\",\n  \"bypass_enabled\": {},\n  \"extreme_charging_enabled\": {},\n  \"limit_current_ma\": {},\n  \"max_battery_percent\": {},\n  \"high_current_target_percent\": {},\n  \"temp_cutoff_c\": {},\n  \"thermal_lockout_bypass_enabled\": {},\n  \"smart_tapering_enabled\": {},\n  \"emergency_temp_guard_enabled\": {},\n  \"night_sleep_guard_enabled\": {},\n  \"auto_cut_enabled\": {}\n}}",
             cap,
+            capacity_centi,
+            (capacity_centi as f64) / 100.0,
+            precise_soc_source,
+            hyper_decimal_active,
             stat,
             hlth,
             (effective_temp_dc as f64) / 10.0,
@@ -6245,6 +6271,140 @@ impl ChargingRegulator {
             }
         }
         None
+    }
+
+    /// Parses `/proc/lynx/soc_centi` (`ui_soc_centi=<N> ...`) and locks it strictly inside `[cap*100, min(cap*100+99, 10000)]`
+    /// so the integer part (`capacity_centi / 100`) never contradicts Android `capacity`.
+    pub fn parse_kernel_soc_centi(raw: &str, cap: i64) -> Option<i64> {
+        let clamped_cap = cap.clamp(0, 100);
+        let low = clamped_cap * 100;
+        let high = if clamped_cap >= 100 { 10_000 } else { low + 99 };
+
+        for token in raw.split_whitespace() {
+            if let Some(val_str) = token.strip_prefix("ui_soc_centi=") {
+                if let Ok(centi) = val_str.trim().parse::<i64>() {
+                    if (0..=10_000).contains(&centi) {
+                        return Some(centi.clamp(low, high));
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    /// Computes true sub-percent SOC from fuel-gauge `charge_counter` / `charge_full` (uAh)
+    /// only when hardware exposes real finer-than-1% resolution and agrees within +/-1.50% of UI SOC.
+    pub fn resolve_subpercent_from_coulomb(
+        charge_counter_uah: i64,
+        charge_full_uah: i64,
+        cap: i64,
+    ) -> Option<i64> {
+        if charge_full_uah <= 100_000 || charge_counter_uah <= 0 {
+            return None;
+        }
+        // Reject integer-quantized fuel gauges (e.g., MTK GM30 exposes charge_counter = ui_soc * charge_full / 100).
+        if (charge_counter_uah * 100) % charge_full_uah == 0 {
+            return None;
+        }
+        let clamped_cap = cap.clamp(0, 100);
+        let low = clamped_cap * 100;
+        let high = if clamped_cap >= 100 { 10_000 } else { low + 99 };
+        let centi = ((charge_counter_uah as i128 * 10_000) / charge_full_uah as i128) as i64;
+        if (centi - low).abs() > 150 {
+            return None;
+        }
+        Some(centi.clamp(low, high))
+    }
+
+    /// Universal 3-tier precise 0.01% SOC resolver:
+    /// 1) `kernel_gm30_centi`: Sol Kernel `/proc/lynx/soc_centi`
+    /// 2) `fg_charge_counter`: Qualcomm/Pixel/modern BMS true sub-percent Coulomb counter
+    /// 3) `integer_anchor`: Safe `capacity * 100` anchor
+    pub fn resolve_precise_soc_centi(cap: i64) -> (i64, &'static str) {
+        let clamped_cap = cap.clamp(0, 100);
+        if let Some(raw) = Self::read_node(LYNX_KERNEL_SOC_CENTI_NODE) {
+            if let Some(centi) = Self::parse_kernel_soc_centi(&raw, clamped_cap) {
+                return (centi, "kernel_gm30_centi");
+            }
+        }
+
+        let normalize_uah = |raw: i64| -> i64 {
+            if raw > 100_000 { raw } else { raw.saturating_mul(1000) }
+        };
+        let bms_dir = "/sys/class/power_supply/bms";
+        let cnt = Self::read_i64(&format!("{}/charge_counter", BATT_DIR))
+            .or_else(|| Self::read_i64(&format!("{}/charge_counter", bms_dir)))
+            .map(normalize_uah)
+            .unwrap_or(0);
+        let full = Self::read_i64(&format!("{}/charge_full", BATT_DIR))
+            .or_else(|| Self::read_i64(&format!("{}/charge_full", bms_dir)))
+            .map(normalize_uah)
+            .unwrap_or(0);
+        if let Some(centi) = Self::resolve_subpercent_from_coulomb(cnt, full, clamped_cap) {
+            return (centi, "fg_charge_counter");
+        }
+
+        (clamped_cap * 100, "integer_anchor")
+    }
+
+    /// Strict Hyper/Turbo Charge eligibility gate for 2-decimal precision display:
+    /// active ONLY while charging (not bypass/discharging) under real Hyper mode or fast/high-watt charging.
+    #[allow(clippy::too_many_arguments)]
+    pub fn is_hyper_decimal_eligible(
+        is_chg: bool,
+        is_bypass_active: bool,
+        status: &str,
+        cap: i64,
+        vbat_mv: i64,
+        ibat_ma: i64,
+        adpv_mv: i64,
+        ibus_ma: i64,
+        rfc_auth: bool,
+        is_pd_active: bool,
+        protocol: &str,
+        charging_mode: &str,
+        extreme_charging_enabled: bool,
+        kernel_hyper_charge: bool,
+    ) -> bool {
+        if !is_chg || is_bypass_active || status.eq_ignore_ascii_case("Discharging") {
+            return false;
+        }
+        if ibat_ma <= 50 && !(status.eq_ignore_ascii_case("Full") && cap >= 100) {
+            return false;
+        }
+
+        let batt_mw = vbat_mv.max(0).saturating_mul(ibat_ma.max(0)) / 1000;
+        let adp_mw = adpv_mv.max(0).saturating_mul(ibus_ma.max(0)) / 1000;
+        let peak_mw = batt_mw.max(adp_mw);
+
+        let proto_upper = protocol.to_ascii_uppercase();
+        let is_fast_proto = !proto_upper.contains("STANDARD")
+            && !proto_upper.contains("STANDAR")
+            && !proto_upper.contains("BATTERY")
+            && !proto_upper.contains("PC")
+            && (proto_upper.contains("SUPER")
+                || proto_upper.contains("TURBO")
+                || proto_upper.contains("HYPER")
+                || proto_upper.contains("PD")
+                || proto_upper.contains("PPS")
+                || proto_upper.contains("QUICK CHARGE")
+                || proto_upper.contains("QC")
+                || proto_upper.contains("VOOC")
+                || proto_upper.contains("DART")
+                || proto_upper.contains("PE+")
+                || proto_upper.contains("PUMP")
+                || proto_upper.contains("SFC")
+                || proto_upper.contains("HIGH CURRENT"));
+
+        let hyper_mode_active = charging_mode.eq_ignore_ascii_case("hyper")
+            || extreme_charging_enabled
+            || kernel_hyper_charge;
+        let fast_adapter_hw = rfc_auth || is_pd_active || adpv_mv >= 7500;
+
+        (hyper_mode_active && (peak_mw >= 10_000 || ibat_ma >= 1800 || fast_adapter_hw))
+            || (fast_adapter_hw && (peak_mw >= 4_000 || ibat_ma >= 300 || cap >= 85))
+            || (is_fast_proto && (peak_mw >= 12_000 || ibat_ma >= 2000))
+            || peak_mw >= 15_000
     }
 }
 
@@ -6895,6 +7055,91 @@ mod tests {
             ),
             "Unknown / Standby"
         );
+    }
+
+    #[test]
+    fn test_parse_kernel_soc_centi_alignment_and_clamp() {
+        assert_eq!(
+            ChargingRegulator::parse_kernel_soc_centi(
+                "ui_soc_centi=4599 ui_soc=45 raw_ui_old_soc=4549 fg_soc=4820\n",
+                45
+            ),
+            Some(4599)
+        );
+        assert_eq!(
+            ChargingRegulator::parse_kernel_soc_centi(
+                "ui_soc_centi=4600 ui_soc=46 raw_ui_old_soc=4550 fg_soc=4825\n",
+                46
+            ),
+            Some(4600)
+        );
+        assert_eq!(
+            ChargingRegulator::parse_kernel_soc_centi("ui_soc_centi=4620 ui_soc=45", 45),
+            Some(4599)
+        );
+        assert_eq!(
+            ChargingRegulator::parse_kernel_soc_centi("ui_soc_centi=10000 ui_soc=100", 100),
+            Some(10_000)
+        );
+        assert_eq!(ChargingRegulator::parse_kernel_soc_centi("invalid", 45), None);
+    }
+
+    #[test]
+    fn test_resolve_subpercent_from_coulomb_rejects_quantized_gm30() {
+        // MTK GM30 exposes charge_counter = capacity * 50000 -> always exact 1% step -> reject
+        assert_eq!(
+            ChargingRegulator::resolve_subpercent_from_coulomb(1_300_000, 5_000_000, 26),
+            None
+        );
+        // True sub-percent BMS gauge (e.g., 45.73% of 5000mAh = 2,286,500 uAh) -> accepted
+        assert_eq!(
+            ChargingRegulator::resolve_subpercent_from_coulomb(2_286_500, 5_000_000, 45),
+            Some(4573)
+        );
+        // Wildly desynced FG counter (>1.50% away) -> rejected
+        assert_eq!(
+            ChargingRegulator::resolve_subpercent_from_coulomb(2_900_000, 5_000_000, 45),
+            None
+        );
+    }
+
+    #[test]
+    fn test_is_hyper_decimal_eligible_gates_slow_bypass_and_tapering() {
+        // 1. Discharging -> false
+        assert!(!ChargingRegulator::is_hyper_decimal_eligible(
+            false, false, "Discharging", 50, 3900, -500, 0, 0, false, false,
+            "Battery Power", "hyper", true, true
+        ));
+        // 2. Bypass -> false even on RFC charger
+        assert!(!ChargingRegulator::is_hyper_decimal_eligible(
+            true, true, "Charging", 50, 4000, 0, 9500, 2000, true, false,
+            "Transsion 33W Super Charge (PE+)", "hyper", true, true
+        ));
+        // 3. Slow 5V / PC USB (5V x 0.5A = 2.5W) -> false even if Lynx Hyper enabled
+        assert!(!ChargingRegulator::is_hyper_decimal_eligible(
+            true, false, "Charging", 50, 3950, 500, 5000, 500, false, false,
+            "USB PC / Laptop", "hyper", true, true
+        ));
+        // 4. Slow 5V 1A wall adapter (5W) -> false
+        assert!(!ChargingRegulator::is_hyper_decimal_eligible(
+            true, false, "Charging", 50, 4000, 950, 5050, 1000, false, false,
+            "Standard Charging", "standard", false, false
+        ));
+        // 5. Infinix 33W RFC active -> true
+        assert!(ChargingRegulator::is_hyper_decimal_eligible(
+            true, false, "Charging", 45, 4200, 5200, 9500, 3000, true, false,
+            "Transsion 33W Super Charge (PE+)", "hyper", true, true
+        ));
+        // 6. Infinix 33W RFC tapering at 94% -> stays true cleanly!
+        assert!(ChargingRegulator::is_hyper_decimal_eligible(
+            true, false, "Charging", 94, 4440, 750, 8800, 450, true, false,
+            "Transsion Super Charge (PE+)", "standard", false, false
+        ));
+        // 7. Generic 18W USB-PD on standard mode -> true
+        assert!(ChargingRegulator::is_hyper_decimal_eligible(
+            true, false, "Charging", 40, 4150, 3600, 9000, 2000, false, true,
+            "USB Power Delivery (9V Fast Charge)", "standard", false, false
+        ));
     }
 }
 

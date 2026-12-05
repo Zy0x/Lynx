@@ -39,6 +39,10 @@ data class BatteryDetails(
     val isPropsSpoofed: Boolean = false,
     val spoofDetails: String = "",
     val hardwarePlatform: String = "",
+    val capacityCenti: Int = -1,
+    val hyperDecimalActive: Boolean = false,
+    val preciseSocSource: String = "",
+    val kernelRfcFastTa: Boolean = false,
 ) {
     val isCharging: Boolean get() = isPlugged && (status.equals("Charging", ignoreCase = true) || currentMa > 50)
 }

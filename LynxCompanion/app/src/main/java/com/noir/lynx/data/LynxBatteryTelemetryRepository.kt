@@ -212,8 +212,13 @@ internal object LynxBatteryTelemetryRepository {
                     [ -z "${'$'}ptyp" ] && [ -d /sys/class/power_supply/pc_port ] && ptyp="SDP"
                     rcbl=${'$'}(cat /sys/devices/platform/battery/FG_meter_resistance 2>/dev/null || cat /sys/class/power_supply/battery/resistance 2>/dev/null || cat /sys/class/power_supply/bms/resistance 2>/dev/null || echo 0)
                     spftmp=${'$'}(cat /dev/lynx_spoofed_batt_temp 2>/dev/null || cat /sys/devices/platform/battery/Battery_Temperature 2>/dev/null || echo 0)
+                    centi_raw=${'$'}(sed -n 's/.*ui_soc_centi=\([0-9]*\).*/\1/p' /proc/lynx/soc_centi 2>/dev/null | head -n 1)
+                    [ -z "${'$'}centi_raw" ] && centi_raw=-1
+                    ta_fast=0
+                    if grep -q "Transsion RFC Fast TA.*: 1" /proc/lynx/status 2>/dev/null; then ta_fast=1; fi
+                    hyp_proc=${'$'}(cat /proc/lynx/hyper_charge 2>/dev/null || echo 0)
 
-                    echo "${'$'}cap|${'$'}stat|${'$'}hlth|${'$'}temp|${'$'}volt|${'$'}cur|${'$'}cyc|${'$'}cnt|${'$'}adpv|${'$'}chgtyp|${'$'}ibus|${'$'}rfc|${'$'}rtmp|${'$'}grd|${'$'}cst|${'$'}pmic_sig|${'$'}sec_sig|${'$'}vooc_sig|${'$'}qc_sig|${'$'}mi_sig|${'$'}pd_sig|${'$'}ptyp|${'$'}rcbl|${'$'}spftmp|${'$'}is_plugged|${'$'}bpa|${'$'}full"
+                    echo "${'$'}cap|${'$'}stat|${'$'}hlth|${'$'}temp|${'$'}volt|${'$'}cur|${'$'}cyc|${'$'}cnt|${'$'}adpv|${'$'}chgtyp|${'$'}ibus|${'$'}rfc|${'$'}rtmp|${'$'}grd|${'$'}cst|${'$'}pmic_sig|${'$'}sec_sig|${'$'}vooc_sig|${'$'}qc_sig|${'$'}mi_sig|${'$'}pd_sig|${'$'}ptyp|${'$'}rcbl|${'$'}spftmp|${'$'}is_plugged|${'$'}bpa|${'$'}full|${'$'}centi_raw|${'$'}ta_fast|${'$'}hyp_proc"
 
                     if [ "$deepFlag" = "1" ]; then
                         echo "---ADC---"
@@ -262,6 +267,15 @@ internal object LynxBatteryTelemetryRepository {
                         rawFull > 100_000L -> (rawFull / 1000L).toInt()
                         else -> 0
                     }
+                    val rawCenti = parts.getOrNull(27)?.trim()?.toIntOrNull() ?: -1
+                    val clampedCap = cap.coerceIn(0, 100)
+                    val safeCenti = if (rawCenti in 0..10_000) {
+                        val low = clampedCap * 100
+                        val high = if (clampedCap >= 100) 10_000 else low + 99
+                        rawCenti.coerceIn(low, high)
+                    } else -1
+                    val kernelTaFast = parts.getOrNull(28)?.trim() == "1"
+                    val kernelHyperProc = parts.getOrNull(29)?.trim() == "1"
                     val rawAdpv = parts.getOrNull(8)?.toIntOrNull() ?: 0
                     val chgTyp = parts.getOrNull(9) ?: ""
                     val adpMv = if (rawAdpv > 100000) rawAdpv / 1000 else rawAdpv
@@ -559,7 +573,15 @@ internal object LynxBatteryTelemetryRepository {
                         isNightGentleActive = isNightGentle,
                         isPropsSpoofed = isPropsSpoofed,
                         spoofDetails = spoofDetailStr,
-                        hardwarePlatform = hwPlatformStr
+                        hardwarePlatform = hwPlatformStr,
+                        capacityCenti = safeCenti,
+                        hyperDecimalActive = isCharging && !isBypassActive && (
+                            kernelTaFast || pdSig.isNotBlank() || adpMv >= 7500 ||
+                                (kernelHyperProc && (watt >= 10f || kotlin.math.abs(curMa) >= 1800)) ||
+                                watt >= 15f
+                        ),
+                        preciseSocSource = if (safeCenti >= 0) "kernel_gm30_centi" else "",
+                        kernelRfcFastTa = kernelTaFast
                     )
                 } else null
             } catch (e: Exception) { null }
