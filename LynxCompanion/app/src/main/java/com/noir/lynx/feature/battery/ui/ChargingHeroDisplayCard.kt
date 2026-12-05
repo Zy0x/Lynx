@@ -142,6 +142,7 @@ fun ChargingHeroDisplayCard(
     var liveKernelHyperCharge by remember { mutableStateOf(false) }
     var liveKernelRfcFastTa by remember { mutableStateOf(false) }
     var liveHardwareAdapterMv by remember { mutableIntStateOf(0) }
+    var liveMeasuredIbusMa by remember { mutableIntStateOf(0) }
     var liveHardwarePdActive by remember { mutableStateOf(false) }
     var liveHardwareChargeCounterUah by remember { mutableStateOf(0L) }
     var liveHardwareFullChargeUah by remember { mutableStateOf(0L) }
@@ -201,6 +202,11 @@ fun ChargingHeroDisplayCard(
             File("/sys/class/power_supply/usb/voltage_now"),
             File("/sys/class/power_supply/battery/charger_voltage")
         )
+        val busCurrentNodes = listOf(
+            File("/sys/class/power_supply/usb/current_now"),
+            File("/sys/class/power_supply/usb/input_current_now"),
+            File("/sys/class/power_supply/main/current_now")
+        )
         val socCentiNode = File("/proc/lynx/soc_centi")
         val lynxHyperNode = File("/proc/lynx/hyper_charge")
         val lynxStatusNode = File("/proc/lynx/status")
@@ -220,10 +226,11 @@ fun ChargingHeroDisplayCard(
             var sampledChargeCounterUah = liveHardwareChargeCounterUah
             var sampledFullChargeUah = liveHardwareFullChargeUah
             var sampledProtocol = liveHardwareProtocol
-            var sampledSocCentiRaw = liveHardwareSocCentiRaw
-            var sampledKernelHyper = liveKernelHyperCharge
+            var sampledSocCentiRaw: String
+            var sampledKernelHyper: Boolean
             var sampledKernelTa = liveKernelRfcFastTa
             var sampledAdpMv = liveHardwareAdapterMv
+            var sampledIbusMa = liveMeasuredIbusMa
             var sampledPdActive = liveHardwarePdActive
 
             // 1. Direct read of current (<0.05ms)
@@ -385,6 +392,18 @@ fun ChargingHeroDisplayCard(
                         }
                     }
 
+                    sampledIbusMa = 0
+                    for (node in busCurrentNodes) {
+                        val rawIbus = runCatching { if (node.exists() && node.canRead()) node.readText().trim().toLongOrNull() else null }.getOrNull()
+                        if (rawIbus != null && rawIbus > 0L) {
+                            val normMa = if (rawIbus > 10_000L) rawIbus / 1000L else rawIbus
+                            if (normMa in 21L..15_000L) {
+                                sampledIbusMa = normMa.toInt()
+                                break
+                            }
+                        }
+                    }
+
                     sampledKernelTa = runCatching {
                         if (lynxStatusNode.exists() && lynxStatusNode.canRead()) {
                             lynxStatusNode.readText().lineSequence().any {
@@ -409,6 +428,7 @@ fun ChargingHeroDisplayCard(
                 sampledProtocol = ""
                 sampledKernelTa = false
                 sampledAdpMv = 0
+                sampledIbusMa = 0
                 sampledPdActive = false
             }
 
@@ -433,6 +453,7 @@ fun ChargingHeroDisplayCard(
                 liveKernelHyperCharge != sampledKernelHyper ||
                 liveKernelRfcFastTa != sampledKernelTa ||
                 liveHardwareAdapterMv != sampledAdpMv ||
+                liveMeasuredIbusMa != sampledIbusMa ||
                 liveHardwarePdActive != sampledPdActive
             ) {
                 androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
@@ -450,6 +471,7 @@ fun ChargingHeroDisplayCard(
                     if (liveKernelHyperCharge != sampledKernelHyper) liveKernelHyperCharge = sampledKernelHyper
                     if (liveKernelRfcFastTa != sampledKernelTa) liveKernelRfcFastTa = sampledKernelTa
                     if (liveHardwareAdapterMv != sampledAdpMv) liveHardwareAdapterMv = sampledAdpMv
+                    if (liveMeasuredIbusMa != sampledIbusMa) liveMeasuredIbusMa = sampledIbusMa
                     if (liveHardwarePdActive != sampledPdActive) liveHardwarePdActive = sampledPdActive
                 }
             }
@@ -457,7 +479,7 @@ fun ChargingHeroDisplayCard(
             // 6. Direct sample of native lynxd charging state file (/dev/lynx_charging_state)
             try {
                 var sampledMode = liveChargingStateMode
-                var sampledBypass = false
+                val sampledBypass: Boolean
                 val chgStateFile = File("/dev/lynx_charging_state")
                 if (chgStateFile.exists() && chgStateFile.canRead()) {
                     val line = chgStateFile.readText().trim()
@@ -538,6 +560,12 @@ fun ChargingHeroDisplayCard(
         ((liveVolts * (if (isCharging) effectiveCurrentMa else kotlin.math.abs(rawCurrentMa.toFloat()))) / 1000f)
     }
     val effectiveAdapterMv = if (liveHardwareAdapterMv > 0) liveHardwareAdapterMv else batt.adapterVoltageMv
+    val bypassBusMa = liveMeasuredIbusMa.takeIf { it > 20 }
+        ?: batt.adapterCurrentMa.takeIf { it in 21..15_000 }
+        ?: 0
+    val bypassBusWatts = if (isBypass && bypassBusMa > 20 && effectiveAdapterMv >= 3500) {
+        (effectiveAdapterMv.toFloat() * bypassBusMa.toFloat()) / 1_000_000f
+    } else 0f
     val effectiveRfcFastTa = liveKernelRfcFastTa || batt.kernelRfcFastTa
     val activeChargingModePreview = when {
         chargingConfig.chargingMode.equals("hyper", ignoreCase = true) || chargingConfig.extremeChargingEnabled -> "hyper"
@@ -820,7 +848,7 @@ fun ChargingHeroDisplayCard(
         etaMinutes in 60..600 -> "~${etaMinutes / 60} jam ${etaMinutes % 60} mnt"
         else -> ""
     }
-    val modeInfo = remember(isPlugged, isBypass, isCharging, detectedProtocolName, baseLevel, batt.isSmartLimitLatched, etaDuration, activeChargingMode, isPropsSpoofed, chargingConfig.limitCurrentMa, chargingConfig.autoCutEnabled, targetSoc, primaryAccent, secondaryAccent, tertiaryAccent, hyperAccent, bypassAccent) {
+    val modeInfo = remember(isPlugged, isBypass, isCharging, bypassBusMa, detectedProtocolName, baseLevel, batt.isSmartLimitLatched, etaDuration, activeChargingMode, isPropsSpoofed, chargingConfig.limitCurrentMa, chargingConfig.autoCutEnabled, targetSoc, primaryAccent, secondaryAccent, tertiaryAccent, hyperAccent, bypassAccent) {
         when {
             !isPlugged -> {
                 val standbyDesc = if (chargingConfig.autoCutEnabled && targetSoc < 100) {
@@ -861,7 +889,7 @@ fun ChargingHeroDisplayCard(
             }
             isBypass -> ChargingDisplayMode(
                 title = "Bypass Charging",
-                description = "Daya langsung ke mesin (0 mA ke sel)",
+                description = if (bypassBusMa > 20) "Daya langsung ke mesin • 0 mA ke sel" else "VSYS aktif dari adaptor (0 mA ke sel)",
                 badgeColor = bypassAccent,
                 badgeBg = bypassAccent.copy(alpha = 0.14f),
                 icon = Icons.Default.Shield
@@ -980,6 +1008,36 @@ fun ChargingHeroDisplayCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (isHyperDecimalSupported) {
+                        Spacer(Modifier.width(6.dp))
+                        Surface(
+                            shape = CircleShape,
+                            color = ringAccent.copy(alpha = 0.14f),
+                            border = BorderStroke(0.6.dp, ringAccent.copy(alpha = 0.38f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 5.5.dp, vertical = 1.5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(4.5.dp)
+                                        .clip(CircleShape)
+                                        .background(ringAccent.copy(alpha = ringAlphaState.value))
+                                )
+                                Spacer(Modifier.width(3.dp))
+                                Text(
+                                    text = "0.01%",
+                                    fontSize = 8.5.sp,
+                                    lineHeight = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = ringAccent,
+                                    fontFamily = FontFamily.Monospace,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
                 }
                 if (onOpenBatterySettings != null) {
                     Row(
@@ -1007,14 +1065,14 @@ fun ChargingHeroDisplayCard(
 
             Spacer(Modifier.height(6.dp))
 
-            // Horizontal Split: Ring Gauge on Left (102dp), Protocol Banner & Compact Metrics 2x2 on Right
+            // Horizontal Split: Ring Gauge on Left (108dp), Protocol Banner & Compact Metrics 2x2 on Right
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Central Ring Gauge: Battery Percentage & Active Lynx Charging Mode
                 Box(
-                    modifier = Modifier.size(102.dp),
+                    modifier = Modifier.size(108.dp),
                     contentAlignment = Alignment.Center
                 ) {
                 key(ringAccent, secondaryAccent, tertiaryAccent, trackBgColor, outlineSoft, tipCoreColor) {
@@ -1182,12 +1240,12 @@ fun ChargingHeroDisplayCard(
                             }
                     )
 
-                    // Inner Dial Face (82dp compact dial matching shorter turbo card proportions)
+                    // Inner Dial Face (88dp balanced dial for crisp 2-decimal Hyper/Turbo typography)
                     val dialTop = MaterialTheme.colorScheme.surfaceContainerHigh
                     val dialBottom = MaterialTheme.colorScheme.surfaceContainerLowest
                     Box(
                         modifier = Modifier
-                            .size(82.dp)
+                            .size(88.dp)
                             .clip(CircleShape)
                             .background(
                                 Brush.radialGradient(
@@ -1212,14 +1270,14 @@ fun ChargingHeroDisplayCard(
                             // Main Percentage Row (2-decimal tabular display ONLY when Hyper/Turbo Fast Charge active)
                             val showDecimals = decimalStr.isNotEmpty()
                             val intFontSize = when {
-                                showDecimals && baseLevel >= 100 -> 17.sp
-                                showDecimals -> 19.sp
-                                else -> 24.sp
+                                showDecimals && baseLevel >= 100 -> 19.sp
+                                showDecimals -> 22.sp
+                                else -> 25.sp
                             }
                             val intLineHeight = when {
-                                showDecimals && baseLevel >= 100 -> 19.sp
-                                showDecimals -> 21.sp
-                                else -> 26.sp
+                                showDecimals && baseLevel >= 100 -> 21.sp
+                                showDecimals -> 24.sp
+                                else -> 27.sp
                             }
                             Row(
                                 verticalAlignment = Alignment.Bottom,
@@ -1236,14 +1294,14 @@ fun ChargingHeroDisplayCard(
                                     style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                                 )
                                 Row(
-                                    modifier = Modifier.padding(bottom = 2.dp, start = 0.5.dp),
+                                    modifier = Modifier.padding(bottom = 2.dp, start = 1.dp),
                                     verticalAlignment = Alignment.Bottom
                                 ) {
                                     if (showDecimals) {
                                         Text(
                                             text = decimalStr,
-                                            fontSize = if (baseLevel >= 100) 8.5.sp else 9.5.sp,
-                                            fontWeight = FontWeight.Bold,
+                                            fontSize = if (baseLevel >= 100) 10.sp else 11.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
                                             color = ringAccent,
                                             fontFamily = FontFamily.Monospace,
                                             style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
@@ -1251,7 +1309,7 @@ fun ChargingHeroDisplayCard(
                                     }
                                     Text(
                                         text = "%",
-                                        fontSize = if (showDecimals) 9.sp else 11.5.sp,
+                                        fontSize = if (showDecimals) 9.5.sp else 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (isCharging || isBypass) ringAccent.copy(alpha = 0.85f) else TextSecondary.copy(alpha = 0.85f),
                                         fontFamily = FontFamily.SansSerif,
@@ -1260,24 +1318,13 @@ fun ChargingHeroDisplayCard(
                                 }
                             }
 
-                            if (showDecimals) {
-                                Text(
-                                    text = if (resolvedTier == 1) "HYPER PRECISION" else "TURBO PRECISION",
-                                    fontSize = 5.5.sp,
-                                    lineHeight = 7.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = TextTertiary,
-                                    letterSpacing = 0.35.sp,
-                                    maxLines = 1
-                                )
-                            }
-
                             if (isCharging || isBypass) {
-                                Spacer(Modifier.height(1.5.dp))
+                                Spacer(Modifier.height(3.dp))
 
                                 val ringModeText = when {
                                     isBypass -> "BYPASS"
                                     activeChargingMode == "hyper" -> "HYPER"
+                                    isHyperDecimalSupported -> "TURBO"
                                     activeChargingMode == "cool" -> "COOL"
                                     activeChargingMode == "custom" -> "CUSTOM"
                                     else -> "STD"
@@ -1388,9 +1435,23 @@ fun ChargingHeroDisplayCard(
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             MetricMiniTile(
-                                label = if (isCharging) "Daya Baterai" else "Konsumsi",
-                                value = "${String.format(Locale.US, "%.1f", liveWatts)} W",
-                                color = if (isCharging && liveWatts >= 5f) ringAccent else TextPrimary,
+                                label = when {
+                                    isBypass && bypassBusWatts > 0.1f -> "Daya Mesin"
+                                    isBypass -> "Rel Daya"
+                                    isCharging -> "Daya Baterai"
+                                    else -> "Konsumsi"
+                                },
+                                value = when {
+                                    isBypass && bypassBusWatts > 0.1f -> "${String.format(Locale.US, "%.1f", bypassBusWatts)} W"
+                                    isBypass && effectiveAdapterMv >= 3500 -> "VSYS ${String.format(Locale.US, "%.2f", effectiveAdapterMv / 1000f)} V"
+                                    isBypass -> "Direct VSYS"
+                                    else -> "${String.format(Locale.US, "%.1f", liveWatts)} W"
+                                },
+                                color = when {
+                                    isBypass -> bypassAccent
+                                    isCharging && liveWatts >= 5f -> ringAccent
+                                    else -> TextPrimary
+                                },
                                 modifier = Modifier.weight(1f)
                             )
                             MetricMiniTile(
@@ -1412,8 +1473,13 @@ fun ChargingHeroDisplayCard(
                                 modifier = Modifier.weight(1f)
                             )
                             MetricMiniTile(
-                                label = "Arus Baterai",
+                                label = when {
+                                    isBypass && bypassBusMa > 20 -> "Arus Mesin"
+                                    isBypass -> "Arus Sel"
+                                    else -> "Arus Baterai"
+                                },
                                 value = when {
+                                    isBypass && bypassBusMa > 20 -> "+$bypassBusMa mA (VSYS)"
                                     isBypass -> "0 mA (Bypass)"
                                     isCharging -> "+${effectiveCurrentMa.roundToInt()} mA"
                                     rawCurrentMa > 0 -> "+${rawCurrentMa} mA"
