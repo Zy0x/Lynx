@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC557`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC558`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,19 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC558` (`versionCode: 1250`) — *2026-12-05*
+- **APK**: `LynxCompanion v3.4.163` (`versionCode: 20261609`)
+- **Commit Induk**: Branch `main` (`e330eba2`, rilis `7.0.0-RC557`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `485C238A1CDCB0CF3FF4E25992C937CCCC67BB43F727C02D16685DF40E7C121D` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (`TelemetryDashboardCards.kt`)**:
+  - Menghapus duplikasi GHz + MHz di `TelemetryIntiCoreGrid` sehingga tile inti menampilkan langsung **`<mhz> MHz`** dalam satu baris (`1700 MHz`, `OFF`).
+  - Memperbarui label kluster pada `TelemetryIntiClusterSummaryStrip` menjadi **`<Nama> <N> Core`** (contoh: `Little 6 Core`, `Big 2 Core`).
+- **Verifikasi Nyata**:
+  - JVM unit test (`testDebugUnitTest`): `131/131` tes lulus (`0` fail, `0` error, `0` skipped dari `32` berkas tes).
+  - Release APK build (`assembleRelease`): sukses (`1m 50s`, `v3.4.163`).
+  - Perangkat fisik **`192.168.1.7:5555`**: APK berhasil dipasang (`Success`), tangkapan layar UI tertunda karena perangkat sedang terkunci (*lockscreen*).
 
 ### `7.0.0-RC557` (`versionCode: 1249`) — *2026-12-05*
 - **APK**: `LynxCompanion v3.4.162` (`versionCode: 20261608`)

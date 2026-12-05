@@ -936,7 +936,7 @@ private fun TelemetryIntiClusterSummaryStrip(
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = "${cluster.displayTitle} • ${cluster.coreCount}",
+                                        text = "${cluster.displayTitle} ${cluster.coreCount} Core",
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = cluster.accent,
@@ -1063,30 +1063,33 @@ private fun TelemetryIntiCoreGrid(
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(1.5.dp))
+                            Spacer(modifier = Modifier.height(2.dp))
 
-                            Text(
-                                text = if (core.isOnline) "${formatClockGhz(core.freqKhz)}G" else "OFF",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (core.isOnline) TextPrimary else TextTertiary,
-                                style = tnumStyle,
-                                lineHeight = 14.sp,
-                                maxLines = 1,
-                                softWrap = false
-                            )
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Text(
+                                    text = if (core.isOnline) "${core.mhz}" else "OFF",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (core.isOnline) TextPrimary else TextTertiary,
+                                    style = tnumStyle,
+                                    lineHeight = 15.sp,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                if (core.isOnline) {
+                                    Text(
+                                        text = " MHz",
+                                        fontSize = 8.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = TextSecondary,
+                                        modifier = Modifier.padding(bottom = 1.5.dp, start = 1.5.dp),
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
 
-                            Text(
-                                text = if (core.isOnline) "${core.mhz} MHz" else "Parkir",
-                                fontSize = 8.5.sp,
-                                color = TextTertiary,
-                                style = tnumStyle,
-                                lineHeight = 10.sp,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-
-                            Spacer(modifier = Modifier.height(2.5.dp))
+                            Spacer(modifier = Modifier.height(3.5.dp))
 
                             TelemetryProgressTrack(
                                 fraction = core.fraction,

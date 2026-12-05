@@ -1,3 +1,14 @@
+# Lynx Universal [Hapus Redundansi GHz di Tile Inti (MHz Tunggal) & Label Little 6 Core] 7.0.0-RC558
+Released on: 2026-12-05
+> Lynx Kernel Manager v3.4.163 (Bundled `lynxd rev=1250`)
+
+### Penyempurnaan Keterbacaan Mode `Inti` (`TelemetryDashboardCards.kt`)
+- **Clock MHz Tunggal Anti-Redundan ([TelemetryDashboardCards.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/telemetry/ui/TelemetryDashboardCards.kt))**:
+  - Menghapus duplikasi penulisan `2.00G` + `2000 MHz` pada tile per-core (`TelemetryIntiCoreGrid`), menggantinya dengan satu angka langsung **`<mhz> MHz`** (`1700 MHz`, `2050 MHz`, atau `OFF`) pada satu baris baseline yang lebih ringkas.
+- **Label Kluster Eksplisit (`Little 6 Core` / `Big 2 Core`)**:
+  - Memperbarui judul strip kluster mode `Inti` (`TelemetryIntiClusterSummaryStrip`) dari `Little • 6` menjadi **`Little 6 Core`** (mengikuti jumlah inti aktual kluster secara dinamis).
+- **Verifikasi**: `131/131` tes JVM lulus (`testDebugUnitTest`), build `assembleRelease` (`v3.4.163`) sukses, biner `lynxd` (`rev=1250`, `SHA256: 485C238A...121D`) sinkron bit-identik di 4 lokasi, dan APK telah terpasang ke `192.168.1.7:5555` *(tangkapan layar UI belum dapat diambil karena layar perangkat dalam kondisi terkunci saat pengujian visual)*.
+
 # Lynx Universal [Kalibrasi Presisi Kompak Tab Mini Header, Hero GPU/CPU & Grid Inti Clock Hardware] 7.0.0-RC557
 Released on: 2026-12-05
 > Lynx Kernel Manager v3.4.162 (Bundled `lynxd rev=1249`)
