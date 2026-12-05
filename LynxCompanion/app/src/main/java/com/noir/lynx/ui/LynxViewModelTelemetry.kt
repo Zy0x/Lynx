@@ -197,6 +197,9 @@ import kotlinx.coroutines.launch
                                     )
                                 } else core
                             }
+                            val recentToggle = System.currentTimeMillis() - lastStateMutationTime < 3000L
+                            val liveAutoActive = com.noir.lynx.service.LynxAppAutomationService.isRunning ||
+                                (current.isAppAutomationActive && recentToggle)
                             current.copy(
                                 telemetry = tel ?: current.telemetry,
                                 nativeStatus = freshNatStatus ?: current.nativeStatus,
@@ -210,6 +213,9 @@ import kotlinx.coroutines.launch
                                     ?: tel?.thermalZones?.filter { it.tempC in 10f..120f }?.takeIf { it.isNotEmpty() }
                                     ?: current.thermalZones,
                                 clusters = activeClusters,
+                                isAppAutomationActive = liveAutoActive,
+                                automationActiveGameName = com.noir.lynx.service.LynxAppAutomationService.activeGameName,
+                                automationBaselineProfile = com.noir.lynx.service.LynxAppAutomationService.currentBaseline,
                             )
                         }
                     }

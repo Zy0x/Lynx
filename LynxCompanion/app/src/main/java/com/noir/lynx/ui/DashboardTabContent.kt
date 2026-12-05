@@ -126,6 +126,7 @@ fun DashboardTabContent(
     dashboardFling: FlingBehavior,
     onExtremeConfirmRequired: () -> Unit,
     onNavigateToProfilesCatalog: () -> Unit = {},
+    onNavigateToAutomationRules: () -> Unit = {},
     onNavigateToTuningCategory: (String) -> Unit = {},
     onNavigateToDiagnostics: () -> Unit = {}
 ) {
@@ -143,7 +144,8 @@ fun DashboardTabContent(
                         viewModel = viewModel,
                         currentAccent = currentAccent,
                         onExtremeConfirmRequired = onExtremeConfirmRequired,
-                        onNavigateToProfilesCatalog = onNavigateToProfilesCatalog
+                        onNavigateToProfilesCatalog = onNavigateToProfilesCatalog,
+                        onNavigateToAutomationRules = onNavigateToAutomationRules
                     )
 
                     // ── Smart Crash Alert Banner (Kernel Panic / Watchdog Detection) ──

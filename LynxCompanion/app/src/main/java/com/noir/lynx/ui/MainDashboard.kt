@@ -232,7 +232,14 @@ fun MainDashboard(
                 dashboardFling = dashboardFling,
                 onExtremeConfirmRequired = onExtremeConfirmRequired,
                 onNavigateToProfilesCatalog = {
-                    android.util.Log.i("LynxNavigation", "navigating to profiles catalog")
+                    android.util.Log.i("LynxNavigation", "navigating to profiles catalog (tab 0)")
+                    viewModel.setSelectedProfileTab(0)
+                    viewModel.setSelectedTuningCategory("profiles")
+                    viewModel.switchTab(1)
+                },
+                onNavigateToAutomationRules = {
+                    android.util.Log.i("LynxNavigation", "navigating to automation rules (tab 1)")
+                    viewModel.setSelectedProfileTab(1)
                     viewModel.setSelectedTuningCategory("profiles")
                     viewModel.switchTab(1)
                 },

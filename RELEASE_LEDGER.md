@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-06` (`7.0.0-RC563`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-06` (`7.0.0-RC564`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,19 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC564` (`versionCode: 1256`) — *2026-12-06*
+- **APK**: `LynxCompanion v3.4.169` (`versionCode: 20261615`)
+- **Commit Induk**: Branch `main` (`009a77f4`, rilis `7.0.0-RC563`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `3470E29B4B3E279C37663F41D051D413EFF717F2EEAE523F6574925E9C8681BC` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (`DashboardHeaderItem.kt`, `DashboardTabContent.kt`, `MainDashboard.kt`, `LynxGpuModels.kt`, `LynxViewModelTelemetry.kt`)**:
+  - Merombak header menjadi *Title Case* bersih dengan sub-teks dinamis (`Deity • Helio G96` / `Siaga Awal`), memisahkan rute **`Kustom ›`** (`Tab 0`) dengan banner **`Otomasi Per-App Siaga | Atur ›`** (`Tab 1`), menghapus titik ganda & divider ganda, serta memperbaiki penyorotan *baseline* `Auto (AI)` / `Dormant`.
+  - Menambahkan `automationActiveGameName` & `automationBaselineProfile` ke `LynxUiState` dengan sinkronisasi live di `LynxViewModelTelemetry`.
+- **Verifikasi Nyata**:
+  - JVM unit test (`testDebugUnitTest`): `140/140` tes lulus (`0` fail, `0` error, `0` skipped).
+  - Build Android release (`assembleRelease`): `BUILD SUCCESSFUL` (`v3.4.169`).
+  - Live device check pada `192.168.1.7:5555` (*Infinix X698*): Terverifikasi di Dark Mode, Light Mode, serta navigasi langsung tombol `Atur ›` menuju Tab 1 Otomasi Aplikasi.
 
 ### `7.0.0-RC563` (`versionCode: 1255`) — *2026-12-06*
 - **APK**: `LynxCompanion v3.4.168` (`versionCode: 20261614`)

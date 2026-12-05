@@ -1,3 +1,15 @@
+# Lynx Universal [Penyempurnaan Header Dashboard, Kapsul Otomasi Per-App & Rute Tab Otomasi] 7.0.0-RC564
+Released on: 2026-12-06
+> Lynx Kernel Manager v3.4.169 (Bundled `lynxd rev=1256`)
+
+### Penyempurnaan Header & Banner Otomasi Per-App (`DashboardHeaderItem`, `MainDashboard`, `LynxViewModelTelemetry`)
+- **Rute Terarah & Konsistensi Kapsul ([DashboardHeaderItem.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/DashboardHeaderItem.kt), [DashboardTabContent.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/DashboardTabContent.kt), [MainDashboard.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/MainDashboard.kt))**:
+  - Memisahkan navigasi tombol header **`Kustom ›`** (`Tab 0 Katalog Profil`) dengan banner **`Otomasi Per-App Siaga | Atur ›`** (`Tab 1 Otomasi Aplikasi`), menyeragamkan kapsul bulat `CircleShape` + `ChevronRight`, dan menghilangkan divider berlebih serta ikon titik ganda pada teks otomasi.
+  - Memperkaya sub-teks header dengan identitas SoC ringkas (`Deity • Helio G96`) dan status `Siaga Awal`, sekaligus memperbaiki sorotan 4 kartu mode saat mode `Auto (AI)` (mengikuti *baseline* aktif) maupun `Dormant`.
+- **Sinkronisasi State Otomasi Reaktif ([LynxGpuModels.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/data/LynxGpuModels.kt), [LynxViewModelTelemetry.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/LynxViewModelTelemetry.kt))**:
+  - Menyinkronkan `isAppAutomationActive`, `automationActiveGameName`, dan `automationBaselineProfile` ke `LynxUiState` di setiap siklus telemetri agar jumlah aturan (`8 aturan`), game aktif, dan profil pemulihan selalu terbaca reaktif tanpa mengandalkan polling statis.
+- **Verifikasi**: `140/140` tes JVM lulus (`testDebugUnitTest`), build `assembleRelease` (`v3.4.169`) sukses, biner `lynxd` (`SHA256: 3470E29B...81BC`) sinkron bit-identik di 4 lokasi, serta terverifikasi langsung pada **`192.168.1.7:5555`** (*Infinix X698*) di **Dark Mode**, **Light Mode**, dan navigasi langsung **`Atur ›`** ke **Tab 1 Otomasi Aplikasi**.
+
 # Lynx Universal [Klasifikasi Cerdas Lintas-OEM & Deduplikasi Sensor Suhu Perangkat] 7.0.0-RC563
 Released on: 2026-12-06
 > Lynx Kernel Manager v3.4.168 (Bundled `lynxd rev=1255`)

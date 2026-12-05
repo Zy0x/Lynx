@@ -40,7 +40,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import com.noir.lynx.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
@@ -111,7 +110,8 @@ internal fun LazyListScope.dashboardHeaderItem(
     viewModel: LynxViewModel,
     currentAccent: Color,
     onExtremeConfirmRequired: () -> Unit = {},
-    onNavigateToProfilesCatalog: () -> Unit = {}
+    onNavigateToProfilesCatalog: () -> Unit = {},
+    onNavigateToAutomationRules: () -> Unit = {}
 ) {
     val activeProfile = uiState.state.activeProfile
     val hasProfileOverrides = uiState.state.profileOverrides.isNotEmpty()
@@ -121,6 +121,10 @@ internal fun LazyListScope.dashboardHeaderItem(
     val modeFeedbackDualMorph = uiState.modeFeedbackDualMorph
     val modeFeedbackStyle = uiState.modeFeedbackStyle
     val isAppAutomationActive = uiState.isAppAutomationActive
+    val automationActiveGameName = uiState.automationActiveGameName
+    val automationBaselineProfile = uiState.automationBaselineProfile
+    val enabledRulesCount = uiState.appProfileRules.count { it.enabled }
+    val socPlatformName = uiState.socPlatformName
     val kernelProfileCatalog = uiState.kernelProfileCatalog
 
     item(key = "header") {
@@ -133,11 +137,16 @@ internal fun LazyListScope.dashboardHeaderItem(
             modeFeedbackDualMorph = modeFeedbackDualMorph,
             modeFeedbackStyle = modeFeedbackStyle,
             isAppAutomationActive = isAppAutomationActive,
+            automationActiveGameName = automationActiveGameName,
+            automationBaselineProfile = automationBaselineProfile,
+            enabledRulesCount = enabledRulesCount,
+            socPlatformName = socPlatformName,
             kernelProfileCatalog = kernelProfileCatalog,
             viewModel = viewModel,
             currentAccent = currentAccent,
             onExtremeConfirmRequired = onExtremeConfirmRequired,
-            onNavigateToProfilesCatalog = onNavigateToProfilesCatalog
+            onNavigateToProfilesCatalog = onNavigateToProfilesCatalog,
+            onNavigateToAutomationRules = onNavigateToAutomationRules
         )
     }
 }
@@ -152,11 +161,16 @@ private fun DashboardHeaderCard(
     modeFeedbackDualMorph: Boolean,
     modeFeedbackStyle: String,
     isAppAutomationActive: Boolean,
+    automationActiveGameName: String?,
+    automationBaselineProfile: String,
+    enabledRulesCount: Int,
+    socPlatformName: String,
     kernelProfileCatalog: com.noir.lynx.profiles.KernelProfileCatalog,
     viewModel: LynxViewModel,
     currentAccent: Color,
     onExtremeConfirmRequired: () -> Unit,
-    onNavigateToProfilesCatalog: () -> Unit
+    onNavigateToProfilesCatalog: () -> Unit,
+    onNavigateToAutomationRules: () -> Unit
 ) {
     val context = LocalContext.current
     val isDark = LocalLynxThemeDark.current
@@ -190,7 +204,9 @@ private fun DashboardHeaderCard(
                     .fillMaxWidth()
                     .padding(12.dp)
             ) {
-                // ── ROW 1: Brand logo (option 1), Deity codename status, and right-side actions (palette and custom). ──
+                // ── ROW 1: Brand logo, Deity/SoC dynamic status, and balanced right-side actions. ──
+                val isDormant = activeProfile.equals("dormant", ignoreCase = true)
+                val compactSoc = remember(socPlatformName) { formatHeaderSocLabel(socPlatformName) }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -198,13 +214,15 @@ private fun DashboardHeaderCard(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f, fill = false)
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 6.dp)
                     ) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             border = BorderStroke(0.8.dp, BorderSubtle),
-                            modifier = Modifier.size(42.dp)
+                            modifier = Modifier.size(40.dp)
                         ) {
                             Image(
                                 painter = painterResource(id = R.drawable.ic_lynx_logo),
@@ -215,14 +233,16 @@ private fun DashboardHeaderCard(
                                 contentScale = ContentScale.Crop
                             )
                         }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f, fill = false)) {
                             Text(
                                 text = "Lynx Kernel",
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary,
                                 letterSpacing = 0.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             val activeToast = activeModeToast
                             val showMorph = activeToast != null && (modeFeedbackDualMorph || modeFeedbackStyle == "header_morph")
@@ -248,23 +268,33 @@ private fun DashboardHeaderCard(
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = morphColor,
-                                            letterSpacing = 0.2.sp
+                                            letterSpacing = 0.2.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 } else {
+                                    val dotColor = if (isDormant) SemanticWarn else AccentGreen
+                                    val subLabel = when {
+                                        isDormant -> "Deity • Siaga Awal"
+                                        compactSoc.isNotBlank() -> "Deity • $compactSoc"
+                                        else -> "Codename: Deity"
+                                    }
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Surface(
                                             shape = CircleShape,
-                                            color = AccentGreen,
+                                            color = dotColor,
                                             modifier = Modifier.size(6.dp)
                                         ) {}
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
-                                            text = "Codename: Deity",
+                                            text = subLabel,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Medium,
-                                            color = AccentGreen,
-                                            letterSpacing = 0.2.sp
+                                            color = dotColor,
+                                            letterSpacing = 0.15.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
@@ -272,10 +302,10 @@ private fun DashboardHeaderCard(
                         }
                     }
 
-                    // Right-side actions: accessible >= 44dp targets
+                    // Right-side actions: accessible >= 44dp targets, capsule Kustom › matching dashboard cards
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         IconButton(
                             onClick = { viewModel.setThemeMode(if (isDark) "light" else "dark") },
@@ -321,28 +351,28 @@ private fun DashboardHeaderCard(
 
                         Surface(
                             onClick = onNavigateToProfilesCatalog,
-                            shape = RoundedCornerShape(10.dp),
+                            shape = CircleShape,
                             color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
                             border = BorderStroke(0.8.dp, currentAccent.copy(alpha = 0.36f)),
                             modifier = Modifier.defaultMinSize(minHeight = 44.dp)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                modifier = Modifier.padding(start = 11.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = "Kustom",
                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "liga 0, dlig 0, calt 0")
                                 )
-                                Spacer(Modifier.width(3.dp))
+                                Spacer(Modifier.width(1.dp))
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    imageVector = Icons.Default.ChevronRight,
                                     contentDescription = localizedUiText("Buka Profil Kustom"),
                                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(13.dp)
+                                    modifier = Modifier.size(15.dp)
                                 )
                             }
                         }
@@ -471,59 +501,92 @@ private fun DashboardHeaderCard(
                     }
                 }
 
-                // ── HAIRLINE GLASS DIVIDER ──
-                Spacer(modifier = Modifier.height(9.dp))
-                HorizontalDivider(
-                    color = BorderGlass.copy(alpha = 0.6f),
-                    thickness = 0.6.dp
-                )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-                // ── SMART AUTOMATION & BASELINE STATUS PILL ──
+                // ── SMART AUTOMATION & BASELINE STATUS CAPSULE BANNER ──
                 val isAutoRunning = isAppAutomationActive || com.noir.lynx.service.LynxAppAutomationService.isRunning
                 val isAutoProfile = activeProfile.equals("auto", ignoreCase = true)
                 val activeGamePkg = com.noir.lynx.service.LynxAppAutomationService.activeGamePackage
-                val activeGameName = com.noir.lynx.service.LynxAppAutomationService.activeGameName
+                val activeGameName = automationActiveGameName ?: com.noir.lynx.service.LynxAppAutomationService.activeGameName
                 val hasOverrides = hasProfileOverrides || (activeGamePkg != null)
-                val baselineId = com.noir.lynx.service.LynxAppAutomationService.currentBaseline
-                val baselineDisplayName = when (baselineId.lowercase().trim()) {
-                    "performance" -> "Performa Tinggi"
+                val baselineId = automationBaselineProfile.ifBlank {
+                    com.noir.lynx.service.LynxAppAutomationService.currentBaseline
+                }
+                val resolvedBaselineId = when (baselineId.lowercase().trim()) {
+                    "powersave" -> "powersave"
+                    "performance" -> "performance"
+                    "extreme" -> "extreme"
+                    else -> "balance"
+                }
+                val baselineDisplayName = when (resolvedBaselineId) {
+                    "performance" -> "Performa"
                     "extreme" -> "Ekstrem"
-                    "powersave" -> "Hemat Daya"
+                    "powersave" -> "Hemat"
+                    else -> "Seimbang"
+                }
+                val activeProfileDisplayName = when (activeProfile.lowercase().trim()) {
+                    "performance" -> "Performa"
+                    "extreme" -> "Ekstrem"
+                    "powersave" -> "Hemat"
                     else -> "Seimbang"
                 }
 
-                if (isAutoProfile || hasOverrides || isAutoRunning) {
+                if (isDormant || isAutoProfile || hasOverrides || isAutoRunning) {
                     val semantic = LocalLynxSemanticColors.current
-                    val pillAccent = if (hasOverrides) SemanticWarn else MaterialTheme.colorScheme.tertiary
-                    val pillSurface = if (hasOverrides) semantic.warnContainer.copy(alpha = 0.42f) else MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.42f)
-                    val pillBadgeBg = if (hasOverrides) semantic.warnContainer else MaterialTheme.colorScheme.tertiaryContainer
-                    val pillBadgeTint = if (hasOverrides) semantic.onWarnContainer else MaterialTheme.colorScheme.onTertiaryContainer
+                    val pillAccent = when {
+                        isDormant -> TextSecondary
+                        hasOverrides -> SemanticWarn
+                        isAutoProfile -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.tertiary
+                    }
+                    val pillSurface = when {
+                        isDormant -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f)
+                        hasOverrides -> semantic.warnContainer.copy(alpha = 0.42f)
+                        isAutoProfile -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.46f)
+                        else -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.42f)
+                    }
+                    val pillBorderColor = if (isDormant) BorderSubtle else pillAccent.copy(alpha = 0.35f)
+                    val pillBadgeBg = when {
+                        isDormant -> MaterialTheme.colorScheme.surfaceContainer
+                        hasOverrides -> semantic.warnContainer
+                        isAutoProfile -> MaterialTheme.colorScheme.primaryContainer
+                        else -> MaterialTheme.colorScheme.tertiaryContainer
+                    }
+                    val pillBadgeTint = when {
+                        isDormant -> TextSecondary
+                        hasOverrides -> semantic.onWarnContainer
+                        isAutoProfile -> MaterialTheme.colorScheme.onPrimaryContainer
+                        else -> MaterialTheme.colorScheme.onTertiaryContainer
+                    }
                     val pillIcon = when {
+                        isDormant -> Icons.Default.Shield
                         hasOverrides -> Icons.Default.SportsEsports
                         isAutoProfile -> Icons.Default.AutoMode
                         else -> Icons.Default.Tune
                     }
                     val pillTitle = when {
-                        activeGameName != null -> "OVERRIDE AKTIF: $activeGameName"
-                        hasOverrides -> "OVERRIDE OTOMASI AKTIF"
-                        isAutoProfile -> "AUTO (AI) ENGINE AKTIF"
-                        else -> "OTOMASI PROFIL SIAGA"
+                        isDormant -> "Siaga Awal (Standby)"
+                        activeGameName != null -> "Mengunci: $activeGameName"
+                        hasOverrides -> "Override Otomasi Aktif"
+                        isAutoProfile -> "Engine Auto (AI) Aktif"
+                        else -> "Otomasi Per-App Siaga"
                     }
                     val pillSubtext = when {
-                        hasOverrides -> "Kembali ke $baselineDisplayName saat keluar game"
-                        isAutoProfile -> "Adaptif Pintar • Profil Pemulihan: $baselineDisplayName"
-                        else -> "Profil Dasar Pemulihan: $baselineDisplayName"
+                        isDormant -> "Pilih profil di bawah untuk mulai"
+                        hasOverrides -> "Mode $activeProfileDisplayName • Pulih ke $baselineDisplayName"
+                        isAutoProfile -> "Adaptif pintar • Pulih ke $baselineDisplayName"
+                        enabledRulesCount > 0 -> "$enabledRulesCount aturan • Pulih ke $baselineDisplayName"
+                        else -> "Memantau • Pulih ke $baselineDisplayName"
                     }
 
                     Surface(
-                        onClick = onNavigateToProfilesCatalog,
+                        onClick = if (isDormant) onNavigateToProfilesCatalog else onNavigateToAutomationRules,
                         shape = RoundedCornerShape(12.dp),
                         color = pillSurface,
-                        border = BorderStroke(0.8.dp, pillAccent.copy(alpha = 0.35f)),
+                        border = BorderStroke(0.8.dp, pillBorderColor),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 10.dp)
+                            .padding(bottom = 8.dp)
                     ) {
                         Row(
                             modifier = Modifier
@@ -534,47 +597,41 @@ private fun DashboardHeaderCard(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f, fill = false)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 8.dp)
                             ) {
                                 Surface(
                                     shape = CircleShape,
                                     color = pillBadgeBg,
-                                    border = BorderStroke(0.6.dp, pillAccent.copy(alpha = 0.45f)),
-                                    modifier = Modifier.size(24.dp)
+                                    border = BorderStroke(0.6.dp, pillBorderColor),
+                                    modifier = Modifier.size(26.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = pillIcon,
                                             contentDescription = null,
                                             tint = pillBadgeTint,
-                                            modifier = Modifier.size(13.dp)
+                                            modifier = Modifier.size(14.dp)
                                         )
                                     }
                                 }
                                 Spacer(Modifier.width(8.dp))
                                 Column {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = pillAccent,
-                                            modifier = Modifier.size(5.dp)
-                                        ) {}
-                                        Spacer(Modifier.width(5.dp))
-                                        Text(
-                                            text = pillTitle,
-                                            color = pillAccent,
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 0.2.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "liga 0, dlig 0, calt 0")
-                                        )
-                                    }
+                                    Text(
+                                        text = pillTitle,
+                                        color = if (isDormant) TextPrimary else pillAccent,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.1.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "liga 0, dlig 0, calt 0")
+                                    )
                                     Text(
                                         text = pillSubtext,
                                         color = TextSecondary,
-                                        fontSize = 11.sp,
+                                        fontSize = 10.5.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "liga 0, dlig 0, calt 0")
@@ -582,20 +639,28 @@ private fun DashboardHeaderCard(
                                 }
                             }
 
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "Detail",
-                                    color = pillAccent,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Spacer(Modifier.width(2.dp))
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                    contentDescription = null,
-                                    tint = pillAccent,
-                                    modifier = Modifier.size(11.dp)
-                                )
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                                border = BorderStroke(0.6.dp, pillBorderColor)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(start = 8.dp, end = 4.dp, top = 3.dp, bottom = 3.dp)
+                                ) {
+                                    Text(
+                                        text = if (isDormant) "Profil" else "Atur",
+                                        color = if (isDormant) TextPrimary else pillAccent,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Default.ChevronRight,
+                                        contentDescription = null,
+                                        tint = if (isDormant) TextPrimary else pillAccent,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -606,7 +671,7 @@ private fun DashboardHeaderCard(
                     HeaderModeItem(
                         id = "powersave",
                         label = "Hemat",
-                        subtitle = "Efisien",
+                        subtitle = if (isAutoProfile && resolvedBaselineId == "powersave") "Auto (AI)" else "Efisien",
                         accentColor = MaterialTheme.colorScheme.tertiary,
                         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         onContainerColor = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -615,7 +680,7 @@ private fun DashboardHeaderCard(
                     HeaderModeItem(
                         id = "balance",
                         label = "Seimbang",
-                        subtitle = if (isAutoProfile) "Auto (AI)" else "Harian",
+                        subtitle = if (isAutoProfile && resolvedBaselineId == "balance") "Auto (AI)" else "Harian",
                         accentColor = MaterialTheme.colorScheme.primary,
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         onContainerColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -624,7 +689,7 @@ private fun DashboardHeaderCard(
                     HeaderModeItem(
                         id = "performance",
                         label = "Performa",
-                        subtitle = "Gaming",
+                        subtitle = if (isAutoProfile && resolvedBaselineId == "performance") "Auto (AI)" else "Gaming",
                         accentColor = MaterialTheme.colorScheme.secondary,
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                         onContainerColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -633,7 +698,7 @@ private fun DashboardHeaderCard(
                     HeaderModeItem(
                         id = "extreme",
                         label = "Ekstrem",
-                        subtitle = "Maksimal",
+                        subtitle = if (isAutoProfile && resolvedBaselineId == "extreme") "Auto (AI)" else "Maksimal",
                         accentColor = SemanticDanger,
                         containerColor = MaterialTheme.colorScheme.errorContainer,
                         onContainerColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -652,7 +717,11 @@ private fun DashboardHeaderCard(
                             ) {
                                 rowItems.forEach { item ->
                                     val isPhysicallyActive = activeProfile.equals(item.id, ignoreCase = true)
-                                    val isSelected = if (isAutoProfile) (item.id == "balance") else isPhysicallyActive
+                                    val isSelected = when {
+                                        isDormant -> false
+                                        isAutoProfile -> item.id == resolvedBaselineId
+                                        else -> isPhysicallyActive
+                                    }
                                     val animatedBgColor by animateColorAsState(
                                         targetValue = if (isSelected) item.containerColor.copy(alpha = 0.78f) else MaterialTheme.colorScheme.surfaceContainerHigh,
                                         animationSpec = tween(durationMillis = 180),
@@ -777,6 +846,21 @@ private data class HeaderModeItem(
     val onContainerColor: Color,
     val icon: ImageVector
 )
+
+private fun formatHeaderSocLabel(rawSoc: String): String {
+    val clean = rawSoc.trim()
+    if (clean.isEmpty() || clean.equals("unknown", ignoreCase = true)) return ""
+    val parenContent = Regex("\\(([^)]+)\\)").find(clean)?.groupValues?.getOrNull(1)?.trim()
+    val candidate = (if (!parenContent.isNullOrBlank()) parenContent else clean)
+        .removePrefix("Qualcomm ")
+        .removePrefix("MediaTek ")
+        .removePrefix("Samsung ")
+        .removePrefix("Google ")
+        .removePrefix("UNISOC ")
+        .replace("Snapdragon ", "SD ")
+        .trim()
+    return candidate.ifBlank { clean }.take(18)
+}
 
 private fun Color.toHexLong(): Long {
     val a = (alpha * 255).toInt() and 0xFF

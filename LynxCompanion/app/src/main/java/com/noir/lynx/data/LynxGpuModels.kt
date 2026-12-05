@@ -683,6 +683,8 @@ data class LynxUiState(
     val hudStyle: Int = 1,
     val hudPinMiniFps: Boolean = false,
     val isAppAutomationActive: Boolean = false,
+    val automationActiveGameName: String? = null,
+    val automationBaselineProfile: String = "balance",
     // FKM Feature Parity Subsystems
     val voltageInfo: VoltageTableInfo = VoltageTableInfo(),
     val batteryHealthStats: BatteryHealthStats = BatteryHealthStats(),
