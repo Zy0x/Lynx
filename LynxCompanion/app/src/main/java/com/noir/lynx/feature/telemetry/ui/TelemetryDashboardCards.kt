@@ -45,8 +45,11 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -979,12 +982,6 @@ private fun TelemetryIntiClusterSummaryStrip(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-
-                            TelemetryProgressTrack(
-                                fraction = cluster.fraction,
-                                accent = cluster.accent,
-                                heightDp = 2f
-                            )
                         }
                     }
 
@@ -1030,7 +1027,7 @@ private fun TelemetryIntiCoreGrid(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 6.dp, vertical = 4.5.dp),
+                                .padding(horizontal = 6.dp, vertical = 5.dp),
                             horizontalAlignment = Alignment.Start
                         ) {
                             Row(
@@ -1047,47 +1044,65 @@ private fun TelemetryIntiCoreGrid(
                                     maxLines = 1,
                                     softWrap = false
                                 )
-                                Surface(
-                                    shape = RoundedCornerShape(3.5.dp),
-                                    color = core.accent.copy(alpha = 0.16f)
-                                ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(4.dp)
+                                            .clip(CircleShape)
+                                            .background(core.accent.copy(alpha = 0.85f))
+                                    )
+                                    Spacer(modifier = Modifier.width(3.dp))
                                     Text(
                                         text = core.shortCode,
-                                        fontSize = 8.sp,
+                                        fontSize = 8.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = core.accent,
-                                        modifier = Modifier.padding(horizontal = 3.5.dp, vertical = 0.5.dp),
                                         maxLines = 1,
                                         softWrap = false
                                     )
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.height(3.dp))
 
-                            Row(verticalAlignment = Alignment.Bottom) {
-                                Text(
-                                    text = if (core.isOnline) "${core.mhz}" else "OFF",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (core.isOnline) TextPrimary else TextTertiary,
-                                    style = tnumStyle,
-                                    lineHeight = 15.sp,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
+                            val coreClockText = buildAnnotatedString {
                                 if (core.isOnline) {
-                                    Text(
-                                        text = " MHz",
-                                        fontSize = 8.5.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = TextSecondary,
-                                        modifier = Modifier.padding(bottom = 1.5.dp, start = 1.5.dp),
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
+                                    withStyle(
+                                        SpanStyle(
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = TextPrimary
+                                        )
+                                    ) {
+                                        append("${core.mhz}")
+                                    }
+                                    withStyle(
+                                        SpanStyle(
+                                            fontSize = 8.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = TextSecondary
+                                        )
+                                    ) {
+                                        append(" MHz")
+                                    }
+                                } else {
+                                    withStyle(
+                                        SpanStyle(
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = TextTertiary
+                                        )
+                                    ) {
+                                        append("OFF")
+                                    }
                                 }
                             }
+                            Text(
+                                text = coreClockText,
+                                style = tnumStyle,
+                                maxLines = 1,
+                                softWrap = false
+                            )
 
                             Spacer(modifier = Modifier.height(3.5.dp))
 

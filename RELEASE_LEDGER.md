@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC558`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC559`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,19 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC559` (`versionCode: 1251`) — *2026-12-05*
+- **APK**: `LynxCompanion v3.4.164` (`versionCode: 20261610`)
+- **Commit Induk**: Branch `main` (`96063e82`, rilis `7.0.0-RC558`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `947F6AB5C385EDFFBBF0C4DA3266FF159F7AFD7D2F190919CCD988291516CF91` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (`TelemetryDashboardCards.kt`)**:
+  - Menyatukan angka dan satuan `MHz` pada tile `TelemetryIntiCoreGrid` menggunakan `AnnotatedString` (`SpanStyle`) agar rata pada satu *baseline* teks.
+  - Mengganti lencana blok `[L]`/`[B]` dengan indikator ringan `• L` / `• B` serta menghapus progress bar ganda di `TelemetryIntiClusterSummaryStrip`.
+- **Verifikasi Nyata**:
+  - JVM unit test (`testDebugUnitTest`): `131/131` tes lulus (`0` fail, `0` error, `0` skipped dari `32` berkas tes).
+  - Release APK build (`assembleRelease`): sukses (`1m 53s`, `v3.4.164`).
+  - Perangkat fisik **`192.168.1.7:5555`** (*Infinix X698*, `1080×2460`): mode `Inti` terverifikasi rapi pada **Light Mode** dan **Dark Mode**.
 
 ### `7.0.0-RC558` (`versionCode: 1250`) — *2026-12-05*
 - **APK**: `LynxCompanion v3.4.163` (`versionCode: 20261609`)

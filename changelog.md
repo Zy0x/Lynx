@@ -1,3 +1,15 @@
+# Lynx Universal [Perapian Tipografi Baseline MHz Inti, Indikator Kluster Minimalis & Strip Inti Ramping] 7.0.0-RC559
+Released on: 2026-12-05
+> Lynx Kernel Manager v3.4.164 (Bundled `lynxd rev=1251`)
+
+### Penyempurnaan Tipografi & Kontras Visual Mode `Inti` (`TelemetryDashboardCards.kt`)
+- **Penyelarasan Baseline `MHz` ([TelemetryDashboardCards.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/telemetry/ui/TelemetryDashboardCards.kt))**:
+  - Mengganti dua `Text` terpisah di tile inti (`TelemetryIntiCoreGrid`) menjadi satu `AnnotatedString` terpadu sehingga angka clock (`2000`) dan satuan (`MHz`) duduk rata di *baseline* teks yang sama tanpa efek melayang.
+- **Indikator Kluster Tenang & Penghapusan Bar Ganda**:
+  - Mengganti lencana blok kotak `[L]`/`[B]` pada sudut kanan 8 kotak inti dengan titik warna + huruf tipis (`• L` / `• B`) agar fokus tetap pada pembacaan clock.
+  - Menghapus progres bar ganda di bawah strip kluster (`TelemetryIntiClusterSummaryStrip`) pada mode `Inti` karena bar skala tiap inti sudah ditampilkan langsung pada grid `C0..CN` di bawahnya.
+- **Verifikasi**: `131/131` tes JVM lulus (`testDebugUnitTest`), build `assembleRelease` (`v3.4.164`) sukses, biner `lynxd` (`rev=1251`, `SHA256: 947F6AB5...CF91`) sinkron bit-identik di 4 lokasi, serta terverifikasi langsung pada **`192.168.1.7:5555`** (*Infinix X698*) dalam **Light Mode** maupun **Dark Mode**.
+
 # Lynx Universal [Hapus Redundansi GHz di Tile Inti (MHz Tunggal) & Label Little 6 Core] 7.0.0-RC558
 Released on: 2026-12-05
 > Lynx Kernel Manager v3.4.163 (Bundled `lynxd rev=1250`)
