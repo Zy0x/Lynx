@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -96,12 +97,36 @@ fun ChargingLiveTelemetryHeroCard(
     }
 
     val primaryAccent = MaterialTheme.colorScheme.primary
+    val secondaryAccent = MaterialTheme.colorScheme.secondary
+    val tertiaryAccent = MaterialTheme.colorScheme.tertiary
+    val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val bypassAccent = if (isDarkSurface) Color(0xFFC084FC) else Color(0xFF7E22CE)
     val heroAccent = when {
-        !isPlugged -> primaryAccent
+        !isPlugged -> when (activeMode) {
+            "hyper" -> SemanticWarn
+            "cool" -> secondaryAccent
+            "custom" -> tertiaryAccent
+            else -> primaryAccent
+        }
         isOvernightLatched || isLimitLatched -> SemanticSafe
-        isManualBypass -> SemanticWarn
-        activeMode == "hyper" -> SemanticDanger
+        isManualBypass -> bypassAccent
+        activeMode == "hyper" -> SemanticWarn
+        activeMode == "cool" -> secondaryAccent
+        activeMode == "custom" -> tertiaryAccent
         else -> primaryAccent
+    }
+
+    val targetSoc = if (isAutoCut) smartLimit else 100
+    val remainingPct = (targetSoc - curLevel).coerceAtLeast(0)
+    val fullCapMah = battDetails?.fullChargeCapacityMah?.takeIf { it in 500..20_000 }?.toFloat() ?: 0f
+    val chargeMaAbs = battDetails?.currentMa?.takeIf { it > 200 }?.toFloat() ?: 0f
+    val etaMin = if (isCharging && !isManualBypass && chargeMaAbs > 0f && fullCapMah > 0f && remainingPct > 0) {
+        kotlin.math.round((remainingPct / 100.0) * (fullCapMah / chargeMaAbs) * 60.0).toInt()
+    } else 0
+    val etaLabel = when {
+        etaMin in 1..59 -> "~${etaMin}m → $targetSoc%"
+        etaMin in 60..600 -> "~${etaMin / 60}j ${etaMin % 60}m → $targetSoc%"
+        else -> ""
     }
 
     val animatedAccent by animateColorAsState(
@@ -122,12 +147,12 @@ fun ChargingLiveTelemetryHeroCard(
 
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = BgHeroSurface,
+        color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(
             0.8.dp,
             Brush.verticalGradient(
                 listOf(
-                    animatedAccent.copy(alpha = 0.35f),
+                    animatedAccent.copy(alpha = 0.38f),
                     BorderSubtle
                 )
             )
@@ -206,7 +231,7 @@ fun ChargingLiveTelemetryHeroCard(
                     // Left Tile: Power (Watts) & Conversion Efficiency
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = BgElevated,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
                         border = BorderStroke(0.6.dp, BorderSubtle),
                         modifier = Modifier.weight(1f)
                     ) {
@@ -221,9 +246,9 @@ fun ChargingLiveTelemetryHeroCard(
                             Spacer(Modifier.height(2.dp))
                             val wattColor = when {
                                 !isPlugged -> TextPrimary
-                                isManualBypass -> SemanticWarn
+                                isManualBypass -> bypassAccent
                                 isOvernightLatched || isLimitLatched -> SemanticSafe
-                                battDetails.currentMa > 100 -> primaryAccent
+                                battDetails.currentMa > 100 -> animatedAccent
                                 else -> TextPrimary
                             }
                             val displayedWatt = if (!isPlugged) dischargingWatt else netWattDisplay
@@ -252,10 +277,10 @@ fun ChargingLiveTelemetryHeroCard(
                         }
                     }
 
-                    // Right Tile: Cell Voltage & Battery Level (%)
+                    // Right Tile: Cell Voltage & Battery Level (%) + ETA
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = BgElevated,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
                         border = BorderStroke(0.6.dp, BorderSubtle),
                         modifier = Modifier.weight(1f)
                     ) {
@@ -275,7 +300,7 @@ fun ChargingLiveTelemetryHeroCard(
                                 color = TextPrimary
                             )
                             Text(
-                                text = "Kapasitas $curLevel%",
+                                text = if (etaLabel.isNotEmpty()) "Kapasitas $curLevel% • $etaLabel" else "Kapasitas $curLevel%",
                                 fontSize = 11.sp,
                                 color = TextSecondary,
                                 maxLines = 1,
@@ -291,8 +316,11 @@ fun ChargingLiveTelemetryHeroCard(
                 samples = battDetails?.currentHistorySamples ?: emptyList(),
                 currentMa = battDetails?.currentMa ?: 0,
                 accentColor = when {
-                    isManualBypass -> SemanticWarn
-                    isPlugged && activeMode == "hyper" -> SemanticDanger
+                    isManualBypass -> bypassAccent
+                    isOvernightLatched || isLimitLatched -> SemanticSafe
+                    isPlugged && activeMode == "hyper" -> SemanticWarn
+                    isPlugged && activeMode == "cool" -> secondaryAccent
+                    isPlugged && activeMode == "custom" -> tertiaryAccent
                     else -> primaryAccent
                 }
             )
@@ -321,13 +349,15 @@ fun FastChargingControlCard(
     ) { resolveActiveChargingModeKey(uiState) }
 
     val primaryAccent = MaterialTheme.colorScheme.primary
+    val secondaryAccent = MaterialTheme.colorScheme.secondary
+    val tertiaryAccent = MaterialTheme.colorScheme.tertiary
     val modes = listOf(
         ChargingModeItem(
             id = "cool",
             title = stringResource(R.string.battery_mode_cool),
             sub = "Limit Arus ~1.0A",
             icon = Icons.Default.AcUnit,
-            accent = primaryAccent
+            accent = secondaryAccent
         ),
         ChargingModeItem(
             id = "standard",
@@ -341,14 +371,14 @@ fun FastChargingControlCard(
             title = stringResource(R.string.battery_mode_hyper),
             sub = "Daya Maksimal",
             icon = Icons.Default.Bolt,
-            accent = SemanticDanger
+            accent = SemanticWarn
         ),
         ChargingModeItem(
             id = "custom",
             title = stringResource(R.string.battery_mode_custom),
             sub = if (activeMode == "custom") "${state.charging.limitCurrentMa} mA" else "Atur Manual (mA)",
             icon = Icons.Default.Tune,
-            accent = primaryAccent
+            accent = tertiaryAccent
         )
     )
 
@@ -416,8 +446,8 @@ fun FastChargingControlCard(
             confirmLabel = stringResource(R.string.action_apply),
             dismissLabel = stringResource(R.string.action_cancel),
             icon = Icons.Default.Bolt,
-            isDestructive = true,
-            accentColor = SemanticDanger,
+            isDestructive = false,
+            accentColor = SemanticWarn,
             onConfirm = {
                 showHyperConfirmDialog = false
                 viewModel.setChargingMode("hyper")
@@ -443,12 +473,12 @@ private fun ChargingModeCard(
     modifier: Modifier = Modifier
 ) {
     val cardBg by animateColorAsState(
-        targetValue = if (isSelected) item.accent.copy(alpha = 0.12f) else BgCard,
+        targetValue = if (isSelected) item.accent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer,
         animationSpec = tween(durationMillis = 180),
         label = "charging_card_bg_${item.id}"
     )
     val borderStroke by animateColorAsState(
-        targetValue = if (isSelected) item.accent.copy(alpha = 0.35f) else BorderSubtle,
+        targetValue = if (isSelected) item.accent.copy(alpha = 0.42f) else BorderSubtle,
         animationSpec = tween(durationMillis = 180),
         label = "charging_card_border_${item.id}"
     )
@@ -468,8 +498,8 @@ private fun ChargingModeCard(
         ) {
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = if (isSelected) item.accent.copy(alpha = 0.12f) else BgElevated,
-                border = BorderStroke(0.8.dp, if (isSelected) item.accent.copy(alpha = 0.35f) else BorderSubtle),
+                color = if (isSelected) item.accent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(0.8.dp, if (isSelected) item.accent.copy(alpha = 0.40f) else BorderSubtle),
                 modifier = Modifier.size(36.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {

@@ -36,6 +36,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
@@ -91,11 +92,12 @@ fun ChargingHeroDisplayCard(
     val primaryAccent = if (accentColor != Color.Unspecified) accentColor else MaterialTheme.colorScheme.primary
     val secondaryAccent = MaterialTheme.colorScheme.secondary
     val tertiaryAccent = MaterialTheme.colorScheme.tertiary
+    val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val bypassAccent = if (isDarkSurface) Color(0xFFC084FC) else Color(0xFF7E22CE)
     val trackBgColor = MaterialTheme.colorScheme.surfaceContainerLowest
     val outlineSoft = BorderSubtle
     val tipCoreColor = TextPrimary
     val semanticWarn = SemanticWarn
-    val textSecondary = TextSecondary
     val context = LocalContext.current
     var osPlugged by remember { mutableStateOf(false) }
     var osCharging by remember { mutableStateOf(false) }
@@ -733,7 +735,22 @@ fun ChargingHeroDisplayCard(
 
     // Unified MD3-compatible semantic mode accent colors (consistent across Card Border, Header, Ring, Banner, & Pill)
     val hyperAccent = semanticWarn // Signature warm Hyper Amber/Orange tuned for both Dark & Light MD3
-    val modeInfo = remember(isPlugged, isBypass, isCharging, detectedProtocolName, liveWatts, activeChargingMode, isPropsSpoofed, chargingConfig.limitCurrentMa, primaryAccent, secondaryAccent, tertiaryAccent, hyperAccent, textSecondary) {
+    val targetSoc = if (chargingConfig.autoCutEnabled) chargingConfig.maxBatteryPercent.coerceIn(50, 100) else 100
+    val remainingPct = (targetSoc - baseLevel).coerceAtLeast(0)
+    val etaFullMah = if (fullChargeUah in 100_000L..30_000_000L) {
+        fullChargeUah / 1000f
+    } else {
+        batt.fullChargeCapacityMah.takeIf { it in 500..20_000 }?.toFloat() ?: 0f
+    }
+    val etaMinutes = if (isCharging && !isBypass && effectiveCurrentMa > 200f && etaFullMah > 0f && remainingPct > 0) {
+        ((remainingPct / 100.0) * (etaFullMah / effectiveCurrentMa) * 60.0).roundToInt()
+    } else 0
+    val etaDuration = when {
+        etaMinutes in 1..59 -> "~$etaMinutes mnt"
+        etaMinutes in 60..600 -> "~${etaMinutes / 60} jam ${etaMinutes % 60} mnt"
+        else -> ""
+    }
+    val modeInfo = remember(isPlugged, isBypass, isCharging, detectedProtocolName, baseLevel, batt.isSmartLimitLatched, etaDuration, activeChargingMode, isPropsSpoofed, chargingConfig.limitCurrentMa, chargingConfig.autoCutEnabled, targetSoc, primaryAccent, secondaryAccent, tertiaryAccent, hyperAccent, bypassAccent) {
         when {
             !isPlugged -> {
                 when (activeChargingMode) {
@@ -760,7 +777,11 @@ fun ChargingHeroDisplayCard(
                     )
                     else -> ChargingDisplayMode(
                         title = "MODE STANDAR",
-                        description = "Menggunakan daya baterai",
+                        description = if (chargingConfig.autoCutEnabled && targetSoc < 100) {
+                            "Daya baterai • Auto-Cut $targetSoc%"
+                        } else {
+                            "Menggunakan daya baterai"
+                        },
                         badgeColor = primaryAccent,
                         badgeBg = primaryAccent.copy(alpha = 0.14f),
                         icon = Icons.Default.BatteryStd
@@ -769,9 +790,9 @@ fun ChargingHeroDisplayCard(
             }
             isBypass -> ChargingDisplayMode(
                 title = "⚡ BYPASS CHARGING",
-                description = "Daya ke motherboard (0 mA)",
-                badgeColor = hyperAccent,
-                badgeBg = hyperAccent.copy(alpha = 0.14f),
+                description = "Daya ke motherboard (0 mA ke sel)",
+                badgeColor = bypassAccent,
+                badgeBg = bypassAccent.copy(alpha = 0.14f),
                 icon = Icons.Default.Shield
             )
             else -> {
@@ -782,9 +803,14 @@ fun ChargingHeroDisplayCard(
                     else -> primaryAccent
                 }
                 val badgeB = badgeCol.copy(alpha = 0.14f)
-                val baseDesc = if (liveWatts > 0.5f) {
-                    "Daya baterai • ${String.format(Locale.US, "%.1f", liveWatts)} W"
-                } else "Daya terhubung"
+                val isSmartCutLatched = chargingConfig.autoCutEnabled && targetSoc < 100 && batt.isSmartLimitLatched
+                val baseDesc = when {
+                    isSmartCutLatched -> "Auto-Cut $targetSoc% aktif"
+                    !isCharging && baseLevel >= 100 -> "Baterai penuh 100%"
+                    etaDuration.isNotEmpty() -> if (targetSoc < 100) "Estimasi $targetSoc%: $etaDuration" else "Estimasi penuh: $etaDuration"
+                    isCharging -> "Menghitung estimasi charging..."
+                    else -> "Daya terhubung"
+                }
                 val desc = if (isPropsSpoofed) "$baseDesc • 🛡️ Anti-Spoof" else baseDesc
                 ChargingDisplayMode(
                     title = detectedProtocolName,
@@ -853,7 +879,7 @@ fun ChargingHeroDisplayCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 11.dp)
+                .padding(horizontal = 12.dp, vertical = 9.dp)
         ) {
             // Header Row matching RC426 (rn7_check_now.png) uppercase sleek header + optional compact Detail link
             Row(
@@ -903,16 +929,16 @@ fun ChargingHeroDisplayCard(
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(6.dp))
 
-            // Horizontal Split: Ring Gauge on Left (114dp), Protocol Banner & Metrics 2x2 on Right
+            // Horizontal Split: Ring Gauge on Left (102dp), Protocol Banner & Compact Metrics 2x2 on Right
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Central Ring Gauge: Battery Percentage & Active Lynx Charging Mode
                 Box(
-                    modifier = Modifier.size(114.dp),
+                    modifier = Modifier.size(102.dp),
                     contentAlignment = Alignment.Center
                 ) {
                 key(ringAccent, secondaryAccent, tertiaryAccent, trackBgColor, outlineSoft, tipCoreColor) {
@@ -1080,12 +1106,12 @@ fun ChargingHeroDisplayCard(
                             }
                     )
 
-                    // Inner Dial Face (92dp matching RC426 / rn7_check_now.png)
+                    // Inner Dial Face (82dp compact dial matching shorter turbo card proportions)
                     val dialTop = MaterialTheme.colorScheme.surfaceContainerHigh
                     val dialBottom = MaterialTheme.colorScheme.surfaceContainerLowest
                     Box(
                         modifier = Modifier
-                            .size(92.dp)
+                            .size(82.dp)
                             .clip(CircleShape)
                             .background(
                                 Brush.radialGradient(
@@ -1114,21 +1140,21 @@ fun ChargingHeroDisplayCard(
                             ) {
                                 Text(
                                     text = integerStr,
-                                    fontSize = if (decimalStr.isNotEmpty()) 23.sp else 26.sp,
-                                    lineHeight = if (decimalStr.isNotEmpty()) 25.sp else 28.sp,
+                                    fontSize = if (decimalStr.isNotEmpty()) 21.sp else 24.sp,
+                                    lineHeight = if (decimalStr.isNotEmpty()) 23.sp else 26.sp,
                                     fontWeight = FontWeight.Black,
                                     color = TextPrimary,
                                     fontFamily = FontFamily.SansSerif,
                                     letterSpacing = (-0.8).sp
                                 )
                                 Row(
-                                    modifier = Modifier.padding(bottom = 3.dp, start = 1.dp),
+                                    modifier = Modifier.padding(bottom = 2.5.dp, start = 1.dp),
                                     verticalAlignment = Alignment.Bottom
                                 ) {
                                     if (decimalStr.isNotEmpty()) {
                                         Text(
                                             text = decimalStr,
-                                            fontSize = 11.sp,
+                                            fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = ringAccent,
                                             fontFamily = FontFamily.Monospace
@@ -1136,11 +1162,11 @@ fun ChargingHeroDisplayCard(
                                     }
                                     Text(
                                         text = "%",
-                                        fontSize = if (decimalStr.isNotEmpty()) 10.5.sp else 12.sp,
+                                        fontSize = if (decimalStr.isNotEmpty()) 10.sp else 11.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (isCharging || activeChargingMode == "hyper") ringAccent.copy(alpha = 0.85f) else TextSecondary.copy(alpha = 0.85f),
                                         fontFamily = FontFamily.SansSerif,
-                                        modifier = Modifier.padding(start = if (decimalStr.isNotEmpty()) 1.dp else 1.5.dp)
+                                        modifier = Modifier.padding(start = 1.dp)
                                     )
                                 }
                             }
@@ -1148,16 +1174,16 @@ fun ChargingHeroDisplayCard(
                             if (decimalStr.isNotEmpty()) {
                                 Text(
                                     text = "LIVE PRECISION",
-                                    fontSize = 6.5.sp,
-                                    lineHeight = 8.sp,
+                                    fontSize = 6.sp,
+                                    lineHeight = 7.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = TextTertiary,
-                                    letterSpacing = 0.5.sp,
+                                    letterSpacing = 0.4.sp,
                                     maxLines = 1
                                 )
                             }
 
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(1.5.dp))
 
                             val ringModeText = when {
                                 isBypass -> "BYPASS"
@@ -1174,20 +1200,20 @@ fun ChargingHeroDisplayCard(
                                 border = BorderStroke(0.75.dp, activePillColor.copy(alpha = 0.42f))
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                                    modifier = Modifier.padding(horizontal = 5.5.dp, vertical = 1.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
                                         imageVector = modeInfo.icon,
                                         contentDescription = localizedUiText("Ketuk untuk ubah mode"),
                                         tint = activePillColor,
-                                        modifier = Modifier.size(8.5.dp)
+                                        modifier = Modifier.size(8.dp)
                                     )
                                     Spacer(Modifier.width(2.dp))
                                     Text(
                                         text = ringModeText,
-                                        fontSize = 7.5.sp,
-                                        lineHeight = 10.sp,
+                                        fontSize = 7.sp,
+                                        lineHeight = 9.5.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = activePillColor,
                                         letterSpacing = 0.3.sp,
@@ -1201,14 +1227,14 @@ fun ChargingHeroDisplayCard(
                 }
                 }
 
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(10.dp))
 
-                // Right Column: Hardware Protocol / Mode Banner + 2x2 Bento Metrics Grid
+                // Right Column: Hardware Protocol / Mode Banner + Compact 2x2 Bento Metrics Grid
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    // Protocol / Power Source Banner (clean elevated container with subtle accent border, matching rn7_check_now.png)
+                    // Protocol / Power Source Banner (compact elevated container matching rn7_check_now.png)
                     Surface(
                         onClick = { showChargingModeModal = true },
                         shape = RoundedCornerShape(10.dp),
@@ -1220,12 +1246,12 @@ fun ChargingHeroDisplayCard(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(24.dp)
+                                    .size(22.dp)
                                     .clip(CircleShape)
                                     .background(modeInfo.badgeBg),
                                 contentAlignment = Alignment.Center
@@ -1234,14 +1260,15 @@ fun ChargingHeroDisplayCard(
                                     imageVector = modeInfo.icon,
                                     contentDescription = null,
                                     tint = modeInfo.badgeColor,
-                                    modifier = Modifier.size(13.dp)
+                                    modifier = Modifier.size(12.dp)
                                 )
                             }
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(Modifier.width(7.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = modeInfo.title,
                                     fontSize = 11.sp,
+                                    lineHeight = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary,
                                     maxLines = 1,
@@ -1249,7 +1276,8 @@ fun ChargingHeroDisplayCard(
                                 )
                                 Text(
                                     text = modeInfo.description,
-                                    fontSize = 9.sp,
+                                    fontSize = 9.5.sp,
+                                    lineHeight = 12.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = TextSecondary,
                                     maxLines = 1,
@@ -1262,16 +1290,16 @@ fun ChargingHeroDisplayCard(
                     // 2x2 Hardware Telemetry Bento Grid: Direct Battery Cell & Fuel Gauge Telemetry
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             MetricMiniTile(
                                 label = if (isCharging) "Daya Baterai" else "Konsumsi",
                                 value = "${String.format(Locale.US, "%.1f", liveWatts)} W",
-                                color = TextPrimary,
+                                color = if (isCharging && liveWatts >= 5f) ringAccent else TextPrimary,
                                 modifier = Modifier.weight(1f)
                             )
                             MetricMiniTile(
@@ -1284,7 +1312,7 @@ fun ChargingHeroDisplayCard(
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             MetricMiniTile(
                                 label = "Tegangan Sel",
@@ -1300,7 +1328,11 @@ fun ChargingHeroDisplayCard(
                                     rawCurrentMa > 0 -> "+${rawCurrentMa} mA"
                                     else -> "${rawCurrentMa} mA"
                                 },
-                                color = TextPrimary,
+                                color = when {
+                                    isBypass -> bypassAccent
+                                    isCharging -> ringAccent
+                                    else -> TextPrimary
+                                },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -1313,7 +1345,12 @@ fun ChargingHeroDisplayCard(
     if (showChargingModeModal) {
         QuickChargingModeModal(
             currentMode = if (isBypass || chargingConfig.bypassEnabled) "bypass" else activeChargingMode,
+            customLimitMa = chargingConfig.limitCurrentMa,
             accentColor = primaryAccent,
+            hyperAccent = hyperAccent,
+            coolAccent = secondaryAccent,
+            customAccent = tertiaryAccent,
+            bypassAccent = bypassAccent,
             onSelectMode = { mode ->
                 onSelectChargingMode?.invoke(mode)
             },
@@ -1359,7 +1396,12 @@ private fun RadioIndicator(
 @Composable
 private fun QuickChargingModeModal(
     currentMode: String,
+    customLimitMa: Int,
     accentColor: Color,
+    hyperAccent: Color,
+    coolAccent: Color,
+    customAccent: Color,
+    bypassAccent: Color,
     onSelectMode: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -1369,7 +1411,7 @@ private fun QuickChargingModeModal(
             title = "Mode Hyper",
             description = "Kecepatan pengisian maksimal dengan daya penuh",
             icon = Icons.Default.Bolt,
-            color = SemanticDanger
+            color = hyperAccent
         ),
         ChargingModeOption(
             id = "standard",
@@ -1381,22 +1423,31 @@ private fun QuickChargingModeModal(
         ChargingModeOption(
             id = "cool",
             title = "Mode Sejuk",
-            description = "Menjaga perangkat tetap dingin untuk keawetan baterai",
+            description = "Limit arus ~1.0A menjaga baterai tetap dingin",
             icon = Icons.Default.AcUnit,
-            color = accentColor
+            color = coolAccent
+        ),
+        ChargingModeOption(
+            id = "custom",
+            title = "Mode Kustom",
+            description = "Atur batas arus manual (${customLimitMa} mA)",
+            icon = Icons.Default.Tune,
+            color = customAccent
         ),
         ChargingModeOption(
             id = "bypass",
             title = "Bypass Baterai",
-            description = "Jika didukung perangkat, daya adaptor dialirkan ke sistem tanpa mengisi baterai.",
+            description = "Daya adaptor dialirkan ke mesin (0 mA ke sel)",
             icon = Icons.Default.Shield,
-            color = SemanticWarn
+            color = bypassAccent
         )
     )
 
     val currentModeColor = when (currentMode.lowercase()) {
-        "hyper" -> SemanticDanger
-        "bypass" -> SemanticWarn
+        "hyper" -> hyperAccent
+        "cool" -> coolAccent
+        "custom" -> customAccent
+        "bypass" -> bypassAccent
         else -> accentColor
     }
 
@@ -1416,7 +1467,7 @@ private fun QuickChargingModeModal(
                 .heightIn(max = screenHeightDp * 0.85f)
                 .padding(vertical = 16.dp),
             shape = RoundedCornerShape(24.dp),
-            color = BgModalSheet,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
             border = BorderStroke(1.dp, BorderGlass),
             shadowElevation = 0.dp
         ) {
@@ -1441,7 +1492,7 @@ private fun QuickChargingModeModal(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(CircleShape)
-                                .background(currentModeColor.copy(alpha = 0.12f)),
+                                .background(currentModeColor.copy(alpha = 0.14f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -1485,16 +1536,16 @@ private fun QuickChargingModeModal(
 
                 Spacer(Modifier.height(14.dp))
 
-                // Mode Selection Cards (Streamlined OEM Rows with Semantic Accents)
+                // Mode Selection Cards (MD3 Tonal Containers matching Dashboard Triad)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     modes.forEach { item ->
                         val isSelected = currentMode == item.id
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = if (isSelected) item.color.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            color = if (isSelected) item.color.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerLow,
                             border = BorderStroke(
                                 width = if (isSelected) 1.dp else 0.8.dp,
-                                color = if (isSelected) item.color.copy(alpha = 0.35f) else BorderSubtle
+                                color = if (isSelected) item.color.copy(alpha = 0.42f) else BorderSubtle
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1508,7 +1559,7 @@ private fun QuickChargingModeModal(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(
@@ -1516,7 +1567,7 @@ private fun QuickChargingModeModal(
                                         .size(36.dp)
                                         .clip(CircleShape)
                                         .background(
-                                            if (isSelected) item.color.copy(alpha = 0.12f)
+                                            if (isSelected) item.color.copy(alpha = 0.16f)
                                             else MaterialTheme.colorScheme.surfaceContainerLowest
                                         ),
                                     contentAlignment = Alignment.Center
@@ -1529,15 +1580,37 @@ private fun QuickChargingModeModal(
                                     )
                                 }
 
-                                Spacer(Modifier.width(13.dp))
+                                Spacer(Modifier.width(12.dp))
 
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = item.title,
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (isSelected) TextPrimary else TextPrimary.copy(alpha = 0.90f)
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = item.title,
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (isSelected) TextPrimary else TextPrimary.copy(alpha = 0.90f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (isSelected) {
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = item.color.copy(alpha = 0.16f),
+                                                border = BorderStroke(0.6.dp, item.color.copy(alpha = 0.40f))
+                                            ) {
+                                                Text(
+                                                    text = "AKTIF",
+                                                    fontSize = 9.5.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = item.color,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                                )
+                                            }
+                                        }
+                                    }
                                     Spacer(Modifier.height(2.dp))
                                     Text(
                                         text = item.description,
@@ -1547,7 +1620,7 @@ private fun QuickChargingModeModal(
                                     )
                                 }
 
-                                Spacer(Modifier.width(12.dp))
+                                Spacer(Modifier.width(10.dp))
 
                                 RadioIndicator(
                                     selected = isSelected,
@@ -1594,23 +1667,25 @@ private fun MetricMiniTile(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 6.dp),
+                .padding(horizontal = 6.dp, vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Text(
                 text = label,
-                fontSize = 9.5.sp,
+                fontSize = 9.sp,
+                lineHeight = 11.sp,
                 fontWeight = FontWeight.Medium,
                 color = TextTertiary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
             )
-            Spacer(Modifier.height(1.5.dp))
+            Spacer(Modifier.height(1.dp))
             Text(
                 text = value,
-                fontSize = 11.5.sp,
+                fontSize = 11.sp,
+                lineHeight = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = color,
                 fontFamily = FontFamily.Monospace,

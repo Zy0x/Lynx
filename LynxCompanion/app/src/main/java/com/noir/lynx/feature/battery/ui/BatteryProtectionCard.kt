@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Shield
@@ -52,6 +54,24 @@ fun BatteryProtectionCard(
     var showBypassWarningDialog by remember { mutableStateOf(false) }
     var showBypassRequiresChargerDialog by remember { mutableStateOf(false) }
     val primaryAccent = MaterialTheme.colorScheme.primary
+    val secondaryAccent = MaterialTheme.colorScheme.secondary
+    val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val bypassAccent = if (isDarkSurface) Color(0xFFC084FC) else Color(0xFF7E22CE)
+    val isBypassOn = state.charging.bypassEnabled && isPlugged
+    val isSmartCutOn = state.charging.autoCutEnabled
+    val isNightOn = state.charging.nightSleepGuardEnabled
+    val badgeLabel = when {
+        isBypassOn -> "Bypass Aktif"
+        isSmartCutOn -> "Auto-Cut ${state.charging.maxBatteryPercent}%"
+        isNightOn -> "Night 1.5A"
+        else -> "Guard ≥41°C"
+    }
+    val badgeColor = when {
+        isBypassOn -> bypassAccent
+        isSmartCutOn -> SemanticSafe
+        isNightOn -> secondaryAccent
+        else -> SemanticSafe
+    }
 
     LynxCard(
         title = stringResource(R.string.battery_protection_bypass_title),
@@ -61,24 +81,24 @@ fun BatteryProtectionCard(
         modifier = modifier,
         action = {
             Surface(
-                shape = RoundedCornerShape(6.dp),
-                color = SemanticSafe.copy(alpha = 0.12f),
-                border = BorderStroke(0.8.dp, SemanticSafe.copy(alpha = 0.35f))
+                shape = RoundedCornerShape(8.dp),
+                color = badgeColor.copy(alpha = 0.14f),
+                border = BorderStroke(0.8.dp, badgeColor.copy(alpha = 0.38f))
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Security,
+                        imageVector = if (isBypassOn) Icons.Default.Shield else Icons.Default.Security,
                         contentDescription = null,
-                        tint = SemanticSafe,
+                        tint = badgeColor,
                         modifier = Modifier.size(12.dp)
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = "Guard ≥41°C",
-                        color = SemanticSafe,
+                        text = badgeLabel,
+                        color = badgeColor,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -200,7 +220,7 @@ fun BatteryProtectionCard(
                         val isSelected = round(maxBatteryValue).toInt() == pct
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) primaryAccent.copy(alpha = 0.12f) else BgElevated,
+                            color = if (isSelected) primaryAccent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerLow,
                             border = BorderStroke(
                                 if (isSelected) 1.dp else 0.8.dp,
                                 if (isSelected) primaryAccent.copy(alpha = 0.35f) else BorderSubtle
@@ -267,7 +287,7 @@ fun BatteryProtectionCard(
             confirmLabel = stringResource(R.string.action_understand_activate),
             dismissLabel = stringResource(R.string.action_cancel),
             icon = Icons.Default.Warning,
-            accentColor = SemanticWarn,
+            accentColor = bypassAccent,
             onConfirm = {
                 showBypassWarningDialog = false
                 viewModel.setBypassCharging(true)
@@ -284,7 +304,7 @@ fun BatteryProtectionCard(
             confirmLabel = "Mengerti",
             dismissLabel = "Tutup",
             icon = Icons.Default.Warning,
-            accentColor = SemanticWarn,
+            accentColor = bypassAccent,
             onConfirm = { showBypassRequiresChargerDialog = false },
             onDismiss = { showBypassRequiresChargerDialog = false }
         )

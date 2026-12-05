@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC552`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC553`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,20 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC553` (`versionCode: 1245`) — *2026-12-05*
+- **APK**: `LynxCompanion v3.4.158` (`versionCode: 20261604`)
+- **Commit Induk**: Branch `main` (pendahulu `1b06a551`, rilis `7.0.0-RC552`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `CB587032D9CB549D3D3BE503458F679CA4E264B01C4FB3365FDF93837B946BFD` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (Dashboard Charging + Modal + Subscreen Battery)**:
+  - `ChargingHeroDisplayCard.kt`: memadatkan tinggi kartu Turbo (`102.dp`/`82.dp` dial, banner `vertical = 4.5.dp`, tile `vertical = 4.dp`), mengganti subteks banner saat charging menjadi **Estimasi Charging** (*mis.* `Estimasi penuh: ~6 mnt • 🛡️ Anti-Spoof`), mewarnai metrik *Daya Baterai* & *Arus Baterai* secara adaptif, dan merombak `QuickChargingModeModal` ke kontainer MD3 dengan 5 mode (*Hyper*, *Standar*, *Sejuk*, *Kustom*, *Bypass*) + badge `AKTIF`.
+  - `DashboardTabContent.kt`: menghost `CustomCurrentLimitDialog` langsung di Dashboard saat *Mode Kustom* dipilih dari modal cepat.
+  - `FastChargingControlCard.kt`, `ChargingSparklineWaveform.kt`, `BatteryProtectionCard.kt`, `BatteryHardwareCard.kt`, `TuningChargingCategory.kt`: menyelaraskan kontainer permukaan ke triad MD3 (`surfaceContainer*`), membedakan aksen 4 kartu mode, menambahkan ETA pada detail *Tegangan & Level Sel*, dan mengubah badge `BatteryProtectionCard` menjadi dinamis.
+- **Verifikasi Nyata**:
+  - JVM unit test (`testDebugUnitTest`): `131/131` tes lulus (`0` fail, `0` error, `0` skipped).
+  - Release APK build (`assembleRelease`): sukses (`2m 27s`, `v3.4.158`).
+  - Perangkat fisik **`192.168.0.162:5555`** (*Infinix X698*, `1080×2460`) saat **Live Charging**: terverifikasi visual pada Light Mode & Dark Mode (*Custom Terracotta* & *Forest Emerald*), popup `QuickChargingModeModal` 5 mode, dan subscreen `Battery & Charging`.
 
 ### `7.0.0-RC552` (`versionCode: 1244`) — *2026-12-05*
 - **APK**: `LynxCompanion v3.4.157` (`versionCode: 20261603`)

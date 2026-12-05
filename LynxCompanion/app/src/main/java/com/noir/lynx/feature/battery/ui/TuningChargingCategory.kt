@@ -61,7 +61,7 @@ fun TuningChargingCategory(
                 )
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = BgElevated,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                     border = BorderStroke(0.8.dp, BorderSubtle)
                 ) {
                     Text(

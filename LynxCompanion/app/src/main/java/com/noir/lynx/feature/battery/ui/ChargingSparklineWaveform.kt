@@ -32,7 +32,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.R
-import com.noir.lynx.designsystem.theme.BgSurfaceLowest
 import com.noir.lynx.designsystem.theme.BorderSubtle
 import com.noir.lynx.designsystem.theme.TextPrimary
 import com.noir.lynx.designsystem.theme.TextSecondary
@@ -49,7 +48,7 @@ fun ChargingSparklineWaveform(
 ) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = BgSurfaceLowest,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(0.6.dp, BorderSubtle),
         modifier = modifier.fillMaxWidth()
     ) {

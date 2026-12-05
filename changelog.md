@@ -1,3 +1,17 @@
+# Lynx Universal [Perombakan Menyeluruh Pengalaman Charging, ETA Penuh, Modal 5 Mode & Subscreen MD3 Triad] 7.0.0-RC553
+Released on: 2026-12-05
+> Lynx Kernel Manager v3.4.158 (Bundled `lynxd rev=1245`)
+
+### Pembaruan Ekosistem Pengisian Daya (`ChargingHeroDisplayCard`, `QuickChargingModeModal`, `FastChargingControlCard`, `BatteryProtectionCard`)
+- **Kartu Turbo Dashboard Ringkas + Subteks Estimasi Charging ([ChargingHeroDisplayCard.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/battery/ui/ChargingHeroDisplayCard.kt), [DashboardTabContent.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/DashboardTabContent.kt))**:
+  - Memadatkan tinggi kartu *Tampilan Pengisian Turbo* (~`26dp` lebih ringkas dengan dial **`102.dp`/`82.dp`**, padding banner `vertical = 4.5.dp`, dan tile 2×2 `vertical = 4.dp`) agar porsi layar Dashboard jauh lebih lapang.
+  - Mengganti subteks daya berulang pada banner saat charging menjadi **Estimasi Charging** (*mis.* `Estimasi penuh: ~6 mnt • 🛡️ Anti-Spoof` / `Estimasi 80%: ~18 mnt`), serta memberi aksen adaptif pada metrik *Daya Baterai* & *Arus Baterai*.
+- **`QuickChargingModeModal` 5 Mode MD3 + Kustom mA Langsung di Dashboard**:
+  - Memperbarui modal pemilih mode ke kontainer MD3 (`surfaceContainerHigh` / `surfaceContainerLow`) dengan badge `AKTIF`, warna seragam 5 mode (*Hyper* Amber, *Standar* Primary, *Sejuk* Secondary, *Kustom* Tertiary, *Bypass* Electric/Royal Violet), dan dukungan membuka `CustomCurrentLimitDialog` langsung dari Dashboard.
+- **Harmoni Subscreen `Battery & Charging` ([FastChargingControlCard.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/battery/ui/FastChargingControlCard.kt), [ChargingSparklineWaveform.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/battery/ui/ChargingSparklineWaveform.kt), [BatteryProtectionCard.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/battery/ui/BatteryProtectionCard.kt), [BatteryHardwareCard.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/battery/ui/BatteryHardwareCard.kt), [TuningChargingCategory.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/battery/ui/TuningChargingCategory.kt))**:
+  - Mengalihkan `ChargingLiveTelemetryHeroCard`, `ChargingSparklineWaveform`, `FastChargingControlCard`, `BatteryProtectionCard`, `BatteryHardwareCard`, dan `TuningChargingCategory` ke permukaan MD3 (`surfaceContainer` / `surfaceContainerLow` / `surfaceContainerLowest`), membedakan aksen keempat kartu mode secara triad MD3, menambah **ETA pengisian** di *Tegangan & Level Sel*, dan menjadikan badge kanan `BatteryProtectionCard` dinamis (*Bypass Aktif* / *Auto-Cut X%* / *Night 1.5A* / *Guard ≥41°C*).
+- **Verifikasi**: `131/131` tes JVM lulus (`testDebugUnitTest`), build `assembleRelease` (`v3.4.158`) sukses, biner `lynxd` (`rev=1245`, `SHA256: CB587032...6BFD`) sinkron bit-identik di 4 lokasi, serta terverifikasi langsung pada **`192.168.0.162:5555`** saat **Live Charging** di **Light Mode** maupun **Dark Mode**, termasuk `QuickChargingModeModal` 5 mode dan halaman detail `Battery & Charging`.
+
 # Lynx Universal [Pill Mode Rounded Compact di Dalam Dial Baterai & Verifikasi Live Charging] 7.0.0-RC552
 Released on: 2026-12-05
 > Lynx Kernel Manager v3.4.157 (Bundled `lynxd rev=1244`)

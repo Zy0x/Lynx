@@ -87,7 +87,7 @@ fun BatteryHardwareCard(
         // 1. State of Health (SoH) & Cell Degradation Hero Banner
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = BgElevated,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
             border = BorderStroke(0.8.dp, sohAccent.copy(alpha = 0.35f)),
             modifier = Modifier.fillMaxWidth()
         ) {

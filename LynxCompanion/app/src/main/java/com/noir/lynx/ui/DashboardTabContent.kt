@@ -7,6 +7,7 @@ import com.noir.lynx.designsystem.tweak.*
 import com.noir.lynx.designsystem.profile.*
 import com.noir.lynx.feature.battery.*
 import com.noir.lynx.feature.battery.ui.*
+import com.noir.lynx.feature.battery.ui.dialogs.CustomCurrentLimitDialog
 
 import android.os.Bundle
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -163,8 +164,11 @@ fun DashboardTabContent(
                     item(key = "charging_hero_display") {
                         val onSelectCharging = remember(viewModel) {
                             { mode: String ->
-                                if (mode == "bypass") viewModel.setBypassCharging(true)
-                                else viewModel.setChargingMode(mode)
+                                when (mode) {
+                                    "custom" -> viewModel.openCustomCurrentDialog()
+                                    "bypass" -> viewModel.setBypassCharging(true)
+                                    else -> viewModel.setChargingMode(mode)
+                                }
                             }
                         }
                         ChargingHeroDisplayCard(
@@ -352,6 +356,14 @@ fun DashboardTabContent(
                     item(key = "dashboard_bottom_spacer") {
                         Spacer(modifier = Modifier.height(130.dp).navigationBarsPadding())
                     }
+                }
+
+                if (uiState.isCustomCurrentDialogOpen) {
+                    CustomCurrentLimitDialog(
+                        currentLimitMa = state.charging.limitCurrentMa,
+                        onConfirm = { viewModel.setCustomCurrentLimit(it) },
+                        onDismiss = { viewModel.closeCustomCurrentDialog() }
+                    )
                 }
 }
 
