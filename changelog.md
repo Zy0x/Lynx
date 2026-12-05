@@ -1,3 +1,23 @@
+# Lynx Universal [Restorasi 1:1 Gaya Historis RC426 (`rn7_check_now.png`) + Keseragaman Aksen MD3 Dark/Light] 7.0.0-RC551
+Released on: 2026-12-05
+> Lynx Kernel Manager v3.4.156 (Bundled `lynxd rev=1243`)
+
+### Penyelarasan Penuh Kartu Status Baterai (`ChargingHeroDisplayCard.kt`)
+- **Layout, Header & Proporsi 1:1 `RC426` (`457f50b5`) + Tema MD3 ([ChargingHeroDisplayCard.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/battery/ui/ChargingHeroDisplayCard.kt))**:
+  - Mengembalikan header ikonik `TAMPILAN PENGISIAN TURBO` / `STATUS DAYA & BATERAI` disertai tautan ringkas `Detail ›` di kanan, serta menyelaraskan ukuran dial ke **`114.dp`** (`92.dp` dial dalam) dengan pill mode permanen (`icon + HYPER / STANDARD / COOL / CUSTOM / BYPASS`) dan label `LIVE PRECISION` agar sejajar penuh dengan tinggi banner + kisi 2×2.
+  - Menyeragamkan aksen warna mode across seluruh elemen kartu (*border kartu, ikon header, cincin gauge, ikon & border banner, dan pill mode*): **Hyper/Bypass** memakai aksen Amber/Oranye MD3 high-contrast di Dark & Light Mode, **Standar** mengikuti `primaryAccent` tema MD3 aktif, **Sejuk** mengikuti `secondaryAccent`, dan **Kustom** mengikuti `tertiaryAccent`.
+- **Verifikasi**: `131/131` tes JVM lulus (`testDebugUnitTest`), build `assembleRelease` (`v3.4.156`) sukses, biner `lynxd` (`rev=1243`, `SHA256: BFFC5A67...6DDE`) sinkron bit-identik di 4 lokasi, serta terverifikasi langsung pada **`192.168.0.162:5555`** (*Infinix X698*) dalam **Dark Mode** maupun **Light Mode** (*Forest Emerald*).
+
+# Lynx Universal [Penyelarasan Presisi Kartu Status Baterai 1:1 Gaya Historis + Mode Pill Permanen] 7.0.0-RC550
+Released on: 2026-12-05
+> Lynx Kernel Manager v3.4.155 (Bundled `lynxd rev=1242`)
+
+### Penyelarasan Dial Baterai & Banner (`ChargingHeroDisplayCard.kt`)
+- **Identik dengan Desain Historis `457f50b5` + MD3 Dark/Light ([ChargingHeroDisplayCard.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/battery/ui/ChargingHeroDisplayCard.kt))**:
+  - Menyetel dial ring ke **`106.dp`** (dial dalam **`86.dp`**) dengan persentase proporsional, label `LIVE PRECISION` saat presisi desimal aktif, serta kapsul outline bertint aksen (`icon + HYPER / STANDARD / COOL / CUSTOM / BYPASS`) permanen di dalam lingkaran baterai.
+  - Mengembalikan banner protokol/mode bergaya `surfaceContainerLow` 1 baris bersih berborder tipis di atas 4 kotak (*Konsumsi* / *Daya Baterai*, *Suhu Baterai*, *Tegangan Sel*, *Arus Baterai*) sesuai tangkapan layar referensi `rn7_check_now.png`.
+- **Verifikasi**: `131/131` tes JVM lulus (`testDebugUnitTest`), build `assembleRelease` (`v3.4.155`) sukses, biner `lynxd` (`rev=1242`, `SHA256: 4EAAD405...4510`) sinkron bit-identik di 4 lokasi, serta terverifikasi langsung pada **`192.168.0.162:5555`** (*Infinix X698*) dalam **Dark Mode** maupun **Light Mode** (*Forest Emerald*).
+
 # Lynx Universal [Restorasi Penuh Kartu Status Baterai Sesuai Versi 7.0.0-RC544] 7.0.0-RC549
 Released on: 2026-12-05
 > Lynx Kernel Manager v3.4.154 (Bundled `lynxd rev=1241`)

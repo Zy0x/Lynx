@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC549`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-05` (`7.0.0-RC551`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,31 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC551` (`versionCode: 1243`) — *2026-12-05*
+- **APK**: `LynxCompanion v3.4.156` (`versionCode: 20261602`)
+- **Commit Induk**: Branch `main` (pendahulu `c8704811` / penyesuaian pasca `e349d169`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `BFFC5A677EEA192366A1C1480E23398ED716BA1EA93C00C84051B6FE624A6DDE` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (`ChargingHeroDisplayCard.kt`)**:
+  - Mengembalikan struktur visual, header (`TAMPILAN PENGISIAN TURBO` / `STATUS DAYA & BATERAI` + `Detail ›`), dial `114.dp`/`92.dp`, pill outline di dalam lingkaran (`HYPER`, `STANDARD`, `COOL`, `CUSTOM`, `BYPASS`), label `LIVE PRECISION`, banner 1 baris `surfaceContainerLow`, dan kotak metrik ringkas (`vertical = 6.dp`, label `9.5.sp`) mengikuti `457f50b5` (`rn7_check_now.png`).
+  - Menyeragamkan warna aksen mode (`modeInfo.badgeColor == ringAccent`) secara adaptif di tema MD3 Dark & Light (*Hyper/Bypass* = Amber/Oranye hangat, *Standar* = `primaryAccent`, *Sejuk* = `secondaryAccent`, *Kustom* = `tertiaryAccent`).
+- **Verifikasi Nyata**:
+  - JVM unit test (`testDebugUnitTest`): `131/131` tes lulus (`0` fail, `0` error, `0` skipped) dalam `1m 33s` (termasuk Cargo build `lynxd` `18.12s`).
+  - Release APK build (`assembleRelease`): sukses (`1m 49s`, `v3.4.156`).
+  - Perangkat fisik **`192.168.0.162:5555`** (*Infinix X698*, `1080×2460`): terverifikasi visual pada Dark Mode & Light Mode (*Forest Emerald*).
+
+### `7.0.0-RC550` (`versionCode: 1242`) — *2026-12-05*
+- **APK**: `LynxCompanion v3.4.155` (`versionCode: 20261601`)
+- **Commit Induk**: Branch `main` (pendahulu `e349d169`, rilis `7.0.0-RC549`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `4EAAD4058E384ED7818D6FF50D667559735BFC86AF7E293CB0D81C8FAD7C4510` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (`ChargingHeroDisplayCard.kt`)**:
+  - Penyelarasan 1:1 dengan desain historis `457f50b5` (`rn7_check_now.png`) pada tema MD3 Dark/Light: dial baterai `106.dp` / `86.dp`, pill outline **icon + `HYPER` / `STANDARD` / `COOL` / `CUSTOM` / `BYPASS`** permanen di dalam lingkaran, label `LIVE PRECISION` saat presisi desimal aktif, serta banner protokol/mode `surfaceContainerLow` 1 baris bersih berborder tipis di atas 4 kotak (*Konsumsi* / *Daya Baterai*, *Suhu Baterai*, *Tegangan Sel*, *Arus Baterai*).
+- **Verifikasi Nyata**:
+  - JVM unit test (`testDebugUnitTest`): `131/131` tes lulus (`0` fail, `0` error, `0` skipped) dalam `1m 21s` (termasuk Cargo build `lynxd` `18.62s`).
+  - Release APK build (`assembleRelease`): sukses (`1m 52s`, `v3.4.155`).
+  - Perangkat fisik **`192.168.0.162:5555`** (*Infinix X698*, `1080×2460`): terverifikasi visual pada Dark Mode & Light Mode (*Forest Emerald*).
 
 ### `7.0.0-RC549` (`versionCode: 1241`) — *2026-12-05*
 - **APK**: `LynxCompanion v3.4.154` (`versionCode: 20261600`)
