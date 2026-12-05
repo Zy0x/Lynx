@@ -1,3 +1,18 @@
+# Lynx Universal [Penyempurnaan Clock Hardware (Tab Mini Header, Mode Ringkas GPU+CPU Murni, Hirarki Kluster 2+1 & Inti Maks Clock/Scheduler)] 7.0.0-RC556
+Released on: 2026-12-05
+> Lynx Kernel Manager v3.4.161 (Bundled `lynxd rev=1248`)
+
+### Penyempurnaan Kartu `Clock Hardware` (`TelemetryDashboardCards.kt`)
+- **Judul & Tab Mini Sejajar Header ([TelemetryDashboardCards.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/telemetry/ui/TelemetryDashboardCards.kt))**:
+  - Mengubah judul kartu menjadi **`Clock Hardware`** dan memindahkan pengalih **`Ringkas | Kluster | Inti`** ke kapsul mini (`TelemetryMiniModeSwitch`) sejajar di pojok kanan header untuk menghilangkan bar tab kedua dan menjaga ritme visual Dashboard tetap ringkas.
+- **Mode `Ringkas` GPU & CPU Murni (`HardwareMainHeroRow`)**:
+  - Menyederhanakan mode `Ringkas` menjadi 2 kartu simetris (**`Grafis (GPU)`** dan **`Prosesor (CPU)`**) dengan pemisahan tegas zona Clock (`MHz` / `GHz` 2 desimal `1.50 GHz`–`2.05 GHz`) dan zona Beban di bawah (`TelemetryProgressTrack` + pill beban murni), tanpa equalizer atau daftar kluster.
+- **Mode `Kluster` Konsisten & Hirarki Kompak**:
+  - Menampilkan kartu utama `GPU | CPU` identik di atas bento grid kluster `2+1` (3 kluster) / `1×2` / `2×2` dengan proporsi sub-kartu kluster (`TelemetryKlusterGrid`) yang lebih ramping (~`16 sp` clock `GHz`, `MHz`, `min-max MHz`, serta governor `schedutil`) agar tetap berada di bawah hirarki kartu utama GPU/CPU.
+- **Mode `Inti` Lengkap (`TelemetryIntiClusterSummaryStrip` + `TelemetryIntiCoreGrid`)**:
+  - Menggabungkan kartu utama `GPU | CPU`, strip ringkas kluster adaptif (`2+1`/`2×2`) berisi **clock aktif, `Maks <clock>`, dan scheduler/governor**, serta matriks 4-kolom per inti (`C0..CN`).
+- **Verifikasi**: `131/131` tes JVM lulus (`testDebugUnitTest`), build `assembleRelease` (`v3.4.161`) sukses, biner `lynxd` (`rev=1248`, `SHA256: 6D25CA94...CABF`) sinkron bit-identik di 4 lokasi, dan terverifikasi visual pada **`192.168.1.7:5555`** (*Infinix X698*) di **Light Mode** maupun **Dark Mode** untuk ketiga tab.
+
 # Lynx Universal [Perombakan Telemetri & Clock Hardware Option 5 (Ringkas | Kluster | Inti) Presisi GHz & Multi-Kluster Dinamis] 7.0.0-RC555
 Released on: 2026-12-05
 > Lynx Kernel Manager v3.4.160 (Bundled `lynxd rev=1247`)

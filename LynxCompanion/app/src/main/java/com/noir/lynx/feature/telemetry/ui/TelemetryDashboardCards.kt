@@ -270,22 +270,23 @@ fun TelemetryGaugesCard(
     val (clusterSummaries, coreItems) = buildHardwareTelemetrySnapshot(tel, clusters, cpuCores)
     val effectiveGpuLoad = (if (gpuLoad > 0) gpuLoad else tel.gpuBusy).coerceIn(0, 100)
     val peakCpuKhz = (coreItems.maxOfOrNull { it.freqKhz } ?: tel.cpu.maxOrNull() ?: 0L)
+    val onlineCount = coreItems.count { it.isOnline }
+    val totalCores = coreItems.size.coerceAtLeast(1)
 
     LynxCard(
-        title = "Telemetri & Clock Hardware",
+        title = "Clock Hardware",
         icon = Icons.Default.Speed,
         accentColor = MaterialTheme.colorScheme.primary,
         iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
         iconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        compact = true
+        compact = true,
+        action = {
+            TelemetryMiniModeSwitch(
+                selected = selectedMode,
+                onSelect = { selectedMode = it }
+            )
+        }
     ) {
-        TelemetryModeSegmentedSwitch(
-            selected = selectedMode,
-            onSelect = { selectedMode = it }
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
         AnimatedContent(
             targetState = selectedMode,
             transitionSpec = {
@@ -294,97 +295,119 @@ fun TelemetryGaugesCard(
             label = "TelemetryViewModeTransition"
         ) { mode ->
             when (mode) {
-                TelemetryViewMode.RINGKAS -> TelemetryRingkasContent(
-                    gpuFreqMhz = tel.gpuFreq,
-                    gpuLoad = effectiveGpuLoad,
-                    gpuArchLabel = gpuArchLabel,
-                    peakCpuKhz = peakCpuKhz,
-                    cpuLoad = cpuLoad.coerceIn(0, 100),
-                    clusterSummaries = clusterSummaries,
-                    coreItems = coreItems,
-                    onOpenGpu = onOpenGpu,
-                    onOpenCpu = onOpenCpu
-                )
-                TelemetryViewMode.KLUSTER -> TelemetryKlusterContent(
-                    gpuFreqMhz = tel.gpuFreq,
-                    gpuLoad = effectiveGpuLoad,
-                    peakCpuKhz = peakCpuKhz,
-                    cpuLoad = cpuLoad.coerceIn(0, 100),
-                    clusterSummaries = clusterSummaries,
-                    onOpenGpu = onOpenGpu,
-                    onOpenCpu = onOpenCpu
-                )
-                TelemetryViewMode.INTI -> TelemetryIntiContent(
-                    gpuFreqMhz = tel.gpuFreq,
-                    gpuLoad = effectiveGpuLoad,
-                    peakCpuKhz = peakCpuKhz,
-                    cpuLoad = cpuLoad.coerceIn(0, 100),
-                    coreItems = coreItems,
-                    onOpenGpu = onOpenGpu,
-                    onOpenCpu = onOpenCpu
-                )
+                TelemetryViewMode.RINGKAS -> {
+                    HardwareMainHeroRow(
+                        gpuFreqMhz = tel.gpuFreq,
+                        gpuLoad = effectiveGpuLoad,
+                        gpuArchLabel = gpuArchLabel,
+                        peakCpuKhz = peakCpuKhz,
+                        cpuLoad = cpuLoad.coerceIn(0, 100),
+                        onlineCores = onlineCount,
+                        totalCores = totalCores,
+                        onOpenGpu = onOpenGpu,
+                        onOpenCpu = onOpenCpu
+                    )
+                }
+                TelemetryViewMode.KLUSTER -> {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        HardwareMainHeroRow(
+                            gpuFreqMhz = tel.gpuFreq,
+                            gpuLoad = effectiveGpuLoad,
+                            gpuArchLabel = gpuArchLabel,
+                            peakCpuKhz = peakCpuKhz,
+                            cpuLoad = cpuLoad.coerceIn(0, 100),
+                            onlineCores = onlineCount,
+                            totalCores = totalCores,
+                            onOpenGpu = onOpenGpu,
+                            onOpenCpu = onOpenCpu
+                        )
+                        TelemetryKlusterGrid(
+                            clusterSummaries = clusterSummaries,
+                            onOpenCpu = onOpenCpu
+                        )
+                    }
+                }
+                TelemetryViewMode.INTI -> {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        HardwareMainHeroRow(
+                            gpuFreqMhz = tel.gpuFreq,
+                            gpuLoad = effectiveGpuLoad,
+                            gpuArchLabel = gpuArchLabel,
+                            peakCpuKhz = peakCpuKhz,
+                            cpuLoad = cpuLoad.coerceIn(0, 100),
+                            onlineCores = onlineCount,
+                            totalCores = totalCores,
+                            onOpenGpu = onOpenGpu,
+                            onOpenCpu = onOpenCpu
+                        )
+                        TelemetryIntiClusterSummaryStrip(
+                            clusterSummaries = clusterSummaries,
+                            onOpenCpu = onOpenCpu
+                        )
+                        TelemetryIntiCoreGrid(
+                            coreItems = coreItems,
+                            onOpenCpu = onOpenCpu
+                        )
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun TelemetryModeSegmentedSwitch(
+private fun TelemetryMiniModeSwitch(
     selected: TelemetryViewMode,
     onSelect: (TelemetryViewMode) -> Unit
 ) {
-    val outerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f)
+    val outerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f)
     val outerBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
 
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(10.dp),
         color = outerColor,
-        border = BorderStroke(0.8.dp, outerBorder),
-        modifier = Modifier.fillMaxWidth()
+        border = BorderStroke(0.7.dp, outerBorder)
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            modifier = Modifier.padding(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             TelemetryViewMode.entries.forEach { mode ->
                 val isSelected = selected == mode
                 val bgColor by animateColorAsState(
                     targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                    animationSpec = tween(180),
-                    label = "SegmentBg"
+                    animationSpec = tween(160),
+                    label = "MiniTabBg"
                 )
                 val borderColor by animateColorAsState(
                     targetValue = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f) else Color.Transparent,
-                    animationSpec = tween(180),
-                    label = "SegmentBorder"
+                    animationSpec = tween(160),
+                    label = "MiniTabBorder"
                 )
                 val textColor by animateColorAsState(
                     targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else TextSecondary,
-                    animationSpec = tween(180),
-                    label = "SegmentText"
+                    animationSpec = tween(160),
+                    label = "MiniTabText"
                 )
 
                 Surface(
                     onClick = { onSelect(mode) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 38.dp),
-                    shape = RoundedCornerShape(11.dp),
+                    modifier = Modifier.heightIn(min = 28.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = bgColor,
-                    border = if (isSelected) BorderStroke(0.8.dp, borderColor) else null
+                    border = if (isSelected) BorderStroke(0.6.dp, borderColor) else null
                 ) {
                     Box(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = mode.label,
-                            fontSize = 12.sp,
+                            fontSize = 10.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             color = textColor,
+                            letterSpacing = (-0.15).sp,
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Clip
@@ -397,14 +420,14 @@ private fun TelemetryModeSegmentedSwitch(
 }
 
 @Composable
-private fun TelemetryRingkasContent(
+private fun HardwareMainHeroRow(
     gpuFreqMhz: Int,
     gpuLoad: Int,
     gpuArchLabel: String,
     peakCpuKhz: Long,
     cpuLoad: Int,
-    clusterSummaries: List<ResolvedClusterTelemetry>,
-    coreItems: List<ResolvedCoreTelemetry>,
+    onlineCores: Int,
+    totalCores: Int,
     onOpenGpu: (() -> Unit)?,
     onOpenCpu: (() -> Unit)?
 ) {
@@ -423,7 +446,7 @@ private fun TelemetryRingkasContent(
             .height(IntrinsicSize.Max),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // GPU Bento Box (Upper = Clock, Lower = Pure Load)
+        // GPU Main Card (Upper = Clock MHz, Lower = Load Track + Pure Load Pill)
         val gpuInner: @Composable () -> Unit = {
             Column(
                 modifier = Modifier
@@ -454,7 +477,6 @@ private fun TelemetryRingkasContent(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                // Clock Zone
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         text = if (gpuFreqMhz > 0) "$gpuFreqMhz" else "—",
@@ -481,12 +503,11 @@ private fun TelemetryRingkasContent(
                 Spacer(modifier = Modifier.weight(1f))
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Distinct Load Zone (Bar + Pure Load Pill)
                 TelemetryProgressTrack(
                     fraction = (gpuLoad / 100f).coerceIn(0f, 1f),
                     accent = gpuAccent
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(5.dp))
                 TelemetryPureLoadPill(
                     loadPercent = gpuLoad,
                     rightText = gpuArchLabel.ifBlank { "GPU" },
@@ -505,8 +526,8 @@ private fun TelemetryRingkasContent(
                     .weight(1f)
                     .fillMaxHeight(),
                 shape = RoundedCornerShape(14.dp),
-                color = gpuContainer.copy(alpha = 0.22f),
-                border = BorderStroke(0.8.dp, gpuAccent.copy(alpha = 0.28f)),
+                color = gpuContainer.copy(alpha = 0.24f),
+                border = BorderStroke(0.9.dp, gpuAccent.copy(alpha = 0.30f)),
                 content = gpuInner
             )
         } else {
@@ -515,16 +536,13 @@ private fun TelemetryRingkasContent(
                     .weight(1f)
                     .fillMaxHeight(),
                 shape = RoundedCornerShape(14.dp),
-                color = gpuContainer.copy(alpha = 0.22f),
-                border = BorderStroke(0.8.dp, gpuAccent.copy(alpha = 0.28f)),
+                color = gpuContainer.copy(alpha = 0.24f),
+                border = BorderStroke(0.9.dp, gpuAccent.copy(alpha = 0.30f)),
                 content = gpuInner
             )
         }
 
-        // CPU Bento Box (Upper = Clock + Equalizer + Cluster Clocks, Lower = Pure Load + Core Count)
-        val onlineCount = coreItems.count { it.isOnline }
-        val totalCores = coreItems.size.coerceAtLeast(1)
-
+        // CPU Main Card (Upper = Peak GHz Clock, Lower = Load Track + Pure Load Pill)
         val cpuInner: @Composable () -> Unit = {
             Column(
                 modifier = Modifier
@@ -555,7 +573,6 @@ private fun TelemetryRingkasContent(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                // Clock Hero (2-decimal GHz for precise readability, e.g. 1.57 GHz)
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         text = if (peakCpuKhz > 0L) formatClockGhz(peakCpuKhz) else "—",
@@ -579,49 +596,17 @@ private fun TelemetryRingkasContent(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(6.dp))
-
-                // N-Core Mini Equalizer colored by cluster role
-                CpuMiniEqualizerStrip(cores = coreItems)
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                // Cluster Clock Matrix (ONLY Clocks, 2-per-row -> ZERO truncation for 1-4 clusters)
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    clusterSummaries.chunked(2).forEach { rowClusters ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            rowClusters.forEach { cluster ->
-                                val isSingleSpan = rowClusters.size == 1
-                                val chipLabel = if (isSingleSpan) {
-                                    "${cluster.displayTitle} ${formatClockGhz(cluster.peakKhz)}G"
-                                } else {
-                                    "${cluster.shortCode} ${formatClockGhz(cluster.peakKhz)}G"
-                                }
-                                ClusterClockMicroChip(
-                                    text = chipLabel,
-                                    accent = cluster.accent,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-                    }
-                }
-
                 Spacer(modifier = Modifier.weight(1f))
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Distinct Load Zone (Bar + Pure Load Pill — never mixed with clocks)
                 TelemetryProgressTrack(
                     fraction = (cpuLoad / 100f).coerceIn(0f, 1f),
                     accent = cpuAccent
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(5.dp))
                 TelemetryPureLoadPill(
                     loadPercent = cpuLoad,
-                    rightText = "${onlineCount}/${totalCores} Inti",
+                    rightText = "${onlineCores}/${totalCores} Inti",
                     dotColor = cpuAccent,
                     containerColor = cpuContainer.copy(alpha = 0.65f),
                     borderColor = cpuAccent.copy(alpha = 0.25f),
@@ -637,8 +622,8 @@ private fun TelemetryRingkasContent(
                     .weight(1f)
                     .fillMaxHeight(),
                 shape = RoundedCornerShape(14.dp),
-                color = cpuContainer.copy(alpha = 0.24f),
-                border = BorderStroke(0.8.dp, cpuAccent.copy(alpha = 0.28f)),
+                color = cpuContainer.copy(alpha = 0.26f),
+                border = BorderStroke(0.9.dp, cpuAccent.copy(alpha = 0.30f)),
                 content = cpuInner
             )
         } else {
@@ -647,87 +632,9 @@ private fun TelemetryRingkasContent(
                     .weight(1f)
                     .fillMaxHeight(),
                 shape = RoundedCornerShape(14.dp),
-                color = cpuContainer.copy(alpha = 0.24f),
-                border = BorderStroke(0.8.dp, cpuAccent.copy(alpha = 0.28f)),
+                color = cpuContainer.copy(alpha = 0.26f),
+                border = BorderStroke(0.9.dp, cpuAccent.copy(alpha = 0.30f)),
                 content = cpuInner
-            )
-        }
-    }
-}
-
-@Composable
-private fun CpuMiniEqualizerStrip(cores: List<ResolvedCoreTelemetry>) {
-    Surface(
-        shape = RoundedCornerShape(7.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(22.dp)
-                .padding(horizontal = 5.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-            verticalAlignment = Alignment.Bottom
-        ) {
-            cores.forEach { core ->
-                val animatedFraction by animateFloatAsState(
-                    targetValue = if (core.isOnline) core.fraction.coerceIn(0.18f, 1f) else 0.12f,
-                    animationSpec = tween(220),
-                    label = "EqBar${core.coreId}"
-                )
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(animatedFraction)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(
-                            if (core.isOnline) core.accent.copy(alpha = 0.90f)
-                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                        )
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ClusterClockMicroChip(
-    text: String,
-    accent: Color,
-    modifier: Modifier = Modifier
-) {
-    val tnumStyle = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(6.dp),
-        color = accent.copy(alpha = 0.13f),
-        border = BorderStroke(0.6.dp, accent.copy(alpha = 0.28f))
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 3.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(4.dp)
-                    .clip(CircleShape)
-                    .background(accent)
-            )
-            Spacer(modifier = Modifier.width(3.dp))
-            Text(
-                text = text,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary,
-                letterSpacing = (-0.15).sp,
-                style = tnumStyle,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Clip
             )
         }
     }
@@ -736,7 +643,8 @@ private fun ClusterClockMicroChip(
 @Composable
 private fun TelemetryProgressTrack(
     fraction: Float,
-    accent: Color
+    accent: Color,
+    heightDp: Float = 3.5f
 ) {
     val animated by animateFloatAsState(
         targetValue = fraction.coerceIn(0f, 1f),
@@ -746,7 +654,7 @@ private fun TelemetryProgressTrack(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(3.5.dp)
+            .height(heightDp.dp)
             .clip(RoundedCornerShape(2.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f))
     ) {
@@ -823,171 +731,26 @@ private fun TelemetryPureLoadPill(
 }
 
 @Composable
-private fun CompactGpuCpuSummaryBar(
-    gpuFreqMhz: Int,
-    gpuLoad: Int,
-    peakCpuKhz: Long,
-    cpuLoad: Int,
-    onOpenGpu: (() -> Unit)?,
-    onOpenCpu: (() -> Unit)?
-) {
-    val tnumStyle = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
-    val gpuAccent = MaterialTheme.colorScheme.primary
-    val cpuAccent = MaterialTheme.colorScheme.tertiary
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        val gpuStrip: @Composable () -> Unit = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 9.dp, vertical = 7.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(gpuAccent)
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = if (gpuFreqMhz > 0) "GPU ${gpuFreqMhz}M" else "GPU —",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary,
-                        style = tnumStyle,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-                Text(
-                    text = if (gpuLoad > 0) "Beban ${gpuLoad}%" else "Siaga",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = gpuAccent,
-                    style = tnumStyle,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
-        }
-
-        if (onOpenGpu != null) {
-            Surface(
-                onClick = onOpenGpu,
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.24f),
-                border = BorderStroke(0.7.dp, gpuAccent.copy(alpha = 0.28f)),
-                content = gpuStrip
-            )
-        } else {
-            Surface(
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.24f),
-                border = BorderStroke(0.7.dp, gpuAccent.copy(alpha = 0.28f)),
-                content = gpuStrip
-            )
-        }
-
-        val cpuStrip: @Composable () -> Unit = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 9.dp, vertical = 7.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(cpuAccent)
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = if (peakCpuKhz > 0L) "CPU ${formatClockGhz(peakCpuKhz)}G" else "CPU —",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary,
-                        style = tnumStyle,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-                Text(
-                    text = if (cpuLoad > 0) "Beban ${cpuLoad}%" else "Siaga",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = cpuAccent,
-                    style = tnumStyle,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
-        }
-
-        if (onOpenCpu != null) {
-            Surface(
-                onClick = onOpenCpu,
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.24f),
-                border = BorderStroke(0.7.dp, cpuAccent.copy(alpha = 0.28f)),
-                content = cpuStrip
-            )
-        } else {
-            Surface(
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.24f),
-                border = BorderStroke(0.7.dp, cpuAccent.copy(alpha = 0.28f)),
-                content = cpuStrip
-            )
-        }
-    }
-}
-
-@Composable
-private fun TelemetryKlusterContent(
-    gpuFreqMhz: Int,
-    gpuLoad: Int,
-    peakCpuKhz: Long,
-    cpuLoad: Int,
+private fun TelemetryKlusterGrid(
     clusterSummaries: List<ResolvedClusterTelemetry>,
-    onOpenGpu: (() -> Unit)?,
     onOpenCpu: (() -> Unit)?
 ) {
     val tnumStyle = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        CompactGpuCpuSummaryBar(
-            gpuFreqMhz = gpuFreqMhz,
-            gpuLoad = gpuLoad,
-            peakCpuKhz = peakCpuKhz,
-            cpuLoad = cpuLoad,
-            onOpenGpu = onOpenGpu,
-            onOpenCpu = onOpenCpu
-        )
-
+    // Bento 2-column grid (2+1 for 3 clusters, 2x2 for 4 clusters, 1x2 for 2 clusters),
+    // compact proportions so sub-cluster cards stay visibly smaller than the GPU/CPU hero cards above.
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
         clusterSummaries.chunked(2).forEach { rowClusters ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 rowClusters.forEach { cluster ->
                     val tileInner: @Composable () -> Unit = {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 9.dp)
+                                .padding(horizontal = 9.dp, vertical = 7.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -997,14 +760,14 @@ private fun TelemetryKlusterContent(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(
                                         modifier = Modifier
-                                            .size(6.dp)
+                                            .size(5.dp)
                                             .clip(CircleShape)
                                             .background(cluster.accent)
                                     )
-                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         text = cluster.displayTitle,
-                                        fontSize = 11.5.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = cluster.accent,
                                         maxLines = 1,
@@ -1012,23 +775,23 @@ private fun TelemetryKlusterContent(
                                     )
                                 }
                                 Surface(
-                                    shape = RoundedCornerShape(5.dp),
+                                    shape = RoundedCornerShape(4.dp),
                                     color = cluster.accent.copy(alpha = 0.14f)
                                 ) {
                                     Text(
                                         text = cluster.cpusLabel,
-                                        fontSize = 9.5.sp,
+                                        fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = cluster.accent,
                                         style = tnumStyle,
-                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
                                         maxLines = 1,
                                         softWrap = false
                                     )
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(6.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1038,7 +801,7 @@ private fun TelemetryKlusterContent(
                                 Row(verticalAlignment = Alignment.Bottom) {
                                     Text(
                                         text = if (cluster.peakKhz > 0L) formatClockGhz(cluster.peakKhz) else "—",
-                                        fontSize = 19.sp,
+                                        fontSize = 16.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = TextPrimary,
                                         style = tnumStyle,
@@ -1048,10 +811,10 @@ private fun TelemetryKlusterContent(
                                     if (cluster.peakKhz > 0L) {
                                         Text(
                                             text = " GHz",
-                                            fontSize = 10.5.sp,
+                                            fontSize = 10.sp,
                                             fontWeight = FontWeight.Medium,
                                             color = TextSecondary,
-                                            modifier = Modifier.padding(bottom = 2.dp, start = 2.dp),
+                                            modifier = Modifier.padding(bottom = 1.5.dp, start = 2.dp),
                                             maxLines = 1,
                                             softWrap = false
                                         )
@@ -1059,7 +822,7 @@ private fun TelemetryKlusterContent(
                                 }
                                 Text(
                                     text = if (cluster.peakMhz > 0) "${cluster.peakMhz} MHz" else "Siaga",
-                                    fontSize = 10.sp,
+                                    fontSize = 9.5.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = TextTertiary,
                                     style = tnumStyle,
@@ -1068,14 +831,15 @@ private fun TelemetryKlusterContent(
                                 )
                             }
 
-                            Spacer(modifier = Modifier.height(6.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
 
                             TelemetryProgressTrack(
                                 fraction = cluster.fraction,
-                                accent = cluster.accent
+                                accent = cluster.accent,
+                                heightDp = 3f
                             )
 
-                            Spacer(modifier = Modifier.height(6.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1084,7 +848,7 @@ private fun TelemetryKlusterContent(
                             ) {
                                 Text(
                                     text = if (cluster.curMaxMhz > 0) "${cluster.curMinMhz}-${cluster.curMaxMhz} MHz" else "${cluster.coreCount} Inti",
-                                    fontSize = 9.5.sp,
+                                    fontSize = 9.sp,
                                     color = TextSecondary,
                                     style = tnumStyle,
                                     maxLines = 1,
@@ -1092,7 +856,7 @@ private fun TelemetryKlusterContent(
                                 )
                                 Text(
                                     text = cluster.gov,
-                                    fontSize = 9.5.sp,
+                                    fontSize = 9.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = cluster.accent,
                                     maxLines = 1,
@@ -1107,17 +871,17 @@ private fun TelemetryKlusterContent(
                         Surface(
                             onClick = onOpenCpu,
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f),
-                            border = BorderStroke(0.7.dp, cluster.accent.copy(alpha = 0.25f)),
+                            shape = RoundedCornerShape(11.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
+                            border = BorderStroke(0.6.dp, cluster.accent.copy(alpha = 0.22f)),
                             content = tileInner
                         )
                     } else {
                         Surface(
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f),
-                            border = BorderStroke(0.7.dp, cluster.accent.copy(alpha = 0.25f)),
+                            shape = RoundedCornerShape(11.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
+                            border = BorderStroke(0.6.dp, cluster.accent.copy(alpha = 0.22f)),
                             content = tileInner
                         )
                     }
@@ -1128,131 +892,231 @@ private fun TelemetryKlusterContent(
 }
 
 @Composable
-private fun TelemetryIntiContent(
-    gpuFreqMhz: Int,
-    gpuLoad: Int,
-    peakCpuKhz: Long,
-    cpuLoad: Int,
-    coreItems: List<ResolvedCoreTelemetry>,
-    onOpenGpu: (() -> Unit)?,
+private fun TelemetryIntiClusterSummaryStrip(
+    clusterSummaries: List<ResolvedClusterTelemetry>,
     onOpenCpu: (() -> Unit)?
 ) {
     val tnumStyle = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        CompactGpuCpuSummaryBar(
-            gpuFreqMhz = gpuFreqMhz,
-            gpuLoad = gpuLoad,
-            peakCpuKhz = peakCpuKhz,
-            cpuLoad = cpuLoad,
-            onOpenGpu = onOpenGpu,
-            onOpenCpu = onOpenCpu
-        )
-
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            coreItems.chunked(4).forEach { rowCores ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    rowCores.forEach { core ->
-                        val tileInner: @Composable () -> Unit = {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 7.dp, vertical = 7.dp),
-                                horizontalAlignment = Alignment.Start
+    // Pilihan B style cluster summary strip + Max Clock & Scheduler/Governor (bento 2+1 for 3 clusters)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        clusterSummaries.chunked(2).forEach { rowClusters ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                rowClusters.forEach { cluster ->
+                    val maxClkGhz = if (cluster.curMaxMhz > 0) {
+                        "${formatClockGhz(cluster.curMaxMhz * 1000L)}G"
+                    } else "—"
+                    val chipInner: @Composable () -> Unit = {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 9.dp, vertical = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(5.dp)
+                                            .clip(CircleShape)
+                                            .background(cluster.accent)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = "C${core.coreId}",
-                                        fontSize = 10.sp,
+                                        text = "${cluster.displayTitle} (${cluster.coreCount})",
+                                        fontSize = 10.5.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = TextSecondary,
-                                        style = tnumStyle,
+                                        color = cluster.accent,
                                         maxLines = 1,
                                         softWrap = false
                                     )
-                                    Surface(
-                                        shape = RoundedCornerShape(4.dp),
-                                        color = core.accent.copy(alpha = 0.16f)
-                                    ) {
-                                        Text(
-                                            text = core.shortCode,
-                                            fontSize = 8.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = core.accent,
-                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
                                 }
-
-                                Spacer(modifier = Modifier.height(4.dp))
-
                                 Text(
-                                    text = if (core.isOnline) "${formatClockGhz(core.freqKhz)}G" else "OFF",
-                                    fontSize = 13.5.sp,
+                                    text = if (cluster.peakKhz > 0L) "${formatClockGhz(cluster.peakKhz)}G" else "—",
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (core.isOnline) TextPrimary else TextTertiary,
+                                    color = TextPrimary,
                                     style = tnumStyle,
                                     maxLines = 1,
                                     softWrap = false
-                                )
-
-                                Text(
-                                    text = if (core.isOnline) "${core.mhz} MHz" else "Parkir",
-                                    fontSize = 9.sp,
-                                    color = TextTertiary,
-                                    style = tnumStyle,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-
-                                Spacer(modifier = Modifier.height(5.dp))
-
-                                TelemetryProgressTrack(
-                                    fraction = core.fraction,
-                                    accent = core.accent
                                 )
                             }
-                        }
 
-                        if (onOpenCpu != null) {
-                            Surface(
-                                onClick = onOpenCpu,
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.62f),
-                                border = BorderStroke(
-                                    0.6.dp,
-                                    if (core.isOnline) core.accent.copy(alpha = 0.25f)
-                                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-                                ),
-                                content = tileInner
-                            )
-                        } else {
-                            Surface(
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.62f),
-                                border = BorderStroke(
-                                    0.6.dp,
-                                    if (core.isOnline) core.accent.copy(alpha = 0.25f)
-                                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-                                ),
-                                content = tileInner
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Maks $maxClkGhz",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = TextSecondary,
+                                    style = tnumStyle,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Text(
+                                    text = cluster.gov,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = cluster.accent,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            TelemetryProgressTrack(
+                                fraction = cluster.fraction,
+                                accent = cluster.accent,
+                                heightDp = 2.5f
                             )
                         }
                     }
-                    repeat((4 - rowCores.size).coerceAtLeast(0)) {
-                        Spacer(modifier = Modifier.weight(1f))
+
+                    if (onOpenCpu != null) {
+                        Surface(
+                            onClick = onOpenCpu,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
+                            border = BorderStroke(0.6.dp, cluster.accent.copy(alpha = 0.22f)),
+                            content = chipInner
+                        )
+                    } else {
+                        Surface(
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
+                            border = BorderStroke(0.6.dp, cluster.accent.copy(alpha = 0.22f)),
+                            content = chipInner
+                        )
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TelemetryIntiCoreGrid(
+    coreItems: List<ResolvedCoreTelemetry>,
+    onOpenCpu: (() -> Unit)?
+) {
+    val tnumStyle = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        coreItems.chunked(4).forEach { rowCores ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                rowCores.forEach { core ->
+                    val tileInner: @Composable () -> Unit = {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 7.dp, vertical = 6.dp),
+                            horizontalAlignment = Alignment.Start
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "C${core.coreId}",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = TextSecondary,
+                                    style = tnumStyle,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(4.dp),
+                                    color = core.accent.copy(alpha = 0.16f)
+                                ) {
+                                    Text(
+                                        text = core.shortCode,
+                                        fontSize = 8.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = core.accent,
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(3.dp))
+
+                            Text(
+                                text = if (core.isOnline) "${formatClockGhz(core.freqKhz)}G" else "OFF",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (core.isOnline) TextPrimary else TextTertiary,
+                                style = tnumStyle,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+
+                            Text(
+                                text = if (core.isOnline) "${core.mhz} MHz" else "Parkir",
+                                fontSize = 9.sp,
+                                color = TextTertiary,
+                                style = tnumStyle,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+
+                            Spacer(modifier = Modifier.height(4.dp))
+
+                            TelemetryProgressTrack(
+                                fraction = core.fraction,
+                                accent = core.accent,
+                                heightDp = 2.5f
+                            )
+                        }
+                    }
+
+                    if (onOpenCpu != null) {
+                        Surface(
+                            onClick = onOpenCpu,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
+                            border = BorderStroke(
+                                0.6.dp,
+                                if (core.isOnline) core.accent.copy(alpha = 0.22f)
+                                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                            ),
+                            content = tileInner
+                        )
+                    } else {
+                        Surface(
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
+                            border = BorderStroke(
+                                0.6.dp,
+                                if (core.isOnline) core.accent.copy(alpha = 0.22f)
+                                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                            ),
+                            content = tileInner
+                        )
+                    }
+                }
+                repeat((4 - rowCores.size).coerceAtLeast(0)) {
+                    Spacer(modifier = Modifier.weight(1f))
                 }
             }
         }
