@@ -123,6 +123,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         val snapshotFlow = MutableStateFlow(HudSnapshot())
         const val ACTION_START = "com.noir.lynx.service.START_HUD"
         const val ACTION_STOP = "com.noir.lynx.service.STOP_HUD"
+        const val EXTRA_AUTO_TEMP_STOP = "extra_auto_temp_stop"
         const val ACTION_SET_STYLE = "com.noir.lynx.service.SET_STYLE"
         const val EXTRA_STYLE = "extra_hud_style"
         const val ACTION_SET_MODE = "com.noir.lynx.service.SET_MODE"
@@ -408,7 +409,14 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
+        if (intent?.action == ACTION_STOP) {
+            if (!intent.getBooleanExtra(EXTRA_AUTO_TEMP_STOP, false)) {
+                stopHudByUser()
+            } else {
+                stopSelf()
+            }
+            return START_NOT_STICKY
+        }
         val prefs = getSharedPreferences("lynx_hud_prefs", MODE_PRIVATE)
         if (intent?.hasExtra(EXTRA_MODE) == true) {
             val targetMode = intent.getIntExtra(EXTRA_MODE, 0).coerceIn(0, 1)
@@ -836,7 +844,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                         )
                     },
                     onApp = controller::launch,
-                    onStop = { stopSelf() },
+                    onStop = { stopHudByUser() },
                     onBoostRam = { controller.boostRam(sample.packageName) },
                     dockRight = isDockRight,
                     bypassStatus = bypassStatus,
@@ -887,7 +895,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                         activeStyleFlow.value = it
                         pref.edit().putInt("hud_style", it).apply()
                     },
-                    onClose = { stopSelf() },
+                    onClose = { stopHudByUser() },
                     onProfileSelect = { profile ->
                         if (profile == "extreme") {
                             activeModeFlow.value = 0
@@ -909,6 +917,16 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         if (!open.value) params?.y = safeTop + (safeHeight * getSavedHandleYFraction()).roundToInt()
         view?.post { clamp(); params?.let { p -> runCatching { windows.updateViewLayout(view, p) } } }
         autoSkipWindow?.updateBounds()
+    }
+
+    private fun stopHudByUser() {
+        runCatching {
+            getSharedPreferences("lynx_hud_prefs", MODE_PRIVATE)
+                .edit()
+                .putBoolean("hud_user_enabled", false)
+                .apply()
+        }
+        stopSelf()
     }
 
     private fun startNotification() {

@@ -1,3 +1,20 @@
+# Lynx [Perombakan Total Lynx Engine (HUD), Sinkronisasi Lintas-Proses & Bento MD3] 7.0.0-RC569
+Released on: 2026-12-06
+> Lynx Kernel Manager v3.4.174 (Bundled `lynxd rev=1261`)
+
+### Perombakan Total Halaman `Lynx Engine` (HUD)
+- **Sinkronisasi Lintas-Proses & Siklus Hidup Layanan ([LynxViewModel.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/LynxViewModel.kt), [LynxFloatingHudService.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/service/LynxFloatingHudService.kt), [LynxAppAutomationService.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/service/LynxAppAutomationService.kt))**:
+  - Menghubungkan `HudPreferenceSync` serta `SharedPreferences.OnSharedPreferenceChangeListener` di `LynxViewModel` agar perubahan `hud_mode`, `hud_style`, dan `pin_mini_fps` dari proses `:hud` langsung memperbarui UI utama secara reaktif.
+  - Memperbarui `hud_user_enabled = false` lewat `stopHudByUser()` saat pengguna mematikan HUD dari overlay maupun notifikasi `ACTION_STOP` (kecuali penghentian otomatis sementara saat keluar game via `EXTRA_AUTO_TEMP_STOP`) agar HUD tidak menyala kembali sesudah reboot.
+- **Kartu Hub, Hero & Tab `Gaya` ([TuningTabContent.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/TuningTabContent.kt), [TuningTabSubscreenPagers.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/TuningTabSubscreenPagers.kt), [EngineSubscreenCards.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/hud/ui/EngineSubscreenCards.kt))**:
+  - Memperbarui kartu `hub_card_hud` ke bahasa Indonesia konsisten (`Aktif`/`Nonaktif`, `Bilah Samping` vs `Jendela Klasik`) dengan rincian yang sesuai mode aktif.
+  - Menambahkan observer `Lifecycle.Event.ON_RESUME` di `EngineHeroMasterCard` untuk menyegarkan status izin overlay (`Settings.canDrawOverlays`) seketika saat kembali dari Setelan Android, menampilkan hitungan aturan `Auto Game`, menambahkan pratinjau tata letak mini (*wireframe*) untuk 6 gaya `Jendela Klasik`, serta menambahkan kartu kontrol **Auto-Skip Dialog Game** dan status akses **Kilau Notifikasi (Edge Glow)** langsung di Tab `Gaya`.
+- **Tab `Metrik`, Tab `Jendela` & Tab `Perekam` ([HudMiniSettings.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/hud/ui/HudMiniSettings.kt), [HudFloatingSettings.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/hud/ui/HudFloatingSettings.kt), [HudAppManager.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/hud/ui/HudAppManager.kt), [HudRecorderControls.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/hud/ui/HudRecorderControls.kt))**:
+  - Menyeragamkan seluruh komponen ke token warna Material 3 (`surfaceContainer*`, `primaryContainer`, `CircleShape`, tipografi Title Case) dan melipat grup metrik sekunder secara default pada Tab `Metrik`.
+  - Menghilangkan nested `LazyColumn` di `HudAppManager` menjadi daftar terpaginasi berbasis `Column` dengan `LynxSearchField`, mengganti penanda ala macOS di pratinjau jendela menjadi bilah handle Material, dan memadatkan panduan penggunaan di Tab `Jendela`.
+  - Meratakan sub-tab bertingkat pada Tab `Perekam` menjadi susunan kartu Bento langsung (Kontrol Rekaman, Kualitas & Bitrate Video, Sumber Audio, dan Privasi/Encoder *collapsible*).
+- **Verifikasi**: `144/144` tes JVM lulus (`35` suite, `testDebugUnitTest`), build `assembleRelease` (`v3.4.174`) sukses, biner `lynxd` (`SHA256: 837ED356...8AFB`) sinkron bit-identik di 4 lokasi, serta diverifikasi tampilannya di **`192.168.1.7:5555`** (*Infinix X698*) untuk Hub Tuning & seluruh tab Lynx Engine (`Gaya`, `Metrik`, `Jendela`, `Perekam`).
+
 # Lynx Universal [Penyempurnaan Eksklusif Kapsul Konsentris, Warna Per-Mode & Status Bar Rapi] 7.0.0-RC568
 Released on: 2026-12-06
 > Lynx Kernel Manager v3.4.173 (Bundled `lynxd rev=1260`)

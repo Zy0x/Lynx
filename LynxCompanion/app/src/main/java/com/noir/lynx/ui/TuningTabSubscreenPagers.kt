@@ -458,9 +458,13 @@ fun HudSwipeableSubscreen(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         // Hero Master Switch Card (Always visible at the top)
+        val autoTriggerCount = remember(uiState.appProfileRules) {
+            uiState.appProfileRules.count { it.autoFloatingHud }
+        }
         com.noir.lynx.feature.hud.ui.EngineHeroMasterCard(
             isActive = uiState.isGameHudActive,
             hudMode = uiState.hudMode,
+            autoTriggerCount = autoTriggerCount,
             onToggle = { viewModel.toggleGameHud(context, it) },
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
         )
@@ -498,6 +502,8 @@ fun HudSwipeableSubscreen(
                         com.noir.lynx.feature.hud.ui.EngineAppearanceCard(
                             uiState = uiState,
                             viewModel = viewModel,
+                            prefs = prefs,
+                            store = store,
                             context = context
                         )
                     }

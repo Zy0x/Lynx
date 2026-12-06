@@ -4,11 +4,7 @@ import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,7 +15,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -28,17 +23,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.noir.lynx.R
 import com.noir.lynx.core.locale.LynxText as Text
+import com.noir.lynx.designsystem.controls.LynxSearchField
 import com.noir.lynx.designsystem.controls.LynxSlider
-import com.noir.lynx.designsystem.theme.*
 import com.noir.lynx.feature.hud.HudApp
 import com.noir.lynx.feature.hud.data.*
 import kotlin.math.roundToInt
 
 /**
- * Modern Bento Dock App Manager with Instant Search, Filter Chips,
- * and frictionless individual window size overrides.
+ * Dock App Manager (Tab Jendela):
+ * Renders directly in the parent LazyColumn flow (paginated batching) with LynxSearchField,
+ * CircleShape filter chips, and zero nested LazyColumn scroll conflicts.
  */
 @Composable
 internal fun HudAppManager(
@@ -47,7 +42,8 @@ internal fun HudAppManager(
     modifier: Modifier = Modifier,
     headerContent: (@Composable () -> Unit)? = null
 ) {
-    val accent = MaterialTheme.colorScheme.primary
+    val colorScheme = MaterialTheme.colorScheme
+    val accent = colorScheme.primary
     val context = LocalContext.current
     val catalog = remember(context) { HudAppCatalog(context) }
     val apps by catalog.apps.collectAsState(initial = emptyList())
@@ -55,8 +51,9 @@ internal fun HudAppManager(
     val saved = prefs.dockPackages ?: selected
 
     var searchQuery by remember { mutableStateOf("") }
-    var selectedFilter by remember { mutableIntStateOf(0) } // 0 = Semua, 1 = Terpilih, 2 = Belum Dipilih
+    var selectedFilter by remember { mutableIntStateOf(0) } // 0 = Semua, 1 = Terpilih, 2 = Lainnya
     var editingApp by remember { mutableStateOf<String?>(null) }
+    var visibleLimit by remember(selectedFilter, searchQuery) { mutableIntStateOf(10) }
 
     // Pre-order: selected apps first, then alphabetical unselected apps
     val orderedApps = remember(apps, selected) {
@@ -64,7 +61,6 @@ internal fun HudAppManager(
         selected.mapNotNull(byPackage::get) + apps.filter { it.packageName !in selected }
     }
 
-    // Filtered by search query & filter chip
     val displayedApps = remember(orderedApps, searchQuery, selectedFilter, selected) {
         val query = searchQuery.trim().lowercase()
         orderedApps.filter { app ->
@@ -80,6 +76,10 @@ internal fun HudAppManager(
         }
     }
 
+    val visibleApps = remember(displayedApps, visibleLimit) {
+        displayedApps.take(visibleLimit)
+    }
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -88,13 +88,11 @@ internal fun HudAppManager(
             headerContent()
         }
 
-        // ============================================================
-        // 1. TOP DOCK HEADER BENTO CARD (Stats & Description)
-        // ============================================================
+        // 1. Header, Search Bar, and Filter Chips
         Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = BgCard,
-            border = BorderStroke(0.8.dp, BorderSubtle),
+            shape = RoundedCornerShape(18.dp),
+            color = colorScheme.surfaceContainer,
+            border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
@@ -119,92 +117,35 @@ internal fun HudAppManager(
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
-                            text = "APLIKASI DOCK TERPILIH",
-                            fontSize = 11.5.sp,
+                            text = "Aplikasi Dock Terpilih",
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = accent,
-                            letterSpacing = 0.6.sp
+                            color = colorScheme.onSurface
                         )
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = accent.copy(alpha = 0.15f),
-                        border = BorderStroke(0.6.dp, accent.copy(alpha = 0.4f))
+                        shape = CircleShape,
+                        color = colorScheme.primaryContainer
                     ) {
                         Text(
-                            text = "${selected.size} Dipilih",
+                            text = "${selected.size} dipilih",
                             fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = accent,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            color = colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                         )
                     }
                 }
 
-                Text(
-                    text = "Aplikasi dengan tanda centang akan muncul di bilah dock Lynx. Anda dapat meluncurkannya langsung sebagai jendela mengambang saat game aktif.",
-                    fontSize = 11.sp,
-                    color = TextSecondary,
-                    lineHeight = 15.sp
-                )
-
-                // ============================================================
-                // 2. SEARCH BAR
-                // ============================================================
-                OutlinedTextField(
+                LynxSearchField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = {
-                        Text(
-                            text = "Cari nama aplikasi atau package...",
-                            fontSize = 12.sp,
-                            color = TextSecondary.copy(alpha = 0.6f)
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = com.noir.lynx.core.locale.localizedUiText("Cari"),
-                            tint = if (searchQuery.isNotEmpty()) accent else TextSecondary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(
-                                onClick = { searchQuery = "" },
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Clear,
-                                    contentDescription = com.noir.lynx.core.locale.localizedUiText("Hapus pencarian"),
-                                    tint = TextSecondary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary,
-                        focusedContainerColor = BgElevated,
-                        unfocusedContainerColor = BgElevated,
-                        focusedBorderColor = accent,
-                        unfocusedBorderColor = BorderSubtle,
-                        cursorColor = accent
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
+                    placeholder = "Cari nama aplikasi atau package...",
+                    accentColor = accent
                 )
 
-                // ============================================================
-                // 3. FILTER PILLS (Semua, Terpilih, Belum Dipilih)
-                // ============================================================
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -219,31 +160,31 @@ internal fun HudAppManager(
                         val isFilterActive = selectedFilter == filterId
                         Surface(
                             onClick = { selectedFilter = filterId },
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (isFilterActive) accent.copy(alpha = 0.15f) else BgElevated,
+                            shape = CircleShape,
+                            color = if (isFilterActive) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
                             border = BorderStroke(
-                                0.6.dp,
-                                if (isFilterActive) accent.copy(alpha = 0.6f) else BorderSubtle
+                                0.7.dp,
+                                if (isFilterActive) accent else colorScheme.outlineVariant.copy(alpha = 0.6f)
                             ),
                             modifier = Modifier.heightIn(min = 44.dp)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Text(
                                     text = label,
-                                    fontSize = 11.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = if (isFilterActive) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isFilterActive) accent else TextSecondary
+                                    color = if (isFilterActive) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
                                 )
                                 if (count > 0) {
                                     Text(
-                                        text = "($count)",
+                                        text = "$count",
                                         fontSize = 11.sp,
                                         fontFamily = FontFamily.Monospace,
-                                        color = if (isFilterActive) accent else TextSecondary.copy(alpha = 0.7f)
+                                        color = if (isFilterActive) accent else colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                                     )
                                 }
                             }
@@ -253,21 +194,18 @@ internal fun HudAppManager(
             }
         }
 
-        // ============================================================
-        // 4. APPS LIST CONTAINER (Height bounded for comfortable scrolling)
-        // ============================================================
+        // 2. Flat Paginated App List (Zero Nested Scroll!)
         Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = BgCard,
-            border = BorderStroke(0.8.dp, BorderSubtle),
+            shape = RoundedCornerShape(18.dp),
+            color = colorScheme.surfaceContainer,
+            border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             if (apps.isEmpty()) {
-                // Loading state
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(180.dp),
+                        .height(160.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(
@@ -280,18 +218,17 @@ internal fun HudAppManager(
                             modifier = Modifier.size(28.dp)
                         )
                         Text(
-                            text = "Memindai aplikasi launcher Android...",
+                            text = "Memindai aplikasi terpasang...",
                             fontSize = 11.5.sp,
-                            color = TextSecondary
+                            color = colorScheme.onSurfaceVariant
                         )
                     }
                 }
             } else if (displayedApps.isEmpty()) {
-                // No results state
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(140.dp),
+                        .height(132.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(
@@ -301,79 +238,116 @@ internal fun HudAppManager(
                         Icon(
                             imageVector = Icons.Default.SearchOff,
                             contentDescription = null,
-                            tint = TextSecondary,
-                            modifier = Modifier.size(28.dp)
+                            tint = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(26.dp)
                         )
                         Text(
                             text = if (searchQuery.isNotEmpty())
-                                "Tidak ada aplikasi bernama '$searchQuery'"
+                                "Tidak ada aplikasi \"$searchQuery\""
                             else
-                                "Tidak ada aplikasi pada filter ini",
+                                "Tidak ada aplikasi di filter ini",
                             fontSize = 11.5.sp,
-                            color = TextSecondary
+                            color = colorScheme.onSurfaceVariant
                         )
                     }
                 }
             } else {
-                LazyColumn(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 520.dp)
                         .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(displayedApps, key = { it.packageName }) { app ->
-                        val isChosen = app.packageName in selected
-                        val isEditing = editingApp == app.packageName
-                        val customSize = prefs.appSizes[app.packageName]
+                    visibleApps.forEach { app ->
+                        key(app.packageName) {
+                            val isChosen = app.packageName in selected
+                            val isEditing = editingApp == app.packageName
+                            val customSize = prefs.appSizes[app.packageName]
 
-                        AppItemBentoTile(
-                            app = app,
-                            isChosen = isChosen,
-                            isEditing = isEditing,
-                            customSize = customSize,
-                            onToggleChosen = { enable ->
-                                store.setDockPackages(
-                                    saved.toMutableList().apply {
-                                        if (enable && app.packageName !in this) add(app.packageName)
-                                        else if (!enable) remove(app.packageName)
+                            AppItemBentoTile(
+                                app = app,
+                                isChosen = isChosen,
+                                isEditing = isEditing,
+                                customSize = customSize,
+                                onToggleChosen = { enable ->
+                                    store.setDockPackages(
+                                        saved.toMutableList().apply {
+                                            if (enable && app.packageName !in this) add(app.packageName)
+                                            else if (!enable) remove(app.packageName)
+                                        }
+                                    )
+                                },
+                                onToggleEditing = {
+                                    editingApp = if (isEditing) null else app.packageName
+                                },
+                                onMoveUp = {
+                                    val idx = selected.indexOf(app.packageName)
+                                    if (idx > 0) {
+                                        val next = saved.toMutableList()
+                                        val from = next.indexOf(app.packageName)
+                                        val to = next.indexOf(selected[idx - 1])
+                                        java.util.Collections.swap(next, from, to)
+                                        store.setDockPackages(next)
                                     }
-                                )
-                            },
-                            onToggleEditing = {
-                                editingApp = if (isEditing) null else app.packageName
-                            },
-                            onMoveUp = {
-                                val idx = selected.indexOf(app.packageName)
-                                if (idx > 0) {
-                                    val next = saved.toMutableList()
-                                    val from = next.indexOf(app.packageName)
-                                    val to = next.indexOf(selected[idx - 1])
-                                    java.util.Collections.swap(next, from, to)
-                                    store.setDockPackages(next)
+                                },
+                                onMoveDown = {
+                                    val idx = selected.indexOf(app.packageName)
+                                    if (idx in 0 until selected.lastIndex) {
+                                        val next = saved.toMutableList()
+                                        val from = next.indexOf(app.packageName)
+                                        val to = next.indexOf(selected[idx + 1])
+                                        java.util.Collections.swap(next, from, to)
+                                        store.setDockPackages(next)
+                                    }
+                                },
+                                canMoveUp = selected.indexOf(app.packageName) > 0,
+                                canMoveDown = selected.indexOf(app.packageName) in 0 until selected.lastIndex,
+                                onCustomSizeChange = { w, h ->
+                                    store.setAppSize(app.packageName, HudAppSize(w, h))
+                                },
+                                onClearCustomSize = {
+                                    store.setAppSize(app.packageName, null)
+                                },
+                                defaultWidth = prefs.floatingWidthPct,
+                                defaultHeight = prefs.floatingHeightPct
+                            )
+                        }
+                    }
+
+                    // Show More / Collapse Pagination Controls
+                    if (displayedApps.size > 10) {
+                        val remaining = (displayedApps.size - visibleLimit).coerceAtLeast(0)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (remaining > 0) {
+                                FilledTonalButton(
+                                    onClick = { visibleLimit += 25 },
+                                    shape = CircleShape,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                ) {
+                                    Text(
+                                        text = "Tampilkan Lebih Banyak ($remaining tersisa)",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
-                            },
-                            onMoveDown = {
-                                val idx = selected.indexOf(app.packageName)
-                                if (idx in 0 until selected.lastIndex) {
-                                    val next = saved.toMutableList()
-                                    val from = next.indexOf(app.packageName)
-                                    val to = next.indexOf(selected[idx + 1])
-                                    java.util.Collections.swap(next, from, to)
-                                    store.setDockPackages(next)
+                            }
+                            if (visibleLimit > 10) {
+                                OutlinedButton(
+                                    onClick = { visibleLimit = 10 },
+                                    shape = CircleShape,
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Text("Ringkas", fontSize = 12.sp)
                                 }
-                            },
-                            canMoveUp = selected.indexOf(app.packageName) > 0,
-                            canMoveDown = selected.indexOf(app.packageName) in 0 until selected.lastIndex,
-                            onCustomSizeChange = { w, h ->
-                                store.setAppSize(app.packageName, HudAppSize(w, h))
-                            },
-                            onClearCustomSize = {
-                                store.setAppSize(app.packageName, null)
-                            },
-                            defaultWidth = prefs.floatingWidthPct,
-                            defaultHeight = prefs.floatingHeightPct
-                        )
+                            }
+                        }
                     }
                 }
             }
@@ -381,9 +355,6 @@ internal fun HudAppManager(
     }
 }
 
-// ============================================================
-// 5. APP ITEM BENTO TILE
-// ============================================================
 @Composable
 private fun AppItemBentoTile(
     app: HudApp,
@@ -401,13 +372,15 @@ private fun AppItemBentoTile(
     defaultWidth: Int,
     defaultHeight: Int
 ) {
-    val accent = MaterialTheme.colorScheme.primary
+    val colorScheme = MaterialTheme.colorScheme
+    val accent = colorScheme.primary
+
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = if (isChosen) accent.copy(alpha = 0.08f) else BgElevated,
+        shape = RoundedCornerShape(14.dp),
+        color = if (isChosen) colorScheme.primaryContainer.copy(alpha = 0.42f) else colorScheme.surfaceContainerHigh,
         border = BorderStroke(
-            0.8.dp,
-            if (isChosen) accent.copy(alpha = 0.45f) else BorderSubtle
+            if (isChosen) 1.dp else 0.7.dp,
+            if (isChosen) accent.copy(alpha = 0.55f) else colorScheme.outlineVariant.copy(alpha = 0.6f)
         ),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -419,7 +392,6 @@ private fun AppItemBentoTile(
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Interactive Checkbox & Label Area (Touch target >= 48dp)
                 Row(
                     modifier = Modifier
                         .weight(1f)
@@ -437,8 +409,8 @@ private fun AppItemBentoTile(
                         onCheckedChange = null,
                         colors = CheckboxDefaults.colors(
                             checkedColor = accent,
-                            checkmarkColor = MaterialTheme.colorScheme.onPrimary,
-                            uncheckedColor = TextSecondary.copy(alpha = 0.6f)
+                            checkmarkColor = colorScheme.onPrimary,
+                            uncheckedColor = colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
                         )
                     )
 
@@ -462,53 +434,51 @@ private fun AppItemBentoTile(
                                 text = app.label,
                                 fontSize = 12.5.sp,
                                 fontWeight = if (isChosen) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isChosen) TextPrimary else TextSecondary,
+                                color = if (isChosen) colorScheme.onSurface else colorScheme.onSurfaceVariant,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
                             )
                             if (customSize != null) {
                                 Surface(
-                                    shape = RoundedCornerShape(4.dp),
-                                    color = accent.copy(alpha = 0.15f),
-                                    border = BorderStroke(0.5.dp, accent.copy(alpha = 0.4f))
+                                    shape = CircleShape,
+                                    color = colorScheme.primaryContainer
                                 ) {
                                     Text(
                                         text = "${customSize.width}×${customSize.height}%",
-                                        fontSize = 11.sp,
+                                        fontSize = 10.5.sp,
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold,
-                                        color = accent,
-                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                        color = colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                                     )
                                 }
                             }
                         }
                         Text(
                             text = app.packageName,
-                            fontSize = 11.sp,
+                            fontSize = 10.5.sp,
                             fontFamily = FontFamily.Monospace,
-                            color = TextSecondary.copy(alpha = 0.7f),
+                            color = colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
-                // Settings button to open custom size & ordering
                 IconButton(
                     onClick = onToggleEditing,
-                    modifier = Modifier.size(44.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = if (isEditing) Icons.Default.Close else Icons.Default.Tune,
                         contentDescription = com.noir.lynx.core.locale.localizedUiText("Pengaturan ukuran aplikasi"),
-                        tint = if (isEditing) accent else TextSecondary,
+                        tint = if (isEditing) accent else colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp)
                     )
                 }
             }
 
-            // Expanded Editor: Custom App Size & Reordering
             AnimatedVisibility(
                 visible = isEditing,
                 enter = expandVertically() + fadeIn(),
@@ -517,13 +487,12 @@ private fun AppItemBentoTile(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(BgCard.copy(alpha = 0.7f))
+                        .background(colorScheme.surfaceContainer)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    HorizontalDivider(color = BorderSubtle, thickness = 0.6.dp)
+                    HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.6f), thickness = 0.6.dp)
 
-                    // Reorder Row (If chosen)
                     if (isChosen) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -531,22 +500,16 @@ private fun AppItemBentoTile(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "Urutan Posisi di Dock",
-                                fontSize = 11.sp,
-                                color = TextSecondary
+                                text = "Urutan di Dock",
+                                fontSize = 11.5.sp,
+                                color = colorScheme.onSurfaceVariant
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Button(
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FilledTonalButton(
                                     onClick = onMoveUp,
                                     enabled = canMoveUp,
-                                    shape = RoundedCornerShape(8.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = BgElevated,
-                                        contentColor = accent,
-                                        disabledContainerColor = BgElevated.copy(alpha = 0.4f),
-                                        disabledContentColor = TextSecondary.copy(alpha = 0.3f)
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    shape = CircleShape,
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                     modifier = Modifier.heightIn(min = 44.dp)
                                 ) {
                                     Icon(Icons.Default.ArrowUpward, contentDescription = com.noir.lynx.core.locale.localizedUiText("Naik"), modifier = Modifier.size(14.dp))
@@ -554,17 +517,11 @@ private fun AppItemBentoTile(
                                     Text("Naik", fontSize = 11.sp)
                                 }
 
-                                Button(
+                                FilledTonalButton(
                                     onClick = onMoveDown,
                                     enabled = canMoveDown,
-                                    shape = RoundedCornerShape(8.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = BgElevated,
-                                        contentColor = accent,
-                                        disabledContainerColor = BgElevated.copy(alpha = 0.4f),
-                                        disabledContentColor = TextSecondary.copy(alpha = 0.3f)
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    shape = CircleShape,
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                     modifier = Modifier.heightIn(min = 44.dp)
                                 ) {
                                     Icon(Icons.Default.ArrowDownward, contentDescription = com.noir.lynx.core.locale.localizedUiText("Turun"), modifier = Modifier.size(14.dp))
@@ -575,7 +532,6 @@ private fun AppItemBentoTile(
                         }
                     }
 
-                    // Custom Size Toggle
                     val hasCustomSize = customSize != null
                     val curWidth = customSize?.width ?: defaultWidth
                     val curHeight = customSize?.height ?: defaultHeight
@@ -587,9 +543,9 @@ private fun AppItemBentoTile(
                     ) {
                         Text(
                             text = "Ukuran Khusus Aplikasi Ini",
-                            fontSize = 11.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
-                            color = TextPrimary
+                            color = colorScheme.onSurface
                         )
                         Switch(
                             checked = hasCustomSize,
@@ -598,17 +554,16 @@ private fun AppItemBentoTile(
                                 else onClearCustomSize()
                             },
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedThumbColor = colorScheme.onPrimary,
                                 checkedTrackColor = accent,
-                                uncheckedThumbColor = TextSecondary,
-                                uncheckedTrackColor = BgElevated,
-                                uncheckedBorderColor = BorderSubtle
+                                uncheckedThumbColor = colorScheme.onSurfaceVariant,
+                                uncheckedTrackColor = colorScheme.surfaceContainerHighest,
+                                uncheckedBorderColor = colorScheme.outline
                             ),
                             modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }
 
-                    // Sliders when custom size is enabled
                     if (hasCustomSize) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             LynxSlider(

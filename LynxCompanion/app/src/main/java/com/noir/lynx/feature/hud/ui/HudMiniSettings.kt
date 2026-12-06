@@ -1,23 +1,19 @@
 package com.noir.lynx.feature.hud.ui
 
 import androidx.compose.animation.*
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import com.noir.lynx.core.locale.LynxText as Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -28,12 +24,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.noir.lynx.R
-import com.noir.lynx.designsystem.theme.*
+import com.noir.lynx.core.locale.LynxText as Text
+import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
 import com.noir.lynx.feature.hud.data.*
 
 data class MetricUiItem(
@@ -64,12 +62,11 @@ fun HudMiniSettings(modifier: Modifier = Modifier) {
 }
 
 /**
- * Modern Bento-style Metric Selection with:
- * - Master Pin Bento Card
- * - Interactive Live Preview Mockup Box
+ * Bento-style MD3 Metric Selection:
+ * - Pin Capsule Master Card
+ * - Live Mini Overlay Capsule Preview
  * - 1-Click Quick Presets (Esport, Hardware, Lengkap, Reset)
- * - 4 Expandable Category Bento Cards with 2-column Metric Tiles (>= 48dp)
- * - Semantic Icons, bold labels, monospace unit badges, and tactile haptic feedback.
+ * - Collapsible Category Bento Cards (primary expanded by default, secondary collapsed)
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -80,9 +77,10 @@ internal fun HudMetricSelection(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
-    val accent = MaterialTheme.colorScheme.primary
+    val colorScheme = MaterialTheme.colorScheme
+    val semantic = LocalLynxSemanticColors.current
+    val accent = colorScheme.primary
 
-    // Group definitions
     val metricGroups = remember(accent) {
         listOf(
             MetricGroupUi(
@@ -94,7 +92,7 @@ internal fun HudMetricSelection(
                     MetricUiItem(HudMetric.FPS_LOW, "1% Low FPS", "FPS", Icons.Default.Analytics, "54 FPS"),
                     MetricUiItem(HudMetric.FRAME_TIME, "Frame Time", "ms", Icons.Default.Timer, "16.6 ms"),
                     MetricUiItem(HudMetric.FRAME_AVERAGE, "Rata-rata Frame", "ms", Icons.Default.Timeline, "16.8 ms"),
-                    MetricUiItem(HudMetric.DISPLAY_HZ, "Display Refresh", "Hz", Icons.Default.Smartphone, "60 Hz")
+                    MetricUiItem(HudMetric.DISPLAY_HZ, "Refresh Layar", "Hz", Icons.Default.Smartphone, "60 Hz")
                 )
             ),
             MetricGroupUi(
@@ -138,18 +136,21 @@ internal fun HudMetricSelection(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // 1. Master Pin Card (if requested)
+        // 1. Pin Kapsul Mini
         if (showPin) {
             Surface(
                 shape = RoundedCornerShape(18.dp),
-                color = BgCard,
-                border = BorderStroke(1.dp, if (prefs.pinned) accent.copy(alpha = 0.5f) else BorderSubtle),
+                color = colorScheme.surfaceContainer,
+                border = BorderStroke(
+                    0.8.dp,
+                    if (prefs.pinned) accent.copy(alpha = 0.45f) else colorScheme.outlineVariant.copy(alpha = 0.7f)
+                ),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -160,34 +161,32 @@ internal fun HudMetricSelection(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(44.dp)
+                                .size(42.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(if (prefs.pinned) accent.copy(alpha = 0.15f) else BgElevated)
-                                .border(
-                                    BorderStroke(0.8.dp, if (prefs.pinned) accent.copy(alpha = 0.4f) else BorderSubtle),
-                                    RoundedCornerShape(12.dp)
+                                .background(
+                                    if (prefs.pinned) colorScheme.primaryContainer
+                                    else colorScheme.surfaceContainerHigh
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.PushPin,
-                                contentDescription = "Pin Overlay",
-                                tint = if (prefs.pinned) accent else TextSecondary,
-                                modifier = Modifier.size(22.dp)
+                                contentDescription = "Pin Kapsul Mini",
+                                tint = if (prefs.pinned) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = "PIN LYNX ENGINE MINI",
-                                fontSize = 12.sp,
+                                text = "Pin Kapsul Mini",
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (prefs.pinned) accent else TextPrimary,
-                                letterSpacing = 0.5.sp
+                                color = colorScheme.onSurface
                             )
                             Text(
-                                text = if (prefs.pinned) "Selalu mengapung saat panel dock ditutup" else "Hanya muncul saat dock aktif",
-                                fontSize = 11.sp,
-                                color = TextSecondary
+                                text = if (prefs.pinned) "Selalu mengapung saat bilah ditutup" else "Hanya tampil saat bilah dibuka",
+                                fontSize = 11.5.sp,
+                                color = colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -200,10 +199,10 @@ internal fun HudMetricSelection(
                         },
                         colors = SwitchDefaults.colors(
                             checkedTrackColor = accent,
-                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                            uncheckedTrackColor = BgElevated,
-                            uncheckedThumbColor = TextSecondary,
-                            uncheckedBorderColor = BorderSubtle
+                            checkedThumbColor = colorScheme.onPrimary,
+                            uncheckedTrackColor = colorScheme.surfaceContainerHighest,
+                            uncheckedThumbColor = colorScheme.onSurfaceVariant,
+                            uncheckedBorderColor = colorScheme.outline
                         ),
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
@@ -211,7 +210,7 @@ internal fun HudMetricSelection(
             }
         }
 
-        // 2. Interactive Live Preview Mockup Box (mirrors HudMiniOverlay 1-metric capsule & HudMiniPolicy)
+        // 2. Simulasi Kapsul Mini Overlay
         val allItems = remember(metricGroups) { metricGroups.flatMap { it.items } }
         val itemByMetric = remember(allItems) { allItems.associateBy { it.metric } }
         val capsuleMetrics = remember(prefs.selected) { HudMiniPolicy.metrics(prefs.selected) }
@@ -227,8 +226,8 @@ internal fun HudMetricSelection(
 
         Surface(
             shape = RoundedCornerShape(18.dp),
-            color = BgCard,
-            border = BorderStroke(0.8.dp, accent.copy(alpha = 0.35f)),
+            color = colorScheme.surfaceContainer,
+            border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
@@ -250,26 +249,30 @@ internal fun HudMetricSelection(
                             modifier = Modifier
                                 .size(8.dp)
                                 .clip(CircleShape)
-                                .background(SemanticSafe)
+                                .background(semantic.safe)
                         )
                         Text(
-                            text = "SIMULASI KAPSUL MINI OVERLAY",
-                            fontSize = 11.sp,
+                            text = "Pratinjau Kapsul Mini",
+                            fontSize = 13.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = accent,
-                            letterSpacing = 0.6.sp
+                            color = colorScheme.onSurface
                         )
                     }
 
-                    Text(
-                        text = "${capsuleItems.size} Halaman Kapsul",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = TextSecondary
-                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = colorScheme.surfaceContainerHigh
+                    ) {
+                        Text(
+                            text = "${capsuleItems.size} halaman",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                        )
+                    }
                 }
 
-                // Live 1-metric-per-page capsule mockup matching HudMiniOverlay.kt
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -277,9 +280,9 @@ internal fun HudMetricSelection(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = BgElevated,
+                        color = colorScheme.surfaceContainerHigh,
                         border = BorderStroke(0.8.dp, accent.copy(alpha = 0.45f)),
-                        modifier = Modifier.widthIn(min = 128.dp, max = 180.dp)
+                        modifier = Modifier.widthIn(min = 128.dp, max = 176.dp)
                     ) {
                         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                             HorizontalPager(
@@ -295,8 +298,8 @@ internal fun HudMetricSelection(
                                     ) {
                                         Text(
                                             text = item.title,
-                                            fontSize = 11.5.sp,
-                                            color = TextSecondary,
+                                            fontSize = 11.sp,
+                                            color = colorScheme.onSurfaceVariant,
                                             maxLines = 1
                                         )
                                         Text(
@@ -304,7 +307,7 @@ internal fun HudMetricSelection(
                                             fontSize = 14.sp,
                                             fontFamily = FontFamily.Monospace,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = if (item.metric == HudMetric.FPS) accent else TextPrimary,
+                                            color = if (item.metric == HudMetric.FPS) accent else colorScheme.onSurface,
                                             maxLines = 1
                                         )
                                     }
@@ -323,7 +326,8 @@ internal fun HudMetricSelection(
                                                 .padding(horizontal = 2.dp)
                                                 .size(if (index == previewPager.currentPage) 8.dp else 4.dp, 3.dp)
                                                 .background(
-                                                    if (index == previewPager.currentPage) accent else TextSecondary.copy(alpha = 0.45f),
+                                                    if (index == previewPager.currentPage) accent
+                                                    else colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                                                     CircleShape
                                                 )
                                         )
@@ -335,12 +339,12 @@ internal fun HudMetricSelection(
 
                     Text(
                         text = if (capsuleItems.size > 1) {
-                            "FPS selalu disematkan di hal. 1. Geser kapsul ke kiri/kanan untuk melihat ${capsuleItems.size - 1} metrik lainnya."
+                            "FPS selalu di halaman 1. Geser kapsul untuk melihat ${capsuleItems.size - 1} metrik lainnya."
                         } else {
-                            "FPS selalu disematkan sebagai halaman utama. Pilih metrik lain di bawah untuk menambah halaman kapsul."
+                            "FPS selalu disematkan. Ketuk ubin di bawah untuk menambah metrik."
                         },
                         fontSize = 11.sp,
-                        color = TextSecondary,
+                        color = colorScheme.onSurfaceVariant,
                         lineHeight = 15.5.sp,
                         modifier = Modifier.weight(1f)
                     )
@@ -348,11 +352,11 @@ internal fun HudMetricSelection(
             }
         }
 
-        // 3. 1-Click Quick Presets Bar
+        // 3. Preset Cepat Metrik
         Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = BgCard,
-            border = BorderStroke(0.8.dp, BorderSubtle),
+            shape = RoundedCornerShape(18.dp),
+            color = colorScheme.surfaceContainer,
+            border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
@@ -362,18 +366,16 @@ internal fun HudMetricSelection(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "PINTASAN PRESET METRIK",
-                    fontSize = 11.sp,
+                    text = "Preset Cepat",
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    color = TextSecondary,
-                    letterSpacing = 0.6.sp
+                    color = colorScheme.onSurface
                 )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Esport
                     QuickPresetPill(
                         title = "Esport",
                         icon = Icons.Default.Speed,
@@ -385,7 +387,6 @@ internal fun HudMetricSelection(
                         modifier = Modifier.weight(1f)
                     )
 
-                    // Hardware
                     QuickPresetPill(
                         title = "Hardware",
                         icon = Icons.Default.Memory,
@@ -397,7 +398,6 @@ internal fun HudMetricSelection(
                         modifier = Modifier.weight(1f)
                     )
 
-                    // Lengkap
                     QuickPresetPill(
                         title = "Lengkap",
                         icon = Icons.Default.Analytics,
@@ -415,11 +415,10 @@ internal fun HudMetricSelection(
                         modifier = Modifier.weight(1f)
                     )
 
-                    // Reset
                     QuickPresetPill(
                         title = "Reset",
                         icon = Icons.Default.RestartAlt,
-                        accentColor = TextSecondary,
+                        accentColor = colorScheme.onSurfaceVariant,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             store.reset()
@@ -430,17 +429,17 @@ internal fun HudMetricSelection(
             }
         }
 
-        // 4. Expandable Category Bento Cards
-        metricGroups.forEach { group ->
-            var isExpanded by rememberSaveable(group.title) { mutableStateOf(true) }
+        // 4. Kategori Metrik (Hanya kategori pertama terbuka default)
+        metricGroups.forEachIndexed { groupIndex, group ->
+            var isExpanded by rememberSaveable(group.title) { mutableStateOf(groupIndex == 0) }
             val groupSelectedCount = group.items.count { it.metric == HudMetric.FPS || it.metric.key in prefs.selected }
 
             Surface(
                 shape = RoundedCornerShape(18.dp),
-                color = BgCard,
+                color = colorScheme.surfaceContainer,
                 border = BorderStroke(
                     0.8.dp,
-                    if (groupSelectedCount > 0) group.accentColor.copy(alpha = 0.35f) else BorderSubtle
+                    if (groupSelectedCount > 0) accent.copy(alpha = 0.35f) else colorScheme.outlineVariant.copy(alpha = 0.7f)
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -448,9 +447,8 @@ internal fun HudMetricSelection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Header Row with Title, Badge, and Expand/Collapse Icon
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -471,13 +469,13 @@ internal fun HudMetricSelection(
                                 modifier = Modifier
                                     .size(36.dp)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(group.accentColor.copy(alpha = 0.12f)),
+                                    .background(colorScheme.surfaceContainerHigh),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = group.icon,
                                     contentDescription = group.title,
-                                    tint = group.accentColor,
+                                    tint = if (groupSelectedCount > 0) accent else colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -486,53 +484,48 @@ internal fun HudMetricSelection(
                                     text = group.title,
                                     fontSize = 13.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = TextPrimary
+                                    color = colorScheme.onSurface
                                 )
                                 Text(
                                     text = "$groupSelectedCount dari ${group.items.size} aktif",
                                     fontSize = 11.sp,
-                                    color = if (groupSelectedCount > 0) group.accentColor else TextSecondary
+                                    color = if (groupSelectedCount > 0) accent else colorScheme.onSurfaceVariant
                                 )
                             }
                         }
 
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            // Badge pill
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (groupSelectedCount > 0) group.accentColor.copy(alpha = 0.15f) else BgElevated,
-                                border = BorderStroke(0.6.dp, if (groupSelectedCount > 0) group.accentColor.copy(alpha = 0.4f) else BorderSubtle)
+                                shape = CircleShape,
+                                color = if (groupSelectedCount > 0) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh
                             ) {
                                 Text(
                                     text = "$groupSelectedCount/${group.items.size}",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (groupSelectedCount > 0) group.accentColor else TextSecondary,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                    color = if (groupSelectedCount > 0) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                                 )
                             }
 
                             Icon(
                                 imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                                 contentDescription = if (isExpanded) "Tutup" else "Buka",
-                                tint = TextSecondary,
+                                tint = colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
                     }
 
-                    // 2-Column Bento Metric Tiles
                     AnimatedVisibility(
                         visible = isExpanded,
                         enter = fadeIn() + expandVertically(),
                         exit = fadeOut() + shrinkVertically()
                     ) {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             val items = group.items
                             for (i in items.indices step 2) {
                                 Row(
@@ -546,7 +539,7 @@ internal fun HudMetricSelection(
                                         item = first,
                                         isSelected = isFirstSelected,
                                         isAlwaysPinned = isFirstPinned,
-                                        accentColor = group.accentColor,
+                                        accentColor = accent,
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             if (isFirstPinned) {
@@ -566,7 +559,7 @@ internal fun HudMetricSelection(
                                             item = second,
                                             isSelected = isSecondSelected,
                                             isAlwaysPinned = isSecondPinned,
-                                            accentColor = group.accentColor,
+                                            accentColor = accent,
                                             onClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 if (isSecondPinned) {
@@ -598,11 +591,12 @@ private fun QuickPresetPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(10.dp),
-        color = BgElevated,
-        border = BorderStroke(0.7.dp, BorderSubtle),
+        shape = CircleShape,
+        color = colorScheme.surfaceContainerHigh,
+        border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.65f)),
         modifier = modifier.heightIn(min = 48.dp)
     ) {
         Row(
@@ -623,8 +617,9 @@ private fun QuickPresetPill(
                 text = title,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                color = TextPrimary,
-                maxLines = 1
+                color = colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -632,7 +627,7 @@ private fun QuickPresetPill(
 
 @Composable
 internal fun HudPreferenceToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    val primary = MaterialTheme.colorScheme.primary
+    val colorScheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -645,17 +640,17 @@ internal fun HudPreferenceToggle(label: String, checked: Boolean, onCheckedChang
             text = label,
             modifier = Modifier.weight(1f),
             fontSize = 12.5.sp,
-            color = TextPrimary
+            color = colorScheme.onSurface
         )
         Switch(
             checked = checked,
             onCheckedChange = null,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                checkedTrackColor = primary,
-                uncheckedThumbColor = TextSecondary,
-                uncheckedTrackColor = BgElevated,
-                uncheckedBorderColor = BorderSubtle
+                checkedThumbColor = colorScheme.onPrimary,
+                checkedTrackColor = colorScheme.primary,
+                uncheckedThumbColor = colorScheme.onSurfaceVariant,
+                uncheckedTrackColor = colorScheme.surfaceContainerHighest,
+                uncheckedBorderColor = colorScheme.outline
             )
         )
     }
@@ -670,13 +665,14 @@ private fun BentoMetricTile(
     modifier: Modifier = Modifier,
     isAlwaysPinned: Boolean = false
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = if (isSelected) accentColor.copy(alpha = 0.12f) else BgElevated,
+        shape = RoundedCornerShape(14.dp),
+        color = if (isSelected) colorScheme.primaryContainer.copy(alpha = 0.48f) else colorScheme.surfaceContainerHigh,
         border = BorderStroke(
-            1.dp,
-            if (isSelected) accentColor else BorderSubtle
+            if (isSelected) 1.dp else 0.7.dp,
+            if (isSelected) accentColor else colorScheme.outlineVariant.copy(alpha = 0.55f)
         ),
         modifier = modifier.heightIn(min = 54.dp)
     ) {
@@ -687,15 +683,13 @@ private fun BentoMetricTile(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Icon
             Icon(
                 imageVector = item.icon,
                 contentDescription = item.title,
-                tint = if (isSelected) accentColor else TextSecondary.copy(alpha = 0.6f),
-                modifier = Modifier.size(20.dp)
+                tint = if (isSelected) accentColor else colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                modifier = Modifier.size(19.dp)
             )
 
-            // Titles & Unit
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.Center
@@ -704,19 +698,20 @@ private fun BentoMetricTile(
                     text = item.title,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (isSelected) TextPrimary else TextSecondary,
-                    maxLines = 1
+                    color = if (isSelected) colorScheme.onSurface else colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = if (isAlwaysPinned) "${item.unit} • Utama" else item.unit,
-                    fontSize = 11.sp,
+                    fontSize = 10.5.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (isSelected) accentColor else TextSecondary.copy(alpha = 0.5f)
+                    color = if (isSelected) accentColor else colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    maxLines = 1
                 )
             }
 
-            // Checkmark indicator
             Icon(
                 imageVector = when {
                     isAlwaysPinned -> Icons.Default.PushPin
@@ -724,7 +719,7 @@ private fun BentoMetricTile(
                     else -> Icons.Default.RadioButtonUnchecked
                 },
                 contentDescription = if (isSelected) "Aktif" else "Nonaktif",
-                tint = if (isSelected) accentColor else TextSecondary.copy(alpha = 0.25f),
+                tint = if (isSelected) accentColor else colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
                 modifier = Modifier.size(17.dp)
             )
         }

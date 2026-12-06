@@ -77,6 +77,7 @@ class LynxAppAutomationService : Service() {
             try {
                 val hudIntent = Intent(this@LynxAppAutomationService, LynxFloatingHudService::class.java).apply {
                     action = LynxFloatingHudService.ACTION_STOP
+                    putExtra(LynxFloatingHudService.EXTRA_AUTO_TEMP_STOP, true)
                 }
                 startService(hudIntent)
                 stopService(hudIntent)

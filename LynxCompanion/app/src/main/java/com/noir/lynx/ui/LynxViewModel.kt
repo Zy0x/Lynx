@@ -58,6 +58,7 @@ class LynxViewModel : ViewModel() {
     internal var telemetryPollingJob: Job? = null
     internal var speedtestJob: Job? = null
     private var observersStarted: Boolean = false
+    private var hudPrefListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
     @Volatile private var lastRootRetryMs: Long = 0L
 
     init {
@@ -112,6 +113,7 @@ class LynxViewModel : ViewModel() {
         if (!observersStarted) {
             observersStarted = true
             startProfileSyncReceiver()
+            startHudPrefListener()
             viewModelScope.launch {
                 com.noir.lynx.core.sync.LynxProfileSyncBus.profileEvents.collect { (profile, _) ->
                     syncProfileFromExternal(profile)
@@ -1017,10 +1019,47 @@ class LynxViewModel : ViewModel() {
     //  Lifecycle
     // ----------------------------------------------------------------
 
+    private fun startHudPrefListener() {
+        val ctx = runCatching { LynxRepository.appContext ?: com.noir.lynx.LynxApp.instance }.getOrNull() ?: return
+        val hudPrefs = runCatching {
+            ctx.getSharedPreferences("lynx_hud_prefs", Context.MODE_PRIVATE)
+        }.getOrNull() ?: return
+        runCatching {
+            com.noir.lynx.feature.hud.data.HudPreferenceSync.connect(ctx, hudPrefs)
+        }
+        if (hudPrefListener != null) return
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            when (key) {
+                "hud_mode" -> {
+                    val mode = prefs.getInt("hud_mode", 0).coerceIn(0, 1)
+                    _uiState.update { if (it.hudMode == mode) it else it.copy(hudMode = mode) }
+                }
+                "hud_style" -> {
+                    val style = prefs.getInt("hud_style", 1).coerceIn(1, 6)
+                    _uiState.update { if (it.hudStyle == style) it else it.copy(hudStyle = style) }
+                }
+                "pin_mini_fps" -> {
+                    val pin = prefs.getBoolean("pin_mini_fps", false)
+                    _uiState.update { if (it.hudPinMiniFps == pin) it else it.copy(hudPinMiniFps = pin) }
+                }
+            }
+        }
+        hudPrefListener = listener
+        hudPrefs.registerOnSharedPreferenceChangeListener(listener)
+    }
+
     override fun onCleared() {
         super.onCleared()
         stopCpuMonitorStream()
         fileObserver?.stopWatching()
+        runCatching {
+            val ctx = LynxRepository.appContext ?: com.noir.lynx.LynxApp.instance
+            hudPrefListener?.let { listener ->
+                ctx.getSharedPreferences("lynx_hud_prefs", Context.MODE_PRIVATE)
+                    .unregisterOnSharedPreferenceChangeListener(listener)
+            }
+            hudPrefListener = null
+        }
         try {
             profileSyncReceiver?.let {
                 val ctx = LynxRepository.appContext ?: com.noir.lynx.LynxApp.instance

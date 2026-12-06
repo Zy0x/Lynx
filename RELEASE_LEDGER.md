@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-06` (`7.0.0-RC568`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-06` (`7.0.0-RC569`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,19 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC569` (`versionCode: 1261`) — *2026-12-06*
+- **APK**: `LynxCompanion v3.4.174` (`versionCode: 20261620`)
+- **Commit Induk**: Branch `main` (`54af66bf`, rilis `7.0.0-RC568`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `837ED356121DEF7476C48002038152FA59783AD6497525EBEAF6B4FD9DFF8AFB` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (`LynxViewModel.kt`, `LynxFloatingHudService.kt`, `LynxAppAutomationService.kt`, `TuningTabContent.kt`, `TuningTabSubscreenPagers.kt`, `EngineSubscreenCards.kt`, `HudMiniSettings.kt`, `HudFloatingSettings.kt`, `HudAppManager.kt`, `HudRecorderControls.kt`)**:
+  - Menambahkan sinkronisasi reaktif `HudPreferenceSync` + `OnSharedPreferenceChangeListener` di `LynxViewModel`, mempersistensikan `hud_user_enabled = false` pada `stopHudByUser()` di `LynxFloatingHudService` (dengan pengaman `EXTRA_AUTO_TEMP_STOP` di `LynxAppAutomationService`), dan memperjelas kartu `hub_card_hud` (`Bilah Samping` vs `Jendela Klasik`, `Aktif`/`Nonaktif`).
+  - Memperbarui UI `Lynx Engine` dengan token Material 3 (`surfaceContainer*`, `primaryContainer`, `CircleShape`, Title Case): `Lifecycle.Event.ON_RESUME` izin overlay + hitungan `Auto Game`, pratinjau layout 6 gaya `Jendela Klasik`, kontrol Auto-Skip Dialog & Kilau Notifikasi di Tab `Gaya`, lipat grup sekunder default di Tab `Metrik`, penghapusan nested `LazyColumn` dengan paginasi `Column` + `LynxSearchField` di Tab `Jendela`, serta perataan 4 sub-tab `Perekam` menjadi susunan kartu Bento langsung.
+- **Verifikasi Nyata**:
+  - JVM unit test (`testDebugUnitTest`): `144/144` tes lulus (`35` suite, `0` fail, `0` error, `0` skipped).
+  - Build APK release (`assembleRelease` -> `v3.4.174` / `versionCode: 20261620`) & `buildHudCollector` sukses (`BUILD SUCCESSFUL`).
+  - Verifikasi visual via ADB pada **`192.168.1.7:5555`** (*Infinix X698*): tampilan Pusat Tuning dan 4 tab Lynx Engine (`Gaya`, `Metrik`, `Jendela`, `Perekam`), diikuti pemulihan APK rilis setelah penyempurnaan label subteks & chip Auto-Skip.
 
 ### `7.0.0-RC568` (`versionCode: 1260`) — *2026-12-06*
 - **APK**: `LynxCompanion v3.4.173` (`versionCode: 20261619`)
