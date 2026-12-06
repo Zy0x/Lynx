@@ -56,6 +56,11 @@ internal class HudAutoSkipWindow(
     private var compose: ComposeView? = null
     private var attached = false
     private val visibilityJob: Job
+    private val prefListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key != null && key.startsWith("autoskip_") && attached) {
+            host?.post { restore() }
+        }
+    }
 
     private fun createHost(): FrameLayout = object : FrameLayout(context) {
         override fun dispatchTouchEvent(event: MotionEvent): Boolean {
@@ -148,6 +153,7 @@ internal class HudAutoSkipWindow(
     }
 
     init {
+        preferences.registerOnSharedPreferenceChangeListener(prefListener)
         visibilityJob = scope.launch {
             visible.distinctUntilChanged().collect { shouldShow ->
                 if (shouldShow) attach() else detach()
@@ -192,6 +198,7 @@ internal class HudAutoSkipWindow(
         if (rotated) restore() else move(bounds.place(params.x, params.y, badgeWidth(), badgeHeight()))
     }
     fun close() {
+        runCatching { preferences.unregisterOnSharedPreferenceChangeListener(prefListener) }
         visibilityJob.cancel()
         detach()
     }

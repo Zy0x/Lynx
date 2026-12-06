@@ -80,6 +80,18 @@ class GenshinSkipRunner(
     var isEnabled: Boolean = false
 
     @Volatile
+    var skipNarrationScreens: Boolean = true
+
+    @Volatile
+    var hapticEnabled: Boolean = true
+
+    @Volatile
+    var manualTimeoutSec: Int = 60
+
+    @Volatile
+    var customPackages: Set<String> = emptySet()
+
+    @Volatile
     private var overlayInteracting: Boolean = false
 
     @Volatile
@@ -121,7 +133,11 @@ class GenshinSkipRunner(
         height: Int,
         enabled: Boolean,
         speedMs: Long,
-        targetChoiceBottom: Boolean
+        targetChoiceBottom: Boolean,
+        skipNarrationScreens: Boolean = true,
+        hapticEnabled: Boolean = true,
+        manualTimeoutSec: Int = 60,
+        customPackages: Set<String> = emptySet()
     ) {
         this.currentForegroundPackage = pkg
         this.isHudOpen = isHudOpen
@@ -130,6 +146,10 @@ class GenshinSkipRunner(
         this.isEnabled = enabled
         this.speedMs = speedMs.coerceAtLeast(45L)
         this.targetChoiceBottom = targetChoiceBottom
+        this.skipNarrationScreens = skipNarrationScreens
+        this.hapticEnabled = hapticEnabled
+        this.manualTimeoutSec = manualTimeoutSec.coerceIn(15, 300)
+        this.customPackages = customPackages
 
         if (isHudOpen) {
             executingState.value = false
@@ -207,7 +227,7 @@ class GenshinSkipRunner(
             isHudOpen ||
             isTouchShieldActive() ||
             modeState.value == SkipMode.PAUSED ||
-            !GenshinSkipEngine.isGameSupported(currentForegroundPackage)
+            !GenshinSkipEngine.isGameSupported(currentForegroundPackage, customPackages)
     }
 
     private var lastActiveMode: SkipMode = SkipMode.MANUAL
@@ -279,6 +299,7 @@ class GenshinSkipRunner(
     }
 
     private fun triggerHaptic(durationMs: Long) {
+        if (!hapticEnabled) return
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 vibrator?.vibrate(VibrationEffect.createOneShot(durationMs, VibrationEffect.DEFAULT_AMPLITUDE))
@@ -514,7 +535,7 @@ class GenshinSkipRunner(
     }
 
     private suspend fun runTapLoop() {
-        val maxContinuousManualMs = 60_000L // 60s auto-disarm safety shield for manual non-stop mode
+        val maxContinuousManualMs = (manualTimeoutSec.coerceIn(15, 300) * 1000L) // Customizable safety shield for manual burst mode
         val manualStartTime = System.currentTimeMillis()
         var cycleIndex = 0
         var consecutiveInactiveCount = 0
@@ -558,9 +579,17 @@ class GenshinSkipRunner(
                             }
                             GenshinSkipEngine.SceneType.BLACK_INTERSTITIAL,
                             GenshinSkipEngine.SceneType.SPECIAL_NARRATION -> {
-                                burstCountRemaining = (480L / estCycleMs).toInt().coerceIn(2, 4)
-                                consecutiveInactiveCount = 0
-                                executingState.value = true
+                                if (skipNarrationScreens) {
+                                    burstCountRemaining = (480L / estCycleMs).toInt().coerceIn(2, 4)
+                                    consecutiveInactiveCount = 0
+                                    executingState.value = true
+                                } else {
+                                    burstCountRemaining = 0
+                                    executingState.value = false
+                                    consecutiveInactiveCount++
+                                    awaitWithTouchShield(450L, sliceMs = 100L)
+                                    continue
+                                }
                             }
                             else -> {
                                 burstCountRemaining = 0

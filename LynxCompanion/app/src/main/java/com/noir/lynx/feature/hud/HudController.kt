@@ -442,7 +442,11 @@ class HudController(private val context: Context, private val scope: CoroutineSc
             height = state.height,
             enabled = state.prefs.autoSkipEnabled && !gaming.magic.running.value && !forceDisabled,
             speedMs = state.prefs.autoSkipSpeedMs,
-            targetChoiceBottom = state.prefs.autoSkipChoiceBottom
+            targetChoiceBottom = state.prefs.autoSkipChoiceBottom,
+            skipNarrationScreens = state.prefs.autoSkipNarration,
+            hapticEnabled = state.prefs.autoSkipHaptic,
+            manualTimeoutSec = state.prefs.autoSkipManualTimeoutSec,
+            customPackages = state.prefs.autoSkipCustomPackages
         )
     }
 

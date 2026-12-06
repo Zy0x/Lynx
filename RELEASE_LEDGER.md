@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-06` (`7.0.0-RC569`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-06` (`7.0.0-RC570`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,19 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC570` (`versionCode: 1262`) — *2026-12-06*
+- **APK**: `LynxCompanion v3.4.175` (`versionCode: 20261621`)
+- **Commit Induk**: Branch `main` (`9b332a57`, rilis `7.0.0-RC569`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `EA75A7BFC84847D5EBDD389C9CECB4227DD8B5BF00413E8D61E95A1C6B3E8A79` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (`HudAddonSettings.kt`, `EngineTabRow.kt`, `LynxSegmentedTabRow.kt`, `TuningTabSubscreenPagers.kt`, `EngineSubscreenCards.kt`, `HudPreferences.kt`, `GenshinSkipEngine.kt`, `GenshinSkipRunner.kt`, `HudController.kt`, `HudAutoSkipWindow.kt`, `GenshinSkipEngineTest.kt`)**:
+  - Memisahkan fitur **Auto-Skip Genshin & Dialog** serta **Kilau Notifikasi (Edge Glow)** dari Tab `Gaya` ke Tab ke-5 baru **`Add-on`** dengan `LynxSegmentedTabRow` scrollable otomatis pada 5 tab.
+  - Menambahkan kustomisasi menyeluruh di `HudPreferences` -> `HudController` -> `GenshinSkipRunner` -> `HudAutoSkipWindow`: slider kecepatan ketukan granular `45–600 ms`, preset `70/200/380 ms`, prioritas opsi `Atas/Bawah`, timeout mode manual nonstop (`30/60/120 dtk`), toggle **Skip Narasi Layar Hitam** & **Umpan Balik Getar Pil**, pemilih **Game Kustom** terpasang, serta tombol **Reset Posisi** pil mengambang lintas-proses.
+- **Verifikasi Nyata**:
+  - JVM unit test (`testDebugUnitTest`): `144/144` tes lulus (`35` suite, `0` fail, `0` error, `0` skipped — termasuk cakupan paket kustom di `GenshinSkipEngineTest`).
+  - Build APK release (`assembleRelease` -> `v3.4.175` / `versionCode: 20261621`) & `buildHudCollector` sukses (`BUILD SUCCESSFUL`).
+  - Verifikasi visual via ADB pada **`192.168.1.7:5555`** (*Infinix X698*): bilah 5 tab menggulir rapi ke **`Add-on`** dan seluruh kartu (`Auto-Skip Genshin & Dialog`, `Kecepatan & Presisi Ketukan`, `Daftar Game Target`, `Pil Pemicu In-Game`, `Add-on Ekosistem Lainnya`) tampil bersih tanpa tumpang tindih.
 
 ### `7.0.0-RC569` (`versionCode: 1261`) — *2026-12-06*
 - **APK**: `LynxCompanion v3.4.174` (`versionCode: 20261620`)

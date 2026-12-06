@@ -1,6 +1,7 @@
 package com.noir.lynx.feature.hud.ui
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.PictureInPicture
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Tune
@@ -26,7 +27,8 @@ fun EngineTabRow(
         LynxTabItem(label = "Gaya", icon = Icons.Default.Tune),
         LynxTabItem(label = "Metrik", icon = Icons.Default.Speed),
         LynxTabItem(label = "Jendela", icon = Icons.Default.PictureInPicture),
-        LynxTabItem(label = "Perekam", icon = Icons.Default.Videocam)
+        LynxTabItem(label = "Perekam", icon = Icons.Default.Videocam),
+        LynxTabItem(label = "Add-on", icon = Icons.Default.Extension)
     )
 
     LynxSegmentedTabRow(

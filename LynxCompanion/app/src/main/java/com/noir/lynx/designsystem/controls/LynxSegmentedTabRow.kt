@@ -22,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,7 +70,14 @@ fun LynxSegmentedTabRow(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
     ) {
-        val useScrollable = tabs.size >= 4 && maxWidth < 400.dp
+        val useScrollable = (tabs.size >= 5 && maxWidth < 500.dp) || (tabs.size >= 4 && maxWidth < 400.dp)
+        val tabScrollState = rememberScrollState()
+        LaunchedEffect(selectedIndex, useScrollable, tabs.size) {
+            if (useScrollable && tabs.size > 1 && tabScrollState.maxValue > 0) {
+                val fraction = selectedIndex.toFloat() / (tabs.size - 1).toFloat()
+                tabScrollState.animateScrollTo((tabScrollState.maxValue * fraction).toInt())
+            }
+        }
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -80,7 +88,7 @@ fun LynxSegmentedTabRow(
             val rowModifier = if (useScrollable) {
                 Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
+                    .horizontalScroll(tabScrollState)
                     .padding(4.dp)
             } else {
                 Modifier

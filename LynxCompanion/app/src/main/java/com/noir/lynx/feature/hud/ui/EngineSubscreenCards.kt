@@ -28,7 +28,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.noir.lynx.core.locale.LynxText as Text
@@ -301,32 +300,16 @@ private fun EngineMetaPill(
 }
 
 // ============================================================
-// 2. TAB 0: GAYA & MODE TAMPILAN + OTOMATISASI IN-GAME
+// 2. TAB 0: GAYA & MODE TAMPILAN
 // ============================================================
 @Composable
 fun EngineAppearanceCard(
     uiState: LynxUiState,
     viewModel: LynxViewModel,
-    prefs: HudPreferences,
-    store: HudPreferencesStore,
     context: Context,
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var hasNotifAccess by remember {
-        mutableStateOf(NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName))
-    }
-
-    DisposableEffect(lifecycleOwner, context) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                hasNotifAccess = NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -475,21 +458,6 @@ fun EngineAppearanceCard(
                 }
             }
         }
-
-        // Section C: Otomatisasi & Umpan Balik In-Game (Auto-Skip Dialog + Notification Glow Access)
-        EngineInGameAutomationCard(
-            prefs = prefs,
-            store = store,
-            hasNotifAccess = hasNotifAccess,
-            onOpenNotifSettings = {
-                runCatching {
-                    context.startActivity(
-                        Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
-                }
-            }
-        )
     }
 }
 
@@ -723,213 +691,6 @@ private fun StyleWireframePreview(
                 ) {
                     Box(Modifier.width(18.dp).height(2.dp).background(barColor, CircleShape))
                     Box(Modifier.width(12.dp).height(2.dp).background(barColor.copy(alpha = 0.65f), CircleShape))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun EngineInGameAutomationCard(
-    prefs: HudPreferences,
-    store: HudPreferencesStore,
-    hasNotifAccess: Boolean,
-    onOpenNotifSettings: () -> Unit
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val semantic = LocalLynxSemanticColors.current
-
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = colorScheme.surfaceContainer,
-        border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = "Otomatisasi & Kilau Notifikasi",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = colorScheme.onSurface
-            )
-
-            // 1. Auto-Skip Dialog Game
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = colorScheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.FastForward,
-                                contentDescription = null,
-                                tint = if (prefs.autoSkipEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Column {
-                                Text(
-                                    text = "Auto-Skip Dialog Game",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "Lewati percakapan otomatis saat tombol tap aktif",
-                                    fontSize = 11.sp,
-                                    color = colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        Switch(
-                            checked = prefs.autoSkipEnabled,
-                            onCheckedChange = store::setAutoSkipEnabled,
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        )
-                    }
-
-                    AnimatedVisibility(visible = prefs.autoSkipEnabled) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                listOf(
-                                    70L to "Cepat\n70 ms",
-                                    200L to "Normal\n200 ms",
-                                    380L to "Santai\n380 ms"
-                                ).forEach { (ms, label) ->
-                                    val selected = prefs.autoSkipSpeedMs == ms
-                                    Surface(
-                                        onClick = { store.setAutoSkipSpeed(ms) },
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (selected) colorScheme.primaryContainer else colorScheme.surfaceContainer,
-                                        border = BorderStroke(
-                                            if (selected) 1.dp else 0.7.dp,
-                                            if (selected) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.6f)
-                                        ),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 48.dp)
-                                    ) {
-                                        Box(
-                                            contentAlignment = Alignment.Center,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp)
-                                        ) {
-                                            Text(
-                                                text = label,
-                                                fontSize = 11.sp,
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
-                                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                                lineHeight = 14.sp
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                listOf(
-                                    false to "Pilihan Atas",
-                                    true to "Pilihan Bawah"
-                                ).forEach { (bottom, label) ->
-                                    FilterChip(
-                                        selected = prefs.autoSkipChoiceBottom == bottom,
-                                        onClick = { store.setAutoSkipChoiceBottom(bottom) },
-                                        label = {
-                                            Text(
-                                                text = label,
-                                                fontSize = 11.sp,
-                                                maxLines = 1
-                                            )
-                                        },
-                                        shape = CircleShape,
-                                        modifier = Modifier.weight(1f).heightIn(min = 44.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 2. Notification Glow Listener Access
-            Surface(
-                onClick = onOpenNotifSettings,
-                shape = RoundedCornerShape(14.dp),
-                color = colorScheme.surfaceContainerHigh,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 52.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.NotificationsActive,
-                            contentDescription = null,
-                            tint = if (hasNotifAccess) semantic.safe else semantic.warn,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Column {
-                            Text(
-                                text = "Kilau Notifikasi (Edge Glow)",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colorScheme.onSurface
-                            )
-                            Text(
-                                text = if (hasNotifAccess) "Akses notifikasi terhubung • Siap dipakai in-game"
-                                else "Ketuk untuk memberi akses notifikasi sistem",
-                                fontSize = 11.sp,
-                                color = colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = CircleShape,
-                        color = if (hasNotifAccess) semantic.safe.copy(alpha = 0.16f) else colorScheme.secondaryContainer
-                    ) {
-                        Text(
-                            text = if (hasNotifAccess) "Terhubung" else "Atur",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (hasNotifAccess) semantic.safe else colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                        )
-                    }
                 }
             }
         }

@@ -19,19 +19,22 @@ import kotlin.math.min
  */
 object GenshinSkipEngine {
 
-    val SUPPORTED_PACKAGES = setOf(
-        "com.miHoYo.GenshinImpact",          // Genshin Impact (Global)
-        "com.miHoYo.Yuanshen",               // Genshin Impact (CN)
-        "com.miHoYo.bh3oversea",             // Honkai Impact 3rd
-        "com.HoYoverse.hkrpgoversea",        // Honkai: Star Rail
-        "com.HoYoverse.Nap",                 // Zenless Zone Zero
-        "com.kurogame.wutheringwaves.global" // Wuthering Waves
+    val SUPPORTED_PACKAGE_LABELS: Map<String, String> = linkedMapOf(
+        "com.miHoYo.GenshinImpact" to "Genshin Impact",
+        "com.miHoYo.Yuanshen" to "Genshin Impact (CN)",
+        "com.HoYoverse.hkrpgoversea" to "Honkai: Star Rail",
+        "com.HoYoverse.Nap" to "Zenless Zone Zero",
+        "com.miHoYo.bh3oversea" to "Honkai Impact 3rd",
+        "com.kurogame.wutheringwaves.global" to "Wuthering Waves"
     )
 
-    fun isGameSupported(packageName: String): Boolean {
+    val SUPPORTED_PACKAGES: Set<String> = SUPPORTED_PACKAGE_LABELS.keys
+
+    fun isGameSupported(packageName: String, customPackages: Set<String> = emptySet()): Boolean {
         if (packageName.isBlank()) return false
         val lower = packageName.lowercase()
         return SUPPORTED_PACKAGES.any { it.equals(packageName, ignoreCase = true) } ||
+            customPackages.any { it.equals(packageName, ignoreCase = true) } ||
             lower.contains("genshin") || lower.contains("yuanshen") || lower.contains("hkrpg")
     }
 

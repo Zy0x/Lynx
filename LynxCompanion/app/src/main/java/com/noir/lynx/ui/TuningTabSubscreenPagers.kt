@@ -146,6 +146,7 @@ fun GpuSwipeableSubscreen(
     val page1State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val page2State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val page3State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    val page4State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
 
     LaunchedEffect(Unit) {
         viewModel.refreshGpuInfo()
@@ -394,6 +395,7 @@ fun AudioSwipeableSubscreen(
     val page1State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val page2State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val page3State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    val page4State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
 
     LynxTabPager(
         pageCount = 4,
@@ -452,6 +454,7 @@ fun HudSwipeableSubscreen(
     val page1State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val page2State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val page3State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    val page4State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
 
     Column(
         modifier = modifier.fillMaxSize(),
@@ -470,7 +473,7 @@ fun HudSwipeableSubscreen(
         )
 
         LynxTabPager(
-            pageCount = 4,
+            pageCount = 5,
             selectedPage = selectedHudTab,
             onPageSelected = { selectedHudTab = it },
             tabRow = { curPage, onSelect ->
@@ -486,7 +489,8 @@ fun HudSwipeableSubscreen(
                 0 -> page0State
                 1 -> page1State
                 2 -> page2State
-                else -> page3State
+                3 -> page3State
+                else -> page4State
             }
             LazyColumn(
                 state = listState,
@@ -502,8 +506,6 @@ fun HudSwipeableSubscreen(
                         com.noir.lynx.feature.hud.ui.EngineAppearanceCard(
                             uiState = uiState,
                             viewModel = viewModel,
-                            prefs = prefs,
-                            store = store,
                             context = context
                         )
                     }
@@ -521,6 +523,13 @@ fun HudSwipeableSubscreen(
                     }
                     3 -> item(key = "tab_engine_recorder") {
                         com.noir.lynx.feature.hud.ui.EngineRecorderCard(
+                            context = context
+                        )
+                    }
+                    4 -> item(key = "tab_engine_addons") {
+                        com.noir.lynx.feature.hud.ui.EngineAddonCard(
+                            prefs = prefs,
+                            store = store,
                             context = context
                         )
                     }

@@ -21,8 +21,12 @@ data class HudPreferences(
     val dockPackages: List<String>? = null,
     val appSizes: Map<String, HudAppSize> = emptyMap(),
     val autoSkipEnabled: Boolean = false,
-    val autoSkipSpeedMs: Long = 250L,
-    val autoSkipChoiceBottom: Boolean = false
+    val autoSkipSpeedMs: Long = 200L,
+    val autoSkipChoiceBottom: Boolean = false,
+    val autoSkipNarration: Boolean = true,
+    val autoSkipHaptic: Boolean = true,
+    val autoSkipManualTimeoutSec: Int = 60,
+    val autoSkipCustomPackages: Set<String> = emptySet()
 )
 
 class HudPreferencesStore(context: Context) {
@@ -48,14 +52,18 @@ class HudPreferencesStore(context: Context) {
             } }
         }.getOrDefault(emptyMap())
         val autoSkip = prefs.getBoolean("hud_autoskip_enabled", false)
-        val rawSpeed = prefs.getLong("hud_autoskip_speed_ms", 200L)
-        val autoSkipSpeed = when {
-            rawSpeed <= 180L -> 70L
-            rawSpeed in 181L..280L -> 200L
-            else -> 380L
-        }
+        val autoSkipSpeed = prefs.getLong("hud_autoskip_speed_ms", 200L).coerceIn(45L, 600L)
         val autoSkipBottom = prefs.getBoolean("hud_autoskip_choice_bottom", false)
-        return HudPreferences(pinned, selected, floating, engine, preset, wPct, hPct, dock, sizes, autoSkip, autoSkipSpeed, autoSkipBottom)
+        val autoSkipNarration = prefs.getBoolean("hud_autoskip_narration", true)
+        val autoSkipHaptic = prefs.getBoolean("hud_autoskip_haptic", true)
+        val autoSkipManualTimeout = prefs.getInt("hud_autoskip_manual_timeout_sec", 60).coerceIn(15, 300)
+        val autoSkipCustomPackages = prefs.getStringSet("hud_autoskip_custom_packages", emptySet())
+            ?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
+        return HudPreferences(
+            pinned, selected, floating, engine, preset, wPct, hPct, dock, sizes,
+            autoSkip, autoSkipSpeed, autoSkipBottom,
+            autoSkipNarration, autoSkipHaptic, autoSkipManualTimeout, autoSkipCustomPackages
+        )
     }
 
     val changes = callbackFlow {
@@ -126,10 +134,42 @@ class HudPreferencesStore(context: Context) {
     }
 
     fun setAutoSkipSpeed(speedMs: Long) {
-        prefs.edit().putLong("hud_autoskip_speed_ms", speedMs).apply()
+        prefs.edit().putLong("hud_autoskip_speed_ms", speedMs.coerceIn(45L, 600L)).apply()
     }
 
     fun setAutoSkipChoiceBottom(bottom: Boolean) {
         prefs.edit().putBoolean("hud_autoskip_choice_bottom", bottom).apply()
+    }
+
+    fun setAutoSkipNarration(enabled: Boolean) {
+        prefs.edit().putBoolean("hud_autoskip_narration", enabled).apply()
+    }
+
+    fun setAutoSkipHaptic(enabled: Boolean) {
+        prefs.edit().putBoolean("hud_autoskip_haptic", enabled).apply()
+    }
+
+    fun setAutoSkipManualTimeoutSec(seconds: Int) {
+        prefs.edit().putInt("hud_autoskip_manual_timeout_sec", seconds.coerceIn(15, 300)).apply()
+    }
+
+    fun setAutoSkipCustomPackages(packages: Set<String>) {
+        prefs.edit().putStringSet("hud_autoskip_custom_packages", packages.filter { it.isNotBlank() }.toSet()).apply()
+    }
+
+    fun hasCustomAutoSkipPillPosition(): Boolean {
+        return prefs.contains("autoskip_x_landscape_fraction") ||
+            prefs.contains("autoskip_y_landscape_fraction") ||
+            prefs.contains("autoskip_x_portrait_fraction") ||
+            prefs.contains("autoskip_y_portrait_fraction")
+    }
+
+    fun resetAutoSkipPillPosition() {
+        prefs.edit()
+            .remove("autoskip_x_landscape_fraction")
+            .remove("autoskip_y_landscape_fraction")
+            .remove("autoskip_x_portrait_fraction")
+            .remove("autoskip_y_portrait_fraction")
+            .apply()
     }
 }

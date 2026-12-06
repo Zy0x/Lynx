@@ -20,6 +20,11 @@ class GenshinSkipEngineTest {
         assertFalse(GenshinSkipEngine.isGameSupported("com.whatsapp"))
         assertFalse(GenshinSkipEngine.isGameSupported("com.android.chrome"))
         assertFalse(GenshinSkipEngine.isGameSupported(""))
+
+        val custom = setOf("com.YoStarEN.BlueArchive", "com.hypergryph.arknights")
+        assertTrue(GenshinSkipEngine.isGameSupported("com.yostaren.bluearchive", custom))
+        assertTrue(GenshinSkipEngine.isGameSupported("com.hypergryph.arknights", custom))
+        assertFalse(GenshinSkipEngine.isGameSupported("com.whatsapp", custom))
     }
 
     @Test
