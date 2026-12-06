@@ -6,9 +6,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
-import com.noir.lynx.core.locale.LynxText as Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,16 +20,17 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.noir.lynx.core.locale.LynxText as Text
+import com.noir.lynx.core.locale.localizedUiText
 import com.noir.lynx.data.LynxRepository
 
 // ────────────────────────────────────────────────────────────
-//  STYLE 5: DECK BANNER (STEAM DECK GAMESCOPE)
+//  STYLE 5: STEAM DECK BANNER (2-TIER CONSOLE STRIP)
 // ────────────────────────────────────────────────────────────
 
 @Composable
@@ -38,11 +41,12 @@ fun HudDeckBanner(
     onClose: () -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(14.dp),
         color = BgHud,
         border = BorderStroke(1.dp, BorderHud),
+        shadowElevation = 8.dp,
         modifier = Modifier
-            .widthIn(max = 328.dp)
+            .widthIn(min = 336.dp, max = 376.dp)
             .pointerInput(Unit) {
                 detectDragGestures { change, dragAmount ->
                     change.consume()
@@ -50,60 +54,75 @@ fun HudDeckBanner(
                 }
             }
     ) {
-        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) {
-            // Tier 1: FPS + Responsive Sparkline + Controls
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+            // Tier 1: Grip + FPS + Sparkline + 1%L + Controls
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Icon(
+                    imageVector = Icons.Default.DragHandle,
+                    contentDescription = localizedUiText("Geser"),
+                    tint = Color(0x88FFFFFF),
+                    modifier = Modifier.size(13.dp)
+                )
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
-                        text = "${hudNumber(telemetry.renderFps)}",
+                        text = hudNumber(telemetry.renderFps),
                         color = NeonGreen,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Black,
-                        fontFamily = FontFamily.Monospace,
+                        style = HudTabularMono.copy(fontSize = 18.sp, fontWeight = FontWeight.Black),
                         maxLines = 1
                     )
-                    Text("FPS", color = NeonGreen, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(
+                        text = "FPS",
+                        color = NeonGreen,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        modifier = Modifier.padding(bottom = 2.dp)
+                    )
                 }
                 FrametimeSparklineCanvas(
                     history = telemetry.frametimeHistory,
-                    heightDp = 14,
+                    heightDp = 15,
                     modifier = Modifier
                         .weight(1f)
-                        .widthIn(min = 36.dp, max = 100.dp)
+                        .widthIn(min = 42.dp)
                 )
                 Text(
-                    text = "A:${hudNumber(telemetry.avgFps)} · 1%L:${hudNumber(telemetry.fps1PercentLow)}",
+                    text = "1%L ${hudNumber(telemetry.fps1PercentLow)}",
                     color = TextSlate,
-                    fontSize = 9.5.sp,
-                    fontFamily = FontFamily.Monospace,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    style = HudTabularMono.copy(fontSize = 9.5.sp),
+                    maxLines = 1
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    HudProfileChip(profile = telemetry.activeProfile, onClick = onToggleStylePicker)
                     HudStylePickerChip(label = "S5 ▾", onClick = onToggleStylePicker)
                     HudStyleCloseButton(onClose = onClose)
                 }
             }
 
-            HorizontalDivider(color = Color(0x22FFFFFF), thickness = 1.dp, modifier = Modifier.padding(vertical = 3.dp))
+            HorizontalDivider(color = Color(0x1AFFFFFF), thickness = 0.8.dp, modifier = Modifier.padding(vertical = 5.dp))
 
-            // Tier 2: Hardware Strip
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Tier 2: 4 Balanced Hardware Chips
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 HardwareDeckChip("GPU", "${hudNumber(telemetry.gpuLoadPct)}%", NeonMagenta, Modifier.weight(1f))
                 HardwareDeckChip("CPU", "${hudNumber(telemetry.cpuLoadPct)}%", NeonCyan, Modifier.weight(1f))
                 HardwareDeckChip("RAM", "${hudNumber(telemetry.ramUsedGb)}G", NeonGold, Modifier.weight(1f))
-                HardwareDeckChip("BAT", "${hudNumber(telemetry.battTempC)}°C", NeonOrange, Modifier.weight(1f))
+                HardwareDeckChip(
+                    "BAT",
+                    "${hudNumber(telemetry.battTempC)}°C",
+                    if (telemetry.battTempC > 42f) NeonRed else NeonOrange,
+                    Modifier.weight(1f)
+                )
             }
         }
     }
 }
 
 // ────────────────────────────────────────────────────────────
-//  STYLE 6: GHOST TEXT (TRANSLUCENT BACKDROP MINIMALIST)
+//  STYLE 6: GHOST TEXT (100% TRANSPARENT SHADOW OVERLAY)
 // ────────────────────────────────────────────────────────────
 
 @Composable
@@ -113,94 +132,97 @@ fun HudGhostText(
     onToggleStylePicker: () -> Unit,
     onClose: () -> Unit,
 ) {
-    val ghostShadow = Shadow(color = Color.Black, offset = Offset(1.5f, 1.5f), blurRadius = 3f)
+    val ghostShadow = Shadow(color = Color(0xF0000000), offset = Offset(1.5f, 1.5f), blurRadius = 4f)
+    val monoShadow = HudTabularMono.copy(shadow = ghostShadow)
 
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = Color(0x8807080A),
-        border = BorderStroke(0.6.dp, Color(0x28FFFFFF)),
+    Column(
         modifier = Modifier
-            .widthIn(min = 240.dp, max = 290.dp)
+            .widthIn(min = 290.dp, max = 332.dp)
+            .background(Color.Transparent)
             .pointerInput(Unit) {
                 detectDragGestures { change, dragAmount ->
                     change.consume()
                     onDrag(dragAmount.x, dragAmount.y)
                 }
             }
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(2.5.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+        // Minimal top row with dark pill only behind small control chips
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text(
-                    text = "LYNX GHOST",
-                    color = NeonCyan,
-                    style = TextStyle(shadow = ghostShadow, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+                Icon(
+                    imageVector = Icons.Default.DragHandle,
+                    contentDescription = localizedUiText("Geser"),
+                    tint = Color.White.copy(alpha = 0.85f),
+                    modifier = Modifier.size(13.dp)
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    HudStylePickerChip(label = "S6 ▾", onClick = onToggleStylePicker)
-                    HudStyleCloseButton(onClose = onClose)
-                }
+                Text(
+                    text = "Ghost",
+                    color = NeonCyan,
+                    style = HudTabularMono.copy(
+                        shadow = ghostShadow,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    maxLines = 1
+                )
             }
-
-            val gpuTempStr = if (telemetry.gpuTempC > 0f) "${hudNumber(telemetry.gpuTempC)}°C" else "—"
-            val cpuTempStr = if (telemetry.cpuTempC > 0f) "${hudNumber(telemetry.cpuTempC)}°C" else "—"
-
-            // Ghost Line: GPU
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("GPU", color = NeonMagenta, style = TextStyle(shadow = ghostShadow, fontSize = 10.5.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-                Text("${hudNumber(telemetry.gpuFreqMhz)} MHz", color = Color.White, style = TextStyle(shadow = ghostShadow, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace), maxLines = 1)
-                Text("${hudNumber(telemetry.gpuLoadPct)}%", color = NeonMagenta, style = TextStyle(shadow = ghostShadow, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace), maxLines = 1)
-                Text("$gpuTempStr · ${hudNumber(telemetry.battWatt)}W", color = TextSlate, style = TextStyle(shadow = ghostShadow, fontSize = 10.sp, fontFamily = FontFamily.Monospace), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                HudProfileChip(profile = telemetry.activeProfile, onClick = onToggleStylePicker, backdropDark = true)
+                HudStylePickerChip(label = "S6 ▾", onClick = onToggleStylePicker, backdropDark = true)
+                HudStyleCloseButton(onClose = onClose, backdropDark = true)
             }
+        }
 
-            // Ghost Line: CPU
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("CPU", color = NeonCyan, style = TextStyle(shadow = ghostShadow, fontSize = 10.5.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-                Text(telemetry.cpuCoresSummary.ifEmpty { "${hudNumber(telemetry.cpuFreqMhz)} MHz" }, color = Color.White, style = TextStyle(shadow = ghostShadow, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${hudNumber(telemetry.cpuLoadPct)}%", color = NeonCyan, style = TextStyle(shadow = ghostShadow, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace), maxLines = 1)
-                Text(cpuTempStr, color = TextSlate, style = TextStyle(shadow = ghostShadow, fontSize = 10.sp, fontFamily = FontFamily.Monospace), maxLines = 1)
-            }
+        val gpuTempStr = if (telemetry.gpuTempC > 0f) "${hudNumber(telemetry.gpuTempC)}°C" else "—"
+        val cpuTempStr = if (telemetry.cpuTempC > 0f) "${hudNumber(telemetry.cpuTempC)}°C" else "—"
 
-            // Ghost Line: RAM
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("RAM", color = NeonGold, style = TextStyle(shadow = ghostShadow, fontSize = 10.5.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-                Text("${hudNumber(telemetry.ramUsedGb)} / ${hudNumber(telemetry.ramTotalGb)} GB", color = Color.White, style = TextStyle(shadow = ghostShadow, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace), maxLines = 1)
-                Text("${hudNumber(telemetry.ramPct)}%", color = NeonGold, style = TextStyle(shadow = ghostShadow, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace), maxLines = 1)
-                Text("ZRAM ${hudNumber(telemetry.zramUsedGb)}G", color = TextSlate, style = TextStyle(shadow = ghostShadow, fontSize = 10.sp, fontFamily = FontFamily.Monospace), maxLines = 1)
-            }
+        // FPS + FT line
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("FPS", color = NeonGreen, style = monoShadow.copy(fontSize = 11.sp, fontWeight = FontWeight.Black), modifier = Modifier.width(36.dp))
+            Text("${hudNumber(telemetry.renderFps)} FPS", color = NeonGreen, style = monoShadow.copy(fontSize = 13.sp, fontWeight = FontWeight.Black), modifier = Modifier.width(80.dp))
+            Text("AVG ${hudNumber(telemetry.avgFps)}", color = NeonGreen, style = monoShadow.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold), modifier = Modifier.width(58.dp))
+            Text("1%L ${hudNumber(telemetry.fps1PercentLow)} · ${hudNumber(telemetry.frametimeMs)}ms", color = NeonGold, style = monoShadow.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold), textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.weight(1f))
+        }
 
-            // Ghost Line: FPS
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("FPS", color = NeonGreen, style = TextStyle(shadow = ghostShadow, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold), maxLines = 1)
-                Text("${hudNumber(telemetry.renderFps)}", color = NeonGreen, style = TextStyle(shadow = ghostShadow, fontSize = 14.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace), maxLines = 1)
-                Text("AVG ${hudNumber(telemetry.avgFps)}", color = NeonGreen.copy(alpha = 0.9f), style = TextStyle(shadow = ghostShadow, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace), maxLines = 1)
-                Text("1%L ${hudNumber(telemetry.fps1PercentLow)}", color = NeonGold, style = TextStyle(shadow = ghostShadow, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace), maxLines = 1)
-            }
+        // GPU line
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("GPU", color = NeonMagenta, style = monoShadow.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold), modifier = Modifier.width(36.dp))
+            Text(if (telemetry.gpuFreqMhz > 0) "${hudNumber(telemetry.gpuFreqMhz)} MHz" else "—", color = Color.White, style = monoShadow.copy(fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold), modifier = Modifier.width(80.dp))
+            Text("${hudNumber(telemetry.gpuLoadPct)}%", color = NeonMagenta, style = monoShadow.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold), modifier = Modifier.width(58.dp))
+            Text(gpuTempStr, color = Color.White, style = monoShadow.copy(fontSize = 10.sp), textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+        }
 
-            // Ghost Line: FT
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("FT", color = TextSlate, style = TextStyle(shadow = ghostShadow, fontSize = 10.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-                Text("${hudNumber(telemetry.frametimeMs)} ms", color = Color.White, style = TextStyle(shadow = ghostShadow, fontSize = 10.sp, fontFamily = FontFamily.Monospace), maxLines = 1)
-                Text("AVG ${hudNumber(telemetry.avgFrametimeMs)}", color = TextSlate, style = TextStyle(shadow = ghostShadow, fontSize = 10.sp, fontFamily = FontFamily.Monospace), maxLines = 1)
-                Text("±${hudNumber(telemetry.frametimeJitterMs)} ms", color = TextSlate, style = TextStyle(shadow = ghostShadow, fontSize = 10.sp, fontFamily = FontFamily.Monospace), maxLines = 1)
-            }
+        // CPU line
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("CPU", color = NeonCyan, style = monoShadow.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold), modifier = Modifier.width(36.dp))
+            Text(if (telemetry.cpuFreqMhz > 0) "${hudNumber(telemetry.cpuFreqMhz)} MHz" else "—", color = Color.White, style = monoShadow.copy(fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold), modifier = Modifier.width(80.dp))
+            Text("${hudNumber(telemetry.cpuLoadPct)}%", color = NeonCyan, style = monoShadow.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold), modifier = Modifier.width(58.dp))
+            Text(cpuTempStr, color = Color.White, style = monoShadow.copy(fontSize = 10.sp), textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+        }
 
-            // Ghost Line: BAT
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("BAT", color = NeonOrange, style = TextStyle(shadow = ghostShadow, fontSize = 10.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-                Text("${hudNumber(telemetry.battTempC)}°C", color = NeonOrange, style = TextStyle(shadow = ghostShadow, fontSize = 10.sp, fontFamily = FontFamily.Monospace), maxLines = 1)
-                Text("${hudNumber(telemetry.battCurrentMa)} mA", color = Color.White, style = TextStyle(shadow = ghostShadow, fontSize = 10.sp, fontFamily = FontFamily.Monospace), maxLines = 1)
-                Text("${hudNumber(telemetry.battLevelPct)}% [${telemetry.activeProfile.uppercase().take(3)}]", color = NeonCyan, style = TextStyle(shadow = ghostShadow, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace), maxLines = 1)
-            }
+        // RAM + BAT combined crisp line (eliminates dead ZRAM & FT jitter clutter)
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("RAM", color = NeonGold, style = monoShadow.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold), modifier = Modifier.width(36.dp))
+            Text("${hudNumber(telemetry.ramUsedGb)}/${hudNumber(telemetry.ramTotalGb)}G", color = Color.White, style = monoShadow.copy(fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold), modifier = Modifier.width(80.dp))
+            Text("${hudNumber(telemetry.ramPct)}%", color = NeonGold, style = monoShadow.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold), modifier = Modifier.width(58.dp))
+            Text(
+                text = "BAT ${hudNumber(telemetry.battTempC)}°C · ${hudNumber(telemetry.battWatt)}W",
+                color = if (telemetry.battTempC > 42f) NeonRed else NeonOrange,
+                style = monoShadow.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }
@@ -215,16 +237,14 @@ internal fun CategoryBadge(label: String, color: Color) {
         modifier = Modifier
             .width(36.dp)
             .padding(end = 4.dp)
-            .clip(RoundedCornerShape(3.dp))
-            .background(color.copy(alpha = 0.18f)),
+            .clip(RoundedCornerShape(5.dp))
+            .background(color.copy(alpha = 0.16f)),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
             color = color,
-            fontSize = 8.5.sp,
-            fontWeight = FontWeight.Black,
-            fontFamily = FontFamily.Monospace,
+            style = HudTabularMono.copy(fontSize = 9.sp, fontWeight = FontWeight.ExtraBold),
             maxLines = 1
         )
     }
@@ -233,17 +253,23 @@ internal fun CategoryBadge(label: String, color: Color) {
 @Composable
 private fun HardwareDeckChip(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
     Surface(
-        shape = RoundedCornerShape(4.dp),
-        color = Color(0x18FFFFFF),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.3f)),
+        shape = RoundedCornerShape(8.dp),
+        color = BgHudSurface,
+        border = BorderStroke(0.7.dp, Color(0x18FFFFFF)),
         modifier = modifier
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 3.dp),
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(label, color = color, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            Text(value, color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = value,
+                color = Color.White,
+                style = HudTabularMono.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -258,8 +284,8 @@ fun FrametimeSparklineCanvas(
         modifier = modifier
             .fillMaxWidth()
             .height(heightDp.dp)
-            .clip(RoundedCornerShape(3.dp))
-            .background(Color(0x66000000))
+            .clip(RoundedCornerShape(5.dp))
+            .background(Color(0x72000000))
     ) {
         val count = history.size
         if (count == 0) return@Canvas

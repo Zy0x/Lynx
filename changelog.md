@@ -1,3 +1,17 @@
+# Lynx [Perombakan Total 6 Gaya Jendela Klasik HUD (OLED Tactical, Tabular Mono & Quick Menu Terpadu)] 7.0.0-RC572
+Released on: 2026-12-06
+> Lynx Kernel Manager v3.4.177 (Bundled `lynxd rev=1264`)
+
+### Perombakan Total 6 Gaya `Jendela Klasik` HUD & Quick Menu Terpadu
+- **Palet OLED Tactical & Penghapusan Header Ganda ([HudUiTokens.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/service/HudUiTokens.kt), [FloatingHudContent.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/service/FloatingHudContent.kt))**:
+  - Memperbarui token warna HUD ke palet OLED Tactical (`BgHud = #E60B0F17`, `BgHudSurface = #16FFFFFF`, `BorderHud = #4738BDF8`, `NeonCyan #38BDF8`, `NeonMagenta #C084FC`, `NeonGreen #22E58A`, `NeonGold #FBBF24`, `NeonOrange #FB923C`, `NeonRed #F87171`, `TextSlate #94A3B8`) dan menambahkan `HudTabularMono` (`fontFeatureSettings = "tnum"`) agar angka telemetri rata kolom dan tidak bergetar saat nilai berubah.
+  - Menghapus bilah header eksternal bertumpuk (`"Jendela Apung | Tepi Layar"`) di atas setiap jendela klasik dan menggantikannya dengan **Quick Menu Terpadu (`ClassicQuickMenuPanel`)** yang dibuka lewat ketukan chip gaya (`S1 ▾`..`S6 ▾`) atau chip profil (`BAL`/`PERF`/`EXT`/`PWR`) pada gaya mana pun — memuat grid gaya `2×3`, `4` profil cepat kernel (`Seimbang`, `Performa`, `Ekstrem`, `Hemat`), tombol alih ke `Bilah Samping`, dan tombol `Tutup`.
+- **Remodel 6 Gaya Klasik Bebas Metrik Mati ([HudLayoutStyles.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/service/HudLayoutStyles.kt), [HudDeckAndTelemetryStyles.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/service/HudDeckAndTelemetryStyles.kt))**:
+  - Menghilangkan placeholder metrik mati (`ZRAM —G`, `±— ms` pada `HudLegacyAdapter`) di `RTSS Pillar`, `Dual Esport`, dan `Ghost Text`, lalu menggantinya dengan telemetri nyata (`sisa` RAM dalam GB, refresh rate `Hz`, konsumsi daya `W`, jam prosesor `MHz`, serta persentase beban).
+  - Menata ulang kapsul `Top Ribbon` (`HudTopRibbon`) agar presisi muat satu baris tanpa terpotong di sisi kanan (`widthIn(max = 408.dp)` pada kolom terluar `416.dp`, badge ringkas `G`/`C`/`R` + suhu derajat bulat) bersama kontrol `S2 ▾` dan `✕`.
+  - Menjadikan `Ghost Text` (`HudGhostText`) **100% transparan** tanpa kartu gelap maupun border, menggunakan drop-shadow hitam tajam agar tetap kontras di atas gim apa pun dengan kapsul mikro kontrol hanya di sudut kanan atas.
+- **Verifikasi**: `144/144` tes JVM lulus (`35` suite, `testDebugUnitTest`), build `assembleRelease` (`v3.4.177`) sukses, biner `lynxd` (`SHA256: C60AF30C...6586`) sinkron bit-identik di 4 lokasi, serta diverifikasi langsung lewat tangkapan layar pada **`192.168.1.7:5555`** untuk seluruh 6 gaya klasik, perbaikan `Top Ribbon`, dan tampilan buka `ClassicQuickMenuPanel`.
+
 # Lynx [Hub Mandiri Lynx Add-ons di Pusat Tuning & Ruang Eksklusif Auto-Skip / Edge Glow] 7.0.0-RC571
 Released on: 2026-12-06
 > Lynx Kernel Manager v3.4.176 (Bundled `lynxd rev=1263`)

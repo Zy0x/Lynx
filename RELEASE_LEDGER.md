@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-06` (`7.0.0-RC571`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-06` (`7.0.0-RC572`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,19 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC572` (`versionCode: 1264`) — *2026-12-06*
+- **APK**: `LynxCompanion v3.4.177` (`versionCode: 20261623`)
+- **Commit Induk**: Branch `main` (`dabe8c6d`, rilis `7.0.0-RC571`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `C60AF30CB5522EDCBA7B68A21C8D148FADB23A2317E7BB7A79B82D9B6A706586` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (`HudUiTokens.kt`, `FloatingHudContent.kt`, `HudLayoutStyles.kt`, `HudDeckAndTelemetryStyles.kt`)**:
+  - Mengganti header bertumpuk eksternal di atas seluruh Jendela Klasik dengan header internal ringkas + **Quick Menu Terpadu (`ClassicQuickMenuPanel`)** yang dipicu dari `S1 ▾..S6 ▾` atau chip profil (`BAL/PERF/EXT/PWR`).
+  - Memperbarui palet ke OLED Tactical (`BgHud = #E60B0F17`, `HudTabularMono`), mengganti seluruh field mati (`ZRAM —G`, `±— ms`) dengan metrik nyata, membuat `HudGhostText` transparan penuh dengan drop-shadow tajam, dan menyesuaikan lebar serta kapsul `HudTopRibbon` agar bebas terpotong di sisi kanan.
+- **Verifikasi Nyata**:
+  - JVM unit test (`testDebugUnitTest`): `144/144` tes lulus (`35` suite, `0` fail, `0` error, `0` skipped).
+  - Build APK release (`assembleRelease` -> `v3.4.177` / `versionCode: 20261623`) sukses (`BUILD SUCCESSFUL`).
+  - Verifikasi visual via ADB pada **`192.168.1.7:5555`**: inspeksi langsung tangkapan layar Style 1–6, verifikasi ulang `HudTopRibbon` bebas clipping (`rc572_s2_fix.png`), dan pembukaan `ClassicQuickMenuPanel` dari ketukan `S1 ▾` (`rc572_qm_fix.png`).
 
 ### `7.0.0-RC571` (`versionCode: 1263`) — *2026-12-06*
 - **APK**: `LynxCompanion v3.4.176` (`versionCode: 20261622`)
