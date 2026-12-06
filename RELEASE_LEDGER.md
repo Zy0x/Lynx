@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-06` (`7.0.0-RC573`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-06` (`7.0.0-RC574`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,19 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC574` (`versionCode: 1266`) — *2026-12-06*
+- **APK**: `LynxCompanion v3.4.179` (`versionCode: 20261625`)
+- **Commit Induk**: Branch `main` (`d1ec8061`, rilis `7.0.0-RC573`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `FA66A30FA32B280A888E39115BE3E602E1EEEDF068F311CDFAD90F49B212D636` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (`native/lynxd/src/hardware/charging.rs`, `ChargingHeroDisplayCard.kt`, `LynxBatteryTelemetryRepository.kt`)**:
+  - Memperbaiki salah-deteksi `USB-PD` pada charger USB-A/5V standar (`Charger_Type == 4 / 7 / 10`) di `lynxd` (`charging.rs`), `ChargingHeroDisplayCard.kt`, dan `LynxBatteryTelemetryRepository.kt`.
+  - Menambahkan label eksplisit `"MTK Pump Express+ (12V HV)"` / `"MTK Pump Express+ (9V HV)"` untuk adaptor `Pump_Express == 1` / `chgtyp == 8` serta klasifikasi `"High-Voltage Fast Charge (9V-12V)"` pada rail >8V non-PD.
+- **Verifikasi Nyata**:
+  - JVM unit test (`:app:testDebugUnitTest` + `:freeform:testDebugUnitTest`): `170/170` tes lulus (`44` file suite, `0` fail, `0` error, `0` skipped).
+  - Rust unit test di perangkat fisik (`hardware::charging::tests` pada `192.168.1.7:5555`): `34/34` lulus (`0` fail, `0.07s`).
+  - Release build `:app:assembleRelease` (`v3.4.179`) sukses & terpasang di perangkat fisik (`192.168.1.7:5555`) bersama `lynxd rev=1266`.
 
 ### `7.0.0-RC573` (`versionCode: 1265`) — *2026-12-06*
 - **APK**: `LynxCompanion v3.4.178` (`versionCode: 20261624`)

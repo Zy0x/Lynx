@@ -378,7 +378,7 @@ fun ChargingHeroDisplayCard(
                     val ptyp = (usbRealType.ifBlank { usbType }).ifBlank { mtkChgType }
                     val qcSig = qcType.ifBlank { qcomQc }
                     val pdSig = pdActive.ifBlank { typecPd }
-                    sampledPdActive = (pdSig == "1" || pdSig == "2" || mtkChgType == "4" || mtkChgType == "7" ||
+                    sampledPdActive = (pdSig == "1" || pdSig == "2" ||
                         typecPartnerPd.equals("yes", ignoreCase = true) ||
                         usbTypeDetails.contains("PD", ignoreCase = true) ||
                         ptyp.contains("PD", ignoreCase = true))
@@ -1935,8 +1935,8 @@ private fun resolveHardwareProtocolDirect(
         ptypUpper.contains("HVDCP") || qcUpper.contains("2") || qcUpper.contains("QC2") || qcUpper.contains("QC") -> {
             "Qualcomm QC"
         }
-        // USB Power Delivery & PPS
-        mtkChgType == "4" || mtkChgType == "7" || pdSig == "1" || pdSig == "2" ||
+        // USB Power Delivery & PPS (mtkChgType 4 is STANDARD_CHARGER 5V DCP and 7 is APPLE_0_5A, NOT PD)
+        pdSig == "1" || pdSig == "2" ||
         typecPartnerPd.equals("yes", ignoreCase = true) ||
         usbTypeDetails.contains("PD", ignoreCase = true) ||
         ptypUpper.contains("PD") || ptypUpper.contains("PPS") -> {

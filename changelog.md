@@ -1,3 +1,13 @@
+# Lynx [Deteksi Protokol Charging Akurat (Eliminasi False USB-PD & Dukungan PE+ 9V-12V)] 7.0.0-RC574
+Released on: 2026-12-06
+> Lynx Kernel Manager v3.4.179 (Bundled `lynxd rev=1266`)
+
+### Perbaikan Klasifikasi Protokol Charging & Dukungan Pump Express+ 9V–12V
+- **Eliminasi False-Positive USB-PD (`charging.rs`, `ChargingHeroDisplayCard.kt`, `LynxBatteryTelemetryRepository.kt`)**:
+  - Menghapus klasifikasi keliru pada `Charger_Type == 4 / 7 / 10` (`STANDARD_CHARGER` / `APPLE_0_5A` 5V MediaTek) yang sebelumnya salah dilabeli sebagai `USB Power Delivery (PD)` / `PD 3.0` di daemon `lynxd` maupun UI `LynxCompanion`, padahal X698 tidak memiliki IC TCPC/PD fisik dan adaptor 5V bukan kontrak PD.
+  - Menambahkan deteksi autentik **MediaTek Pump Express+** (`Pump_Express == 1` / `chgtyp == 8`) sebagai `"MTK Pump Express+ (12V HV)"` / `"MTK Pump Express+ (9V HV)"` dan memperhalus fallback tegangan adaptor `> 8.0 V` menjadi `"High-Voltage Fast Charge (9V-12V)"`.
+- **Verifikasi**: `170/170` tes JVM (`44` file suite `:app` + `:freeform`, `0` fail, `0` skipped), `34/34` tes native Rust `hardware::charging::tests` di perangkat fisik (`0.07s`), build `:app:assembleRelease` (`v3.4.179`), serta biner `lynxd` (`SHA256: FA66A30FA32B280A888E39115BE3E602E1EEEDF068F311CDFAD90F49B212D636`) sinkron bit-identik di 4 lokasi dan terpasang live di `192.168.1.7:5555`.
+
 # Lynx [Perombakan Tab Jendela Lynx Engine, Preview Strip Dock & Sinkronisasi Freeform] 7.0.0-RC573
 Released on: 2026-12-06
 > Lynx Kernel Manager v3.4.178 (Bundled `lynxd rev=1265`)

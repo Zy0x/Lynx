@@ -206,7 +206,6 @@ internal object LynxBatteryTelemetryRepository {
                     if [ "${'$'}pd_raw" = "1" ] || [ "${'$'}pd_raw" = "2" ]; then pd_sig="${'$'}pd_raw"; else pd_sig=""; fi
 
                     mtk_chg=${'$'}(cat /sys/devices/platform/charger/Charger_Type 2>/dev/null || echo "")
-                    [ "${'$'}mtk_chg" = "7" ] || [ "${'$'}mtk_chg" = "4" ] && pd_sig="1"
                     ptyp=${'$'}(cat /sys/class/power_supply/usb/type 2>/dev/null || cat /sys/class/power_supply/usb/real_type 2>/dev/null || echo "")
                     [ -z "${'$'}ptyp" ] && [ -n "${'$'}mtk_chg" ] && [ "${'$'}mtk_chg" != "0" ] && ptyp="MTK_${'$'}mtk_chg"
                     [ -z "${'$'}ptyp" ] && [ -d /sys/class/power_supply/pc_port ] && ptyp="SDP"

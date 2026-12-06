@@ -1029,13 +1029,8 @@ impl ChargingRegulator {
             }
         }
 
-        // 4. MediaTek Charger_Type (4 = PD, 7 = Type-C PD, 10 = MTK PD)
-        if let Some(chg_type) = Self::read_node(&format!("{}/Charger_Type", MTK_DIR)) {
-            let t = chg_type.trim();
-            if t == "4" || t == "7" || t == "10" {
-                return true;
-            }
-        }
+        // 4. MediaTek Charger_Type enum uses 4=STANDARD_CHARGER (5V DCP) and 7=APPLE_0_5A,
+        // NOT USB-PD; only explicit PD/PPS sysfs nodes indicate an active PD contract.
 
         // 5. QC 4 / 4+ / 5 (which run natively over USB-PD / PPS)
         for path in &[
@@ -6164,7 +6159,16 @@ impl ChargingRegulator {
                 } else {
                     "Samsung Super Fast Charging (25W PD)"
                 }
-            } else if is_pd_active || chgtyp == "4" || chgtyp == "7" || chgtyp.to_uppercase().contains("PD") {
+            } else if chgtyp == "8"
+                || chgtyp.to_uppercase().contains("PUMP")
+                || Self::read_node(&format!("{}/Pump_Express", MTK_DIR)).map(|v| v.trim() == "1").unwrap_or(false)
+            {
+                if adpv >= 10000 {
+                    "MTK Pump Express+ (12V HV)"
+                } else {
+                    "MTK Pump Express+ (9V HV)"
+                }
+            } else if is_pd_active || chgtyp.to_uppercase().contains("PD") {
                 if adpv > 15000 {
                     "USB Power Delivery (15V/20V High-Power)"
                 } else if adpv > 9500 {
@@ -6179,9 +6183,9 @@ impl ChargingRegulator {
             } else if (Path::new("/sys/class/qcom-battery").exists() || Self::is_qualcomm_soc()) && adpv > 8000 {
                 "Qualcomm Quick Charge (QC 3.0 / 4+)"
             } else if adpv > 8500 {
-                "USB Power Delivery / PPS"
-            } else if adpv > 8000 || chgtyp == "4" || chgtyp == "7" {
-                "USB Power Delivery / PPS"
+                "High-Voltage Fast Charge (9V-12V)"
+            } else if adpv > 8000 {
+                "High-Voltage Fast Charge (9V)"
             } else if adpv > 4500 && c_clean >= 2000 {
                 "Fast Charge (High Current 5V)"
             } else if adpv > 4000 {
