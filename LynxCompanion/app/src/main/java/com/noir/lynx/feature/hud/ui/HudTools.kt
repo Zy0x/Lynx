@@ -147,7 +147,11 @@ internal fun HudTools(
                                 ),
                                 initiallyOpen = false
                             ) {
-                                HudFloatingSettings(prefs, store)
+                                HudFloatingQuickControls(
+                                    prefs = prefs,
+                                    store = store,
+                                    onManageDock = onApps
+                                )
                             }
                         }
                     }

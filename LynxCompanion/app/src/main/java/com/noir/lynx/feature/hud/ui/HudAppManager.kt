@@ -4,7 +4,11 @@ import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.core.locale.LynxText as Text
+import com.noir.lynx.core.locale.localizedUiText
 import com.noir.lynx.designsystem.controls.LynxSearchField
 import com.noir.lynx.designsystem.controls.LynxSlider
 import com.noir.lynx.feature.hud.HudApp
@@ -31,31 +36,42 @@ import com.noir.lynx.feature.hud.data.*
 import kotlin.math.roundToInt
 
 /**
- * Dock App Manager (Tab Jendela):
- * Renders directly in the parent LazyColumn flow (paginated batching) with LynxSearchField,
- * CircleShape filter chips, and zero nested LazyColumn scroll conflicts.
+ * Shared state holder for Dock App Manager across both LazyListScope (Tab Jendela)
+ * and Column layout (Sidebar fullscreen drawer).
  */
+@Stable
+internal class HudAppManagerState(
+    val apps: List<HudApp>,
+    val selected: List<String>,
+    val installedSet: Set<String>,
+    val displayedApps: List<HudApp>,
+    val visibleApps: List<HudApp>,
+    val searchQuery: String,
+    val onSearchQueryChange: (String) -> Unit,
+    val selectedFilter: Int,
+    val onSelectFilter: (Int) -> Unit,
+    val editingApp: String?,
+    val onEditingAppChange: (String?) -> Unit,
+    val visibleLimit: Int,
+    val onShowMore: () -> Unit,
+    val onCollapseLimit: () -> Unit
+)
+
 @Composable
-internal fun HudAppManager(
-    prefs: HudPreferences,
-    store: HudPreferencesStore,
-    modifier: Modifier = Modifier,
-    headerContent: (@Composable () -> Unit)? = null
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val accent = colorScheme.primary
+internal fun rememberHudAppManagerState(prefs: HudPreferences): HudAppManagerState {
     val context = LocalContext.current
     val catalog = remember(context) { HudAppCatalog(context) }
     val apps by catalog.apps.collectAsState(initial = emptyList())
-    val selected = HudDockPolicy.packages(prefs.dockPackages, apps.map { it.packageName }.toSet())
-    val saved = prefs.dockPackages ?: selected
+    val installedSet = remember(apps) { apps.mapTo(HashSet(apps.size)) { it.packageName } }
+    val selected = remember(prefs.dockPackages, installedSet) {
+        HudDockPolicy.packages(prefs.dockPackages, installedSet)
+    }
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableIntStateOf(0) } // 0 = Semua, 1 = Terpilih, 2 = Lainnya
     var editingApp by remember { mutableStateOf<String?>(null) }
     var visibleLimit by remember(selectedFilter, searchQuery) { mutableIntStateOf(10) }
 
-    // Pre-order: selected apps first, then alphabetical unselected apps
     val orderedApps = remember(apps, selected) {
         val byPackage = apps.associateBy { it.packageName }
         selected.mapNotNull(byPackage::get) + apps.filter { it.packageName !in selected }
@@ -80,6 +96,40 @@ internal fun HudAppManager(
         displayedApps.take(visibleLimit)
     }
 
+    return remember(
+        apps, selected, installedSet, displayedApps, visibleApps,
+        searchQuery, selectedFilter, editingApp, visibleLimit
+    ) {
+        HudAppManagerState(
+            apps = apps,
+            selected = selected,
+            installedSet = installedSet,
+            displayedApps = displayedApps,
+            visibleApps = visibleApps,
+            searchQuery = searchQuery,
+            onSearchQueryChange = { searchQuery = it },
+            selectedFilter = selectedFilter,
+            onSelectFilter = { selectedFilter = it },
+            editingApp = editingApp,
+            onEditingAppChange = { editingApp = it },
+            visibleLimit = visibleLimit,
+            onShowMore = { visibleLimit += 25 },
+            onCollapseLimit = { visibleLimit = 10 }
+        )
+    }
+}
+
+/** Column variant used by fullscreen Sidebar dock drawer (`HudSidebar`). */
+@Composable
+internal fun HudAppManager(
+    prefs: HudPreferences,
+    store: HudPreferencesStore,
+    modifier: Modifier = Modifier,
+    headerContent: (@Composable () -> Unit)? = null
+) {
+    val state = rememberHudAppManagerState(prefs)
+    val colorScheme = MaterialTheme.colorScheme
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -88,40 +138,185 @@ internal fun HudAppManager(
             headerContent()
         }
 
-        // 1. Header, Search Bar, and Filter Chips
+        DockHeaderAndFiltersCard(
+            state = state,
+            prefs = prefs,
+            store = store
+        )
+
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = colorScheme.surfaceContainer,
             border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            when {
+                state.apps.isEmpty() -> DockLoadingPlaceholder()
+                state.displayedApps.isEmpty() -> DockEmptyPlaceholder(state.searchQuery)
+                else -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        state.visibleApps.forEach { app ->
+                            key(app.packageName) {
+                                DockAppTileWrapper(
+                                    app = app,
+                                    state = state,
+                                    prefs = prefs,
+                                    store = store
+                                )
+                            }
+                        }
+                        if (state.displayedApps.size > 10) {
+                            DockPaginationRow(state = state)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** LazyListScope variant for smooth 120Hz item recycling inside Tab `Jendela`. */
+internal fun LazyListScope.hudAppManagerItems(
+    state: HudAppManagerState,
+    prefs: HudPreferences,
+    store: HudPreferencesStore
+) {
+    item(key = "jendela_dock_header") {
+        DockHeaderAndFiltersCard(
+            state = state,
+            prefs = prefs,
+            store = store
+        )
+    }
+
+    when {
+        state.apps.isEmpty() -> item(key = "jendela_dock_loading") {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                DockLoadingPlaceholder()
+            }
+        }
+
+        state.displayedApps.isEmpty() -> item(key = "jendela_dock_empty") {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                DockEmptyPlaceholder(state.searchQuery)
+            }
+        }
+
+        else -> {
+            items(
+                items = state.visibleApps,
+                key = { "jendela_app_${it.packageName}" }
+            ) { app ->
+                DockAppTileWrapper(
+                    app = app,
+                    state = state,
+                    prefs = prefs,
+                    store = store
+                )
+            }
+
+            if (state.displayedApps.size > 10) {
+                item(key = "jendela_dock_pagination") {
+                    DockPaginationRow(state = state)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DockHeaderAndFiltersCard(
+    state: HudAppManagerState,
+    prefs: HudPreferences,
+    store: HudPreferencesStore
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val accent = colorScheme.primary
+    val appsByPkg = remember(state.apps) { state.apps.associateBy { it.packageName } }
+    val selectedApps = remember(state.selected, appsByPkg) { state.selected.mapNotNull(appsByPkg::get) }
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = colorScheme.surfaceContainer,
+        border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Apps,
-                            contentDescription = null,
-                            tint = accent,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = "Aplikasi Dock Terpilih",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colorScheme.onSurface
-                        )
+                    Icon(
+                        imageVector = Icons.Default.Apps,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = "Aplikasi Dock",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colorScheme.onSurface
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (prefs.dockPackages != null) {
+                        Surface(
+                            onClick = { store.resetDockPackages() },
+                            shape = CircleShape,
+                            color = colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                            modifier = Modifier.heightIn(min = 32.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = localizedUiText("Reset Dock"),
+                                    tint = colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "Reset",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
 
                     Surface(
@@ -129,227 +324,272 @@ internal fun HudAppManager(
                         color = colorScheme.primaryContainer
                     ) {
                         Text(
-                            text = "${selected.size} dipilih",
+                            text = "${state.selected.size} dipilih",
                             fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                             color = colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
                 }
+            }
 
-                LynxSearchField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = "Cari nama aplikasi atau package...",
-                    accentColor = accent
-                )
-
+            // Live Dock Preview Strip (mirrors active order in HUD Sidebar)
+            if (selectedApps.isNotEmpty()) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.7f))
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 8.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    val filterOptions = listOf(
-                        Triple(0, "Semua", apps.size),
-                        Triple(1, "Terpilih", selected.size),
-                        Triple(2, "Lainnya", (apps.size - selected.size).coerceAtLeast(0))
-                    )
-
-                    filterOptions.forEach { (filterId, label, count) ->
-                        val isFilterActive = selectedFilter == filterId
+                    selectedApps.forEachIndexed { idx, app ->
                         Surface(
-                            onClick = { selectedFilter = filterId },
+                            onClick = {
+                                state.onEditingAppChange(
+                                    if (state.editingApp == app.packageName) null else app.packageName
+                                )
+                            },
                             shape = CircleShape,
-                            color = if (isFilterActive) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
+                            color = if (state.editingApp == app.packageName)
+                                colorScheme.primaryContainer
+                            else
+                                colorScheme.surfaceContainer,
                             border = BorderStroke(
-                                0.7.dp,
-                                if (isFilterActive) accent else colorScheme.outlineVariant.copy(alpha = 0.6f)
-                            ),
-                            modifier = Modifier.heightIn(min = 44.dp)
+                                0.8.dp,
+                                if (state.editingApp == app.packageName) accent else colorScheme.outlineVariant.copy(alpha = 0.5f)
+                            )
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(start = 5.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Text(
-                                    text = label,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = if (isFilterActive) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isFilterActive) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
+                                    text = "${idx + 1}",
+                                    fontSize = 10.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accent
                                 )
-                                if (count > 0) {
-                                    Text(
-                                        text = "$count",
-                                        fontSize = 11.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        color = if (isFilterActive) accent else colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                                    )
-                                }
+                                Image(
+                                    bitmap = app.icon.asImageBitmap(),
+                                    contentDescription = app.label,
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                )
+                                Text(
+                                    text = app.label,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.widthIn(max = 84.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            LynxSearchField(
+                value = state.searchQuery,
+                onValueChange = state.onSearchQueryChange,
+                placeholder = "Cari nama aplikasi atau package...",
+                accentColor = accent
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                val filterOptions = listOf(
+                    Triple(0, "Semua", state.apps.size),
+                    Triple(1, "Terpilih", state.selected.size),
+                    Triple(2, "Lainnya", (state.apps.size - state.selected.size).coerceAtLeast(0))
+                )
+
+                filterOptions.forEach { (filterId, label, count) ->
+                    val isFilterActive = state.selectedFilter == filterId
+                    Surface(
+                        onClick = { state.onSelectFilter(filterId) },
+                        shape = CircleShape,
+                        color = if (isFilterActive) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(
+                            0.7.dp,
+                            if (isFilterActive) accent else colorScheme.outlineVariant.copy(alpha = 0.6f)
+                        ),
+                        modifier = Modifier.heightIn(min = 44.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 11.5.sp,
+                                fontWeight = if (isFilterActive) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isFilterActive) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
+                            )
+                            if (count > 0) {
+                                Text(
+                                    text = "$count",
+                                    fontSize = 11.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = if (isFilterActive) accent else colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                )
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
 
-        // 2. Flat Paginated App List (Zero Nested Scroll!)
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = colorScheme.surfaceContainer,
-            border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
-            modifier = Modifier.fillMaxWidth()
+@Composable
+private fun DockAppTileWrapper(
+    app: HudApp,
+    state: HudAppManagerState,
+    prefs: HudPreferences,
+    store: HudPreferencesStore
+) {
+    val isChosen = app.packageName in state.selected
+    val isEditing = state.editingApp == app.packageName
+    val idx = state.selected.indexOf(app.packageName)
+
+    AppItemBentoTile(
+        app = app,
+        isChosen = isChosen,
+        isEditing = isEditing,
+        customSize = prefs.appSizes[app.packageName],
+        onToggleChosen = { enable ->
+            store.setDockPackages(
+                HudDockPolicy.toggle(prefs.dockPackages, state.installedSet, app.packageName, enable)
+            )
+        },
+        onToggleEditing = {
+            state.onEditingAppChange(if (isEditing) null else app.packageName)
+        },
+        onMoveUp = {
+            store.setDockPackages(
+                HudDockPolicy.move(prefs.dockPackages, state.installedSet, app.packageName, delta = -1)
+            )
+        },
+        onMoveDown = {
+            store.setDockPackages(
+                HudDockPolicy.move(prefs.dockPackages, state.installedSet, app.packageName, delta = +1)
+            )
+        },
+        canMoveUp = idx > 0,
+        canMoveDown = idx in 0 until state.selected.lastIndex,
+        onCustomSizeChange = { w, h ->
+            store.setAppSize(app.packageName, HudAppSize(w, h))
+        },
+        onClearCustomSize = {
+            store.setAppSize(app.packageName, null)
+        },
+        defaultWidth = prefs.floatingWidthPct,
+        defaultHeight = prefs.floatingHeightPct
+    )
+}
+
+@Composable
+private fun DockLoadingPlaceholder() {
+    val colorScheme = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(150.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if (apps.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(160.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        CircularProgressIndicator(
-                            color = accent,
-                            strokeWidth = 2.5.dp,
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Text(
-                            text = "Memindai aplikasi terpasang...",
-                            fontSize = 11.5.sp,
-                            color = colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            } else if (displayedApps.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(132.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.SearchOff,
-                            contentDescription = null,
-                            tint = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(26.dp)
-                        )
-                        Text(
-                            text = if (searchQuery.isNotEmpty())
-                                "Tidak ada aplikasi \"$searchQuery\""
-                            else
-                                "Tidak ada aplikasi di filter ini",
-                            fontSize = 11.5.sp,
-                            color = colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    visibleApps.forEach { app ->
-                        key(app.packageName) {
-                            val isChosen = app.packageName in selected
-                            val isEditing = editingApp == app.packageName
-                            val customSize = prefs.appSizes[app.packageName]
+            CircularProgressIndicator(
+                color = colorScheme.primary,
+                strokeWidth = 2.5.dp,
+                modifier = Modifier.size(28.dp)
+            )
+            Text(
+                text = "Memindai aplikasi terpasang...",
+                fontSize = 11.5.sp,
+                color = colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
 
-                            AppItemBentoTile(
-                                app = app,
-                                isChosen = isChosen,
-                                isEditing = isEditing,
-                                customSize = customSize,
-                                onToggleChosen = { enable ->
-                                    store.setDockPackages(
-                                        saved.toMutableList().apply {
-                                            if (enable && app.packageName !in this) add(app.packageName)
-                                            else if (!enable) remove(app.packageName)
-                                        }
-                                    )
-                                },
-                                onToggleEditing = {
-                                    editingApp = if (isEditing) null else app.packageName
-                                },
-                                onMoveUp = {
-                                    val idx = selected.indexOf(app.packageName)
-                                    if (idx > 0) {
-                                        val next = saved.toMutableList()
-                                        val from = next.indexOf(app.packageName)
-                                        val to = next.indexOf(selected[idx - 1])
-                                        java.util.Collections.swap(next, from, to)
-                                        store.setDockPackages(next)
-                                    }
-                                },
-                                onMoveDown = {
-                                    val idx = selected.indexOf(app.packageName)
-                                    if (idx in 0 until selected.lastIndex) {
-                                        val next = saved.toMutableList()
-                                        val from = next.indexOf(app.packageName)
-                                        val to = next.indexOf(selected[idx + 1])
-                                        java.util.Collections.swap(next, from, to)
-                                        store.setDockPackages(next)
-                                    }
-                                },
-                                canMoveUp = selected.indexOf(app.packageName) > 0,
-                                canMoveDown = selected.indexOf(app.packageName) in 0 until selected.lastIndex,
-                                onCustomSizeChange = { w, h ->
-                                    store.setAppSize(app.packageName, HudAppSize(w, h))
-                                },
-                                onClearCustomSize = {
-                                    store.setAppSize(app.packageName, null)
-                                },
-                                defaultWidth = prefs.floatingWidthPct,
-                                defaultHeight = prefs.floatingHeightPct
-                            )
-                        }
-                    }
+@Composable
+private fun DockEmptyPlaceholder(searchQuery: String) {
+    val colorScheme = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(128.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.SearchOff,
+                contentDescription = null,
+                tint = colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(26.dp)
+            )
+            Text(
+                text = if (searchQuery.isNotEmpty())
+                    "Tidak ada aplikasi \"$searchQuery\""
+                else
+                    "Tidak ada aplikasi di filter ini",
+                fontSize = 11.5.sp,
+                color = colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
 
-                    // Show More / Collapse Pagination Controls
-                    if (displayedApps.size > 10) {
-                        val remaining = (displayedApps.size - visibleLimit).coerceAtLeast(0)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            if (remaining > 0) {
-                                FilledTonalButton(
-                                    onClick = { visibleLimit += 25 },
-                                    shape = CircleShape,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp)
-                                ) {
-                                    Text(
-                                        text = "Tampilkan Lebih Banyak ($remaining tersisa)",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                            if (visibleLimit > 10) {
-                                OutlinedButton(
-                                    onClick = { visibleLimit = 10 },
-                                    shape = CircleShape,
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                ) {
-                                    Text("Ringkas", fontSize = 12.sp)
-                                }
-                            }
-                        }
-                    }
-                }
+@Composable
+private fun DockPaginationRow(state: HudAppManagerState) {
+    val remaining = (state.displayedApps.size - state.visibleLimit).coerceAtLeast(0)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (remaining > 0) {
+            FilledTonalButton(
+                onClick = state.onShowMore,
+                shape = CircleShape,
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+            ) {
+                Text(
+                    text = "Tampilkan Lebih Banyak ($remaining tersisa)",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        if (state.visibleLimit > 10) {
+            OutlinedButton(
+                onClick = state.onCollapseLimit,
+                shape = CircleShape,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("Ringkas", fontSize = 12.sp)
             }
         }
     }
@@ -472,7 +712,7 @@ private fun AppItemBentoTile(
                 ) {
                     Icon(
                         imageVector = if (isEditing) Icons.Default.Close else Icons.Default.Tune,
-                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Pengaturan ukuran aplikasi"),
+                        contentDescription = localizedUiText("Pengaturan ukuran aplikasi"),
                         tint = if (isEditing) accent else colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp)
                     )
@@ -512,7 +752,7 @@ private fun AppItemBentoTile(
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                     modifier = Modifier.heightIn(min = 44.dp)
                                 ) {
-                                    Icon(Icons.Default.ArrowUpward, contentDescription = com.noir.lynx.core.locale.localizedUiText("Naik"), modifier = Modifier.size(14.dp))
+                                    Icon(Icons.Default.ArrowUpward, contentDescription = localizedUiText("Naik"), modifier = Modifier.size(14.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text("Naik", fontSize = 11.sp)
                                 }
@@ -524,7 +764,7 @@ private fun AppItemBentoTile(
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                     modifier = Modifier.heightIn(min = 44.dp)
                                 ) {
-                                    Icon(Icons.Default.ArrowDownward, contentDescription = com.noir.lynx.core.locale.localizedUiText("Turun"), modifier = Modifier.size(14.dp))
+                                    Icon(Icons.Default.ArrowDownward, contentDescription = localizedUiText("Turun"), modifier = Modifier.size(14.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text("Turun", fontSize = 11.sp)
                                 }

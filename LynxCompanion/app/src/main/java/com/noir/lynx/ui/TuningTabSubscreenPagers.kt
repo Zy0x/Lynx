@@ -23,6 +23,8 @@ import com.noir.lynx.feature.cpu.ui.CpuTabRow
 import com.noir.lynx.feature.cpu.ui.tuningCpuCategoryItems
 import com.noir.lynx.feature.gpu.ui.GpuDisplayTabRow
 import com.noir.lynx.feature.gpu.ui.tuningGpuCategoryItems
+import com.noir.lynx.feature.hud.ui.hudFloatingSettingsItems
+import com.noir.lynx.feature.hud.ui.rememberHudAppManagerState
 import com.noir.lynx.feature.memory.ui.MemoryStorageTabRow
 import com.noir.lynx.feature.memory.ui.MemorySubscreen
 import com.noir.lynx.feature.network.ui.NetworkTabRow
@@ -482,6 +484,7 @@ fun HudSwipeableSubscreen(
             },
             modifier = Modifier.weight(1f).fillMaxWidth()
         ) { page ->
+            val dockState = if (page == 2) rememberHudAppManagerState(prefs) else null
             val listState = when (page) {
                 0 -> page0State
                 1 -> page1State
@@ -511,10 +514,11 @@ fun HudSwipeableSubscreen(
                             store = store
                         )
                     }
-                    2 -> item(key = "tab_engine_floating") {
-                        com.noir.lynx.feature.hud.ui.EngineFloatingCard(
+                    2 -> if (dockState != null) {
+                        hudFloatingSettingsItems(
                             prefs = prefs,
-                            store = store
+                            store = store,
+                            dockState = dockState
                         )
                     }
                     3 -> item(key = "tab_engine_recorder") {

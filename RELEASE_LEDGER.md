@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-06` (`7.0.0-RC572`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-06` (`7.0.0-RC573`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,19 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC573` (`versionCode: 1265`) — *2026-12-06*
+- **APK**: `LynxCompanion v3.4.178` (`versionCode: 20261624`)
+- **Commit Induk**: Branch `main` (`184965ee`, rilis `7.0.0-RC572`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `82884A1979C0C1A6C0D1D78D43BA705DE588CCF6397A8E4D211DA121AC44F591` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (`HudFloatingSettings.kt`, `HudAppManager.kt`, `HudDockPolicy.kt`, `HudPreferences.kt`, `HudTools.kt`, `TuningTabSubscreenPagers.kt`, `LynxFreeform.kt`, `StandaloneApps.kt`, `LynxFloatingHudService.kt`)**:
+  - Merombak Tab `Jendela` di `Lynx Engine` ke `LazyListScope` (`hudFloatingSettingsItems` + `hudAppManagerItems`), menambahkan switcher mesin 2-kolom dengan status kesiapan, serta menyambungkan `floatingMaxWindows` (`1–4`), `floatingShowToolbar`, dan `ACTION_CLOSE_FLOATING_WINDOWS` ke mesin `:freeform`.
+  - Menambahkan pratinjau strip dock horizontal, tombol `Reset`, perbaikan anti-crash indeks `-1` lewat `HudDockPolicy.move()` & `HudDockPolicy.toggle()`, serta `HudFloatingQuickControls` ringkas di `HudTools`.
+- **Verifikasi Nyata**:
+  - JVM unit test (`:app:testDebugUnitTest` + `:freeform:testDebugUnitTest`): `170/170` tes lulus (`44` file suite, `0` fail, `0` error, `0` skipped).
+  - Build APK release (`assembleRelease` -> `v3.4.178` / `versionCode: 20261624`) sukses (`BUILD SUCCESSFUL`).
+  - Verifikasi visual via ADB pada **`192.168.1.7:5555`**: tampilan tab `Jendela` bagian atas & tengah (`rc573_jendela_top.png`, `rc573_jendela_mid.png`).
 
 ### `7.0.0-RC572` (`versionCode: 1264`) — *2026-12-06*
 - **APK**: `LynxCompanion v3.4.177` (`versionCode: 20261623`)

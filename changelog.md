@@ -1,3 +1,18 @@
+# Lynx [Perombakan Tab Jendela Lynx Engine, Preview Strip Dock & Sinkronisasi Freeform] 7.0.0-RC573
+Released on: 2026-12-06
+> Lynx Kernel Manager v3.4.178 (Bundled `lynxd rev=1265`)
+
+### Perombakan Tab `Jendela` di `Lynx Engine` & Manajemen Dock Aplikasi
+- **Efisiensi `LazyListScope` & Kontrol Nyata `:freeform` ([HudFloatingSettings.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/hud/ui/HudFloatingSettings.kt), [TuningTabSubscreenPagers.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/TuningTabSubscreenPagers.kt), [HudPreferences.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/hud/data/HudPreferences.kt), [LynxFreeform.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/freeform/src/main/java/com/noir/lynx/freeform/LynxFreeform.kt), [StandaloneApps.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/floating/StandaloneApps.kt), [LynxFloatingHudService.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/service/LynxFloatingHudService.kt))**:
+  - Memecah tab `Jendela` menjadi item langsung di `LazyListScope` (`hudFloatingSettingsItems`) agar daftar aplikasi dock memanfaatkan *item recycling* Compose tanpa satu blok kolom raksasa, serta tetap memperlihatkan konfigurasi Ukuran & Dock beserta banner info saat Jendela Apung nonaktif.
+  - Merangkum pemilih Mesin Jendela menjadi switcher 2-kolom (`Lynx Virtual` vs `Freeform ROM`) lengkap dengan indikator kesiapan `Virtual Siap` / `LMO Terdeteksi` / `AOSP Freeform`, dan menyambungkan parameter `:freeform` nyata: **Batas Jendela Aktif (`1–4`)**, **Bilah Alat Navigasi Bawah (`showToolbar`)**, dan tombol **`Tutup Semua Jendela Virtual Aktif`** (`ACTION_CLOSE_FLOATING_WINDOWS`).
+  - Memperhalus slider kustom ukuran global ke presisi `1%` seragam dengan slider per-aplikasi dan memperbarui panduan `Gestur & Kemampuan Jendela` agar akurat dengan Bubble Dock tepi layar (`2×2` tray) & dukungan `4` jendela aktif.
+- **Pratinjau Strip Dock, Perbaikan Crash Urutan & Kontrol Sidebar Ringkas ([HudAppManager.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/hud/ui/HudAppManager.kt), [HudDockPolicy.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/hud/data/HudDockPolicy.kt), [HudTools.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/hud/ui/HudTools.kt))**:
+  - Menambahkan **Strip Pratinjau Dock Horizontal** bernomor urutan langsung di kartu `Aplikasi Dock` plus tombol **`Reset`** untuk memulihkan daftar dock bawaan (`resetDockPackages()`).
+  - Mengganti logika `swap` manual di `HudAppManager` dengan `HudDockPolicy.move()` dan `HudDockPolicy.toggle()` yang aman terhadap indeks `-1` maupun paket tidak terpasang (terverifikasi lewat unit test baru di [HudDockPolicyTest.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/test/java/com/noir/lynx/feature/hud/HudDockPolicyTest.kt)).
+  - Menggantikan `HudFloatingSettings` penuh di dalam sidebar in-game sempit (`HudTools`) dengan `HudFloatingQuickControls` ringkas lengkap dengan pintasan langsung **`Kelola Dock`** & **`Tutup Semua`**.
+- **Verifikasi**: `170/170` tes JVM lulus (`44` file suite `:app` + `:freeform`, `0` fail, `0` skipped), build `assembleRelease` (`v3.4.178`) sukses, biner `lynxd` (`SHA256: 82884A19...F591`) sinkron bit-identik di 4 lokasi, serta diverifikasi lewat tangkapan layar langsung pada **`192.168.1.7:5555`**.
+
 # Lynx [Perombakan Total 6 Gaya Jendela Klasik HUD (OLED Tactical, Tabular Mono & Quick Menu Terpadu)] 7.0.0-RC572
 Released on: 2026-12-06
 > Lynx Kernel Manager v3.4.177 (Bundled `lynxd rev=1264`)

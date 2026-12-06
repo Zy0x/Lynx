@@ -28,7 +28,9 @@ data class HudPreferences(
     val autoSkipManualTimeoutSec: Int = 60,
     val autoSkipCustomPackages: Set<String> = emptySet(),
     val glowEnabled: Boolean = true,
-    val glowColorIndex: Int = 0
+    val glowColorIndex: Int = 0,
+    val floatingMaxWindows: Int = 4,
+    val floatingShowToolbar: Boolean = false
 )
 
 class HudPreferencesStore(context: Context) {
@@ -63,11 +65,13 @@ class HudPreferencesStore(context: Context) {
             ?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
         val glowEnabled = prefs.getBoolean("hud_glow_enabled", true)
         val glowColorIndex = prefs.getInt("hud_glow_color", 0).coerceIn(0, 2)
+        val floatingMaxWindows = prefs.getInt("hud_floating_max_windows", 4).coerceIn(1, 4)
+        val floatingShowToolbar = prefs.getBoolean("hud_floating_toolbar", false)
         return HudPreferences(
             pinned, selected, floating, engine, preset, wPct, hPct, dock, sizes,
             autoSkip, autoSkipSpeed, autoSkipBottom,
             autoSkipNarration, autoSkipHaptic, autoSkipManualTimeout, autoSkipCustomPackages,
-            glowEnabled, glowColorIndex
+            glowEnabled, glowColorIndex, floatingMaxWindows, floatingShowToolbar
         )
     }
 
@@ -122,6 +126,18 @@ class HudPreferencesStore(context: Context) {
 
     fun setDockPackages(packages: List<String>) {
         prefs.edit().putString("hud_dock_packages_v1", JSONArray(packages.distinct()).toString()).apply()
+    }
+
+    fun resetDockPackages() {
+        prefs.edit().remove("hud_dock_packages_v1").apply()
+    }
+
+    fun setFloatingMaxWindows(maxWindows: Int) {
+        prefs.edit().putInt("hud_floating_max_windows", maxWindows.coerceIn(1, 4)).apply()
+    }
+
+    fun setFloatingShowToolbar(showToolbar: Boolean) {
+        prefs.edit().putBoolean("hud_floating_toolbar", showToolbar).apply()
     }
 
     fun setAppSize(packageName: String, size: HudAppSize?) {

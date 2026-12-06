@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 class LynxFreeform(
     private val context: Context,
     parent: CoroutineScope,
-    private val config: FreeformConfig = FreeformConfig()
+    private var config: FreeformConfig = FreeformConfig()
 ) : AutoCloseable {
     private val wm = context.getSystemService(WindowManager::class.java)
     private val job = SupervisorJob(parent.coroutineContext[Job])
@@ -114,6 +114,9 @@ class LynxFreeform(
         Toast.makeText(context, FloatingFailure.message(reason), Toast.LENGTH_LONG).show()
     }
 
+    @MainThread fun updateConfig(next: FreeformConfig) {
+        if (!closed) config = next
+    }
     @MainThread fun viewportChanged() {
         windows.values.toList().forEach { it.clampToViewport() }
         bubbleDock.onViewportChanged()

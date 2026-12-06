@@ -131,6 +131,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         const val ACTION_SET_PIN_FPS = "com.noir.lynx.service.SET_PIN_FPS"
         const val EXTRA_PIN_FPS = "extra_pin_fps"
         const val ACTION_RESTORE_DISPLAY = "com.noir.lynx.service.RESTORE_DISPLAY"
+        const val ACTION_CLOSE_FLOATING_WINDOWS = "com.noir.lynx.service.CLOSE_FLOATING_WINDOWS"
         private const val CHANNEL = "lynx_game_hud_channel"
         private const val WINDOW_TITLE = "LynxFloatingHud"
     }
@@ -156,6 +157,14 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         }
     }
     private var profileSyncRegistered = false
+    private val windowControlReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == ACTION_CLOSE_FLOATING_WINDOWS) {
+                com.noir.lynx.feature.floating.StandaloneApps.closeWindows()
+            }
+        }
+    }
+    private var windowControlRegistered = false
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(id: Int) = updateDisplay()
         override fun onDisplayChanged(id: Int) { updateDisplay(); updateBounds() }
@@ -184,7 +193,14 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         preferences = HudPreferencesStore(this)
         controller = HudController(this, scope)
         LynxFreeformManager.init(this, windows, scope, this, this)
-        com.noir.lynx.feature.floating.StandaloneApps.init(this, windows, scope)
+        val initHudPrefs = preferences.read()
+        com.noir.lynx.feature.floating.StandaloneApps.init(
+            this,
+            windows,
+            scope,
+            maxWindows = initHudPrefs.floatingMaxWindows,
+            showToolbar = initHudPrefs.floatingShowToolbar
+        )
         val prefs = getSharedPreferences("lynx_hud_prefs", MODE_PRIVATE)
         activeStyleFlow.value = prefs.getInt("hud_style", 1).coerceIn(1, 6)
         activeModeFlow.value = prefs.getInt("hud_mode", 0).coerceIn(0, 1)
@@ -210,6 +226,13 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
             registerReceiver(profileSyncReceiver, profileFilter)
         }
         profileSyncRegistered = true
+        val windowControlFilter = IntentFilter(ACTION_CLOSE_FLOATING_WINDOWS)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(windowControlReceiver, windowControlFilter, RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(windowControlReceiver, windowControlFilter)
+        }
+        windowControlRegistered = true
         displays.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
         updateBounds()
         updateDisplay()
@@ -217,7 +240,13 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         createAutoSkipOverlay()
         createMagicPinOverlay()
         scope.launch {
-            preferences.changes.collect { pinMiniFpsFlow.value = it.pinned }
+            preferences.changes.collect { p ->
+                pinMiniFpsFlow.value = p.pinned
+                com.noir.lynx.feature.floating.StandaloneApps.updateConfig(
+                    maxWindows = p.floatingMaxWindows,
+                    showToolbar = p.floatingShowToolbar
+                )
+            }
         }
         scope.launch {
             HudGamingAddins.current?.comboManager?.editingComboId?.collect { editingId ->
@@ -939,6 +968,10 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         if (profileSyncRegistered) {
             runCatching { unregisterReceiver(profileSyncReceiver) }
             profileSyncRegistered = false
+        }
+        if (windowControlRegistered) {
+            runCatching { unregisterReceiver(windowControlReceiver) }
+            windowControlRegistered = false
         }
         if (::displays.isInitialized) displays.unregisterDisplayListener(displayListener)
         com.noir.lynx.feature.floating.StandaloneApps.destroy()
