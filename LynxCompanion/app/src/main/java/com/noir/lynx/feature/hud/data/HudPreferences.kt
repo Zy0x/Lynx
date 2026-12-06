@@ -26,7 +26,9 @@ data class HudPreferences(
     val autoSkipNarration: Boolean = true,
     val autoSkipHaptic: Boolean = true,
     val autoSkipManualTimeoutSec: Int = 60,
-    val autoSkipCustomPackages: Set<String> = emptySet()
+    val autoSkipCustomPackages: Set<String> = emptySet(),
+    val glowEnabled: Boolean = true,
+    val glowColorIndex: Int = 0
 )
 
 class HudPreferencesStore(context: Context) {
@@ -59,10 +61,13 @@ class HudPreferencesStore(context: Context) {
         val autoSkipManualTimeout = prefs.getInt("hud_autoskip_manual_timeout_sec", 60).coerceIn(15, 300)
         val autoSkipCustomPackages = prefs.getStringSet("hud_autoskip_custom_packages", emptySet())
             ?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
+        val glowEnabled = prefs.getBoolean("hud_glow_enabled", true)
+        val glowColorIndex = prefs.getInt("hud_glow_color", 0).coerceIn(0, 2)
         return HudPreferences(
             pinned, selected, floating, engine, preset, wPct, hPct, dock, sizes,
             autoSkip, autoSkipSpeed, autoSkipBottom,
-            autoSkipNarration, autoSkipHaptic, autoSkipManualTimeout, autoSkipCustomPackages
+            autoSkipNarration, autoSkipHaptic, autoSkipManualTimeout, autoSkipCustomPackages,
+            glowEnabled, glowColorIndex
         )
     }
 
@@ -171,5 +176,13 @@ class HudPreferencesStore(context: Context) {
             .remove("autoskip_x_portrait_fraction")
             .remove("autoskip_y_portrait_fraction")
             .apply()
+    }
+
+    fun setGlowEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("hud_glow_enabled", enabled).apply()
+    }
+
+    fun setGlowColorIndex(index: Int) {
+        prefs.edit().putInt("hud_glow_color", index.coerceIn(0, 2)).apply()
     }
 }

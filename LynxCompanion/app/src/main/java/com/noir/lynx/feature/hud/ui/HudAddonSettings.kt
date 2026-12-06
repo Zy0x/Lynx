@@ -3,25 +3,33 @@ package com.noir.lynx.feature.hud.ui
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.FlingBehavior
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -43,23 +51,136 @@ import com.noir.lynx.feature.hud.data.HudPreferencesStore
 import kotlin.math.roundToInt
 
 /**
- * Dedicated Tab 5 (Add-on) inside Lynx Engine:
- * Exclusive customizable hub for Genshin & Hoyo RPG Auto-Skip, custom game allowlist,
- * floating pill positioning, and Notification Edge Glow add-on.
+ * Category taxonomy for the standalone Lynx Add-ons Hub in Pusat Tuning.
+ */
+enum class LynxAddonCategory(
+    val id: String,
+    val label: String,
+    val icon: ImageVector
+) {
+    ALL("all", "Semua", Icons.Default.Apps),
+    AUTOMATION("automation", "Otomasi & Input", Icons.Default.FastForward),
+    FOCUS("focus", "Fokus & Layar", Icons.Default.NotificationsActive),
+    NETWORK_POWER("network_power", "Jaringan & Daya", Icons.Default.Bolt),
+    UTILITIES("utilities", "Utilitas", Icons.Default.Build)
+}
+
+private data class LynxAddonCatalogItem(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val category: LynxAddonCategory,
+    val icon: ImageVector,
+    val hasDetailScreen: Boolean
+)
+
+private val BUILTIN_ADDON_CATALOG = listOf(
+    LynxAddonCatalogItem(
+        id = "autoskip",
+        title = "Auto-Skip Genshin & Dialog",
+        subtitle = "Deteksi dialog 2D otomatis, slider interval kustom & target game",
+        category = LynxAddonCategory.AUTOMATION,
+        icon = Icons.Default.FastForward,
+        hasDetailScreen = true
+    ),
+    LynxAddonCatalogItem(
+        id = "glow",
+        title = "Kilau Notifikasi (Edge Glow)",
+        subtitle = "Cahaya tepi bezel saat pesan masuk ketika bermain game",
+        category = LynxAddonCategory.FOCUS,
+        icon = Icons.Default.NotificationsActive,
+        hasDetailScreen = true
+    ),
+    LynxAddonCatalogItem(
+        id = "combo",
+        title = "Smart Combo & Macro",
+        subtitle = "Rekam & putar urutan tap taktis langsung dari bilah samping",
+        category = LynxAddonCategory.AUTOMATION,
+        icon = Icons.Default.TouchApp,
+        hasDetailScreen = false
+    ),
+    LynxAddonCatalogItem(
+        id = "zonetouch",
+        title = "Zone Touch & Boost",
+        subtitle = "Tingkatkan respons sentuhan & sampling rate di area layar",
+        category = LynxAddonCategory.AUTOMATION,
+        icon = Icons.Default.Gamepad,
+        hasDetailScreen = false
+    ),
+    LynxAddonCatalogItem(
+        id = "focus_shield",
+        title = "Mode Fokus & Blokir Heads-Up",
+        subtitle = "Sembunyikan pop-up notifikasi & gangguan selama sesi game",
+        category = LynxAddonCategory.FOCUS,
+        icon = Icons.Default.NotificationsOff,
+        hasDetailScreen = false
+    ),
+    LynxAddonCatalogItem(
+        id = "awake_brightness",
+        title = "Kunci Kecerahan & Tetap Menyala",
+        subtitle = "Jaga layar tetap aktif dan kunci brightness agar tidak meredup",
+        category = LynxAddonCategory.FOCUS,
+        icon = Icons.Default.BrightnessHigh,
+        hasDetailScreen = false
+    ),
+    LynxAddonCatalogItem(
+        id = "net_stabilizer",
+        title = "Penstabil Jaringan & Wi-Fi",
+        subtitle = "Mode Wi-Fi latensi rendah & pemantau konektivitas sesi",
+        category = LynxAddonCategory.NETWORK_POWER,
+        icon = Icons.Default.NetworkCheck,
+        hasDetailScreen = false
+    ),
+    LynxAddonCatalogItem(
+        id = "bypass_session",
+        title = "Bypass Charging In-Game",
+        subtitle = "Alihkan suplai daya langsung ke sistem tanpa mengisi baterai",
+        category = LynxAddonCategory.NETWORK_POWER,
+        icon = Icons.Default.BatteryChargingFull,
+        hasDetailScreen = false
+    ),
+    LynxAddonCatalogItem(
+        id = "cooldown_timer",
+        title = "Timer Pengingat Cooldown",
+        subtitle = "Timer cepat dengan notifikasi getar di bilah samping in-game",
+        category = LynxAddonCategory.UTILITIES,
+        icon = Icons.Default.Timer,
+        hasDetailScreen = false
+    ),
+    LynxAddonCatalogItem(
+        id = "magic_box",
+        title = "Magic Box & Lab Overlay",
+        subtitle = "Utilitas eksperimental & manajemen kotak pemicu overlay",
+        category = LynxAddonCategory.UTILITIES,
+        icon = Icons.Default.AutoFixHigh,
+        hasDetailScreen = false
+    )
+)
+
+internal fun addonModuleCount(): Int = BUILTIN_ADDON_CATALOG.size
+
+/**
+ * Full-screen Hub for Lynx Add-ons in Pusat Tuning:
+ * Master catalog grouped by category + spacious exclusive detail views per configurable add-on.
  */
 @Composable
-fun EngineAddonCard(
-    prefs: HudPreferences,
-    store: HudPreferencesStore,
-    context: Context,
+fun AddonsHubSubscreen(
+    activeAddonId: String?,
+    onSelectAddon: (String?) -> Unit,
+    isHudActive: Boolean,
+    onOpenEngine: () -> Unit,
+    subscreenFling: FlingBehavior,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val store = remember(context) { HudPreferencesStore(context) }
+    val prefs by store.changes.collectAsState(initial = store.read())
+
     var hasNotifAccess by remember {
         mutableStateOf(NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName))
     }
     var hasCustomPillPos by remember { mutableStateOf(store.hasCustomAutoSkipPillPosition()) }
-    var showAddGameDialog by remember { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
@@ -72,52 +193,547 @@ fun EngineAddonCard(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    BackHandler(enabled = activeAddonId != null) {
+        onSelectAddon(null)
+    }
+
+    AnimatedContent(
+        targetState = activeAddonId,
+        modifier = modifier.fillMaxSize(),
+        transitionSpec = {
+            if (targetState != null) {
+                (slideInHorizontally(animationSpec = tween(220)) { it / 3 } + fadeIn(animationSpec = tween(180)))
+                    .togetherWith(slideOutHorizontally(animationSpec = tween(180)) { -it / 3 } + fadeOut(animationSpec = tween(140)))
+            } else {
+                (slideInHorizontally(animationSpec = tween(220)) { -it / 3 } + fadeIn(animationSpec = tween(180)))
+                    .togetherWith(slideOutHorizontally(animationSpec = tween(180)) { it / 3 } + fadeOut(animationSpec = tween(140)))
+            }
+        },
+        label = "AddonsHubDetailTransition"
+    ) { currentAddon ->
+        when (currentAddon) {
+            "autoskip" -> {
+                LazyColumn(
+                    flingBehavior = subscreenFling,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item(key = "autoskip_top") { Spacer(Modifier.height(4.dp)) }
+                    item(key = "autoskip_body") {
+                        AutoSkipDetailContent(
+                            prefs = prefs,
+                            store = store,
+                            context = context,
+                            hasCustomPillPos = hasCustomPillPos,
+                            onResetPillPos = {
+                                store.resetAutoSkipPillPosition()
+                                hasCustomPillPos = false
+                            }
+                        )
+                    }
+                    item(key = "autoskip_bottom") {
+                        Spacer(Modifier.height(24.dp).navigationBarsPadding())
+                    }
+                }
+            }
+
+            "glow" -> {
+                LazyColumn(
+                    flingBehavior = subscreenFling,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item(key = "glow_top") { Spacer(Modifier.height(4.dp)) }
+                    item(key = "glow_body") {
+                        NotificationGlowDetailContent(
+                            prefs = prefs,
+                            store = store,
+                            hasNotifAccess = hasNotifAccess,
+                            onOpenNotifSettings = {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }
+                            }
+                        )
+                    }
+                    item(key = "glow_bottom") {
+                        Spacer(Modifier.height(24.dp).navigationBarsPadding())
+                    }
+                }
+            }
+
+            else -> {
+                AddonsCatalogView(
+                    prefs = prefs,
+                    store = store,
+                    hasNotifAccess = hasNotifAccess,
+                    isHudActive = isHudActive,
+                    onOpenEngine = onOpenEngine,
+                    onOpenAddon = onSelectAddon,
+                    subscreenFling = subscreenFling
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddonsCatalogView(
+    prefs: HudPreferences,
+    store: HudPreferencesStore,
+    hasNotifAccess: Boolean,
+    isHudActive: Boolean,
+    onOpenEngine: () -> Unit,
+    onOpenAddon: (String) -> Unit,
+    subscreenFling: FlingBehavior
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val semantic = LocalLynxSemanticColors.current
+
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedCategoryId by rememberSaveable { mutableStateOf(LynxAddonCategory.ALL.id) }
+
+    val selectedCategory = remember(selectedCategoryId) {
+        LynxAddonCategory.entries.firstOrNull { it.id == selectedCategoryId } ?: LynxAddonCategory.ALL
+    }
+
+    val filteredItems = remember(searchQuery, selectedCategory) {
+        val q = searchQuery.trim().lowercase()
+        BUILTIN_ADDON_CATALOG.filter { item ->
+            val catMatch = selectedCategory == LynxAddonCategory.ALL || item.category == selectedCategory
+            val textMatch = q.isEmpty() ||
+                item.title.lowercase().contains(q) ||
+                item.subtitle.lowercase().contains(q)
+            catMatch && textMatch
+        }
+    }
+
+    val groupedItems = remember(filteredItems) {
+        LynxAddonCategory.entries
+            .filter { it != LynxAddonCategory.ALL }
+            .mapNotNull { cat ->
+                val list = filteredItems.filter { it.category == cat }
+                if (list.isEmpty()) null else cat to list
+            }
+    }
+
+    val activeConfiguredCount = (if (prefs.autoSkipEnabled) 1 else 0) +
+        (if (prefs.glowEnabled && hasNotifAccess) 1 else 0)
+
+    LazyColumn(
+        flingBehavior = subscreenFling,
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        item(key = "catalog_top") { Spacer(Modifier.height(4.dp)) }
+
+        // 1. Summary & Engine Readiness Banner
+        item(key = "catalog_hero") {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = colorScheme.surfaceContainer,
+                border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Katalog Add-on & Pengaya",
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = colorScheme.onSurface
+                            )
+                            Text(
+                                text = "$activeConfiguredCount add-on aktif • ${BUILTIN_ADDON_CATALOG.size} modul tersedia",
+                                fontSize = 11.5.sp,
+                                color = colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        Surface(
+                            onClick = onOpenEngine,
+                            shape = CircleShape,
+                            color = if (isHudActive) semantic.safe.copy(alpha = 0.16f) else colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(
+                                0.7.dp,
+                                if (isHudActive) semantic.safe.copy(alpha = 0.5f) else colorScheme.outlineVariant.copy(alpha = 0.6f)
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isHudActive) semantic.safe else colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
+                                )
+                                Text(
+                                    text = if (isHudActive) "Engine Aktif" else "Engine Siaga",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isHudActive) semantic.safe else colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
+                    LynxSearchField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = "Cari add-on (Auto-Skip, Combo, Glow...)",
+                        accentColor = colorScheme.primary
+                    )
+
+                    // Category Filter Strip
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        LynxAddonCategory.entries.forEach { cat ->
+                            val isSelected = selectedCategory == cat
+                            Surface(
+                                onClick = { selectedCategoryId = cat.id },
+                                shape = CircleShape,
+                                color = if (isSelected) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(
+                                    if (isSelected) 1.dp else 0.7.dp,
+                                    if (isSelected) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.6f)
+                                ),
+                                modifier = Modifier.heightIn(min = 44.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = cat.icon,
+                                        contentDescription = null,
+                                        tint = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = cat.label,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (groupedItems.isEmpty()) {
+            item(key = "catalog_empty") {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.SearchOff,
+                            contentDescription = null,
+                            tint = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(30.dp)
+                        )
+                        Text(
+                            text = "Add-on \"$searchQuery\" tidak ditemukan",
+                            fontSize = 12.5.sp,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        } else {
+            groupedItems.forEach { (category, list) ->
+                item(key = "cat_hdr_${category.id}") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = category.label,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colorScheme.primary
+                        )
+                        Text(
+                            text = "${list.size} modul",
+                            fontSize = 11.sp,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                items(list, key = { "addon_${it.id}" }) { item ->
+                    when (item.id) {
+                        "autoskip" -> AddonCatalogInteractiveCard(
+                            item = item,
+                            checked = prefs.autoSkipEnabled,
+                            statusPill = if (prefs.autoSkipEnabled) "${prefs.autoSkipSpeedMs} ms • Aktif" else "Nonaktif",
+                            highlighted = prefs.autoSkipEnabled,
+                            onCheckedChange = store::setAutoSkipEnabled,
+                            onOpenDetail = { onOpenAddon("autoskip") }
+                        )
+                        "glow" -> AddonCatalogInteractiveCard(
+                            item = item,
+                            checked = prefs.glowEnabled,
+                            statusPill = when {
+                                !prefs.glowEnabled -> "Nonaktif"
+                                hasNotifAccess -> "Terhubung"
+                                else -> "Butuh Izin"
+                            },
+                            highlighted = prefs.glowEnabled && hasNotifAccess,
+                            onCheckedChange = store::setGlowEnabled,
+                            onOpenDetail = { onOpenAddon("glow") }
+                        )
+                        else -> AddonCatalogInGameCard(
+                            item = item,
+                            isHudActive = isHudActive,
+                            onClick = onOpenEngine
+                        )
+                    }
+                }
+            }
+        }
+
+        item(key = "catalog_bottom") {
+            Spacer(Modifier.height(24.dp).navigationBarsPadding())
+        }
+    }
+}
+
+@Composable
+private fun AddonCatalogInteractiveCard(
+    item: LynxAddonCatalogItem,
+    checked: Boolean,
+    statusPill: String,
+    highlighted: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    onOpenDetail: () -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onOpenDetail,
+        shape = RoundedCornerShape(18.dp),
+        color = colorScheme.surfaceContainer,
+        border = BorderStroke(
+            if (highlighted) 1.dp else 0.8.dp,
+            if (highlighted) colorScheme.primary.copy(alpha = 0.5f) else colorScheme.outlineVariant.copy(alpha = 0.7f)
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(if (highlighted) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = item.icon,
+                    contentDescription = item.title,
+                    tint = if (highlighted) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = item.title,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = item.subtitle,
+                    fontSize = 11.sp,
+                    color = colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    lineHeight = 14.5.sp
+                )
+                Surface(
+                    shape = CircleShape,
+                    color = if (highlighted) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh
+                ) {
+                    Text(
+                        text = statusPill,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (highlighted) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
+            }
+
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                modifier = Modifier.heightIn(min = 48.dp)
+            )
+
+            Icon(
+                imageVector = Icons.Default.ChevronRight,
+                contentDescription = "Buka pengaturan ${item.title}",
+                tint = colorScheme.primary,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun AddonCatalogInGameCard(
+    item: LynxAddonCatalogItem,
+    isHudActive: Boolean,
+    onClick: () -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = colorScheme.surfaceContainer,
+        border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.65f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colorScheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = item.icon,
+                    contentDescription = item.title,
+                    tint = colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = item.title,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = item.subtitle,
+                    fontSize = 11.sp,
+                    color = colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Surface(
+                shape = CircleShape,
+                color = colorScheme.surfaceContainerHigh
+            ) {
+                Text(
+                    text = if (isHudActive) "Sidebar" else "In-Game",
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                )
+            }
+        }
+    }
+}
+
+// ============================================================
+// EXCLUSIVE DETAIL 1: AUTO-SKIP GENSHIN & DIALOG
+// ============================================================
+@Composable
+private fun AutoSkipDetailContent(
+    prefs: HudPreferences,
+    store: HudPreferencesStore,
+    context: Context,
+    hasCustomPillPos: Boolean,
+    onResetPillPos: () -> Unit
+) {
+    var showAddGameDialog by remember { mutableStateOf(false) }
+
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // 1. Hero Auto-Skip Card
-        AutoSkipHeroCard(
-            prefs = prefs,
-            onToggle = store::setAutoSkipEnabled
-        )
-
-        // 2. Kecepatan, Presisi & Perilaku Ketukan
-        AutoSkipTuningCard(
-            prefs = prefs,
-            store = store
-        )
-
-        // 3. Game Target Bawaan & Paket Kustom
+        AutoSkipHeroCard(prefs = prefs, onToggle = store::setAutoSkipEnabled)
+        AutoSkipTuningCard(prefs = prefs, store = store)
         AutoSkipGamesCard(
             customPackages = prefs.autoSkipCustomPackages,
             context = context,
             onOpenPicker = { showAddGameDialog = true },
-            onRemovePackage = { pkg ->
-                store.setAutoSkipCustomPackages(prefs.autoSkipCustomPackages - pkg)
-            }
+            onRemovePackage = { pkg -> store.setAutoSkipCustomPackages(prefs.autoSkipCustomPackages - pkg) }
         )
-
-        // 4. Pil Pemicu Mengambang In-Game
         AutoSkipPillLayoutCard(
             hasCustomPosition = hasCustomPillPos,
-            onResetPosition = {
-                store.resetAutoSkipPillPosition()
-                hasCustomPillPos = false
-            }
-        )
-
-        // 5. Add-on Sistem Lainnya (Kilau Notifikasi / Edge Glow)
-        OtherAddonsCard(
-            hasNotifAccess = hasNotifAccess,
-            onOpenNotifSettings = {
-                runCatching {
-                    context.startActivity(
-                        Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
-                }
-            }
+            onResetPosition = onResetPillPos
         )
     }
 
@@ -131,6 +747,210 @@ fun EngineAddonCard(
             },
             onDismiss = { showAddGameDialog = false }
         )
+    }
+}
+
+// ============================================================
+// EXCLUSIVE DETAIL 2: KILAU NOTIFIKASI (EDGE GLOW)
+// ============================================================
+@Composable
+private fun NotificationGlowDetailContent(
+    prefs: HudPreferences,
+    store: HudPreferencesStore,
+    hasNotifAccess: Boolean,
+    onOpenNotifSettings: () -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val semantic = LocalLynxSemanticColors.current
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // 1. Hero Card
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = colorScheme.surfaceContainer,
+            border = BorderStroke(
+                1.dp,
+                if (prefs.glowEnabled) colorScheme.primary.copy(alpha = 0.5f) else colorScheme.outlineVariant.copy(alpha = 0.7f)
+            ),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(if (prefs.glowEnabled) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.NotificationsActive,
+                            contentDescription = "Kilau Notifikasi",
+                            tint = if (prefs.glowEnabled) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Kilau Notifikasi (Edge Glow)",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (prefs.glowEnabled) "Aktif • Berpendar di tepi layar saat pesan masuk" else "Nonaktif",
+                            fontSize = 11.5.sp,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Switch(
+                    checked = prefs.glowEnabled,
+                    onCheckedChange = store::setGlowEnabled,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                )
+            }
+        }
+
+        // 2. Color Palette Picker (Synced with HudNotificationGlow.kt: 0=Cyan, 1=Blue, 2=Amber)
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = colorScheme.surfaceContainer,
+            border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Warna Efek Pendaran",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colorScheme.onSurface
+                )
+
+                val colorsList = listOf(
+                    Triple(0, "Cyan Neon", Color(0xFF00E6BA)),
+                    Triple(1, "Biru Elektrik", Color(0xFF409CFF)),
+                    Triple(2, "Amber Hangat", Color(0xFFFFB45C))
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    colorsList.forEach { (idx, name, swatch) ->
+                        val selected = prefs.glowColorIndex == idx
+                        Surface(
+                            onClick = { store.setGlowColorIndex(idx) },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (selected) swatch.copy(alpha = 0.16f) else colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(
+                                if (selected) 1.2.dp else 0.7.dp,
+                                if (selected) swatch else colorScheme.outlineVariant.copy(alpha = 0.6f)
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 56.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .clip(CircleShape)
+                                        .background(swatch)
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = name,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = colorScheme.onSurface,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Notification Listener Permission Status
+        Surface(
+            onClick = onOpenNotifSettings,
+            shape = RoundedCornerShape(18.dp),
+            color = colorScheme.surfaceContainer,
+            border = BorderStroke(
+                0.8.dp,
+                if (hasNotifAccess) semantic.safe.copy(alpha = 0.45f) else semantic.warn.copy(alpha = 0.55f)
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(
+                        imageVector = if (hasNotifAccess) Icons.Default.CheckCircle else Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = if (hasNotifAccess) semantic.safe else semantic.warn,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = if (hasNotifAccess) "Akses Notifikasi Terhubung" else "Izin Akses Notifikasi Diperlukan",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (hasNotifAccess) "Lynx tidak membaca teks atau pengirim pesan; hanya memicu animasi bezel."
+                            else "Ketuk untuk mengaktifkan Listener Notifikasi di Setelan Android.",
+                            fontSize = 11.sp,
+                            color = colorScheme.onSurfaceVariant,
+                            lineHeight = 15.sp
+                        )
+                    }
+                }
+
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = "Buka Setelan",
+                    tint = colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }
 
@@ -219,7 +1039,7 @@ private fun AutoSkipHeroCard(
                                     )
                             )
                             Text(
-                                text = if (enabled) "Aktif • Pil siap di game target" else "Nonaktif • Tap sakelar untuk aktifkan",
+                                text = if (enabled) "Aktif • Pil siap di game target" else "Nonaktif • Ketuk sakelar untuk aktifkan",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = if (enabled) colorScheme.onSurface else colorScheme.onSurfaceVariant,
@@ -244,7 +1064,6 @@ private fun AutoSkipHeroCard(
                 )
             }
 
-            // Summary Pills
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -332,7 +1151,6 @@ private fun AutoSkipTuningCard(
                 }
             }
 
-            // Quick Speed Presets
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -372,7 +1190,6 @@ private fun AutoSkipTuningCard(
                 }
             }
 
-            // Granular Custom Interval Slider (45 - 600 ms)
             LynxSlider(
                 label = "Interval Ketukan Kustom",
                 value = prefs.autoSkipSpeedMs.toFloat(),
@@ -385,7 +1202,6 @@ private fun AutoSkipTuningCard(
 
             HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f), thickness = 0.7.dp)
 
-            // Target Pilihan Dialog
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = "Prioritas Pilihan Dialog",
@@ -424,7 +1240,6 @@ private fun AutoSkipTuningCard(
                 }
             }
 
-            // Timeout Pengaman Mode Manual Nonstop
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = "Batas Waktu Mode Manual Nonstop",
@@ -463,7 +1278,6 @@ private fun AutoSkipTuningCard(
                 }
             }
 
-            // Granular Toggles
             AddonSwitchRow(
                 title = "Skip Narasi Layar Hitam",
                 subtitle = "Lewati layar cerita latar hitam & \"Ketuk untuk lanjutkan\"",
@@ -589,7 +1403,6 @@ private fun AutoSkipGamesCard(
                 }
             }
 
-            // 2-Column grid for built-in supported games
             for (i in builtInList.indices step 2) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -751,100 +1564,6 @@ private fun AutoSkipPillLayoutCard(
                     Text("Reset Posisi", fontSize = 11.5.sp)
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun OtherAddonsCard(
-    hasNotifAccess: Boolean,
-    onOpenNotifSettings: () -> Unit
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val semantic = LocalLynxSemanticColors.current
-
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = colorScheme.surfaceContainer,
-        border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                text = "Add-on Ekosistem Lainnya",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = colorScheme.onSurface
-            )
-
-            Surface(
-                onClick = onOpenNotifSettings,
-                shape = RoundedCornerShape(14.dp),
-                color = colorScheme.surfaceContainerHigh,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 52.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.NotificationsActive,
-                            contentDescription = null,
-                            tint = if (hasNotifAccess) semantic.safe else semantic.warn,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Column {
-                            Text(
-                                text = "Kilau Notifikasi (Edge Glow)",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colorScheme.onSurface
-                            )
-                            Text(
-                                text = if (hasNotifAccess) "Akses notifikasi terhubung • Siap dipakai in-game"
-                                else "Ketuk untuk memberi akses notifikasi sistem",
-                                fontSize = 11.sp,
-                                color = colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = CircleShape,
-                        color = if (hasNotifAccess) semantic.safe.copy(alpha = 0.16f) else colorScheme.secondaryContainer
-                    ) {
-                        Text(
-                            text = if (hasNotifAccess) "Terhubung" else "Atur",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (hasNotifAccess) semantic.safe else colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                        )
-                    }
-                }
-            }
-
-            Text(
-                text = "Alat in-game tambahan seperti Smart Combo & Zone Touch dapat diakses langsung dari bilah samping saat game berjalan.",
-                fontSize = 11.sp,
-                color = colorScheme.onSurfaceVariant,
-                lineHeight = 15.sp
-            )
         }
     }
 }

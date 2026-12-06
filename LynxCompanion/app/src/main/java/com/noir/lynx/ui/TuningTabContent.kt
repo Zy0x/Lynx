@@ -130,6 +130,14 @@ fun TuningTabContent(
     val state = uiState.state
     val context = LocalContext.current
     var showProfilesFeedbackSheet by rememberSaveable { mutableStateOf(false) }
+    var activeAddonId by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(selectedCategory) {
+        if (selectedCategory != "addons" && activeAddonId != null) {
+            activeAddonId = null
+        }
+    }
+    val hudAddonStore = remember(context) { com.noir.lynx.feature.hud.data.HudPreferencesStore(context) }
+    val hudAddonPrefs by hudAddonStore.changes.collectAsState(initial = hudAddonStore.read())
                     AnimatedContent(
                         targetState = selectedCategory,
                         modifier = Modifier.fillMaxSize(),
@@ -231,6 +239,24 @@ fun TuningTabContent(
                                         detailText1 = detailPrimary,
                                         detailText2 = detailSecondary,
                                         onClick = { onSelectedCategoryChange("hud") },
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)
+                                    )
+                                }
+
+                                item(key = "hub_card_addons") {
+                                    val addonActiveCount = (if (hudAddonPrefs.autoSkipEnabled) 1 else 0) +
+                                        (if (hudAddonPrefs.glowEnabled) 1 else 0)
+                                    val autoSkipSummary = if (hudAddonPrefs.autoSkipEnabled) {
+                                        "Auto-Skip ${hudAddonPrefs.autoSkipSpeedMs}ms"
+                                    } else {
+                                        "Auto-Skip Siaga"
+                                    }
+                                    SubsystemCategoryCard(
+                                        category = TuningCategory.ADDONS,
+                                        badgeText = if (addonActiveCount > 0) "$addonActiveCount Aktif" else "Siaga",
+                                        detailText1 = autoSkipSummary,
+                                        detailText2 = "${com.noir.lynx.feature.hud.ui.addonModuleCount()} Modul",
+                                        onClick = { onSelectedCategoryChange("addons") },
                                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)
                                     )
                                 }
@@ -398,6 +424,16 @@ fun TuningTabContent(
                         } else {
                             // ── SUB-PAGE VIEW WITH PERMANENT STICKY PINNED HEADER ──
                             val cat = TuningCategory.fromId(currentCategory) ?: TuningCategory.CPU
+                            val topBarTitle = when {
+                                currentCategory == "addons" && activeAddonId == "autoskip" -> "Auto-Skip Genshin & Dialog"
+                                currentCategory == "addons" && activeAddonId == "glow" -> "Kilau Notifikasi (Edge Glow)"
+                                else -> cat.title
+                            }
+                            val topBarSubtitle = when {
+                                currentCategory == "addons" && activeAddonId == "autoskip" -> "Kecepatan Ketukan, Narasi & Game Target"
+                                currentCategory == "addons" && activeAddonId == "glow" -> "Cahaya Tepi Layar & Akses Notifikasi"
+                                else -> cat.subtitle
+                            }
 
                             Column(
                                 modifier = Modifier
@@ -406,13 +442,21 @@ fun TuningTabContent(
                             ) {
                                 // Unified MD3 Subscreen TopBar (>= 48dp touch targets)
                                 LynxSubscreenTopBar(
-                                    title = cat.title,
-                                    subtitle = cat.subtitle,
+                                    title = topBarTitle,
+                                    subtitle = topBarSubtitle,
                                     onBack = {
-                                        android.util.Log.i("LynxNavigation", "header-back category=$selectedCategory")
-                                        onSelectedCategoryChange(null)
+                                        if (currentCategory == "addons" && activeAddonId != null) {
+                                            activeAddonId = null
+                                        } else {
+                                            android.util.Log.i("LynxNavigation", "header-back category=$selectedCategory")
+                                            onSelectedCategoryChange(null)
+                                        }
                                     },
-                                    backContentDescription = "Kembali ke Pusat Tuning",
+                                    backContentDescription = if (currentCategory == "addons" && activeAddonId != null) {
+                                        "Kembali ke Lynx Add-ons"
+                                    } else {
+                                        "Kembali ke Pusat Tuning"
+                                    },
                                     categoryIcon = cat.icon,
                                     categoryAccent = MaterialTheme.colorScheme.primary
                                 ) {
@@ -508,6 +552,14 @@ fun TuningTabContent(
                                         uiState = uiState,
                                         viewModel = viewModel,
                                         context = context,
+                                        subscreenFling = subscreenFling,
+                                        modifier = Modifier.weight(1f).fillMaxWidth()
+                                    )
+                                    "addons" -> com.noir.lynx.feature.hud.ui.AddonsHubSubscreen(
+                                        activeAddonId = activeAddonId,
+                                        onSelectAddon = { activeAddonId = it },
+                                        isHudActive = uiState.isGameHudActive,
+                                        onOpenEngine = { onSelectedCategoryChange("hud") },
                                         subscreenFling = subscreenFling,
                                         modifier = Modifier.weight(1f).fillMaxWidth()
                                     )

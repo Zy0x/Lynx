@@ -24,9 +24,16 @@ import com.noir.lynx.feature.hud.network.HudNetworkStabilizer
 class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
     companion object { @Volatile var current: HudGamingAddins? = null; private set }
     val prefs = context.getSharedPreferences("hud_gaming_addins", Context.MODE_PRIVATE)
-    private val mutableGlow = MutableStateFlow(prefs.getBoolean("glow", true))
+    private val sharedHudPrefs = context.getSharedPreferences("lynx_hud_prefs", Context.MODE_PRIVATE)
+    private val mutableGlow = MutableStateFlow(
+        if (sharedHudPrefs.contains("hud_glow_enabled")) sharedHudPrefs.getBoolean("hud_glow_enabled", true)
+        else prefs.getBoolean("glow", true)
+    )
     val glow = mutableGlow.asStateFlow()
-    private val mutableColor = MutableStateFlow(prefs.getInt("glow_color", 0))
+    private val mutableColor = MutableStateFlow(
+        if (sharedHudPrefs.contains("hud_glow_color")) sharedHudPrefs.getInt("hud_glow_color", 0).coerceIn(0, 2)
+        else prefs.getInt("glow_color", 0).coerceIn(0, 2)
+    )
     val color = mutableColor.asStateFlow()
     val listenerConnected = HudNotificationGlowService.connected
     private val mutableRoot = MutableStateFlow(false)
@@ -70,8 +77,25 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
         }
     }
 
+    private val sharedHudPrefListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
+        when (key) {
+            "hud_glow_enabled" -> {
+                val enabled = sp.getBoolean("hud_glow_enabled", true)
+                mutableGlow.value = enabled
+                prefs.edit().putBoolean("glow", enabled).apply()
+                if (!enabled) glowOverlay.close()
+            }
+            "hud_glow_color" -> {
+                val idx = sp.getInt("hud_glow_color", 0).coerceIn(0, 2)
+                mutableColor.value = idx
+                prefs.edit().putInt("glow_color", idx).apply()
+            }
+        }
+    }
+
     init {
         current = this
+        sharedHudPrefs.registerOnSharedPreferenceChangeListener(sharedHudPrefListener)
         scope.launch { recorder.state.collect { recordingIndicator.update(it, !hudExpanded) } }
         if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), Context.RECEIVER_NOT_EXPORTED)
         else context.registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
@@ -91,12 +115,15 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
     fun setGlow(enabled: Boolean) {
         mutableGlow.value = enabled
         prefs.edit().putBoolean("glow", enabled).apply()
+        sharedHudPrefs.edit().putBoolean("hud_glow_enabled", enabled).apply()
         if (!enabled) glowOverlay.close()
     }
 
     fun setColor(value: Int) {
-        mutableColor.value = value.coerceIn(0, 2)
-        prefs.edit().putInt("glow_color", mutableColor.value).apply()
+        val clamped = value.coerceIn(0, 2)
+        mutableColor.value = clamped
+        prefs.edit().putInt("glow_color", clamped).apply()
+        sharedHudPrefs.edit().putInt("hud_glow_color", clamped).apply()
     }
 
     fun notificationArrived() {
@@ -171,6 +198,7 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
     /** Teardown restoration runs on its caller's IO context, independently of the HUD scope. */
     fun close() {
         closed = true
+        runCatching { sharedHudPrefs.unregisterOnSharedPreferenceChangeListener(sharedHudPrefListener) }
         runCatching { context.unregisterReceiver(screenOff) }
         magic.stop()
         comboManager.stopExecution()

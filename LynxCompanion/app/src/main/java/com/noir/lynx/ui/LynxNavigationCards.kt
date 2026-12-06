@@ -96,7 +96,7 @@ fun SubsystemCategoryCard(
             val activeSecondary = MaterialTheme.colorScheme.secondary
             val activeTertiary = MaterialTheme.colorScheme.tertiary
             val roleAccent = when (category) {
-                TuningCategory.PROFILES, TuningCategory.CPU, TuningCategory.CHARGING -> activePrimary
+                TuningCategory.PROFILES, TuningCategory.ADDONS, TuningCategory.CPU, TuningCategory.CHARGING -> activePrimary
                 TuningCategory.GPU, TuningCategory.HUD, TuningCategory.NETWORK -> activeSecondary
                 TuningCategory.THERMAL, TuningCategory.MEMORY, TuningCategory.AUDIO, TuningCategory.SYSTEM -> activeTertiary
             }

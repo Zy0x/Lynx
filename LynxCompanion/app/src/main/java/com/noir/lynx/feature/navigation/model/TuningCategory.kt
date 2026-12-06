@@ -17,6 +17,7 @@ enum class TuningCategory(
 ) {
     PROFILES("profiles", "Profil Performa Kernel", "Manajemen Profil & Otomasi Per-Aplikasi", Icons.Default.Speed, StaticAccentOrange),
     HUD("hud", "Lynx Engine", "Overlay Game, Telemetri Real-Time & Alat Taktis", Icons.Default.Visibility, StaticAccentCyan),
+    ADDONS("addons", "Lynx Add-ons", "Auto-Skip, Smart Combo & Pengaya In-Game", Icons.Default.Extension, StaticAccentCyan),
     CPU("cpu", "CPU Performa", "Kluster, Respon Daya & Penjadwal", Icons.Default.Memory, StaticAccentCyan),
     GPU("gpu", "GPU & Display", "Clock GPU, Driver Boost & Refresh Rate", Icons.Default.SportsEsports, StaticAccentOrange),
     THERMAL("thermal", "Thermal & Anti-Throttling", "Live Matrix, Trip Points & Bypass", Icons.Default.LocalFireDepartment, StaticAccentRed),

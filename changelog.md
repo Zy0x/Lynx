@@ -1,3 +1,17 @@
+# Lynx [Hub Mandiri Lynx Add-ons di Pusat Tuning & Ruang Eksklusif Auto-Skip / Edge Glow] 7.0.0-RC571
+Released on: 2026-12-06
+> Lynx Kernel Manager v3.4.176 (Bundled `lynxd rev=1263`)
+
+### Hub Mandiri `Lynx Add-ons` di `Pusat Tuning`
+- **Pemisahan `Lynx Add-ons` & Restorasi 4 Tab `Lynx Engine` ([TuningCategory.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/navigation/model/TuningCategory.kt), [TuningTabContent.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/TuningTabContent.kt), [LynxNavigationCards.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/LynxNavigationCards.kt), [EngineTabRow.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/hud/ui/EngineTabRow.kt), [TuningTabSubscreenPagers.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/TuningTabSubscreenPagers.kt))**:
+  - Menambahkan kartu `hub_card_addons` (`TuningCategory.ADDONS`) tepat di grup `Otomasi & Overlay` pada **Pusat Tuning** lengkap dengan ringkasan real-time jumlah add-on aktif dan status Auto-Skip.
+  - Mengembalikan **Lynx Engine** ke 4 tab fokus (`Gaya`, `Metrik`, `Jendela`, `Perekam`) tanpa perlu gulir horizontal berlebih.
+- **Katalog 4 Kategori + Halaman Detail Eksklusif ([HudAddonSettings.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/hud/ui/HudAddonSettings.kt), [HudPreferences.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/hud/data/HudPreferences.kt), [HudGamingAddins.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/hud/addins/HudGamingAddins.kt))**:
+  - `AddonsHubSubscreen` menyediakan pencarian instan `LynxSearchField`, filter chip 4 kategori (`Otomasi & Input`, `Fokus & Layar`, `Jaringan & Daya`, `Utilitas`) untuk 10 modul pengaya, serta indikator status `Engine Aktif`/`Siaga`.
+  - Ketuk kartu **`Auto-Skip Genshin & Dialog`** atau **`Kilau Notifikasi (Edge Glow)`** untuk membuka tampilan detail penuh tersendiri (diintegrasikan langsung dengan judul & tombol kembali `LynxSubscreenTopBar` + `BackHandler`).
+  - Menambahkan sinkronisasi dua arah `"hud_glow_enabled"` & `"hud_glow_color"` antara **Lynx Add-ons** dan `HudGamingAddins` (`:hud`), sehingga sakelar serta pilihan warna pendaran (`Cyan Neon`, `Biru Elektrik`, `Amber Hangat`) bisa dikustomisasi sebelum masuk ke game.
+- **Verifikasi**: `144/144` tes JVM lulus (`35` suite, `testDebugUnitTest`), build `assembleRelease` (`v3.4.176`) sukses, biner `lynxd` (`SHA256: EBD81DFD...966C`) sinkron bit-identik di 4 lokasi, serta diverifikasi langsung pada **`192.168.1.7:5555`** (*Infinix X698*) untuk Pusat Tuning, Katalog Add-ons, Detail Auto-Skip, dan Detail Kilau Notifikasi.
+
 # Lynx [Tab Eksklusif Add-on Auto-Skip Genshin & Kustomisasi Penuh] 7.0.0-RC570
 Released on: 2026-12-06
 > Lynx Kernel Manager v3.4.175 (Bundled `lynxd rev=1262`)

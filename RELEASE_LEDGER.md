@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-06` (`7.0.0-RC570`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-06` (`7.0.0-RC571`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,19 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC571` (`versionCode: 1263`) — *2026-12-06*
+- **APK**: `LynxCompanion v3.4.176` (`versionCode: 20261622`)
+- **Commit Induk**: Branch `main` (`47ecdc84`, rilis `7.0.0-RC570`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `EBD81DFDE4E33C44377CCF2BA32030790F7E3EFB13ED1C5A2EC47A9AA898966C` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (`HudAddonSettings.kt`, `TuningCategory.kt`, `TuningTabContent.kt`, `LynxNavigationCards.kt`, `EngineTabRow.kt`, `TuningTabSubscreenPagers.kt`, `HudPreferences.kt`, `HudGamingAddins.kt`)**:
+  - Memindahkan fitur Add-on keluar dari tab ke-5 `Lynx Engine` menjadi hub mandiri **`Lynx Add-ons`** (`TuningCategory.ADDONS`) di **Pusat Tuning** serta mengembalikan `Lynx Engine` ke 4 tab fokus (`Gaya`, `Metrik`, `Jendela`, `Perekam`).
+  - Membangun `AddonsHubSubscreen` dengan katalog 10 modul dalam 4 kategori (`Otomasi & Input`, `Fokus & Layar`, `Jaringan & Daya`, `Utilitas`), pencarian `LynxSearchField`, filter chip kategori, serta navigasi detail eksklusif penuh untuk **`Auto-Skip Genshin & Dialog`** dan **`Kilau Notifikasi (Edge Glow)`** yang menyinkronkan `"hud_glow_enabled"` & `"hud_glow_color"` dua arah dengan `HudGamingAddins`.
+- **Verifikasi Nyata**:
+  - JVM unit test (`testDebugUnitTest`): `144/144` tes lulus (`35` suite, `0` fail, `0` error, `0` skipped).
+  - Build APK release (`assembleRelease` -> `v3.4.176` / `versionCode: 20261622`) & `buildHudCollector` sukses (`BUILD SUCCESSFUL`).
+  - Verifikasi visual via ADB pada **`192.168.1.7:5555`** (*Infinix X698*): tampilan `Pusat Tuning` (`hub_card_addons`), katalog `Lynx Add-ons` (`2 add-on aktif • 10 modul tersedia`), serta layar detail eksklusif `Auto-Skip Genshin & Dialog` dan `Kilau Notifikasi (Edge Glow)`.
 
 ### `7.0.0-RC570` (`versionCode: 1262`) — *2026-12-06*
 - **APK**: `LynxCompanion v3.4.175` (`versionCode: 20261621`)
