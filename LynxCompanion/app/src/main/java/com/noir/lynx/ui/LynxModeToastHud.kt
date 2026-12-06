@@ -45,10 +45,12 @@ internal fun resolveToastAccent(toastData: ModeToastData): Color {
         ToastType.WARNING -> semantic.warn
         ToastType.SUCCESS -> semantic.safe
         ToastType.PRESET -> MaterialTheme.colorScheme.secondary
-        ToastType.MODE -> if (toastData.modeId.equals("extreme", ignoreCase = true)) {
-            semantic.danger
-        } else {
-            MaterialTheme.colorScheme.primary
+        ToastType.MODE -> when (toastData.modeId.lowercase().trim()) {
+            "extreme" -> semantic.danger
+            "performance" -> semantic.warn
+            "powersave" -> semantic.safe
+            "auto" -> MaterialTheme.colorScheme.secondary
+            else -> MaterialTheme.colorScheme.primary
         }
         ToastType.INFO -> MaterialTheme.colorScheme.primary
     }
@@ -150,18 +152,18 @@ internal fun JewelToastPill(
     )
 
     // Determine if toast is a concise label or a detailed/long message
-    val isLongMessage = toastData.modeLabel.contains("\n") || (toastData.type != ToastType.MODE && toastData.modeLabel.length > 22) || toastData.modeLabel.length > 35
-    val pillShape = if (isLongMessage) RoundedCornerShape(16.dp) else CircleShape
+    val isLongMessage = toastData.modeLabel.contains("\n") || (toastData.type != ToastType.MODE && toastData.modeLabel.length > 26) || toastData.modeLabel.length > 35
+    val pillShape = if (isLongMessage) RoundedCornerShape(18.dp) else CircleShape
 
     Surface(
         shape = pillShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f)),
-        shadowElevation = 4.dp,
+        border = BorderStroke(0.9.dp, accentColor.copy(alpha = 0.48f)),
+        shadowElevation = 6.dp,
         modifier = Modifier
             .animateContentSize(animationSpec = spring(dampingRatio = 0.8f, stiffness = 420f))
-            .defaultMinSize(minHeight = if (isCompactMini) 32.dp else 36.dp)
-            .widthIn(min = if (isLongMessage) 240.dp else 130.dp, max = 350.dp)
+            .defaultMinSize(minHeight = if (isCompactMini) 34.dp else 38.dp)
+            .widthIn(min = if (isLongMessage) 240.dp else 120.dp, max = 350.dp)
             .clip(pillShape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -182,65 +184,64 @@ internal fun JewelToastPill(
             val currentIcon = resolveToastIcon(currentToast)
             val rawTag = when {
                 currentToast.statusTag.isNotBlank() -> currentToast.statusTag
-                currentToast.type == ToastType.ERROR -> "GAGAL"
-                currentToast.type == ToastType.WARNING -> "PERINGATAN"
-                currentToast.type == ToastType.SUCCESS -> "SUKSES"
-                currentToast.type == ToastType.PRESET -> "PRESET"
-                else -> "AKTIF"
+                currentToast.type == ToastType.ERROR -> "Gagal"
+                currentToast.type == ToastType.WARNING -> "Peringatan"
+                currentToast.type == ToastType.SUCCESS -> "Sukses"
+                currentToast.type == ToastType.PRESET -> "Preset"
+                else -> "Aktif"
             }
-            val currentTag = com.noir.lynx.core.locale.localizeUiText(currentContext, rawTag)
-            val itemIsLong = currentToast.modeLabel.contains("\n") || (currentToast.type != ToastType.MODE && currentToast.modeLabel.length > 22) || currentToast.modeLabel.length > 35
+            val currentTag = com.noir.lynx.core.locale.localizeUiText(
+                currentContext,
+                com.noir.lynx.data.ModeFeedbackCatalog.formatTagLabel(rawTag)
+            )
+            val itemIsLong = currentToast.modeLabel.contains("\n") || (currentToast.type != ToastType.MODE && currentToast.modeLabel.length > 26) || currentToast.modeLabel.length > 35
 
             if (itemIsLong) {
-                // === EXPANDED DYNAMIC ISLAND BENTO (For detailed notifications / errors / long text) ===
+                // === EXPANDED CONCISE ISLAND BENTO ===
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 14.dp, vertical = 10.dp)
                 ) {
-                    // Header Bar: Glow Dot, Micro Icon, Tag, Spacer, Dismiss affordance
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        // Glowing Jewel Dot
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .background(currentAccent, CircleShape)
-                        )
-
-                        // Micro Icon
-                        Icon(
-                            imageVector = currentIcon,
-                            contentDescription = null,
-                            tint = currentAccent,
-                            modifier = Modifier.size(13.dp)
-                        )
-
-                        // Category / Status Tag Chip
                         Surface(
-                            shape = RoundedCornerShape(4.dp),
+                            shape = CircleShape,
                             color = currentAccent.copy(alpha = 0.16f),
-                            border = BorderStroke(0.6.dp, currentAccent.copy(alpha = 0.45f))
+                            modifier = Modifier.size(22.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = currentIcon,
+                                    contentDescription = null,
+                                    tint = currentAccent,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = CircleShape,
+                            color = currentAccent.copy(alpha = 0.14f),
+                            border = BorderStroke(0.6.dp, currentAccent.copy(alpha = 0.38f))
                         ) {
                             Text(
                                 text = currentTag,
                                 color = currentAccent,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 0.4.sp,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
                         }
 
                         Spacer(Modifier.weight(1f))
 
-                        // Dismiss cross (44dp touch target)
                         Box(
                             modifier = Modifier
-                                .size(44.dp)
+                                .size(36.dp)
                                 .clip(CircleShape)
                                 .clickable(onClick = onDismiss),
                             contentAlignment = Alignment.Center
@@ -256,7 +257,6 @@ internal fun JewelToastPill(
 
                     Spacer(Modifier.height(6.dp))
 
-                    // Body: Full detailed message without awkward truncation
                     Text(
                         text = currentToast.modeLabel,
                         color = TextPrimary,
@@ -268,51 +268,56 @@ internal fun JewelToastPill(
                     )
                 }
             } else {
-                // === COMPACT SLEEK JEWEL CAPSULE (For quick mode transitions & short statuses) ===
+                // === COMPACT CONCENTRIC CAPSULE ===
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = if (isCompactMini) 4.5.dp else 5.5.dp),
+                    modifier = Modifier.padding(
+                        start = 6.dp,
+                        end = 7.dp,
+                        top = if (isCompactMini) 4.dp else 5.dp,
+                        bottom = if (isCompactMini) 4.dp else 5.dp
+                    ),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.5.dp)
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    // Glowing Jewel Dot
-                    Box(
-                        modifier = Modifier
-                            .size(5.dp)
-                            .background(currentAccent, CircleShape)
-                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = currentAccent.copy(alpha = 0.16f),
+                        border = BorderStroke(0.6.dp, currentAccent.copy(alpha = 0.34f)),
+                        modifier = Modifier.size(if (isCompactMini) 22.dp else 24.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = currentIcon,
+                                contentDescription = null,
+                                tint = currentAccent,
+                                modifier = Modifier.size(if (isCompactMini) 12.5.dp else 13.5.dp)
+                            )
+                        }
+                    }
 
-                    // Micro Mode / Action Icon
-                    Icon(
-                        imageVector = currentIcon,
-                        contentDescription = null,
-                        tint = currentAccent,
-                        modifier = Modifier.size(13.5.dp)
-                    )
-
-                    // Toast Message / Label (weight prevents layout truncation / clipping)
                     Text(
                         text = currentToast.modeLabel,
                         color = TextPrimary,
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
 
-                    // Status Tag Chip
                     Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = currentAccent.copy(alpha = 0.14f),
-                        border = BorderStroke(0.5.dp, currentAccent.copy(alpha = 0.35f))
+                        shape = CircleShape,
+                        color = currentAccent.copy(alpha = 0.15f),
+                        border = BorderStroke(0.6.dp, currentAccent.copy(alpha = 0.36f))
                     ) {
                         Text(
                             text = currentTag,
                             color = currentAccent,
-                            fontSize = 11.sp,
+                            fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.3.sp,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
                     }
                 }
@@ -321,34 +326,9 @@ internal fun JewelToastPill(
     }
 }
 
-/**
- * Formats toast content into a clean, modern, non-repetitive Android OS Toast string.
- */
-internal fun formatCleanSystemToast(toast: ModeToastData): String {
-    var cleanLabel = toast.modeLabel
-        .replace(Regex("\\s*\\([^)]*\\)"), "") // remove redundant "(Powersave)", "(Extreme)", etc.
-        .trim()
-    if (cleanLabel.startsWith("Mode ", ignoreCase = true)) {
-        cleanLabel = cleanLabel.substring(5).trim()
-    }
-
-    return when (toast.type) {
-        ToastType.MODE -> {
-            val emoji = when (toast.modeId.lowercase()) {
-                "powersave" -> "🍃"
-                "balance" -> "⚖️"
-                "performance" -> "⚡"
-                "extreme" -> "🔥"
-                else -> "⚡"
-            }
-            "$emoji Mode $cleanLabel Aktif"
-        }
-        ToastType.SUCCESS -> "✓ $cleanLabel"
-        ToastType.ERROR -> "⚠ $cleanLabel"
-        ToastType.WARNING -> "⚠ $cleanLabel"
-        else -> cleanLabel
-    }
-}
+/** Formats toast content via shared ModeFeedbackCatalog cleanly without emoji clutter. */
+internal fun formatCleanSystemToast(toast: ModeToastData): String =
+    com.noir.lynx.data.ModeFeedbackCatalog.formatSystemToastText(toast)
 
 internal fun resolveToastIcon(toast: ModeToastData): ImageVector = when {
     toast.iconType.isNotBlank() -> when (toast.iconType.lowercase()) {

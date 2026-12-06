@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-06` (`7.0.0-RC567`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-06` (`7.0.0-RC568`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,19 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC568` (`versionCode: 1260`) — *2026-12-06*
+- **APK**: `LynxCompanion v3.4.173` (`versionCode: 20261619`)
+- **Commit Induk**: Branch `main` (`1de8b161`, rilis `7.0.0-RC567`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `43B4B6B366C97C6974F48431AFC4FD4DA067E0E8A2778A80E316334A24F0D98A` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (`LynxModeToastHud.kt`, `ModeFeedbackCatalog.kt`, `LynxToastOverlayService.kt`, `ProfilesFeedbackBottomSheet.kt`, `LynxViewModelKernelProfiles.kt`, `runner.rs`, `ModeFeedbackCatalogTest.kt`)**:
+  - Membedakan aksen warna spesifik per mode pada `resolveToastAccent()` serta merombak `JewelToastPill` ke geometri konsentris (`CircleShape` ikon & tag *title-case* tanpa kotak `AKTIF` atau teks berulang).
+  - Menyeragamkan teks `Toast Standar Android` tanpa emoji melalui `ModeFeedbackCatalog`, mengganti label `"Lynx Universal"` menjadi `"Lynx"`, dan memutakhirkan saluran status bar (`lynx_mode_status_quiet_v2`, `IMPORTANCE_DEFAULT` senyap) dengan `subText="Profil Kernel"`, judul `Mode <Nama> Aktif`, serta meredupkan tombol uji sheet saat pratinjau bawah aktif.
+- **Verifikasi Nyata**:
+  - JVM unit test (`testDebugUnitTest`): `144/144` tes lulus (`35` suite, `0` fail, `0` error, `0` skipped).
+  - Build APK release (`assembleRelease` -> `v3.4.173` / `versionCode: 20261619`) sukses (`BUILD SUCCESSFUL`).
+  - Verifikasi langsung via ADB pada **`192.168.1.7:5555`** (*Infinix X698*): kapsul konsentris tampil berbeda warna untuk `Seimbang`, `Performa` (`Mobile Legends`), `Ekstrem` (`Genshin Impact`), dan `Hemat Daya`; notifikasi #8806 terverifikasi pada `dumpsys notification` (`importance=3`, `isNoisy=false`, `android.title="Mode Performa Aktif"`, `android.subText="Profil Kernel"`).
 
 ### `7.0.0-RC567` (`versionCode: 1259`) — *2026-12-06*
 - **APK**: `LynxCompanion v3.4.172` (`versionCode: 20261618`)

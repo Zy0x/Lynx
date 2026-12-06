@@ -77,7 +77,7 @@ class LynxToastOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwn
         const val EXTRA_STYLE = "extra_style"
         private const val NOTIF_CHANNEL_ID = "lynx_transient_toast_channel"
         private const val NOTIF_ID = 8805
-        internal const val STATUS_NOTIF_CHANNEL_ID = "lynx_mode_status_channel"
+        internal const val STATUS_NOTIF_CHANNEL_ID = "lynx_mode_status_quiet_v2"
         internal const val STATUS_NOTIF_ID = 8806
     }
 
@@ -129,25 +129,21 @@ class LynxToastOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwn
             return START_NOT_STICKY
         }
 
-        val (profileName, accentHex) = when (profile.lowercase()) {
-            "extreme" -> AppLocale.getString(this, R.string.profile_extreme) to 0xFFFF3366L
-            "performance" -> AppLocale.getString(this, R.string.profile_performance) to 0xFFFF9900L
-            "powersave" -> AppLocale.getString(this, R.string.profile_powersave) to 0xFF00E676L
-            else -> AppLocale.getString(this, R.string.profile_balance) to 0xFF00A3FFL
-        }
-        val baseLabel = AppLocale.getString(this, R.string.profile_mode_name_format, profileName)
-        val cleanReason = sanitizeReason(reason, baseLabel, profileName)
-        val label = if (cleanReason.isNotBlank()) {
-            "$baseLabel • $cleanReason"
-        } else {
-            baseLabel
-        }
+        val (accentHex) = when (profile.lowercase()) {
+            "extreme" -> 0xFFFF3366L
+            "performance" -> 0xFFFF9900L
+            "powersave" -> 0xFF00E676L
+            else -> 0xFF00A3FFL
+        }.let { listOf(it) }
+        val shortName = ModeFeedbackCatalog.resolveProfileShortName(profile)
+        val cleanReason = sanitizeReason(reason, "Mode $shortName", shortName)
+        val (capsuleLabel, capsuleTag) = ModeFeedbackCatalog.resolveCapsuleLabelAndTag(profile, cleanReason)
 
         val toastData = ModeToastData(
             modeId = profile,
-            modeLabel = label,
+            modeLabel = capsuleLabel,
             accentColorHex = accentHex,
-            statusTag = com.noir.lynx.core.locale.localizeUiText(this, "AKTIF"),
+            statusTag = com.noir.lynx.core.locale.localizeUiText(this, capsuleTag),
             type = ToastType.MODE
         )
 
@@ -389,15 +385,17 @@ fun showStatusBarNotification(context: Context, profile: String, reason: String 
     return try {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            nm.deleteNotificationChannel("lynx_mode_status_channel")
             val channel = NotificationChannel(
                 LynxToastOverlayService.STATUS_NOTIF_CHANNEL_ID,
                 "Status Profil Lynx",
-                NotificationManager.IMPORTANCE_LOW
+                NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
                 description = "Pemberitahuan senyap di bilah status saat profil performa beralih"
                 setShowBadge(false)
                 setSound(null, null)
                 enableVibration(false)
+                enableLights(false)
             }
             nm.createNotificationChannel(channel)
         }
@@ -430,8 +428,14 @@ fun showStatusBarNotification(context: Context, profile: String, reason: String 
         val notif = builder
             .setContentTitle(com.noir.lynx.core.locale.localizeUiText(context, title))
             .setContentText(com.noir.lynx.core.locale.localizeUiText(context, body))
+            .apply {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    setSubText(com.noir.lynx.core.locale.localizeUiText(context, "Profil Kernel"))
+                }
+            }
             .setSmallIcon(smallIcon)
             .setColor(helper.getModeColor(profile))
+            .setGroup("lynx_profile_status")
             .setOnlyAlertOnce(true)
             .setAutoCancel(true)
             .setContentIntent(pending)
@@ -449,19 +453,12 @@ fun showStatusBarNotification(context: Context, profile: String, reason: String 
  * Safely dispatches synchronously on main looper or via handler if on worker thread.
  */
 fun showReliableSystemToast(context: Context, profile: String, reason: String = "") {
-    val (emoji, rawName) = when (profile.lowercase()) {
-        "extreme" -> "🔥" to AppLocale.getString(context, R.string.profile_extreme)
-        "performance" -> "⚡" to AppLocale.getString(context, R.string.profile_performance)
-        "powersave" -> "🍃" to AppLocale.getString(context, R.string.profile_powersave)
-        else -> "⚖️" to AppLocale.getString(context, R.string.profile_balance)
-    }
-    var cleanName = rawName.replace(Regex("\\s*\\([^)]*\\)"), "").trim()
-    if (cleanName.startsWith("Mode ", ignoreCase = true)) {
-        cleanName = cleanName.substring(5).trim()
-    }
-    val cleanReason = sanitizeReason(reason, cleanName, rawName)
-    val reasonSuffix = if (cleanReason.isNotBlank()) " • $cleanReason" else ""
-    val text = com.noir.lynx.core.locale.localizeUiText(context, "$emoji Mode $cleanName Aktif$reasonSuffix")
+    val shortName = ModeFeedbackCatalog.resolveProfileShortName(profile)
+    val cleanReason = sanitizeReason(reason, shortName, "Mode $shortName")
+    val text = com.noir.lynx.core.locale.localizeUiText(
+        context,
+        ModeFeedbackCatalog.formatSystemToastText(profile, cleanReason)
+    )
 
     try {
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {

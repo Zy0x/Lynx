@@ -24,6 +24,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +66,8 @@ fun ProfilesFeedbackBottomSheet(
 
     var previewToast by remember { mutableStateOf<ModeToastData?>(null) }
     var previewIsBottom by remember { mutableStateOf(false) }
+    var bottomOverlayActive by remember { mutableStateOf(false) }
+    var sampleIndex by remember { mutableIntStateOf(0) }
     var statusNotice by remember { mutableStateOf<String?>(null) }
     var hasOverlayPerm by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
     var hasNotifPerm by remember { mutableStateOf(hasPostNotificationPermission(context)) }
@@ -86,6 +89,13 @@ fun ProfilesFeedbackBottomSheet(
         }
     }
 
+    LaunchedEffect(bottomOverlayActive) {
+        if (bottomOverlayActive) {
+            delay(2500L)
+            bottomOverlayActive = false
+        }
+    }
+
     LaunchedEffect(statusNotice) {
         if (statusNotice != null) {
             delay(2800L)
@@ -93,11 +103,12 @@ fun ProfilesFeedbackBottomSheet(
         }
     }
 
-    val dispatchPreview: (String, String, String, Long) -> Unit = { styleKey, modeId, modeLabel, accentHex ->
+    val dispatchPreview: (String, String, String, Long) -> Unit = { styleKey, modeId, reasonArg, accentHex ->
         val norm = ModeFeedbackCatalog.normalizeStyle(styleKey)
         hasOverlayPerm = Settings.canDrawOverlays(context)
         hasNotifPerm = hasPostNotificationPermission(context)
         viewModel.dismissModeFeedback()
+        val (capLabel, capTag) = ModeFeedbackCatalog.resolveCapsuleLabelAndTag(modeId, reasonArg)
 
         when (norm) {
             ModeFeedbackCatalog.STYLE_JEWEL_TOP,
@@ -106,11 +117,12 @@ fun ProfilesFeedbackBottomSheet(
                 previewIsBottom = norm == ModeFeedbackCatalog.STYLE_JEWEL_BOTTOM
                 if (hasOverlayPerm) {
                     previewToast = null
+                    bottomOverlayActive = previewIsBottom
                     val overlayIntent = Intent(context, LynxToastOverlayService::class.java).apply {
                         action = LynxToastOverlayService.ACTION_SHOW
                         putExtra(LynxToastOverlayService.EXTRA_PROFILE, modeId)
                         putExtra(LynxToastOverlayService.EXTRA_STYLE, norm)
-                        putExtra(LynxToastOverlayService.EXTRA_REASON, "")
+                        putExtra(LynxToastOverlayService.EXTRA_REASON, reasonArg)
                     }
                     runCatching {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -119,21 +131,23 @@ fun ProfilesFeedbackBottomSheet(
                             context.startService(overlayIntent)
                         }
                     }.onFailure {
+                        bottomOverlayActive = false
                         previewToast = ModeToastData(
                             modeId = modeId,
-                            modeLabel = modeLabel,
+                            modeLabel = capLabel,
                             accentColorHex = accentHex,
-                            statusTag = "AKTIF",
+                            statusTag = capTag,
                             type = ToastType.MODE,
                             timestamp = System.currentTimeMillis(),
                         )
                     }
                 } else {
+                    bottomOverlayActive = false
                     previewToast = ModeToastData(
                         modeId = modeId,
-                        modeLabel = modeLabel,
+                        modeLabel = capLabel,
                         accentColorHex = accentHex,
-                        statusTag = "AKTIF",
+                        statusTag = capTag,
                         type = ToastType.MODE,
                         timestamp = System.currentTimeMillis(),
                     )
@@ -141,20 +155,24 @@ fun ProfilesFeedbackBottomSheet(
             }
             ModeFeedbackCatalog.STYLE_SYSTEM_TOAST -> {
                 previewToast = null
+                bottomOverlayActive = false
                 statusNotice = null
-                showReliableSystemToast(context, modeId)
+                showReliableSystemToast(context, modeId, reasonArg)
             }
             ModeFeedbackCatalog.STYLE_STATUS_BAR -> {
                 previewToast = null
-                val posted = showStatusBarNotification(context, modeId)
+                bottomOverlayActive = false
+                val posted = showStatusBarNotification(context, modeId, reasonArg)
+                val shortName = ModeFeedbackCatalog.resolveProfileShortName(modeId)
                 statusNotice = if (posted) {
-                    "Notifikasi '$modeLabel' dikirim ke bilah status"
+                    "Notifikasi 'Mode $shortName Aktif' dikirim ke bilah status"
                 } else {
                     "Aktifkan izin notifikasi agar bilah status dapat ditampilkan"
                 }
             }
             else -> {
                 previewToast = null
+                bottomOverlayActive = false
                 statusNotice = "Mode hening aktif — tanpa pop-up atau notifikasi"
             }
         }
@@ -194,7 +212,7 @@ fun ProfilesFeedbackBottomSheet(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         viewModel.setModeFeedbackStyle(context, option.key)
-                        dispatchPreview(option.key, "balance", "Seimbang", 0xFF00A3FFL)
+                        dispatchPreview(option.key, "balance", "", 0xFF00A3FFL)
                     },
                     shape = RoundedCornerShape(14.dp),
                     color = if (isSelected) {
@@ -355,16 +373,18 @@ fun ProfilesFeedbackBottomSheet(
         Spacer(Modifier.height(14.dp))
 
         val canTest = activeStyle != ModeFeedbackCatalog.STYLE_DISABLED
+        val testButtonAlpha = if (bottomOverlayActive) 0.14f else 1f
         Button(
             onClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 val sampleModes = listOf(
-                    Triple("powersave", "Hemat Daya", 0xFF00E676L),
-                    Triple("balance", "Seimbang", 0xFF00A3FFL),
-                    Triple("performance", "Performa", 0xFFFF9100L),
-                    Triple("extreme", "Ekstrem", 0xFFFF3D00L),
+                    Triple("performance", "Mobile Legends", 0xFFFF9100L),
+                    Triple("extreme", "Genshin Impact", 0xFFFF3D00L),
+                    Triple("balance", "", 0xFF00A3FFL),
+                    Triple("powersave", "", 0xFF00E676L),
                 )
-                val sample = sampleModes.random()
+                val sample = sampleModes[sampleIndex % sampleModes.size]
+                sampleIndex++
                 dispatchPreview(activeStyle, sample.first, sample.second, sample.third)
             },
             enabled = canTest,
@@ -381,7 +401,8 @@ fun ProfilesFeedbackBottomSheet(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp),
+                .heightIn(min = 48.dp)
+                .graphicsLayer { alpha = testButtonAlpha },
         ) {
             Icon(
                 imageVector = if (canTest) Icons.Default.PlayArrow else Icons.Default.NotificationsOff,

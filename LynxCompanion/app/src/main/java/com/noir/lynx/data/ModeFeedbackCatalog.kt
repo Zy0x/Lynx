@@ -25,26 +25,26 @@ object ModeFeedbackCatalog {
             key = STYLE_JEWEL_TOP,
             title = "Kapsul Melayang (Atas)",
             shortTitle = "Kapsul Atas",
-            description = "Indikator kapsul dinamis melayang di bagian atas layar",
+            description = "Kapsul dinamis ringkas di tepi atas layar",
             isDefault = true,
         ),
         ModeFeedbackOption(
             key = STYLE_JEWEL_BOTTOM,
             title = "Kapsul Melayang (Bawah)",
             shortTitle = "Kapsul Bawah",
-            description = "Indikator kapsul dinamis melayang di bagian bawah layar",
+            description = "Kapsul dinamis ringkas di tepi bawah layar",
         ),
         ModeFeedbackOption(
             key = STYLE_SYSTEM_TOAST,
             title = "Toast Standar Android",
             shortTitle = "Toast Sistem",
-            description = "Notifikasi teks ringkas bawaan sistem operasi Android",
+            description = "Teks sistem Android yang ringkas tanpa pop-up melayang",
         ),
         ModeFeedbackOption(
             key = STYLE_STATUS_BAR,
             title = "Status Bar Saja",
             shortTitle = "Status Bar",
-            description = "Notifikasi senyap di bilah status tanpa pop-up melayang",
+            description = "Notifikasi senyap rapi di bilah status tanpa pop-up layar",
         ),
         ModeFeedbackOption(
             key = STYLE_DISABLED,
@@ -67,18 +67,70 @@ object ModeFeedbackCatalog {
         return norm == STYLE_JEWEL_TOP || norm == STYLE_JEWEL_BOTTOM
     }
 
-    fun resolveProfileDisplayInfo(profile: String): Pair<String, String> = when (profile.lowercase().trim()) {
-        "extreme" -> "🔥" to "Ekstrem"
-        "performance" -> "⚡" to "Performa"
-        "powersave" -> "🍃" to "Hemat Daya"
-        "auto" -> "🤖" to "Auto (AI)"
-        else -> "⚖️" to "Seimbang"
+    fun resolveProfileShortName(profile: String): String = when (profile.lowercase().trim()) {
+        "extreme" -> "Ekstrem"
+        "performance" -> "Performa"
+        "powersave" -> "Hemat Daya"
+        "auto" -> "Auto (AI)"
+        else -> "Seimbang"
     }
 
+    /** Returns compact non-redundant (mainLabel, tagBadge) pair for floating capsules. */
+    fun resolveCapsuleLabelAndTag(profile: String, cleanReason: String = ""): Pair<String, String> {
+        val shortName = resolveProfileShortName(profile)
+        val trimmedReason = cleanReason.trim()
+        return if (trimmedReason.isNotEmpty()) {
+            shortName to trimmedReason
+        } else {
+            "Mode $shortName" to "Aktif"
+        }
+    }
+
+    /** Returns crisp, emoji-free notification (title, body) for Android Status Bar. */
     fun resolveStatusBarMessage(profile: String, cleanReason: String = ""): Pair<String, String> {
-        val (emoji, label) = resolveProfileDisplayInfo(profile)
-        val suffix = cleanReason.trim().takeIf { it.isNotEmpty() }?.let { " • $it" }.orEmpty()
-        return "Lynx Universal" to "$emoji Mode $label Aktif$suffix"
+        val shortName = resolveProfileShortName(profile)
+        val trimmedReason = cleanReason.trim()
+        val body = if (trimmedReason.isNotEmpty()) trimmedReason else "Profil sistem aktif"
+        return "Mode $shortName Aktif" to body
+    }
+
+    /** Clean OS toast string without emojis or redundant branding repetition. */
+    fun formatSystemToastText(profile: String, cleanReason: String = ""): String {
+        val shortName = resolveProfileShortName(profile)
+        val trimmedReason = cleanReason.trim()
+        return if (trimmedReason.isNotEmpty()) {
+            "Lynx • $shortName ($trimmedReason)"
+        } else {
+            "Lynx • Mode $shortName Aktif"
+        }
+    }
+
+    fun formatSystemToastText(toast: ModeToastData): String {
+        val cleanLabel = toast.modeLabel
+            .replace(Regex("\\s*\\([^)]*\\)"), "")
+            .trim()
+            .removePrefix("Mode ")
+            .removePrefix("mode ")
+            .removeSuffix(" Aktif")
+            .removeSuffix(" aktif")
+            .trim()
+
+        return when (toast.type) {
+            ToastType.MODE -> {
+                val reason = toast.statusTag.trim()
+                    .takeIf { it.isNotEmpty() && !it.equals("aktif", ignoreCase = true) }
+                    .orEmpty()
+                if (toast.modeId.isNotBlank()) {
+                    formatSystemToastText(toast.modeId, reason)
+                } else if (reason.isNotEmpty()) {
+                    "Lynx • $cleanLabel ($reason)"
+                } else {
+                    "Lynx • Mode $cleanLabel Aktif"
+                }
+            }
+            ToastType.SUCCESS, ToastType.ERROR, ToastType.WARNING -> "Lynx • $cleanLabel"
+            else -> "Lynx • $cleanLabel"
+        }
     }
 
     fun formatHeaderMorphText(toast: ModeToastData): String {
@@ -93,6 +145,19 @@ object ModeFeedbackCatalog {
             .trim()
             .ifBlank { "Seimbang" }
         return "Mode $stripped Aktif"
+    }
+
+    fun formatTagLabel(rawTag: String): String {
+        val trimmed = rawTag.trim()
+        return when (trimmed.lowercase()) {
+            "aktif" -> "Aktif"
+            "sukses" -> "Sukses"
+            "gagal" -> "Gagal"
+            "peringatan" -> "Peringatan"
+            "info" -> "Info"
+            "preset" -> "Preset"
+            else -> trimmed
+        }
     }
 
     fun testButtonLabel(style: String): String = when (normalizeStyle(style)) {

@@ -1,3 +1,17 @@
+# Lynx Universal [Penyempurnaan Eksklusif Kapsul Konsentris, Warna Per-Mode & Status Bar Rapi] 7.0.0-RC568
+Released on: 2026-12-06
+> Lynx Kernel Manager v3.4.173 (Bundled `lynxd rev=1260`)
+
+### Penyempurnaan Eksklusif `Gaya Notifikasi & Umpan Balik`
+- **Desain Kapsul Konsentris & Warna Spesifik Per Mode ([LynxModeToastHud.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/LynxModeToastHud.kt))**:
+  - Membedakan warna tonal `resolveToastAccent()` untuk seluruh mode (`Ekstrem` → `danger`, `Performa` → `warn` amber, `Hemat Daya` → `safe` emerald, `Auto (AI)` → `secondary`, `Seimbang` → `primary` tema pengguna).
+  - Merombak `JewelToastPill` agar benar-benar konsentris dan ringkas: lencana ikon bulat (`CircleShape`) di kiri, teks label tanpa pengulangan di tengah, serta kapsul tag `CircleShape` ber-title-case di kanan (`Aktif` atau nama game target, menggantikan kotak kaku `AKTIF`).
+- **Format Bersih `Toast`, `Status Bar`, dan Penghapusan `"Lynx Universal"` ([ModeFeedbackCatalog.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/data/ModeFeedbackCatalog.kt), [LynxToastOverlayService.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/service/LynxToastOverlayService.kt), [runner.rs](file:///e:/Data/GitHub/Lynx/native/lynxd/src/daemon/runner.rs), [ProfilesFeedbackBottomSheet.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/designsystem/profile/ProfilesFeedbackBottomSheet.kt))**:
+  - Menyatukan formatter toast sistem (`Lynx • Mode Ekstrem Aktif` / `Lynx • Performa (Mobile Legends)` tanpa emoji berlebihan) dan menghapus penyebutan `"Lynx Universal"` menjadi `"Lynx"`.
+  - Memperbaiki saluran status bar ke `lynx_mode_status_quiet_v2` (`IMPORTANCE_DEFAULT` senyap tanpa suara/getar/heads-up) dengan `subText="Profil Kernel"`, judul `Mode <Nama> Aktif`, serta isi ringkas nama game/status.
+  - Meredupkan sementara tombol uji sheet saat pratinjau `Kapsul Melayang (Bawah)` aktif dan merotasi contoh mode + game saat tombol uji ditekan; menambahkan penyesuaian label pada [LynxViewModelKernelProfiles.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/LynxViewModelKernelProfiles.kt) dan cakupan tes di [ModeFeedbackCatalogTest.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/test/java/com/noir/lynx/data/ModeFeedbackCatalogTest.kt).
+- **Verifikasi**: `144/144` tes JVM lulus (`35` suite, `testDebugUnitTest`), build `assembleRelease` (`v3.4.173`) sukses, biner `lynxd` (`SHA256: 43B4B6B3...D98A`) sinkron bit-identik di 4 lokasi, serta terverifikasi langsung pada **`192.168.1.7:5555`** (*Infinix X698*) untuk kapsul konsentris `Seimbang`, `Performa` (amber), `Ekstrem` (crimson), `Hemat Daya` (emerald), `Kapsul Bawah`, dan metadata notifikasi #8806 `importance=3` (`isNoisy=false`).
+
 # Lynx Universal [Perombakan Total Gaya Notifikasi & Umpan Balik + Tema Overlay Eksternal] 7.0.0-RC567
 Released on: 2026-12-06
 > Lynx Kernel Manager v3.4.172 (Bundled `lynxd rev=1259`)

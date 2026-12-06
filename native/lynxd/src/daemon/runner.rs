@@ -987,12 +987,12 @@ impl DaemonRunner {
                 .trim()
                 .to_string();
 
-            let (emoji, mode_label) = match profile {
-                "extreme" => ("🔥", "Ekstrem"),
-                "performance" => ("⚡", "Performa"),
-                "powersave" => ("🍃", "Hemat Daya"),
-                "auto" => ("🤖", "Auto (AI)"),
-                _ => ("⚖️", "Seimbang"),
+            let mode_label = match profile {
+                "extreme" => "Ekstrem",
+                "performance" => "Performa",
+                "powersave" => "Hemat Daya",
+                "auto" => "Auto (AI)",
+                _ => "Seimbang",
             };
             let clean_reason = reason.trim();
             let is_generic_reason = clean_reason.is_empty()
@@ -1008,9 +1008,9 @@ impl DaemonRunner {
                 clean_reason.to_string()
             };
             let notif_text = if short_reason.is_empty() {
-                format!("{} Mode {} Aktif", emoji, mode_label)
+                format!("Mode {} Aktif", mode_label)
             } else {
-                format!("{} Mode {} Aktif • {}", emoji, mode_label, short_reason)
+                format!("Mode {} Aktif — {}", mode_label, short_reason)
             };
             let profile_owned = profile.to_string();
 
@@ -1023,7 +1023,7 @@ impl DaemonRunner {
                             "notification",
                             "post",
                             "-t",
-                            "Lynx Universal",
+                            "Lynx",
                             "lynx_mode",
                             &notif_text,
                         ])

@@ -23,16 +23,24 @@ class ModeFeedbackCatalogTest {
     }
 
     @Test
-    fun formatsStatusBarAndHeaderMorphMessagesWithoutRedundancy() {
-        val (title, body) = ModeFeedbackCatalog.resolveStatusBarMessage("extreme", "Mobile Legends")
-        assertEquals("Lynx Universal", title)
-        assertEquals("🔥 Mode Ekstrem Aktif • Mobile Legends", body)
+    fun formatsConciseNonRedundantCapsuleStatusBarAndToastMessages() {
+        val (capManualLabel, capManualTag) = ModeFeedbackCatalog.resolveCapsuleLabelAndTag("balance")
+        assertEquals("Mode Seimbang", capManualLabel)
+        assertEquals("Aktif", capManualTag)
 
-        val modeToast = ModeToastData(modeId = "balance", modeLabel = "Seimbang", accentColorHex = 0xFF00A3FFL, type = ToastType.MODE)
+        val (capGameLabel, capGameTag) = ModeFeedbackCatalog.resolveCapsuleLabelAndTag("performance", "Mobile Legends")
+        assertEquals("Performa", capGameLabel)
+        assertEquals("Mobile Legends", capGameTag)
+
+        val (sbTitle, sbBody) = ModeFeedbackCatalog.resolveStatusBarMessage("extreme", "Genshin Impact")
+        assertEquals("Mode Ekstrem Aktif", sbTitle)
+        assertEquals("Genshin Impact", sbBody)
+
+        assertEquals("Lynx • Mode Ekstrem Aktif", ModeFeedbackCatalog.formatSystemToastText("extreme"))
+        assertEquals("Lynx • Performa (Mobile Legends)", ModeFeedbackCatalog.formatSystemToastText("performance", "Mobile Legends"))
+
+        val modeToast = ModeToastData(modeId = "balance", modeLabel = "Mode Seimbang", accentColorHex = 0xFF00A3FFL, type = ToastType.MODE)
         assertEquals("Mode Seimbang Aktif", ModeFeedbackCatalog.formatHeaderMorphText(modeToast))
-
-        val alreadyPrefixed = ModeToastData(modeId = "performance", modeLabel = "Mode Performa", accentColorHex = 0xFFFF9100L, type = ToastType.MODE)
-        assertEquals("Mode Performa Aktif", ModeFeedbackCatalog.formatHeaderMorphText(alreadyPrefixed))
 
         val infoToast = ModeToastData(modeId = "", modeLabel = "Profil tersimpan", accentColorHex = 0xFF00E676L, type = ToastType.SUCCESS)
         assertEquals("Profil tersimpan", ModeFeedbackCatalog.formatHeaderMorphText(infoToast))

@@ -373,9 +373,10 @@ internal fun LynxViewModel.selectKernelPerformanceProfile(
             "powersave" -> 0xFF00E676L
             else -> 0xFF00A3FFL
         }
+        val (capsuleLabel, _) = com.noir.lynx.data.ModeFeedbackCatalog.resolveCapsuleLabelAndTag(id)
         triggerModeFeedback(
             modeId = id,
-            modeLabel = profile.name,
+            modeLabel = if (id in com.noir.lynx.profiles.KernelPerformanceProfile.BUILT_IN_IDS) capsuleLabel else profile.name,
             accentColorHex = accentHex
         )
 
