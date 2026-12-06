@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-06` (`7.0.0-RC566`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-06` (`7.0.0-RC567`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,20 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC567` (`versionCode: 1259`) — *2026-12-06*
+- **APK**: `LynxCompanion v3.4.172` (`versionCode: 20261618`)
+- **Commit Induk**: Branch `main` (`aca3005e`, rilis `7.0.0-RC566`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `EE2B9C94A3755B59432AB345E97C4EB580510FB14CA424287806186E404EB720` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (`ModeFeedbackCatalog.kt`, `ProfilesFeedbackBottomSheet.kt`, `LynxToastOverlayService.kt`, `SettingsTabContent.kt`, `DashboardHeaderItem.kt`, `LynxViewModelAutomation.kt`, `LynxAppAutomationService.kt`, `LynxProfileReceiver.kt`, `TuningTabContent.kt`, `runner.rs`, `ModeFeedbackCatalogTest.kt`)**:
+  - Membungkus `ComposeView` pada `LynxToastOverlayService` dengan `LynxTheme` dinamis berbasis preferensi pengguna (`selected_accent`, `theme_mode`, `custom_seed_hex`) agar overlay eksternal di atas game/launcher mengikuti tema aktif, bukan default putih/ungu Material.
+  - Memperbaiki z-order pratinjau `Kapsul Melayang (Atas)` & `(Bawah)` pada `ProfilesFeedbackBottomSheet` agar tampil terang di atas scrim/sheet lewat `LynxToastOverlayService` + fallback inline, memisahkan perilaku nyata `Status Bar Saja` (`showStatusBarNotification`) dan `Nonaktifkan Feedback` (tanpa pop-up palsu), serta menyelaraskan katalog & `Morphing Subjudul Dashboard` dengan `SettingsTabContent`.
+  - Membatasi posting `cmd notification post` di `lynxd` (`runner.rs`) hanya saat `feedback_style == "status_bar"` serta menyingkronkan `/data/adb/lynx/feedback_style` secara otomatis dari `syncHudPrefs()`.
+- **Verifikasi Nyata**:
+  - JVM unit test (`testDebugUnitTest`): `144/144` tes lulus (`35` suite, `0` fail, `0` error, `0` skipped — termasuk `ModeFeedbackCatalogTest`).
+  - Build APK release (`assembleRelease` -> `v3.4.172` / `versionCode: 20261618`) & kompilasi `lynxd` ARM64 sukses (`BUILD SUCCESSFUL`).
+  - Verifikasi langsung via ADB pada **`192.168.1.7:5555`** (*Infinix X698*): overlay latar belakang mengikuti tema gelap Terracotta, pratinjau `jewel_top` & `jewel_bottom` tampil bersih di atas sheet, serta mode `Nonaktifkan Feedback` tetap hening total.
 
 ### `7.0.0-RC566` (`versionCode: 1258`) — *2026-12-06*
 - **APK**: `LynxCompanion v3.4.171` (`versionCode: 20261617`)

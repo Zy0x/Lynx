@@ -916,12 +916,18 @@ class LynxAppAutomationService : Service() {
     private fun triggerProfileFeedback(target: String, reason: String) {
         try {
             val prefs = getSharedPreferences("lynx_hud_prefs", Context.MODE_PRIVATE)
-            val style = prefs.getString("mode_feedback_style", null)
-                ?: if (java.io.File("/data/adb/lynx/feedback_style").exists()) {
-                    try { java.io.File("/data/adb/lynx/feedback_style").readText().trim() } catch (_: Exception) { "jewel_top" }
-                } else "jewel_top"
+            val style = com.noir.lynx.data.ModeFeedbackCatalog.normalizeStyle(
+                prefs.getString("mode_feedback_style", null)
+                    ?: if (java.io.File("/data/adb/lynx/feedback_style").exists()) {
+                        try { java.io.File("/data/adb/lynx/feedback_style").readText().trim() } catch (_: Exception) { "jewel_top" }
+                    } else "jewel_top"
+            )
 
-            if (style == "disabled" || style == "status_bar") {
+            if (style == com.noir.lynx.data.ModeFeedbackCatalog.STYLE_DISABLED) {
+                return
+            }
+            if (style == com.noir.lynx.data.ModeFeedbackCatalog.STYLE_STATUS_BAR) {
+                showStatusBarNotification(this, target, reason)
                 return
             }
 

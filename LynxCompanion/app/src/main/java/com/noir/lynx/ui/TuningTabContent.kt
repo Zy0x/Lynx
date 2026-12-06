@@ -411,21 +411,23 @@ fun TuningTabContent(
                                     categoryAccent = MaterialTheme.colorScheme.primary
                                 ) {
                                     if (currentCategory == "profiles") {
+                                        val feedbackMuted = com.noir.lynx.data.ModeFeedbackCatalog.normalizeStyle(uiState.modeFeedbackStyle) ==
+                                            com.noir.lynx.data.ModeFeedbackCatalog.STYLE_DISABLED
                                         IconButton(
                                             onClick = { showProfilesFeedbackSheet = true },
                                             modifier = Modifier.size(48.dp)
                                         ) {
                                             Surface(
                                                 shape = RoundedCornerShape(10.dp),
-                                                color = BgElevated,
+                                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                                 border = BorderStroke(0.8.dp, BorderSubtle),
                                                 modifier = Modifier.size(38.dp)
                                             ) {
                                                 Box(contentAlignment = Alignment.Center) {
                                                     Icon(
-                                                        imageVector = Icons.Default.NotificationsActive,
+                                                        imageVector = if (feedbackMuted) Icons.Default.NotificationsOff else Icons.Default.NotificationsActive,
                                                         contentDescription = com.noir.lynx.core.locale.localizedUiText("Gaya Feedback Notifikasi Lynx Engine"),
-                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        tint = if (feedbackMuted) TextSecondary else MaterialTheme.colorScheme.primary,
                                                         modifier = Modifier.size(18.dp)
                                                     )
                                                 }

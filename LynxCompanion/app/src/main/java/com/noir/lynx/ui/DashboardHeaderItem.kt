@@ -245,7 +245,9 @@ private fun DashboardHeaderCard(
                                 overflow = TextOverflow.Ellipsis
                             )
                             val activeToast = activeModeToast
-                            val showMorph = activeToast != null && (modeFeedbackDualMorph || modeFeedbackStyle == "header_morph")
+                            val showMorph = activeToast != null &&
+                                modeFeedbackStyle != com.noir.lynx.data.ModeFeedbackCatalog.STYLE_DISABLED &&
+                                (modeFeedbackDualMorph || modeFeedbackStyle == "header_morph")
                             AnimatedContent(
                                 targetState = if (showMorph) activeToast else null,
                                 transitionSpec = {
@@ -264,7 +266,7 @@ private fun DashboardHeaderCard(
                                         ) {}
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
-                                            text = "Mode ${toast.modeLabel} Aktif",
+                                            text = com.noir.lynx.data.ModeFeedbackCatalog.formatHeaderMorphText(toast),
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = morphColor,

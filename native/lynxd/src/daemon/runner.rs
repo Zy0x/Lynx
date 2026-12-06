@@ -988,10 +988,11 @@ impl DaemonRunner {
                 .to_string();
 
             let (emoji, mode_label) = match profile {
-                "extreme" => ("🔥", "EXTREME"),
-                "performance" => ("⚡", "PERFORMANCE"),
-                "powersave" => ("🍃", "POWERSAVE"),
-                _ => ("⚖️", "BALANCE"),
+                "extreme" => ("🔥", "Ekstrem"),
+                "performance" => ("⚡", "Performa"),
+                "powersave" => ("🍃", "Hemat Daya"),
+                "auto" => ("🤖", "Auto (AI)"),
+                _ => ("⚖️", "Seimbang"),
             };
             let clean_reason = reason.trim();
             let is_generic_reason = clean_reason.is_empty()
@@ -1007,16 +1008,16 @@ impl DaemonRunner {
                 clean_reason.to_string()
             };
             let notif_text = if short_reason.is_empty() {
-                format!("{} [{}] Mode Aktif", emoji, mode_label)
+                format!("{} Mode {} Aktif", emoji, mode_label)
             } else {
-                format!("{} [{}] Mode Aktif • {}", emoji, mode_label, short_reason)
+                format!("{} Mode {} Aktif • {}", emoji, mode_label, short_reason)
             };
             let profile_owned = profile.to_string();
 
             // Run system notifications and broadcast asynchronously so main transition thread is NEVER blocked by Java VM startup
             std::thread::spawn(move || {
-                // 1. Post native Android System Notification (unless notification feedback is disabled)
-                if feedback_style != "disabled" {
+                // 1. Post native Android System Notification ONLY when user explicitly chose status_bar
+                if feedback_style == "status_bar" {
                     let _ = std::process::Command::new("/system/bin/cmd")
                         .args(&[
                             "notification",

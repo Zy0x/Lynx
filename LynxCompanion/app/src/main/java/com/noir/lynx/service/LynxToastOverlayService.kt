@@ -6,6 +6,8 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.IBinder
@@ -33,9 +35,14 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.noir.lynx.R
 import com.noir.lynx.core.locale.AppLocale
+import com.noir.lynx.data.ModeFeedbackCatalog
 import com.noir.lynx.data.ModeToastData
 import com.noir.lynx.data.ToastType
+import com.noir.lynx.designsystem.theme.LynxTheme
+import com.noir.lynx.designsystem.theme.normalizePaletteKey
+import com.noir.lynx.designsystem.theme.normalizeSeedHex
 import com.noir.lynx.ui.JewelToastPill
+import com.noir.lynx.ui.MainActivity
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -60,6 +67,7 @@ class LynxToastOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwn
 
     private val toastDataFlow = MutableStateFlow<ModeToastData?>(null)
     private val isVisibleFlow = MutableStateFlow(false)
+    private val themeConfigFlow = MutableStateFlow(Triple("baseline-purple", true, "#0061A4"))
     private var currentStyle: String = "jewel_top"
 
     companion object {
@@ -69,6 +77,8 @@ class LynxToastOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwn
         const val EXTRA_STYLE = "extra_style"
         private const val NOTIF_CHANNEL_ID = "lynx_transient_toast_channel"
         private const val NOTIF_ID = 8805
+        internal const val STATUS_NOTIF_CHANNEL_ID = "lynx_mode_status_channel"
+        internal const val STATUS_NOTIF_ID = 8806
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -142,6 +152,7 @@ class LynxToastOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwn
         )
 
         toastDataFlow.value = toastData
+        themeConfigFlow.value = readPersistedThemeConfig()
 
         if (floatView != null && style != previousStyle) {
             try {
@@ -234,42 +245,49 @@ class LynxToastOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwn
             setContent {
                 val data by toastDataFlow.collectAsState()
                 val isVisible by isVisibleFlow.collectAsState()
+                val themeConfig by themeConfigFlow.collectAsState()
 
-                Box(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    contentAlignment = if (isBottom) Alignment.BottomCenter else Alignment.TopCenter
+                LynxTheme(
+                    accentKey = themeConfig.first,
+                    isDark = themeConfig.second,
+                    customSeedHex = themeConfig.third
                 ) {
-                    AnimatedVisibility(
-                        visible = isVisible && data != null,
-                        enter = if (isBottom) {
-                            slideInVertically(
-                                initialOffsetY = { it / 2 },
-                                animationSpec = spring(dampingRatio = 0.78f, stiffness = 400f)
-                            ) + fadeIn(animationSpec = tween(140))
-                        } else {
-                            slideInVertically(
-                                initialOffsetY = { -it },
-                                animationSpec = spring(dampingRatio = 0.75f, stiffness = 420f)
-                            ) + fadeIn(animationSpec = tween(140))
-                        },
-                        exit = if (isBottom) {
-                            slideOutVertically(
-                                targetOffsetY = { it / 2 },
-                                animationSpec = tween(150)
-                            ) + fadeOut(animationSpec = tween(120))
-                        } else {
-                            slideOutVertically(
-                                targetOffsetY = { -it },
-                                animationSpec = tween(160)
-                            ) + fadeOut(animationSpec = tween(120))
-                        }
+                    Box(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        contentAlignment = if (isBottom) Alignment.BottomCenter else Alignment.TopCenter
                     ) {
-                        data?.let { toast ->
-                            JewelToastPill(
-                                toastData = toast,
-                                onDismiss = { cleanUpAndStop() },
-                                isCompactMini = isBottom
-                            )
+                        AnimatedVisibility(
+                            visible = isVisible && data != null,
+                            enter = if (isBottom) {
+                                slideInVertically(
+                                    initialOffsetY = { it / 2 },
+                                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 400f)
+                                ) + fadeIn(animationSpec = tween(140))
+                            } else {
+                                slideInVertically(
+                                    initialOffsetY = { -it },
+                                    animationSpec = spring(dampingRatio = 0.75f, stiffness = 420f)
+                                ) + fadeIn(animationSpec = tween(140))
+                            },
+                            exit = if (isBottom) {
+                                slideOutVertically(
+                                    targetOffsetY = { it / 2 },
+                                    animationSpec = tween(150)
+                                ) + fadeOut(animationSpec = tween(120))
+                            } else {
+                                slideOutVertically(
+                                    targetOffsetY = { -it },
+                                    animationSpec = tween(160)
+                                ) + fadeOut(animationSpec = tween(120))
+                            }
+                        ) {
+                            data?.let { toast ->
+                                JewelToastPill(
+                                    toastData = toast,
+                                    onDismiss = { cleanUpAndStop() },
+                                    isCompactMini = isBottom
+                                )
+                            }
                         }
                     }
                 }
@@ -329,6 +347,22 @@ class LynxToastOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwn
         }
     }
 
+    private fun readPersistedThemeConfig(): Triple<String, Boolean, String> {
+        val prefs = runCatching {
+            getSharedPreferences("lynx_app_preferences", Context.MODE_PRIVATE)
+        }.getOrNull()
+        val accentKey = normalizePaletteKey(prefs?.getString("selected_accent", null))
+        val themeMode = prefs?.getString("theme_mode", "system")?.lowercase() ?: "system"
+        val customSeed = normalizeSeedHex(prefs?.getString("custom_seed_hex", "#0061A4") ?: "#0061A4")
+        val sysDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val isDark = when (themeMode) {
+            "light" -> false
+            "dark" -> true
+            else -> sysDark
+        }
+        return Triple(accentKey, isDark, customSeed)
+    }
+
     private fun buildSilentNotification(): Notification {
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, NOTIF_CHANNEL_ID)
@@ -339,9 +373,74 @@ class LynxToastOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwn
         return builder
             .setContentTitle("Lynx")
             .setContentText(AppLocale.getString(this@LynxToastOverlayService, R.string.transient_feedback_notification_text))
-            .setSmallIcon(android.R.drawable.ic_notification_overlay)
+            .setSmallIcon(R.drawable.ic_mode_balance)
             .setPriority(Notification.PRIORITY_MIN)
             .build()
+    }
+}
+
+/** Dispatches a quiet status-bar notification without any floating popup overlay. */
+fun showStatusBarNotification(context: Context, profile: String, reason: String = ""): Boolean {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+    ) {
+        return false
+    }
+    return try {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                LynxToastOverlayService.STATUS_NOTIF_CHANNEL_ID,
+                "Status Profil Lynx",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Pemberitahuan senyap di bilah status saat profil performa beralih"
+                setShowBadge(false)
+                setSound(null, null)
+                enableVibration(false)
+            }
+            nm.createNotificationChannel(channel)
+        }
+
+        val cleanReason = sanitizeReason(reason)
+        val (title, body) = ModeFeedbackCatalog.resolveStatusBarMessage(profile, cleanReason)
+        val smallIcon = when (profile.lowercase().trim()) {
+            "extreme" -> R.drawable.ic_mode_extreme
+            "performance" -> R.drawable.ic_mode_performance
+            "powersave" -> R.drawable.ic_mode_powersave
+            "auto" -> R.drawable.ic_mode_auto
+            else -> R.drawable.ic_mode_balance
+        }
+        val helper = LynxAutomationNotificationHelper(context)
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pending = android.app.PendingIntent.getActivity(
+            context,
+            12,
+            openIntent,
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(context, LynxToastOverlayService.STATUS_NOTIF_CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(context)
+        }
+        val notif = builder
+            .setContentTitle(com.noir.lynx.core.locale.localizeUiText(context, title))
+            .setContentText(com.noir.lynx.core.locale.localizeUiText(context, body))
+            .setSmallIcon(smallIcon)
+            .setColor(helper.getModeColor(profile))
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(true)
+            .setContentIntent(pending)
+            .build()
+        nm.notify(LynxToastOverlayService.STATUS_NOTIF_ID, notif)
+        true
+    } catch (e: Exception) {
+        android.util.Log.w("LynxToast", "Status bar notification failed: ${e.message}")
+        false
     }
 }
 

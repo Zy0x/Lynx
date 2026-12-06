@@ -46,12 +46,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private data class FeedbackOptionItem(
-    val key: String,
-    val label: String,
-    val description: String
-)
-
 private enum class SettingsConfirmAction {
     RESTORE_CONFIG_BACKUP,
     RESET_CONFIG_DEFAULT
@@ -158,15 +152,7 @@ fun SettingsTabContent(
 
     val accents = remember { LynxMd3Palettes }
 
-    val feedbackOptions = remember {
-        listOf(
-            FeedbackOptionItem("jewel_top", "Kapsul Atas", "Indikator kapsul melayang di bagian atas layar"),
-            FeedbackOptionItem("jewel_bottom", "Kapsul Bawah", "Indikator kapsul melayang di bagian bawah layar"),
-            FeedbackOptionItem("system_toast", "Toast Sistem", "Notifikasi teks bawaan Android"),
-            FeedbackOptionItem("status_bar", "Status Bar", "Notifikasi ringkas di bilah status tanpa pop-up"),
-            FeedbackOptionItem("disabled", "Hening", "Nonaktifkan seluruh notifikasi pergantian profil")
-        )
-    }
+    val feedbackOptions = com.noir.lynx.data.ModeFeedbackCatalog.options
 
     Column(
         modifier = modifier
@@ -639,8 +625,7 @@ fun SettingsTabContent(
 
             // ── D. NOTIFIKASI & GAYA FEEDBACK PROFIL ─────────────────────────
             item(key = "feedback_card") {
-                val activeFeedback = uiState.modeFeedbackStyle.ifBlank { "jewel_top" }
-                val isOverlayStyle = activeFeedback == "jewel_top" || activeFeedback == "jewel_bottom"
+                val activeFeedback = com.noir.lynx.data.ModeFeedbackCatalog.normalizeStyle(uiState.modeFeedbackStyle)
 
                 SettingsSectionCard(
                     title = "Notifikasi & Feedback Profil",
@@ -657,10 +642,10 @@ fun SettingsTabContent(
                                     viewModel.setModeFeedbackStyle(context, opt.key)
                                 },
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (selected) currentAccent.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.48f) else MaterialTheme.colorScheme.surfaceContainerHigh,
                                 border = BorderStroke(
-                                    if (selected) 1.2.dp else 0.8.dp,
-                                    if (selected) currentAccent else BorderSubtle
+                                    if (selected) 1.dp else 0.7.dp,
+                                    if (selected) currentAccent.copy(alpha = 0.45f) else BorderSubtle
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -679,14 +664,14 @@ fun SettingsTabContent(
                                     )
                                     Column(Modifier.weight(1f)) {
                                         Text(
-                                            text = opt.label,
-                                            color = TextPrimary,
+                                            text = opt.shortTitle,
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else TextPrimary,
                                             fontSize = 12.5.sp,
                                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                         )
                                         Text(
                                             text = opt.description,
-                                            color = TextSecondary,
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f) else TextSecondary,
                                             fontSize = 11.sp,
                                             lineHeight = 14.sp
                                         )
@@ -695,11 +680,11 @@ fun SettingsTabContent(
                             }
                         }
 
-                        if (isOverlayStyle) {
+                        if (activeFeedback != com.noir.lynx.data.ModeFeedbackCatalog.STYLE_DISABLED) {
                             HorizontalDivider(color = BorderGlass.copy(alpha = 0.45f))
                             LynxSwitch(
-                                label = "Animasi Dual-Morph Kapsul",
-                                subLabel = "Tampilkan ikon transisi profil & status singkat sekaligus",
+                                label = com.noir.lynx.data.ModeFeedbackCatalog.MORPH_SWITCH_TITLE,
+                                subLabel = com.noir.lynx.data.ModeFeedbackCatalog.MORPH_SWITCH_SUBTITLE,
                                 checked = uiState.modeFeedbackDualMorph,
                                 onCheckedChange = { enabled ->
                                     viewModel.setModeFeedbackDualMorph(context, enabled)

@@ -100,7 +100,9 @@ import kotlinx.coroutines.flow.update
         val style = prefs.getInt("hud_style", 1).coerceIn(1, 6)
         val mode = prefs.getInt("hud_mode", 0).coerceIn(0, 1)
         val pin = prefs.getBoolean("pin_mini_fps", false)
-        val feedbackStyle = prefs.getString("mode_feedback_style", "jewel_top") ?: "jewel_top"
+        val feedbackStyle = com.noir.lynx.data.ModeFeedbackCatalog.normalizeStyle(
+            prefs.getString("mode_feedback_style", com.noir.lynx.data.ModeFeedbackCatalog.STYLE_JEWEL_TOP)
+        )
         val feedbackDual = prefs.getBoolean("mode_feedback_dual", true)
         val isRunning = com.noir.lynx.service.LynxFloatingHudService.isHudProcessAlive(context)
         _uiState.update {
@@ -113,20 +115,29 @@ import kotlinx.coroutines.flow.update
                 isGameHudActive = isRunning
             )
         }
+        viewModelScope.launch(Dispatchers.IO) {
+            val currentFile = try {
+                java.io.File("/data/adb/lynx/feedback_style").takeIf { it.exists() && it.canRead() }?.readText()?.trim()
+            } catch (_: Exception) { null }
+            if (currentFile != feedbackStyle) {
+                com.topjohnwu.superuser.Shell.cmd("mkdir -p /data/adb/lynx 2>/dev/null; echo '$feedbackStyle' > /data/adb/lynx/feedback_style 2>/dev/null").exec()
+            }
+        }
     }
 
     fun LynxViewModel.setModeFeedbackStyle(context: android.content.Context, style: String) {
+        val normalized = com.noir.lynx.data.ModeFeedbackCatalog.normalizeStyle(style)
         context.getSharedPreferences("lynx_hud_prefs", android.content.Context.MODE_PRIVATE)
             .edit()
-            .putString("mode_feedback_style", style)
+            .putString("mode_feedback_style", normalized)
             .apply()
-        _uiState.update { it.copy(modeFeedbackStyle = style) }
+        _uiState.update { it.copy(modeFeedbackStyle = normalized) }
 
         // Debounce root daemon configuration write so rapid tapping doesn't flood shell tasks
         feedbackStyleSaveJob?.cancel()
         feedbackStyleSaveJob = viewModelScope.launch(Dispatchers.IO) {
-            kotlinx.coroutines.delay(350L)
-            com.topjohnwu.superuser.Shell.cmd("echo '$style' > /data/adb/lynx/feedback_style 2>/dev/null").submit()
+            kotlinx.coroutines.delay(250L)
+            com.topjohnwu.superuser.Shell.cmd("mkdir -p /data/adb/lynx 2>/dev/null; echo '$normalized' > /data/adb/lynx/feedback_style 2>/dev/null").submit()
         }
     }
 

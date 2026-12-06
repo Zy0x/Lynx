@@ -49,8 +49,9 @@ class LynxProfileReceiver : BroadcastReceiver() {
                 ?: ""
 
             // Resolve feedback style (Intent > SharedPreferences > /data/adb/lynx/feedback_style > Default)
-            val style = intent.getStringExtra("style")
-                ?: resolveFeedbackStyle(context)
+            val style = com.noir.lynx.data.ModeFeedbackCatalog.normalizeStyle(
+                intent.getStringExtra("style") ?: resolveFeedbackStyle(context)
+            )
 
             Log.i(TAG, "Profile broadcast received: profile=$profile, style=$style, reason=$reason")
             val now = android.os.SystemClock.elapsedRealtime()
@@ -144,6 +145,6 @@ class LynxProfileReceiver : BroadcastReceiver() {
             }
         } catch (_: Exception) {}
 
-        return "jewel_top"
+        return com.noir.lynx.data.ModeFeedbackCatalog.normalizeStyle("jewel_top")
     }
 }
