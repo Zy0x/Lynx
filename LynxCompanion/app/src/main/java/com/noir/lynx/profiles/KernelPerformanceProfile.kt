@@ -241,25 +241,63 @@ data class KernelProfileCatalog(
     )
 
     companion object {
-        fun parse(raw: String): KernelProfileCatalog {
+        fun parse(raw: String): KernelProfileCatalog = parseWithMigration(raw).first
+
+        internal fun parseWithMigration(raw: String): Pair<KernelProfileCatalog, Boolean> {
             return try {
                 val json = Json.parseToJsonElement(raw).jsonObject
                 val version = json["schema_version"]?.jsonPrimitive?.intOrNull ?: 0
-                if (version !in 1..KernelPerformanceProfile.CATALOG_VERSION) return KernelProfileCatalog()
+                if (version !in 1..KernelPerformanceProfile.CATALOG_VERSION) return KernelProfileCatalog() to false
                 val builtIns = KernelPerformanceProfile.builtIns().associateBy { it.id }.toMutableMap()
                 val custom = linkedMapOf<String, KernelPerformanceProfile>()
                 val values = json["profiles"]?.jsonArray ?: JsonArray(emptyList())
+                var migrated = false
                 for (value in values) {
                     val candidate = KernelPerformanceProfile.fromJson(value.jsonObject) ?: continue
                     if (candidate.id in KernelPerformanceProfile.BUILT_IN_IDS) {
                         // Built-ins can be customized only as an explicit persisted replacement layer.
-                        if (candidate.builtIn) builtIns[candidate.id] = candidate.copy(builtIn = true)
+                        if (candidate.builtIn) {
+                            val normalized = upgradeLegacyBuiltIn(candidate, builtIns[candidate.id])
+                            if (normalized !== candidate) migrated = true
+                            builtIns[candidate.id] = normalized.copy(builtIn = true)
+                        }
                     } else if (!candidate.builtIn) custom[candidate.id] = candidate
                 }
                 val profiles = KernelPerformanceProfile.builtIns().map { builtIns[it.id] ?: it } + custom.values
                 val active = json["active_id"]?.jsonPrimitive?.contentOrNull?.takeIf { id -> profiles.any { it.id == id } } ?: "balance"
-                KernelProfileCatalog(profiles, active)
-            } catch (_: Exception) { KernelProfileCatalog() }
+                KernelProfileCatalog(profiles = profiles, activeId = active) to migrated
+            } catch (_: Exception) {
+                KernelProfileCatalog() to false
+            }
+        }
+
+        private fun upgradeLegacyBuiltIn(
+            candidate: KernelPerformanceProfile,
+            currentDefault: KernelPerformanceProfile?,
+        ): KernelPerformanceProfile {
+            if (candidate.id == "extreme" && currentDefault != null) {
+                val isLegacyUnmodifiedExtreme =
+                    candidate.baseProfile == "extreme" &&
+                        (candidate.name == "Extreme" || candidate.name == "Ekstrem") &&
+                        candidate.includedDomains.isEmpty() &&
+                        candidate.domainProfiles == mapOf(
+                            ProfileDomain.CPU to "extreme",
+                            ProfileDomain.GPU to "extreme",
+                            ProfileDomain.DISPLAY to "120",
+                            ProfileDomain.THERMAL to "dominant",
+                        ) &&
+                        candidate.settings == mapOf(
+                            "thermal.mode" to "dominant",
+                            "thermal.custom_temp_limit_c" to "75",
+                            "display_touch.refresh_rate_lock" to "120",
+                        ) &&
+                        candidate.includedSensitiveSettings == setOf(
+                            "thermal.mode",
+                            "thermal.custom_temp_limit_c",
+                        )
+                if (isLegacyUnmodifiedExtreme) return currentDefault
+            }
+            return candidate
         }
     }
 }

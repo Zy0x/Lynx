@@ -104,4 +104,45 @@ class KernelPerformanceProfileTest {
         val custom = KernelPerformanceProfile("custom_fast", "Fast", baseProfile = "performance", builtIn = false)
         assertFalse(custom.isModifiedFromBuiltIn())
     }
+
+    @Test
+    fun legacyPreRc508ExtremeDefaultMigratesCleanlyWithoutModifiedBadge() {
+        val legacyJson = """
+            {
+              "schema_version": 1,
+              "active_id": "balance",
+              "profiles": [
+                {
+                  "id": "extreme",
+                  "name": "Extreme",
+                  "description": "Profil bawaan Lynx",
+                  "base_profile": "extreme",
+                  "built_in": true,
+                  "domain_profiles": {"cpu": "extreme", "gpu": "extreme", "display": "120", "thermal": "dominant"},
+                  "included_domains": [],
+                  "settings": {"thermal.mode": "dominant", "thermal.custom_temp_limit_c": "75", "display_touch.refresh_rate_lock": "120"},
+                  "included_sensitive_settings": ["thermal.custom_temp_limit_c", "thermal.mode"]
+                }
+              ]
+            }
+        """.trimIndent()
+        val (migratedCatalog, migrated) = KernelProfileCatalog.parseWithMigration(legacyJson)
+        assertTrue(migrated)
+        val extreme = migratedCatalog.find("extreme")!!
+        assertEquals("Ekstrem", extreme.name)
+        assertEquals("extreme", extreme.domainProfiles[ProfileDomain.THERMAL])
+        assertEquals("extreme", extreme.settings["thermal.mode"])
+        assertFalse("Migrated legacy Extreme default must not appear modified", extreme.isModifiedFromBuiltIn())
+
+        // Genuine user edits on top of extreme must be preserved and remain marked modified
+        val customizedLegacyJson = legacyJson.replace(
+            "\"display_touch.refresh_rate_lock\": \"120\"",
+            "\"display_touch.refresh_rate_lock\": \"90\", \"memory.swappiness\": \"80\""
+        )
+        val (preservedCatalog, preservedMigrated) = KernelProfileCatalog.parseWithMigration(customizedLegacyJson)
+        assertFalse(preservedMigrated)
+        val editedExtreme = preservedCatalog.find("extreme")!!
+        assertEquals("80", editedExtreme.settings["memory.swappiness"])
+        assertTrue(editedExtreme.isModifiedFromBuiltIn())
+    }
 }

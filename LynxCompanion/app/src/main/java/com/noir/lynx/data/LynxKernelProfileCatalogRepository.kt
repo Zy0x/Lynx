@@ -25,7 +25,11 @@ internal object LynxKernelProfileCatalogRepository {
         if (raw.isNotBlank() && path != localPath && !File(path).exists()) {
             LynxRepository.writeTextToFileSafely(path, raw, "660")
         }
-        KernelProfileCatalog.parse(raw)
+        val (catalog, migrated) = KernelProfileCatalog.parseWithMigration(raw)
+        if (migrated) {
+            write(catalog)
+        }
+        catalog
     }
 
     suspend fun write(catalog: KernelProfileCatalog): Boolean = withContext(Dispatchers.IO) {

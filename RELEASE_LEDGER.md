@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-06` (`7.0.0-RC565`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-06` (`7.0.0-RC566`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,19 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC566` (`versionCode: 1258`) — *2026-12-06*
+- **APK**: `LynxCompanion v3.4.171` (`versionCode: 20261617`)
+- **Commit Induk**: Branch `main` (`587c339d`, rilis `7.0.0-RC565`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `0F3475AFDA70191865BC4CADE33AB78617C97DB40BB8F8E434E157EF7CB545AC` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (`KernelPerformanceProfile.kt`, `LynxKernelProfileCatalogRepository.kt`, `TuningProfilesCategory.kt`, `ProfileGrid.kt`, `KernelPerformanceProfileTest.kt`)**:
+  - Memperbaiki akar masalah kartu **`Ekstrem`** yang masih menampakkan badge `Tersuai` akibat sisa skema bawaan pra-RC508 (`"name": "Extreme"`, `thermal="dominant"`) pada `kernel_profiles.json` perangkat lewat `parseWithMigration()` + `upgradeLegacyBuiltIn()` serta persistensi otomatis saat `read()`.
+  - Menyeimbangkan tata letak simetris pita `CPU • GPU • Termal`, melokalisasi label override aktif & mode termal `dominant`/`default`, dan menyeragamkan bentuk badge `Tersuai`/`Kustom` ke `CircleShape`.
+- **Verifikasi Nyata**:
+  - JVM unit test (`testDebugUnitTest`): `142/142` tes lulus (`34` suite, `0` fail, `0` error, `0` skipped — termasuk `legacyPreRc508ExtremeDefaultMigratesCleanlyWithoutModifiedBadge`).
+  - Build APK release (`assembleRelease` -> `v3.4.171` / `versionCode: 20261617`) sukses (`BUILD SUCCESSFUL`).
+  - Verifikasi langsung via ADB pada **`192.168.1.7:5555`** (*Infinix X698*): `/data/adb/modules/Lynx/kernel_profiles.json` termigrasi otomatis ke `Ekstrem` (`thermal="extreme"`), seluruh 5 kartu bawaan Tab 0 tampil bersih tanpa badge `Tersuai`.
 
 ### `7.0.0-RC565` (`versionCode: 1257`) — *2026-12-06*
 - **APK**: `LynxCompanion v3.4.170` (`versionCode: 20261616`)

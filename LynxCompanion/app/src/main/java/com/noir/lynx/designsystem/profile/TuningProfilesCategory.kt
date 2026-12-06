@@ -308,8 +308,8 @@ fun LazyListScope.tuningProfilesCategoryItems(
                                     }
                                     val thermalLabel = when (state.thermal.mode.lowercase().trim()) {
                                         "extreme", "bypass" -> "Bypass"
-                                        "performance" -> "Agresif"
-                                        "default_oem", "powersave" -> "OEM Aman"
+                                        "performance", "dominant", "hardware_safety_dominant" -> "Agresif"
+                                        "default_oem", "default", "powersave" -> "OEM Aman"
                                         "custom" -> "Kustom"
                                         else -> "Stabil"
                                     }
@@ -317,27 +317,30 @@ fun LazyListScope.tuningProfilesCategoryItems(
                                     Row(
                                         modifier = Modifier.weight(1f),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        horizontalArrangement = Arrangement.Center
                                     ) {
                                         Text("CPU", color = TextTertiary, fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
+                                        Spacer(Modifier.width(4.dp))
                                         Text(cpuGov, color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
-                                    Text("•", color = TextTertiary, fontSize = 10.5.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                                    Text("•", color = TextTertiary, fontSize = 10.5.sp)
                                     Row(
                                         modifier = Modifier.weight(1f),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        horizontalArrangement = Arrangement.Center
                                     ) {
                                         Text("GPU", color = TextTertiary, fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
+                                        Spacer(Modifier.width(4.dp))
                                         Text(gpuPreset, color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
-                                    Text("•", color = TextTertiary, fontSize = 10.5.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                                    Text("•", color = TextTertiary, fontSize = 10.5.sp)
                                     Row(
                                         modifier = Modifier.weight(1f),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        horizontalArrangement = Arrangement.Center
                                     ) {
                                         Text("Termal", color = TextTertiary, fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
+                                        Spacer(Modifier.width(4.dp))
                                         Text(thermalLabel, color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
@@ -357,7 +360,30 @@ fun LazyListScope.tuningProfilesCategoryItems(
                                 Spacer(Modifier.height(8.dp))
                                 val overrides = state.profileOverrides.entries
                                     .sortedBy { it.key.storageKey }
-                                    .joinToString(" • ") { (domain, profile) -> "${domain.storageKey.uppercase()}: ${profile.uppercase()}" }
+                                    .joinToString(" • ") { (domain, profile) ->
+                                        val domainName = when (domain) {
+                                            ProfileDomain.CPU -> "CPU"
+                                            ProfileDomain.GPU -> "GPU"
+                                            ProfileDomain.GRAPHICS -> "Grafis"
+                                            ProfileDomain.MEMORY -> "Memori"
+                                            ProfileDomain.DISPLAY -> "Layar"
+                                            ProfileDomain.NETWORK -> "Jaringan"
+                                            ProfileDomain.AUDIO -> "Audio"
+                                            ProfileDomain.BATTERY -> "Baterai"
+                                            ProfileDomain.THERMAL -> "Termal"
+                                            ProfileDomain.STORAGE -> "Penyimpanan"
+                                            ProfileDomain.SYSTEM -> "Sistem"
+                                        }
+                                        val presetName = when (profile.lowercase().trim()) {
+                                            "extreme" -> "Ekstrem"
+                                            "performance" -> "Performa"
+                                            "esports" -> "Esports"
+                                            "powersave", "battery" -> "Hemat"
+                                            "balance", "balanced" -> "Seimbang"
+                                            else -> "Kustom"
+                                        }
+                                        "$domainName: $presetName"
+                                    }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,

@@ -1,3 +1,15 @@
+# Lynx Universal [Migrasi Otomatis Profil Ekstrem Bawaan & Presisi Pita Hero Profil] 7.0.0-RC566
+Released on: 2026-12-06
+> Lynx Kernel Manager v3.4.171 (Bundled `lynxd rev=1258`)
+
+### Perbaikan Pasca-Audit `Profil Performa Kernel` (`Tab 0 Katalog Profil`)
+- **Migrasi Skema Bawaan `Ekstrem` Lintas-Versi ([KernelPerformanceProfile.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/profiles/KernelPerformanceProfile.kt), [LynxKernelProfileCatalogRepository.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/data/LynxKernelProfileCatalogRepository.kt), [KernelPerformanceProfileTest.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/test/java/com/noir/lynx/profiles/KernelPerformanceProfileTest.kt))**:
+  - Menambahkan `parseWithMigration()` & `upgradeLegacyBuiltIn()` untuk meningkatkan entri bawaan `extreme` warisan pra-RC508 (`"name": "Extreme"`, `"thermal": "dominant"`, `"thermal.mode": "dominant"`) yang belum pernah diedit pengguna ke skema aktif `"Ekstrem"` / `thermal="extreme"` dan menyimpannya kembali via `LynxKernelProfileCatalogRepository.read()`. Edit nyata milik pengguna pada profil bawaan tetap dipertahankan utuh.
+  - Menghilangkan kemunculan palsu badge kuning `Tersuai` pada kartu **`Ekstrem`** serta menyeragamkan badge `Tersuai`/`Kustom` ke `CircleShape` dan penamaan konsisten `Ekstrem` di dialog ([ProfileGrid.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/designsystem/profile/ProfileGrid.kt)).
+- **Presisi Pita Info & Label Hero Tab 0 ([TuningProfilesCategory.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/designsystem/profile/TuningProfilesCategory.kt))**:
+  - Menyeimbangkan jarak pita `CPU • GPU • Termal` (`Arrangement.Center` pada tiap kolom), memetakan `"dominant"`/`"hardware_safety_dominant"` → `Agresif` & `"default"` → `OEM Aman`, serta melokalisasi daftar domain & preset pada baris `Override aktif`.
+- **Verifikasi**: `142/142` tes JVM lulus (`34` suite, `testDebugUnitTest` — termasuk `legacyPreRc508ExtremeDefaultMigratesCleanlyWithoutModifiedBadge`), build `assembleRelease` (`v3.4.171`) sukses, biner `lynxd` (`SHA256: 0F3475AF...45AC`) sinkron bit-identik di 4 lokasi, serta terverifikasi langsung pada **`192.168.1.7:5555`** (*Infinix X698*) di mana seluruh 5 profil bawaan bersih dari false `Tersuai`.
+
 # Lynx Universal [Perombakan Total Profil Performa Kernel (Katalog & Otomasi Aplikasi)] 7.0.0-RC565
 Released on: 2026-12-06
 > Lynx Kernel Manager v3.4.170 (Bundled `lynxd rev=1257`)

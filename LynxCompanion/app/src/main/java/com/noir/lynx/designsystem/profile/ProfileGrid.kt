@@ -177,32 +177,32 @@ fun ProfileGrid(
 
                             if (isModified) {
                                 Surface(
-                                    shape = RoundedCornerShape(4.dp),
+                                    shape = CircleShape,
                                     color = SemanticWarn.copy(alpha = 0.12f),
                                     border = BorderStroke(0.6.dp, SemanticWarn.copy(alpha = 0.35f))
                                 ) {
                                     Text(
                                         text = "Tersuai",
                                         color = SemanticWarn,
-                                        fontSize = 11.sp,
+                                        fontSize = 10.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                     )
                                 }
                             }
 
                             if (!profile.builtIn) {
                                 Surface(
-                                    shape = RoundedCornerShape(4.dp),
+                                    shape = CircleShape,
                                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                     border = BorderStroke(0.6.dp, BorderSubtle)
                                 ) {
                                     Text(
                                         text = "Kustom",
                                         color = TextSecondary,
-                                        fontSize = 11.sp,
+                                        fontSize = 10.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                     )
                                 }
                             }
@@ -638,9 +638,11 @@ fun ProfileGrid(
     }
 
     pendingRestore?.let { selected ->
+        val restoreTarget = catalog.find(selected)
+        val restoreDisplayName = restoreTarget?.let(::displayProfileName) ?: selected
         LynxConfirmDialog(
             title = "Pulihkan Profil Bawaan?",
-            message = "Kustomisasi pada ${catalog.find(selected)?.name ?: selected} akan dihapus dan nilai konfigurasi pabrik Lynx akan dipulihkan secara penuh.",
+            message = "Kustomisasi pada $restoreDisplayName akan dihapus dan nilai konfigurasi pabrik Lynx akan dipulihkan secara penuh.",
             confirmLabel = "Pulihkan",
             onConfirm = {
                 onRestoreBuiltIn(selected)
@@ -923,8 +925,9 @@ private fun ProfileEditorDialog(
                                 }
                             }
                             Spacer(Modifier.height(2.dp))
+                            val resolvedSourceName = displayProfileName(source)
                             Text(
-                                text = if (source.builtIn) "Kustomisasi ${source.name}" else source.name,
+                                text = if (source.builtIn) "Kustomisasi $resolvedSourceName" else resolvedSourceName,
                                 color = TextPrimary,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
@@ -2145,8 +2148,9 @@ private fun ProfileEditorDialog(
                         }
                     }
 
+                    val resolvedSourceName = displayProfileName(source)
                     Text(
-                        text = "Anda dapat menimpa profil bawaan (${source.name}) atau menyimpannya sebagai profil kustom baru.",
+                        text = "Anda dapat menimpa profil bawaan ($resolvedSourceName) atau menyimpannya sebagai profil kustom baru.",
                         color = TextSecondary,
                         fontSize = 12.sp,
                         lineHeight = 16.sp
@@ -2221,9 +2225,12 @@ private data class Item(
     val icon: ImageVector
 )
 
+private fun displayProfileName(profile: KernelPerformanceProfile): String =
+    if (profile.id == "extreme" && profile.name == "Extreme") "Ekstrem" else profile.name
+
 @Composable
 private fun profileItem(profile: KernelPerformanceProfile): Item {
-    val displayName = if (profile.id == "extreme" && profile.name == "Extreme") "Ekstrem" else profile.name
+    val displayName = displayProfileName(profile)
     return when (profile.id) {
         "auto" -> Item(
             name = displayName,
