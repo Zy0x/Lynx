@@ -1,3 +1,11 @@
+# Lynx [Akurasi Label IC Charging PE+ 9V-12V RT9471 vs Pump] 7.0.0-RC575
+Released on: 2026-12-06
+> Lynx Kernel Manager v3.4.180 (Bundled `lynxd rev=1267`)
+
+- Perbaikan Deteksi IC Aktif di `lynxd` (`resolve_active_ic`) & `LynxBatteryTelemetryRepository` (`isRt9759Active`): charger MediaTek/Transsion pihak ketiga yang menjalankan PE+ `9V–12V` via switching buck `RT9471` (`rfc_auth == false && chgtyp != "9"`) kini selalu dilaporkan sebagai **`Switching Buck Converter (RT9471)`**, tidak lagi keliru terbaca sebagai `Direct Charge Pump (RT9759 2:1)` hanya karena tegangan `VBUS >= 8000 mV` atau string kompatibel DT `rt9759`.
+- Pembaruan `resolve_active_ic` unit test untuk memvalidasi skenario PE+ `11.18V` pihak ketiga (`CHG_TYPE=4`, `RFC=false`) beserta konsistensi penuh across `lynxd` + `LynxCompanion v3.4.180`.
+- Verifikasi & Rilis Terkompilasi Penuh (`7.0.0-RC575`): `:app:testDebugUnitTest` + `:freeform:testDebugUnitTest` (`170/170` tests passed across `44` suites), Rust `hardware::charging::tests` di perangkat fisik MT6781 (`34/34` passed), `app-release.apk` (`10,522,977 B`), dan sinkronisasi `lynxd` (`1,664,520 B`, `SHA256: 54d1e856522728cc209697d2a1b0b3b9007856166c34ff12cf8415ea6ff383c2`).
+
 # Lynx [Deteksi Protokol Charging Akurat (Eliminasi False USB-PD & Dukungan PE+ 9V-12V)] 7.0.0-RC574
 Released on: 2026-12-06
 > Lynx Kernel Manager v3.4.179 (Bundled `lynxd rev=1266`)

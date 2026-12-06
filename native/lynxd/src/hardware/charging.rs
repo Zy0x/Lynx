@@ -484,7 +484,9 @@ impl ChargingRegulator {
             return "Unknown / Standby".to_string();
         }
 
+        let transsion_buck_only = is_transsion && !rfc_auth && chgtyp != "9";
         let pump_active = !is_bypass_or_full
+            && !transsion_buck_only
             && (adpv_mv >= 6500
                 || (cur_ma >= 2500 && (rfc_auth || chgtyp == "9" || is_pd_active)));
 
@@ -7047,6 +7049,14 @@ mod tests {
         assert_eq!(
             ChargingRegulator::resolve_active_ic(
                 true, 4980, 0, true, true, true, "9", &dual_tran_topo,
+                false, false, false, true, false, false, false,
+            ),
+            "Switching Buck Converter (RT9471)"
+        );
+
+        assert_eq!(
+            ChargingRegulator::resolve_active_ic(
+                true, 11180, 2912, false, true, false, "4", &dual_tran_topo,
                 false, false, false, true, false, false, false,
             ),
             "Switching Buck Converter (RT9471)"

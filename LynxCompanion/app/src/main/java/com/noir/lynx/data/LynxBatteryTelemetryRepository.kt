@@ -367,7 +367,7 @@ internal object LynxBatteryTelemetryRepository {
                         (curMa.toFloat() * voltMv.toFloat()) / 1_000_000f
                     } else 0f
 
-                    val isRt9759Active = (pmicSig == "rt9759" || rfcAuth || chgTyp == "9") &&
+                    val isRt9759Active = (rfcAuth || chgTyp == "9") &&
                             !isBypassActive && !isOvernightLatched &&
                             (adpMv >= 6500 || curMa >= 2500)
 

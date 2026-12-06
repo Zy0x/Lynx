@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-06` (`7.0.0-RC574`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-06` (`7.0.0-RC575`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,12 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC575` (`versionCode: 1267`) — *2026-12-06*
+- **APK Companion**: `LynxCompanion v3.4.180` (`versionCode: 20261626`, `app-release.apk` `10,522,977 B`, `SHA256: 3fac5f68a6bc2c681a2f45dcc3803ac52c82a1b0b1c30bb773bc37366680d6b0`)
+- **Native Rust Engine**: `lynxd v0.5.0 (7.0.0-RC575 rev=1267)` (`1,664,520 B`, `SHA256: 54d1e856522728cc209697d2a1b0b3b9007856166c34ff12cf8415ea6ff383c2`)
+- **Ringkasan Perubahan**: Memperbaiki `resolve_active_ic()` di `native/lynxd/src/hardware/charging.rs` dan `isRt9759Active` di `LynxBatteryTelemetryRepository.kt` agar pengisian PE+ `9V–12V` pada perangkat Transsion/MediaTek tanpa `rfc_auth` (`chgtyp != "9"`) dilaporkan akurat sebagai `Switching Buck Converter (RT9471)` dan bukan `Direct Charge Pump (RT9759 2:1)`.
+- **Verifikasi Uji**: `:app:testDebugUnitTest` + `:freeform:testDebugUnitTest` `170/170` passed (`44` suites); Rust `hardware::charging::tests` di perangkat `MT6781` `34/34` passed (`0` failures).
 
 ### `7.0.0-RC574` (`versionCode: 1266`) — *2026-12-06*
 - **APK**: `LynxCompanion v3.4.179` (`versionCode: 20261625`)
