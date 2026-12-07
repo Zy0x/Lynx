@@ -200,8 +200,9 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
         closed = true
         runCatching { sharedHudPrefs.unregisterOnSharedPreferenceChangeListener(sharedHudPrefListener) }
         runCatching { context.unregisterReceiver(screenOff) }
-        magic.stop()
-        comboManager.stopExecution()
+        magic.release()
+        comboManager.release()
+        zoneTouch.release()
         networkTurbo.release()
         recorder.close()
         recordingIndicator.close()

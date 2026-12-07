@@ -3,6 +3,7 @@ package com.noir.lynx.feature.hud.ui
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -44,10 +45,12 @@ import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.designsystem.controls.LynxSearchField
 import com.noir.lynx.designsystem.controls.LynxSlider
 import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
+import com.noir.lynx.feature.hud.addins.HudNotificationGlow
+import com.noir.lynx.feature.hud.addins.MagicPointCodec
 import com.noir.lynx.feature.hud.autoskip.GenshinSkipEngine
-import com.noir.lynx.feature.hud.data.HudAppCatalog
-import com.noir.lynx.feature.hud.data.HudPreferences
-import com.noir.lynx.feature.hud.data.HudPreferencesStore
+import com.noir.lynx.feature.hud.combo.MacroComboCodec
+import com.noir.lynx.feature.hud.data.*
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
@@ -94,47 +97,47 @@ private val BUILTIN_ADDON_CATALOG = listOf(
     LynxAddonCatalogItem(
         id = "combo",
         title = "Smart Combo & Macro",
-        subtitle = "Rekam & putar urutan tap taktis langsung dari bilah samping",
+        subtitle = "Kelola preset macro, loop delay, & impor/ekspor kode TouchShare",
         category = LynxAddonCategory.AUTOMATION,
         icon = Icons.Default.TouchApp,
-        hasDetailScreen = false
+        hasDetailScreen = true
     ),
     LynxAddonCatalogItem(
         id = "zonetouch",
         title = "Zone Touch & Boost",
-        subtitle = "Tingkatkan respons sentuhan & sampling rate di area layar",
+        subtitle = "Tingkatkan sampling rate layar & uji sentuh real-time di dalam menu",
         category = LynxAddonCategory.AUTOMATION,
         icon = Icons.Default.Gamepad,
-        hasDetailScreen = false
+        hasDetailScreen = true
     ),
     LynxAddonCatalogItem(
         id = "focus_shield",
         title = "Mode Fokus & Blokir Heads-Up",
-        subtitle = "Sembunyikan pop-up notifikasi & gangguan selama sesi game",
+        subtitle = "Auto-aktif khusus saat game berjalan & uji DND 3 detik aman",
         category = LynxAddonCategory.FOCUS,
         icon = Icons.Default.NotificationsOff,
-        hasDetailScreen = false
+        hasDetailScreen = true
     ),
     LynxAddonCatalogItem(
         id = "awake_brightness",
         title = "Kunci Kecerahan & Tetap Menyala",
-        subtitle = "Jaga layar tetap aktif dan kunci brightness agar tidak meredup",
+        subtitle = "Jaga layar tetap aktif & kunci brightness otomatis selama sesi HUD",
         category = LynxAddonCategory.FOCUS,
         icon = Icons.Default.BrightnessHigh,
-        hasDetailScreen = false
+        hasDetailScreen = true
     ),
     LynxAddonCatalogItem(
         id = "net_stabilizer",
         title = "Penstabil Jaringan & Wi-Fi",
-        subtitle = "Mode Wi-Fi latensi rendah & pemantau konektivitas sesi",
+        subtitle = "Wi-Fi latensi rendah, TCP anti-bufferbloat & uji ping langsung",
         category = LynxAddonCategory.NETWORK_POWER,
         icon = Icons.Default.NetworkCheck,
-        hasDetailScreen = false
+        hasDetailScreen = true
     ),
     LynxAddonCatalogItem(
         id = "bypass_session",
         title = "Bypass Charging In-Game",
-        subtitle = "Alihkan suplai daya langsung ke sistem tanpa mengisi baterai",
+        subtitle = "Pintasan langsung ke Kontrol Pengisian Daya & Bypass Hardware",
         category = LynxAddonCategory.NETWORK_POWER,
         icon = Icons.Default.BatteryChargingFull,
         hasDetailScreen = false
@@ -142,26 +145,55 @@ private val BUILTIN_ADDON_CATALOG = listOf(
     LynxAddonCatalogItem(
         id = "cooldown_timer",
         title = "Timer Pengingat Cooldown",
-        subtitle = "Timer cepat dengan notifikasi getar di bilah samping in-game",
+        subtitle = "Kustomisasi 4 slot preset timer sidebar & tes getar peringatan",
         category = LynxAddonCategory.UTILITIES,
         icon = Icons.Default.Timer,
-        hasDetailScreen = false
+        hasDetailScreen = true
     ),
     LynxAddonCatalogItem(
         id = "magic_box",
         title = "Magic Box & Lab Overlay",
-        subtitle = "Utilitas eksperimental & manajemen kotak pemicu overlay",
+        subtitle = "Atur koordinat tap otomatis, nama preset, & interval milidetik",
         category = LynxAddonCategory.UTILITIES,
         icon = Icons.Default.AutoFixHigh,
-        hasDetailScreen = false
+        hasDetailScreen = true
     )
 )
 
 internal fun addonModuleCount(): Int = BUILTIN_ADDON_CATALOG.size
 
+internal fun countActiveAddons(prefs: HudPreferences, hasNotifAccess: Boolean = true): Int {
+    val activeCombos = MacroComboCodec.parseList(prefs.macroCombosRaw).count { it.enabled }
+    return (if (prefs.autoSkipEnabled) 1 else 0) +
+        (if (prefs.glowEnabled && hasNotifAccess) 1 else 0) +
+        (if (activeCombos > 0) 1 else 0) +
+        (if (prefs.touchEsportsEnabled) 1 else 0) +
+        (if (prefs.netTurboEnabled) 1 else 0) +
+        (if (prefs.focusAutoSession) 1 else 0) +
+        (if (prefs.awakeAutoSession || prefs.brightnessLockAutoSession) 1 else 0)
+}
+
+internal fun addonDetailHeader(id: String?): Pair<String, String>? = when (id) {
+    "autoskip" -> "Auto-Skip Genshin & Dialog" to "Kecepatan Ketukan, Narasi & Game Target"
+    "glow" -> "Kilau Notifikasi (Edge Glow)" to "Cahaya Tepi Layar & Akses Notifikasi"
+    "combo" -> "Smart Combo & Macro" to "Preset Macro, Loop Delay & TouchShare"
+    "zonetouch" -> "Zone Touch & Boost" to "Kernel Input Boost & Uji Sentuh Langsung"
+    "net_stabilizer" -> "Penstabil Jaringan & Wi-Fi" to "Wi-Fi Low-Latency, TCP Tuning & Uji Ping"
+    "magic_box" -> "Magic Box & Lab Overlay" to "Titik Tap Otomatis & Interval Siklus"
+    "focus_shield" -> "Mode Fokus & Blokir Heads-Up" to "Preferensi Sesi Game & Uji DND Aman"
+    "awake_brightness" -> "Kunci Kecerahan & Tetap Menyala" to "Otomasi Layar Terjurnal Selama Sesi HUD"
+    "cooldown_timer" -> "Timer Pengingat Cooldown" to "Kustomisasi Slot Preset & Tes Getar"
+    else -> null
+}
+
+private val DETAIL_ADDON_IDS = setOf(
+    "autoskip", "glow", "combo", "zonetouch", "net_stabilizer",
+    "magic_box", "focus_shield", "awake_brightness", "cooldown_timer"
+)
+
 /**
  * Full-screen Hub for Lynx Add-ons in Pusat Tuning:
- * Master catalog grouped by category + spacious exclusive detail views per configurable add-on.
+ * Master catalog grouped by category + exclusive configurable & safely testable views.
  */
 @Composable
 fun AddonsHubSubscreen(
@@ -170,7 +202,8 @@ fun AddonsHubSubscreen(
     isHudActive: Boolean,
     onOpenEngine: () -> Unit,
     subscreenFling: FlingBehavior,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenCharging: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -211,18 +244,18 @@ fun AddonsHubSubscreen(
         },
         label = "AddonsHubDetailTransition"
     ) { currentAddon ->
-        when (currentAddon) {
-            "autoskip" -> {
-                LazyColumn(
-                    flingBehavior = subscreenFling,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    item(key = "autoskip_top") { Spacer(Modifier.height(4.dp)) }
-                    item(key = "autoskip_body") {
-                        AutoSkipDetailContent(
+        if (currentAddon != null && currentAddon in DETAIL_ADDON_IDS) {
+            LazyColumn(
+                flingBehavior = subscreenFling,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item(key = "${currentAddon}_top") { Spacer(Modifier.height(4.dp)) }
+                item(key = "${currentAddon}_body") {
+                    when (currentAddon) {
+                        "autoskip" -> AutoSkipDetailContent(
                             prefs = prefs,
                             store = store,
                             context = context,
@@ -232,26 +265,10 @@ fun AddonsHubSubscreen(
                                 hasCustomPillPos = false
                             }
                         )
-                    }
-                    item(key = "autoskip_bottom") {
-                        Spacer(Modifier.height(24.dp).navigationBarsPadding())
-                    }
-                }
-            }
-
-            "glow" -> {
-                LazyColumn(
-                    flingBehavior = subscreenFling,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    item(key = "glow_top") { Spacer(Modifier.height(4.dp)) }
-                    item(key = "glow_body") {
-                        NotificationGlowDetailContent(
+                        "glow" -> NotificationGlowDetailContent(
                             prefs = prefs,
                             store = store,
+                            context = context,
                             hasNotifAccess = hasNotifAccess,
                             onOpenNotifSettings = {
                                 runCatching {
@@ -262,24 +279,30 @@ fun AddonsHubSubscreen(
                                 }
                             }
                         )
-                    }
-                    item(key = "glow_bottom") {
-                        Spacer(Modifier.height(24.dp).navigationBarsPadding())
+                        "combo" -> ComboAddonDetailContent(prefs = prefs, store = store, context = context)
+                        "zonetouch" -> ZoneTouchAddonDetailContent(prefs = prefs, store = store, context = context)
+                        "net_stabilizer" -> NetworkAddonDetailContent(prefs = prefs, store = store, context = context)
+                        "magic_box" -> MagicBoxAddonDetailContent(prefs = prefs, store = store)
+                        "focus_shield" -> FocusAddonDetailContent(prefs = prefs, store = store, context = context)
+                        "awake_brightness" -> AwakeAddonDetailContent(prefs = prefs, store = store, context = context)
+                        "cooldown_timer" -> TimerAddonDetailContent(prefs = prefs, store = store, context = context)
                     }
                 }
+                item(key = "${currentAddon}_bottom") {
+                    Spacer(Modifier.height(24.dp).navigationBarsPadding())
+                }
             }
-
-            else -> {
-                AddonsCatalogView(
-                    prefs = prefs,
-                    store = store,
-                    hasNotifAccess = hasNotifAccess,
-                    isHudActive = isHudActive,
-                    onOpenEngine = onOpenEngine,
-                    onOpenAddon = onSelectAddon,
-                    subscreenFling = subscreenFling
-                )
-            }
+        } else {
+            AddonsCatalogView(
+                prefs = prefs,
+                store = store,
+                hasNotifAccess = hasNotifAccess,
+                isHudActive = isHudActive,
+                onOpenEngine = onOpenEngine,
+                onOpenCharging = onOpenCharging,
+                onOpenAddon = onSelectAddon,
+                subscreenFling = subscreenFling
+            )
         }
     }
 }
@@ -291,11 +314,18 @@ private fun AddonsCatalogView(
     hasNotifAccess: Boolean,
     isHudActive: Boolean,
     onOpenEngine: () -> Unit,
+    onOpenCharging: () -> Unit,
     onOpenAddon: (String) -> Unit,
     subscreenFling: FlingBehavior
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val semantic = LocalLynxSemanticColors.current
+    val context = LocalContext.current
+    val labRepo = remember(context) { HudLabRepository(context) }
+    var bypassStatus by remember { mutableStateOf(HudBypassStatus()) }
+    LaunchedEffect(Unit) {
+        bypassStatus = runCatching { labRepo.probeBypass() }.getOrDefault(HudBypassStatus())
+    }
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedCategoryId by rememberSaveable { mutableStateOf(LynxAddonCategory.ALL.id) }
@@ -324,8 +354,10 @@ private fun AddonsCatalogView(
             }
     }
 
-    val activeConfiguredCount = (if (prefs.autoSkipEnabled) 1 else 0) +
-        (if (prefs.glowEnabled && hasNotifAccess) 1 else 0)
+    val combos = remember(prefs.macroCombosRaw) { MacroComboCodec.parseList(prefs.macroCombosRaw) }
+    val magicPoints = remember(prefs.magicPointsRaw) { MagicPointCodec.parsePoints(prefs.magicPointsRaw) }
+    val activeCombosCount = combos.count { it.enabled }
+    val activeConfiguredCount = countActiveAddons(prefs = prefs, hasNotifAccess = hasNotifAccess)
 
     LazyColumn(
         flingBehavior = subscreenFling,
@@ -525,11 +557,76 @@ private fun AddonsCatalogView(
                             onCheckedChange = store::setGlowEnabled,
                             onOpenDetail = { onOpenAddon("glow") }
                         )
-                        else -> AddonCatalogInGameCard(
+                        "zonetouch" -> AddonCatalogInteractiveCard(
                             item = item,
-                            isHudActive = isHudActive,
-                            onClick = onOpenEngine
+                            checked = prefs.touchEsportsEnabled,
+                            statusPill = if (prefs.touchEsportsEnabled) "Esports Aktif • Uji Sentuh" else "Nonaktif",
+                            highlighted = prefs.touchEsportsEnabled,
+                            onCheckedChange = store::setTouchEsportsEnabled,
+                            onOpenDetail = { onOpenAddon("zonetouch") }
                         )
+                        "net_stabilizer" -> AddonCatalogInteractiveCard(
+                            item = item,
+                            checked = prefs.netTurboEnabled,
+                            statusPill = if (prefs.netTurboEnabled) "Turbo Aktif • Uji Ping" else "Siaga • Uji Ping",
+                            highlighted = prefs.netTurboEnabled,
+                            onCheckedChange = store::setNetTurboEnabled,
+                            onOpenDetail = { onOpenAddon("net_stabilizer") }
+                        )
+                        "focus_shield" -> AddonCatalogInteractiveCard(
+                            item = item,
+                            checked = prefs.focusAutoSession,
+                            statusPill = if (prefs.focusAutoSession) "Auto Saat Game • Lv ${prefs.focusAutoLevel}" else "Manual • Uji 3d",
+                            highlighted = prefs.focusAutoSession,
+                            onCheckedChange = store::setFocusAutoSession,
+                            onOpenDetail = { onOpenAddon("focus_shield") }
+                        )
+                        "combo" -> AddonCatalogDetailCard(
+                            item = item,
+                            badgeText = if (activeCombosCount > 0) "$activeCombosCount aktif • ${combos.size} slot" else "${combos.size} slot tersimpan",
+                            highlighted = activeCombosCount > 0,
+                            isShortcut = false,
+                            onClick = { onOpenAddon("combo") }
+                        )
+                        "awake_brightness" -> {
+                            val awakeAny = prefs.awakeAutoSession || prefs.brightnessLockAutoSession
+                            AddonCatalogDetailCard(
+                                item = item,
+                                badgeText = if (awakeAny) "Auto Saat Sesi Game" else "Manual Sesi • Uji Jurnal",
+                                highlighted = awakeAny,
+                                isShortcut = false,
+                                onClick = { onOpenAddon("awake_brightness") }
+                            )
+                        }
+                        "cooldown_timer" -> AddonCatalogDetailCard(
+                            item = item,
+                            badgeText = prefs.timerPresetsSec.joinToString("·") { formatTimerPresetLabel(it) },
+                            highlighted = false,
+                            isShortcut = false,
+                            onClick = { onOpenAddon("cooldown_timer") }
+                        )
+                        "magic_box" -> AddonCatalogDetailCard(
+                            item = item,
+                            badgeText = "${magicPoints.size} titik • ${prefs.magicIntervalMs} ms",
+                            highlighted = false,
+                            isShortcut = false,
+                            onClick = { onOpenAddon("magic_box") }
+                        )
+                        "bypass_session" -> {
+                            val chipLabel = when (bypassStatus.capability) {
+                                HudCapability.READY -> if (bypassStatus.active) "Bypass Aktif" else "Siap (${bypassStatus.chipSummary.ifBlank { "Kernel" }})"
+                                HudCapability.NEEDS_ROOT -> "Perlu Root"
+                                HudCapability.CHECKING -> "Memeriksa..."
+                                HudCapability.UNSUPPORTED -> "Buka Pengisian Daya"
+                            }
+                            AddonCatalogDetailCard(
+                                item = item,
+                                badgeText = chipLabel,
+                                highlighted = bypassStatus.active || bypassStatus.enabled,
+                                isShortcut = true,
+                                onClick = onOpenCharging
+                            )
+                        }
                     }
                 }
             }
@@ -634,9 +731,11 @@ private fun AddonCatalogInteractiveCard(
 }
 
 @Composable
-private fun AddonCatalogInGameCard(
+private fun AddonCatalogDetailCard(
     item: LynxAddonCatalogItem,
-    isHudActive: Boolean,
+    badgeText: String,
+    highlighted: Boolean,
+    isShortcut: Boolean,
     onClick: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -644,39 +743,42 @@ private fun AddonCatalogInGameCard(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
         color = colorScheme.surfaceContainer,
-        border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.65f)),
+        border = BorderStroke(
+            if (highlighted) 1.dp else 0.7.dp,
+            if (highlighted) colorScheme.primary.copy(alpha = 0.5f) else colorScheme.outlineVariant.copy(alpha = 0.65f)
+        ),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 11.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(colorScheme.surfaceContainerHigh),
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(if (highlighted) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = item.icon,
                     contentDescription = item.title,
-                    tint = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
+                    tint = if (highlighted) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(21.dp)
                 )
             }
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
                     text = item.title,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Bold,
                     color = colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -685,23 +787,30 @@ private fun AddonCatalogInGameCard(
                     text = item.subtitle,
                     fontSize = 11.sp,
                     color = colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    lineHeight = 14.5.sp
                 )
+                Surface(
+                    shape = CircleShape,
+                    color = if (highlighted) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh
+                ) {
+                    Text(
+                        text = badgeText,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (highlighted) colorScheme.onPrimaryContainer else colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
             }
 
-            Surface(
-                shape = CircleShape,
-                color = colorScheme.surfaceContainerHigh
-            ) {
-                Text(
-                    text = if (isHudActive) "Sidebar" else "In-Game",
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                )
-            }
+            Icon(
+                imageVector = if (isShortcut) Icons.Default.OpenInNew else Icons.Default.ChevronRight,
+                contentDescription = item.title,
+                tint = colorScheme.primary,
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 }
@@ -757,11 +866,30 @@ private fun AutoSkipDetailContent(
 private fun NotificationGlowDetailContent(
     prefs: HudPreferences,
     store: HudPreferencesStore,
+    context: Context,
     hasNotifAccess: Boolean,
     onOpenNotifSettings: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val semantic = LocalLynxSemanticColors.current
+    val colorsList = listOf(
+        Triple(0, "Cyan Neon", Color(0xFF00E6BA)),
+        Triple(1, "Biru Elektrik", Color(0xFF409CFF)),
+        Triple(2, "Amber Hangat", Color(0xFFFFB45C))
+    )
+    val activeSwatch = colorsList.firstOrNull { it.first == prefs.glowColorIndex }?.third ?: Color(0xFF00E6BA)
+    var previewPulsing by remember { mutableStateOf(false) }
+    val pulseAlpha by animateFloatAsState(
+        targetValue = if (previewPulsing) 1f else 0f,
+        animationSpec = tween(durationMillis = if (previewPulsing) 220 else 450),
+        label = "glow_card_preview"
+    )
+    LaunchedEffect(previewPulsing) {
+        if (previewPulsing) {
+            delay(1100L)
+            previewPulsing = false
+        }
+    }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -772,8 +900,10 @@ private fun NotificationGlowDetailContent(
             shape = RoundedCornerShape(20.dp),
             color = colorScheme.surfaceContainer,
             border = BorderStroke(
-                1.dp,
-                if (prefs.glowEnabled) colorScheme.primary.copy(alpha = 0.5f) else colorScheme.outlineVariant.copy(alpha = 0.7f)
+                if (previewPulsing) 2.5.dp else 1.dp,
+                if (previewPulsing) activeSwatch.copy(alpha = pulseAlpha.coerceAtLeast(0.45f))
+                else if (prefs.glowEnabled) colorScheme.primary.copy(alpha = 0.5f)
+                else colorScheme.outlineVariant.copy(alpha = 0.7f)
             ),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -825,7 +955,7 @@ private fun NotificationGlowDetailContent(
             }
         }
 
-        // 2. Color Palette Picker (Synced with HudNotificationGlow.kt: 0=Cyan, 1=Blue, 2=Amber)
+        // 2. Color Palette Picker + Live Test Trigger
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = colorScheme.surfaceContainer,
@@ -843,12 +973,6 @@ private fun NotificationGlowDetailContent(
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = colorScheme.onSurface
-                )
-
-                val colorsList = listOf(
-                    Triple(0, "Cyan Neon", Color(0xFF00E6BA)),
-                    Triple(1, "Biru Elektrik", Color(0xFF409CFF)),
-                    Triple(2, "Amber Hangat", Color(0xFFFFB45C))
                 )
 
                 Row(
@@ -892,6 +1016,25 @@ private fun NotificationGlowDetailContent(
                             }
                         }
                     }
+                }
+
+                FilledTonalButton(
+                    onClick = {
+                        previewPulsing = true
+                        if (Settings.canDrawOverlays(context)) {
+                            HudNotificationGlow(context).pulse(prefs.glowColorIndex)
+                        } else {
+                            Toast.makeText(context, "Pratinjau kartu dipicu • Aktifkan izin overlay untuk pendaran bezel penuh", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 46.dp)
+                ) {
+                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Tes Kilau Layar Sekarang", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

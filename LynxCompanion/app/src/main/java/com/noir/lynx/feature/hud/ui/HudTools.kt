@@ -115,7 +115,11 @@ internal fun HudTools(
                     }
                 }
                 HudToolPage.Timer -> {
-                    HudToolTimer(timerRemainingSec, timerActivePreset) { seconds ->
+                    HudToolTimer(
+                        timerRemainingSec = timerRemainingSec,
+                        timerActivePreset = timerActivePreset,
+                        presetSeconds = prefs.timerPresetsSec
+                    ) { seconds ->
                         timerActivePreset = seconds
                         timerRemainingSec = seconds
                     }

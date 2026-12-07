@@ -21,6 +21,7 @@ class HudComboManager(
     private val scope: CoroutineScope,
     private val prefs: SharedPreferences
 ) {
+    private val sharedHudPrefs = context.getSharedPreferences("lynx_hud_prefs", Context.MODE_PRIVATE)
     private val mutableCombos = MutableStateFlow(loadCombos())
     val combos = mutableCombos.asStateFlow()
 
@@ -40,89 +41,33 @@ class HudComboManager(
     private var executionJob: Job? = null
     private val runToken = AtomicLong(0)
 
+    private val sharedListener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
+        if (key == "hud_macro_combos_v2") {
+            val parsed = MacroComboCodec.parseList(sp.getString("hud_macro_combos_v2", null))
+            mutableCombos.value = parsed
+        }
+    }
+
     init {
         runCatching {
             val dm = context.resources.displayMetrics
             screenWidth = dm.widthPixels
             screenHeight = dm.heightPixels
         }
+        sharedHudPrefs.registerOnSharedPreferenceChangeListener(sharedListener)
     }
 
-    private fun loadCombos(): List<MacroCombo> = runCatching {
-        val raw = prefs.getString("macro_combos_v2", null)
-        if (raw.isNullOrBlank()) {
-            // Default preset C1 (disabled by default for touch safety)
-            listOf(
-                MacroCombo(
-                    id = "c1",
-                    name = "Kombo Cepat 1",
-                    enabled = false,
-                    executionMode = ExecutionMode.ONE_SHOT,
-                    triggerXRatio = 0.88f,
-                    triggerYRatio = 0.35f,
-                    taps = listOf(
-                        RecordedTouch(0.50f, 0.50f, 0L),
-                        RecordedTouch(0.55f, 0.50f, 200L)
-                    )
-                )
-            )
-        } else {
-            val array = JSONArray(raw)
-            val list = mutableListOf<MacroCombo>()
-            for (i in 0 until array.length()) {
-                val obj = array.getJSONObject(i)
-                val id = obj.optString("id", "c${i + 1}")
-                val name = obj.optString("name", "Kombo Cepat ${i + 1}")
-                val enabled = obj.optBoolean("enabled", false)
-                val mode = runCatching { ExecutionMode.valueOf(obj.optString("mode", "ONE_SHOT")) }.getOrDefault(ExecutionMode.ONE_SHOT)
-                val tx = obj.optDouble("tx", 0.88).toFloat().coerceIn(0.01f, 0.99f)
-                val ty = obj.optDouble("ty", 0.35).toFloat().coerceIn(0.01f, 0.99f)
-                val loopDelay = obj.optLong("loopDelay", 150L).coerceIn(50L, 5000L)
-
-                val tapsList = mutableListOf<RecordedTouch>()
-                val tapsArray = obj.optJSONArray("taps")
-                if (tapsArray != null) {
-                    for (j in 0 until tapsArray.length()) {
-                        val tObj = tapsArray.getJSONObject(j)
-                        val x = tObj.optDouble("x", 0.5).toFloat().coerceIn(0.001f, 0.999f)
-                        val y = tObj.optDouble("y", 0.5).toFloat().coerceIn(0.001f, 0.999f)
-                        val d = tObj.optLong("d", 100L).coerceIn(0L, 10_000L)
-                        tapsList.add(RecordedTouch(x, y, d))
-                    }
-                }
-                list.add(MacroCombo(id, name, enabled, mode, tx, ty, loopDelay, tapsList))
-            }
-            list.ifEmpty {
-                listOf(MacroCombo())
-            }
-        }
-    }.getOrDefault(listOf(MacroCombo()))
+    private fun loadCombos(): List<MacroCombo> {
+        val raw = sharedHudPrefs.getString("hud_macro_combos_v2", null)
+            ?: prefs.getString("macro_combos_v2", null)
+        return MacroComboCodec.parseList(raw)
+    }
 
     fun saveCombos(updated: List<MacroCombo>) {
         mutableCombos.value = updated
-        val array = JSONArray()
-        updated.forEach { c ->
-            val obj = JSONObject()
-            obj.put("id", c.id)
-            obj.put("name", c.name)
-            obj.put("enabled", c.enabled)
-            obj.put("mode", c.executionMode.name)
-            obj.put("tx", c.triggerXRatio.toDouble())
-            obj.put("ty", c.triggerYRatio.toDouble())
-            obj.put("loopDelay", c.loopDelayMs)
-
-            val tapsArray = JSONArray()
-            c.taps.forEach { t ->
-                val tObj = JSONObject()
-                tObj.put("x", t.xRatio.toDouble())
-                tObj.put("y", t.yRatio.toDouble())
-                tObj.put("d", t.delayBeforeMs)
-                tapsArray.put(tObj)
-            }
-            obj.put("taps", tapsArray)
-            array.put(obj)
-        }
-        prefs.edit().putString("macro_combos_v2", array.toString()).apply()
+        val encoded = MacroComboCodec.encodeList(updated)
+        prefs.edit().putString("macro_combos_v2", encoded).apply()
+        sharedHudPrefs.edit().putString("hud_macro_combos_v2", encoded).apply()
     }
 
     fun updateCombo(combo: MacroCombo) {
@@ -138,16 +83,7 @@ class HudComboManager(
 
     fun addCombo(): MacroCombo {
         val current = mutableCombos.value
-        val nextNum = (current.mapNotNull { it.id.filter { c -> c.isDigit() }.toIntOrNull() }.maxOrNull() ?: current.size) + 1
-        val newCombo = MacroCombo(
-            id = "c$nextNum",
-            name = "Kombo Cepat $nextNum",
-            enabled = true,
-            executionMode = ExecutionMode.ONE_SHOT,
-            triggerXRatio = 0.88f,
-            triggerYRatio = (0.25f + (nextNum * 0.10f)).coerceIn(0.15f, 0.85f),
-            taps = emptyList()
-        )
+        val newCombo = MacroComboCodec.nextCombo(current)
         saveCombos(current + newCombo)
         return newCombo
     }
@@ -248,5 +184,10 @@ class HudComboManager(
         executionJob?.cancel()
         executionJob = null
         mutableActiveRunning.value = null
+    }
+
+    fun release() {
+        stopExecution()
+        runCatching { sharedHudPrefs.unregisterOnSharedPreferenceChangeListener(sharedListener) }
     }
 }

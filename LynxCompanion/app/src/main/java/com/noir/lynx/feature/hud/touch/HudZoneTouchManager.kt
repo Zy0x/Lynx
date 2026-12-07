@@ -19,26 +19,53 @@ class HudZoneTouchManager(
     private val scope: CoroutineScope,
     private val prefs: SharedPreferences
 ) {
-    private val mutableEsports = MutableStateFlow(prefs.getBoolean("touch_esports_enabled", true))
+    private val sharedHudPrefs = context.getSharedPreferences("lynx_hud_prefs", Context.MODE_PRIVATE)
+    private val mutableEsports = MutableStateFlow(
+        if (sharedHudPrefs.contains("hud_touch_esports")) sharedHudPrefs.getBoolean("hud_touch_esports", true)
+        else prefs.getBoolean("touch_esports_enabled", true)
+    )
     val esportsEnabled = mutableEsports.asStateFlow()
 
-    private val mutableSamplingBoost = MutableStateFlow(prefs.getBoolean("touch_sampling_boost", true))
+    private val mutableSamplingBoost = MutableStateFlow(
+        if (sharedHudPrefs.contains("hud_touch_sampling")) sharedHudPrefs.getBoolean("hud_touch_sampling", true)
+        else prefs.getBoolean("touch_sampling_boost", true)
+    )
     val samplingBoost = mutableSamplingBoost.asStateFlow()
 
+    private val sharedListener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
+        when (key) {
+            "hud_touch_esports" -> {
+                mutableEsports.value = sp.getBoolean("hud_touch_esports", true)
+                applySettings()
+            }
+            "hud_touch_sampling" -> {
+                mutableSamplingBoost.value = sp.getBoolean("hud_touch_sampling", true)
+                applySettings()
+            }
+        }
+    }
+
     init {
+        sharedHudPrefs.registerOnSharedPreferenceChangeListener(sharedListener)
         applySettings()
     }
 
     fun setEsportsEnabled(enabled: Boolean) {
         mutableEsports.value = enabled
         prefs.edit().putBoolean("touch_esports_enabled", enabled).apply()
+        sharedHudPrefs.edit().putBoolean("hud_touch_esports", enabled).apply()
         applySettings()
     }
 
     fun setSamplingBoost(enabled: Boolean) {
         mutableSamplingBoost.value = enabled
         prefs.edit().putBoolean("touch_sampling_boost", enabled).apply()
+        sharedHudPrefs.edit().putBoolean("hud_touch_sampling", enabled).apply()
         applySettings()
+    }
+
+    fun release() {
+        runCatching { sharedHudPrefs.unregisterOnSharedPreferenceChangeListener(sharedListener) }
     }
 
     private fun applySettings() {

@@ -244,8 +244,7 @@ fun TuningTabContent(
                                 }
 
                                 item(key = "hub_card_addons") {
-                                    val addonActiveCount = (if (hudAddonPrefs.autoSkipEnabled) 1 else 0) +
-                                        (if (hudAddonPrefs.glowEnabled) 1 else 0)
+                                    val addonActiveCount = com.noir.lynx.feature.hud.ui.countActiveAddons(hudAddonPrefs)
                                     val autoSkipSummary = if (hudAddonPrefs.autoSkipEnabled) {
                                         "Auto-Skip ${hudAddonPrefs.autoSkipSpeedMs}ms"
                                     } else {
@@ -424,16 +423,9 @@ fun TuningTabContent(
                         } else {
                             // ── SUB-PAGE VIEW WITH PERMANENT STICKY PINNED HEADER ──
                             val cat = TuningCategory.fromId(currentCategory) ?: TuningCategory.CPU
-                            val topBarTitle = when {
-                                currentCategory == "addons" && activeAddonId == "autoskip" -> "Auto-Skip Genshin & Dialog"
-                                currentCategory == "addons" && activeAddonId == "glow" -> "Kilau Notifikasi (Edge Glow)"
-                                else -> cat.title
-                            }
-                            val topBarSubtitle = when {
-                                currentCategory == "addons" && activeAddonId == "autoskip" -> "Kecepatan Ketukan, Narasi & Game Target"
-                                currentCategory == "addons" && activeAddonId == "glow" -> "Cahaya Tepi Layar & Akses Notifikasi"
-                                else -> cat.subtitle
-                            }
+                            val addonHdr = if (currentCategory == "addons") com.noir.lynx.feature.hud.ui.addonDetailHeader(activeAddonId) else null
+                            val topBarTitle = addonHdr?.first ?: cat.title
+                            val topBarSubtitle = addonHdr?.second ?: cat.subtitle
 
                             Column(
                                 modifier = Modifier
@@ -560,6 +552,7 @@ fun TuningTabContent(
                                         onSelectAddon = { activeAddonId = it },
                                         isHudActive = uiState.isGameHudActive,
                                         onOpenEngine = { onSelectedCategoryChange("hud") },
+                                        onOpenCharging = { onSelectedCategoryChange("charging") },
                                         subscreenFling = subscreenFling,
                                         modifier = Modifier.weight(1f).fillMaxWidth()
                                     )

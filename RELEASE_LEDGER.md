@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-06` (`7.0.0-RC575`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-07` (`7.0.0-RC576`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,19 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC576` (`versionCode: 1268`) — *2026-12-07*
+- **APK Companion**: `LynxCompanion v3.4.181` (`versionCode: 20261627`, `app-release.apk` `10,575,338 B`, `SHA256: C6DCE0DF040DE9D21A979B90D5D30ADD515FC3DD672FBD6E63285AE7CBEB9698`)
+- **Commit Induk**: Branch `main` (`34384ef7`, rilis `7.0.0-RC575`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik)**:
+  - `SHA256`: `07F92A7A41D0D7AB255560BF828DB94B67351A4BDCA95E5923BB840822F5EA84` (pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, `LynxCompanion/app/src/main/assets/bin/lynxd`, dan `system/bin/lynxd`)
+- **Perubahan Nyata (`HudAddonSettings.kt`, `HudAddonExtendedDetails.kt`, `HudPreferences.kt`, `HudComboModels.kt`, `HudComboManager.kt`, `HudZoneTouchManager.kt`, `HudNetworkStabilizer.kt`, `HudMagicBox.kt`, `HudController.kt`, `HudToolTimer.kt`, `HudTools.kt`, `TuningTabContent.kt`)**:
+  - Menerapkan arsitektur Hub 3 tingkat pada `Lynx Add-ons`: `9` modul membuka layar detail/uji coba eksklusif langsung di dalam hub (`Auto-Skip`, `Edge Glow` + tes pulsa, `Smart Combo` + TouchShare, `Zone Touch` + canvas sampling sentuh live, `Penstabil Jaringan` + uji ping/jitter, `Magic Box`, `Mode Fokus` + uji 3 detik aman, `Tetap Menyala/Kecerahan` + uji jurnal 3 detik, dan `Timer` 4 slot kustom + tes getar), serta `1` pintasan pintar berstatus hardware ke `Battery & Charging` (`Bypass Charging`).
+  - Menyinkronkan seluruh preferensi add-on melalui `"lynx_hud_prefs"` (`HudPreferenceSync`) dan menghubungkan auto-apply berbasis jurnal ke `HudController` serta kustomisasi slot timer ke `HudToolTimer`.
+- **Verifikasi Nyata**:
+  - JVM unit test (`:app:testDebugUnitTest` + `:freeform:testDebugUnitTest`): `174/174` tes lulus (`45` file suite, `0` fail, `0` error, `0` skipped — termasuk `HudAddonSyncCodecsTest`).
+  - Build APK release (`assembleRelease` -> `v3.4.181` / `versionCode: 20261627`) sukses (`BUILD SUCCESSFUL`).
+  - Verifikasi visual via ADB pada **`192.168.1.7:5555`**: tampilan katalog `Lynx Add-ons` (`3 add-on aktif • 10 modul tersedia`), canvas uji sentuh `Zone Touch` (`62 Hz / 16.1 ms`), dan `Penstabil Jaringan & Wi-Fi`.
 
 ### `7.0.0-RC575` (`versionCode: 1267`) — *2026-12-06*
 - **APK Companion**: `LynxCompanion v3.4.180` (`versionCode: 20261626`, `app-release.apk` `10,522,977 B`, `SHA256: 3fac5f68a6bc2c681a2f45dcc3803ac52c82a1b0b1c30bb773bc37366680d6b0`)

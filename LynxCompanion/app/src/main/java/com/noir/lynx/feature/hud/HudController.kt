@@ -125,6 +125,20 @@ class HudController(private val context: Context, private val scope: CoroutineSc
             gaming.qos.probe()
             gaming.console.restore()
             gaming.console.refreshSettings()
+            val prefStore = HudPreferencesStore(context)
+            val initAddonPrefs = prefStore.read()
+            if (initAddonPrefs.focusAutoSession) {
+                gaming.focus.set("zen_mode", initAddonPrefs.focusAutoLevel.coerceIn(1, 3))
+                if (initAddonPrefs.focusBlockHeadsUp) {
+                    gaming.focus.set("heads_up_notifications_enabled", 0)
+                }
+            }
+            if (initAddonPrefs.awakeAutoSession) {
+                gaming.console.setAwake(true)
+            }
+            if (initAddonPrefs.brightnessLockAutoSession) {
+                gaming.console.setBrightnessLock(true)
+            }
             bypassState.value = runCatching { labRepository.probeBypass() }.getOrDefault(HudBypassStatus())
             touchState.value = runCatching { labRepository.probeTouchBoost() }.getOrDefault(HudTouchStatus())
             val shield = runCatching { labRepository.probeShield() }.getOrDefault(HudShieldStatus())
@@ -134,7 +148,7 @@ class HudController(private val context: Context, private val scope: CoroutineSc
             gaming.console.refreshSettings()
             brightnessLockState.value = gaming.console.state.value.brightnessLocked
             val catalog = HudAppCatalog(context)
-            HudPreferencesStore(context).changes.collect { prefs ->
+            prefStore.changes.collect { prefs ->
                 val candidates = HudDockPolicy.candidatePackages(prefs.dockPackages)
                 val loaded = catalog.loadTargetPackages(candidates)
                 appState.value = loaded

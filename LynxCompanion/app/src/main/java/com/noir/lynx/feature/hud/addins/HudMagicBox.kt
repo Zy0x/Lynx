@@ -37,26 +37,10 @@ internal fun validMagicPackage(value: String) = value.matches(Regex("[A-Za-z0-9_
 internal fun canRunMagic(expected: String, actual: String, open: Boolean, screenOn: Boolean, originalWidth: Int, originalHeight: Int, width: Int, height: Int) =
     validMagicPackage(expected) && expected == actual && !open && screenOn && width == originalWidth && height == originalHeight && width > 0 && height > 0
 
-/** User-started, finite tap sequences. Screen/app/geometry changes stop the run; opening HUD pauses it. */
-class HudMagicBox(private val context: Context, private val scope: CoroutineScope, private val prefs: SharedPreferences) {
-    private val mutableRunning = MutableStateFlow(false)
-    val running = mutableRunning.asStateFlow()
-    private val mutablePoints = MutableStateFlow(loadPoints())
-    val points = mutablePoints.asStateFlow()
-    private val mutableComboName = MutableStateFlow(prefs.getString("magic_name", "Kombo Cepat1") ?: "Kombo Cepat1")
-    val comboName = mutableComboName.asStateFlow()
-    private val mutableInterval = MutableStateFlow(prefs.getInt("magic_interval", 1000).coerceIn(100, 5000))
-    val interval = mutableInterval.asStateFlow()
-    private val mutablePackage = MutableStateFlow("")
-    val foreground = mutablePackage.asStateFlow()
-    @Volatile private var open = true
-    @Volatile private var width = 0
-    @Volatile private var height = 0
-    private var job: Job? = null
-    private val generation = AtomicLong()
-
-    private fun loadPoints(): List<HudTapPoint> = runCatching {
-        val values = JSONArray(prefs.getString("magic_points", "[[50,50]]"))
+/** Shared serializer/parser for Magic Box tap points across :hud and Lynx Add-ons UI. */
+object MagicPointCodec {
+    fun parsePoints(raw: String?): List<HudTapPoint> = runCatching {
+        val values = JSONArray(raw ?: "[[50,50]]")
         (0 until minOf(values.length(), 10)).map { idx ->
             val p = values.getJSONArray(idx)
             val x = p.getInt(0)
@@ -68,11 +52,9 @@ class HudMagicBox(private val context: Context, private val scope: CoroutineScop
         }.filter { it.valid() }.ifEmpty { listOf(HudTapPoint()) }
     }.getOrDefault(listOf(HudTapPoint()))
 
-    fun setPoints(value: List<HudTapPoint>) {
-        stop()
-        mutablePoints.value = value.filter { it.valid() }.take(10).ifEmpty { listOf(HudTapPoint()) }
+    fun encodePoints(points: List<HudTapPoint>): String {
         val array = JSONArray()
-        mutablePoints.value.forEach {
+        points.filter { it.valid() }.take(10).ifEmpty { listOf(HudTapPoint()) }.forEach {
             val item = JSONArray()
             item.put(it.x)
             item.put(it.y)
@@ -81,13 +63,75 @@ class HudMagicBox(private val context: Context, private val scope: CoroutineScop
             item.put(it.delayMs)
             array.put(item)
         }
-        prefs.edit().putString("magic_points", array.toString()).apply()
+        return array.toString()
+    }
+}
+
+/** User-started, finite tap sequences. Screen/app/geometry changes stop the run; opening HUD pauses it. */
+class HudMagicBox(private val context: Context, private val scope: CoroutineScope, private val prefs: SharedPreferences) {
+    private val sharedHudPrefs = context.getSharedPreferences("lynx_hud_prefs", Context.MODE_PRIVATE)
+    private val mutableRunning = MutableStateFlow(false)
+    val running = mutableRunning.asStateFlow()
+    private val mutablePoints = MutableStateFlow(loadPoints())
+    val points = mutablePoints.asStateFlow()
+    private val mutableComboName = MutableStateFlow(
+        sharedHudPrefs.getString("hud_magic_name", null)
+            ?: prefs.getString("magic_name", "Kombo Cepat1")
+            ?: "Kombo Cepat1"
+    )
+    val comboName = mutableComboName.asStateFlow()
+    private val mutableInterval = MutableStateFlow(
+        (if (sharedHudPrefs.contains("hud_magic_interval")) sharedHudPrefs.getInt("hud_magic_interval", 1000)
+        else prefs.getInt("magic_interval", 1000)).coerceIn(100, 5000)
+    )
+    val interval = mutableInterval.asStateFlow()
+    private val mutablePackage = MutableStateFlow("")
+    val foreground = mutablePackage.asStateFlow()
+    @Volatile private var open = true
+    @Volatile private var width = 0
+    @Volatile private var height = 0
+    private var job: Job? = null
+    private val generation = AtomicLong()
+
+    private val sharedListener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
+        when (key) {
+            "hud_magic_points" -> {
+                stop()
+                mutablePoints.value = MagicPointCodec.parsePoints(sp.getString("hud_magic_points", null))
+            }
+            "hud_magic_interval" -> {
+                stop()
+                mutableInterval.value = sp.getInt("hud_magic_interval", 1000).coerceIn(100, 5000)
+            }
+            "hud_magic_name" -> {
+                mutableComboName.value = sp.getString("hud_magic_name", "Kombo Cepat1") ?: "Kombo Cepat1"
+            }
+        }
+    }
+
+    init {
+        sharedHudPrefs.registerOnSharedPreferenceChangeListener(sharedListener)
+    }
+
+    private fun loadPoints(): List<HudTapPoint> {
+        val raw = sharedHudPrefs.getString("hud_magic_points", null) ?: prefs.getString("magic_points", "[[50,50]]")
+        return MagicPointCodec.parsePoints(raw)
+    }
+
+    fun setPoints(value: List<HudTapPoint>) {
+        stop()
+        val sanitized = value.filter { it.valid() }.take(10).ifEmpty { listOf(HudTapPoint()) }
+        mutablePoints.value = sanitized
+        val encoded = MagicPointCodec.encodePoints(sanitized)
+        prefs.edit().putString("magic_points", encoded).apply()
+        sharedHudPrefs.edit().putString("hud_magic_points", encoded).apply()
     }
 
     fun setComboName(value: String) {
         val clean = value.trim().take(30).ifBlank { "Kombo Cepat1" }
         mutableComboName.value = clean
         prefs.edit().putString("magic_name", clean).apply()
+        sharedHudPrefs.edit().putString("hud_magic_name", clean).apply()
     }
 
     fun updatePoint(index: Int, x: Int, y: Int) {
@@ -115,6 +159,12 @@ class HudMagicBox(private val context: Context, private val scope: CoroutineScop
     fun setInterval(value: Int) {
         stop(); mutableInterval.value = value.coerceIn(100, 5000)
         prefs.edit().putInt("magic_interval", mutableInterval.value).apply()
+        sharedHudPrefs.edit().putInt("hud_magic_interval", mutableInterval.value).apply()
+    }
+
+    fun release() {
+        stop()
+        runCatching { sharedHudPrefs.unregisterOnSharedPreferenceChangeListener(sharedListener) }
     }
 
     fun update(pkg: String, hudOpen: Boolean, w: Int, h: Int) {

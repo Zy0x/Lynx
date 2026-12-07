@@ -10,6 +10,23 @@ import org.json.JSONObject
 
 data class HudAppSize(val width: Int, val height: Int)
 
+internal val DEFAULT_TIMER_PRESETS = listOf(30, 60, 120, 180)
+
+internal fun parseTimerPresetsCsv(raw: String?): List<Int> {
+    if (raw.isNullOrBlank()) return DEFAULT_TIMER_PRESETS
+    val parsed = raw.split(',').mapNotNull { it.trim().toIntOrNull()?.coerceIn(5, 1800) }
+    return if (parsed.size == 4) parsed else DEFAULT_TIMER_PRESETS
+}
+
+internal fun formatTimerPresetLabel(seconds: Int): String {
+    val s = seconds.coerceIn(5, 1800)
+    return when {
+        s < 60 -> "${s}s"
+        s % 60 == 0 -> "${s / 60}m"
+        else -> "${s / 60}m${s % 60}s"
+    }
+}
+
 data class HudPreferences(
     val pinned: Boolean = false,
     val selected: Set<String> = setOf("fps", "frame_time"),
@@ -30,7 +47,22 @@ data class HudPreferences(
     val glowEnabled: Boolean = true,
     val glowColorIndex: Int = 0,
     val floatingMaxWindows: Int = 4,
-    val floatingShowToolbar: Boolean = false
+    val floatingShowToolbar: Boolean = false,
+    val touchEsportsEnabled: Boolean = true,
+    val touchSamplingBoost: Boolean = true,
+    val netTurboEnabled: Boolean = false,
+    val netCellularStandby: Boolean = true,
+    val netTcpTuning: Boolean = true,
+    val macroCombosRaw: String? = null,
+    val magicComboName: String = "Kombo Cepat1",
+    val magicIntervalMs: Int = 1000,
+    val magicPointsRaw: String? = null,
+    val focusAutoSession: Boolean = false,
+    val focusAutoLevel: Int = 2,
+    val focusBlockHeadsUp: Boolean = true,
+    val awakeAutoSession: Boolean = false,
+    val brightnessLockAutoSession: Boolean = false,
+    val timerPresetsSec: List<Int> = DEFAULT_TIMER_PRESETS
 )
 
 class HudPreferencesStore(context: Context) {
@@ -67,11 +99,30 @@ class HudPreferencesStore(context: Context) {
         val glowColorIndex = prefs.getInt("hud_glow_color", 0).coerceIn(0, 2)
         val floatingMaxWindows = prefs.getInt("hud_floating_max_windows", 4).coerceIn(1, 4)
         val floatingShowToolbar = prefs.getBoolean("hud_floating_toolbar", false)
+        val touchEsports = prefs.getBoolean("hud_touch_esports", true)
+        val touchSampling = prefs.getBoolean("hud_touch_sampling", true)
+        val netTurbo = prefs.getBoolean("hud_net_turbo", false)
+        val netCellular = prefs.getBoolean("hud_net_cellular_standby", true)
+        val netTcp = prefs.getBoolean("hud_net_tcp_tuning", true)
+        val macroCombos = prefs.getString("hud_macro_combos_v2", null)
+        val magicName = prefs.getString("hud_magic_name", "Kombo Cepat1") ?: "Kombo Cepat1"
+        val magicInterval = prefs.getInt("hud_magic_interval", 1000).coerceIn(100, 5000)
+        val magicPoints = prefs.getString("hud_magic_points", null)
+        val focusAutoSession = prefs.getBoolean("hud_focus_auto_session", false)
+        val focusAutoLevel = prefs.getInt("hud_focus_auto_level", 2).coerceIn(1, 3)
+        val focusBlockHeadsUp = prefs.getBoolean("hud_focus_block_headsup", true)
+        val awakeAutoSession = prefs.getBoolean("hud_awake_auto_session", false)
+        val brightnessAutoSession = prefs.getBoolean("hud_brightness_lock_auto_session", false)
+        val timerPresets = parseTimerPresetsCsv(prefs.getString("hud_timer_presets_csv", null))
         return HudPreferences(
             pinned, selected, floating, engine, preset, wPct, hPct, dock, sizes,
             autoSkip, autoSkipSpeed, autoSkipBottom,
             autoSkipNarration, autoSkipHaptic, autoSkipManualTimeout, autoSkipCustomPackages,
-            glowEnabled, glowColorIndex, floatingMaxWindows, floatingShowToolbar
+            glowEnabled, glowColorIndex, floatingMaxWindows, floatingShowToolbar,
+            touchEsports, touchSampling, netTurbo, netCellular, netTcp,
+            macroCombos, magicName, magicInterval, magicPoints,
+            focusAutoSession, focusAutoLevel, focusBlockHeadsUp,
+            awakeAutoSession, brightnessAutoSession, timerPresets
         )
     }
 
@@ -200,5 +251,66 @@ class HudPreferencesStore(context: Context) {
 
     fun setGlowColorIndex(index: Int) {
         prefs.edit().putInt("hud_glow_color", index.coerceIn(0, 2)).apply()
+    }
+
+    fun setTouchEsportsEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("hud_touch_esports", enabled).apply()
+    }
+
+    fun setTouchSamplingBoost(enabled: Boolean) {
+        prefs.edit().putBoolean("hud_touch_sampling", enabled).apply()
+    }
+
+    fun setNetTurboEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("hud_net_turbo", enabled).apply()
+    }
+
+    fun setNetCellularStandby(enabled: Boolean) {
+        prefs.edit().putBoolean("hud_net_cellular_standby", enabled).apply()
+    }
+
+    fun setNetTcpTuning(enabled: Boolean) {
+        prefs.edit().putBoolean("hud_net_tcp_tuning", enabled).apply()
+    }
+
+    fun setMacroCombosRaw(raw: String) {
+        prefs.edit().putString("hud_macro_combos_v2", raw).apply()
+    }
+
+    fun setMagicComboName(name: String) {
+        prefs.edit().putString("hud_magic_name", name.trim().take(30).ifBlank { "Kombo Cepat1" }).apply()
+    }
+
+    fun setMagicIntervalMs(intervalMs: Int) {
+        prefs.edit().putInt("hud_magic_interval", intervalMs.coerceIn(100, 5000)).apply()
+    }
+
+    fun setMagicPointsRaw(raw: String) {
+        prefs.edit().putString("hud_magic_points", raw).apply()
+    }
+
+    fun setFocusAutoSession(enabled: Boolean) {
+        prefs.edit().putBoolean("hud_focus_auto_session", enabled).apply()
+    }
+
+    fun setFocusAutoLevel(level: Int) {
+        prefs.edit().putInt("hud_focus_auto_level", level.coerceIn(1, 3)).apply()
+    }
+
+    fun setFocusBlockHeadsUp(block: Boolean) {
+        prefs.edit().putBoolean("hud_focus_block_headsup", block).apply()
+    }
+
+    fun setAwakeAutoSession(enabled: Boolean) {
+        prefs.edit().putBoolean("hud_awake_auto_session", enabled).apply()
+    }
+
+    fun setBrightnessLockAutoSession(enabled: Boolean) {
+        prefs.edit().putBoolean("hud_brightness_lock_auto_session", enabled).apply()
+    }
+
+    fun setTimerPresetsSec(presets: List<Int>) {
+        val clean = if (presets.size == 4) presets.map { it.coerceIn(5, 1800) } else DEFAULT_TIMER_PRESETS
+        prefs.edit().putString("hud_timer_presets_csv", clean.joinToString(",")).apply()
     }
 }

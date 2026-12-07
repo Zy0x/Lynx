@@ -21,18 +21,47 @@ class HudNetworkStabilizer(
     private val scope: CoroutineScope,
     private val prefs: SharedPreferences
 ) {
-    private val mutableTurbo = MutableStateFlow(prefs.getBoolean("net_turbo_enabled", false))
+    private val sharedHudPrefs = context.getSharedPreferences("lynx_hud_prefs", Context.MODE_PRIVATE)
+    private val mutableTurbo = MutableStateFlow(
+        if (sharedHudPrefs.contains("hud_net_turbo")) sharedHudPrefs.getBoolean("hud_net_turbo", false)
+        else prefs.getBoolean("net_turbo_enabled", false)
+    )
     val turboEnabled = mutableTurbo.asStateFlow()
 
-    private val mutableCellularStandby = MutableStateFlow(prefs.getBoolean("net_cellular_standby", true))
+    private val mutableCellularStandby = MutableStateFlow(
+        if (sharedHudPrefs.contains("hud_net_cellular_standby")) sharedHudPrefs.getBoolean("hud_net_cellular_standby", true)
+        else prefs.getBoolean("net_cellular_standby", true)
+    )
     val cellularStandby = mutableCellularStandby.asStateFlow()
 
-    private val mutableTcpTuning = MutableStateFlow(prefs.getBoolean("net_tcp_tuning", true))
+    private val mutableTcpTuning = MutableStateFlow(
+        if (sharedHudPrefs.contains("hud_net_tcp_tuning")) sharedHudPrefs.getBoolean("hud_net_tcp_tuning", true)
+        else prefs.getBoolean("net_tcp_tuning", true)
+    )
     val tcpTuning = mutableTcpTuning.asStateFlow()
 
     private var wifiLock: WifiManager.WifiLock? = null
 
+    private val sharedListener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
+        when (key) {
+            "hud_net_turbo" -> {
+                val enabled = sp.getBoolean("hud_net_turbo", false)
+                mutableTurbo.value = enabled
+                applyNetworkTurbo(enabled)
+            }
+            "hud_net_cellular_standby" -> {
+                mutableCellularStandby.value = sp.getBoolean("hud_net_cellular_standby", true)
+                if (mutableTurbo.value) applyNetworkTurbo(true)
+            }
+            "hud_net_tcp_tuning" -> {
+                mutableTcpTuning.value = sp.getBoolean("hud_net_tcp_tuning", true)
+                if (mutableTurbo.value) applyNetworkTurbo(true)
+            }
+        }
+    }
+
     init {
+        sharedHudPrefs.registerOnSharedPreferenceChangeListener(sharedListener)
         if (mutableTurbo.value) {
             applyNetworkTurbo(true)
         }
@@ -41,12 +70,14 @@ class HudNetworkStabilizer(
     fun setTurboEnabled(enabled: Boolean) {
         mutableTurbo.value = enabled
         prefs.edit().putBoolean("net_turbo_enabled", enabled).apply()
+        sharedHudPrefs.edit().putBoolean("hud_net_turbo", enabled).apply()
         applyNetworkTurbo(enabled)
     }
 
     fun setCellularStandby(enabled: Boolean) {
         mutableCellularStandby.value = enabled
         prefs.edit().putBoolean("net_cellular_standby", enabled).apply()
+        sharedHudPrefs.edit().putBoolean("hud_net_cellular_standby", enabled).apply()
         if (mutableTurbo.value) {
             applyNetworkTurbo(true)
         }
@@ -55,6 +86,7 @@ class HudNetworkStabilizer(
     fun setTcpTuning(enabled: Boolean) {
         mutableTcpTuning.value = enabled
         prefs.edit().putBoolean("net_tcp_tuning", enabled).apply()
+        sharedHudPrefs.edit().putBoolean("hud_net_tcp_tuning", enabled).apply()
         if (mutableTurbo.value) {
             applyNetworkTurbo(true)
         }
@@ -108,6 +140,7 @@ class HudNetworkStabilizer(
     }
 
     fun release() {
+        runCatching { sharedHudPrefs.unregisterOnSharedPreferenceChangeListener(sharedListener) }
         runCatching {
             if (wifiLock?.isHeld == true) {
                 wifiLock?.release()

@@ -10,9 +10,16 @@ import com.noir.lynx.core.locale.LynxText as Text
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import com.noir.lynx.feature.hud.data.DEFAULT_TIMER_PRESETS
+import com.noir.lynx.feature.hud.data.formatTimerPresetLabel
 
 @Composable
-internal fun HudToolTimer(timerRemainingSec: Int, timerActivePreset: Int, onSetTimer: (Int) -> Unit) {
+internal fun HudToolTimer(
+    timerRemainingSec: Int,
+    timerActivePreset: Int,
+    presetSeconds: List<Int> = DEFAULT_TIMER_PRESETS,
+    onSetTimer: (Int) -> Unit
+) {
     // Magic Box · Cooldown Timer
     val mins = timerRemainingSec / 60
     val secs = timerRemainingSec % 60
@@ -50,12 +57,8 @@ internal fun HudToolTimer(timerRemainingSec: Int, timerActivePreset: Int, onSetT
             )
         }
 
-        val presets = listOf(
-            30 to "30s",
-            60 to "60s",
-            120 to "2m",
-            180 to "3m"
-        )
+        val presets = (if (presetSeconds.size == 4) presetSeconds else DEFAULT_TIMER_PRESETS)
+            .map { sec -> sec to formatTimerPresetLabel(sec) }
         HudAdaptiveGrid(presets.map { it.second }, maximum = 2) { index ->
             val (sec, label) = presets[index]
             HudChoice(label, timerRemainingSec > 0 && timerActivePreset == sec,
