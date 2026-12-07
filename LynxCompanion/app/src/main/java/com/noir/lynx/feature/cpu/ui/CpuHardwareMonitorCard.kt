@@ -180,12 +180,11 @@ fun CpuTelemetryHeroCard(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = BgSurfaceLowest,
-                    border = BorderStroke(0.6.dp, BorderSubtle)
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -279,18 +278,33 @@ fun CpuTelemetryHeroCard(
 
             HorizontalDivider(color = BorderSubtle, thickness = 0.8.dp)
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Status Inti CPU (${if (cores.isNotEmpty()) cores.size else 8} Inti)",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary
+                    )
+                    Text("Ketuk inti untuk kelola", fontSize = 11.sp, color = TextTertiary)
+                }
+                val hasPrime = uiState.clusters.any { it.role.contains("Prime", true) }
+                val hasMid = uiState.clusters.any { it.role.contains("Mid", true) }
+                val legendText = buildList {
+                    add("L: Hemat")
+                    if (hasMid) add("M: Menengah")
+                    add("B: Performa")
+                    if (hasPrime) add("P: Utama")
+                }.joinToString("  •  ")
                 Text(
-                    text = "Status Inti CPU (${if (cores.isNotEmpty()) cores.size else 8} Inti)",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = TextPrimary
+                    text = legendText,
+                    fontSize = 10.5.sp,
+                    color = TextTertiary
                 )
-                Text("Ketuk inti untuk kelola daya", fontSize = 11.sp, color = TextTertiary)
             }
 
             val rows = cores.chunked(4)
@@ -315,11 +329,10 @@ fun CpuTelemetryHeroCard(
 
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                            border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 74.dp)
+                                .heightIn(min = 68.dp)
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     if (core.coreId == 0) {
@@ -330,7 +343,7 @@ fun CpuTelemetryHeroCard(
                                 }
                         ) {
                             Column(
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Row(
@@ -354,20 +367,13 @@ fun CpuTelemetryHeroCard(
                                             )
                                         }
                                     }
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
-                                        ) {
-                                            Text(
-                                                text = roleBadge,
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = TextSecondary,
-                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 0.5.dp)
-                                            )
-                                        }
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(
+                                            text = roleBadge,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = TextTertiary
+                                        )
                                         Box(
                                             modifier = Modifier
                                                 .size(5.dp)
@@ -376,18 +382,16 @@ fun CpuTelemetryHeroCard(
                                         )
                                     }
                                 }
-                                Spacer(Modifier.height(3.dp))
+                                Spacer(Modifier.height(5.dp))
                                 Text(
-                                    text = if (core.isOnline) "${core.curFreqKhz / 1000}" else "Parkir",
-                                    fontSize = if (core.isOnline) 12.5.sp else 11.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    text = if (core.isOnline) "${core.curFreqKhz / 1000} MHz" else "Parkir",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
                                     fontFamily = FontFamily.Monospace,
-                                    color = if (core.isOnline) TextPrimary else SemanticDanger
+                                    color = if (core.isOnline) TextPrimary else SemanticDanger,
+                                    maxLines = 1
                                 )
-                                if (core.isOnline) {
-                                    Text("MHz", fontSize = 11.sp, color = TextSecondary, lineHeight = 12.sp)
-                                }
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(5.dp))
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()

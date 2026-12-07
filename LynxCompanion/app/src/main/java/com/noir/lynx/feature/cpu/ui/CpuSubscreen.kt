@@ -407,7 +407,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.tuningCpuCategoryItems(
             }
 
             item(key = "cpu_system_scheduler_card") {
-                var expandedScheduler by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
+                var expandedScheduler by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
                 var activeTooltip by remember { mutableStateOf<String?>(null) }
                 var pendingReset by remember { mutableStateOf(false) }
 

@@ -85,24 +85,7 @@ fun PlatformHardwareEngineCard(
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(
-            0.8.dp,
-            if (isExpanded) {
-                Brush.verticalGradient(
-                    listOf(
-                        primaryAccent.copy(alpha = 0.35f),
-                        MaterialTheme.colorScheme.outlineVariant
-                    )
-                )
-            } else {
-                Brush.verticalGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.outlineVariant,
-                        MaterialTheme.colorScheme.outlineVariant
-                    )
-                )
-            }
-        ),
+        border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
             .fillMaxWidth()
             .animateContentSize()
@@ -200,69 +183,59 @@ fun PlatformHardwareEngineCard(
 
                     // ── Sub-section 1: MediaTek DVFS Power Mode (Strictly when MediaTek DVFS node supported) ──
                     if (isMtk && schedInfo.isMtkPowerModeSupported) {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                            border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Column {
-                                    Text(
-                                        text = "Mode Daya Silikon (DVFS)",
-                                        color = TextPrimary,
-                                        fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    Text(
-                                        text = "Mengatur kurva voltase & agresivitas penskalaan frekuensi MediaTek",
-                                        color = TextSecondary,
-                                        fontSize = 11.sp,
-                                        lineHeight = 15.sp
-                                    )
-                                }
-
-                                val powerModes = listOf(
-                                    Triple(0, "Standar", primaryAccent),
-                                    Triple(1, "Hemat", primaryAccent),
-                                    Triple(3, "Performa", primaryAccent)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column {
+                                Text(
+                                    text = "Mode Daya Silikon (DVFS)",
+                                    color = TextPrimary,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold
                                 )
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
-                                        .padding(4.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    for ((modeVal, modeLabel, activeColor) in powerModes) {
-                                        val isSelected = schedInfo.mtkCpuPowerMode == modeVal
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .heightIn(min = 44.dp)
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(if (isSelected) activeColor.copy(alpha = 0.14f) else Color.Transparent)
-                                                .border(
-                                                    width = if (isSelected) 0.8.dp else 0.dp,
-                                                    color = if (isSelected) activeColor.copy(alpha = 0.42f) else Color.Transparent,
-                                                    shape = RoundedCornerShape(10.dp)
-                                                )
-                                                .clickable {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                    onMtkCpuPowerModeChange(modeVal)
-                                                },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = modeLabel,
-                                                color = if (isSelected) activeColor else TextSecondary,
-                                                fontSize = 11.5.sp,
-                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                                Text(
+                                    text = "Mengatur kurva voltase dan kecepatan respons frekuensi chipset MediaTek",
+                                    color = TextSecondary,
+                                    fontSize = 11.sp,
+                                    lineHeight = 15.sp
+                                )
+                            }
+
+                            val powerModes = listOf(
+                                Triple(0, "Standar", primaryAccent),
+                                Triple(1, "Hemat", primaryAccent),
+                                Triple(3, "Performa", primaryAccent)
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                for ((modeVal, modeLabel, activeColor) in powerModes) {
+                                    val isSelected = schedInfo.mtkCpuPowerMode == modeVal
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 44.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(if (isSelected) activeColor.copy(alpha = 0.14f) else Color.Transparent)
+                                            .border(
+                                                width = if (isSelected) 0.9.dp else 0.dp,
+                                                color = if (isSelected) activeColor.copy(alpha = 0.42f) else Color.Transparent,
+                                                shape = RoundedCornerShape(10.dp)
                                             )
-                                        }
+                                            .clickable {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                onMtkCpuPowerModeChange(modeVal)
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = modeLabel,
+                                            color = if (isSelected) activeColor else TextSecondary,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                                        )
                                     }
                                 }
                             }
@@ -348,55 +321,46 @@ fun PlatformHardwareEngineCard(
                             sortedDdrDesc.last()
                         } else 0
 
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                            border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.6.dp)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
-                                        Text(
-                                            text = "Frekuensi Bus Memori & Interkoneksi",
-                                            color = TextPrimary,
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                        Text(
-                                            text = if (isMtk) {
-                                                "Pita memori DRAM (DVFSRC) dan interkoneksi cache L3 CCI"
-                                            } else {
-                                                "Pita memori DDR/LLCC dan latensi cache controller Snapdragon"
-                                            },
-                                            color = TextSecondary,
-                                            fontSize = 11.sp,
-                                            lineHeight = 15.sp
-                                        )
-                                    }
-
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant)
-                                    ) {
-                                        Text(
-                                            text = liveBusTelemetryText,
-                                            color = TextSecondary,
-                                            fontSize = 10.5.sp,
-                                            fontFamily = FontFamily.Monospace,
-                                            fontWeight = FontWeight.SemiBold,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                        )
-                                    }
+                                Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
+                                    Text(
+                                        text = "Kecepatan Memori & Bus Data",
+                                        color = TextPrimary,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = if (isMtk) {
+                                            "Mengatur lebar jalur memori DRAM dan cache antar-kluster"
+                                        } else {
+                                            "Mengatur kecepatan transfer memori DDR dan latensi cache"
+                                        },
+                                        color = TextSecondary,
+                                        fontSize = 11.sp,
+                                        lineHeight = 15.sp
+                                    )
                                 }
+
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                ) {
+                                    Text(
+                                        text = liveBusTelemetryText,
+                                        color = TextSecondary,
+                                        fontSize = 10.5.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
 
                                 data class BusSegmentOption(
                                     val key: String,
@@ -470,14 +434,13 @@ fun PlatformHardwareEngineCard(
                                         }
                                     }
                                 }
-                            }
                         }
                     }
 
                     HorizontalDivider(
-                        color = BorderGlass.copy(alpha = 0.6f),
+                        color = MaterialTheme.colorScheme.outlineVariant,
                         thickness = 0.6.dp,
-                        modifier = Modifier.padding(vertical = 4.dp)
+                        modifier = Modifier.padding(vertical = 2.dp)
                     )
 
                     // ── Sub-section 3: Switch Toggles (Touch, Anti-Throttling, Thermal) ──
@@ -612,8 +575,7 @@ fun PlatformHardwareEngineCard(
                             onOpenDeveloperVerification?.invoke()
                         },
                         shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)

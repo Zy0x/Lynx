@@ -60,17 +60,17 @@ fun CpuSchedulerAccordion(
     val secondaryAccent = MaterialTheme.colorScheme.secondary
     val schedRot by animateFloatAsState(targetValue = if (expanded) 180f else 0f, label = "schedRot")
     val currentVal = uclampMin.toInt().coerceIn(0, 100)
-    val (activeZoneIndex, activeColor, activeDescription) = when {
-        currentVal <= 15 -> Triple(0, SemanticSafe, "Efisiensi baterai maksimal. Frekuensi naik bertahap sesuai beban aplikasi.")
-        currentVal <= 40 -> Triple(1, primaryAccent, "Respons sentuhan instan dan animasi layar halus tanpa membebani daya.")
-        currentVal <= 75 -> Triple(2, secondaryAccent, "Frekuensi melonjak cepat saat frame aktif untuk menjaga kestabilan FPS.")
-        else -> Triple(3, SemanticDanger, "Kapasitas tugas dipatok tinggi sejak awal agar beban berat tidak mengalami jeda.")
+    val (activeZoneIndex, activeZoneLabel, activeColor, activeDescription) = when {
+        currentVal <= 15 -> Tuple4Ui(0, "Hemat", SemanticSafe, "Efisiensi baterai maksimal. Frekuensi naik bertahap sesuai beban aplikasi.")
+        currentVal <= 40 -> Tuple4Ui(1, "Seimbang", primaryAccent, "Respons sentuhan instan dan animasi layar halus tanpa membebani daya.")
+        currentVal <= 75 -> Tuple4Ui(2, "Cepat", secondaryAccent, "Frekuensi melonjak cepat saat frame aktif untuk menjaga kestabilan FPS.")
+        else -> Tuple4Ui(3, "Maksimal", SemanticDanger, "Kapasitas tugas dipatok tinggi sejak awal agar beban berat tidak mengalami jeda.")
     }
 
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
@@ -89,7 +89,6 @@ fun CpuSchedulerAccordion(
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = primaryAccent.copy(alpha = 0.12f),
-                        border = BorderStroke(0.6.dp, primaryAccent.copy(alpha = 0.28f)),
                         modifier = Modifier.size(38.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -98,9 +97,9 @@ fun CpuSchedulerAccordion(
                     }
                     Spacer(Modifier.width(10.dp))
                     Column {
-                        Text("Penjadwal Tugas & Respons", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                        Text("Penjadwal Tugas & Respons", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
                         Text(
-                            text = "Boost $currentVal% • ${schedInfo.activeArchitectureMode.ifBlank { "EAS" }.uppercase()}",
+                            text = "Respons awal $currentVal% ($activeZoneLabel)",
                             fontSize = 11.sp,
                             color = TextSecondary
                         )
@@ -155,10 +154,10 @@ fun CpuSchedulerAccordion(
                     // Architecture Mode Selector
                     if (schedInfo.isModeSwitchSupported || schedInfo.isEasSwitchSupported) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Arsitektur Penjadwalan", fontSize = 11.5.sp, color = TextSecondary, fontWeight = FontWeight.SemiBold)
+                            Text("Gaya Penjadwalan", fontSize = 11.5.sp, color = TextSecondary, fontWeight = FontWeight.SemiBold)
                             val archModes = buildList {
-                                add(Triple("hmp", "HMP", primaryAccent))
-                                add(Triple("eas", "EAS", primaryAccent))
+                                add(Triple("hmp", "Klasik (HMP)", primaryAccent))
+                                add(Triple("eas", "Cerdas (EAS)", primaryAccent))
                                 if (schedInfo.isHybridSupported) add(Triple("hybrid", "Hybrid", primaryAccent))
                             }
                             val currentArch = schedInfo.activeArchitectureMode.lowercase()
@@ -171,8 +170,8 @@ fun CpuSchedulerAccordion(
                                     Surface(
                                         onClick = { onArchitectureModeChange(archKey) },
                                         shape = RoundedCornerShape(10.dp),
-                                        color = if (isSel) archColor.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerLowest,
-                                        border = BorderStroke(if (isSel) 0.9.dp else 0.6.dp, if (isSel) archColor.copy(alpha = 0.42f) else MaterialTheme.colorScheme.outlineVariant),
+                                        color = if (isSel) archColor.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer,
+                                        border = if (isSel) BorderStroke(0.9.dp, archColor.copy(alpha = 0.42f)) else null,
                                         modifier = Modifier.weight(1f).heightIn(min = 44.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
@@ -185,13 +184,13 @@ fun CpuSchedulerAccordion(
                     }
 
                     // Boost Slider Control
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Batas Bawah Utilitas Aplikasi Aktif", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                            Text("Kecepatan Respons Awal Aplikasi", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
                             Text("$currentVal%", fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = activeColor)
                         }
 
@@ -225,21 +224,17 @@ fun CpuSchedulerAccordion(
                         ) {
                             Text("Hemat", fontSize = 11.sp, color = if (activeZoneIndex == 0) SemanticSafe else TextTertiary)
                             Text("Seimbang", fontSize = 11.sp, color = if (activeZoneIndex == 1) primaryAccent else TextTertiary)
-                            Text("Performa", fontSize = 11.sp, color = if (activeZoneIndex == 2) secondaryAccent else TextTertiary)
+                            Text("Cepat", fontSize = 11.sp, color = if (activeZoneIndex == 2) secondaryAccent else TextTertiary)
                             Text("Maksimal", fontSize = 11.sp, color = if (activeZoneIndex == 3) SemanticDanger else TextTertiary)
                         }
 
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier.fillMaxWidth()
+                        Row(
+                            modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(activeColor))
-                                Spacer(Modifier.width(8.dp))
-                                Text(activeDescription, fontSize = 11.sp, color = TextSecondary, lineHeight = 15.5.sp)
-                            }
+                            Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(activeColor))
+                            Spacer(Modifier.width(8.dp))
+                            Text(activeDescription, fontSize = 11.sp, color = TextSecondary, lineHeight = 15.5.sp)
                         }
                     }
 
@@ -419,8 +414,8 @@ fun CpuIdleEfficiencyAccordion(
                                 Surface(
                                     onClick = { onSetCoreParkingMode(pKey) },
                                     shape = RoundedCornerShape(10.dp),
-                                    color = if (isSel) pColor.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerLowest,
-                                    border = BorderStroke(if (isSel) 0.9.dp else 0.6.dp, if (isSel) pColor.copy(alpha = 0.42f) else MaterialTheme.colorScheme.outlineVariant),
+                                    color = if (isSel) pColor.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer,
+                                    border = if (isSel) BorderStroke(0.9.dp, pColor.copy(alpha = 0.42f)) else null,
                                     modifier = Modifier.weight(1f).heightIn(min = 44.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
@@ -435,8 +430,7 @@ fun CpuIdleEfficiencyAccordion(
                     Surface(
                         onClick = onOpenCStateSheet,
                         shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        border = BorderStroke(0.8.dp, primaryAccent.copy(alpha = 0.38f)),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     ) {
                         Row(
@@ -587,8 +581,8 @@ fun CpuSetsIsolationAccordion(
                                 Surface(
                                     onClick = { onApplyCpuSetPreset(pKey) },
                                     shape = RoundedCornerShape(10.dp),
-                                    color = if (isSel) pColor.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerLowest,
-                                    border = BorderStroke(if (isSel) 0.9.dp else 0.6.dp, if (isSel) pColor.copy(alpha = 0.42f) else MaterialTheme.colorScheme.outlineVariant),
+                                    color = if (isSel) pColor.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer,
+                                    border = if (isSel) BorderStroke(0.9.dp, pColor.copy(alpha = 0.42f)) else null,
                                     modifier = Modifier.weight(1f).heightIn(min = 44.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
@@ -603,8 +597,7 @@ fun CpuSetsIsolationAccordion(
                     Surface(
                         onClick = onOpenCpuSetSheet,
                         shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        border = BorderStroke(0.8.dp, primaryAccent.copy(alpha = 0.38f)),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     ) {
                         Row(
@@ -640,6 +633,8 @@ fun CpuSetsIsolationAccordion(
         }
     }
 }
+
+private data class Tuple4Ui<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
 
 @Composable
 private fun CpuAccordionResetAction(

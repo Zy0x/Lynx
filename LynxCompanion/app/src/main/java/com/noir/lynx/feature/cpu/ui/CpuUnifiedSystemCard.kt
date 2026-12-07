@@ -12,11 +12,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.core.locale.LynxText as Text
@@ -32,18 +30,18 @@ internal fun resolveUclampPercent(info: SchedulerInfo): Float = when {
 }
 
 /**
- * Kartu Ringkasan & Preset Atomik Tab Sistem (Penjadwal, C-States, dan CPU Sets).
+ * Strip status tenang untuk Tab Sistem (menggantikan grid preset duplikat).
+ * Menghindari kebingungan antara profil utama di Tab Performa vs pengaturan sistem mendalam.
  */
 @Composable
 fun CpuSystemMasterHeaderCard(
     uiState: LynxUiState,
-    onApplyUnifiedPreset: (String) -> Unit,
+    @Suppress("UNUSED_PARAMETER") onApplyUnifiedPreset: (String) -> Unit = {},
     onResetToStandardProfile: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
     val primaryAccent = MaterialTheme.colorScheme.primary
-    val schedInfo = uiState.schedulerInfo
     val masterProfile = uiState.cpuComprehensiveProfile.lowercase()
     val masterLabel = when (masterProfile) {
         "battery" -> "Hemat Daya"
@@ -57,126 +55,70 @@ fun CpuSystemMasterHeaderCard(
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(
-            0.8.dp,
-            Brush.verticalGradient(
-                listOf(
-                    masterAccent.copy(alpha = 0.25f),
-                    MaterialTheme.colorScheme.outlineVariant
-                )
-            )
-        ),
+        border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f).padding(end = 8.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isModified) AccentOrange.copy(alpha = 0.14f) else masterAccent.copy(alpha = 0.12f),
+                    modifier = Modifier.size(38.dp)
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (isModified) AccentOrange.copy(alpha = 0.14f) else masterAccent.copy(alpha = 0.14f),
-                        border = BorderStroke(0.6.dp, if (isModified) AccentOrange.copy(alpha = 0.35f) else masterAccent.copy(alpha = 0.35f)),
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.SettingsSuggest,
-                                contentDescription = null,
-                                tint = if (isModified) AccentOrange else masterAccent,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text(
-                            text = "Sistem & Penjadwal Inti",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = TextPrimary
-                        )
-                        Text(
-                            text = if (isModified) "Parameter sistem disesuaikan manual" else "Selaras dengan profil $masterLabel",
-                            fontSize = 11.sp,
-                            color = if (isModified) AccentOrange else TextSecondary
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.SettingsSuggest,
+                            contentDescription = null,
+                            tint = if (isModified) AccentOrange else masterAccent,
+                            modifier = Modifier.size(19.dp)
                         )
                     }
                 }
-
-                if (isModified) {
-                    Surface(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onResetToStandardProfile()
-                        },
-                        shape = CircleShape,
-                        color = AccentOrange.copy(alpha = 0.14f),
-                        border = BorderStroke(0.6.dp, AccentOrange.copy(alpha = 0.42f)),
-                        modifier = Modifier.heightIn(min = 44.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(Icons.Default.Refresh, contentDescription = null, tint = AccentOrange, modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(5.dp))
-                            Text("Reset", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = AccentOrange)
-                        }
-                    }
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = if (isModified) "Penyetelan Sistem Kustom" else "Selaras dengan Profil $masterLabel",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isModified) AccentOrange else TextPrimary
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "Ketuk bagian di bawah untuk atur penjadwal, istirahat inti, dan prioritas tugas.",
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        color = TextSecondary
+                    )
                 }
             }
 
-            // 2x2 Harmonized System Presets Grid
-            val systemPresets = listOf(
-                Triple("battery", "Hemat Daya", primaryAccent),
-                Triple("balanced", "Seimbang", primaryAccent),
-                Triple("gaming", "Performa", primaryAccent),
-                Triple("extreme", "Ekstrem", SemanticDanger)
-            )
-            val activeSysKey = when {
-                schedInfo.activePreset.isNotBlank() -> schedInfo.activePreset.lowercase()
-                masterProfile in listOf("battery", "balanced", "performance", "gaming", "extreme") ->
-                    if (masterProfile == "performance") "gaming" else masterProfile
-                else -> "balanced"
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                systemPresets.chunked(2).forEach { rowPresets ->
+            if (isModified) {
+                Surface(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onResetToStandardProfile()
+                    },
+                    shape = CircleShape,
+                    color = AccentOrange.copy(alpha = 0.14f),
+                    modifier = Modifier.heightIn(min = 44.dp)
+                ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.Center
                     ) {
-                        rowPresets.forEach { (presetKey, presetLabel, presetColor) ->
-                            val isSelected = activeSysKey == presetKey || (presetKey == "gaming" && activeSysKey == "performance")
-                            Surface(
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onApplyUnifiedPreset(presetKey)
-                                },
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (isSelected) presetColor.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerLowest,
-                                border = BorderStroke(if (isSelected) 0.9.dp else 0.6.dp, if (isSelected) presetColor.copy(alpha = 0.42f) else MaterialTheme.colorScheme.outlineVariant),
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
-                                    Text(
-                                        text = presetLabel,
-                                        fontSize = 12.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) presetColor else TextSecondary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
+                        Icon(Icons.Default.Refresh, contentDescription = null, tint = AccentOrange, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("Reset", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = AccentOrange)
                     }
                 }
             }
@@ -189,7 +131,7 @@ fun CpuSystemMasterHeaderCard(
  */
 @Composable
 fun CpuUnifiedSystemCard(
-    context: Context,
+    @Suppress("UNUSED_PARAMETER") context: Context,
     uiState: LynxUiState,
     onApplySystemPreset: (String) -> Unit,
     onApplyCpuSetPreset: (String) -> Unit,
@@ -201,7 +143,7 @@ fun CpuUnifiedSystemCard(
     onArmPllModeChange: (Boolean) -> Unit,
     onSetIdleApplyOnBoot: (Boolean) -> Unit,
     onUclampChange: (Float, Float) -> Unit,
-    onMigrationChange: (Float, Float) -> Unit,
+    @Suppress("UNUSED_PARAMETER") onMigrationChange: (Float, Float) -> Unit,
     onArchitectureModeChange: (String) -> Unit = {},
     onTopAppPreferIdleChange: (Boolean) -> Unit = {},
     onWorkqueuePowerEfficientChange: (Boolean) -> Unit = {},
@@ -219,7 +161,7 @@ fun CpuUnifiedSystemCard(
     val cpuSets = uiState.cpuSets
     val clusters = uiState.clusters
 
-    var expandedScheduler by rememberSaveable { mutableStateOf(true) }
+    var expandedScheduler by rememberSaveable { mutableStateOf(false) }
     var expandedIdle by rememberSaveable { mutableStateOf(false) }
     var expandedCpuSets by rememberSaveable { mutableStateOf(false) }
 

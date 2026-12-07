@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.sp
 import com.noir.lynx.data.*
 
 /**
- * CpuMasterProfileCard — Pemilih Profil Performa Khusus CPU (Hemat Daya, Seimbang, Performa, Ekstrem).
+ * CpuMasterProfileCard — Pemilih Profil Performa CPU dengan hierarki tonal tenang.
  */
 @Composable
 fun CpuMasterProfileCard(
@@ -43,7 +43,7 @@ fun CpuMasterProfileCard(
     val primaryAccent = MaterialTheme.colorScheme.primary
 
     val standardProfiles = listOf(
-        Triple("battery", "Hemat Daya", Icons.Default.BatteryChargingFull),
+        Triple("battery", "Hemat", Icons.Default.BatteryChargingFull),
         Triple("balanced", "Seimbang", Icons.Default.Tune),
         Triple("performance", PERFORMA_LABEL, Icons.Default.Speed)
     )
@@ -59,43 +59,25 @@ fun CpuMasterProfileCard(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Profil Performa CPU",
+                    text = "Pilih Mode Cepat",
                     color = TextSecondary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.2.sp
                 )
-                Surface(
-                    shape = CircleShape,
-                    color = when {
-                        uiState.isCpuModified -> AccentOrange.copy(alpha = 0.14f)
-                        isGlobalAuto -> primaryAccent.copy(alpha = 0.14f)
-                        else -> MaterialTheme.colorScheme.surfaceContainerHigh
-                    },
-                    border = BorderStroke(
-                        0.6.dp,
-                        when {
-                            uiState.isCpuModified -> AccentOrange.copy(alpha = 0.35f)
-                            isGlobalAuto -> primaryAccent.copy(alpha = 0.35f)
-                            else -> MaterialTheme.colorScheme.outlineVariant
-                        }
-                    )
-                ) {
-                    Text(
-                        text = when {
-                            uiState.isCpuModified -> "Kustom"
-                            isGlobalAuto -> "Auto (AI)"
-                            else -> "Terintegrasi"
-                        },
-                        color = when {
-                            uiState.isCpuModified -> AccentOrange
-                            isGlobalAuto -> primaryAccent
-                            else -> TextSecondary
-                        },
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                    )
+                if (uiState.isCpuModified || isGlobalAuto) {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (uiState.isCpuModified) AccentOrange.copy(alpha = 0.14f) else primaryAccent.copy(alpha = 0.14f)
+                    ) {
+                        Text(
+                            text = if (uiState.isCpuModified) "Kustom" else "Auto (AI)",
+                            color = if (uiState.isCpuModified) AccentOrange else primaryAccent,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
                 }
             }
 
@@ -107,7 +89,6 @@ fun CpuMasterProfileCard(
                     },
                     shape = CircleShape,
                     color = AccentOrange.copy(alpha = 0.14f),
-                    border = BorderStroke(0.6.dp, AccentOrange.copy(alpha = 0.38f)),
                     modifier = Modifier.heightIn(min = 44.dp)
                 ) {
                     Row(
@@ -132,11 +113,11 @@ fun CpuMasterProfileCard(
             }
         }
 
-        // Master Profile Bento Card
+        // Master Profile Bento Card (no heavy inner borders)
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+            border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
@@ -149,10 +130,8 @@ fun CpuMasterProfileCard(
                 ) {
                     standardProfiles.forEach { (key, label, icon) ->
                         val isSelected = currentProfile == key || (key == "performance" && currentProfile == "gaming")
-                        val targetBg = if (isSelected) primaryAccent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerLowest
-                        val targetBorder = if (isSelected) primaryAccent.copy(alpha = 0.42f) else MaterialTheme.colorScheme.outlineVariant
+                        val targetBg = if (isSelected) primaryAccent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer
                         val animatedBg by animateColorAsState(targetBg, animationSpec = tween(150), label = "cpu_pill_bg_$key")
-                        val animatedBorder by animateColorAsState(targetBorder, animationSpec = tween(150), label = "cpu_pill_border_$key")
 
                         Surface(
                             onClick = {
@@ -164,12 +143,12 @@ fun CpuMasterProfileCard(
                                 .heightIn(min = 56.dp),
                             shape = RoundedCornerShape(14.dp),
                             color = animatedBg,
-                            border = BorderStroke(0.8.dp, animatedBorder)
+                            border = if (isSelected) BorderStroke(1.dp, primaryAccent.copy(alpha = 0.45f)) else null
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 4.dp, vertical = 9.dp),
+                                    .padding(horizontal = 4.dp, vertical = 10.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
@@ -177,9 +156,9 @@ fun CpuMasterProfileCard(
                                     imageVector = icon,
                                     contentDescription = localizedUiText(label),
                                     tint = if (isSelected) primaryAccent else TextSecondary,
-                                    modifier = Modifier.size(17.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(5.dp))
                                 Text(
                                     text = label,
                                     fontSize = 11.5.sp,
@@ -194,10 +173,8 @@ fun CpuMasterProfileCard(
 
                     // +1 Ekstrem Profile Pill
                     val isExtremeSelected = currentProfile == "extreme"
-                    val targetExtremeBg = if (isExtremeSelected) SemanticDanger.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerLowest
-                    val targetExtremeBorder = if (isExtremeSelected) SemanticDanger.copy(alpha = 0.42f) else MaterialTheme.colorScheme.outlineVariant
+                    val targetExtremeBg = if (isExtremeSelected) SemanticDanger.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer
                     val animatedExtremeBg by animateColorAsState(targetExtremeBg, animationSpec = tween(150), label = "cpu_extreme_bg")
-                    val animatedExtremeBorder by animateColorAsState(targetExtremeBorder, animationSpec = tween(150), label = "cpu_extreme_border")
 
                     Surface(
                         onClick = {
@@ -213,12 +190,12 @@ fun CpuMasterProfileCard(
                             .heightIn(min = 56.dp),
                         shape = RoundedCornerShape(14.dp),
                         color = animatedExtremeBg,
-                        border = BorderStroke(0.8.dp, animatedExtremeBorder)
+                        border = if (isExtremeSelected) BorderStroke(1.dp, SemanticDanger.copy(alpha = 0.45f)) else null
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 4.dp, vertical = 9.dp),
+                                .padding(horizontal = 4.dp, vertical = 10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
@@ -226,9 +203,9 @@ fun CpuMasterProfileCard(
                                 imageVector = Icons.Default.LocalFireDepartment,
                                 contentDescription = localizedUiText("Ekstrem"),
                                 tint = if (isExtremeSelected) SemanticDanger else TextSecondary,
-                                modifier = Modifier.size(17.dp)
+                                modifier = Modifier.size(18.dp)
                             )
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(5.dp))
                             Text(
                                 text = "Ekstrem",
                                 fontSize = 11.5.sp,
@@ -241,27 +218,20 @@ fun CpuMasterProfileCard(
                     }
                 }
 
-                // Description Ribbon
+                // Clean Description Text (no enclosing box border clutter)
                 val profileDesc = when (currentProfile) {
-                    "battery" -> "Membatasi puncak frekuensi kluster dan mengutamakan penghematan daya serta suhu dingin."
-                    "performance", "gaming" -> "Menaikkan batas frekuensi minimal kluster performa agar beban game tetap stabil."
-                    "extreme" -> "Mengunci seluruh kluster pada frekuensi tertinggi tanpa idle downclock. Gunakan pendingin eksternal."
-                    else -> "Menyeimbangkan efisiensi baterai dan responsivitas dinamis untuk pemakaian sehari-hari."
+                    "battery" -> "Membatasi frekuensi puncak agar baterai lebih awet dan perangkat tetap sejuk."
+                    "performance", "gaming" -> "Menaikkan responsivitas inti performa supaya frame rate tetap stabil saat bermain."
+                    "extreme" -> "Mengunci seluruh inti pada clock tertinggi tanpa jeda siaga. Gunakan pendingin eksternal."
+                    else -> "Menyeimbangkan penghematan daya dan kelancaran aplikasi harian secara otomatis."
                 }
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = profileDesc,
-                        fontSize = 11.5.sp,
-                        color = TextSecondary,
-                        lineHeight = 16.sp,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
-                    )
-                }
+                Text(
+                    text = profileDesc,
+                    fontSize = 11.5.sp,
+                    color = TextSecondary,
+                    lineHeight = 16.sp,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                )
             }
         }
     }
@@ -269,7 +239,7 @@ fun CpuMasterProfileCard(
     if (showExtremeConfirmDialog) {
         LynxConfirmDialog(
             title = "Konfirmasi Mode Ekstrem",
-            message = "Mode Ekstrem mengunci seluruh inti CPU pada frekuensi tertinggi dan menonaktifkan downclock saat siaga. Gunakan pendingin eksternal (phone cooler) untuk mencegah panas berlebih.",
+            message = "Mode Ekstrem mengunci seluruh inti CPU pada frekuensi tertinggi dan menonaktifkan penghematan siaga. Gunakan pendingin eksternal agar suhu tetap terkendali.",
             confirmLabel = "Tetap Aktifkan",
             onConfirm = {
                 showExtremeConfirmDialog = false
@@ -290,13 +260,13 @@ fun CpuClusterSectionHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 2.dp),
+            .padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = "Kontrol Kluster CPU",
+                text = "Penyetelan Lanjutan",
                 color = TextSecondary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -304,13 +274,12 @@ fun CpuClusterSectionHeader(
             )
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
+                color = MaterialTheme.colorScheme.surfaceContainerHigh
             ) {
                 Text(
-                    text = "$clusterCount Kluster",
+                    text = "$clusterCount Kluster • Ketuk untuk atur",
                     color = TextSecondary,
-                    fontSize = 11.sp,
+                    fontSize = 10.5.sp,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                 )
@@ -324,14 +293,14 @@ fun CpuClustersEmptyCard(modifier: Modifier = Modifier) {
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
-            Text("Kontrol Hardware Tidak Tersedia", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+            Text("Kontrol Kluster Tidak Tersedia", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "Pengaturan frekuensi per-kluster tidak diekspos atau dibatasi oleh kernel OEM perangkat ini.",
+                text = "Pengaturan frekuensi per-kluster tidak diekspos atau dibatasi oleh kernel perangkat ini.",
                 fontSize = 11.5.sp,
                 color = TextSecondary,
                 lineHeight = 16.sp

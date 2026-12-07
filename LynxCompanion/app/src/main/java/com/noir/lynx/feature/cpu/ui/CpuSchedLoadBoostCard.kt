@@ -58,26 +58,20 @@ fun CpuSchedLoadBoostCard(
     }
 
     val presetLabel = when (detectedPreset) {
-        "anti_inversion" -> "Anti-Inversi Kapasitas"
-        "performance" -> "Prioritas Inti Performa"
-        "battery" -> "Hemat Baterai"
+        "anti_inversion" -> "Fokus Kinerja"
+        "performance" -> "Prioritas Big"
+        "battery" -> "Hemat Daya"
         "balanced" -> "Seimbang"
-        else -> "Kustom ($curLittle / $curBig)"
+        else -> "Kustom"
     }
 
     val primaryAccent = MaterialTheme.colorScheme.primary
     val presetColor = primaryAccent
 
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier.fillMaxWidth()
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
             // Header: Title & Active Badge
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -91,7 +85,6 @@ fun CpuSchedLoadBoostCard(
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = presetColor.copy(alpha = 0.14f),
-                        border = BorderStroke(0.6.dp, presetColor.copy(alpha = 0.35f)),
                         modifier = Modifier.size(34.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -106,25 +99,28 @@ fun CpuSchedLoadBoostCard(
                     Spacer(Modifier.width(8.dp))
                     Column {
                         Text(
-                            text = stringResource(R.string.cpu_sched_load_boost_title),
+                            text = "Prioritas Inti Performa",
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = TextPrimary
                         )
                         Text(
-                            text = "Little: $curLittle • Big: $curBig",
+                            text = when (detectedPreset) {
+                                "anti_inversion" -> "Dorong beban berat langsung ke inti kencang"
+                                "performance" -> "Lebih cepat berpindah ke inti performa"
+                                "battery" -> "Pertahankan beban ringan di inti efisien"
+                                "balanced" -> "Distribusi otomatis bawaan sistem"
+                                else -> "Pengaturan manual (Little $curLittle • Big $curBig)"
+                            },
                             fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Medium,
-                            color = presetColor
+                            color = TextSecondary
                         )
                     }
                 }
 
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant)
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
                 ) {
                     Text(
                         text = presetLabel,
@@ -136,25 +132,12 @@ fun CpuSchedLoadBoostCard(
                 }
             }
 
-            Text(
-                text = stringResource(R.string.cpu_sched_load_boost_desc),
-                fontSize = 11.5.sp,
-                lineHeight = 16.sp,
-                color = TextSecondary
-            )
-
-            HorizontalDivider(
-                color = BorderGlass.copy(alpha = 0.6f),
-                thickness = 0.6.dp,
-                modifier = Modifier.padding(vertical = 2.dp)
-            )
-
             // 2x2 Tactile Bias Pills (>= 48dp touch targets)
             val biasOptions = listOf(
-                Tuple4("anti_inversion", "Anti-Inversi", "-10 / +20", primaryAccent, -10, 20),
-                Tuple4("performance", "Performa Big", "-6 / +15", primaryAccent, -6, 15),
-                Tuple4("balanced", "Seimbang", "0 / 0", primaryAccent, 0, 0),
-                Tuple4("battery", "Hemat Daya", "-6 / -6", primaryAccent, -6, -6)
+                Tuple4("anti_inversion", "Fokus Kinerja", "Inti Big Instan", primaryAccent, -10, 20),
+                Tuple4("performance", "Respons Cepat", "Prioritas Big", primaryAccent, -6, 15),
+                Tuple4("balanced", "Seimbang", "Otomatis Sistem", primaryAccent, 0, 0),
+                Tuple4("battery", "Hemat Daya", "Utamakan Efisien", primaryAccent, -6, -6)
             )
 
             Column(
@@ -227,7 +210,6 @@ fun CpuSchedLoadBoostCard(
                     },
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.heightIn(min = 44.dp)
                 ) {
                     Row(
@@ -242,7 +224,7 @@ fun CpuSchedLoadBoostCard(
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = "Kustom Angka Bias",
+                            text = "Atur Nilai Manual",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Medium,
                             color = TextSecondary
@@ -251,7 +233,7 @@ fun CpuSchedLoadBoostCard(
                 }
             }
         }
-    }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.6.dp)
 
     if (showCustomDialog) {
         SchedLoadBoostCustomDialog(
