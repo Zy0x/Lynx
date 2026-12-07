@@ -302,6 +302,83 @@ internal object LynxGraphicsEngineRepository {
         } catch (e: Exception) { false }
     }
 
+    val GAME_UNLOCK_PRESETS: List<GameUnlockPreset> = listOf(
+        GameUnlockPreset(
+            id = "none",
+            label = "Nonaktif",
+            manufacturer = "",
+            brand = "",
+            model = "",
+            device = "",
+            product = "",
+            note = "Identitas perangkat bawaan HP"
+        ),
+        GameUnlockPreset(
+            id = "rog8",
+            label = "ROG Phone 8 Pro",
+            manufacturer = "asus",
+            brand = "asus",
+            model = "ASUS_AI2401",
+            device = "AI2401",
+            product = "WW_AI2401",
+            note = "Rekomendasi 120Hz Ultra MLBB, PUBG, CODM & HoK"
+        ),
+        GameUnlockPreset(
+            id = "xiaomi14",
+            label = "Xiaomi 14 Pro",
+            manufacturer = "Xiaomi",
+            brand = "Xiaomi",
+            model = "23116PN5BC",
+            device = "shennong",
+            product = "shennong",
+            note = "Buka opsi 120Hz/High Frame Rate MLBB & HoK"
+        ),
+        GameUnlockPreset(
+            id = "s24u",
+            label = "Galaxy S24 Ultra",
+            manufacturer = "samsung",
+            brand = "samsung",
+            model = "SM-S928B",
+            device = "e3q",
+            product = "e3qxxx",
+            note = "Preset flagship universal untuk 120Hz & Ultra Graphics"
+        ),
+        GameUnlockPreset(
+            id = "iqoo12",
+            label = "iQOO 12",
+            manufacturer = "vivo",
+            brand = "vivo",
+            model = "V2307A",
+            device = "PD2307",
+            product = "PD2307",
+            note = "Optimasi MOBA & Battle Royale Frame Rate Tinggi"
+        ),
+        GameUnlockPreset(
+            id = "oneplus12",
+            label = "OnePlus 12",
+            manufacturer = "OnePlus",
+            brand = "OnePlus",
+            model = "PJD110",
+            device = "OP5929L1",
+            product = "PJD110",
+            note = "Alternatif flagship 120Hz jika game membatasi vendor"
+        )
+    )
+
+    fun findUnlockPreset(id: String): GameUnlockPreset? =
+        GAME_UNLOCK_PRESETS.firstOrNull { it.id == id && it.id != "none" }
+
+    suspend fun detectZygiskActive(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val out = Shell.cmd(
+                "(pidof zygiskd zygiskd32 zygiskd64 >/dev/null 2>&1 || pgrep -f 'zygisk|rezygisk' >/dev/null 2>&1) && echo active || echo inactive"
+            ).exec().out.joinToString("").trim()
+            out == "active"
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     suspend fun readPerAppGraphicsRules(context: Context): List<PerAppGraphicsRule> = withContext(Dispatchers.IO) {
         try {
             val optInStr = Shell.cmd("settings get global game_driver_opt_in_apps 2>/dev/null").exec().out.joinToString("").trim()
@@ -315,7 +392,8 @@ internal object LynxGraphicsEngineRepository {
             val angleList = angleSelection.filterValues { it == "angle" }.keys.toList()
 
             val file = File(context.filesDir, "per_app_graphics.json")
-            val savedMeta = mutableMapOf<String, Int>()
+            val savedRr = mutableMapOf<String, Int>()
+            val savedUnlock = mutableMapOf<String, String>()
             if (file.exists()) {
                 try {
                     val json = org.json.JSONArray(file.readText())
@@ -323,12 +401,29 @@ internal object LynxGraphicsEngineRepository {
                         val obj = json.getJSONObject(i)
                         val pkg = obj.optString("packageName")
                         val rr = obj.optInt("targetRefreshRate", 0)
-                        if (pkg.isNotBlank()) savedMeta[pkg] = rr
+                        val preset = obj.optString("fpsUnlockPreset", "none").ifBlank { "none" }
+                        if (pkg.isNotBlank()) {
+                            savedRr[pkg] = rr
+                            if (preset != "none") savedUnlock[pkg] = preset
+                        }
                     }
                 } catch (_: Exception) {}
             }
 
-            val allPkgs = (optInList + prereleaseList + angleList + savedMeta.keys).distinct().filter { it.isNotBlank() }
+            // Fallback sync from module game_unlocker.conf so external/CLI rules also show up in LynxCompanion
+            val confOut = Shell.cmd("cat /data/adb/modules/Lynx/game_unlocker.conf 2>/dev/null").exec().out
+            for (line in confOut) {
+                val trimmed = line.trim()
+                if (trimmed.isBlank() || trimmed.startsWith("#")) continue
+                val parts = trimmed.split("|")
+                if (parts.size >= 2 && parts[0].isNotBlank() && !savedUnlock.containsKey(parts[0])) {
+                    savedUnlock[parts[0].trim()] = parts[1].trim()
+                }
+            }
+
+            val allPkgs = (optInList + prereleaseList + angleList + savedRr.keys + savedUnlock.keys)
+                .distinct()
+                .filter { it.isNotBlank() }
             val pm = context.packageManager
 
             allPkgs.map { pkg ->
@@ -344,13 +439,15 @@ internal object LynxGraphicsEngineRepository {
                     else -> "default"
                 }
                 val useAngle = angleList.contains(pkg)
-                val rr = savedMeta[pkg] ?: 0
+                val rr = savedRr[pkg] ?: 0
+                val unlockPreset = savedUnlock[pkg] ?: "none"
                 PerAppGraphicsRule(
                     packageName = pkg,
                     appName = appName,
                     driverType = driverType,
                     useAngle = useAngle,
-                    targetRefreshRate = rr
+                    targetRefreshRate = rr,
+                    fpsUnlockPreset = unlockPreset
                 )
             }
         } catch (_: Exception) {
@@ -370,11 +467,48 @@ internal object LynxGraphicsEngineRepository {
         rules.filter { it.useAngle }.forEach { mergedSelection[it.packageName] = "angle" }
         val (anglePkgsVal, angleDriversVal) = formatAngleSelectionPairs(mergedSelection)
 
+        val unlockerLines = rules.mapNotNull { r ->
+            val preset = findUnlockPreset(r.fpsUnlockPreset) ?: return@mapNotNull null
+            "${r.packageName}|${preset.id}|${preset.manufacturer}|${preset.brand}|${preset.model}|${preset.device}|${preset.product}"
+        }
+        val unlockerPayload = if (unlockerLines.isEmpty()) {
+            "# Lynx Universal Per-App 120Hz & Ultra Graphics Unlocker\n"
+        } else {
+            "# Lynx Universal Per-App 120Hz & Ultra Graphics Unlocker\n" + unlockerLines.joinToString("\n") + "\n"
+        }
+
+        val overlayCmds = StringBuilder()
+        val prevOverlayPkgs = Shell.cmd("device_config list game_overlay 2>/dev/null | cut -d= -f1").exec().out
+            .map { it.trim() }.filter { it.isNotBlank() }
+        val activeOverlayRules = rules.associateBy { it.packageName }
+        for (oldPkg in prevOverlayPkgs) {
+            val r = activeOverlayRules[oldPkg]
+            if (r == null || (r.targetRefreshRate < 90 && r.fpsUnlockPreset == "none")) {
+                overlayCmds.append("device_config delete game_overlay '").append(oldPkg).append("' 2>/dev/null\n")
+            }
+        }
+        for (r in rules) {
+            if (r.targetRefreshRate >= 90 || r.fpsUnlockPreset != "none") {
+                val fpsVal = if (r.targetRefreshRate > 0) r.targetRefreshRate else 120
+                overlayCmds.append("device_config put game_overlay '").append(r.packageName)
+                    .append("' 'mode=2,fps=").append(fpsVal).append("' 2>/dev/null\n")
+                overlayCmds.append("cmd game mode performance '").append(r.packageName).append("' 2>/dev/null\n")
+            }
+        }
+
         val script = """
             settings put global game_driver_opt_in_apps '$optInVal'
             settings put global game_driver_prerelease_opt_in_apps '$prereleaseVal'
             settings put global angle_gl_driver_selection_pkgs '$anglePkgsVal'
             settings put global angle_gl_driver_selection_values '$angleDriversVal'
+            if [ -d /data/adb/modules/Lynx ]; then
+                cat <<'LYNX_UNLOCK_EOF' > /data/adb/modules/Lynx/game_unlocker.conf
+$unlockerPayload
+LYNX_UNLOCK_EOF
+                chmod 644 /data/adb/modules/Lynx/game_unlocker.conf 2>/dev/null
+                chcon u:object_r:system_file:s0 /data/adb/modules/Lynx/game_unlocker.conf 2>/dev/null
+            fi
+            $overlayCmds
             echo ok
         """.trimIndent()
         Shell.cmd(script).exec()
@@ -388,6 +522,7 @@ internal object LynxGraphicsEngineRepository {
             obj.put("driverType", r.driverType)
             obj.put("useAngle", r.useAngle)
             obj.put("targetRefreshRate", r.targetRefreshRate)
+            obj.put("fpsUnlockPreset", r.fpsUnlockPreset)
             json.put(obj)
         }
         file.writeText(json.toString(2))

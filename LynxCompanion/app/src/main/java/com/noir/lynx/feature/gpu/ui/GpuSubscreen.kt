@@ -209,6 +209,9 @@ fun LazyListScope.tuningGpuCategoryItems(
                     badge = "GAME & EMULATOR HUB",
                     defaultExpanded = false
                 ) {
+                    val isZygiskActive by produceState<Boolean?>(initialValue = null) {
+                        value = com.noir.lynx.data.LynxGraphicsEngineRepository.detectZygiskActive()
+                    }
                     PerAppGraphicsHubCard(
                         rules = uiState.perAppGraphicsRules,
                         installedApps = uiState.installedAppList,
@@ -217,7 +220,8 @@ fun LazyListScope.tuningGpuCategoryItems(
                         isGameDriverSupported = graphics.isGameDriverSupported,
                         installedDriverPackages = graphics.installedDriverPackages,
                         onSaveRule = { rule -> viewModel.savePerAppGraphicsRule(rule, context) },
-                        onDeleteRule = { pkg -> viewModel.deletePerAppGraphicsRule(pkg, context) }
+                        onDeleteRule = { pkg -> viewModel.deletePerAppGraphicsRule(pkg, context) },
+                        isZygiskActive = isZygiskActive
                     )
                 }
             }

@@ -331,7 +331,9 @@ impl DisplayController {
             Self::write_opt("/proc/sys/kernel/sched_wakeup_granularity_ns", &wakeup_gran_ns.to_string());
             Self::write_opt("/proc/sys/kernel/sched_migration_cost_ns", "1000000");
             // Keep NT36672C SPI at verified 15MHz (20MHz degrades flex signal integrity to fw_ver=0xFF)
-            Self::write_opt("/proc/nvt_spi_speed", "15000000");
+            if std::fs::read_to_string("/proc/nvt_spi_speed").ok().map(|s| s.trim().to_string()).as_deref() != Some("15000000") {
+                Self::write_opt("/proc/nvt_spi_speed", "15000000");
+            }
             let _ = Self::run_cmd("setprop", &["persist.sys.sf.disable_hwc_overlays", "0"]);
             // Un-trap HWC composer@2.1 across all non-prime cores & elevate VSyncThread_0 to SCHED_FIFO
             crate::subsystems::game::GameController::prioritize_surfaceflinger(-20);

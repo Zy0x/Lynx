@@ -440,11 +440,15 @@ set_perm_recursive "$MODPATH/system/bin" 0 0 0755 0755
 set_perm_recursive "$MODPATH/core" 0 0 0755 0644
 [ -d "$MODPATH/platforms" ] && set_perm_recursive "$MODPATH/platforms" 0 0 0755 0644
 set_perm_recursive "$MODPATH/webroot" 0 0 0755 0644
+[ -d "$MODPATH/zygisk" ] && set_perm_recursive "$MODPATH/zygisk" 0 0 0755 0644
+[ -f "$MODPATH/game_unlocker.conf" ] && chmod 644 "$MODPATH/game_unlocker.conf" 2>/dev/null
 chmod 755 "$MODPATH/post-fs-data.sh" "$MODPATH/service.sh" "$MODPATH/uninstall.sh" "$MODPATH/action.sh" "$MODPATH/core/audio_policy_guard.sh" "$MODPATH/core/freezer_profile_guard.sh" 2>/dev/null
 
 # Enforce clean system_file SELinux context
 chcon -R u:object_r:system_file:s0 "$MODPATH/system" 2>/dev/null
 chcon -R u:object_r:system_file:s0 "$MODPATH/core" 2>/dev/null
+chcon -R u:object_r:system_file:s0 "$MODPATH/zygisk" 2>/dev/null
+chcon u:object_r:system_file:s0 "$MODPATH/game_unlocker.conf" 2>/dev/null
 
 # Reconcile dynamic Zygote/USAP safety state on install/upgrade (graceful if host ABI differs)
 if [ -x "$MODPATH/system/bin/lynxd" ]; then

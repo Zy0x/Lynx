@@ -464,27 +464,36 @@ impl DaemonRunner {
                     let game_pid = fg_app.as_ref().and_then(|app| {
                         crate::subsystems::GameController::find_pid_for_package(&app.package)
                     });
-                    crate::subsystems::GameController::game_on(game_pid);
+                    crate::subsystems::GameController::game_on_for_package(fg_pkg.as_deref(), game_pid);
+                    let active_pid = fg_pkg
+                        .as_deref()
+                        .and_then(crate::subsystems::GameController::find_pid_for_package)
+                        .or(game_pid);
                     game_boost_active = true;
                     game_boost_pkg = fg_pkg;
-                    game_boost_pid = game_pid;
-                    game_boost_recheck_at = Some(now + 8);
+                    game_boost_pid = active_pid;
+                    game_boost_recheck_at = Some(now + 6);
                     game_mem_guard_at = Some(now + 10);
                 } else if game_boost_pid.is_none() {
-                    if let Some(pid) = fg_app.as_ref().and_then(|app| {
-                        crate::subsystems::GameController::find_pid_for_package(&app.package)
-                    }) {
-                        crate::subsystems::GameController::optimize_pid(pid);
-                        game_boost_pid = Some(pid);
-                        game_boost_recheck_at = Some(now + 6);
+                    if let Some(ref pkg) = game_boost_pkg {
+                        if let Some(pid) = crate::subsystems::GameController::promote_package_to_top_app(pkg) {
+                            game_boost_pid = Some(pid);
+                            game_boost_recheck_at = Some(now + 6);
+                        }
                     }
                 } else if game_boost_recheck_at.map(|ts| now >= ts).unwrap_or(false) {
-                    if let Some(pid) = game_boost_pid {
+                    if let Some(ref pkg) = game_boost_pkg {
+                        if let Some(primary_pid) = crate::subsystems::GameController::promote_package_to_top_app(pkg) {
+                            game_boost_pid = Some(primary_pid);
+                        } else if let Some(pid) = game_boost_pid {
+                            crate::subsystems::GameController::optimize_pid(pid);
+                        }
+                    } else if let Some(pid) = game_boost_pid {
                         crate::subsystems::GameController::optimize_pid(pid);
                     }
-                    // Keep periodic thread quarantine & uclamp sweeps lightweight (12s steady-state)
-                    // to avoid scanning 200+ /proc/<pid>/task/* entries every 4s during active combat.
-                    game_boost_recheck_at = Some(now + 12);
+                    // Keep periodic thread quarantine & multi-process child promotion sweeps lightweight (10s steady-state)
+                    // to catch late-spawning `:UnityKillsMe` / `:render` processes without starving combat.
+                    game_boost_recheck_at = Some(now + 10);
                 }
                 if game_mem_guard_at.map(|ts| now >= ts).unwrap_or(false) {
                     let mut triggered = false;
@@ -561,7 +570,7 @@ impl DaemonRunner {
                             ));
                         }
                     } else {
-                        let _ = crate::subsystems::GameController::ensure_sd_uhs_96mhz_if_cool(390);
+                        let _ = crate::subsystems::GameController::ensure_sd_uhs_96mhz_if_cool(385);
                     }
                     if reniced > 0 || moved > 0 {
                         Logger::info(format!(

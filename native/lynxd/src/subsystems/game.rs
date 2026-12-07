@@ -11,6 +11,8 @@ use crate::utils::Logger;
 
 pub struct GameController;
 
+static LAST_GX_TOP_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
 const GAME_LIBS: &str = "com.HoYoverse., com.HoYoverse.hkrpgoversea, com.miHoYo., com.miHoYo.GenshinImpact, com.activision., com.epicgames, com.dts., UnityMain, libunity.so, libil2cpp.so, libmain.so, libcri_vip_unity.so, libopus.so, libxlua.so, libUE4.so, libAsphalt9.so, libnative-lib.so, libRiotGamesApi.so, libResources.so, libagame.so, libapp.so, libflutter.so, libMSDKCore.so, libFIFAMobileNeon.so, libUnreal.so, libEOSSDK.so, libcocos2dcpp.so, libfb.so";
 
 impl GameController {
@@ -29,6 +31,12 @@ impl GameController {
 
     /// Engages aggressive low-latency game optimizations across scheduler, touch, render pipeline, and thermal guards.
     pub fn game_on(top_pid: Option<u32>) -> String {
+        Self::game_on_for_package(None, top_pid)
+    }
+
+    /// Package-aware Game Mode entry that also promotes all child/sub-processes (e.g. `:UnityKillsMe`)
+    /// out of `foreground` into `top-app` so multi-process engines get Big/Prime cores.
+    pub fn game_on_for_package(pkg: Option<&str>, top_pid: Option<u32>) -> String {
         // 1. Freeze OEM background throttlers, mark active game early for display touch guard,
         //    & engage optional game-only DevOpts (auto blurs / bg process limit / heads-up suppress)
         ThermalController::freeze_oem_throttlers();
@@ -481,14 +489,47 @@ impl GameController {
         }
         Self::prioritize_surfaceflinger(-10);
 
-        let pid_msg = if let Some(pid) = top_pid {
-            Self::optimize_pid(pid);
+        let mut resolved_pid = pkg.and_then(Self::promote_package_to_top_app);
+        if resolved_pid.is_none() {
+            if let Some(pid) = top_pid {
+                Self::optimize_pid(pid);
+                resolved_pid = Some(pid);
+            }
+        }
+        let pid_msg = if let Some(pid) = resolved_pid {
             format!(" [PID {} optimized]", pid)
         } else {
             String::new()
         };
 
         format!("Game Mode successfully engaged (UClamp: {}%, SchedLib, Audio MMAP, TouchBoost).{}", min_ratio, pid_msg)
+    }
+
+    /// Pure policy decision for whether to reprobe external MicroSD (`48` for 24MHz DS recovery,
+    /// `96` for SDR104 UHS recovery) under thermal, cooldown, and boot-attempt safety limits.
+    pub(crate) fn resolve_sd_reprobe_target(
+        state_str: &str,
+        bat_temp_decideg: i32,
+        max_batt_decideg: i32,
+        attempts: u32,
+        elapsed_since_last: u64,
+    ) -> Option<&'static str> {
+        if attempts >= 4 {
+            return None;
+        }
+        if state_str.contains("hs=0") {
+            if bat_temp_decideg <= 410 && elapsed_since_last >= 180 {
+                return Some("48");
+            }
+            return None;
+        }
+        if state_str.contains("sdr104=0")
+            && bat_temp_decideg <= max_batt_decideg
+            && elapsed_since_last >= 300
+        {
+            return Some("96");
+        }
+        None
     }
 
     /// Pure policy decision for whether to reprobe external MicroSD back to 96MHz SDR104.
@@ -499,14 +540,17 @@ impl GameController {
         attempts: u32,
         elapsed_since_last: u64,
     ) -> bool {
-        state_str.contains("sdr104=0")
-            && attempts < 2
-            && bat_temp_decideg <= max_batt_decideg
-            && elapsed_since_last >= 300
+        Self::resolve_sd_reprobe_target(
+            state_str,
+            bat_temp_decideg,
+            max_batt_decideg,
+            attempts,
+            elapsed_since_last,
+        ) == Some("96")
     }
 
-    /// Safely restores external MicroSD from half-speed 48MHz fallback back to 96MHz SDR104 (~44 MB/s)
-    /// when not actively gaming, with a 300s cooldown, max 2 attempts per boot, and thermal ceiling guard.
+    /// Safely restores external MicroSD out of 24MHz Default-Speed (`-> 48MHz HS`) or 48MHz HS (`-> 96MHz SDR104`)
+    /// when not actively gaming, with cooldowns, max 4 attempts per boot, and thermal ceiling guards.
     pub fn ensure_sd_uhs_96mhz_if_cool(max_batt_decideg: i32) -> bool {
         static LAST_SD_REPROBE_SECS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         static SD_REPROBE_ATTEMPTS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
@@ -529,21 +573,22 @@ impl GameController {
             .ok()
             .and_then(|s| s.trim().parse::<i32>().ok())
             .unwrap_or(350);
-        if !Self::should_reprobe_sd_uhs(&state, bat_temp, max_batt_decideg, attempts, elapsed) {
+        let Some(target) = Self::resolve_sd_reprobe_target(&state, bat_temp, max_batt_decideg, attempts, elapsed) else {
             return false;
-        }
+        };
         LAST_SD_REPROBE_SECS.store(now_secs, std::sync::atomic::Ordering::Relaxed);
         let attempt_num = SD_REPROBE_ATTEMPTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+        let desc = if target == "48" { "48MHz HS" } else { "96MHz SDR104" };
         Logger::info(format!(
-            "[SD-UHS] MicroSD in 48MHz fallback (batt {:.1}°C <= {:.1}°C, attempt {}/2) -> reprobing 96MHz SDR104 in background.",
+            "[SD-UHS] MicroSD speed recovery (batt {:.1}°C, attempt {}/4) -> reprobing {} in background.",
             bat_temp as f32 / 10.0,
-            max_batt_decideg as f32 / 10.0,
-            attempt_num
+            attempt_num,
+            desc
         ));
         std::thread::spawn(move || {
             let _ = SysfsWriter::write(
                 Path::new("/sys/devices/platform/externdevice/sd_reprobe"),
-                "96",
+                target,
                 WriteMode::ForcePermission,
             );
         });
@@ -672,6 +717,7 @@ impl GameController {
         Self::write_opt("/sys/kernel/ged/hal/dvfs_loading_mode", "0");
 
         // Reset MediaTek GED, FPSGO, and PPM Hooks completely (zero game-mode residue)
+        LAST_GX_TOP_PID.store(0, std::sync::atomic::Ordering::Relaxed);
         Self::write_opt("/sys/module/ged/parameters/gx_top_app_pid", "0");
         Self::write_opt(MtkHardware::GED_GX_GAME_MODE, "0");
         Self::write_opt(MtkHardware::GED_GX_BOOST_ON, "0");
@@ -884,20 +930,20 @@ impl GameController {
         let sysctl_uclamp = ((min_ratio * 1024) / 100).to_string();
         Self::write_opt("/proc/sys/kernel/sched_util_clamp_min", &sysctl_uclamp);
 
-        // Cap background / system-background cgroups during gameplay so social/sync services
-        // cannot boost onto max capacity and steal thermal/CPU headroom from top-app.
+        // Cap background / system-background cgroups tightly during gameplay so social/sync services
+        // cannot boost onto max capacity and steal thermal/CPU/I/O headroom from top-app.
         for (cpuctl_path, cg2_path, save_path, cap_pct) in [
             (
                 "/dev/cpuctl/background/cpu.uclamp.max",
                 "/sys/fs/cgroup/background/cpu.uclamp.max",
                 "/dev/lynx_orig_bg_uclamp_max",
-                30u32,
+                15u32,
             ),
             (
                 "/dev/cpuctl/system-background/cpu.uclamp.max",
                 "/sys/fs/cgroup/system-background/cpu.uclamp.max",
                 "/dev/lynx_orig_sysbg_uclamp_max",
-                50u32,
+                35u32,
             ),
         ] {
             if Path::new(cpuctl_path).exists() {
@@ -1605,12 +1651,14 @@ impl GameController {
     #[cfg(not(any(target_os = "android", target_os = "linux")))]
     pub(crate) fn set_tid_ioprio_rt(_tid: u32, _level: i32) {}
 
-    /// Locates the primary process ID (PID) for a given package name by scanning /proc cmdlines.
-    pub fn find_pid_for_package(pkg: &str) -> Option<u32> {
+    /// Finds all running PIDs belonging to a package (base process + `:UnityKillsMe` / `:render` sub-processes).
+    pub fn find_all_pids_for_package(pkg: &str) -> Vec<u32> {
         let pkg_clean = pkg.split(':').next().unwrap_or(pkg).trim();
         if pkg_clean.is_empty() {
-            return None;
+            return Vec::new();
         }
+        let colon_prefix = format!("{}:", pkg_clean);
+        let mut pids = Vec::new();
         if let Ok(entries) = fs::read_dir("/proc") {
             for entry in entries.flatten() {
                 if let Ok(file_name) = entry.file_name().into_string() {
@@ -1619,15 +1667,124 @@ impl GameController {
                         if let Ok(bytes) = fs::read(&cmd_path) {
                             let cmd_str = String::from_utf8_lossy(&bytes);
                             let first = cmd_str.split('\0').next().unwrap_or("").trim();
-                            if first == pkg_clean || first.starts_with(&format!("{}:", pkg_clean)) {
-                                return Some(pid);
+                            if first == pkg_clean || first.starts_with(&colon_prefix) {
+                                pids.push(pid);
                             }
                         }
                     }
                 }
             }
         }
-        None
+        pids.sort_unstable();
+        pids
+    }
+
+    pub(crate) fn compute_engine_pid_score(has_engine_thread: bool, rss_kb: u64, thread_count: u64) -> u64 {
+        let engine_bonus = if has_engine_thread { 1_000_000_000u64 } else { 0 };
+        engine_bonus
+            .saturating_add(rss_kb.saturating_mul(16))
+            .saturating_add(thread_count)
+    }
+
+    fn score_game_engine_pid(pid: u32) -> u64 {
+        let rss_kb = fs::read_to_string(format!("/proc/{}/status", pid))
+            .ok()
+            .and_then(|txt| {
+                txt.lines()
+                    .find(|l| l.starts_with("VmRSS:"))
+                    .and_then(|l| l.split_whitespace().nth(1)?.parse::<u64>().ok())
+            })
+            .unwrap_or(0);
+
+        let mut has_engine_thread = false;
+        let mut thread_count = 0u64;
+        if let Ok(tasks) = fs::read_dir(format!("/proc/{}/task", pid)) {
+            for t in tasks.flatten() {
+                thread_count += 1;
+                if has_engine_thread {
+                    continue;
+                }
+                if let Ok(comm) = fs::read_to_string(t.path().join("comm")) {
+                    let lower = comm.trim().to_ascii_lowercase();
+                    if lower.contains("unitymain")
+                        || lower.contains("unitygfx")
+                        || lower.contains("gamethread")
+                        || lower.contains("renderthread")
+                        || lower.contains("rhithread")
+                        || lower.contains("mali-cmar")
+                        || lower.contains("vkworker")
+                        || lower.contains("glworker")
+                    {
+                        has_engine_thread = true;
+                    }
+                }
+            }
+        }
+
+        Self::compute_engine_pid_score(has_engine_thread, rss_kb, thread_count)
+    }
+
+    /// Locates the primary game engine PID for a package across base and `:subprocess` processes.
+    pub fn find_pid_for_package(pkg: &str) -> Option<u32> {
+        let pids = Self::find_all_pids_for_package(pkg);
+        pids.into_iter()
+            .max_by_key(|&pid| (Self::score_game_engine_pid(pid), pid))
+    }
+
+    /// Promotes ALL processes of a game package into `top-app` cpuset/cpuctl (escaping `foreground` 0-5 locks),
+    /// keeps secondary wrapper PIDs off reserved Big/Prime cores, and locks `gx_top_app_pid` + thread tuning
+    /// onto the true highest-scored game engine PID (e.g. `:UnityKillsMe`).
+    pub fn promote_package_to_top_app(pkg: &str) -> Option<u32> {
+        let pids = Self::find_all_pids_for_package(pkg);
+        if pids.is_empty() {
+            return None;
+        }
+
+        for &pid in &pids {
+            let pid_s = pid.to_string();
+            Self::write_opt("/dev/cpuset/top-app/cgroup.procs", &pid_s);
+            Self::write_opt("/dev/cpuctl/top-app/cgroup.procs", &pid_s);
+            Self::write_opt("/sys/fs/cgroup/top-app/cgroup.procs", &pid_s);
+        }
+
+        let primary_pid = pids
+            .iter()
+            .copied()
+            .max_by_key(|&pid| (Self::score_game_engine_pid(pid), pid))?;
+
+        let cap = HardwareCapability::resolve();
+        let topo = TopologyMasks::from_policies(&cap.cpu.policies, cap.cpu.total_cores);
+        let worker_mask = if topo.has_asymmetric_worker_pool() {
+            let prime_mask: u64 = topo
+                .prime_cores
+                .iter()
+                .fold(0u64, |acc, &c| if c < 64 { acc | (1u64 << c) } else { acc });
+            let m = topo.all_mask & !prime_mask;
+            if m != 0 { m } else { topo.all_mask }
+        } else {
+            topo.all_mask
+        };
+
+        for &pid in &pids {
+            if pid == primary_pid {
+                continue;
+            }
+            if let Ok(tasks) = fs::read_dir(format!("/proc/{}/task", pid)) {
+                for t in tasks.flatten() {
+                    if let Ok(tid) = t.file_name().to_string_lossy().parse::<u32>() {
+                        Self::set_thread_affinity(tid, worker_mask);
+                    }
+                }
+            }
+        }
+
+        if LAST_GX_TOP_PID.load(std::sync::atomic::Ordering::Relaxed) != primary_pid {
+            Self::write_opt("/sys/module/ged/parameters/gx_top_app_pid", &primary_pid.to_string());
+            LAST_GX_TOP_PID.store(primary_pid, std::sync::atomic::Ordering::Relaxed);
+        }
+
+        Self::optimize_pid(primary_pid);
+        Some(primary_pid)
     }
 
     /// Emits JSON status of the game optimizer.
@@ -2111,12 +2268,26 @@ mod tests {
         let healthy = "sclk=96000000 mclk=96000000 timing=6 f_max=97000000 sdr104=1\n";
 
         assert!(GameController::should_reprobe_sd_uhs(fallback, 410, 430, 0, u64::MAX));
-        assert!(GameController::should_reprobe_sd_uhs(fallback, 430, 430, 1, 300));
+        assert!(GameController::should_reprobe_sd_uhs(fallback, 430, 430, 3, 300));
         assert!(GameController::should_reprobe_sd_uhs(fallback, 390, 390, 0, u64::MAX));
         assert!(!GameController::should_reprobe_sd_uhs(fallback, 391, 390, 0, u64::MAX));
         assert!(!GameController::should_reprobe_sd_uhs(healthy, 380, 430, 0, u64::MAX));
         assert!(!GameController::should_reprobe_sd_uhs(fallback, 440, 430, 0, u64::MAX));
-        assert!(!GameController::should_reprobe_sd_uhs(fallback, 400, 430, 2, u64::MAX));
+        assert!(!GameController::should_reprobe_sd_uhs(fallback, 400, 430, 4, u64::MAX));
         assert!(!GameController::should_reprobe_sd_uhs(fallback, 400, 430, 0, 299));
+
+        // 24MHz Default-Speed (`hs=0`) must recover to 48MHz HS even while still moderately warm (<= 41.0C)
+        let ds24 = "sclk=23999992 mclk=25000000 timing=0 f_max=25000000 sdr104=0 hs=0 hs_phase=1\n";
+        assert_eq!(GameController::resolve_sd_reprobe_target(ds24, 410, 385, 0, u64::MAX), Some("48"));
+        assert_eq!(GameController::resolve_sd_reprobe_target(ds24, 411, 385, 0, u64::MAX), None);
+        assert_eq!(GameController::resolve_sd_reprobe_target(ds24, 400, 385, 1, 179), None);
+        assert_eq!(GameController::resolve_sd_reprobe_target(ds24, 400, 385, 1, 180), Some("48"));
+    }
+
+    #[test]
+    fn multiprocess_engine_pid_scorer_prefers_unity_render_process_over_empty_wrapper() {
+        let wrapper_score = GameController::compute_engine_pid_score(false, 159_000, 25);
+        let unity_score = GameController::compute_engine_pid_score(true, 1_450_000, 140);
+        assert!(unity_score > wrapper_score + 1_000_000_000);
     }
 }

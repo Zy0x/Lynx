@@ -1,3 +1,21 @@
+# Lynx [Multi-Process Game Engine Affinity Fix, Pemulihan SD 24/48/96 MHz & Per-App 120Hz Unlocker (Zygisk + Game Overlay)] 7.0.0-RC577
+Released on: 2026-12-07
+> Lynx Kernel Manager v3.4.182 (Bundled `lynxd rev=1269`)
+
+### Pilar 1 — Perbaikan Engine Game Multi-Proses, Pemulihan MicroSD & Uclamp Latar (`lynxd`)
+- **Multi-Proses Game Engine Promotion ([game.rs](file:///e:/Data/GitHub/Lynx/native/lynxd/src/subsystems/game.rs), [runner.rs](file:///e:/Data/GitHub/Lynx/native/lynxd/src/daemon/runner.rs))**:
+  - Memperbaiki bug kritis pada game multi-proses (seperti `com.mobile.legends` + proses child Unity/Unreal `*:UnityKillsMe`) yang sebelumnya hanya mempromosikan PID wrapper ke `/dev/cpuset/top-app/cgroup.procs` & `gx_top_app_pid`, sementara proses engine child terjebak di `/dev/cpuset/foreground` (`CPU 0–5` Little Core saja).
+  - Menambahkan `find_all_pids_for_package`, `compute_engine_pid_score`, `promote_package_to_top_app`, dan `game_on_for_package` untuk memindahkan **seluruh** PID paket beserta thread-nya ke `/dev/cpuset/top-app`, menerapkan schedtune/uclamp penuh ke semua thread, dan memilih PID engine utama paling aktif untuk `gx_top_app_pid` (diperbarui setiap pemantauan berkala `10 dtk`).
+  - Memperketat batas uclamp latar belakang (`/dev/cpuset/background` & `system-background`) ke `15% / 35%`, menambahkan pemulihan bertahap MicroSD (`24MHz DS -> 48MHz HS <= 41.0°C -> 96MHz SDR104 <= 38.5°C` maks `4×` percobaan lewat `resolve_sd_reprobe_target`), serta menghilangkan penulisan berulang ke `/proc/nvt_spi_speed` ([display.rs](file:///e:/Data/GitHub/Lynx/native/lynxd/src/subsystems/display.rs)) jika nilainya sudah `15000000`.
+
+### Pilar 2 — Universal Per-App 120Hz & Ultra Graphics Game Unlocker (`lynx_unlock` + `LynxCompanion`)
+- **Native Zygisk API v4 Game Unlocker ([lynx_unlock.cpp](file:///e:/Data/GitHub/Lynx/native/lynx_unlock/lynx_unlock.cpp), [zygisk.hpp](file:///e:/Data/GitHub/Lynx/native/lynx_unlock/zygisk.hpp), [customize.sh](file:///e:/Data/GitHub/Lynx/customize.sh))**:
+  - Membangun modul native Zygisk API v4 (`zygisk/arm64-v8a.so` `218,456 B`, `zygisk/armeabi-v7a.so` `125,468 B`) dengan pustaka C Bionic minimal tanpa ketergantungan `libc++_shared.so`, membaca `/data/adb/modules/Lynx/game_unlocker.conf` dan melakukan `DLCLOSE_MODULE_LIBRARY` pada aplikasi non-target serta `system_server` demi keamanan Play Integrity/perbankan.
+  - Melakukan override JNI `android/os/Build.{MANUFACTURER,BRAND,MODEL,DEVICE,PRODUCT}` di `postAppSpecialize` khusus untuk paket terdaftar (termasuk stripping `:subprocess` seperti `:UnityKillsMe`).
+- **UI & Sinkronisasi Sistem ([LynxGpuModels.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/data/LynxGpuModels.kt), [LynxGraphicsEngineRepository.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/data/LynxGraphicsEngineRepository.kt), [GpuSubscreen.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/gpu/ui/GpuSubscreen.kt), [LynxGpuDisplayComponents.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/LynxGpuDisplayComponents.kt))**:
+  - Menambahkan preset `GameUnlockPreset` ke `PerAppGraphicsHubCard`, sinkronisasi dua arah ke `/data/adb/modules/Lynx/game_unlocker.conf`, deteksi status Zygisk aktif, serta penerapan `device_config put game_overlay` (`mode=2,fps=120`) + `cmd game mode performance`.
+- **Verifikasi**: Unit test native ARM64 `lynxd` (`6/6` passed di perangkat fisik `192.168.1.3:5555`), ELF audit `llvm-readelf` (`zygisk/*.so` 0 `libc++_shared.so`, ekspor `zygisk_module_entry`), build `:app:assembleRelease` (`v3.4.182` / `versionCode: 20261628`, `10,597,090 B`), dan biner `lynxd` (`SHA256: A6AE0237...67F3`) sinkron bit-identik di 4 lokasi + terpasang live di `192.168.1.3:5555`.
+
 # Lynx [Hub Add-on 3 Tingkat (Semua Modul Terbuka, Uji Sentuh/Ping/DND/Kilau Langsung & Sinkronisasi :hud)] 7.0.0-RC576
 Released on: 2026-12-07
 > Lynx Kernel Manager v3.4.181 (Bundled `lynxd rev=1268`)

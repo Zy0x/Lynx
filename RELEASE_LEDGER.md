@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-07` (`7.0.0-RC576`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-07` (`7.0.0-RC577`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,22 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC577` (`versionCode: 1269`) — *2026-12-07*
+- **APK Companion**: `LynxCompanion v3.4.182` (`versionCode: 20261628`, `app-release.apk` `10,597,090 B`, `SHA256: 41A02F5625B2498A998A731978DC1320DF4E747DA1FD67A37957DDC14102579E`)
+- **Commit Induk**: Branch `main` (`5ec57c97`, pasca `7.0.0-RC576`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik di 4 lokasi + perangkat)**:
+  - `SHA256`: `A6AE02374D0399017E852A88257F3D9E2ED8A393B9D70162049268FE9A7B67F3` (`1,673,040 B` pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `system/bin/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, dan `LynxCompanion/app/src/main/assets/bin/lynxd`)
+- **Biner Zygisk API v4 (`native/lynx_unlock/`)**:
+  - `zygisk/arm64-v8a.so` (`218,456 B`, `SHA256: F3ABCA030A07F7EEF11CB4C330B4C5EA19861873602B9D058503DE359670EC97`)
+  - `zygisk/armeabi-v7a.so` (`125,468 B`, `SHA256: B058F96C397A3944649E7417E1D1E265C381C353B997D8FF1488DF32DD048E27`)
+- **Perubahan Nyata (`game.rs`, `runner.rs`, `display.rs`, `lynx_unlock.cpp`, `zygisk.hpp`, `LynxGpuModels.kt`, `LynxGraphicsEngineRepository.kt`, `GpuSubscreen.kt`, `LynxGpuDisplayComponents.kt`, `customize.sh`, `module.prop`)**:
+  - **Multi-Process Game Engine Fix (`lynxd`)**: Menambahkan `find_all_pids_for_package`, `compute_engine_pid_score`, `promote_package_to_top_app`, dan `game_on_for_package` agar seluruh PID + child engine process (`*:UnityKillsMe`) ikut dipromosikan ke `/dev/cpuset/top-app` (`Big Core`), mendapat uclamp penuh, dan PID engine tersibuk dikunci ke `gx_top_app_pid` (diperbarui per-10 detik).
+  - **SD Recovery, Background Uclamp & SPI Dedup (`lynxd`)**: Menambahkan pemulihan SD `24MHz DS -> 48MHz HS -> 96MHz SDR104` (`resolve_sd_reprobe_target`), membatasi background uclamp `15%/35%`, dan menghindari write ulang `/proc/nvt_spi_speed` bila sudah `15000000`.
+  - **Universal 120Hz & Ultra Graphics Game Unlocker**: Modul Zygisk API v4 (`game_unlocker.conf`, `DLCLOSE_MODULE_LIBRARY` untuk non-target) + integrasi UI `PerAppGraphicsHubCard` (`device_config game_overlay` + `cmd game mode performance`).
+- **Verifikasi Nyata**:
+  - ARM64 unit tests `lynxd` di perangkat fisik (`192.168.1.3:5555`): `6/6` passed (`0` failed).
+  - Build APK release (`assembleRelease` -> `v3.4.182` / `versionCode: 20261628`) sukses (`BUILD SUCCESSFUL`) dan terpasang live di `192.168.1.3:5555` bersamaan dengan Kernel `Sol-Kernel-Virtues-R1.170+`.
 
 ### `7.0.0-RC576` (`versionCode: 1268`) — *2026-12-07*
 - **APK Companion**: `LynxCompanion v3.4.181` (`versionCode: 20261627`, `app-release.apk` `10,575,338 B`, `SHA256: C6DCE0DF040DE9D21A979B90D5D30ADD515FC3DD672FBD6E63285AE7CBEB9698`)

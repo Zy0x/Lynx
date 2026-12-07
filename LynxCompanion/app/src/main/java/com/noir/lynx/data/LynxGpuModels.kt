@@ -12,12 +12,24 @@ data class GpuProcessInfo(
     val iconType: String = "generic" // "game", "system", "browser", "media", "generic"
 )
 
+data class GameUnlockPreset(
+    val id: String,
+    val label: String,
+    val manufacturer: String,
+    val brand: String,
+    val model: String,
+    val device: String,
+    val product: String,
+    val note: String
+)
+
 data class PerAppGraphicsRule(
     val packageName: String = "",
     val appName: String = "",
     val driverType: String = "default", // "default", "game", "prerelease"
     val useAngle: Boolean = false,
-    val targetRefreshRate: Int = 0 // 0 = default, 60, 90, 120
+    val targetRefreshRate: Int = 0, // 0 = default, 60, 90, 120
+    val fpsUnlockPreset: String = "none" // "none", "rog8", "xiaomi14", "s24u", "iqoo12", "oneplus12"
 )
 
 enum class FeatureAccessState {

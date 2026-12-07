@@ -88,6 +88,7 @@ fun PerAppGraphicsHubCard(
     installedDriverPackages: List<String> = emptyList(),
     onSaveRule: (PerAppGraphicsRule) -> Unit,
     onDeleteRule: (String) -> Unit,
+    isZygiskActive: Boolean? = null,
     wrapInCard: Boolean = false,
     modifier: Modifier = Modifier
 ) {
@@ -259,6 +260,25 @@ fun PerAppGraphicsHubCard(
                                         Text(
                                             text = "${rule.targetRefreshRate} Hz",
                                             color = TextSecondary,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
+
+                                // 120Hz / Ultra Game Unlocker Badge
+                                if (rule.fpsUnlockPreset.isNotBlank() && rule.fpsUnlockPreset != "none") {
+                                    val presetLabel = com.noir.lynx.data.LynxGraphicsEngineRepository
+                                        .findUnlockPreset(rule.fpsUnlockPreset)?.label ?: rule.fpsUnlockPreset
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = SemanticSafe.copy(alpha = 0.14f),
+                                        border = BorderStroke(0.6.dp, SemanticSafe.copy(alpha = 0.40f))
+                                    ) {
+                                        Text(
+                                            text = "120Hz Unlock: $presetLabel",
+                                            color = SemanticSafe,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -466,6 +486,7 @@ fun PerAppGraphicsHubCard(
         var selectedDriver by remember { mutableStateOf(currentEdit.driverType) }
         var useAngle by remember { mutableStateOf(currentEdit.useAngle) }
         var selectedRefreshRate by remember { mutableStateOf(currentEdit.targetRefreshRate) }
+        var selectedUnlockPreset by remember { mutableStateOf(currentEdit.fpsUnlockPreset.ifBlank { "none" }) }
 
         AlertDialog(
             onDismissRequest = { editingRule = null },
@@ -667,6 +688,60 @@ fun PerAppGraphicsHubCard(
                             }
                         }
                     }
+
+                    HorizontalDivider(color = BorderGlass)
+
+                    // 4. Universal Per-App 120 FPS & Ultra Graphics Unlocker
+                    Column {
+                        Text("Unlock 120 FPS & Grafik Ultra (Universal)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                        val unlockDesc = if (isZygiskActive == false) {
+                            "Zygisk/ReZygisk belum aktif di sistem — aktifkan Zygisk lalu reboot agar preset identitas flagship ini bekerja pada proses game (aman untuk Play Integrity)."
+                        } else {
+                            "Mengubah identitas perangkat hanya di dalam proses game ini melalui Zygisk Lynx + Game Overlay 120Hz (tidak mengubah perangkat secara global)."
+                        }
+                        Text(
+                            text = unlockDesc,
+                            fontSize = 11.sp,
+                            color = if (isZygiskActive == false) SemanticWarn else TextSecondary,
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
+                        val presets = com.noir.lynx.data.LynxGraphicsEngineRepository.GAME_UNLOCK_PRESETS
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            presets.chunked(2).forEach { rowPresets ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    rowPresets.forEach { preset ->
+                                        val isSel = selectedUnlockPreset == preset.id
+                                        Surface(
+                                            onClick = { selectedUnlockPreset = preset.id },
+                                            modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = if (isSel) SemanticSafe.copy(alpha = 0.16f) else BgElevated,
+                                            border = BorderStroke(
+                                                if (isSel) 1.dp else 0.8.dp,
+                                                if (isSel) SemanticSafe.copy(alpha = 0.55f) else BorderSubtle
+                                            )
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                                                Text(
+                                                    text = preset.label,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
+                                                    color = if (isSel) SemanticSafe else TextSecondary,
+                                                    textAlign = TextAlign.Center
+                                                )
+                                            }
+                                        }
+                                    }
+                                    if (rowPresets.size == 1) {
+                                        Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = {
@@ -675,7 +750,8 @@ fun PerAppGraphicsHubCard(
                         val newRule = currentEdit.copy(
                             driverType = selectedDriver,
                             useAngle = useAngle,
-                            targetRefreshRate = selectedRefreshRate
+                            targetRefreshRate = selectedRefreshRate,
+                            fpsUnlockPreset = selectedUnlockPreset
                         )
                         onSaveRule(newRule)
                         editingRule = null
