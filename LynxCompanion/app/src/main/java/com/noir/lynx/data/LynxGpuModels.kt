@@ -20,7 +20,22 @@ data class GameUnlockPreset(
     val model: String,
     val device: String,
     val product: String,
-    val note: String
+    val note: String,
+    val board: String = "",
+    val hardware: String = "",
+    val socManufacturer: String = "",
+    val socModel: String = "",
+    val fingerprint: String = "",
+    val category: String = "",
+    val recommendedFor: String = ""
+)
+
+data class PopularGameQuickProfile(
+    val packageName: String,
+    val displayName: String,
+    val defaultPreset: String,
+    val recommendedFps: Int,
+    val badge: String
 )
 
 data class PerAppGraphicsRule(
@@ -29,7 +44,11 @@ data class PerAppGraphicsRule(
     val driverType: String = "default", // "default", "game", "prerelease"
     val useAngle: Boolean = false,
     val targetRefreshRate: Int = 0, // 0 = default, 60, 90, 120
-    val fpsUnlockPreset: String = "none" // "none", "rog8", "xiaomi14", "s24u", "iqoo12", "oneplus12"
+    val fpsUnlockPreset: String = "none", // "none", "rog8", "rog9", "redmagic9", "s24u", ...
+    val unlockDeepProps: Boolean = true,
+    val unlockOverlayFps: Int = 0, // 0 = Auto, 60, 90, 120, 144
+    val unlockDownscaleFactor: String = "off", // "off", "0.9", "0.85", "0.75"
+    val autoRestartOnSave: Boolean = true
 )
 
 enum class FeatureAccessState {

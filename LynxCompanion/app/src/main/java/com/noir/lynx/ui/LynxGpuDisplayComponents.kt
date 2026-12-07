@@ -31,6 +31,7 @@ import androidx.compose.material3.*
 import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.designsystem.controls.SafeSlider as Slider
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -93,13 +94,153 @@ fun PerAppGraphicsHubCard(
     modifier: Modifier = Modifier
 ) {
     val cardAccent = MaterialTheme.colorScheme.primary
+    val scope = rememberCoroutineScope()
     var showAppPicker by remember { mutableStateOf(false) }
     var editingRule by remember { mutableStateOf<PerAppGraphicsRule?>(null) }
     var pendingDeleteRule by remember { mutableStateOf<PerAppGraphicsRule?>(null) }
     var searchQuery by remember { mutableStateOf("") }
+    var isUnlockerMasterEnabled by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        isUnlockerMasterEnabled = com.noir.lynx.data.LynxGraphicsEngineRepository.readUnlockerMasterEnabled()
+    }
 
     val cardContent = @Composable {
         Column(modifier = Modifier.fillMaxWidth()) {
+        // --- 0. Zygisk Deep Unlocker v2 Status Strip + Master Kill-Switch ---
+        val statusColor = when {
+            isZygiskActive == false -> SemanticWarn
+            !isUnlockerMasterEnabled -> TextSecondary
+            isZygiskActive == true -> SemanticSafe
+            else -> cardAccent
+        }
+        val statusText = when {
+            isZygiskActive == false -> "Zygisk/ReZygisk belum aktif — aktifkan modul Zygisk di manajer root & reboot 1× agar Unlocker v2 aktif"
+            !isUnlockerMasterEnabled -> "Mode Aman / Stealth Aktif • Injeksi unlocker dimatikan instan untuk semua aplikasi tanpa reboot HP (aturan tetap tersimpan)"
+            isZygiskActive == true -> "Zygisk Deep Unlocker v2 Aktif • Ganti preset & matikan/hidupkan injeksi langsung berlaku tanpa reboot HP"
+            else -> "Memeriksa status engine Zygisk Deep Unlocker v2..."
+        }
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = statusColor.copy(alpha = 0.10f),
+            border = BorderStroke(0.8.dp, statusColor.copy(alpha = 0.35f)),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = if (isZygiskActive == false) Icons.Default.Warning else Icons.Default.VerifiedUser,
+                    contentDescription = null,
+                    tint = statusColor,
+                    modifier = Modifier.size(17.dp)
+                )
+                Text(
+                    text = statusText,
+                    color = statusColor,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    lineHeight = 15.sp,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        Box(modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+            LynxSwitch(
+                label = "Injeksi Game Unlocker (Master ON/OFF)",
+                subLabel = if (isUnlockerMasterEnabled) {
+                    "Aktif selektif hanya di game terdaftar • Perbankan & Play Services otomatis dilewati (DLCLOSE). Matikan instan tanpa reboot."
+                } else {
+                    "Nonaktif sementara (Mode Aman/Stealth) • Semua injeksi dilepas seketika tanpa reboot & aturan game tetap tersimpan."
+                },
+                checked = isUnlockerMasterEnabled,
+                onCheckedChange = { next ->
+                    val prev = isUnlockerMasterEnabled
+                    isUnlockerMasterEnabled = next
+                    scope.launch {
+                        val ok = com.noir.lynx.data.LynxGraphicsEngineRepository.setUnlockerMasterEnabled(next)
+                        if (!ok) isUnlockerMasterEnabled = prev
+                    }
+                }
+            )
+        }
+
+        // --- 0b. 1-Tap Quick-Add Installed Popular Games ---
+        val installedPkgSet = remember(installedApps) { installedApps.map { it.packageName }.toSet() }
+        val configuredPkgSet = remember(rules) { rules.map { it.packageName }.toSet() }
+        val quickGames = remember(installedPkgSet, configuredPkgSet) {
+            com.noir.lynx.data.LynxGraphicsEngineRepository.POPULAR_GAME_QUICK_PROFILES
+                .filter { it.packageName in installedPkgSet && it.packageName !in configuredPkgSet }
+        }
+        if (quickGames.isNotEmpty()) {
+            Column(modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+                Text(
+                    text = "Terdeteksi di Perangkat (Ketuk 1× untuk Unlock Cepat):",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextSecondary,
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    quickGames.forEach { qg ->
+                        val appLabel = installedApps.firstOrNull { it.packageName == qg.packageName }?.label?.ifBlank { qg.displayName } ?: qg.displayName
+                        Surface(
+                            onClick = {
+                                editingRule = PerAppGraphicsRule(
+                                    packageName = qg.packageName,
+                                    appName = appLabel,
+                                    driverType = if (isGameDriverSupported) "game" else "default",
+                                    useAngle = false,
+                                    targetRefreshRate = qg.recommendedFps.coerceAtLeast(0),
+                                    fpsUnlockPreset = qg.defaultPreset,
+                                    unlockDeepProps = true,
+                                    unlockOverlayFps = qg.recommendedFps,
+                                    unlockDownscaleFactor = "off",
+                                    autoRestartOnSave = true
+                                )
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            color = cardAccent.copy(alpha = 0.12f),
+                            border = BorderStroke(0.8.dp, cardAccent.copy(alpha = 0.35f)),
+                            modifier = Modifier.heightIn(min = 44.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.AddCircleOutline,
+                                    contentDescription = null,
+                                    tint = cardAccent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Column {
+                                    Text(
+                                        text = appLabel,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextPrimary
+                                    )
+                                    Text(
+                                        text = qg.badge,
+                                        fontSize = 10.sp,
+                                        color = cardAccent
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // --- 1. Rules List or Empty State ---
         if (rules.isEmpty()) {
             Surface(
@@ -267,7 +408,7 @@ fun PerAppGraphicsHubCard(
                                     }
                                 }
 
-                                // 120Hz / Ultra Game Unlocker Badge
+                                // 120Hz / Ultra Game Unlocker Badges
                                 if (rule.fpsUnlockPreset.isNotBlank() && rule.fpsUnlockPreset != "none") {
                                     val presetLabel = com.noir.lynx.data.LynxGraphicsEngineRepository
                                         .findUnlockPreset(rule.fpsUnlockPreset)?.label ?: rule.fpsUnlockPreset
@@ -277,8 +418,58 @@ fun PerAppGraphicsHubCard(
                                         border = BorderStroke(0.6.dp, SemanticSafe.copy(alpha = 0.40f))
                                     ) {
                                         Text(
-                                            text = "120Hz Unlock: $presetLabel",
+                                            text = "Unlock: $presetLabel",
                                             color = SemanticSafe,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                    if (rule.unlockDeepProps) {
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = cardAccent.copy(alpha = 0.12f),
+                                            border = BorderStroke(0.6.dp, cardAccent.copy(alpha = 0.35f))
+                                        ) {
+                                            Text(
+                                                text = "Deep Props",
+                                                color = cardAccent,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                if (rule.unlockOverlayFps > 0) {
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = BgElevated,
+                                        border = BorderStroke(0.6.dp, BorderSubtle)
+                                    ) {
+                                        Text(
+                                            text = "Overlay ${rule.unlockOverlayFps} FPS",
+                                            color = TextSecondary,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
+                                if (rule.unlockDownscaleFactor in setOf("0.9", "0.85", "0.75")) {
+                                    val scalePct = when (rule.unlockDownscaleFactor) {
+                                        "0.9" -> "90%"
+                                        "0.85" -> "85%"
+                                        else -> "75%"
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = BgElevated,
+                                        border = BorderStroke(0.6.dp, BorderSubtle)
+                                    ) {
+                                        Text(
+                                            text = "Scale $scalePct",
+                                            color = TextSecondary,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -487,6 +678,10 @@ fun PerAppGraphicsHubCard(
         var useAngle by remember { mutableStateOf(currentEdit.useAngle) }
         var selectedRefreshRate by remember { mutableStateOf(currentEdit.targetRefreshRate) }
         var selectedUnlockPreset by remember { mutableStateOf(currentEdit.fpsUnlockPreset.ifBlank { "none" }) }
+        var unlockDeepProps by remember { mutableStateOf(currentEdit.unlockDeepProps) }
+        var unlockOverlayFps by remember { mutableStateOf(currentEdit.unlockOverlayFps) }
+        var unlockDownscaleFactor by remember { mutableStateOf(currentEdit.unlockDownscaleFactor.ifBlank { "off" }) }
+        var autoRestartOnSave by remember { mutableStateOf(currentEdit.autoRestartOnSave) }
 
         AlertDialog(
             onDismissRequest = { editingRule = null },
@@ -691,20 +886,23 @@ fun PerAppGraphicsHubCard(
 
                     HorizontalDivider(color = BorderGlass)
 
-                    // 4. Universal Per-App 120 FPS & Ultra Graphics Unlocker
-                    Column {
-                        Text("Unlock 120 FPS & Grafik Ultra (Universal)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                        val unlockDesc = if (isZygiskActive == false) {
-                            "Zygisk/ReZygisk belum aktif di sistem — aktifkan Zygisk lalu reboot agar preset identitas flagship ini bekerja pada proses game (aman untuk Play Integrity)."
-                        } else {
-                            "Mengubah identitas perangkat hanya di dalam proses game ini melalui Zygisk Lynx + Game Overlay 120Hz (tidak mengubah perangkat secara global)."
+                    // 4. Universal Per-App 120 FPS & Ultra Graphics Deep Unlocker v2
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column {
+                            Text("Universal Deep Game Unlocker v2", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                            val unlockDesc = if (isZygiskActive == false) {
+                                "Zygisk/ReZygisk belum aktif — aktifkan modul Zygisk lalu reboot 1× agar identitas flagship berjalan di proses game. Setelah aktif, ganti preset cukup buka ulang game (tanpa reboot HP)."
+                            } else {
+                                "Mengubah Build + Native SystemProperties (ro.product.*, ro.board.platform, ro.soc.model, fingerprint) khusus di dalam proses game via Zygisk. Aman untuk Play Integrity & langsung aktif tanpa reboot HP."
+                            }
+                            Text(
+                                text = unlockDesc,
+                                fontSize = 11.sp,
+                                color = if (isZygiskActive == false) SemanticWarn else TextSecondary,
+                                modifier = Modifier.padding(top = 2.dp)
+                            )
                         }
-                        Text(
-                            text = unlockDesc,
-                            fontSize = 11.sp,
-                            color = if (isZygiskActive == false) SemanticWarn else TextSecondary,
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
+
                         val presets = com.noir.lynx.data.LynxGraphicsEngineRepository.GAME_UNLOCK_PRESETS
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             presets.chunked(2).forEach { rowPresets ->
@@ -716,7 +914,7 @@ fun PerAppGraphicsHubCard(
                                         val isSel = selectedUnlockPreset == preset.id
                                         Surface(
                                             onClick = { selectedUnlockPreset = preset.id },
-                                            modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                                             shape = RoundedCornerShape(8.dp),
                                             color = if (isSel) SemanticSafe.copy(alpha = 0.16f) else BgElevated,
                                             border = BorderStroke(
@@ -741,6 +939,113 @@ fun PerAppGraphicsHubCard(
                                 }
                             }
                         }
+
+                        val activePresetObj = presets.firstOrNull { it.id == selectedUnlockPreset }
+                        if (activePresetObj != null && activePresetObj.id != "none") {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = BgSurfaceLowest,
+                                border = BorderStroke(0.6.dp, BorderGlass),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = "${activePresetObj.model} • ${activePresetObj.category.ifBlank { activePresetObj.socModel }}",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = SemanticSafe
+                                    )
+                                    if (activePresetObj.recommendedFor.isNotBlank()) {
+                                        Text(
+                                            text = "Cocok untuk: ${activePresetObj.recommendedFor}",
+                                            fontSize = 10.5.sp,
+                                            color = TextPrimary
+                                        )
+                                    }
+                                    Text(
+                                        text = activePresetObj.note,
+                                        fontSize = 10.5.sp,
+                                        color = TextSecondary
+                                    )
+                                }
+                            }
+
+                            LynxSwitch(
+                                label = "Layer 2: Deep Native & SystemProperties Spoof",
+                                subLabel = "Cegat pembacaan C++ (ro.product/soc/board/fingerprint) untuk PUBGM UE4, CODM & MLBB 120Hz",
+                                checked = unlockDeepProps,
+                                onCheckedChange = { unlockDeepProps = it }
+                            )
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Target FPS Game Overlay (Android)", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(0 to "Auto", 60 to "60", 90 to "90", 120 to "120", 144 to "144").forEach { (fpsVal, fpsLabel) ->
+                                    val isSel = unlockOverlayFps == fpsVal
+                                    Surface(
+                                        onClick = { unlockOverlayFps = fpsVal },
+                                        modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = if (isSel) cardAccent.copy(alpha = 0.16f) else BgElevated,
+                                        border = BorderStroke(if (isSel) 1.dp else 0.8.dp, if (isSel) cardAccent.copy(alpha = 0.55f) else BorderSubtle)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
+                                            Text(
+                                                text = fpsLabel,
+                                                fontSize = 11.sp,
+                                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
+                                                color = if (isSel) cardAccent else TextSecondary,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Render Downscale (Game Mode)", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                            Text("Turunkan resolusi render internal agar 90/120 FPS lebih stabil di GPU Mali", fontSize = 10.5.sp, color = TextSecondary)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf("off" to "100%", "0.9" to "90%", "0.85" to "85%", "0.75" to "75%").forEach { (scaleVal, scaleLabel) ->
+                                    val isSel = unlockDownscaleFactor == scaleVal
+                                    Surface(
+                                        onClick = { unlockDownscaleFactor = scaleVal },
+                                        modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = if (isSel) cardAccent.copy(alpha = 0.16f) else BgElevated,
+                                        border = BorderStroke(if (isSel) 1.dp else 0.8.dp, if (isSel) cardAccent.copy(alpha = 0.55f) else BorderSubtle)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
+                                            Text(
+                                                text = scaleLabel,
+                                                fontSize = 11.sp,
+                                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
+                                                color = if (isSel) cardAccent else TextSecondary,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        LynxSwitch(
+                            label = "Terapkan Langsung Tanpa Reboot",
+                            subLabel = "Otomatis force-stop aplikasi saat simpan agar preset baru aktif saat game dibuka kembali",
+                            checked = autoRestartOnSave,
+                            onCheckedChange = { autoRestartOnSave = it }
+                        )
                     }
                 }
             },
@@ -751,7 +1056,11 @@ fun PerAppGraphicsHubCard(
                             driverType = selectedDriver,
                             useAngle = useAngle,
                             targetRefreshRate = selectedRefreshRate,
-                            fpsUnlockPreset = selectedUnlockPreset
+                            fpsUnlockPreset = selectedUnlockPreset,
+                            unlockDeepProps = unlockDeepProps,
+                            unlockOverlayFps = unlockOverlayFps,
+                            unlockDownscaleFactor = unlockDownscaleFactor,
+                            autoRestartOnSave = autoRestartOnSave
                         )
                         onSaveRule(newRule)
                         editingRule = null

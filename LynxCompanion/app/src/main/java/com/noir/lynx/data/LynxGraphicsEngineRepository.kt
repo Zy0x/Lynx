@@ -321,17 +321,48 @@ internal object LynxGraphicsEngineRepository {
             model = "ASUS_AI2401",
             device = "AI2401",
             product = "WW_AI2401",
-            note = "Rekomendasi 120Hz Ultra MLBB, PUBG, CODM & HoK"
+            board = "pineapple",
+            hardware = "qcom",
+            socManufacturer = "Qualcomm",
+            socModel = "SM8650",
+            fingerprint = "asus/WW_AI2401/ASUS_AI2401:14/UKQ1.230917.001/34.1420.1420.388:user/release-keys",
+            category = "SD 8 Gen 3 Gaming",
+            recommendedFor = "PUBGM, MLBB, CODM, HoK",
+            note = "Rekomendasi universal PUBGM 90/120 FPS, MLBB 120Hz Ultra, CODM & HoK"
         ),
         GameUnlockPreset(
-            id = "xiaomi14",
-            label = "Xiaomi 14 Pro",
-            manufacturer = "Xiaomi",
-            brand = "Xiaomi",
-            model = "23116PN5BC",
-            device = "shennong",
-            product = "shennong",
-            note = "Buka opsi 120Hz/High Frame Rate MLBB & HoK"
+            id = "rog9",
+            label = "ROG Phone 9 Pro",
+            manufacturer = "asus",
+            brand = "asus",
+            model = "ASUS_AI2501",
+            device = "AI2501",
+            product = "WW_AI2501",
+            board = "sun",
+            hardware = "qcom",
+            socManufacturer = "Qualcomm",
+            socModel = "SM8750",
+            fingerprint = "asus/WW_AI2501/ASUS_AI2501:15/AQ3A.240829.003/35.1810.1810.220:user/release-keys",
+            category = "SD 8 Elite Gaming",
+            recommendedFor = "PUBGM 120, Genshin, WuWa, HSR",
+            note = "Flagship 185Hz generasi terbaru — membuka 120 FPS Ultra di game rilis baru"
+        ),
+        GameUnlockPreset(
+            id = "redmagic9",
+            label = "RedMagic 9 Pro",
+            manufacturer = "nubia",
+            brand = "nubia",
+            model = "NX769J",
+            device = "NX769J",
+            product = "NX769J",
+            board = "pineapple",
+            hardware = "qcom",
+            socManufacturer = "Qualcomm",
+            socModel = "SM8650",
+            fingerprint = "nubia/NX769J/NX769J:14/UKQ1.230917.001/20240514:user/release-keys",
+            category = "SD 8 Gen 3 Esports",
+            recommendedFor = "PUBGM 120, CODM 120, Free Fire",
+            note = "Preset esports Nubia untuk unlock 120 FPS di game shooter & BR"
         ),
         GameUnlockPreset(
             id = "s24u",
@@ -341,7 +372,65 @@ internal object LynxGraphicsEngineRepository {
             model = "SM-S928B",
             device = "e3q",
             product = "e3qxxx",
-            note = "Preset flagship universal untuk 120Hz & Ultra Graphics"
+            board = "pineapple",
+            hardware = "qcom",
+            socManufacturer = "Qualcomm",
+            socModel = "SM8650",
+            fingerprint = "samsung/e3qxxx/e3q:14/UP1A.231005.007/S928BXXU1AXCA:user/release-keys",
+            category = "SD 8 Gen 3 Global",
+            recommendedFor = "PUBGM, MLBB, Genshin, Game Global",
+            note = "Whitelist paling luas di hampir semua game Global, Sea & Asia"
+        ),
+        GameUnlockPreset(
+            id = "s25u",
+            label = "Galaxy S25 Ultra",
+            manufacturer = "samsung",
+            brand = "samsung",
+            model = "SM-S938B",
+            device = "pa3q",
+            product = "pa3qxxx",
+            board = "sun",
+            hardware = "qcom",
+            socManufacturer = "Qualcomm",
+            socModel = "SM8750",
+            fingerprint = "samsung/pa3qxxx/pa3q:15/AP3A.240905.015.A2/S938BXXU1AYA1:user/release-keys",
+            category = "SD 8 Elite Global",
+            recommendedFor = "PUBGM 120, CODM, Genshin, HSR",
+            note = "Flagship Samsung 2025 untuk profil Ultra Extreme terbaru"
+        ),
+        GameUnlockPreset(
+            id = "xiaomi14",
+            label = "Xiaomi 14 Pro",
+            manufacturer = "Xiaomi",
+            brand = "Xiaomi",
+            model = "23116PN5BC",
+            device = "shennong",
+            product = "shennong",
+            board = "pineapple",
+            hardware = "qcom",
+            socManufacturer = "Qualcomm",
+            socModel = "SM8650",
+            fingerprint = "Xiaomi/shennong/shennong:14/UKQ1.230804.001/OS1.0.32.0:user/release-keys",
+            category = "SD 8 Gen 3 HyperOS",
+            recommendedFor = "MLBB 120Hz, HoK 120Hz, PUBGM",
+            note = "Sangat ampuh membuka 120Hz & grafis Ultra pada MLBB & HoK"
+        ),
+        GameUnlockPreset(
+            id = "xiaomi15",
+            label = "Xiaomi 15 Pro",
+            manufacturer = "Xiaomi",
+            brand = "Xiaomi",
+            model = "24101PNB7C",
+            device = "haotian",
+            product = "haotian",
+            board = "sun",
+            hardware = "qcom",
+            socManufacturer = "Qualcomm",
+            socModel = "SM8750",
+            fingerprint = "Xiaomi/haotian/haotian:15/AQ3A.240627.003/OS2.0.10.0:user/release-keys",
+            category = "SD 8 Elite HyperOS",
+            recommendedFor = "MLBB, HoK, WuWa, Genshin",
+            note = "Alternatif Xiaomi terbaru untuk game China/Global 120 FPS"
         ),
         GameUnlockPreset(
             id = "iqoo12",
@@ -351,22 +440,155 @@ internal object LynxGraphicsEngineRepository {
             model = "V2307A",
             device = "PD2307",
             product = "PD2307",
-            note = "Optimasi MOBA & Battle Royale Frame Rate Tinggi"
+            board = "pineapple",
+            hardware = "qcom",
+            socManufacturer = "Qualcomm",
+            socModel = "SM8650",
+            fingerprint = "vivo/PD2307/PD2307:14/UP1A.231005.007/compiler01041200:user/release-keys",
+            category = "SD 8 Gen 3 Esports",
+            recommendedFor = "PUBGM 120, MLBB, HoK, Free Fire",
+            note = "Optimasi resmi esports MOBA & Battle Royale Frame Rate Tinggi"
+        ),
+        GameUnlockPreset(
+            id = "iqoo13",
+            label = "iQOO 13",
+            manufacturer = "vivo",
+            brand = "vivo",
+            model = "I2401",
+            device = "PD2408",
+            product = "PD2408F_EX",
+            board = "sun",
+            hardware = "qcom",
+            socManufacturer = "Qualcomm",
+            socModel = "SM8750",
+            fingerprint = "vivo/PD2408F_EX/PD2408:15/AP3A.240905.015.A2/compiler11011200:user/release-keys",
+            category = "SD 8 Elite Esports",
+            recommendedFor = "PUBGM, MLBB 144Hz, HoK, CODM",
+            note = "Target 144Hz & preset kompetitif iQOO generasi terbaru"
         ),
         GameUnlockPreset(
             id = "oneplus12",
             label = "OnePlus 12",
             manufacturer = "OnePlus",
             brand = "OnePlus",
-            model = "PJD110",
+            model = "CPH2581",
             device = "OP5929L1",
-            product = "PJD110",
-            note = "Alternatif flagship 120Hz jika game membatasi vendor"
+            product = "CPH2581",
+            board = "pineapple",
+            hardware = "qcom",
+            socManufacturer = "Qualcomm",
+            socModel = "SM8650",
+            fingerprint = "OnePlus/CPH2581/OP5929L1:14/UKQ1.230924.001/U.17a2c10:user/release-keys",
+            category = "SD 8 Gen 3 OxygenOS",
+            recommendedFor = "PUBGM, CODM, Genshin, Apex",
+            note = "Global model CPH2581 untuk game yang ketat terhadap region"
+        ),
+        GameUnlockPreset(
+            id = "k70ultra",
+            label = "Redmi K70 Ultra (D9300+)",
+            manufacturer = "Xiaomi",
+            brand = "Redmi",
+            model = "2407FRK8EC",
+            device = "rothko",
+            product = "rothko",
+            board = "mt6989",
+            hardware = "mt6989",
+            socManufacturer = "MediaTek",
+            socModel = "MT6989",
+            fingerprint = "Redmi/rothko/rothko:14/UP1A.231005.007/OS1.0.28.0:user/release-keys",
+            category = "Dimensity 9300+ Mali",
+            recommendedFor = "PUBGM, MLBB, Genshin, HSR",
+            note = "Flagship MediaTek ARM Mali — cocok bagi game yang mencocokkan famili Mali"
+        ),
+        GameUnlockPreset(
+            id = "x100pro",
+            label = "vivo X100 Pro (D9300)",
+            manufacturer = "vivo",
+            brand = "vivo",
+            model = "V2324A",
+            device = "PD2324",
+            product = "PD2324",
+            board = "mt6989",
+            hardware = "mt6989",
+            socManufacturer = "MediaTek",
+            socModel = "MT6989",
+            fingerprint = "vivo/PD2324/PD2324:14/UP1A.231005.007/compiler01041200:user/release-keys",
+            category = "Dimensity 9300 Mali",
+            recommendedFor = "HoK, MLBB, PUBGM 90/120, WuWa",
+            note = "Alternatif flagship MediaTek dengan dukungan penuh 90/120 FPS di game Asia"
         )
+    )
+
+    val POPULAR_GAME_QUICK_PROFILES: List<PopularGameQuickProfile> = listOf(
+        PopularGameQuickProfile("com.tencent.ig", "PUBG Mobile Global", "rog8", 120, "120 FPS UE4"),
+        PopularGameQuickProfile("com.pubg.krmobile", "PUBG Mobile KR", "rog8", 120, "120 FPS UE4"),
+        PopularGameQuickProfile("com.rekoo.pubgm", "PUBG Mobile TW", "rog8", 120, "120 FPS UE4"),
+        PopularGameQuickProfile("com.vng.pubgmobile", "PUBG Mobile VN", "rog8", 120, "120 FPS UE4"),
+        PopularGameQuickProfile("com.mobile.legends", "Mobile Legends", "xiaomi14", 120, "120Hz Ultra"),
+        PopularGameQuickProfile("com.activision.callofduty.shooter", "Call of Duty Mobile", "redmagic9", 120, "120Hz BR/MP"),
+        PopularGameQuickProfile("com.garena.game.codm", "CODM Garena", "redmagic9", 120, "120Hz BR/MP"),
+        PopularGameQuickProfile("com.levelinfinite.sgameGlobal", "Honor of Kings", "iqoo12", 120, "120Hz Ultra"),
+        PopularGameQuickProfile("com.miHoYo.GenshinImpact", "Genshin Impact", "s24u", 60, "Metal/Ultra"),
+        PopularGameQuickProfile("com.HoYoverse.hkrpgoversea", "Honkai: Star Rail", "s24u", 60, "Very High"),
+        PopularGameQuickProfile("com.kurogame.wutheringwaves.global", "Wuthering Waves", "rog9", 120, "60/120Hz"),
+        PopularGameQuickProfile("com.dts.freefiremax", "Free Fire MAX", "s24u", 120, "High FPS"),
+        PopularGameQuickProfile("com.dts.freefireth", "Free Fire", "s24u", 120, "High FPS")
     )
 
     fun findUnlockPreset(id: String): GameUnlockPreset? =
         GAME_UNLOCK_PRESETS.firstOrNull { it.id == id && it.id != "none" }
+
+    internal fun formatUnlockerConfLine(rule: PerAppGraphicsRule, preset: GameUnlockPreset): String {
+        val flags = if (rule.unlockDeepProps) 3 else 1
+        return listOf(
+            rule.packageName.trim(),
+            preset.id.trim(),
+            preset.manufacturer.trim(),
+            preset.brand.trim(),
+            preset.model.trim(),
+            preset.device.trim(),
+            preset.product.trim(),
+            preset.board.trim(),
+            preset.hardware.trim(),
+            preset.socManufacturer.trim(),
+            preset.socModel.trim(),
+            preset.fingerprint.trim(),
+            flags.toString(),
+            ""
+        ).joinToString("|")
+    }
+
+    internal fun parseUnlockerConfLine(line: String): Pair<String, Pair<String, Boolean>>? {
+        val trimmed = line.trim()
+        if (trimmed.isBlank() || trimmed.startsWith("#")) return null
+        val parts = trimmed.split("|")
+        if (parts.size < 2) return null
+        val pkg = parts[0].trim()
+        val presetId = parts[1].trim()
+        if (pkg.isBlank() || presetId.isBlank()) return null
+        val flags = parts.getOrNull(12)?.trim()?.toIntOrNull()
+        val deepProps = when {
+            flags != null -> (flags and 2) != 0
+            parts.size >= 12 -> true
+            else -> false
+        }
+        return pkg to (presetId to deepProps)
+    }
+
+    internal fun formatGameOverlayValue(rule: PerAppGraphicsRule): String? {
+        val effectiveFps = when {
+            rule.unlockOverlayFps > 0 -> rule.unlockOverlayFps
+            rule.targetRefreshRate > 0 -> rule.targetRefreshRate
+            rule.fpsUnlockPreset != "none" -> 120
+            else -> 0
+        }
+        val validScale = rule.unlockDownscaleFactor in setOf("0.9", "0.85", "0.75")
+        if (effectiveFps <= 0 && !validScale) return null
+        val sb = StringBuilder("mode=2")
+        if (effectiveFps > 0) sb.append(",fps=").append(effectiveFps)
+        if (validScale) sb.append(",downscaleFactor=").append(rule.unlockDownscaleFactor)
+        return sb.toString()
+    }
 
     suspend fun detectZygiskActive(): Boolean = withContext(Dispatchers.IO) {
         try {
@@ -374,6 +596,30 @@ internal object LynxGraphicsEngineRepository {
                 "(pidof zygiskd zygiskd32 zygiskd64 >/dev/null 2>&1 || pgrep -f 'zygisk|rezygisk' >/dev/null 2>&1) && echo active || echo inactive"
             ).exec().out.joinToString("").trim()
             out == "active"
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    suspend fun readUnlockerMasterEnabled(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val out = Shell.cmd(
+                "[ ! -f /data/adb/modules/Lynx/unlocker_disabled ] && echo on || echo off"
+            ).exec().out.joinToString("").trim()
+            out != "off"
+        } catch (_: Exception) {
+            true
+        }
+    }
+
+    suspend fun setUnlockerMasterEnabled(enabled: Boolean): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val cmd = if (enabled) {
+                "rm -f /data/adb/modules/Lynx/unlocker_disabled 2>/dev/null; echo ok"
+            } else {
+                "mkdir -p /data/adb/modules/Lynx 2>/dev/null; touch /data/adb/modules/Lynx/unlocker_disabled && chmod 644 /data/adb/modules/Lynx/unlocker_disabled 2>/dev/null && chcon u:object_r:system_file:s0 /data/adb/modules/Lynx/unlocker_disabled 2>/dev/null; echo ok"
+            }
+            Shell.cmd(cmd).exec().out.any { it.trim() == "ok" }
         } catch (_: Exception) {
             false
         }
@@ -394,6 +640,10 @@ internal object LynxGraphicsEngineRepository {
             val file = File(context.filesDir, "per_app_graphics.json")
             val savedRr = mutableMapOf<String, Int>()
             val savedUnlock = mutableMapOf<String, String>()
+            val savedDeepProps = mutableMapOf<String, Boolean>()
+            val savedOverlayFps = mutableMapOf<String, Int>()
+            val savedDownscale = mutableMapOf<String, String>()
+            val savedAutoRestart = mutableMapOf<String, Boolean>()
             if (file.exists()) {
                 try {
                     val json = org.json.JSONArray(file.readText())
@@ -405,6 +655,11 @@ internal object LynxGraphicsEngineRepository {
                         if (pkg.isNotBlank()) {
                             savedRr[pkg] = rr
                             if (preset != "none") savedUnlock[pkg] = preset
+                            if (obj.has("unlockDeepProps")) savedDeepProps[pkg] = obj.optBoolean("unlockDeepProps", true)
+                            if (obj.has("unlockOverlayFps")) savedOverlayFps[pkg] = obj.optInt("unlockOverlayFps", 0)
+                            val scale = obj.optString("unlockDownscaleFactor", "off").ifBlank { "off" }
+                            savedDownscale[pkg] = scale
+                            if (obj.has("autoRestartOnSave")) savedAutoRestart[pkg] = obj.optBoolean("autoRestartOnSave", true)
                         }
                     }
                 } catch (_: Exception) {}
@@ -413,15 +668,18 @@ internal object LynxGraphicsEngineRepository {
             // Fallback sync from module game_unlocker.conf so external/CLI rules also show up in LynxCompanion
             val confOut = Shell.cmd("cat /data/adb/modules/Lynx/game_unlocker.conf 2>/dev/null").exec().out
             for (line in confOut) {
-                val trimmed = line.trim()
-                if (trimmed.isBlank() || trimmed.startsWith("#")) continue
-                val parts = trimmed.split("|")
-                if (parts.size >= 2 && parts[0].isNotBlank() && !savedUnlock.containsKey(parts[0])) {
-                    savedUnlock[parts[0].trim()] = parts[1].trim()
+                val parsed = parseUnlockerConfLine(line) ?: continue
+                val pkg = parsed.first
+                val (presetId, deepProps) = parsed.second
+                if (!savedUnlock.containsKey(pkg)) {
+                    savedUnlock[pkg] = presetId
+                }
+                if (!savedDeepProps.containsKey(pkg)) {
+                    savedDeepProps[pkg] = deepProps
                 }
             }
 
-            val allPkgs = (optInList + prereleaseList + angleList + savedRr.keys + savedUnlock.keys)
+            val allPkgs = (optInList + prereleaseList + angleList + savedRr.keys + savedUnlock.keys + savedOverlayFps.keys)
                 .distinct()
                 .filter { it.isNotBlank() }
             val pm = context.packageManager
@@ -447,7 +705,11 @@ internal object LynxGraphicsEngineRepository {
                     driverType = driverType,
                     useAngle = useAngle,
                     targetRefreshRate = rr,
-                    fpsUnlockPreset = unlockPreset
+                    fpsUnlockPreset = unlockPreset,
+                    unlockDeepProps = savedDeepProps[pkg] ?: true,
+                    unlockOverlayFps = savedOverlayFps[pkg] ?: 0,
+                    unlockDownscaleFactor = savedDownscale[pkg] ?: "off",
+                    autoRestartOnSave = savedAutoRestart[pkg] ?: true
                 )
             }
         } catch (_: Exception) {
@@ -456,44 +718,45 @@ internal object LynxGraphicsEngineRepository {
     }
 
     private suspend fun persistPerAppGraphicsRules(rules: List<PerAppGraphicsRule>, context: Context): Boolean {
-        val optInVal = rules.filter { it.driverType == "game" }.joinToString(",") { it.packageName }
-        val prereleaseVal = rules.filter { it.driverType == "prerelease" }.joinToString(",") { it.packageName }
+        val safePkgRegex = Regex("^[A-Za-z0-9._-]+$")
+        val cleanRules = rules.filter { safePkgRegex.matches(it.packageName.trim()) }
+        val optInVal = cleanRules.filter { it.driverType == "game" }.joinToString(",") { it.packageName.trim() }
+        val prereleaseVal = cleanRules.filter { it.driverType == "prerelease" }.joinToString(",") { it.packageName.trim() }
 
         // Preserve any external non-ANGLE driver entries while updating our managed packages
         val existingPkgsStr = Shell.cmd("settings get global angle_gl_driver_selection_pkgs 2>/dev/null").exec().out.joinToString("").trim()
         val existingValsStr = Shell.cmd("settings get global angle_gl_driver_selection_values 2>/dev/null").exec().out.joinToString("").trim()
         val mergedSelection = parseAngleSelectionMap(existingPkgsStr, existingValsStr).toMutableMap()
         mergedSelection.entries.removeAll { it.value == "angle" }
-        rules.filter { it.useAngle }.forEach { mergedSelection[it.packageName] = "angle" }
+        cleanRules.filter { it.useAngle }.forEach { mergedSelection[it.packageName.trim()] = "angle" }
         val (anglePkgsVal, angleDriversVal) = formatAngleSelectionPairs(mergedSelection)
 
-        val unlockerLines = rules.mapNotNull { r ->
+        val unlockerLines = cleanRules.mapNotNull { r ->
             val preset = findUnlockPreset(r.fpsUnlockPreset) ?: return@mapNotNull null
-            "${r.packageName}|${preset.id}|${preset.manufacturer}|${preset.brand}|${preset.model}|${preset.device}|${preset.product}"
+            formatUnlockerConfLine(r, preset)
         }
         val unlockerPayload = if (unlockerLines.isEmpty()) {
-            "# Lynx Universal Per-App 120Hz & Ultra Graphics Unlocker\n"
+            "# Lynx Universal Per-App 120Hz & Ultra Graphics Unlocker (v2)\n"
         } else {
-            "# Lynx Universal Per-App 120Hz & Ultra Graphics Unlocker\n" + unlockerLines.joinToString("\n") + "\n"
+            "# Lynx Universal Per-App 120Hz & Ultra Graphics Unlocker (v2)\n" + unlockerLines.joinToString("\n") + "\n"
         }
 
         val overlayCmds = StringBuilder()
         val prevOverlayPkgs = Shell.cmd("device_config list game_overlay 2>/dev/null | cut -d= -f1").exec().out
-            .map { it.trim() }.filter { it.isNotBlank() }
-        val activeOverlayRules = rules.associateBy { it.packageName }
+            .map { it.trim() }.filter { it.isNotBlank() && safePkgRegex.matches(it) }
+        val activeOverlayRules = cleanRules.associateBy { it.packageName.trim() }
         for (oldPkg in prevOverlayPkgs) {
             val r = activeOverlayRules[oldPkg]
-            if (r == null || (r.targetRefreshRate < 90 && r.fpsUnlockPreset == "none")) {
+            if (r == null || formatGameOverlayValue(r) == null) {
                 overlayCmds.append("device_config delete game_overlay '").append(oldPkg).append("' 2>/dev/null\n")
             }
         }
-        for (r in rules) {
-            if (r.targetRefreshRate >= 90 || r.fpsUnlockPreset != "none") {
-                val fpsVal = if (r.targetRefreshRate > 0) r.targetRefreshRate else 120
-                overlayCmds.append("device_config put game_overlay '").append(r.packageName)
-                    .append("' 'mode=2,fps=").append(fpsVal).append("' 2>/dev/null\n")
-                overlayCmds.append("cmd game mode performance '").append(r.packageName).append("' 2>/dev/null\n")
-            }
+        for (r in cleanRules) {
+            val pkg = r.packageName.trim()
+            val overlayVal = formatGameOverlayValue(r) ?: continue
+            overlayCmds.append("device_config put game_overlay '").append(pkg)
+                .append("' '").append(overlayVal).append("' 2>/dev/null\n")
+            overlayCmds.append("cmd game mode performance '").append(pkg).append("' 2>/dev/null\n")
         }
 
         val script = """
@@ -515,7 +778,7 @@ LYNX_UNLOCK_EOF
 
         val file = File(context.filesDir, "per_app_graphics.json")
         val json = org.json.JSONArray()
-        rules.forEach { r ->
+        cleanRules.forEach { r ->
             val obj = org.json.JSONObject()
             obj.put("packageName", r.packageName)
             obj.put("appName", r.appName)
@@ -523,6 +786,10 @@ LYNX_UNLOCK_EOF
             obj.put("useAngle", r.useAngle)
             obj.put("targetRefreshRate", r.targetRefreshRate)
             obj.put("fpsUnlockPreset", r.fpsUnlockPreset)
+            obj.put("unlockDeepProps", r.unlockDeepProps)
+            obj.put("unlockOverlayFps", r.unlockOverlayFps)
+            obj.put("unlockDownscaleFactor", r.unlockDownscaleFactor)
+            obj.put("autoRestartOnSave", r.autoRestartOnSave)
             json.put(obj)
         }
         file.writeText(json.toString(2))
@@ -534,7 +801,12 @@ LYNX_UNLOCK_EOF
             val current = readPerAppGraphicsRules(context).toMutableList()
             val idx = current.indexOfFirst { it.packageName == rule.packageName }
             if (idx >= 0) current[idx] = rule else current.add(rule)
-            persistPerAppGraphicsRules(current, context)
+            val ok = persistPerAppGraphicsRules(current, context)
+            val safePkg = rule.packageName.trim()
+            if (ok && rule.autoRestartOnSave && Regex("^[A-Za-z0-9._-]+$").matches(safePkg)) {
+                Shell.cmd("am force-stop '$safePkg' 2>/dev/null").exec()
+            }
+            ok
         } catch (_: Exception) {
             false
         }

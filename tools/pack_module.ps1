@@ -54,6 +54,7 @@ $items = @(
     "core",
     "platforms",
     "system",
+    "zygisk",
     "webroot",
     "customize.sh",
     "module.prop",

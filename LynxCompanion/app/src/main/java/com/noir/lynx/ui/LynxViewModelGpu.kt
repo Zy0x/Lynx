@@ -531,7 +531,13 @@ fun LynxViewModel.savePerAppGraphicsRule(rule: PerAppGraphicsRule, context: Cont
         if (ok) {
             val rules = LynxRepository.readPerAppGraphicsRules(context)
             com.noir.lynx.service.LynxAppAutomationService.reloadRules()
-            _uiState.update { it.copy(perAppGraphicsRules = rules, successMessage = "Aturan grafis untuk ${rule.appName} disimpan") }
+            val statusSuffix = if (rule.fpsUnlockPreset != "none" || rule.unlockOverlayFps >= 60 || rule.unlockDownscaleFactor != "off") {
+                if (rule.autoRestartOnSave) " diterapkan — buka ulang game (tanpa reboot)"
+                else " disimpan — restart game untuk menerapkan"
+            } else {
+                " disimpan"
+            }
+            _uiState.update { it.copy(perAppGraphicsRules = rules, successMessage = "Aturan grafis ${rule.appName}$statusSuffix") }
         } else {
             _uiState.update { it.copy(errorMessage = "Gagal menyimpan aturan grafis") }
         }

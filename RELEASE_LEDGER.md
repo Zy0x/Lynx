@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-07` (`7.0.0-RC577`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-07` (`7.0.0-RC578`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,20 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC578` (`versionCode: 1270`) — *2026-12-07*
+- **APK Companion**: `LynxCompanion v3.4.183` (`versionCode: 20261629`, `app-release.apk` `10,609,093 B`, `SHA256: EDABFE431E666CE80007DA23A25F2D02E27118C7515259E8AE54B14EC34F5EFA`)
+- **Commit Induk**: Branch `main` (`835ded57`, rilis `7.0.0-RC577`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik di 4 lokasi + perangkat)**:
+  - `SHA256`: `1DFF7A133391F66B47BBB3EAE8CBFEE90510E911429EDDDD04DBD1C2457F4561` (`1,673,040 B` pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `system/bin/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, dan `LynxCompanion/app/src/main/assets/bin/lynxd`)
+- **Biner Zygisk API v4 v2 (`native/lynx_unlock/`)**:
+  - `zygisk/arm64-v8a.so` (`225,912 B`, `SHA256: 19DA3298220448AF9BE016EDEEB0C1D66F559F4A763ECE1C27A5416D40977409`)
+  - `zygisk/armeabi-v7a.so` (`132,824 B`, `SHA256: 2C41E01AE81E1E77B6D3154F9A0B6AF64E510FC9848E2F3EBD0C4413A11D7FAC`)
+- **Perubahan Nyata (`lynx_unlock.cpp`, `LynxGpuModels.kt`, `LynxGraphicsEngineRepository.kt`, `LynxGpuDisplayComponents.kt`, `LynxViewModelGpu.kt`, `LynxGameUnlockerCodecTest.kt`, `pack_module.ps1`, `module.prop`)**:
+  - **Universal Deep Unlocker v2 (Layer 1 + Layer 2 + Stealth Safety)**: Spoofing 10 field Java `Build` + JNI `SystemProperties.native_get` + PLT hook (`__system_property_get`, `__system_property_read_callback`) pada `libandroid_runtime.so`, `libhwui.so`, `libgui.so`, dan `libui.so` untuk membuka opsi tertinggi PUBGM UE4, CODM, MLBB 120Hz, dan HoK, disertai **Master Kill-Switch instan** (`unlocker_disabled`) dan **GMS / Play Store / SystemUI Guard** (`DLCLOSE_MODULE_LIBRARY`).
+  - **12 Flagship Presets, Quick-Add, Overlay & Zero-Reboot**: Preset lengkap termasuk Redmi K70 Ultra (`D9300+`) & vivo X100 Pro (`D9300`) ARM Mali, `POPULAR_GAME_QUICK_PROFILES`, pengaturan target FPS `game_overlay` (`Auto/60/90/120/144`) + `downscaleFactor` (`100%/90%/85%/75%`), saklar **Injeksi Game Unlocker (Master ON/OFF)**, serta `am force-stop` otomatis saat simpan agar aktif langsung tanpa reboot HP.
+- **Verifikasi Nyata**:
+  - `LynxGameUnlockerCodecTest` (`4/4` tests passed, `0` failed), `llvm-readelf` ELF audit (0 `libc++_shared.so`, ekspor `zygisk_module_entry`), `:app:assembleRelease` (`BUILD SUCCESSFUL`), serta verifikasi deploy live di `192.168.1.3:5555`.
 
 ### `7.0.0-RC577` (`versionCode: 1269`) — *2026-12-07*
 - **APK Companion**: `LynxCompanion v3.4.182` (`versionCode: 20261628`, `app-release.apk` `10,597,090 B`, `SHA256: 41A02F5625B2498A998A731978DC1320DF4E747DA1FD67A37957DDC14102579E`)

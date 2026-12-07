@@ -1,3 +1,16 @@
+# Lynx [Universal Deep Game Unlocker v2 (PUBGM UE4 Native Properties PLT/JNI Hook, 12 Preset Flagship, 1-Tap Quick-Add, Zero-Reboot Apply & Master Kill-Switch)] 7.0.0-RC578
+Released on: 2026-12-07
+> Lynx Kernel Manager v3.4.183 (Bundled `lynxd rev=1270`)
+
+### Universal Deep Game Unlocker v2 (Zygisk API v4 + Zero-Reboot Companion Hub)
+- **Native Zygisk v2 — Lapisan 1 + 2 + Kill-Switch Instan ([lynx_unlock.cpp](file:///e:/Data/GitHub/Lynx/native/lynx_unlock/lynx_unlock.cpp))**:
+  - Mendukung format konfigurasi 14 kolom (`game_unlocker.conf` v2) beserta kompatibilitas v1 (7 kolom): menambah spoofing 10 field Java `android.os.Build` (`BOARD`, `HARDWARE`, `FINGERPRINT`, `SOC_MANUFACTURER`, `SOC_MODEL`).
+  - Menambahkan **Lapisan 2 Deep Native & SystemProperties Hook** (`flags=3`): mencegat `android/os/SystemProperties.native_get` via `hookJniNativeMethods` dan `__system_property_get` + `__system_property_read_callback` via PLT hook pada `libandroid_runtime.so`, `libhwui.so`, `libgui.so`, dan `libui.so` sehingga engine C++ game (`libUE4.so` PUBGM, CODM, HoK, MLBB) membaca `ro.product.*`, `ro.board.platform`, `ro.soc.model`, dan `fingerprint` flagship tanpa menyentuh file game maupun `.text` `libc.so`.
+  - Menambahkan **Master Kill-Switch Tanpa Reboot** (`unlocker_disabled`) serta **Play Integrity & System Guard** (`com.google.android.gms`, `com.android.vending`, `com.google.android.gsf`, `com.android.systemui`, `android`) yang otomatis memanggil `DLCLOSE_MODULE_LIBRARY` seketika di semua proses non-target.
+- **UI Hub Lengkap & Tanpa Reboot HP ([LynxGpuModels.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/data/LynxGpuModels.kt), [LynxGraphicsEngineRepository.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/data/LynxGraphicsEngineRepository.kt), [LynxGpuDisplayComponents.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/LynxGpuDisplayComponents.kt), [LynxViewModelGpu.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/LynxViewModelGpu.kt))**:
+  - Menambahkan **12 preset flagship** (`ROG Phone 8/9 Pro`, `RedMagic 9 Pro`, `Galaxy S24/S25 Ultra`, `Xiaomi 14/15 Pro`, `iQOO 12/13`, `OnePlus 12`, serta `Redmi K70 Ultra D9300+` & `vivo X100 Pro D9300` untuk keluarga ARM Mali), **1-Tap Quick-Add** untuk game populer terdeteksi (`PUBGM Global/KR/TW/VN`, `MLBB`, `CODM`, `HoK`, `Genshin`, `HSR`, `WuWa`, `Free Fire`), kontrol `Game Overlay` FPS (`Auto/60/90/120/144`) + `Render Downscale` (`100%/90%/85%/75%`), opsi `am force-stop` otomatis (langsung aktif tanpa reboot HP), serta saklar **Injeksi Game Unlocker (Master ON/OFF)** instan.
+- **Verifikasi**: `LynxGameUnlockerCodecTest` (`4/4` tests passed, `0` failed), ELF audit `llvm-readelf` (`zygisk/arm64-v8a.so` `225,912 B` & `armeabi-v7a.so` `132,824 B` bebas `libc++_shared.so` dan mengekspor `zygisk_module_entry`), build `:app:assembleRelease` (`v3.4.183` / `versionCode: 20261629`, `10,609,093 B`), serta deploy & uji live APK + modul pada `192.168.1.3:5555` (`lynxd` `SHA256: 1DFF7A13...F561` sinkron bit-identik di 4 lokasi + perangkat).
+
 # Lynx [Multi-Process Game Engine Affinity Fix, Pemulihan SD 24/48/96 MHz & Per-App 120Hz Unlocker (Zygisk + Game Overlay)] 7.0.0-RC577
 Released on: 2026-12-07
 > Lynx Kernel Manager v3.4.182 (Bundled `lynxd rev=1269`)
