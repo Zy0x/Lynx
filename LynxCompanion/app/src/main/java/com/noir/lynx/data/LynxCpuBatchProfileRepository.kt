@@ -29,11 +29,11 @@ internal object LynxCpuBatchProfileRepository {
                 }
             }
 
-            // Tier 0 Fast-Path: lynxd native Rust engine (<50ms, zero shell choke)
+            // Tier 0 Fast-Path: lynxd native engine (<50ms) when applying full master profile
             val lynxdPath = LynxRepository.getLynxdPath()
             val hasLynxd = Shell.cmd("[ -x '$lynxdPath' ] && echo 1 || echo 0").exec().out.firstOrNull()?.trim() == "1"
 
-            if (hasLynxd && params.companionProfile != "auto") {
+            if (hasLynxd && params.updateMasterProfile && params.companionProfile != "auto") {
                 val resolvedProfile = when (params.companionProfile.lowercase()) {
                     "powersave", "battery" -> "powersave"
                     "performance", "gaming", "esports" -> "performance"
@@ -41,23 +41,24 @@ internal object LynxCpuBatchProfileRepository {
                     else -> "balanced"
                 }
                 val fastCmd = buildString {
-                    if (params.updateMasterProfile) {
-                        append("'$lynxdPath' profile apply '$resolvedProfile' 2>/dev/null; ")
-                    }
+                    append("'$lynxdPath' profile apply '$resolvedProfile' 2>/dev/null; ")
                     params.clusterTargets.forEach { (cid, tgt) ->
                         if (tgt.isLocked) {
                             append("'$lynxdPath' cluster lock $cid '${tgt.minFreq}' '${tgt.maxFreq}' 2>/dev/null; ")
                         } else if (tgt.minFreq > 0 && tgt.maxFreq > 0) {
                             append("'$lynxdPath' cluster set-freq $cid '${tgt.minFreq}' '${tgt.maxFreq}' 2>/dev/null; ")
                         }
+                        if (tgt.gov.isNotBlank()) {
+                            append("'$lynxdPath' cluster set-gov $cid '${tgt.gov}' 2>/dev/null; ")
+                        }
                     }
+                    append("'$lynxdPath' cpuset apply '${params.cpuSetPreset}' 2>/dev/null; ")
+                    append("'$lynxdPath' cpuidle apply '${params.idlePreset}' 2>/dev/null; ")
                     append("echo ok")
                 }
                 val res = Shell.cmd(fastCmd).exec()
                 if (res.isSuccess) {
-                    if (params.updateMasterProfile) {
-                        LynxRepository.writeStateKey("active_profile", params.companionProfile, "str")
-                    }
+                    LynxRepository.writeStateKey("active_profile", params.companionProfile, "str")
                     updateSharedPreferences(params, context)
                     return@withContext true
                 }

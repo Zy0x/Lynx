@@ -142,7 +142,8 @@ fun CpuSubscreen(
                     onEnergyAwareChange = { en -> viewModel.setSchedulerTunable("sched_energy_aware", if (en) 1L else 0L, context) },
                     onIowaitBoostChange = { en -> viewModel.setSchedulerTunable("iowait_boost_enable", if (en) 1L else 0L, context) },
                     onResetSection = { pendingResetSection = it },
-                    onResetToStandardProfile = { viewModel.resetCpuToActiveProfile(context) }
+                    onResetToStandardProfile = { viewModel.resetCpuToActiveProfile(context) },
+                    onApplyUnifiedPreset = { preset -> viewModel.applyUnifiedSystemPreset(preset, context) }
                 )
             }
             2 -> {
@@ -191,13 +192,13 @@ private fun CpuOverrideStatusBanner(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = BgHeroSurface,
-        border = BorderStroke(0.6.dp, BorderSubtle),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
         ) {
@@ -220,9 +221,9 @@ private fun CpuOverrideStatusBanner(
             }
             Surface(
                 onClick = onResetToGlobal,
-                shape = RoundedCornerShape(10.dp),
+                shape = CircleShape,
                 color = AccentOrange.copy(alpha = 0.14f),
-                border = BorderStroke(0.6.dp, AccentOrange.copy(alpha = 0.4f)),
+                border = BorderStroke(0.6.dp, AccentOrange.copy(alpha = 0.42f)),
                 modifier = Modifier.heightIn(min = 44.dp)
             ) {
                 Row(
@@ -315,7 +316,8 @@ fun androidx.compose.foundation.lazy.LazyListScope.tuningCpuCategoryItems(
                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                     CpuMasterProfileCard(
                         uiState = uiState,
-                        onApplyProfile = { profile -> viewModel.applyComprehensiveCpuProfile(profile, context) }
+                        onApplyProfile = { profile -> viewModel.applyComprehensiveCpuProfile(profile, context) },
+                        onResetOverride = { viewModel.resetCpuToActiveProfile(context) }
                     )
                 }
             }
@@ -394,29 +396,51 @@ fun androidx.compose.foundation.lazy.LazyListScope.tuningCpuCategoryItems(
             }
         }
         1 -> {
-            item(key = "cpu_unified_system_card") {
-                var pendingResetSection by remember { mutableStateOf<Pair<String, String>?>(null) }
+            item(key = "cpu_system_master_card") {
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    CpuSystemMasterHeaderCard(
+                        uiState = uiState,
+                        onApplyUnifiedPreset = { preset -> viewModel.applyUnifiedSystemPreset(preset, context) },
+                        onResetToStandardProfile = { viewModel.resetCpuToActiveProfile(context) }
+                    )
+                }
+            }
+
+            item(key = "cpu_system_scheduler_card") {
+                var expandedScheduler by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
+                var activeTooltip by remember { mutableStateOf<String?>(null) }
+                var pendingReset by remember { mutableStateOf(false) }
+
+                var uclampMin by remember { mutableFloatStateOf(resolveUclampPercent(schedInfo)) }
+                var uclampMax by remember { mutableFloatStateOf(schedInfo.uclampMax.toFloat()) }
+                var isDragging by remember { mutableStateOf(false) }
+                var lastInteractionTime by remember { mutableLongStateOf(0L) }
+
+                LaunchedEffect(schedInfo) {
+                    val now = System.currentTimeMillis()
+                    if (!isDragging && (now - lastInteractionTime > 3500L)) {
+                        uclampMin = resolveUclampPercent(schedInfo)
+                        uclampMax = schedInfo.uclampMax.toFloat()
+                    }
+                }
 
                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    CpuUnifiedSystemCard(
-                        context = context,
-                        uiState = uiState,
-                        onApplySystemPreset = { preset -> viewModel.applySchedulerPreset(preset, context) },
-                        onApplyCpuSetPreset = { preset -> viewModel.applyCpuSetPreset(preset, context) },
-                        onToggleCpuSetCore = { group, coreId -> viewModel.toggleCpuSetCore(group, coreId, context) },
-                        onSetCpuSetApplyOnBoot = { enabled -> viewModel.setCpuSetApplyOnBoot(enabled, context) },
-                        onApplyCpuIdlePreset = { preset -> viewModel.applyCpuIdlePreset(preset, context) },
-                        onSetCoreParkingMode = { mode -> viewModel.setCoreParkingMode(mode, uiState.cpuCores.size.coerceAtLeast(8), context) },
-                        onToggleCStateDisabled = { stateIndex, disabled -> viewModel.setCpuIdleStateDisabled(stateIndex, disabled, context) },
-                        onArmPllModeChange = { enabled -> viewModel.setArmPllMode(enabled) },
-                        onSetIdleApplyOnBoot = { enabled -> viewModel.setCpuIdleApplyOnBoot(enabled, context) },
-                        onUclampChange = { min, max ->
+                    CpuSchedulerAccordion(
+                        expanded = expandedScheduler,
+                        onToggleExpanded = { expandedScheduler = !expandedScheduler },
+                        schedInfo = schedInfo,
+                        uclampMin = uclampMin,
+                        uclampMax = uclampMax,
+                        onUclampMinChange = {
+                            isDragging = true
+                            lastInteractionTime = System.currentTimeMillis()
+                            uclampMin = it
+                        },
+                        onUclampMinChangeFinished = { min, max ->
+                            isDragging = false
+                            lastInteractionTime = System.currentTimeMillis()
                             viewModel.setSchedulerTunable("uclamp_min", min.toLong(), context)
                             viewModel.setSchedulerTunable("uclamp_max", max.toLong(), context)
-                        },
-                        onMigrationChange = { up, down ->
-                            viewModel.setSchedulerTunable("sched_upmigrate", up.toLong(), context)
-                            viewModel.setSchedulerTunable("sched_downmigrate", down.toLong(), context)
                         },
                         onArchitectureModeChange = { mode -> viewModel.setSchedulerArchitectureMode(mode, context) },
                         onTopAppPreferIdleChange = { en -> viewModel.setSchedtunePreferIdle("top-app", en, context) },
@@ -425,25 +449,121 @@ fun androidx.compose.foundation.lazy.LazyListScope.tuningCpuCategoryItems(
                         onCstateAwareChange = { en -> viewModel.setSchedulerTunable("sched_cstate_aware", if (en) 1L else 0L, context) },
                         onEnergyAwareChange = { en -> viewModel.setSchedulerTunable("sched_energy_aware", if (en) 1L else 0L, context) },
                         onIowaitBoostChange = { en -> viewModel.setSchedulerTunable("iowait_boost_enable", if (en) 1L else 0L, context) },
-                        onResetSection = { pendingResetSection = it },
-                        onResetToStandardProfile = { viewModel.resetCpuToActiveProfile(context) }
+                        onShowTooltip = { activeTooltip = it },
+                        onResetSection = { pendingReset = true }
                     )
                 }
 
-                pendingResetSection?.let { (sectionKey, sectionTitle) ->
+                activeTooltip?.let { tipText ->
+                    AlertDialog(
+                        onDismissRequest = { activeTooltip = null },
+                        containerColor = BgModalSheet,
+                        title = { Text("Informasi Kernel Hardware", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextPrimary) },
+                        text = { Text(tipText, fontSize = 12.5.sp, color = TextSecondary, lineHeight = 18.sp) },
+                        confirmButton = {
+                            TextButton(onClick = { activeTooltip = null }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text("Tutup", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    )
+                }
+
+                if (pendingReset) {
                     LynxConfirmDialog(
-                        title = stringResource(R.string.reset_section_title, sectionTitle),
-                        message = stringResource(R.string.reset_section_message, sectionTitle),
+                        title = stringResource(R.string.reset_section_title, "Penjadwal Tugas"),
+                        message = stringResource(R.string.reset_section_message, "Penjadwal Tugas"),
                         confirmLabel = "Reset ke Default",
                         onConfirm = {
-                            when (sectionKey) {
-                                "cpuset" -> viewModel.resetCpuSetsToOem(context)
-                                "cpuidle" -> viewModel.resetCpuIdleToOem(context)
-                                "scheduler" -> viewModel.resetSchedulerTunablesToOem(context)
-                            }
-                            pendingResetSection = null
+                            viewModel.resetSchedulerTunablesToOem(context)
+                            pendingReset = false
                         },
-                        onDismiss = { pendingResetSection = null },
+                        onDismiss = { pendingReset = false },
+                        icon = Icons.Default.RestartAlt,
+                        accentColor = AccentOrange
+                    )
+                }
+            }
+
+            item(key = "cpu_system_idle_card") {
+                var expandedIdle by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                var showCStateSheet by remember { mutableStateOf(false) }
+                var pendingReset by remember { mutableStateOf(false) }
+
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    CpuIdleEfficiencyAccordion(
+                        expanded = expandedIdle,
+                        onToggleExpanded = { expandedIdle = !expandedIdle },
+                        cpuIdle = uiState.cpuIdle,
+                        onApplyIdlePreset = { preset -> viewModel.applyCpuIdlePreset(preset, context) },
+                        onSetCoreParkingMode = { mode -> viewModel.setCoreParkingMode(mode, uiState.cpuCores.size.coerceAtLeast(8), context) },
+                        onOpenCStateSheet = { showCStateSheet = true },
+                        onArmPllModeChange = { enabled -> viewModel.setArmPllMode(enabled) },
+                        onSetIdleApplyOnBoot = { enabled -> viewModel.setCpuIdleApplyOnBoot(enabled, context) },
+                        onResetSection = { pendingReset = true }
+                    )
+                }
+
+                if (showCStateSheet) {
+                    CpuIdleCStatesGranularSheet(
+                        cpuIdle = uiState.cpuIdle,
+                        onToggleCStateDisabled = { idx, dis -> viewModel.setCpuIdleStateDisabled(idx, dis, context) },
+                        onArmPllModeChange = { enabled -> viewModel.setArmPllMode(enabled) },
+                        onDismiss = { showCStateSheet = false }
+                    )
+                }
+
+                if (pendingReset) {
+                    LynxConfirmDialog(
+                        title = stringResource(R.string.reset_section_title, "Efisiensi Daya & C-States"),
+                        message = stringResource(R.string.reset_section_message, "Efisiensi Daya & C-States"),
+                        confirmLabel = "Reset ke Default",
+                        onConfirm = {
+                            viewModel.resetCpuIdleToOem(context)
+                            pendingReset = false
+                        },
+                        onDismiss = { pendingReset = false },
+                        icon = Icons.Default.RestartAlt,
+                        accentColor = AccentOrange
+                    )
+                }
+            }
+
+            item(key = "cpu_system_cpusets_card") {
+                var expandedCpuSets by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                var showCpuSetSheet by remember { mutableStateOf(false) }
+                var pendingReset by remember { mutableStateOf(false) }
+
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    CpuSetsIsolationAccordion(
+                        expanded = expandedCpuSets,
+                        onToggleExpanded = { expandedCpuSets = !expandedCpuSets },
+                        cpuSets = uiState.cpuSets,
+                        onApplyCpuSetPreset = { preset -> viewModel.applyCpuSetPreset(preset, context) },
+                        onOpenCpuSetSheet = { showCpuSetSheet = true },
+                        onSetCpuSetApplyOnBoot = { enabled -> viewModel.setCpuSetApplyOnBoot(enabled, context) },
+                        onResetSection = { pendingReset = true }
+                    )
+                }
+
+                if (showCpuSetSheet) {
+                    CpuSetsManualMatrixSheet(
+                        cpuSets = uiState.cpuSets,
+                        clusters = clusters,
+                        onToggleCore = { group, coreId -> viewModel.toggleCpuSetCore(group, coreId, context) },
+                        onDismiss = { showCpuSetSheet = false }
+                    )
+                }
+
+                if (pendingReset) {
+                    LynxConfirmDialog(
+                        title = stringResource(R.string.reset_section_title, "Isolasi Tugas & CPU Sets"),
+                        message = stringResource(R.string.reset_section_message, "Isolasi Tugas & CPU Sets"),
+                        confirmLabel = "Reset ke Default",
+                        onConfirm = {
+                            viewModel.resetCpuSetsToOem(context)
+                            pendingReset = false
+                        },
+                        onDismiss = { pendingReset = false },
                         icon = Icons.Default.RestartAlt,
                         accentColor = AccentOrange
                     )

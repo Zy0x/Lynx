@@ -8,13 +8,8 @@ import com.noir.lynx.designsystem.tweak.*
 import com.noir.lynx.designsystem.profile.*
 
 import java.util.Locale
-import android.content.Context
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,12 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,8 +34,7 @@ import com.noir.lynx.ui.*
 const val PERFORMA_LABEL = "Performa"
 
 /**
- * CpuTabRow — High-performance Segmented Tab Pill Row for CPU Subscreen.
- * Redesigned to be 100% visually consistent with ProfilesCategoryTabRow in Kernel Performance Profiles.
+ * Segmented Tab Row untuk Subscreen CPU: Performa, Sistem, Monitor.
  */
 @Composable
 fun CpuTabRow(
@@ -68,13 +58,9 @@ fun CpuTabRow(
 }
 
 // ============================================================
-//  2. CPU DASHBOARD HERO CARD (ZEN REASSURANCE & BENTO ARCHITECTURE)
+//  2. CPU DASHBOARD HERO CARD (MATERIAL 3 CLEAN TELEMETRY)
 // ============================================================
 
-/**
- * CpuDashboardHeroCard — Zen Bento Hero status overview.
- * Harmonized with Profile Kernel Performa (tab0_hero_active_card) design language.
- */
 @Composable
 fun CpuDashboardHeroCard(
     uiState: LynxUiState,
@@ -86,25 +72,30 @@ fun CpuDashboardHeroCard(
     val peakGhz = peakKhz / 1000000f
     val tempC: Int = uiState.resolveCpuTempC()
     val currentProfile = uiState.cpuComprehensiveProfile.lowercase()
+    val isGlobalAuto = uiState.state.activeProfile.equals("auto", ignoreCase = true) && !uiState.isCpuModified
 
-    val profileLabel = when (currentProfile) {
-        "battery" -> "Hemat Daya (Powersave)"
-        "performance", "gaming" -> "Performa Tinggi (Performance)"
-        "extreme" -> "Ekstrem (Extreme)"
-        else -> "Seimbang (Balance)"
+    val profileLabel = when {
+        isGlobalAuto -> "Otomatis (AI)"
+        currentProfile == "battery" -> "Hemat Daya"
+        currentProfile == "performance" || currentProfile == "gaming" -> "Performa Tinggi"
+        currentProfile == "extreme" -> "Mode Ekstrem"
+        else -> "Seimbang"
     }
-    val profileSubtitle = when (currentProfile) {
-        "battery" -> "Prioritas efisiensi daya & suhu dingin"
-        "performance", "gaming" -> "Clock responsif & batas bawah ditingkatkan"
-        "extreme" -> "Plafon termal dibuka penuh • wajib pendingin"
-        else -> "Seimbang adaptif untuk harian & multitasking"
+    val profileSubtitle = when {
+        isGlobalAuto -> "Menyesuaikan profil CPU secara dinamis mengikuti aplikasi aktif"
+        currentProfile == "battery" -> "Memprioritaskan efisiensi baterai dan suhu tetap rendah"
+        currentProfile == "performance" || currentProfile == "gaming" -> "Frekuensi minimal lebih tinggi untuk stabilitas frame"
+        currentProfile == "extreme" -> "Seluruh batas daya dibuka penuh — disarankan memakai pendingin"
+        else -> "Keseimbangan adaptif untuk penggunaan harian dan multitasking"
     }
+
     val primaryAccent = MaterialTheme.colorScheme.primary
-    val profileAccent = if (currentProfile == "extreme") SemanticDanger else primaryAccent
-    val profileIcon = when (currentProfile) {
-        "battery" -> Icons.Default.BatteryChargingFull
-        "performance", "gaming" -> Icons.Default.Bolt
-        "extreme" -> Icons.Default.LocalFireDepartment
+    val profileAccent = if (currentProfile == "extreme" && !isGlobalAuto) SemanticDanger else primaryAccent
+    val profileIcon = when {
+        isGlobalAuto -> Icons.Default.AutoAwesome
+        currentProfile == "battery" -> Icons.Default.BatteryChargingFull
+        currentProfile == "performance" || currentProfile == "gaming" -> Icons.Default.Bolt
+        currentProfile == "extreme" -> Icons.Default.LocalFireDepartment
         else -> Icons.Default.Tune
     }
 
@@ -119,21 +110,20 @@ fun CpuDashboardHeroCard(
     }
 
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = BgHeroSurface,
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(
             0.8.dp,
             Brush.verticalGradient(
                 listOf(
                     profileAccent.copy(alpha = 0.28f),
-                    BorderSubtle
+                    MaterialTheme.colorScheme.outlineVariant
                 )
             )
         ),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            // Top Row: Zen Reassurance Status Bar
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -146,7 +136,7 @@ fun CpuDashboardHeroCard(
                     Box(contentAlignment = Alignment.Center) {
                         Surface(
                             shape = CircleShape,
-                            color = profileAccent.copy(alpha = 0.18f),
+                            color = profileAccent.copy(alpha = 0.20f),
                             modifier = Modifier.size(12.dp)
                         ) {}
                         Surface(
@@ -169,9 +159,9 @@ fun CpuDashboardHeroCard(
                 ) {
                     val socName = if (uiState.socPlatformName.isNotBlank()) uiState.socPlatformName else "ARMv8 SoC"
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = BgCard,
-                        border = BorderStroke(0.5.dp, BorderSubtle)
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
                         Text(
                             text = socName,
@@ -181,13 +171,13 @@ fun CpuDashboardHeroCard(
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                         )
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = healthAccent.copy(alpha = 0.12f),
+                        shape = CircleShape,
+                        color = healthAccent.copy(alpha = 0.14f),
                         border = BorderStroke(0.6.dp, healthAccent.copy(alpha = 0.35f))
                     ) {
                         Text(
@@ -199,23 +189,22 @@ fun CpuDashboardHeroCard(
                             color = healthAccent,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                         )
                     }
                 }
             }
 
-            Spacer(Modifier.height(13.dp))
+            Spacer(Modifier.height(14.dp))
 
-            // Main Row: Icon + Title & Concise Subtitle
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = profileAccent.copy(alpha = 0.10f),
-                    border = BorderStroke(0.6.dp, profileAccent.copy(alpha = 0.25f)),
+                    color = profileAccent.copy(alpha = 0.12f),
+                    border = BorderStroke(0.6.dp, profileAccent.copy(alpha = 0.28f)),
                     modifier = Modifier.size(44.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -244,16 +233,19 @@ fun CpuDashboardHeroCard(
                         color = TextSecondary,
                         fontSize = 11.5.sp,
                         lineHeight = 15.5.sp,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
-            // 2x2 Responsive Telemetry Grid
-            Spacer(Modifier.height(13.dp))
+            Spacer(Modifier.height(14.dp))
             val peakStr = if (peakGhz > 0f) String.format(Locale.US, "%.2f GHz", peakGhz) else "--"
-            val ceilingStr = if (isGuardActive) "Plafon 100%" else "OEM Plafon"
+            val ceilingStr = when {
+                isThrottled -> "Dibatasi Suhu"
+                isGuardActive -> "Plafon Dibuka"
+                else -> "Bawaan OEM"
+            }
             val tempStr = if (tempC > 0) "$tempC°C" else "--"
             val tempColor = when {
                 tempC <= 0 -> TextSecondary
@@ -293,9 +285,13 @@ fun CpuDashboardHeroCard(
                         modifier = Modifier.weight(1f)
                     )
                     CpuHeroMetricCell(
-                        label = "Guard Termal",
+                        label = "Batas Plafon",
                         value = ceilingStr,
-                        valueColor = if (isGuardActive) SemanticWarn else TextPrimary,
+                        valueColor = when {
+                            isThrottled -> SemanticDanger
+                            isGuardActive -> SemanticWarn
+                            else -> TextPrimary
+                        },
                         monospace = false,
                         modifier = Modifier.weight(1f)
                     )
@@ -314,15 +310,15 @@ private fun CpuHeroMetricCell(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = BgSurfaceLowest,
-        border = BorderStroke(0.5.dp, BorderSubtle),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .padding(horizontal = 10.dp, vertical = 9.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -349,13 +345,9 @@ private fun CpuHeroMetricCell(
 }
 
 // ============================================================
-//  3. CPU SMART RECOMMENDATION BANNER (ZEN BENTO SLIM STRIP)
+//  3. CPU SMART RECOMMENDATION BANNER
 // ============================================================
 
-/**
- * CpuSmartRecommendationBanner — Non-intrusive recommendation banner.
- * Styled with calm subtle borders and clean action buttons.
- */
 @Composable
 fun CpuSmartRecommendationBanner(
     recommendation: String,
@@ -365,14 +357,14 @@ fun CpuSmartRecommendationBanner(
 ) {
     val primaryAccent = MaterialTheme.colorScheme.primary
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = BgHeroSurface,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(
             0.8.dp,
             Brush.verticalGradient(
                 listOf(
-                    primaryAccent.copy(alpha = 0.32f),
-                    BorderSubtle
+                    primaryAccent.copy(alpha = 0.34f),
+                    MaterialTheme.colorScheme.outlineVariant
                 )
             )
         ),
@@ -390,9 +382,9 @@ fun CpuSmartRecommendationBanner(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = primaryAccent.copy(alpha = 0.12f),
-                    modifier = Modifier.size(32.dp)
+                    shape = RoundedCornerShape(10.dp),
+                    color = primaryAccent.copy(alpha = 0.14f),
+                    modifier = Modifier.size(34.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -408,22 +400,22 @@ fun CpuSmartRecommendationBanner(
                     text = recommendation,
                     fontSize = 11.5.sp,
                     color = TextPrimary,
-                    lineHeight = 15.5.sp,
+                    lineHeight = 16.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Surface(
                     onClick = onApplyRecommendation,
-                    shape = RoundedCornerShape(10.dp),
-                    color = primaryAccent.copy(alpha = 0.12f),
+                    shape = CircleShape,
+                    color = primaryAccent.copy(alpha = 0.14f),
                     border = BorderStroke(0.8.dp, primaryAccent.copy(alpha = 0.38f)),
                     modifier = Modifier.heightIn(min = 44.dp)
                 ) {
                     Box(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -438,8 +430,8 @@ fun CpuSmartRecommendationBanner(
                     onClick = onDismiss,
                     modifier = Modifier
                         .size(44.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(BgCard)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,

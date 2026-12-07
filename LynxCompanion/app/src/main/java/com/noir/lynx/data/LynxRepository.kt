@@ -592,6 +592,9 @@ object LynxRepository {
     suspend fun setClusterGov(policyId: Int, gov: String): Boolean = LynxCpuClusterRepository.setClusterGov(policyId, gov)
 
     suspend fun applyCpuBatchProfile(params: CpuBatchProfileParams, context: Context? = null): Boolean = LynxCpuClusterRepository.applyCpuBatchProfile(params, context)
+
+    suspend fun probeCpuSysfsNodes(clusters: List<CpuClusterInfo>, isQcomPlatform: Boolean): List<CpuSysfsNodeProbe> =
+        LynxCpuClusterRepository.probeCpuSysfsNodes(clusters, isQcomPlatform)
     internal val gpuLoadRingBuffer = mutableListOf<Int>()
     internal var cachedTopGraphicsProcesses: List<GpuProcessInfo> = emptyList()
     internal var lastTopGraphicsScanMs = 0L

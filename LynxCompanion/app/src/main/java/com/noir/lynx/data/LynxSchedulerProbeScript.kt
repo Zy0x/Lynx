@@ -300,53 +300,47 @@ internal object LynxSchedulerProbeScript {
                     else
                         mtk_pwr_mode="0"
                     fi
-                elif [ -f /sys/devices/system/cpu/cpu0/sched_load_boost ]; then
-                    has_mtk_pwr_mode="1"
-                    lb_raw=${'$'}(cat /sys/devices/system/cpu/cpu4/sched_load_boost 2>/dev/null || cat /sys/devices/system/cpu/cpu0/sched_load_boost 2>/dev/null || echo "0")
-                    lb_val=${'$'}(echo "${'$'}lb_raw" | grep -oE '\-?[0-9]+' | head -n1)
-                    if [ -n "${'$'}lb_val" ] && [ "${'$'}lb_val" -gt 0 ] 2>/dev/null; then
-                        mtk_pwr_mode="3"
-                    elif [ -n "${'$'}lb_val" ] && [ "${'$'}lb_val" -lt 0 ] 2>/dev/null; then
-                        mtk_pwr_mode="1"
-                    else
-                        mtk_pwr_mode="0"
-                    fi
+                elif [ -d /sys/devices/system/cpu/cpufreq ] && [ -f /sys/devices/system/cpu/cpu0/sched_load_boost ] && [ ! -d /proc/ppm ]; then
+                    # Non-MTK (Qualcomm/etc.) sched_load_boost exists without MTK cpufreq_power_mode
+                    has_mtk_pwr_mode="0"
                 fi
 
                 has_qcom_devfreq="0"
                 qcom_devfreq_boost="0"
-                for bw in /sys/class/devfreq/soc:qcom,cpu-cpu-ddr-bw /sys/class/devfreq/soc:qcom,cpubw /sys/class/devfreq/soc:qcom,llccbw /sys/class/devfreq/soc:qcom,l3-cpu0 /sys/class/devfreq/soc:qcom,cpu0-cpu-ddr-lat /sys/class/devfreq/*cpu-cpu-llcc-bw* /sys/class/devfreq/*llcc-ddr-bw* /sys/class/devfreq/*devfreq_mif* /sys/class/devfreq/*exynos-bus-mif* /sys/class/devfreq/*devfreq_int* /sys/class/devfreq/*exynos-bus-int* /sys/class/devfreq/*devfreq_dsu* /sys/class/devfreq/*ddr* /sys/class/devfreq/*scene*; do
-                    if [ -d "${'$'}bw" ]; then
-                        has_qcom_devfreq="1"
-                        gov_bw=${'$'}(cat "${'$'}bw/governor" 2>/dev/null | tr -d '[:space:]')
-                        if [ "${'$'}gov_bw" = "performance" ]; then
-                            qcom_devfreq_boost="1"
-                            [ "${'$'}bus_profile" = "auto" ] && bus_profile="max"
-                        elif [ "${'$'}gov_bw" = "powersave" ]; then
-                            [ "${'$'}bus_profile" = "auto" ] && bus_profile="efficient"
-                        fi
-                        if [ "${'$'}ddr_cur_freq" = "0" ] && [ -f "${'$'}bw/cur_freq" ]; then
-                            q_cur=${'$'}(cat "${'$'}bw/cur_freq" 2>/dev/null | tr -dc '0-9')
-                            if [ -n "${'$'}q_cur" ] && [ "${'$'}q_cur" -gt 0 ] 2>/dev/null; then
-                                if [ "${'$'}q_cur" -ge 50000 ] 2>/dev/null; then
-                                    ddr_cur_freq=${'$'}(((q_cur + 500) / 1000))
-                                else
-                                    ddr_cur_freq="${'$'}q_cur"
+                if [ "${'$'}has_ppm" = "0" ] && [ "${'$'}has_mtk_cci" = "0" ] && [ ! -d /proc/cpufreq ]; then
+                    for bw in /sys/class/devfreq/soc:qcom,cpu-cpu-ddr-bw /sys/class/devfreq/soc:qcom,cpubw /sys/class/devfreq/soc:qcom,llccbw /sys/class/devfreq/soc:qcom,l3-cpu0 /sys/class/devfreq/soc:qcom,cpu0-cpu-ddr-lat /sys/class/devfreq/*cpu-cpu-llcc-bw* /sys/class/devfreq/*llcc-ddr-bw* /sys/class/devfreq/*devfreq_mif* /sys/class/devfreq/*exynos-bus-mif* /sys/class/devfreq/*devfreq_int* /sys/class/devfreq/*exynos-bus-int* /sys/class/devfreq/*devfreq_dsu* /sys/class/devfreq/*ddr* /sys/class/devfreq/*scene*; do
+                        if [ -d "${'$'}bw" ]; then
+                            has_qcom_devfreq="1"
+                            gov_bw=${'$'}(cat "${'$'}bw/governor" 2>/dev/null | tr -d '[:space:]')
+                            if [ "${'$'}gov_bw" = "performance" ]; then
+                                qcom_devfreq_boost="1"
+                                [ "${'$'}bus_profile" = "auto" ] && bus_profile="max"
+                            elif [ "${'$'}gov_bw" = "powersave" ]; then
+                                [ "${'$'}bus_profile" = "auto" ] && bus_profile="efficient"
+                            fi
+                            if [ "${'$'}ddr_cur_freq" = "0" ] && [ -f "${'$'}bw/cur_freq" ]; then
+                                q_cur=${'$'}(cat "${'$'}bw/cur_freq" 2>/dev/null | tr -dc '0-9')
+                                if [ -n "${'$'}q_cur" ] && [ "${'$'}q_cur" -gt 0 ] 2>/dev/null; then
+                                    if [ "${'$'}q_cur" -ge 50000 ] 2>/dev/null; then
+                                        ddr_cur_freq=${'$'}(((q_cur + 500) / 1000))
+                                    else
+                                        ddr_cur_freq="${'$'}q_cur"
+                                    fi
                                 fi
                             fi
+                            if [ -z "${'$'}ddr_avail_freqs" ] && [ -s "${'$'}bw/available_frequencies" ]; then
+                                ddr_avail_freqs=${'$'}(awk '{for(i=1;i<=NF;i++) if(${'$'}i+0 > 0) printf "%d,", (${'$'}i >= 50000 ? int((${'$'}i+500)/1000) : ${'$'}i)}' "${'$'}bw/available_frequencies" 2>/dev/null)
+                            fi
+                            break
                         fi
-                        if [ -z "${'$'}ddr_avail_freqs" ] && [ -s "${'$'}bw/available_frequencies" ]; then
-                            ddr_avail_freqs=${'$'}(awk '{for(i=1;i<=NF;i++) if(${'$'}i+0 > 0) printf "%d,", (${'$'}i >= 50000 ? int((${'$'}i+500)/1000) : ${'$'}i)}' "${'$'}bw/available_frequencies" 2>/dev/null)
-                        fi
-                        break
-                    fi
-                done
+                    done
+                fi
 
                 has_qcom_boost="0"
                 qcom_touchboost="0"
                 qcom_boost_freq="0"
                 qcom_boost_ms="0"
-                if [ -f /sys/module/msm_performance/parameters/touchboost ] || [ -d /sys/module/cpu_boost ] || [ "${'$'}has_qcom_devfreq" = "1" ] || [ -d /sys/devices/soc0 ]; then
+                if [ "${'$'}has_ppm" = "0" ] && [ "${'$'}has_mtk_cci" = "0" ] && [ ! -d /proc/cpufreq ] && { [ -f /sys/module/msm_performance/parameters/touchboost ] || [ -d /sys/module/cpu_boost ] || [ "${'$'}has_qcom_devfreq" = "1" ] || [ -d /sys/class/kgsl/kgsl-3d0 ]; }; then
                     has_qcom_boost="1"
                     if [ -f /sys/module/msm_performance/parameters/touchboost ]; then
                         qcom_touchboost=${'$'}(cat /sys/module/msm_performance/parameters/touchboost 2>/dev/null | tr -d '[:space:]')

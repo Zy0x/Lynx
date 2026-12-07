@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -57,10 +58,10 @@ fun CpuSchedLoadBoostCard(
     }
 
     val presetLabel = when (detectedPreset) {
-        "anti_inversion" -> "Anti-Capacity Inversion"
-        "performance" -> "Prioritas Core Performa"
+        "anti_inversion" -> "Anti-Inversi Kapasitas"
+        "performance" -> "Prioritas Inti Performa"
         "battery" -> "Hemat Baterai"
-        "balanced" -> "Seimbang Default"
+        "balanced" -> "Seimbang"
         else -> "Kustom ($curLittle / $curBig)"
     }
 
@@ -69,8 +70,8 @@ fun CpuSchedLoadBoostCard(
 
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = BgSurfaceLowest,
-        border = BorderStroke(0.6.dp, BorderSubtle),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
@@ -121,16 +122,16 @@ fun CpuSchedLoadBoostCard(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = BgElevated,
-                    border = BorderStroke(0.6.dp, BorderSubtle)
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Text(
                         text = presetLabel,
                         color = TextSecondary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
             }
@@ -159,7 +160,7 @@ fun CpuSchedLoadBoostCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(BgCard, RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
                     .padding(4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -224,9 +225,9 @@ fun CpuSchedLoadBoostCard(
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         showCustomDialog = true
                     },
-                    shape = RoundedCornerShape(8.dp),
-                    color = BgCard,
-                    border = BorderStroke(0.6.dp, BorderSubtle),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.heightIn(min = 44.dp)
                 ) {
                     Row(

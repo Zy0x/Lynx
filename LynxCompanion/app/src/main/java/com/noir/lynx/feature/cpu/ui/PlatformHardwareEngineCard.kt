@@ -67,8 +67,8 @@ fun PlatformHardwareEngineCard(
         if (onShowSwitchInfo != null) onShowSwitchInfo(info) else localSwitchInfo = info
     }
 
-    val isQcom = schedInfo.isQcomBoostSupported || schedInfo.isQcomDevfreqBusSupported
-    val isMtk = (schedInfo.isPpmSupported || schedInfo.isMtkCciSupported) && !isQcom
+    val isMtk = schedInfo.isPpmSupported || schedInfo.isMtkCciSupported || schedInfo.isMtkPowerModeSupported
+    val isQcom = !isMtk && (schedInfo.isQcomBoostSupported || schedInfo.isQcomDevfreqBusSupported)
 
     val platformLabel = when {
         isQcom -> "Snapdragon HAL"
@@ -83,22 +83,22 @@ fun PlatformHardwareEngineCard(
     )
 
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = BgHeroSurface,
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(
             0.8.dp,
             if (isExpanded) {
                 Brush.verticalGradient(
                     listOf(
                         primaryAccent.copy(alpha = 0.35f),
-                        BorderSubtle
+                        MaterialTheme.colorScheme.outlineVariant
                     )
                 )
             } else {
                 Brush.verticalGradient(
                     listOf(
-                        BorderGlass,
-                        BorderSubtle
+                        MaterialTheme.colorScheme.outlineVariant,
+                        MaterialTheme.colorScheme.outlineVariant
                     )
                 )
             }
@@ -138,30 +138,29 @@ fun PlatformHardwareEngineCard(
                     }
                     Spacer(Modifier.width(10.dp))
                     Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
-                                text = "Pengaturan Lanjutan",
+                                text = "Mesin Hardware Platform",
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = TextPrimary
                             )
-                            Spacer(Modifier.width(6.dp))
                             Surface(
-                                shape = RoundedCornerShape(5.dp),
-                                color = BgElevated,
-                                border = BorderStroke(0.5.dp, BorderSubtle)
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
                             ) {
                                 Text(
                                     text = platformLabel,
-                                    fontSize = 11.sp,
+                                    fontSize = 10.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = TextSecondary,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                 )
                             }
                         }
                         Text(
-                            text = if (isExpanded) "Platform hardware engine & verifikasi pengembang" else "Ketuk untuk membuka kontrol hardware terperinci",
+                            text = if (isExpanded) "Kontrol bus memori, sentuhan, dan proteksi termal" else "Ketuk untuk mengatur akselerasi chipset & inspeksi node",
                             fontSize = 11.sp,
                             color = TextSecondary,
                             modifier = Modifier.padding(top = 2.dp)
@@ -169,14 +168,22 @@ fun PlatformHardwareEngineCard(
                     }
                 }
 
-                Icon(
-                    imageVector = Icons.Default.KeyboardArrowDown,
-                    contentDescription = null,
-                    tint = if (isExpanded) primaryAccent else TextSecondary,
-                    modifier = Modifier
-                        .size(20.dp)
-                        .rotate(rotationAngle)
-                )
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowDown,
+                            contentDescription = if (isExpanded) "Tutup" else "Buka",
+                            tint = if (isExpanded) primaryAccent else TextSecondary,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .rotate(rotationAngle)
+                        )
+                    }
+                }
             }
 
             // ── 2. Expanded Content (Nested seamlessly inside the card) ─
@@ -189,47 +196,33 @@ fun PlatformHardwareEngineCard(
                     modifier = Modifier.padding(top = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    HorizontalDivider(color = BorderSubtle, thickness = 0.8.dp)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.7.dp)
 
-                    // ── Sub-section 1: Silicon Power Mode (Hardware DVFS Curve) ──
-                    if (isMtk || isQcom) {
+                    // ── Sub-section 1: MediaTek DVFS Power Mode (Strictly when MediaTek DVFS node supported) ──
+                    if (isMtk && schedInfo.isMtkPowerModeSupported) {
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = BgSurfaceLowest,
-                            border = BorderStroke(0.6.dp, BorderSubtle),
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
                                 modifier = Modifier.padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = when {
-                                                isMtk -> "Mode Daya Silikon (Hardware DVFS)"
-                                                isQcom -> "Mode Daya Silikon (Hardware Devfreq)"
-                                                else -> "Mode Daya Silikon"
-                                            },
-                                            color = TextPrimary,
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                        Text(
-                                            text = if (isMtk) {
-                                                "Kurva voltase & agresivitas tabel frekuensi hardware (/proc/cpufreq & perf)"
-                                            } else {
-                                                "Agresivitas eskalasi frekuensi silikon & sched_load_boost per-kluster"
-                                            },
-                                            color = TextSecondary,
-                                            fontSize = 11.sp,
-                                            lineHeight = 15.sp
-                                        )
-                                    }
+                                Column {
+                                    Text(
+                                        text = "Mode Daya Silikon (DVFS)",
+                                        color = TextPrimary,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = "Mengatur kurva voltase & agresivitas penskalaan frekuensi MediaTek",
+                                        color = TextSecondary,
+                                        fontSize = 11.sp,
+                                        lineHeight = 15.sp
+                                    )
                                 }
 
                                 val powerModes = listOf(
@@ -240,7 +233,7 @@ fun PlatformHardwareEngineCard(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(BgCard, RoundedCornerShape(10.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
                                         .padding(4.dp),
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
@@ -250,12 +243,12 @@ fun PlatformHardwareEngineCard(
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .heightIn(min = 44.dp)
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(if (isSelected) activeColor.copy(alpha = 0.12f) else Color.Transparent)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(if (isSelected) activeColor.copy(alpha = 0.14f) else Color.Transparent)
                                                 .border(
                                                     width = if (isSelected) 0.8.dp else 0.dp,
-                                                    color = if (isSelected) activeColor.copy(alpha = 0.38f) else Color.Transparent,
-                                                    shape = RoundedCornerShape(8.dp)
+                                                    color = if (isSelected) activeColor.copy(alpha = 0.42f) else Color.Transparent,
+                                                    shape = RoundedCornerShape(10.dp)
                                                 )
                                                 .clickable {
                                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -264,7 +257,7 @@ fun PlatformHardwareEngineCard(
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text(
-                                                text = "$modeLabel [$modeVal]",
+                                                text = modeLabel,
                                                 color = if (isSelected) activeColor else TextSecondary,
                                                 fontSize = 11.5.sp,
                                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
@@ -344,18 +337,21 @@ fun PlatformHardwareEngineCard(
                             }
                         }
 
-                        val maxDdrMhz = schedInfo.ddrAvailFreqsMhz.firstOrNull() ?: 0
-                        val midDdrMhz = if (schedInfo.ddrAvailFreqsMhz.size >= 3) {
-                            schedInfo.ddrAvailFreqsMhz[schedInfo.ddrAvailFreqsMhz.size / 2]
+                        val sortedDdrDesc = remember(schedInfo.ddrAvailFreqsMhz) {
+                            schedInfo.ddrAvailFreqsMhz.sortedDescending()
+                        }
+                        val maxDdrMhz = sortedDdrDesc.firstOrNull() ?: 0
+                        val midDdrMhz = if (sortedDdrDesc.size >= 3) {
+                            sortedDdrDesc[sortedDdrDesc.size / 2]
                         } else 0
-                        val ecoDdrMhz = if (schedInfo.ddrAvailFreqsMhz.size >= 2) {
-                            schedInfo.ddrAvailFreqsMhz.last()
+                        val ecoDdrMhz = if (sortedDdrDesc.size >= 2) {
+                            sortedDdrDesc.last()
                         } else 0
 
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = BgSurfaceLowest,
-                            border = BorderStroke(0.6.dp, BorderSubtle),
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -376,9 +372,9 @@ fun PlatformHardwareEngineCard(
                                         )
                                         Text(
                                             text = if (isMtk) {
-                                                "Pita memori DRAM (DVFSRC) serta interkoneksi L3 Cache CCI"
+                                                "Pita memori DRAM (DVFSRC) dan interkoneksi cache L3 CCI"
                                             } else {
-                                                "Bandwidth CPU-LLCC-DDR (bw_hwmon), L3 Latency & UFS Controller"
+                                                "Pita memori DDR/LLCC dan latensi cache controller Snapdragon"
                                             },
                                             color = TextSecondary,
                                             fontSize = 11.sp,
@@ -387,17 +383,17 @@ fun PlatformHardwareEngineCard(
                                     }
 
                                     Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = BgElevated,
-                                        border = BorderStroke(0.6.dp, BorderSubtle)
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant)
                                     ) {
                                         Text(
                                             text = liveBusTelemetryText,
                                             color = TextSecondary,
-                                            fontSize = 11.sp,
+                                            fontSize = 10.5.sp,
                                             fontFamily = FontFamily.Monospace,
                                             fontWeight = FontWeight.SemiBold,
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                         )
                                     }
                                 }
@@ -419,7 +415,7 @@ fun PlatformHardwareEngineCard(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(BgCard, RoundedCornerShape(10.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
                                         .padding(4.dp),
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
@@ -615,9 +611,9 @@ fun PlatformHardwareEngineCard(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onOpenDeveloperVerification?.invoke()
                         },
-                        shape = RoundedCornerShape(12.dp),
-                        color = BgSurfaceLowest,
-                        border = BorderStroke(0.6.dp, BorderSubtle),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
@@ -631,10 +627,10 @@ fun PlatformHardwareEngineCard(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                                 Surface(
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = RoundedCornerShape(10.dp),
                                     color = primaryAccent.copy(alpha = 0.12f),
                                     border = BorderStroke(0.5.dp, primaryAccent.copy(alpha = 0.25f)),
-                                    modifier = Modifier.size(32.dp)
+                                    modifier = Modifier.size(34.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
@@ -648,13 +644,13 @@ fun PlatformHardwareEngineCard(
                                 Spacer(Modifier.width(10.dp))
                                 Column {
                                     Text(
-                                        text = "Verifikasi Pengembang (Sysfs)",
+                                        text = "Inspeksi Node Sysfs Kernel",
                                         fontSize = 12.5.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = TextPrimary
                                     )
                                     Text(
-                                        text = "Status keaslian node kernel & perizinan hardware",
+                                        text = "Uji langsung izin tulis & nilai aktual driver",
                                         fontSize = 11.sp,
                                         color = TextSecondary
                                     )

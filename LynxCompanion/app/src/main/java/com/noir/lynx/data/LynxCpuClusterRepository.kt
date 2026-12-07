@@ -55,7 +55,9 @@ internal object LynxCpuClusterRepository {
             val directList = runCatching {
                 val cpufreqDir = File("/sys/devices/system/cpu/cpufreq")
                 if (cpufreqDir.isDirectory && cpufreqDir.canRead()) {
-                    val pDirs = cpufreqDir.listFiles()?.filter { it.isDirectory && it.name.startsWith("policy") }?.sortedBy { it.name }
+                    val pDirs = cpufreqDir.listFiles()
+                        ?.filter { it.isDirectory && it.name.startsWith("policy") }
+                        ?.sortedBy { it.name.removePrefix("policy").toIntOrNull() ?: Int.MAX_VALUE }
                     if (!pDirs.isNullOrEmpty()) {
                         val list = mutableListOf<CpuClusterInfo>()
                         val totalClusters = pDirs.size
@@ -497,4 +499,98 @@ internal object LynxCpuClusterRepository {
     suspend fun applyCpuBatchProfile(params: CpuBatchProfileParams, context: Context? = null): Boolean =
         LynxCpuBatchProfileRepository.applyCpuBatchProfile(params, context)
 
+    suspend fun probeCpuSysfsNodes(
+        clusters: List<CpuClusterInfo>,
+        isQcomPlatform: Boolean
+    ): List<CpuSysfsNodeProbe> = withContext(Dispatchers.IO) {
+        val targets = mutableListOf<Pair<String, String>>()
+        if (clusters.isNotEmpty()) {
+            clusters.forEach { c ->
+                targets += "${c.role} (Policy ${c.id}) · Clock Aktual" to "/sys/devices/system/cpu/cpufreq/policy${c.id}/scaling_cur_freq"
+                targets += "${c.role} (Policy ${c.id}) · Plafon Max" to "/sys/devices/system/cpu/cpufreq/policy${c.id}/scaling_max_freq"
+                targets += "${c.role} (Policy ${c.id}) · Gubernur" to "/sys/devices/system/cpu/cpufreq/policy${c.id}/scaling_governor"
+            }
+        } else {
+            targets += "Policy 0 · Clock Aktual" to "/sys/devices/system/cpu/cpufreq/policy0/scaling_cur_freq"
+            targets += "Policy 0 · Gubernur" to "/sys/devices/system/cpu/cpufreq/policy0/scaling_governor"
+        }
+        targets += "CPU Hotplug Core 1" to "/sys/devices/system/cpu/cpu1/online"
+        targets += "Uclamp Kernel Global" to "/proc/sys/kernel/sched_util_clamp_min"
+        targets += "Cgroup Uclamp Top-App" to "/dev/cpuctl/top-app/cpu.uclamp.min"
+        targets += "SchedTune Top-App" to "/dev/stune/top-app/schedtune.boost"
+        if (isQcomPlatform) {
+            targets += "Qualcomm MSM Thermal" to "/sys/module/msm_thermal/core_control/enabled"
+            targets += "Qualcomm Input Boost" to "/sys/module/cpu_boost/parameters/input_boost_freq"
+            targets += "Qualcomm Devfreq Bus" to "__QCOM_DEVFREQ_AUTO__"
+        } else {
+            targets += "MediaTek PPM Userlimit" to "/proc/ppm/policy/userlimit_max_cpu_freq"
+            targets += "MediaTek CCI Mode" to "/proc/cpufreq/cpufreq_cci_mode"
+            targets += "MediaTek DVFS Power Mode" to "/proc/cpufreq/cpufreq_power_mode"
+        }
+        targets += "Workqueue Power Efficient" to "/sys/module/workqueue/parameters/power_efficient"
+
+        val script = buildString {
+            appendLine("probe_node() {")
+            appendLine("  label=\"\$1\"; p=\"\$2\"")
+            appendLine("  if [ -e \"\$p\" ]; then")
+            appendLine("    perm=\$(stat -c '%a' \"\$p\" 2>/dev/null)")
+            appendLine("    [ -z \"\$perm\" ] && perm=\$(ls -ld \"\$p\" 2>/dev/null | awk '{print \$1}')")
+            appendLine("    rw=0; [ -w \"\$p\" ] && rw=1")
+            appendLine("    val=\$(head -n 1 \"\$p\" 2>/dev/null | tr '\\n\\r\\t|' '    ' | cut -c1-44)")
+            appendLine("    printf 'N|%s|%s|1|%s|%s|%s\\n' \"\$label\" \"\$p\" \"\$rw\" \"\$perm\" \"\$val\"")
+            appendLine("  else")
+            appendLine("    printf 'N|%s|%s|0|0|--|--\\n' \"\$label\" \"\$p\"")
+            appendLine("  fi")
+            appendLine("}")
+            targets.forEach { (label, path) ->
+                val safeLabel = label.replace("|", "/").replace("'", "")
+                if (path == "__QCOM_DEVFREQ_AUTO__") {
+                    appendLine("bus_p=''")
+                    appendLine("for cand in /sys/class/devfreq/*ddr*/governor /sys/class/devfreq/*cpu-cpu-ddr-bw*/governor /sys/class/devfreq/*llcc*/governor; do")
+                    appendLine("  if [ -e \"\$cand\" ]; then bus_p=\"\$cand\"; break; fi")
+                    appendLine("done")
+                    appendLine("[ -z \"\$bus_p\" ] && bus_p='/sys/class/devfreq/soc:qcom,cpu-cpu-ddr-bw/governor'")
+                    appendLine("probe_node '$safeLabel' \"\$bus_p\"")
+                } else {
+                    appendLine("probe_node '$safeLabel' '$path'")
+                }
+            }
+        }
+
+        val out = runCatching { Shell.cmd(script).exec().out }.getOrDefault(emptyList())
+        out.mapNotNull { line ->
+            if (!line.startsWith("N|")) return@mapNotNull null
+            val parts = line.split("|", limit = 7)
+            if (parts.size < 7) return@mapNotNull null
+            val exists = parts[3] == "1"
+            val permStr = parts[5].trim().ifBlank { "--" }
+            val rawWritable = parts[4] == "1"
+            // Check actual Unix write permission bits so root UID 0 CAP_DAC_OVERRIDE doesn't mask 0444 read-only nodes
+            val octalMode = permStr.toIntOrNull(8)
+            val realWritable = when {
+                !exists -> false
+                octalMode != null -> (octalMode and 0b010010010) != 0
+                permStr.startsWith("-") && permStr.length >= 9 -> permStr.contains('w')
+                else -> rawWritable
+            }
+            CpuSysfsNodeProbe(
+                title = parts[1],
+                path = parts[2],
+                exists = exists,
+                writable = realWritable,
+                permMode = permStr,
+                liveValue = parts[6].trim().ifBlank { "--" }
+            )
+        }
+    }
+
 }
+
+data class CpuSysfsNodeProbe(
+    val title: String,
+    val path: String,
+    val exists: Boolean,
+    val writable: Boolean,
+    val permMode: String,
+    val liveValue: String
+)

@@ -55,9 +55,9 @@ fun CpuTopologySpecCard(
     var internalShowVerification by remember { mutableStateOf(false) }
 
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = BgHeroSurface,
-        border = BorderStroke(0.8.dp, Brush.verticalGradient(listOf(BorderGlass, BorderSubtle))),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -69,33 +69,33 @@ fun CpuTopologySpecCard(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(10.dp),
                         color = primaryAccent.copy(alpha = 0.12f),
-                        border = BorderStroke(0.5.dp, primaryAccent.copy(alpha = 0.35f)),
-                        modifier = Modifier.size(34.dp)
+                        border = BorderStroke(0.6.dp, primaryAccent.copy(alpha = 0.28f)),
+                        modifier = Modifier.size(38.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Memory, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Memory, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(18.dp))
                         }
                     }
                     Spacer(Modifier.width(10.dp))
                     Column {
-                        Text("Topologi Silikon & Kluster Inti", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                        Text("Topologi Silikon & Kluster Inti", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
                         Text("Arsitektur mikro, bus data, dan level frekuensi", fontSize = 11.sp, color = TextSecondary)
                     }
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = BgSurfaceLowest,
-                    border = BorderStroke(0.5.dp, BorderSubtle)
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Text(
                         text = "${clusters.size} Kluster",
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         color = TextSecondary,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
             }
@@ -398,9 +398,9 @@ fun CpuTopologySpecCard(
                         internalShowVerification = true
                     }
                 },
-                shape = RoundedCornerShape(10.dp),
-                color = BgSurfaceLowest,
-                border = BorderStroke(0.6.dp, primaryAccent.copy(alpha = 0.35f)),
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                border = BorderStroke(0.7.dp, primaryAccent.copy(alpha = 0.38f)),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             ) {
                 Row(
@@ -411,18 +411,18 @@ fun CpuTopologySpecCard(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Verified, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Verifikasi Integritas Node Sysfs", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = primaryAccent)
+                        Text("Inspeksi Node Sysfs Kernel", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = primaryAccent)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = AccentGreen.copy(alpha = 0.15f),
-                            border = BorderStroke(0.5.dp, AccentGreen.copy(alpha = 0.35f))
+                            shape = CircleShape,
+                            color = SemanticSafe.copy(alpha = 0.14f),
+                            border = BorderStroke(0.5.dp, SemanticSafe.copy(alpha = 0.35f))
                         ) {
-                            Text("100% Asli", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AccentGreen, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                            Text("Live Probe", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = SemanticSafe, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
                         }
                         Spacer(Modifier.width(6.dp))
-                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = primaryAccent.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = primaryAccent.copy(alpha = 0.75f), modifier = Modifier.size(18.dp))
                     }
                 }
             }

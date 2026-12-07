@@ -186,9 +186,12 @@ import kotlinx.coroutines.flow.update
                     )
                 }
                 if (policyId != null) {
-                    loadGovernorTunables(policyId, "schedutil")
+                    val activeGov = _uiState.value.clusters.find { it.id == policyId }?.curGov?.ifBlank { "schedutil" } ?: "schedutil"
+                    loadGovernorTunables(policyId, activeGov)
                 } else {
-                    _uiState.value.clusters.forEach { loadGovernorTunables(it.id, "schedutil") }
+                    _uiState.value.clusters.forEach { c ->
+                        loadGovernorTunables(c.id, c.curGov.ifBlank { "schedutil" })
+                    }
                 }
             }
         }
@@ -207,9 +210,12 @@ import kotlinx.coroutines.flow.update
                     )
                 }
                 if (policyId != null) {
-                    loadGovernorTunables(policyId, "schedutil")
+                    val activeGov = _uiState.value.clusters.find { it.id == policyId }?.curGov?.ifBlank { "schedutil" } ?: "schedutil"
+                    loadGovernorTunables(policyId, activeGov)
                 } else {
-                    _uiState.value.clusters.forEach { loadGovernorTunables(it.id, "schedutil") }
+                    _uiState.value.clusters.forEach { c ->
+                        loadGovernorTunables(c.id, c.curGov.ifBlank { "schedutil" })
+                    }
                 }
                 refreshSchedulerInfo(LynxRepository.appContext)
             }

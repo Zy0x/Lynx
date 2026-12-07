@@ -1,70 +1,39 @@
 package com.noir.lynx.feature.cpu.ui
 
 import com.noir.lynx.core.locale.localizedUiText
-import com.noir.lynx.feature.cpu.ui.CompactClusterRow
-
 import com.noir.lynx.designsystem.theme.*
-import com.noir.lynx.designsystem.card.*
-import com.noir.lynx.designsystem.controls.*
-import com.noir.lynx.designsystem.tweak.*
-import com.noir.lynx.designsystem.profile.*
 
-import java.util.Locale
-import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Canvas as AndroidCanvas
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material3.*
 import com.noir.lynx.core.locale.LynxText as Text
-import com.noir.lynx.designsystem.controls.SafeSlider as Slider
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import com.noir.lynx.data.*
 import com.noir.lynx.feature.cpu.ui.cluster.dialogs.FrequencyPickerBottomSheet
 import com.noir.lynx.feature.cpu.ui.cluster.dialogs.GovernorPickerBottomSheet
 import com.noir.lynx.feature.cpu.ui.cluster.dialogs.QuickTunablesBottomSheet
 import com.noir.lynx.feature.cpu.ui.cluster.dialogs.TunableEditDialog
-
-import com.noir.lynx.ui.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,7 +67,6 @@ fun CompactClusterRow(
     val isPrimeCluster = cluster.role.contains("Prime", ignoreCase = true)
     val isMidCluster = cluster.role.contains("Mid", ignoreCase = true)
     val isPerfCluster = cluster.id > 0
-    val clusterAccent = primaryAccent
     val clusterTitle = when {
         isPrimeCluster -> "Kluster Prime"
         isMidCluster -> "Kluster $PERFORMA_LABEL Mid"
@@ -109,14 +77,15 @@ fun CompactClusterRow(
     val maxMhz = (cluster.curMax / 1000).toInt()
 
     val govDisplayName = when (cluster.curGov.lowercase()) {
-        "schedutil" -> "Balanced"
-        "walt" -> "WALT Balanced"
-        "sugov_ext" -> "Ext Balanced"
-        "energy_step" -> "Energy Step"
-        "interactive" -> "Interactive"
-        "ondemand" -> "OnDemand"
-        "performance" -> "Instant"
-        "powersave" -> "Energy Saver"
+        "schedutil" -> "Seimbang (Schedutil)"
+        "walt" -> "WALT Seimbang"
+        "sugov_ext" -> "Adaptif Lanjutan"
+        "energy_step" -> "Bertahap Hemat Daya"
+        "interactive" -> "Interaktif"
+        "ondemand" -> "Sesuai Permintaan"
+        "conservative" -> "Konservatif"
+        "performance" -> "Instan (Maksimal)"
+        "powersave" -> "Hemat Daya"
         else -> cluster.curGov
     }
 
@@ -132,9 +101,9 @@ fun CompactClusterRow(
     )
 
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = BgHeroSurface,
-        border = BorderStroke(0.8.dp, BorderSubtle),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
             .fillMaxWidth()
             .animateContentSize()
@@ -152,18 +121,21 @@ fun CompactClusterRow(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                ) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = clusterAccent.copy(alpha = 0.12f),
-                        border = BorderStroke(0.6.dp, clusterAccent.copy(alpha = 0.25f)),
-                        modifier = Modifier.size(36.dp)
+                        color = primaryAccent.copy(alpha = 0.12f),
+                        border = BorderStroke(0.6.dp, primaryAccent.copy(alpha = 0.25f)),
+                        modifier = Modifier.size(38.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.DeveloperBoard,
                                 contentDescription = null,
-                                tint = clusterAccent,
+                                tint = primaryAccent,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -173,41 +145,45 @@ fun CompactClusterRow(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = clusterTitle,
-                                fontSize = 13.sp,
+                                fontSize = 13.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = TextPrimary
                             )
-                            Spacer(Modifier.width(5.dp))
+                            Spacer(Modifier.width(6.dp))
                             Text(
-                                text = "(Policy ${cluster.id})",
+                                text = "Policy ${cluster.id}",
                                 fontSize = 11.sp,
                                 color = TextSecondary,
                                 fontFamily = FontFamily.Monospace
                             )
                         }
-                        val coreCount = cluster.cpus.split(" ").filter { it.isNotBlank() }.size
+                        val coreCount = cluster.cpus.split(Regex("\\s+")).filter { it.isNotBlank() }.size
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(top = 2.dp)
+                            modifier = Modifier.padding(top = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "$coreCount Inti (${cluster.cpus}) • $minMhz-$maxMhz MHz",
+                                text = "$coreCount Inti (${cluster.cpus}) • $minMhz–$maxMhz MHz",
                                 fontSize = 11.sp,
-                                color = TextSecondary
+                                color = TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
-                            Spacer(Modifier.width(6.dp))
-                            Surface(
-                                shape = RoundedCornerShape(5.dp),
-                                color = BgElevated,
-                                border = BorderStroke(0.5.dp, BorderSubtle)
-                            ) {
-                                Text(
-                                    text = cluster.curGov,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = TextSecondary,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
+                            if (!isExpanded) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
+                                ) {
+                                    Text(
+                                        text = cluster.curGov,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = TextSecondary,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.5.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -219,18 +195,18 @@ fun CompactClusterRow(
                 ) {
                     if (liveMhz != null && liveMhz > 0) {
                         Surface(
-                            shape = RoundedCornerShape(7.dp),
-                            color = BgElevated,
-                            border = BorderStroke(0.6.dp, BorderSubtle)
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.5.dp)
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(5.dp)
+                                        .size(6.dp)
                                         .clip(CircleShape)
                                         .background(primaryAccent)
                                 )
@@ -247,16 +223,16 @@ fun CompactClusterRow(
 
                     Surface(
                         shape = CircleShape,
-                        color = BgCard,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier.size(32.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.KeyboardArrowDown,
                                 contentDescription = if (isExpanded) "Tutup" else "Buka",
-                                tint = if (isExpanded) clusterAccent else TextSecondary.copy(alpha = 0.7f),
+                                tint = if (isExpanded) primaryAccent else TextSecondary,
                                 modifier = Modifier
-                                    .size(17.dp)
+                                    .size(18.dp)
                                     .rotate(rotationAngle)
                             )
                         }
@@ -264,7 +240,7 @@ fun CompactClusterRow(
                 }
             }
 
-            // Expanded Granular Controls (Level 2)
+            // Expanded Granular Controls
             AnimatedVisibility(
                 visible = isExpanded,
                 enter = expandVertically() + fadeIn(),
@@ -274,15 +250,15 @@ fun CompactClusterRow(
                     modifier = Modifier.padding(top = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    HorizontalDivider(color = BorderSubtle, thickness = 0.8.dp)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.7.dp)
 
-                    // 1. Frequency Levels (OPP Table Dual-Pill)
+                    // 1. Rentang Frekuensi
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(
                                 imageVector = Icons.Default.Tune,
                                 contentDescription = null,
@@ -290,25 +266,24 @@ fun CompactClusterRow(
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
-                                text = "FREKUENSI HARDWARE (OPP)",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = TextSecondary,
-                                letterSpacing = 0.5.sp
+                                text = "Rentang Frekuensi",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = TextSecondary
                             )
                         }
 
                         Surface(
-                            shape = RoundedCornerShape(5.dp),
-                            color = BgElevated,
-                            border = BorderStroke(0.5.dp, BorderSubtle)
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
                             Text(
-                                text = "${cluster.availFreqs.size} Level OPP",
+                                text = "${cluster.availFreqs.size} Langkah OPP",
                                 fontSize = 11.sp,
                                 color = TextSecondary,
                                 fontWeight = FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
                         }
                     }
@@ -325,9 +300,9 @@ fun CompactClusterRow(
                                 freqPickerTarget = Pair(cluster, true)
                             },
                             modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            color = BgCard,
-                            border = BorderStroke(0.7.dp, BorderSubtle)
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
@@ -336,9 +311,9 @@ fun CompactClusterRow(
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = BgSurfaceHighest,
-                                        modifier = Modifier.size(26.dp)
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        modifier = Modifier.size(28.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
@@ -351,11 +326,10 @@ fun CompactClusterRow(
                                     }
                                     Column {
                                         Text(
-                                            text = "BATAS MIN",
+                                            text = "Minimal",
                                             fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = TextSecondary,
-                                            letterSpacing = 0.3.sp
+                                            fontWeight = FontWeight.Medium,
+                                            color = TextSecondary
                                         )
                                         Text(
                                             text = "$minMhz MHz",
@@ -377,9 +351,9 @@ fun CompactClusterRow(
                                 freqPickerTarget = Pair(cluster, false)
                             },
                             modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            color = BgCard,
-                            border = BorderStroke(0.8.dp, clusterAccent.copy(alpha = 0.35f))
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            border = BorderStroke(0.8.dp, primaryAccent.copy(alpha = 0.38f))
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
@@ -388,37 +362,36 @@ fun CompactClusterRow(
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = clusterAccent.copy(alpha = 0.12f),
-                                        modifier = Modifier.size(26.dp)
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = primaryAccent.copy(alpha = 0.14f),
+                                        modifier = Modifier.size(28.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
                                                 imageVector = Icons.Default.ArrowUpward,
                                                 contentDescription = null,
-                                                tint = clusterAccent,
+                                                tint = primaryAccent,
                                                 modifier = Modifier.size(14.dp)
                                             )
                                         }
                                     }
                                     Column {
                                         Text(
-                                            text = "BATAS MAX",
+                                            text = "Maksimal",
                                             fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = clusterAccent,
-                                            letterSpacing = 0.3.sp
+                                            fontWeight = FontWeight.Medium,
+                                            color = primaryAccent
                                         )
                                         Text(
                                             text = "$maxMhz MHz",
                                             fontSize = 12.5.sp,
                                             fontWeight = FontWeight.Bold,
                                             fontFamily = FontFamily.Monospace,
-                                            color = clusterAccent
+                                            color = primaryAccent
                                         )
                                     }
                                 }
-                                Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = clusterAccent, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(16.dp))
                             }
                         }
 
@@ -430,12 +403,12 @@ fun CompactClusterRow(
                             },
                             modifier = Modifier
                                 .size(52.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (cluster.isLocked) SemanticWarn.copy(alpha = 0.12f) else BgCard)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (cluster.isLocked) SemanticWarn.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerLowest)
                                 .border(
                                     0.8.dp,
-                                    if (cluster.isLocked) SemanticWarn.copy(alpha = 0.38f) else BorderSubtle,
-                                    RoundedCornerShape(10.dp)
+                                    if (cluster.isLocked) SemanticWarn.copy(alpha = 0.40f) else MaterialTheme.colorScheme.outlineVariant,
+                                    RoundedCornerShape(12.dp)
                                 )
                         ) {
                             Icon(
@@ -447,13 +420,13 @@ fun CompactClusterRow(
                         }
                     }
 
-                    // 2. CPU Response (Governor)
+                    // 2. Gubernur & Parameter Lanjutan
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(
                                 imageVector = Icons.Default.Speed,
                                 contentDescription = null,
@@ -461,25 +434,10 @@ fun CompactClusterRow(
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
-                                text = "RESPON DAYA & GUBERNUR",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = TextSecondary,
-                                letterSpacing = 0.5.sp
-                            )
-                        }
-
-                        Surface(
-                            shape = RoundedCornerShape(5.dp),
-                            color = BgElevated,
-                            border = BorderStroke(0.5.dp, BorderSubtle)
-                        ) {
-                            Text(
-                                text = cluster.curGov.uppercase(),
-                                fontSize = 11.sp,
-                                color = TextSecondary,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                text = "Gubernur & Respons",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = TextSecondary
                             )
                         }
                     }
@@ -495,9 +453,9 @@ fun CompactClusterRow(
                                 govPickerTarget = cluster
                             },
                             modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            color = BgCard,
-                            border = BorderStroke(0.7.dp, BorderSubtle)
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
@@ -510,9 +468,9 @@ fun CompactClusterRow(
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Surface(
-                                        shape = RoundedCornerShape(6.dp),
+                                        shape = RoundedCornerShape(8.dp),
                                         color = primaryAccent.copy(alpha = 0.14f),
-                                        modifier = Modifier.size(26.dp)
+                                        modifier = Modifier.size(28.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
@@ -525,14 +483,13 @@ fun CompactClusterRow(
                                     }
                                     Column {
                                         Text(
-                                            text = "GUBERNUR AKTIF",
+                                            text = "Gubernur Aktif",
                                             fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = TextSecondary,
-                                            letterSpacing = 0.3.sp
+                                            fontWeight = FontWeight.Medium,
+                                            color = TextSecondary
                                         )
                                         Text(
-                                            text = "$govDisplayName (${cluster.curGov})",
+                                            text = govDisplayName,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = TextPrimary,
@@ -545,7 +502,7 @@ fun CompactClusterRow(
                             }
                         }
 
-                        // Tunables Button
+                        // Parameter Button
                         Surface(
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -553,29 +510,33 @@ fun CompactClusterRow(
                                 tunablesTarget = cluster
                             },
                             modifier = Modifier.heightIn(min = 52.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            color = BgCard,
-                            border = BorderStroke(0.8.dp, clusterAccent.copy(alpha = 0.35f))
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            border = BorderStroke(0.8.dp, primaryAccent.copy(alpha = 0.38f))
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Default.Tune, contentDescription = null, tint = clusterAccent, modifier = Modifier.size(15.dp))
+                                Icon(Icons.Default.Tune, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(15.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Column {
                                     Text(
-                                        text = "PARAMETER",
+                                        text = "Parameter",
                                         fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = TextSecondary,
-                                        letterSpacing = 0.3.sp
+                                        fontWeight = FontWeight.Medium,
+                                        color = TextSecondary
                                     )
-                                    Text("Tunables", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = clusterAccent)
+                                    Text(
+                                        text = "Lanjutan",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = primaryAccent
+                                    )
                                 }
-                                Spacer(Modifier.width(4.dp))
-                                Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null, tint = clusterAccent.copy(alpha = 0.7f), modifier = Modifier.size(11.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null, tint = primaryAccent.copy(alpha = 0.75f), modifier = Modifier.size(11.dp))
                             }
                         }
                     }
@@ -583,19 +544,19 @@ fun CompactClusterRow(
                     // Status banner when locked
                     if (cluster.isLocked) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = SemanticWarn.copy(alpha = 0.12f),
-                            border = BorderStroke(0.6.dp, SemanticWarn.copy(alpha = 0.35f)),
+                            shape = RoundedCornerShape(10.dp),
+                            color = SemanticWarn.copy(alpha = 0.14f),
+                            border = BorderStroke(0.6.dp, SemanticWarn.copy(alpha = 0.38f)),
                             modifier = Modifier.fillMaxWidth().padding(top = 2.dp)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(Icons.Default.Lock, contentDescription = null, tint = SemanticWarn, modifier = Modifier.size(14.dp))
                                 Text(
-                                    text = "Kunci Frekuensi Aktif: Clock ditahan pada rentang $minMhz-$maxMhz MHz.",
+                                    text = "Kunci frekuensi aktif: clock ditahan pada rentang $minMhz–$maxMhz MHz.",
                                     fontSize = 11.sp,
                                     color = SemanticWarn,
                                     lineHeight = 15.sp
@@ -655,8 +616,3 @@ fun CompactClusterRow(
         )
     }
 }
-
-// ============================================================
-//  5. CPU UNIFIED PERFORMANCE CARD (TAB 0: PERFORMANCE)
-// ============================================================
-
