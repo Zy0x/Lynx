@@ -429,14 +429,27 @@ impl DisplayController {
     /// Smooth zero-jitter adaptive rate adjustment for Auto mode.
     /// Switches SurfaceFlinger HWC & panel sysfs cleanly while keeping Android's Auto bounds (min < peak, user=0).
     pub fn apply_hz_auto(target_hz: u32, sf_id: Option<i32>) {
-        Self::apply_hz_auto_state(target_hz, sf_id, false);
+        Self::apply_hz_auto_state(target_hz, sf_id, false, false);
     }
 
     pub(crate) fn should_lock_android_refresh_bounds(is_gaming_or_perf: bool, active_game_marker: bool) -> bool {
         is_gaming_or_perf || active_game_marker
     }
 
-    fn apply_hz_auto_state(target_hz: u32, sf_id: Option<i32>, is_gaming_or_perf: bool) {
+    pub(crate) fn should_lock_steady_hz_bounds(
+        is_gaming_or_perf: bool,
+        is_social_feed: bool,
+        active_game_marker: bool,
+    ) -> bool {
+        Self::should_lock_android_refresh_bounds(is_gaming_or_perf, active_game_marker) || is_social_feed
+    }
+
+    fn apply_hz_auto_state(
+        target_hz: u32,
+        sf_id: Option<i32>,
+        is_gaming_or_perf: bool,
+        is_social_feed: bool,
+    ) {
         let target_str = target_hz.to_string();
 
         // 1. Direct SurfaceFlinger HWC mode switch (instant zero-latency mode change)
@@ -444,14 +457,15 @@ impl DisplayController {
             let _ = Self::run_cmd("service", &["call", "SurfaceFlinger", "1035", "i32", &id.to_string()]);
         }
 
-        // 2. Kernel / Vendor Panel Sysfs Nodes & CFS/HWC alignment
+        // 2. Kernel / Vendor Panel Sysfs Nodes & CFS/HWC alignment (never force NVT touch game mode for social feeds)
         Self::write_panel_fps_nodes(&target_str);
         Self::sync_cfs_and_hwc_for_hz(target_hz, is_gaming_or_perf);
 
-        // 3. Keep Android settings locked to target_hz during gaming/perf to block 120<->60Hz VFP
-        // notification/overlay transitions; outside games keep genuine Auto range (min < peak, user = 0).
-        let game_locked = Self::should_lock_android_refresh_bounds(
+        // 3. Keep Android settings locked to target_hz during gaming/perf or short-form social video feeds
+        // to block 120<->60Hz VFP mid-video blinks; elsewhere keep genuine Auto range (min < peak, user = 0).
+        let lock_bounds = Self::should_lock_steady_hz_bounds(
             is_gaming_or_perf,
+            is_social_feed,
             Path::new("/dev/lynx_active_game").exists(),
         );
         let modes = Self::get_display_modes();
@@ -459,7 +473,7 @@ impl DisplayController {
         let high_str = format!("{}.0", modes.supported_rates.last().copied().unwrap_or(target_hz));
         let lock_hz_str = format!("{}.0", target_hz);
         std::thread::spawn(move || {
-            if game_locked {
+            if lock_bounds {
                 Self::sync_android_game_lock_refresh_settings(&lock_hz_str, &target_str);
             } else {
                 Self::sync_android_auto_refresh_settings(&low_str, &high_str);
@@ -553,13 +567,17 @@ impl DisplayController {
                 Self::write_opt(node, &high_hz.to_string());
             }
 
-            // 3. Preserve active-game refresh lock if in game, else keep genuine Auto range (min < peak, user=0)
-            let is_active_game = Path::new("/dev/lynx_active_game").exists();
+            // 3. Preserve active-game/social-feed refresh lock if engaged, else keep genuine Auto range (min < peak, user=0)
+            let lock_bounds = Self::should_lock_steady_hz_bounds(
+                false,
+                WAS_GAME_HZ_LOCKED.load(Ordering::Relaxed),
+                Path::new("/dev/lynx_active_game").exists(),
+            );
             let low_str = format!("{}.0", modes.supported_rates.first().copied().unwrap_or(60));
             let high_str = format!("{}.0", high_hz);
             let high_int_str = high_hz.to_string();
             std::thread::spawn(move || {
-                if is_active_game {
+                if lock_bounds {
                     Self::sync_android_game_lock_refresh_settings(&high_str, &high_int_str);
                 } else {
                     Self::sync_android_auto_refresh_settings(&low_str, &high_str);
@@ -640,6 +658,10 @@ impl DisplayController {
                         || p.contains("twitter")
                         || p.contains("facebook")
                         || p.contains("snapchat")
+                        || p.contains("kwai")
+                        || p.contains("snackvideo")
+                        || p.contains("barcelona")
+                        || p.contains("threads")
                 })
                 .unwrap_or(false);
 
@@ -665,13 +687,10 @@ impl DisplayController {
             high_hz
         } else if is_media {
             if is_social_feed {
-                // Short-form social video feeds: stay at peak Hz while scrolling/swiping,
-                // then step down cleanly to low_hz after the kinetic window during hands-off clips.
-                if is_kinetic_active {
-                    high_hz
-                } else {
-                    low_hz
-                }
+                // Short-form social video feeds (TikTok, Instagram, Reels, X, Facebook):
+                // Hold steady peak high_hz while active so hands-off clip pauses (>4.5s) and rapid
+                // swipes never flap 120Hz <-> 60Hz and trigger DSI/SurfaceFlinger blink glitches.
+                high_hz
             } else {
                 // Long-form video streaming (YouTube, Netflix, VLC, MX Player):
                 // If actively touching / scrubbing timeline: High Tier (120Hz)
@@ -692,9 +711,10 @@ impl DisplayController {
 
         Self::sync_nvt_game_mode(is_game);
 
-        let was_game_locked = WAS_GAME_HZ_LOCKED.swap(is_game, Ordering::Relaxed);
-        let entered_game_lock = is_game && !was_game_locked;
-        let exited_game_lock = !is_game && was_game_locked;
+        let need_steady_lock = is_game || is_social_feed;
+        let was_steady_locked = WAS_GAME_HZ_LOCKED.swap(need_steady_lock, Ordering::Relaxed);
+        let entered_steady_lock = need_steady_lock && !was_steady_locked;
+        let exited_steady_lock = !need_steady_lock && was_steady_locked;
 
         let current_hz = CURRENT_DISPLAY_HZ.load(Ordering::Relaxed);
         if target_hz != current_hz {
@@ -703,7 +723,7 @@ impl DisplayController {
             // Tier-aware dwell time when stepping down to prevent visual flapping.
             if target_hz > current_hz || now_ms.saturating_sub(last_change) >= dwell_ms {
                 let sf_id = modes.sf_modes.iter().find(|(h, _)| *h == target_hz).map(|(_, id)| *id);
-                Self::apply_hz_auto_state(target_hz, sf_id, is_game);
+                Self::apply_hz_auto_state(target_hz, sf_id, is_game, is_social_feed);
                 CURRENT_DISPLAY_HZ.store(target_hz, Ordering::Relaxed);
                 LAST_HZ_CHANGE_MS.store(now_ms, Ordering::Relaxed);
                 LAST_GAME_HZ_VERIFY_MS.store(now_ms, Ordering::Relaxed);
@@ -715,20 +735,20 @@ impl DisplayController {
                     is_multitask
                 ));
             }
-        } else if entered_game_lock || exited_game_lock {
+        } else if entered_steady_lock || exited_steady_lock {
             let sf_id = modes.sf_modes.iter().find(|(h, _)| *h == target_hz).map(|(_, id)| *id);
-            Self::apply_hz_auto_state(target_hz, sf_id, is_game);
+            Self::apply_hz_auto_state(target_hz, sf_id, is_game, is_social_feed);
             LAST_GAME_HZ_VERIFY_MS.store(now_ms, Ordering::Relaxed);
-        } else if is_game && target_hz >= 90 {
-            // Anti-drift guard: every 10s during active gaming, verify SurfaceFlinger's real activeMode
-            // was not silently downgraded to 60Hz by Android/DisplayManager (which causes 30fps VSync quantization).
+        } else if need_steady_lock && target_hz >= 90 {
+            // Anti-drift guard: every 10s during gaming or social-feed playback, verify SurfaceFlinger's
+            // real activeMode was not silently downgraded to 60Hz by Android DisplayModeDirector.
             let last_verify = LAST_GAME_HZ_VERIFY_MS.load(Ordering::Relaxed);
             if now_ms.saturating_sub(last_verify) >= 10_000 {
                 LAST_GAME_HZ_VERIFY_MS.store(now_ms, Ordering::Relaxed);
                 if let Some(live_hz) = Self::probe_live_active_hz() {
                     if live_hz + 5 < target_hz {
                         let sf_id = modes.sf_modes.iter().find(|(h, _)| *h == target_hz).map(|(_, id)| *id);
-                        Self::apply_hz_auto_state(target_hz, sf_id, true);
+                        Self::apply_hz_auto_state(target_hz, sf_id, is_game, is_social_feed);
                         LAST_HZ_CHANGE_MS.store(now_ms, Ordering::Relaxed);
                         Logger::info(format!(
                             "[DISPLAY] Anti-drift healed activeMode: {} Hz -> {} Hz (App: {:?})",
@@ -870,5 +890,13 @@ mod tests {
         assert!(DisplayController::should_lock_android_refresh_bounds(true, false));
         assert!(DisplayController::should_lock_android_refresh_bounds(false, true));
         assert!(DisplayController::should_lock_android_refresh_bounds(true, true));
+    }
+
+    #[test]
+    fn social_feed_steady_hz_locks_bounds_without_normal_app_leak() {
+        assert!(!DisplayController::should_lock_steady_hz_bounds(false, false, false));
+        assert!(DisplayController::should_lock_steady_hz_bounds(false, true, false));
+        assert!(DisplayController::should_lock_steady_hz_bounds(true, false, false));
+        assert!(DisplayController::should_lock_steady_hz_bounds(false, false, true));
     }
 }
