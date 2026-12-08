@@ -274,8 +274,8 @@ fun TuningTabContent(
                                 item(key = "hub_card_cpu") {
                                     SubsystemCategoryCard(
                                         category = TuningCategory.CPU,
-                                        badgeText = "${uiState.cpuCores.count { it.isOnline }}/${uiState.cpuCores.size} Cores",
-                                        detailText1 = "${uiState.clusters.size} Cluster",
+                                        badgeText = "${uiState.cpuCores.count { it.isOnline }}/${uiState.cpuCores.size} Inti",
+                                        detailText1 = "${uiState.clusters.size} Kluster",
                                         detailText2 = uiState.activeGovernorPreset.ifBlank { "Schedutil" },
                                         onClick = { onSelectedCategoryChange("cpu") },
                                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)
@@ -309,7 +309,7 @@ fun TuningTabContent(
                                     val maxT = validThermalZones.maxOfOrNull { it.tempC } ?: (uiState.telemetry?.temp?.toFloat() ?: 0f)
                                     SubsystemCategoryCard(
                                         category = TuningCategory.THERMAL,
-                                        badgeText = if (state.thermal.fullBypass) "BYPASS AKTIF" else "${state.thermal.customTempLimitC}°C LIMIT",
+                                        badgeText = if (state.thermal.fullBypass) "Bypass Aktif" else "Batas ${state.thermal.customTempLimitC}°C",
                                         detailText1 = if (maxT > 0) "Maks ${String.format("%.1f", maxT)}°C" else "Normal",
                                         detailText2 = if (state.oemNeutralizer.joyoseNeutralize) "Anti-Joyose" else "${validThermalZones.size} Sensor",
                                         onClick = { onSelectedCategoryChange("thermal") },
@@ -320,7 +320,7 @@ fun TuningTabContent(
                                 item(key = "hub_card_charging") {
                                     SubsystemCategoryCard(
                                         category = TuningCategory.CHARGING,
-                                        badgeText = if (state.charging.bypassEnabled) "BYPASS" else if (state.charging.extremeChargingEnabled) "EXTREME" else "${state.charging.limitCurrentMa} mA",
+                                        badgeText = if (state.charging.bypassEnabled) "Bypass" else if (state.charging.extremeChargingEnabled) "Ekstrem" else "${state.charging.limitCurrentMa} mA",
                                         detailText1 = run {
                                             val t = uiState.batteryDetails?.tempC ?: 0f
                                             val normT = if (t > 100f) t / 10f else t
