@@ -116,3 +116,9 @@ Seluruh boost performa kernel & `lynxd` berjalan *out-of-process* di level siste
      - **Hasil Live X698**: Siklus `120 -> 60 -> 90 -> 120Hz` + jeda 8 detik + 5× swipe TikTok mencatat `DWELL_8S_SF_HZ=120.00 Hz`, `AFTER_5SWIPES_SF_HZ=120.00 Hz`, **`DELTA_VFP_CMD=0`**, **`DELTA_VDEC2746=0`**, **`DELTA_VCU_NOTFOUND=0`**, `POST_HOME_MIN_RR=60.0 / PEAK=120.0`, `DMESG_ERROR_COUNT=0`.
 6. **Fase E — Uji Silang Lintas Game & Harian**:
    - Verifikasi live lanjutan pada Mobile Legends, Genshin Impact, UE4/UE5, Emulator, serta uji scrolling TikTok jangka panjang (uptime berjam-jam) bebas kedip/glitch.
+
+7. **Fase F — Ekosistem Lanjutan Lynx (`7.0.0-RC583+` / `LynxCompanion v3.4.188+`)** — `[⚪ QUEUED]`:
+   - **Sol-Kernel Live Control Hub**: Kartu kontrol slider `/proc/sys/kernel/sol_game_boost` (`0..1024`) + indikator live `sol_game_pid` & daftar thread hot game terpromosikan, kartu **`Sol-SoundControl v2.0`** (`speaker_gain`, `headphone_gain`, `mic_gain`, `highperf_mode`), serta pemantauan **`MicroSD Thermal & UHS Reprobe`** (`96/78/48/24 MHz`).
+   - **Smart Gaming Auto-Bypass Charging**: Otomatis mengaktifkan **True Bypass Charging** saat bermain game sambil tercolok charger untuk menjaga suhu baterai & stabilitas GPU/CPU, lalu otomatis memulihkan fast-charge ketika keluar game.
+   - **Upgrade `:hud` Overlay**: Menambahkan metrik **1% Low FPS / Frame-Time Jitter (ms)**, status aktif **`sol_game_pid`**, dan daya baterai real-time (**Watt / mA / °C**).
+   - **Penyelarasan UI/UX MD3 Tonal Hierarchy**: Menerapkan standar layout tenang dan bahasa Indonesia yang jelas (*CPU Performa* & *Pusat Tuning*) ke halaman *Baterai/Charging*, *Storage/I/O*, dan *Audio/Network*.
