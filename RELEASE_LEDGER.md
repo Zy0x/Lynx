@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-07` (`7.0.0-RC578`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-08` (`7.0.0-RC579`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,22 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC579` (`versionCode: 1271`) — *2026-12-08*
+- **APK Companion**: `LynxCompanion v3.4.184` (`versionCode: 20261630`, `app-release.apk` `10,631,283 B`, `SHA256: 428879EE15E5DF4DA5259B5EC7942863C191AFB7ACB49F17C4441C35CB7B1162`)
+- **Arsip Modul**: `dist/Lynx-v7.0.0-RC579.zip` (`11,198,063 B`, `SHA256: 170B9CE32004F2584DC36435D9627C8002890AC10AFF3192965D6BABB1FE94CB`)
+- **Commit Induk**: Branch `main` (`15e463cc`, rilis `7.0.0-RC578`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik di 4 lokasi + perangkat)**:
+  - `SHA256`: `934CDDCD5DDC9C9602D32F7A36F5790AE336C098C188004CF1DDAD0E3ECFC161` (`1,673,040 B` pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `system/bin/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, dan `LynxCompanion/app/src/main/assets/bin/lynxd`)
+- **Biner Zygisk API v4 v3 (`native/lynx_unlock/`, bit-identik di perangkat)**:
+  - `zygisk/arm64-v8a.so` (`278,440 B`, `SHA256: 5FD6A5DB0627653554D3146CBCF28D33EB6FAD6136AE7FC67C3E13F26E691958`)
+  - `zygisk/armeabi-v7a.so` (`167,956 B`, `SHA256: 60ECD4B2F93D8D89CF5B87AB44B65074D55225F524A907F53BA5E64F1BEBC0C8`)
+- **Perubahan Nyata (`lynx_unlock.cpp`, `LynxGpuModels.kt`, `LynxGraphicsEngineRepository.kt`, `LynxGpuDisplayComponents.kt`, `LynxGameUnlockerCodecTest.kt`, `module.prop`)**:
+  - **Zygisk Unlocker v3 Stealth, Sub-Process Guard & Deep Expansion**: Auto-`DLCLOSE_MODULE_LIBRARY` untuk mode Tier 1 Java-only, mode log silent default (`unlocker_debug` opt-in), `FLAG_MAIN_PROC_ONLY` (bit 8) melewati `:webview`/`:push`/`:crash`, perluasan guard sistem, hook `libcutils` `property_get`, overload `native_get(String)`, target ELF tambahan (`libcutils.so`, `libbase.so`, `libart.so`, `libEGL.so`, `libGLESv2.so`, `libGLESv3.so`), penjagaan slot pointer original multi-ELF, dan proteksi agar `ro.hardware.egl` tidak pernah dipalsukan.
+  - **Layer 3 GPU `glGetString` + Companion Hook Proof**: Dukungan opt-in `FLAG_GPU_SPOOF` (bit 4) via PLT/JNI `GLES20`/`GLES10` (`GL_VENDOR`/`GL_RENDERER`), plus `REGISTER_ZYGISK_COMPANION` menulis log atomik `unlocker_runtime.log`.
+  - **14 Preset + Profil Kustom + 3-Tier UI & Health Strip**: Tambah `redmagic10` & `x200pro` (Immortalis-G925), pembuat profil `custom`, pemilih 3-Tier, preset GPU Mali-Safe, indikator kesehatan ReZygisk + Watchdog, tampilan Bukti Hook Live, serta perbaikan `detectZygiskActive()`.
+- **Verifikasi Nyata**:
+  - `LynxGameUnlockerCodecTest` (`5/5` tests passed, `0` failed), `llvm-readelf` ELF audit (0 `libc++_shared.so`, ekspor `zygisk_module_entry` + `zygisk_companion_entry`), `:app:assembleRelease` (`BUILD SUCCESSFUL`), `pack_module.ps1` OK, serta **uji live pasca-reboot** di `192.168.1.3:5555` (`BOOT_COMPLETED=1`, `DELETED_FD_COUNT=0`, `0` tombstone baru; `Settings`, `LynxCompanion` & `com.mobile.legends` normal; `unlocker_runtime.log` mencatat hook `flags=3`, Tier 1 `flags=9` `dlclose=1` dengan `0` `.so` di `/proc/<pid>/maps`, Tier 3 `flags=15` `ARM::Immortalis-G925 MC12`, dan `logcat -s LynxUnlock` = `0` baris).
 
 ### `7.0.0-RC578` (`versionCode: 1270`) — *2026-12-07*
 - **APK Companion**: `LynxCompanion v3.4.183` (`versionCode: 20261629`, `app-release.apk` `10,609,093 B`, `SHA256: EDABFE431E666CE80007DA23A25F2D02E27118C7515259E8AE54B14EC34F5EFA`)

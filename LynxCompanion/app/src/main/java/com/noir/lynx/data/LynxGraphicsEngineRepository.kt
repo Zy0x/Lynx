@@ -328,7 +328,9 @@ internal object LynxGraphicsEngineRepository {
             fingerprint = "asus/WW_AI2401/ASUS_AI2401:14/UKQ1.230917.001/34.1420.1420.388:user/release-keys",
             category = "SD 8 Gen 3 Gaming",
             recommendedFor = "PUBGM, MLBB, CODM, HoK",
-            note = "Rekomendasi universal PUBGM 90/120 FPS, MLBB 120Hz Ultra, CODM & HoK"
+            note = "Rekomendasi universal PUBGM 90/120 FPS, MLBB 120Hz Ultra, CODM & HoK",
+            gpuVendor = "Qualcomm",
+            gpuRenderer = "Adreno (TM) 750"
         ),
         GameUnlockPreset(
             id = "rog9",
@@ -345,7 +347,9 @@ internal object LynxGraphicsEngineRepository {
             fingerprint = "asus/WW_AI2501/ASUS_AI2501:15/AQ3A.240829.003/35.1810.1810.220:user/release-keys",
             category = "SD 8 Elite Gaming",
             recommendedFor = "PUBGM 120, Genshin, WuWa, HSR",
-            note = "Flagship 185Hz generasi terbaru — membuka 120 FPS Ultra di game rilis baru"
+            note = "Flagship 185Hz generasi terbaru — membuka 120 FPS Ultra di game rilis baru",
+            gpuVendor = "Qualcomm",
+            gpuRenderer = "Adreno (TM) 830"
         ),
         GameUnlockPreset(
             id = "redmagic9",
@@ -362,7 +366,28 @@ internal object LynxGraphicsEngineRepository {
             fingerprint = "nubia/NX769J/NX769J:14/UKQ1.230917.001/20240514:user/release-keys",
             category = "SD 8 Gen 3 Esports",
             recommendedFor = "PUBGM 120, CODM 120, Free Fire",
-            note = "Preset esports Nubia untuk unlock 120 FPS di game shooter & BR"
+            note = "Preset esports Nubia untuk unlock 120 FPS di game shooter & BR",
+            gpuVendor = "Qualcomm",
+            gpuRenderer = "Adreno (TM) 750"
+        ),
+        GameUnlockPreset(
+            id = "redmagic10",
+            label = "RedMagic 10 Pro",
+            manufacturer = "nubia",
+            brand = "nubia",
+            model = "NX789J",
+            device = "NX789J",
+            product = "NX789J",
+            board = "sun",
+            hardware = "qcom",
+            socManufacturer = "Qualcomm",
+            socModel = "SM8750",
+            fingerprint = "nubia/NX789J/NX789J:15/AQ3A.240812.002/20241118:user/release-keys",
+            category = "SD 8 Elite Esports",
+            recommendedFor = "PUBGM 120, CODM 120, WuWa, Delta Force",
+            note = "Flagship esports RedMagic generasi terbaru SD 8 Elite untuk game kompetitif",
+            gpuVendor = "Qualcomm",
+            gpuRenderer = "Adreno (TM) 830"
         ),
         GameUnlockPreset(
             id = "s24u",
@@ -379,7 +404,9 @@ internal object LynxGraphicsEngineRepository {
             fingerprint = "samsung/e3qxxx/e3q:14/UP1A.231005.007/S928BXXU1AXCA:user/release-keys",
             category = "SD 8 Gen 3 Global",
             recommendedFor = "PUBGM, MLBB, Genshin, Game Global",
-            note = "Whitelist paling luas di hampir semua game Global, Sea & Asia"
+            note = "Whitelist paling luas di hampir semua game Global, Sea & Asia",
+            gpuVendor = "Qualcomm",
+            gpuRenderer = "Adreno (TM) 750"
         ),
         GameUnlockPreset(
             id = "s25u",
@@ -396,7 +423,9 @@ internal object LynxGraphicsEngineRepository {
             fingerprint = "samsung/pa3qxxx/pa3q:15/AP3A.240905.015.A2/S938BXXU1AYA1:user/release-keys",
             category = "SD 8 Elite Global",
             recommendedFor = "PUBGM 120, CODM, Genshin, HSR",
-            note = "Flagship Samsung 2025 untuk profil Ultra Extreme terbaru"
+            note = "Flagship Samsung 2025 untuk profil Ultra Extreme terbaru",
+            gpuVendor = "Qualcomm",
+            gpuRenderer = "Adreno (TM) 830"
         ),
         GameUnlockPreset(
             id = "xiaomi14",
@@ -413,7 +442,9 @@ internal object LynxGraphicsEngineRepository {
             fingerprint = "Xiaomi/shennong/shennong:14/UKQ1.230804.001/OS1.0.32.0:user/release-keys",
             category = "SD 8 Gen 3 HyperOS",
             recommendedFor = "MLBB 120Hz, HoK 120Hz, PUBGM",
-            note = "Sangat ampuh membuka 120Hz & grafis Ultra pada MLBB & HoK"
+            note = "Sangat ampuh membuka 120Hz & grafis Ultra pada MLBB & HoK",
+            gpuVendor = "Qualcomm",
+            gpuRenderer = "Adreno (TM) 750"
         ),
         GameUnlockPreset(
             id = "xiaomi15",
@@ -430,7 +461,9 @@ internal object LynxGraphicsEngineRepository {
             fingerprint = "Xiaomi/haotian/haotian:15/AQ3A.240627.003/OS2.0.10.0:user/release-keys",
             category = "SD 8 Elite HyperOS",
             recommendedFor = "MLBB, HoK, WuWa, Genshin",
-            note = "Alternatif Xiaomi terbaru untuk game China/Global 120 FPS"
+            note = "Alternatif Xiaomi terbaru untuk game China/Global 120 FPS",
+            gpuVendor = "Qualcomm",
+            gpuRenderer = "Adreno (TM) 830"
         ),
         GameUnlockPreset(
             id = "iqoo12",
@@ -447,7 +480,9 @@ internal object LynxGraphicsEngineRepository {
             fingerprint = "vivo/PD2307/PD2307:14/UP1A.231005.007/compiler01041200:user/release-keys",
             category = "SD 8 Gen 3 Esports",
             recommendedFor = "PUBGM 120, MLBB, HoK, Free Fire",
-            note = "Optimasi resmi esports MOBA & Battle Royale Frame Rate Tinggi"
+            note = "Optimasi resmi esports MOBA & Battle Royale Frame Rate Tinggi",
+            gpuVendor = "Qualcomm",
+            gpuRenderer = "Adreno (TM) 750"
         ),
         GameUnlockPreset(
             id = "iqoo13",
@@ -464,7 +499,9 @@ internal object LynxGraphicsEngineRepository {
             fingerprint = "vivo/PD2408F_EX/PD2408:15/AP3A.240905.015.A2/compiler11011200:user/release-keys",
             category = "SD 8 Elite Esports",
             recommendedFor = "PUBGM, MLBB 144Hz, HoK, CODM",
-            note = "Target 144Hz & preset kompetitif iQOO generasi terbaru"
+            note = "Target 144Hz & preset kompetitif iQOO generasi terbaru",
+            gpuVendor = "Qualcomm",
+            gpuRenderer = "Adreno (TM) 830"
         ),
         GameUnlockPreset(
             id = "oneplus12",
@@ -481,7 +518,9 @@ internal object LynxGraphicsEngineRepository {
             fingerprint = "OnePlus/CPH2581/OP5929L1:14/UKQ1.230924.001/U.17a2c10:user/release-keys",
             category = "SD 8 Gen 3 OxygenOS",
             recommendedFor = "PUBGM, CODM, Genshin, Apex",
-            note = "Global model CPH2581 untuk game yang ketat terhadap region"
+            note = "Global model CPH2581 untuk game yang ketat terhadap region",
+            gpuVendor = "Qualcomm",
+            gpuRenderer = "Adreno (TM) 750"
         ),
         GameUnlockPreset(
             id = "k70ultra",
@@ -498,7 +537,10 @@ internal object LynxGraphicsEngineRepository {
             fingerprint = "Redmi/rothko/rothko:14/UP1A.231005.007/OS1.0.28.0:user/release-keys",
             category = "Dimensity 9300+ Mali",
             recommendedFor = "PUBGM, MLBB, Genshin, HSR",
-            note = "Flagship MediaTek ARM Mali — cocok bagi game yang mencocokkan famili Mali"
+            note = "Flagship MediaTek ARM Mali — cocok bagi game yang mencocokkan famili Mali",
+            gpuVendor = "ARM",
+            gpuRenderer = "Immortalis-G720 MC12",
+            isMaliFamily = true
         ),
         GameUnlockPreset(
             id = "x100pro",
@@ -515,8 +557,51 @@ internal object LynxGraphicsEngineRepository {
             fingerprint = "vivo/PD2324/PD2324:14/UP1A.231005.007/compiler01041200:user/release-keys",
             category = "Dimensity 9300 Mali",
             recommendedFor = "HoK, MLBB, PUBGM 90/120, WuWa",
-            note = "Alternatif flagship MediaTek dengan dukungan penuh 90/120 FPS di game Asia"
+            note = "Alternatif flagship MediaTek dengan dukungan penuh 90/120 FPS di game Asia",
+            gpuVendor = "ARM",
+            gpuRenderer = "Immortalis-G720 MC12",
+            isMaliFamily = true
+        ),
+        GameUnlockPreset(
+            id = "x200pro",
+            label = "vivo X200 Pro (D9400)",
+            manufacturer = "vivo",
+            brand = "vivo",
+            model = "V2405A",
+            device = "PD2405",
+            product = "PD2405",
+            board = "mt6991",
+            hardware = "mt6991",
+            socManufacturer = "MediaTek",
+            socModel = "MT6991",
+            fingerprint = "vivo/PD2405/PD2405:15/AP3A.240905.015.A2/compiler10121200:user/release-keys",
+            category = "Dimensity 9400 Mali",
+            recommendedFor = "PUBGM 120, HoK 120, MLBB, WuWa",
+            note = "Flagship MediaTek Immortalis-G925 terbaru — profil Mali paling aman & kuat",
+            gpuVendor = "ARM",
+            gpuRenderer = "Immortalis-G925 MC12",
+            isMaliFamily = true
+        ),
+        GameUnlockPreset(
+            id = "custom",
+            label = "Profil Kustom...",
+            manufacturer = "",
+            brand = "",
+            model = "",
+            device = "",
+            product = "",
+            category = "Custom",
+            recommendedFor = "Whitelist spesifik",
+            note = "Atur sendiri Model, Brand, SoC & GPU Renderer tanpa menunggu update APK"
         )
+    )
+
+    val GPU_RENDERER_SAFE_PRESETS: List<Pair<String, String>> = listOf(
+        "ARM::Immortalis-G925 MC12" to "Immortalis-G925 (Mali Safe)",
+        "ARM::Immortalis-G720 MC12" to "Immortalis-G720 (Mali Safe)",
+        "ARM::Mali-G715-Immortalis MC11" to "Mali-G715 (Mali Safe)",
+        "Qualcomm::Adreno (TM) 830" to "Adreno 830 (SD 8 Elite)",
+        "Qualcomm::Adreno (TM) 750" to "Adreno 750 (SD 8 Gen 3)"
     )
 
     val POPULAR_GAME_QUICK_PROFILES: List<PopularGameQuickProfile> = listOf(
@@ -535,30 +620,94 @@ internal object LynxGraphicsEngineRepository {
         PopularGameQuickProfile("com.dts.freefireth", "Free Fire", "s24u", 120, "High FPS")
     )
 
-    fun findUnlockPreset(id: String): GameUnlockPreset? =
-        GAME_UNLOCK_PRESETS.firstOrNull { it.id == id && it.id != "none" }
+    internal data class ParsedUnlockerConf(
+        val pkg: String,
+        val presetId: String,
+        val deepProps: Boolean,
+        val gpuSpoof: Boolean,
+        val mainProcessOnly: Boolean,
+        val gpuRenderer: String,
+        val manufacturer: String = "",
+        val brand: String = "",
+        val model: String = "",
+        val device: String = "",
+        val socModel: String = ""
+    )
 
-    internal fun formatUnlockerConfLine(rule: PerAppGraphicsRule, preset: GameUnlockPreset): String {
-        val flags = if (rule.unlockDeepProps) 3 else 1
-        return listOf(
-            rule.packageName.trim(),
-            preset.id.trim(),
-            preset.manufacturer.trim(),
-            preset.brand.trim(),
-            preset.model.trim(),
-            preset.device.trim(),
-            preset.product.trim(),
-            preset.board.trim(),
-            preset.hardware.trim(),
-            preset.socManufacturer.trim(),
-            preset.socModel.trim(),
-            preset.fingerprint.trim(),
-            flags.toString(),
+    fun findUnlockPreset(id: String): GameUnlockPreset? =
+        GAME_UNLOCK_PRESETS.firstOrNull { it.id == id && it.id != "none" && it.id != "custom" }
+
+    private fun sanitizeConfField(raw: String): String =
+        raw.replace("|", "_").replace("\r", "").replace("\n", "").trim()
+
+    internal fun formatUnlockerConfLine(rule: PerAppGraphicsRule, preset: GameUnlockPreset?): String {
+        val isCustom = rule.fpsUnlockPreset == "custom" || preset == null
+        val presetId = if (isCustom) "custom" else sanitizeConfField(preset!!.id)
+        val manufacturer = sanitizeConfField(if (isCustom) rule.customManufacturer.ifBlank { "ASUS" } else preset!!.manufacturer)
+        val brand = sanitizeConfField(if (isCustom) rule.customBrand.ifBlank { manufacturer } else preset!!.brand)
+        val model = sanitizeConfField(if (isCustom) rule.customModel else preset!!.model)
+        val device = sanitizeConfField(if (isCustom) rule.customDevice.ifBlank { model } else preset!!.device)
+        val product = sanitizeConfField(if (isCustom) device else preset!!.product)
+        val board = sanitizeConfField(if (isCustom) rule.customSocModel.ifBlank { "pineapple" } else preset!!.board)
+        val hardware = sanitizeConfField(if (isCustom) "qcom" else preset!!.hardware)
+        val socManuf = sanitizeConfField(
+            if (isCustom) {
+                val s = rule.customSocModel.lowercase()
+                if (s.startsWith("mt") || s.contains("dimensity")) "MediaTek" else "Qualcomm"
+            } else {
+                preset!!.socManufacturer
+            }
+        )
+        val socModel = sanitizeConfField(if (isCustom) rule.customSocModel else preset!!.socModel)
+        val fingerprint = sanitizeConfField(
+            if (isCustom) {
+                "${brand.ifBlank { "generic" }}/${product.ifBlank { "device" }}/${device.ifBlank { "device" }}:14/UKQ1.230917.001/1:user/release-keys"
+            } else {
+                preset!!.fingerprint
+            }
+        )
+
+        var flags = 1 // FLAG_JAVA_BUILD
+        if (rule.unlockDeepProps) flags = flags or 2
+        if (rule.unlockGpuSpoof) flags = flags or 4
+        if (rule.unlockMainProcessOnly) flags = flags or 8
+
+        val resolvedGpu = if (rule.unlockGpuSpoof) {
+            val overrideVal = sanitizeConfField(rule.unlockGpuRendererOverride)
+            val customGpu = sanitizeConfField(rule.customGpuRenderer)
+            when {
+                overrideVal.isNotBlank() -> overrideVal
+                customGpu.isNotBlank() -> customGpu
+                preset != null && preset.gpuRenderer.isNotBlank() -> {
+                    val v = sanitizeConfField(preset.gpuVendor)
+                    val r = sanitizeConfField(preset.gpuRenderer)
+                    if (v.isNotBlank()) "$v::$r" else r
+                }
+                else -> ""
+            }
+        } else {
             ""
+        }
+
+        return listOf(
+            sanitizeConfField(rule.packageName),
+            presetId,
+            manufacturer,
+            brand,
+            model,
+            device,
+            product,
+            board,
+            hardware,
+            socManuf,
+            socModel,
+            fingerprint,
+            flags.toString(),
+            resolvedGpu
         ).joinToString("|")
     }
 
-    internal fun parseUnlockerConfLine(line: String): Pair<String, Pair<String, Boolean>>? {
+    internal fun parseUnlockerConfLineV3(line: String): ParsedUnlockerConf? {
         val trimmed = line.trim()
         if (trimmed.isBlank() || trimmed.startsWith("#")) return null
         val parts = trimmed.split("|")
@@ -572,7 +721,53 @@ internal object LynxGraphicsEngineRepository {
             parts.size >= 12 -> true
             else -> false
         }
-        return pkg to (presetId to deepProps)
+        val gpuSpoof = flags != null && (flags and 4) != 0
+        val mainProcOnly = if (flags != null && (flags and 8) != 0) true else (flags == null || flags <= 3)
+        val gpuRenderer = parts.getOrNull(13)?.trim().orEmpty()
+        return ParsedUnlockerConf(
+            pkg = pkg,
+            presetId = presetId,
+            deepProps = deepProps,
+            gpuSpoof = gpuSpoof,
+            mainProcessOnly = mainProcOnly,
+            gpuRenderer = gpuRenderer,
+            manufacturer = parts.getOrNull(2)?.trim().orEmpty(),
+            brand = parts.getOrNull(3)?.trim().orEmpty(),
+            model = parts.getOrNull(4)?.trim().orEmpty(),
+            device = parts.getOrNull(5)?.trim().orEmpty(),
+            socModel = parts.getOrNull(10)?.trim().orEmpty()
+        )
+    }
+
+    internal fun parseUnlockerConfLine(line: String): Pair<String, Pair<String, Boolean>>? {
+        val parsed = parseUnlockerConfLineV3(line) ?: return null
+        return parsed.pkg to (parsed.presetId to parsed.deepProps)
+    }
+
+    internal fun parseUnlockerHookEventLine(line: String): UnlockerHookEvent? {
+        val trimmed = line.trim()
+        if (trimmed.isBlank()) return null
+        val parts = trimmed.split("|")
+        if (parts.size < 7) return null
+        val epoch = parts[0].trim().toLongOrNull() ?: return null
+        val pid = parts[1].trim().toIntOrNull() ?: return null
+        val pkg = parts[2].trim()
+        val presetId = parts[3].trim()
+        val model = parts[4].trim()
+        val flags = parts[5].trim().toIntOrNull() ?: return null
+        val dlclosed = parts[6].trim() == "1"
+        val gpuRenderer = parts.getOrNull(7)?.trim().orEmpty()
+        if (pkg.isBlank()) return null
+        return UnlockerHookEvent(
+            epochSec = epoch,
+            pid = pid,
+            packageName = pkg,
+            presetId = presetId,
+            model = model,
+            flags = flags,
+            dlclosed = dlclosed,
+            gpuRenderer = gpuRenderer
+        )
     }
 
     internal fun formatGameOverlayValue(rule: PerAppGraphicsRule): String? {
@@ -593,9 +788,111 @@ internal object LynxGraphicsEngineRepository {
     suspend fun detectZygiskActive(): Boolean = withContext(Dispatchers.IO) {
         try {
             val out = Shell.cmd(
-                "(pidof zygiskd zygiskd32 zygiskd64 >/dev/null 2>&1 || pgrep -f 'zygisk|rezygisk' >/dev/null 2>&1) && echo active || echo inactive"
+                "(pidof rezygiskd zygiskd zygiskd64 zygiskd32 zygisk-ptrace64 >/dev/null 2>&1) && " +
+                    "([ -f /data/adb/modules/Lynx/zygisk/arm64-v8a.so ] || [ -f /data/adb/modules/Lynx/zygisk/armeabi-v7a.so ]) && " +
+                    "echo active || echo inactive"
             ).exec().out.joinToString("").trim()
             out == "active"
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    suspend fun readUnlockerEngineHealth(): UnlockerEngineHealth = withContext(Dispatchers.IO) {
+        try {
+            val script = """
+                ZPID=$(pidof rezygiskd zygiskd zygiskd64 zygiskd32 zygisk-ptrace64 2>/dev/null)
+                if [ -n "${'$'}ZPID" ]; then echo "ZYGISK=1"; else echo "ZYGISK=0"; fi
+                if pidof rezygiskd >/dev/null 2>&1 || ps -ef 2>/dev/null | grep -q '[z]ygisk-ptrace64'; then
+                    echo "VAR=ReZygisk"
+                elif pidof zygiskd64 zygiskd >/dev/null 2>&1; then
+                    echo "VAR=Zygisk"
+                else
+                    echo "VAR=Tidak Aktif"
+                fi
+                if [ -f /data/adb/modules/Lynx/zygisk/arm64-v8a.so ] || [ -f /data/adb/modules/Lynx/zygisk/armeabi-v7a.so ]; then
+                    echo "SO=1"
+                else
+                    echo "SO=0"
+                fi
+                if [ -f /data/adb/post-fs-data.d/00_sol_init_unfreeze_guard.sh ]; then
+                    echo "WD=1"
+                else
+                    echo "WD=0"
+                fi
+                if [ -f /data/adb/modules/Lynx/unlocker_disabled ]; then
+                    echo "MASTER=0"
+                else
+                    echo "MASTER=1"
+                fi
+                if [ -f /data/adb/modules/Lynx/unlocker_debug ]; then
+                    echo "DBG=1"
+                else
+                    echo "DBG=0"
+                fi
+                echo "---LOG---"
+                tail -n 20 /data/adb/modules/Lynx/unlocker_runtime.log 2>/dev/null || true
+            """.trimIndent()
+            val out = Shell.cmd(script).exec().out
+            var zygiskOn = false
+            var variant = "Tidak Aktif"
+            var soPresent = false
+            var watchdogOn = false
+            var masterOn = true
+            var debugOn = false
+            var inLog = false
+            val hooks = mutableListOf<UnlockerHookEvent>()
+
+            for (rawLine in out) {
+                val line = rawLine.trim()
+                if (line == "---LOG---") {
+                    inLog = true
+                    continue
+                }
+                if (!inLog) {
+                    when {
+                        line.startsWith("ZYGISK=") -> zygiskOn = line.substringAfter("=") == "1"
+                        line.startsWith("VAR=") -> variant = line.substringAfter("=")
+                        line.startsWith("SO=") -> soPresent = line.substringAfter("=") == "1"
+                        line.startsWith("WD=") -> watchdogOn = line.substringAfter("=") == "1"
+                        line.startsWith("MASTER=") -> masterOn = line.substringAfter("=") != "0"
+                        line.startsWith("DBG=") -> debugOn = line.substringAfter("=") == "1"
+                    }
+                } else {
+                    parseUnlockerHookEventLine(line)?.let { hooks.add(it) }
+                }
+            }
+            UnlockerEngineHealth(
+                zygiskActive = zygiskOn && soPresent,
+                zygiskVariant = variant,
+                moduleSoPresent = soPresent,
+                watchdogActive = watchdogOn,
+                masterEnabled = masterOn,
+                debugLogEnabled = debugOn,
+                recentHooks = hooks.asReversed()
+            )
+        } catch (_: Exception) {
+            UnlockerEngineHealth()
+        }
+    }
+
+    suspend fun setUnlockerDebugEnabled(enabled: Boolean): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val cmd = if (enabled) {
+                "mkdir -p /data/adb/modules/Lynx 2>/dev/null; touch /data/adb/modules/Lynx/unlocker_debug && chmod 644 /data/adb/modules/Lynx/unlocker_debug 2>/dev/null && chcon u:object_r:system_file:s0 /data/adb/modules/Lynx/unlocker_debug 2>/dev/null; echo ok"
+            } else {
+                "rm -f /data/adb/modules/Lynx/unlocker_debug 2>/dev/null; echo ok"
+            }
+            Shell.cmd(cmd).exec().out.any { it.trim() == "ok" }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    suspend fun clearUnlockerRuntimeLog(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            Shell.cmd(": > /data/adb/modules/Lynx/unlocker_runtime.log 2>/dev/null; chmod 644 /data/adb/modules/Lynx/unlocker_runtime.log 2>/dev/null; echo ok")
+                .exec().out.any { it.trim() == "ok" }
         } catch (_: Exception) {
             false
         }
@@ -641,6 +938,15 @@ internal object LynxGraphicsEngineRepository {
             val savedRr = mutableMapOf<String, Int>()
             val savedUnlock = mutableMapOf<String, String>()
             val savedDeepProps = mutableMapOf<String, Boolean>()
+            val savedGpuSpoof = mutableMapOf<String, Boolean>()
+            val savedGpuRenderer = mutableMapOf<String, String>()
+            val savedMainProcOnly = mutableMapOf<String, Boolean>()
+            val savedCustomManuf = mutableMapOf<String, String>()
+            val savedCustomBrand = mutableMapOf<String, String>()
+            val savedCustomModel = mutableMapOf<String, String>()
+            val savedCustomDevice = mutableMapOf<String, String>()
+            val savedCustomSoc = mutableMapOf<String, String>()
+            val savedCustomGpu = mutableMapOf<String, String>()
             val savedOverlayFps = mutableMapOf<String, Int>()
             val savedDownscale = mutableMapOf<String, String>()
             val savedAutoRestart = mutableMapOf<String, Boolean>()
@@ -656,6 +962,22 @@ internal object LynxGraphicsEngineRepository {
                             savedRr[pkg] = rr
                             if (preset != "none") savedUnlock[pkg] = preset
                             if (obj.has("unlockDeepProps")) savedDeepProps[pkg] = obj.optBoolean("unlockDeepProps", true)
+                            if (obj.has("unlockGpuSpoof")) savedGpuSpoof[pkg] = obj.optBoolean("unlockGpuSpoof", false)
+                            val gpuOv = obj.optString("unlockGpuRendererOverride", "").trim()
+                            if (gpuOv.isNotBlank()) savedGpuRenderer[pkg] = gpuOv
+                            if (obj.has("unlockMainProcessOnly")) savedMainProcOnly[pkg] = obj.optBoolean("unlockMainProcessOnly", true)
+                            val cmf = obj.optString("customManufacturer", "").trim()
+                            if (cmf.isNotBlank()) savedCustomManuf[pkg] = cmf
+                            val cbr = obj.optString("customBrand", "").trim()
+                            if (cbr.isNotBlank()) savedCustomBrand[pkg] = cbr
+                            val cmo = obj.optString("customModel", "").trim()
+                            if (cmo.isNotBlank()) savedCustomModel[pkg] = cmo
+                            val cdv = obj.optString("customDevice", "").trim()
+                            if (cdv.isNotBlank()) savedCustomDevice[pkg] = cdv
+                            val csc = obj.optString("customSocModel", "").trim()
+                            if (csc.isNotBlank()) savedCustomSoc[pkg] = csc
+                            val cgp = obj.optString("customGpuRenderer", "").trim()
+                            if (cgp.isNotBlank()) savedCustomGpu[pkg] = cgp
                             if (obj.has("unlockOverlayFps")) savedOverlayFps[pkg] = obj.optInt("unlockOverlayFps", 0)
                             val scale = obj.optString("unlockDownscaleFactor", "off").ifBlank { "off" }
                             savedDownscale[pkg] = scale
@@ -668,14 +990,22 @@ internal object LynxGraphicsEngineRepository {
             // Fallback sync from module game_unlocker.conf so external/CLI rules also show up in LynxCompanion
             val confOut = Shell.cmd("cat /data/adb/modules/Lynx/game_unlocker.conf 2>/dev/null").exec().out
             for (line in confOut) {
-                val parsed = parseUnlockerConfLine(line) ?: continue
-                val pkg = parsed.first
-                val (presetId, deepProps) = parsed.second
-                if (!savedUnlock.containsKey(pkg)) {
-                    savedUnlock[pkg] = presetId
+                val parsed = parseUnlockerConfLineV3(line) ?: continue
+                val pkg = parsed.pkg
+                if (!savedUnlock.containsKey(pkg)) savedUnlock[pkg] = parsed.presetId
+                if (!savedDeepProps.containsKey(pkg)) savedDeepProps[pkg] = parsed.deepProps
+                if (!savedGpuSpoof.containsKey(pkg)) savedGpuSpoof[pkg] = parsed.gpuSpoof
+                if (!savedMainProcOnly.containsKey(pkg)) savedMainProcOnly[pkg] = parsed.mainProcessOnly
+                if (parsed.gpuRenderer.isNotBlank() && !savedGpuRenderer.containsKey(pkg)) {
+                    savedGpuRenderer[pkg] = parsed.gpuRenderer
                 }
-                if (!savedDeepProps.containsKey(pkg)) {
-                    savedDeepProps[pkg] = deepProps
+                if (parsed.presetId == "custom") {
+                    if (!savedCustomManuf.containsKey(pkg) && parsed.manufacturer.isNotBlank()) savedCustomManuf[pkg] = parsed.manufacturer
+                    if (!savedCustomBrand.containsKey(pkg) && parsed.brand.isNotBlank()) savedCustomBrand[pkg] = parsed.brand
+                    if (!savedCustomModel.containsKey(pkg) && parsed.model.isNotBlank()) savedCustomModel[pkg] = parsed.model
+                    if (!savedCustomDevice.containsKey(pkg) && parsed.device.isNotBlank()) savedCustomDevice[pkg] = parsed.device
+                    if (!savedCustomSoc.containsKey(pkg) && parsed.socModel.isNotBlank()) savedCustomSoc[pkg] = parsed.socModel
+                    if (!savedCustomGpu.containsKey(pkg) && parsed.gpuRenderer.isNotBlank()) savedCustomGpu[pkg] = parsed.gpuRenderer
                 }
             }
 
@@ -709,7 +1039,16 @@ internal object LynxGraphicsEngineRepository {
                     unlockDeepProps = savedDeepProps[pkg] ?: true,
                     unlockOverlayFps = savedOverlayFps[pkg] ?: 0,
                     unlockDownscaleFactor = savedDownscale[pkg] ?: "off",
-                    autoRestartOnSave = savedAutoRestart[pkg] ?: true
+                    autoRestartOnSave = savedAutoRestart[pkg] ?: true,
+                    unlockGpuSpoof = savedGpuSpoof[pkg] ?: false,
+                    unlockGpuRendererOverride = savedGpuRenderer[pkg] ?: "",
+                    unlockMainProcessOnly = savedMainProcOnly[pkg] ?: true,
+                    customManufacturer = savedCustomManuf[pkg] ?: "",
+                    customBrand = savedCustomBrand[pkg] ?: "",
+                    customModel = savedCustomModel[pkg] ?: "",
+                    customDevice = savedCustomDevice[pkg] ?: "",
+                    customSocModel = savedCustomSoc[pkg] ?: "",
+                    customGpuRenderer = savedCustomGpu[pkg] ?: ""
                 )
             }
         } catch (_: Exception) {
@@ -732,13 +1071,17 @@ internal object LynxGraphicsEngineRepository {
         val (anglePkgsVal, angleDriversVal) = formatAngleSelectionPairs(mergedSelection)
 
         val unlockerLines = cleanRules.mapNotNull { r ->
-            val preset = findUnlockPreset(r.fpsUnlockPreset) ?: return@mapNotNull null
-            formatUnlockerConfLine(r, preset)
+            if (r.fpsUnlockPreset == "custom") {
+                if (r.customModel.isBlank()) null else formatUnlockerConfLine(r, null)
+            } else {
+                val preset = findUnlockPreset(r.fpsUnlockPreset) ?: return@mapNotNull null
+                formatUnlockerConfLine(r, preset)
+            }
         }
         val unlockerPayload = if (unlockerLines.isEmpty()) {
-            "# Lynx Universal Per-App 120Hz & Ultra Graphics Unlocker (v2)\n"
+            "# Lynx Universal Per-App 120Hz & Ultra Graphics Unlocker (v3)\n"
         } else {
-            "# Lynx Universal Per-App 120Hz & Ultra Graphics Unlocker (v2)\n" + unlockerLines.joinToString("\n") + "\n"
+            "# Lynx Universal Per-App 120Hz & Ultra Graphics Unlocker (v3)\n" + unlockerLines.joinToString("\n") + "\n"
         }
 
         val overlayCmds = StringBuilder()
@@ -790,6 +1133,15 @@ LYNX_UNLOCK_EOF
             obj.put("unlockOverlayFps", r.unlockOverlayFps)
             obj.put("unlockDownscaleFactor", r.unlockDownscaleFactor)
             obj.put("autoRestartOnSave", r.autoRestartOnSave)
+            obj.put("unlockGpuSpoof", r.unlockGpuSpoof)
+            obj.put("unlockGpuRendererOverride", r.unlockGpuRendererOverride)
+            obj.put("unlockMainProcessOnly", r.unlockMainProcessOnly)
+            obj.put("customManufacturer", r.customManufacturer)
+            obj.put("customBrand", r.customBrand)
+            obj.put("customModel", r.customModel)
+            obj.put("customDevice", r.customDevice)
+            obj.put("customSocModel", r.customSocModel)
+            obj.put("customGpuRenderer", r.customGpuRenderer)
             json.put(obj)
         }
         file.writeText(json.toString(2))

@@ -100,25 +100,28 @@ fun PerAppGraphicsHubCard(
     var pendingDeleteRule by remember { mutableStateOf<PerAppGraphicsRule?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var isUnlockerMasterEnabled by remember { mutableStateOf(true) }
+    var engineHealth by remember { mutableStateOf(UnlockerEngineHealth()) }
+    var showHookProof by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        isUnlockerMasterEnabled = com.noir.lynx.data.LynxGraphicsEngineRepository.readUnlockerMasterEnabled()
+        val health = com.noir.lynx.data.LynxGraphicsEngineRepository.readUnlockerEngineHealth()
+        engineHealth = health
+        isUnlockerMasterEnabled = health.masterEnabled
     }
 
     val cardContent = @Composable {
         Column(modifier = Modifier.fillMaxWidth()) {
-        // --- 0. Zygisk Deep Unlocker v2 Status Strip + Master Kill-Switch ---
+        // --- 0. Zygisk Deep Unlocker v3 Status Strip + Health Pills + Master Kill-Switch ---
+        val resolvedZygiskActive = isZygiskActive ?: engineHealth.zygiskActive
         val statusColor = when {
-            isZygiskActive == false -> SemanticWarn
+            !resolvedZygiskActive -> SemanticWarn
             !isUnlockerMasterEnabled -> TextSecondary
-            isZygiskActive == true -> SemanticSafe
-            else -> cardAccent
+            else -> SemanticSafe
         }
         val statusText = when {
-            isZygiskActive == false -> "Zygisk/ReZygisk belum aktif — aktifkan modul Zygisk di manajer root & reboot 1× agar Unlocker v2 aktif"
+            !resolvedZygiskActive -> "Zygisk/ReZygisk belum aktif — aktifkan modul Zygisk di manajer root & reboot 1× agar Unlocker v3 aktif"
             !isUnlockerMasterEnabled -> "Mode Aman / Stealth Aktif • Injeksi unlocker dimatikan instan untuk semua aplikasi tanpa reboot HP (aturan tetap tersimpan)"
-            isZygiskActive == true -> "Zygisk Deep Unlocker v2 Aktif • Ganti preset & matikan/hidupkan injeksi langsung berlaku tanpa reboot HP"
-            else -> "Memeriksa status engine Zygisk Deep Unlocker v2..."
+            else -> "Zygisk Deep Unlocker v3 Aktif (${engineHealth.zygiskVariant}) • Ganti tier & preset langsung berlaku tanpa reboot HP"
         }
         Surface(
             shape = RoundedCornerShape(10.dp),
@@ -126,33 +129,80 @@ fun PerAppGraphicsHubCard(
             border = BorderStroke(0.8.dp, statusColor.copy(alpha = 0.35f)),
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
         ) {
-            Row(
+            Column(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(
-                    imageVector = if (isZygiskActive == false) Icons.Default.Warning else Icons.Default.VerifiedUser,
-                    contentDescription = null,
-                    tint = statusColor,
-                    modifier = Modifier.size(17.dp)
-                )
-                Text(
-                    text = statusText,
-                    color = statusColor,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    lineHeight = 15.sp,
-                    modifier = Modifier.weight(1f)
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = if (!resolvedZygiskActive) Icons.Default.Warning else Icons.Default.VerifiedUser,
+                        contentDescription = null,
+                        tint = statusColor,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Text(
+                        text = statusText,
+                        color = statusColor,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        lineHeight = 15.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Compact Health Pills: Engine + Watchdog + Logging Mode
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    val pills = listOf(
+                        Triple(
+                            if (resolvedZygiskActive) "Engine: ${engineHealth.zygiskVariant}" else "Engine: Nonaktif",
+                            resolvedZygiskActive,
+                            SemanticSafe
+                        ),
+                        Triple(
+                            if (engineHealth.watchdogActive) "Watchdog Aktif" else "Tanpa Watchdog",
+                            engineHealth.watchdogActive,
+                            cardAccent
+                        ),
+                        Triple(
+                            if (engineHealth.debugLogEnabled) "Debug Logcat ON" else "Silent Stealth",
+                            !engineHealth.debugLogEnabled,
+                            if (engineHealth.debugLogEnabled) SemanticWarn else SemanticSafe
+                        )
+                    )
+                    pills.forEach { (pillLabel, isGood, goodColor) ->
+                        val c = if (isGood) goodColor else TextSecondary
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = c.copy(alpha = 0.12f),
+                            border = BorderStroke(0.6.dp, c.copy(alpha = 0.35f))
+                        ) {
+                            Text(
+                                text = pillLabel,
+                                color = c,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
 
-        Box(modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             LynxSwitch(
                 label = "Injeksi Game Unlocker (Master ON/OFF)",
                 subLabel = if (isUnlockerMasterEnabled) {
-                    "Aktif selektif hanya di game terdaftar • Perbankan & Play Services otomatis dilewati (DLCLOSE). Matikan instan tanpa reboot."
+                    "Aktif selektif hanya di game terdaftar • Perbankan, Play Services & System otomatis dilewati (DLCLOSE). Matikan instan tanpa reboot."
                 } else {
                     "Nonaktif sementara (Mode Aman/Stealth) • Semua injeksi dilepas seketika tanpa reboot & aturan game tetap tersimpan."
                 },
@@ -163,9 +213,181 @@ fun PerAppGraphicsHubCard(
                     scope.launch {
                         val ok = com.noir.lynx.data.LynxGraphicsEngineRepository.setUnlockerMasterEnabled(next)
                         if (!ok) isUnlockerMasterEnabled = prev
+                        engineHealth = com.noir.lynx.data.LynxGraphicsEngineRepository.readUnlockerEngineHealth()
                     }
                 }
             )
+
+            LynxSwitch(
+                label = "Mode Debug Logcat (unlocker_debug)",
+                subLabel = if (engineHealth.debugLogEnabled) {
+                    "Aktif • Mencatat tag LynxUnlock di logcat untuk diagnosa hook."
+                } else {
+                    "Silent Stealth (Default) • Tidak meninggalkan jejak log LynxUnlock di logcat."
+                },
+                checked = engineHealth.debugLogEnabled,
+                onCheckedChange = { next ->
+                    val prev = engineHealth.debugLogEnabled
+                    engineHealth = engineHealth.copy(debugLogEnabled = next)
+                    scope.launch {
+                        val ok = com.noir.lynx.data.LynxGraphicsEngineRepository.setUnlockerDebugEnabled(next)
+                        if (!ok) engineHealth = engineHealth.copy(debugLogEnabled = prev)
+                    }
+                }
+            )
+
+            // Collapsible Live Hook Proof Section
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = BgSurfaceLowest,
+                border = BorderStroke(0.8.dp, BorderGlass),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clickable {
+                                val nextExpand = !showHookProof
+                                showHookProof = nextExpand
+                                if (nextExpand) {
+                                    scope.launch {
+                                        engineHealth = com.noir.lynx.data.LynxGraphicsEngineRepository.readUnlockerEngineHealth()
+                                    }
+                                }
+                            }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.History,
+                                contentDescription = null,
+                                tint = cardAccent,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Bukti Hook Live (${engineHealth.recentHooks.size} entri)",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = TextPrimary
+                            )
+                        }
+                        Icon(
+                            imageVector = if (showHookProof) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = null,
+                            tint = TextSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    AnimatedVisibility(visible = showHookProof) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Surface(
+                                    onClick = {
+                                        scope.launch {
+                                            engineHealth = com.noir.lynx.data.LynxGraphicsEngineRepository.readUnlockerEngineHealth()
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = cardAccent.copy(alpha = 0.12f),
+                                    border = BorderStroke(0.6.dp, cardAccent.copy(alpha = 0.35f)),
+                                    modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+                                        Text("Muat Ulang Log", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = cardAccent)
+                                    }
+                                }
+                                Surface(
+                                    onClick = {
+                                        scope.launch {
+                                            com.noir.lynx.data.LynxGraphicsEngineRepository.clearUnlockerRuntimeLog()
+                                            engineHealth = com.noir.lynx.data.LynxGraphicsEngineRepository.readUnlockerEngineHealth()
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = BgElevated,
+                                    border = BorderStroke(0.6.dp, BorderSubtle),
+                                    modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+                                        Text("Bersihkan", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = TextSecondary)
+                                    }
+                                }
+                            }
+
+                            if (engineHealth.recentHooks.isEmpty()) {
+                                Text(
+                                    text = "Belum ada injeksi tercatat. Buka game yang sudah dikonfigurasi lalu ketuk Muat Ulang Log.",
+                                    fontSize = 10.5.sp,
+                                    color = TextSecondary,
+                                    modifier = Modifier.padding(vertical = 4.dp)
+                                )
+                            } else {
+                                engineHealth.recentHooks.take(8).forEach { ev ->
+                                    val timeStr = try {
+                                        SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(ev.epochSec * 1000L))
+                                    } catch (_: Exception) { "--:--:--" }
+                                    val tierTag = when {
+                                        (ev.flags and 4) != 0 -> "Tier 3 GPU GL"
+                                        (ev.flags and 2) != 0 -> "Tier 2 Deep"
+                                        else -> "Tier 1 Stealth"
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = BgElevated,
+                                        border = BorderStroke(0.6.dp, BorderSubtle),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
+                                                Text(
+                                                    text = "${ev.packageName} (PID ${ev.pid})",
+                                                    fontSize = 10.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = TextPrimary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = "${ev.presetId} • ${ev.model} • $tierTag" +
+                                                        (if (ev.dlclosed) " • DLCLOSE" else "") +
+                                                        (if (ev.gpuRenderer.isNotBlank()) " • ${ev.gpuRenderer}" else ""),
+                                                    fontSize = 10.sp,
+                                                    color = if (ev.dlclosed) SemanticSafe else cardAccent
+                                                )
+                                            }
+                                            Text(
+                                                text = timeStr,
+                                                fontSize = 10.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                color = TextSecondary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // --- 0b. 1-Tap Quick-Add Installed Popular Games ---
@@ -200,6 +422,8 @@ fun PerAppGraphicsHubCard(
                                     targetRefreshRate = qg.recommendedFps.coerceAtLeast(0),
                                     fpsUnlockPreset = qg.defaultPreset,
                                     unlockDeepProps = true,
+                                    unlockGpuSpoof = false,
+                                    unlockMainProcessOnly = true,
                                     unlockOverlayFps = qg.recommendedFps,
                                     unlockDownscaleFactor = "off",
                                     autoRestartOnSave = true
@@ -408,10 +632,14 @@ fun PerAppGraphicsHubCard(
                                     }
                                 }
 
-                                // 120Hz / Ultra Game Unlocker Badges
+                                // 120Hz / Ultra Game Unlocker Badges (v3 Tier + GPU + Main Proc)
                                 if (rule.fpsUnlockPreset.isNotBlank() && rule.fpsUnlockPreset != "none") {
-                                    val presetLabel = com.noir.lynx.data.LynxGraphicsEngineRepository
-                                        .findUnlockPreset(rule.fpsUnlockPreset)?.label ?: rule.fpsUnlockPreset
+                                    val presetLabel = if (rule.fpsUnlockPreset == "custom") {
+                                        "Kustom (${rule.customModel.ifBlank { "Custom" }})"
+                                    } else {
+                                        com.noir.lynx.data.LynxGraphicsEngineRepository
+                                            .findUnlockPreset(rule.fpsUnlockPreset)?.label ?: rule.fpsUnlockPreset
+                                    }
                                     Surface(
                                         shape = RoundedCornerShape(6.dp),
                                         color = SemanticSafe.copy(alpha = 0.14f),
@@ -425,17 +653,35 @@ fun PerAppGraphicsHubCard(
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                         )
                                     }
-                                    if (rule.unlockDeepProps) {
+                                    val (tierText, tierColor) = when {
+                                        rule.unlockGpuSpoof -> "Full + GPU GL" to SemanticWarn
+                                        rule.unlockDeepProps -> "Deep Native" to cardAccent
+                                        else -> "Stealth • DLCLOSE" to SemanticSafe
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = tierColor.copy(alpha = 0.12f),
+                                        border = BorderStroke(0.6.dp, tierColor.copy(alpha = 0.35f))
+                                    ) {
+                                        Text(
+                                            text = tierText,
+                                            color = tierColor,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                    if (rule.unlockMainProcessOnly) {
                                         Surface(
                                             shape = RoundedCornerShape(6.dp),
-                                            color = cardAccent.copy(alpha = 0.12f),
-                                            border = BorderStroke(0.6.dp, cardAccent.copy(alpha = 0.35f))
+                                            color = BgElevated,
+                                            border = BorderStroke(0.6.dp, BorderSubtle)
                                         ) {
                                             Text(
-                                                text = "Deep Props",
-                                                color = cardAccent,
+                                                text = "Main Proc",
+                                                color = TextSecondary,
                                                 fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold,
+                                                fontWeight = FontWeight.SemiBold,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                             )
                                         }
@@ -679,6 +925,15 @@ fun PerAppGraphicsHubCard(
         var selectedRefreshRate by remember { mutableStateOf(currentEdit.targetRefreshRate) }
         var selectedUnlockPreset by remember { mutableStateOf(currentEdit.fpsUnlockPreset.ifBlank { "none" }) }
         var unlockDeepProps by remember { mutableStateOf(currentEdit.unlockDeepProps) }
+        var unlockGpuSpoof by remember { mutableStateOf(currentEdit.unlockGpuSpoof) }
+        var unlockGpuRendererOverride by remember { mutableStateOf(currentEdit.unlockGpuRendererOverride) }
+        var unlockMainProcessOnly by remember { mutableStateOf(currentEdit.unlockMainProcessOnly) }
+        var customManufacturer by remember { mutableStateOf(currentEdit.customManufacturer) }
+        var customBrand by remember { mutableStateOf(currentEdit.customBrand) }
+        var customModel by remember { mutableStateOf(currentEdit.customModel) }
+        var customDevice by remember { mutableStateOf(currentEdit.customDevice) }
+        var customSocModel by remember { mutableStateOf(currentEdit.customSocModel) }
+        var customGpuRenderer by remember { mutableStateOf(currentEdit.customGpuRenderer) }
         var unlockOverlayFps by remember { mutableStateOf(currentEdit.unlockOverlayFps) }
         var unlockDownscaleFactor by remember { mutableStateOf(currentEdit.unlockDownscaleFactor.ifBlank { "off" }) }
         var autoRestartOnSave by remember { mutableStateOf(currentEdit.autoRestartOnSave) }
@@ -886,14 +1141,14 @@ fun PerAppGraphicsHubCard(
 
                     HorizontalDivider(color = BorderGlass)
 
-                    // 4. Universal Per-App 120 FPS & Ultra Graphics Deep Unlocker v2
+                    // 4. Universal Per-App 120 FPS & Ultra Graphics Deep Unlocker v3
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Column {
-                            Text("Universal Deep Game Unlocker v2", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                            Text("Universal Deep Game Unlocker v3", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
                             val unlockDesc = if (isZygiskActive == false) {
                                 "Zygisk/ReZygisk belum aktif — aktifkan modul Zygisk lalu reboot 1× agar identitas flagship berjalan di proses game. Setelah aktif, ganti preset cukup buka ulang game (tanpa reboot HP)."
                             } else {
-                                "Mengubah Build + Native SystemProperties (ro.product.*, ro.board.platform, ro.soc.model, fingerprint) khusus di dalam proses game via Zygisk. Aman untuk Play Integrity & langsung aktif tanpa reboot HP."
+                                "Mendukung 3-Tier Spoofing (Stealth DLCLOSE, Deep Native C++, hingga OpenGL GL_RENDERER) khusus proses game via Zygisk. Aman untuk Play Integrity & langsung aktif tanpa reboot HP."
                             }
                             Text(
                                 text = unlockDesc,
@@ -941,7 +1196,72 @@ fun PerAppGraphicsHubCard(
                         }
 
                         val activePresetObj = presets.firstOrNull { it.id == selectedUnlockPreset }
-                        if (activePresetObj != null && activePresetObj.id != "none") {
+                        if (selectedUnlockPreset == "custom") {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = BgSurfaceLowest,
+                                border = BorderStroke(0.8.dp, cardAccent.copy(alpha = 0.35f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "Identitas Perangkat Kustom",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = cardAccent
+                                    )
+                                    OutlinedTextField(
+                                        value = customModel,
+                                        onValueChange = { customModel = it },
+                                        label = { Text("Model Perangkat (wajib, mis. ASUS_AI2501)", fontSize = 10.5.sp) },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        OutlinedTextField(
+                                            value = customManufacturer,
+                                            onValueChange = { customManufacturer = it },
+                                            label = { Text("Manufacturer", fontSize = 10.5.sp) },
+                                            singleLine = true,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        OutlinedTextField(
+                                            value = customBrand,
+                                            onValueChange = { customBrand = it },
+                                            label = { Text("Brand", fontSize = 10.5.sp) },
+                                            singleLine = true,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        OutlinedTextField(
+                                            value = customDevice,
+                                            onValueChange = { customDevice = it },
+                                            label = { Text("Device", fontSize = 10.5.sp) },
+                                            singleLine = true,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        OutlinedTextField(
+                                            value = customSocModel,
+                                            onValueChange = { customSocModel = it },
+                                            label = { Text("SoC (mis. SM8750)", fontSize = 10.5.sp) },
+                                            singleLine = true,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    OutlinedTextField(
+                                        value = customGpuRenderer,
+                                        onValueChange = { customGpuRenderer = it },
+                                        label = { Text("GPU Renderer (opsional, mis. ARM::Immortalis-G925 MC12)", fontSize = 10.5.sp) },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+                        } else if (activePresetObj != null && activePresetObj.id != "none") {
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
                                 color = BgSurfaceLowest,
@@ -953,7 +1273,8 @@ fun PerAppGraphicsHubCard(
                                     verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     Text(
-                                        text = "${activePresetObj.model} • ${activePresetObj.category.ifBlank { activePresetObj.socModel }}",
+                                        text = "${activePresetObj.model} • ${activePresetObj.category.ifBlank { activePresetObj.socModel }}" +
+                                            (if (activePresetObj.gpuRenderer.isNotBlank()) " • ${activePresetObj.gpuRenderer}" else ""),
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = SemanticSafe
@@ -972,12 +1293,149 @@ fun PerAppGraphicsHubCard(
                                     )
                                 }
                             }
+                        }
+
+                        if (selectedUnlockPreset != "none") {
+                            // 3-Tier Spoofing Mode Selector
+                            val selectedTier = when {
+                                unlockGpuSpoof -> 3
+                                unlockDeepProps -> 2
+                                else -> 1
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("Tingkat Injeksi Zygisk (3-Tier)", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    listOf(
+                                        Triple(1, "1. Stealth", "Java Build + DLCLOSE (nol jejak .so)"),
+                                        Triple(2, "2. Deep Native", "+ C++ SysProp / libcutils"),
+                                        Triple(3, "3. Full + GPU", "+ glGetString GL_RENDERER")
+                                    ).forEach { (tier, titleLabel, descLabel) ->
+                                        val isSel = selectedTier == tier
+                                        val tierAccent = when (tier) {
+                                            1 -> SemanticSafe
+                                            2 -> cardAccent
+                                            else -> SemanticWarn
+                                        }
+                                        Surface(
+                                            onClick = {
+                                                when (tier) {
+                                                    1 -> {
+                                                        unlockDeepProps = false
+                                                        unlockGpuSpoof = false
+                                                    }
+                                                    2 -> {
+                                                        unlockDeepProps = true
+                                                        unlockGpuSpoof = false
+                                                    }
+                                                    3 -> {
+                                                        unlockDeepProps = true
+                                                        unlockGpuSpoof = true
+                                                    }
+                                                }
+                                            },
+                                            modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = if (isSel) tierAccent.copy(alpha = 0.16f) else BgElevated,
+                                            border = BorderStroke(
+                                                if (isSel) 1.dp else 0.8.dp,
+                                                if (isSel) tierAccent.copy(alpha = 0.6f) else BorderSubtle
+                                            )
+                                        ) {
+                                            Column(
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.Center,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)
+                                            ) {
+                                                Text(
+                                                    text = titleLabel,
+                                                    fontSize = 10.5.sp,
+                                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.SemiBold,
+                                                    color = if (isSel) tierAccent else TextPrimary,
+                                                    textAlign = TextAlign.Center
+                                                )
+                                                Text(
+                                                    text = descLabel,
+                                                    fontSize = 9.sp,
+                                                    color = TextSecondary,
+                                                    textAlign = TextAlign.Center,
+                                                    lineHeight = 11.sp
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (unlockGpuSpoof) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = SemanticWarn.copy(alpha = 0.08f),
+                                    border = BorderStroke(0.7.dp, SemanticWarn.copy(alpha = 0.35f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = "GPU Renderer Spoof (Mali-Safe Disarankan di MediaTek)",
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = SemanticWarn
+                                        )
+                                        Text(
+                                            text = "Untuk GPU ARM Mali-G57/MT6781, pilih Immortalis-G925 / G720 agar shader compiler tetap aman dari crash. Gunakan Adreno hanya jika game mewajibkan.",
+                                            fontSize = 10.sp,
+                                            color = TextSecondary,
+                                            lineHeight = 13.sp
+                                        )
+                                        val gpuChoices = listOf("" to "Ikut Preset") +
+                                            com.noir.lynx.data.LynxGraphicsEngineRepository.GPU_RENDERER_SAFE_PRESETS
+                                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            gpuChoices.chunked(2).forEach { rowChoices ->
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    rowChoices.forEach { (gpuSpec, gpuLabel) ->
+                                                        val isSel = unlockGpuRendererOverride == gpuSpec
+                                                        Surface(
+                                                            onClick = { unlockGpuRendererOverride = gpuSpec },
+                                                            modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                                                            shape = RoundedCornerShape(8.dp),
+                                                            color = if (isSel) cardAccent.copy(alpha = 0.16f) else BgElevated,
+                                                            border = BorderStroke(
+                                                                if (isSel) 1.dp else 0.7.dp,
+                                                                if (isSel) cardAccent.copy(alpha = 0.55f) else BorderSubtle
+                                                            )
+                                                        ) {
+                                                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
+                                                                Text(
+                                                                    text = gpuLabel,
+                                                                    fontSize = 10.sp,
+                                                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
+                                                                    color = if (isSel) cardAccent else TextSecondary,
+                                                                    textAlign = TextAlign.Center
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                    if (rowChoices.size == 1) Spacer(Modifier.weight(1f))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
 
                             LynxSwitch(
-                                label = "Layer 2: Deep Native & SystemProperties Spoof",
-                                subLabel = "Cegat pembacaan C++ (ro.product/soc/board/fingerprint) untuk PUBGM UE4, CODM & MLBB 120Hz",
-                                checked = unlockDeepProps,
-                                onCheckedChange = { unlockDeepProps = it }
+                                label = "Hanya Proses Utama (Skip WebView/Push)",
+                                subLabel = "Otomatis lewati sub-proses :webview, :push, :crash agar login Google/SSO stabil & hemat RAM",
+                                checked = unlockMainProcessOnly,
+                                onCheckedChange = { unlockMainProcessOnly = it }
                             )
                         }
 
@@ -1050,7 +1508,9 @@ fun PerAppGraphicsHubCard(
                 }
             },
             confirmButton = {
+                val isCustomInvalid = selectedUnlockPreset == "custom" && customModel.isBlank()
                 Button(
+                    enabled = !isCustomInvalid,
                     onClick = {
                         val newRule = currentEdit.copy(
                             driverType = selectedDriver,
@@ -1058,6 +1518,15 @@ fun PerAppGraphicsHubCard(
                             targetRefreshRate = selectedRefreshRate,
                             fpsUnlockPreset = selectedUnlockPreset,
                             unlockDeepProps = unlockDeepProps,
+                            unlockGpuSpoof = unlockGpuSpoof,
+                            unlockGpuRendererOverride = unlockGpuRendererOverride.trim(),
+                            unlockMainProcessOnly = unlockMainProcessOnly,
+                            customManufacturer = customManufacturer.trim(),
+                            customBrand = customBrand.trim(),
+                            customModel = customModel.trim(),
+                            customDevice = customDevice.trim(),
+                            customSocModel = customSocModel.trim(),
+                            customGpuRenderer = customGpuRenderer.trim(),
                             unlockOverlayFps = unlockOverlayFps,
                             unlockDownscaleFactor = unlockDownscaleFactor,
                             autoRestartOnSave = autoRestartOnSave

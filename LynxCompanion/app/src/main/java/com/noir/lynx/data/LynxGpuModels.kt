@@ -27,7 +27,10 @@ data class GameUnlockPreset(
     val socModel: String = "",
     val fingerprint: String = "",
     val category: String = "",
-    val recommendedFor: String = ""
+    val recommendedFor: String = "",
+    val gpuVendor: String = "",
+    val gpuRenderer: String = "",
+    val isMaliFamily: Boolean = false
 )
 
 data class PopularGameQuickProfile(
@@ -44,11 +47,43 @@ data class PerAppGraphicsRule(
     val driverType: String = "default", // "default", "game", "prerelease"
     val useAngle: Boolean = false,
     val targetRefreshRate: Int = 0, // 0 = default, 60, 90, 120
-    val fpsUnlockPreset: String = "none", // "none", "rog8", "rog9", "redmagic9", "s24u", ...
+    val fpsUnlockPreset: String = "none", // "none", "rog8", "rog9", "redmagic10", ..., "custom"
     val unlockDeepProps: Boolean = true,
     val unlockOverlayFps: Int = 0, // 0 = Auto, 60, 90, 120, 144
     val unlockDownscaleFactor: String = "off", // "off", "0.9", "0.85", "0.75"
-    val autoRestartOnSave: Boolean = true
+    val autoRestartOnSave: Boolean = true,
+    val unlockGpuSpoof: Boolean = false,
+    val unlockGpuRendererOverride: String = "",
+    val unlockMainProcessOnly: Boolean = true,
+    val customManufacturer: String = "",
+    val customBrand: String = "",
+    val customModel: String = "",
+    val customDevice: String = "",
+    val customSocModel: String = "",
+    val customGpuRenderer: String = ""
+)
+
+@Immutable
+data class UnlockerHookEvent(
+    val epochSec: Long = 0L,
+    val pid: Int = 0,
+    val packageName: String = "",
+    val presetId: String = "",
+    val model: String = "",
+    val flags: Int = 0,
+    val dlclosed: Boolean = false,
+    val gpuRenderer: String = ""
+)
+
+@Immutable
+data class UnlockerEngineHealth(
+    val zygiskActive: Boolean = false,
+    val zygiskVariant: String = "Tidak Aktif",
+    val moduleSoPresent: Boolean = false,
+    val watchdogActive: Boolean = false,
+    val masterEnabled: Boolean = true,
+    val debugLogEnabled: Boolean = false,
+    val recentHooks: List<UnlockerHookEvent> = emptyList()
 )
 
 enum class FeatureAccessState {
