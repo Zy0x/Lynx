@@ -17,12 +17,8 @@ if [ -x "$MODPATH/system/bin/lynxd" ]; then
         "$MODPATH/system/bin/lynxd" zygote-guard reconcile --early >/dev/null 2>&1
 fi
 
-# Early Qualcomm Snapdragon thermal-engine conf bind-mount (mount once cleanly, zero stacking)
-if [ -f "$MODPATH/platforms/qcom/system/vendor/etc/thermal-engine.conf" ] && [ -f /vendor/etc/thermal-engine.conf ]; then
-    if ! grep -q " /vendor/etc/thermal-engine\.conf " /proc/1/mountinfo 2>/dev/null; then
-        mount --bind "$MODPATH/platforms/qcom/system/vendor/etc/thermal-engine.conf" /vendor/etc/thermal-engine.conf 2>/dev/null
-    fi
-fi
+# Note: Qualcomm thermal-engine.conf overlay is staged by customize.sh via KSU/Magisk/APatch
+# native module overlay ($MODPATH/vendor/etc/) to avoid leaking raw bind-mounts in /proc/1/mountinfo.
 
 # Early GSI / vendor Audio Policy AIDL compliance guard (before audioserver spins up)
 if [ -f "$MODPATH/core/audio_policy_guard.sh" ]; then

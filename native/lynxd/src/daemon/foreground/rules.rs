@@ -54,11 +54,10 @@ impl RulesEngine {
 
     /// Loads custom target apps from user storage, module root, TSV rules, app_rules.json, and config.json.
     pub fn load_default_custom_lists(&mut self) {
-        // 1. Check all applist_perf.txt candidates and merge them (no early break)
+        // 1. Check all applist_perf.txt candidates and merge them (root-only paths; never public /sdcard)
         let candidates = [
             "/data/adb/lynx/applist_perf.txt",
             "/data/adb/modules/Lynx/core/applist_perf.txt",
-            "/storage/emulated/0/Lynx/applist_perf.txt",
             "./core/applist_perf.txt",
         ];
 
@@ -73,7 +72,6 @@ impl RulesEngine {
         let json_candidates = [
             "/data/adb/modules/Lynx/core/app_rules.json",
             "/data/adb/lynx/app_rules.json",
-            "/storage/emulated/0/Lynx/app_rules.json",
             "./core/app_rules.json",
         ];
         let mut sorted_json: Vec<(u64, PathBuf)> = Vec::new();
@@ -425,6 +423,198 @@ impl RulesEngine {
             target_profile: custom_target_profile,
         }
     }
+
+    /// Excludes system, launcher, social, browser, and Indonesian banking/e-wallet packages
+    /// from automatic runtime Game discovery so financial/messaging apps never trigger Game Mode.
+    pub fn is_excluded_from_auto_discovery(pkg: &str) -> bool {
+        let base = pkg.split(':').next().unwrap_or(pkg).trim().to_ascii_lowercase();
+        if base.is_empty() {
+            return true;
+        }
+        const PREFIXES: &[&str] = &[
+            "com.android.",
+            "com.google.android.",
+            "com.noir.lynx",
+            "id.bmri.",
+            "id.dana",
+            "com.gojek.",
+            "id.krom.",
+            "id.co.seabank.",
+            "com.bca",
+            "id.co.bri.",
+            "com.bsm.",
+            "ovo.id",
+            "com.shopee",
+            "id.co.bankraya",
+            "com.btpn.",
+            "com.jago.",
+            "com.cimb.",
+            "id.co.cimbniaga.",
+            "com.bni.",
+            "src.com.bni",
+            "id.co.bni",
+            "com.telkom.mwallet",
+            "id.co.bankmega.",
+            "com.bankmega.",
+            "id.co.permata.",
+            "net.myinfosys.permatamobile",
+            "id.co.danamon.",
+            "id.co.btn.",
+            "com.whatsapp",
+            "org.telegram",
+            "com.discord",
+            "com.chrome",
+            "org.mozilla",
+            "com.sec.android.",
+            "com.miui.",
+            "com.transsion.",
+            "com.itel.",
+            "com.tecno.",
+            "com.grabtaxi.",
+            "com.tokopedia.",
+        ];
+        PREFIXES.iter().any(|p| base.starts_with(p))
+    }
+
+    /// Scans `/proc/<pid>/maps` text for dedicated game engine or console/PC emulator shared libraries.
+    pub fn has_game_engine_in_maps(maps_content: &str) -> bool {
+        const ENGINE_AND_EMU_LIBS: &[&str] = &[
+            // Native mobile game engines & game audio middleware
+            "libunity.so",
+            "libil2cpp.so",
+            "libue4.so",
+            "libunreal.so",
+            "libcocos2d",
+            "libcocos.so",
+            "libgodot_android.so",
+            "libgodot.so",
+            "libsdl2.so",
+            "libsdl3.so",
+            "libfmod.so",
+            "libfmodstudio.so",
+            "libwwise",
+            "libakstreammgr",
+            "libcri_ware",
+            "libcryengine",
+            "libdefold",
+            "liblove.so",
+            "librenpy",
+            "libogre",
+            // Console & PC Emulators (PSP, GameCube/Wii, Switch, 3DS, PS2, PS1, Dreamcast, NDS, Vita, PC/Box64)
+            "libppsspp_jni.so",
+            "libdolphin-emu.so",
+            "libyuzu-android.so",
+            "libsuyu",
+            "libcitra_android.so",
+            "liblime3ds",
+            "libazahar",
+            "libaethersx2",
+            "libpcsx2",
+            "libduckstation",
+            "libflycast",
+            "libmelonds",
+            "libvita3k",
+            "libbox64",
+            "libretro",
+            "libmupen64plus",
+            "libdrastic",
+        ];
+        for line in maps_content.lines() {
+            if !line.contains(".so") {
+                continue;
+            }
+            let lower = line.to_ascii_lowercase();
+            if ENGINE_AND_EMU_LIBS.iter().any(|sig| lower.contains(sig)) {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Parses Android 12+ `dumpsys game` output to check whether `GameManagerService` tracks `pkg`.
+    pub fn parse_dumpsys_game_has_pkg(dumpsys_game_out: &str, pkg: &str) -> bool {
+        let target = pkg.split(':').next().unwrap_or(pkg).trim().to_ascii_lowercase();
+        if target.is_empty() {
+            return false;
+        }
+        for line in dumpsys_game_out.lines() {
+            for token in line.split(|c: char| c.is_whitespace() || matches!(c, '{' | '}' | ',' | ':' | ';' | '(' | ')' | '[' | ']')) {
+                if token.eq_ignore_ascii_case(&target) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    /// Parses `dumpsys package <pkg>` output for Android `IS_GAME` / `CATEGORY_GAME` metadata.
+    pub fn parse_dumpsys_package_is_game(dumpsys_output: &str) -> bool {
+        for line in dumpsys_output.lines() {
+            let trimmed = line.trim();
+            if (trimmed.contains("flags=[") || trimmed.contains("pkgFlags=["))
+                && trimmed.split(|c: char| c.is_whitespace() || matches!(c, '[' | ']' | '|'))
+                    .any(|tok| tok == "IS_GAME")
+            {
+                return true;
+            }
+            let lower = trimmed.to_ascii_lowercase();
+            if lower.contains("category=game") || lower.contains("appcategory=0") {
+                return true;
+            }
+            if lower.contains("category=0") && !lower.contains("android.intent.category.") {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Universal 2-Tier Runtime Auto-Discovery for games & emulators missing from static lists:
+    /// - Tier B (Zero-Fork): reads `/proc/<pid>/maps` of active package PIDs for engine/emulator `.so`s.
+    /// - Tier A (One-Shot Cached): queries Android `GameManagerService` (`dumpsys game`) and `dumpsys package`.
+    pub fn detect_runtime_game_for_pkg(pkg: &str) -> bool {
+        if Self::is_excluded_from_auto_discovery(pkg) {
+            return false;
+        }
+
+        // Tier B: Zero-Fork /proc/<pid>/maps library fingerprint
+        let pids = crate::subsystems::GameController::find_all_pids_for_package(pkg);
+        for pid in pids {
+            if let Ok(maps) = fs::read_to_string(format!("/proc/{}/maps", pid)) {
+                if Self::has_game_engine_in_maps(&maps) {
+                    return true;
+                }
+            }
+        }
+
+        // Tier A: Android GameManagerService / PackageManager CATEGORY_GAME metadata (cached by caller)
+        #[cfg(target_os = "android")]
+        {
+            if let Ok(out) = std::process::Command::new("dumpsys").arg("game").output() {
+                if out.status.success() {
+                    let stdout = String::from_utf8_lossy(&out.stdout);
+                    if Self::parse_dumpsys_game_has_pkg(&stdout, pkg) {
+                        return true;
+                    }
+                }
+            }
+            let base_pkg = pkg.split(':').next().unwrap_or(pkg).trim();
+            if !base_pkg.is_empty() {
+                if let Ok(out) = std::process::Command::new("dumpsys")
+                    .args(&["package", base_pkg])
+                    .output()
+                {
+                    if out.status.success() {
+                        let stdout = String::from_utf8_lossy(&out.stdout);
+                        if Self::parse_dumpsys_package_is_game(&stdout) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+
+        false
+    }
 }
 
 fn extract_json_string(block: &str, key: &str) -> Option<String> {
@@ -554,5 +744,58 @@ mod tests {
         let app = engine.categorize("com.antutu.ABenchMark");
         assert_eq!(app.category, AppCategory::Benchmark);
         assert_eq!(app.target_profile, Some("extreme".to_string()));
+    }
+
+    #[test]
+    fn test_has_game_engine_in_maps_multi_engine_and_emulator() {
+        let unity_maps = "71234000-71240000 r-xp 00000000 fd:00 123 /data/app/com.foo/lib/arm64/libunity.so\n";
+        let ue_maps = "71234000-71240000 r-xp 00000000 fd:00 123 /data/app/com.foo/lib/arm64/libUE4.so\n";
+        let cocos_maps = "71234000-71240000 r-xp 00000000 fd:00 123 /data/app/com.foo/lib/arm64/libcocos2dcpp.so\n";
+        let godot_maps = "71234000-71240000 r-xp 00000000 fd:00 123 /data/app/com.foo/lib/arm64/libgodot_android.so\n";
+        let sdl_maps = "71234000-71240000 r-xp 00000000 fd:00 123 /data/app/com.foo/lib/arm64/libSDL2.so\n";
+        let ppsspp_maps = "71234000-71240000 r-xp 00000000 fd:00 123 /data/app/org.ppsspp/lib/arm64/libppsspp_jni.so\n";
+        let dolphin_maps = "71234000-71240000 r-xp 00000000 fd:00 123 /data/app/org.dolphin/lib/arm64/libdolphin-emu.so\n";
+        let yuzu_maps = "71234000-71240000 r-xp 00000000 fd:00 123 /data/app/org.yuzu/lib/arm64/libyuzu-android.so\n";
+        let ps2_maps = "71234000-71240000 r-xp 00000000 fd:00 123 /data/app/xyz.aether/lib/arm64/libaethersx2.so\n";
+        let box64_maps = "71234000-71240000 r-xp 00000000 fd:00 123 /data/app/com.winlator/lib/arm64/libbox64.so\n";
+
+        for sample in [
+            unity_maps, ue_maps, cocos_maps, godot_maps, sdl_maps, ppsspp_maps, dolphin_maps,
+            yuzu_maps, ps2_maps, box64_maps,
+        ] {
+            assert!(RulesEngine::has_game_engine_in_maps(sample));
+        }
+
+        let bank_maps = "71234000-71240000 r-xp 00000000 fd:00 123 /system/lib64/libGLESv3.so\n71235000-71239000 r-xp 00000000 fd:00 124 /system/lib64/libvulkan.so\n";
+        assert!(!RulesEngine::has_game_engine_in_maps(bank_maps));
+    }
+
+    #[test]
+    fn test_parse_dumpsys_game_and_package_is_game() {
+        let dumpsys_game = "*Dump GameManagerService*\n\n No intervention found for package com.a3.topgirl.gplay\n";
+        assert!(RulesEngine::parse_dumpsys_game_has_pkg(dumpsys_game, "com.a3.topgirl.gplay"));
+        assert!(!RulesEngine::parse_dumpsys_game_has_pkg(dumpsys_game, "com.a3.topgirl"));
+        assert!(!RulesEngine::parse_dumpsys_game_has_pkg(dumpsys_game, "id.bmri.livin"));
+
+        let legacy_game = "    flags=[ HAS_CODE ALLOW_CLEAR_USER_DATA IS_GAME ]\n    pkgFlags=[ HAS_CODE ]\n";
+        assert!(RulesEngine::parse_dumpsys_package_is_game(legacy_game));
+
+        let non_game = "          Category: \"android.intent.category.BROWSABLE\"\n    flags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ]\n";
+        assert!(!RulesEngine::parse_dumpsys_package_is_game(non_game));
+    }
+
+    #[test]
+    fn test_auto_discovery_exclusion_and_user_override_priority() {
+        assert!(RulesEngine::is_excluded_from_auto_discovery("id.bmri.livin"));
+        assert!(RulesEngine::is_excluded_from_auto_discovery("id.dana"));
+        assert!(RulesEngine::is_excluded_from_auto_discovery("com.bca.mybca.omni.android"));
+        assert!(RulesEngine::is_excluded_from_auto_discovery("com.whatsapp"));
+        assert!(!RulesEngine::is_excluded_from_auto_discovery("com.a3.topgirl.gplay"));
+
+        let mut engine = RulesEngine::new();
+        engine.app_rules.push(("com.indie.customapp".to_string(), "balance".to_string()));
+        let app = engine.categorize("com.indie.customapp");
+        assert_eq!(app.category, AppCategory::Normal);
+        assert_eq!(app.target_profile, Some("balance".to_string()));
     }
 }

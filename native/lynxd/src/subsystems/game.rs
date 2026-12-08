@@ -12,6 +12,9 @@ use crate::utils::Logger;
 pub struct GameController;
 
 static LAST_GX_TOP_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static LAST_SOL_GAME_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static PREV_THREAD_TICKS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<(u32, u32), u64>>> =
+    std::sync::OnceLock::new();
 
 const GAME_LIBS: &str = "com.HoYoverse., com.HoYoverse.hkrpgoversea, com.miHoYo., com.miHoYo.GenshinImpact, com.activision., com.epicgames, com.dts., UnityMain, libunity.so, libil2cpp.so, libmain.so, libcri_vip_unity.so, libopus.so, libxlua.so, libUE4.so, libAsphalt9.so, libnative-lib.so, libRiotGamesApi.so, libResources.so, libagame.so, libapp.so, libflutter.so, libMSDKCore.so, libFIFAMobileNeon.so, libUnreal.so, libEOSSDK.so, libcocos2dcpp.so, libfb.so";
 
@@ -27,6 +30,50 @@ impl GameController {
 
     fn read_trimmed(path: impl AsRef<Path>) -> Option<String> {
         SysfsReader::read_trimmed(path.as_ref()).ok().filter(|s| !s.is_empty())
+    }
+
+    /// Pairs the primary game engine PID directly with Sol Kernel's engine-agnostic
+    /// `/proc/sys/kernel/sol_game_pid` hook (`uclamp_eff_get` & `latency_sensitive`).
+    /// Gracefully no-ops on stock / Qualcomm / non-Sol kernels where the node is absent.
+    pub(crate) fn sync_sol_game_pid(pid: u32) {
+        let path = Path::new("/proc/sys/kernel/sol_game_pid");
+        if !path.exists() {
+            return;
+        }
+        if pid == 0 {
+            Self::write_opt(path, "0");
+            LAST_SOL_GAME_PID.store(0, std::sync::atomic::Ordering::Relaxed);
+            return;
+        }
+        let pid_str = pid.to_string();
+        let live_val = Self::read_trimmed(path);
+        if LAST_SOL_GAME_PID.load(std::sync::atomic::Ordering::Relaxed) != pid
+            || live_val.as_deref() != Some(pid_str.as_str())
+        {
+            Self::write_opt(path, &pid_str);
+            LAST_SOL_GAME_PID.store(pid, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+
+    /// Engages or disengages Wi-Fi low-latency power-save suppression across MediaTek `gen4m`
+    /// (`/proc/net/wlan/setCAM`) and Qualcomm/Exynos/Generic drivers (`iw` / `wpa_cli`).
+    fn set_wifi_low_latency(gaming: bool) {
+        if Path::new("/proc/net/wlan/setCAM").exists() {
+            Self::write_opt("/proc/net/wlan/setCAM", if gaming { "CAM 1" } else { "CAM 0" });
+            return;
+        }
+        let iw_mode = if gaming { "off" } else { "on" };
+        let iw_ok = Command::new("iw")
+            .args(&["dev", "wlan0", "set", "power_save", iw_mode])
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
+        if !iw_ok {
+            let wpa_mode = if gaming { "0" } else { "1" };
+            let _ = Command::new("wpa_cli")
+                .args(&["-i", "wlan0", "SET", "power_save", wpa_mode])
+                .status();
+        }
     }
 
     /// Engages aggressive low-latency game optimizations across scheduler, touch, render pipeline, and thermal guards.
@@ -394,9 +441,7 @@ impl GameController {
         if Path::new("/proc/sys/kernel/sol_game_boost").exists() {
             Self::write_opt("/proc/sys/kernel/sol_game_boost", "768");
         }
-        if Path::new("/proc/net/wlan/setCAM").exists() {
-            Self::write_opt("/proc/net/wlan/setCAM", "CAM 1");
-        }
+        Self::set_wifi_low_latency(true);
         if Path::new("/sys/kernel/mm/lru_gen/min_ttl_ms").exists() {
             Self::write_opt("/sys/kernel/mm/lru_gen/min_ttl_ms", "500");
         }
@@ -729,9 +774,15 @@ impl GameController {
         Self::write_opt("/sys/kernel/ged/hal/gpu_boost_level", "0");
         Self::write_opt("/sys/kernel/ged/hal/dvfs_loading_mode", "0");
 
-        // Reset MediaTek GED, FPSGO, and PPM Hooks completely (zero game-mode residue)
+        // Reset MediaTek GED, Sol Kernel game PID hook, FPSGO, and PPM Hooks completely (zero game-mode residue)
         LAST_GX_TOP_PID.store(0, std::sync::atomic::Ordering::Relaxed);
         Self::write_opt("/sys/module/ged/parameters/gx_top_app_pid", "0");
+        Self::sync_sol_game_pid(0);
+        if let Some(map) = PREV_THREAD_TICKS.get() {
+            if let Ok(mut g) = map.lock() {
+                g.clear();
+            }
+        }
         Self::write_opt(MtkHardware::GED_GX_GAME_MODE, "0");
         Self::write_opt(MtkHardware::GED_GX_BOOST_ON, "0");
         Self::write_opt(MtkHardware::GED_GX_FORCE_CPU_BOOST, "0");
@@ -821,9 +872,7 @@ impl GameController {
         }
 
         // Restore Virtual Memory & VFS Cache according to device hardware tier
-        if Path::new("/proc/net/wlan/setCAM").exists() {
-            Self::write_opt("/proc/net/wlan/setCAM", "CAM 0");
-        }
+        Self::set_wifi_low_latency(false);
         let tier = crate::hardware::DeviceTier::detect_live();
         let vm = tier.vm_profile_targets("balance");
         Self::write_opt("/proc/sys/vm/vfs_cache_pressure", vm.vfs_cache_pressure.to_string());
@@ -1214,7 +1263,7 @@ impl GameController {
 
         let pid_str = pid.to_string();
 
-        // Process level priority & one-time cpuset/cpuctl/IO/GED binding (avoid 10s fork+exec / Binder storms)
+        // Process level priority & one-time cpuset/cpuctl/IO/GED/Sol binding (avoid 10s fork+exec / Binder storms)
         Self::set_tid_nice(pid, -20);
         if first_pass {
             Self::set_tid_ioprio_rt(pid, 0);
@@ -1222,6 +1271,7 @@ impl GameController {
             Self::write_opt("/dev/cpuctl/top-app/cgroup.procs", &pid_str);
             Self::write_opt("/sys/fs/cgroup/top-app/cgroup.procs", &pid_str);
             Self::write_opt("/sys/module/ged/parameters/gx_top_app_pid", &pid_str);
+            Self::sync_sol_game_pid(pid);
         }
 
         // Re-assert cpuctl/cgroup2 uclamp floor on periodic sweeps so Android PowerHAL idle hints
@@ -1243,9 +1293,10 @@ impl GameController {
             .map(|s| s.trim().to_ascii_lowercase())
             .unwrap_or_default();
 
-        // Collect all live threads with `(tid, comm, live_ticks = utime + stime)` via pure Rust std
+        // Collect all live threads with `(tid, comm, raw_ticks = utime + stime)` via pure Rust std,
+        // then compute delta CPU ticks since the previous sweep so unknown engines promote live hot threads.
         let task_dir = format!("/proc/{}/task", pid);
-        let mut threads: Vec<ThreadInfo> = Vec::new();
+        let mut raw_entries: Vec<(u32, String, u64)> = Vec::new();
         if let Ok(entries) = fs::read_dir(&task_dir) {
             for entry in entries.flatten() {
                 let Ok(tid) = entry.file_name().to_string_lossy().parse::<u32>() else { continue };
@@ -1255,16 +1306,36 @@ impl GameController {
                 if comm.is_empty() {
                     continue;
                 }
-                let ticks = fs::read_to_string(entry.path().join("stat"))
+                let raw_ticks = fs::read_to_string(entry.path().join("stat"))
                     .ok()
                     .map(|s| Self::parse_stat_ticks(&s))
                     .unwrap_or(0);
-                let role = classify_thread_role(&comm, ticks, &proc_comm);
-                let is_engine_worker_pool = comm.eq_ignore_ascii_case("Worker Thread")
-                    || comm.to_ascii_lowercase().contains("choreograph");
-                threads.push(ThreadInfo { tid, ticks, role, is_engine_worker_pool });
+                raw_entries.push((tid, comm, raw_ticks));
             }
         }
+
+        let raw_samples: Vec<(u32, u64)> = raw_entries.iter().map(|(tid, _, t)| (*tid, *t)).collect();
+        let rank_ticks = {
+            let map = PREV_THREAD_TICKS.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+            let mut guard = map.lock().unwrap_or_else(|e| e.into_inner());
+            compute_rank_ticks(pid, &raw_samples, &mut guard)
+        };
+
+        let mut threads: Vec<ThreadInfo> = raw_entries
+            .into_iter()
+            .zip(rank_ticks.into_iter())
+            .map(|((tid, comm, raw_ticks), eff_ticks)| {
+                let role = classify_thread_role(&comm, raw_ticks.max(eff_ticks), &proc_comm);
+                let is_engine_worker_pool = comm.eq_ignore_ascii_case("Worker Thread")
+                    || comm.to_ascii_lowercase().contains("choreograph");
+                ThreadInfo {
+                    tid,
+                    ticks: eff_ticks,
+                    role,
+                    is_engine_worker_pool,
+                }
+            })
+            .collect();
 
         // Order critical threads cleanly: RenderBackend -> MainLoop -> HeavyRuntime -> ActiveUnknown
         // Within same role tier, highest live CPU ticks wins; smallest TID breaks zero-tick ties at launch.
@@ -1328,6 +1399,7 @@ impl GameController {
                 ThreadRole::EngineHeavyWorker => (topo.all_mask, -12, true, false),
                 ThreadRole::GpuDriverWorker => (topo.all_mask, -12, false, false),
                 ThreadRole::AudioRealtime => (topo.little_mask.max(1), -12, false, false),
+                ThreadRole::AntiCheatSafe => (worker_mask, 0, false, false),
                 ThreadRole::ActiveGeneric => (worker_mask, 0, false, false),
                 ThreadRole::BackgroundHelper => (
                     worker_mask,
@@ -1766,9 +1838,22 @@ impl GameController {
                         || lower.contains("gamethread")
                         || lower.contains("renderthread")
                         || lower.contains("rhithread")
+                        || lower.contains("rhiinterrupt")
+                        || lower.contains("taskgraph")
                         || lower.contains("mali-cmar")
+                        || lower.contains("kgsl")
+                        || lower.contains("adreno")
+                        || lower.contains("powervr")
                         || lower.contains("vkworker")
                         || lower.contains("glworker")
+                        || lower.contains("glthread")
+                        || lower.contains("vulkanthread")
+                        || lower.contains("sdlthread")
+                        || lower.contains("emuthread")
+                        || lower.contains("cputhread")
+                        || lower.contains("gputhread")
+                        || lower == "ee thread"
+                        || lower == "gs thread"
                     {
                         has_engine_thread = true;
                     }
@@ -1841,6 +1926,7 @@ impl GameController {
             Self::write_opt("/sys/module/ged/parameters/gx_top_app_pid", &primary_pid_str);
             LAST_GX_TOP_PID.store(primary_pid, std::sync::atomic::Ordering::Relaxed);
         }
+        Self::sync_sol_game_pid(primary_pid);
 
         Self::optimize_pid(primary_pid);
         Some(primary_pid)
@@ -1855,10 +1941,13 @@ impl GameController {
             .unwrap_or_else(|| "0".to_string());
         let sched_lib = Self::read_trimmed("/proc/sys/kernel/sched_lib_name").unwrap_or_default();
         let has_sched_lib = !sched_lib.is_empty();
+        let sol_game_pid = Self::read_trimmed("/proc/sys/kernel/sol_game_pid")
+            .and_then(|s| s.parse::<u32>().ok())
+            .unwrap_or(0);
 
         format!(
-            "{{\"game_mode_active\":{},\"uclamp_min\":\"{}\",\"sched_lib_injected\":{}}}",
-            is_active, uclamp_val, has_sched_lib
+            "{{\"game_mode_active\":{},\"uclamp_min\":\"{}\",\"sched_lib_injected\":{},\"sol_game_pid\":{}}}",
+            is_active, uclamp_val, has_sched_lib, sol_game_pid
         )
     }
 }
@@ -1891,6 +1980,7 @@ pub(crate) enum ThreadRole {
     AssetStreamLoader,
     GpuDriverWorker,
     AudioRealtime,
+    AntiCheatSafe,
     BackgroundHelper,
     QuarantineLow,
 }
@@ -1906,6 +1996,7 @@ impl ThreadRole {
             | Self::AssetStreamLoader
             | Self::GpuDriverWorker
             | Self::AudioRealtime
+            | Self::AntiCheatSafe
             | Self::BackgroundHelper
             | Self::QuarantineLow => 0,
         }
@@ -2126,6 +2217,51 @@ pub(crate) fn parse_cpu_list(spec: &str) -> Vec<usize> {
     out
 }
 
+/// Computes effective CPU ranking ticks for `raw_samples` = `[(tid, cumulative_ticks)]` using
+/// live delta ticks since the previous sweep whenever available, falling back to cumulative ticks
+/// on the first sweep or during idle/paused frames so unknown custom engines pin their hottest active threads.
+pub(crate) fn compute_rank_ticks(
+    pid: u32,
+    raw_samples: &[(u32, u64)],
+    prev_map: &mut std::collections::HashMap<(u32, u32), u64>,
+) -> Vec<u64> {
+    if prev_map.len() > 2048 {
+        prev_map.retain(|(p, _), _| *p == pid);
+        if prev_map.len() > 2048 {
+            prev_map.clear();
+        }
+    }
+
+    let mut has_prev = false;
+    let mut deltas = Vec::with_capacity(raw_samples.len());
+    let mut max_delta = 0u64;
+
+    for &(tid, ticks) in raw_samples {
+        let delta = if let Some(&prev) = prev_map.get(&(pid, tid)) {
+            has_prev = true;
+            ticks.saturating_sub(prev)
+        } else {
+            ticks
+        };
+        if has_prev {
+            max_delta = max_delta.max(delta);
+        }
+        deltas.push(delta);
+    }
+
+    // Replace previous snapshot for this PID cleanly (evicting exited TIDs)
+    prev_map.retain(|(p, _), _| *p != pid);
+    for &(tid, ticks) in raw_samples {
+        prev_map.insert((pid, tid), ticks);
+    }
+
+    if has_prev && max_delta > 0 {
+        deltas
+    } else {
+        raw_samples.iter().map(|(_, ticks)| *ticks).collect()
+    }
+}
+
 pub(crate) fn classify_thread_role(comm: &str, ticks: u64, proc_comm: &str) -> ThreadRole {
     let lower = comm.trim().to_ascii_lowercase();
 
@@ -2156,12 +2292,13 @@ pub(crate) fn classify_thread_role(comm: &str, ticks: u64, proc_comm: &str) -> T
         return ThreadRole::AudioRealtime;
     }
     // Burst asset/bundle streaming & decompression loaders (Unity AsyncReadManager / Loading.AsyncRe /
-    // Loading.Prefetc / Loading.Preload, MHYLoadThreadWo, AssetBundle, Unreal PakAsync, FileIO) run
+    // Loading.Prefetc / Loading.Preload, MHYLoadThreadWo, AssetBundle, Unreal AsyncLoading/PakAsync, FileIO) run
     // on all_mask at nice -11 + RT I/O so area/character transitions use idle Big/Prime cores without
     // preempting nice -20 render/main.
     if lower.starts_with("loading.")
         || lower.contains("asyncread")
         || lower.contains("asyncre")
+        || lower.contains("asyncloading")
         || lower.contains("prefetc")
         || lower.contains("loadthread")
         || lower.contains("mhyload")
@@ -2174,6 +2311,32 @@ pub(crate) fn classify_thread_role(comm: &str, ticks: u64, proc_comm: &str) -> T
     {
         return ThreadRole::AssetStreamLoader;
     }
+
+    // Anti-Cheat Integrity Safe Tier: MUST be evaluated BEFORE QuarantineLow & BackgroundHelper so
+    // anti-cheat heartbeats keep neutral `nice 0` + normal BE I/O and never trigger timing false-positives.
+    if lower.contains("anogs")
+        || lower.contains("tprt")
+        || lower.contains("tersafe")
+        || lower.contains("mhyprot")
+        || lower.contains("xigncode")
+        || lower.contains("liapp")
+        || lower.contains("nprotect")
+        || lower.contains("tss_sdk")
+        || lower.contains("anticheat")
+        || lower.contains("battleye")
+        || lower.contains("easyanticheat")
+        || lower.contains("npgg")
+        || lower.starts_with("msdk")
+        || lower.starts_with("tp2")
+        || lower == "ace"
+        || lower.starts_with("ace_")
+        || lower.starts_with("ace-")
+        || lower.contains("ace_worker")
+        || lower.contains("ace_sdk")
+    {
+        return ThreadRole::AntiCheatSafe;
+    }
+
     // Quarantine background download, telemetry, and SDK noise threads strictly to low LITTLE cores
     // + nice +10 + IDLE I/O so they never starve main/render threads during 5v5 battles.
     if lower.contains("predownload")
@@ -2197,13 +2360,17 @@ pub(crate) fn classify_thread_role(comm: &str, ticks: u64, proc_comm: &str) -> T
         return ThreadRole::QuarantineLow;
     }
 
-    // Continuous per-frame workers (UnityMultiRende, UnityChoreograp, NativeThread, Job.Worker) get
-    // all_mask at nice -12 + RT I/O so frame preparation stays smooth without blocking frame pacing.
+    // Continuous per-frame workers (UnityMultiRende, UnityChoreograp, NativeThread, Job.Worker,
+    // Unreal TaskGraph / PoolThread / FGWorker / RenderGraph) get all_mask at nice -12 + RT I/O.
     if lower.contains("multirend")
         || lower.contains("choreogra")
         || lower.contains("nativethread")
         || lower.starts_with("job.worker")
         || lower.contains("unityjob")
+        || lower.contains("taskgraph")
+        || lower.contains("poolthread")
+        || lower.contains("fgworker")
+        || lower.contains("rendergraph")
     {
         return ThreadRole::EngineHeavyWorker;
     }
@@ -2229,19 +2396,33 @@ pub(crate) fn classify_thread_role(comm: &str, ticks: u64, proc_comm: &str) -> T
         return ThreadRole::BackgroundHelper;
     }
 
-    // Primary render backend (Unity, Unreal RHI/RenderThread, Vulkan/GLES render)
+    // Primary render backend (Unity, Unreal RHI/RenderThread/RHIInterrupt, Cocos/Godot GLThread, Emulators)
     if lower.contains("unitygfx")
         || lower.contains("rhithread")
+        || lower.contains("rhiinterrupt")
         || lower.contains("renderthread")
         || lower.contains("vkworker")
         || lower.contains("glworker")
+        || lower.contains("glthread")
+        || lower.contains("vulkanthread")
+        || lower.contains("gputhread")
+        || lower.contains("gfxthread")
+        || lower.contains("videothread")
+        || lower == "gs thread"
+        || lower.contains("gs_thread")
     {
         return ThreadRole::RenderBackend;
     }
 
-    // Primary game/main loop thread
+    // Primary game/main loop thread (Unity, Unreal, SDL, Emulators CPU/EE)
     if lower.contains("unitymain")
         || lower.contains("gamethread")
+        || lower.contains("sdlthread")
+        || lower.contains("emuthread")
+        || lower.contains("cputhread")
+        || lower.contains("game_main")
+        || lower == "ee thread"
+        || lower.contains("ee_thread")
         || lower == "mainthread"
         || (!proc_comm.is_empty() && lower == proc_comm)
     {
@@ -2443,5 +2624,44 @@ mod tests {
         let wrapper_score = GameController::compute_engine_pid_score(false, 159_000, 25);
         let unity_score = GameController::compute_engine_pid_score(true, 1_450_000, 140);
         assert!(unity_score > wrapper_score + 1_000_000_000);
+    }
+
+    #[test]
+    fn thread_classifier_supports_anticheat_safe_tier_ue5_cocos_and_emulators() {
+        // Anti-cheat must land in neutral AntiCheatSafe, never QuarantineLow
+        for name in ["anogs_worker", "tprt_hb", "ace_worker", "ace", "msdk_core", "mhyprot", "tersafe", "xigncode"] {
+            assert_eq!(classify_thread_role(name, 100, "game"), ThreadRole::AntiCheatSafe, "failed for {name}");
+        }
+        // Make sure bare "ace" substring doesn't false-positive on normal words
+        assert_ne!(classify_thread_role("SurfaceView", 100, "game"), ThreadRole::AntiCheatSafe);
+        assert_ne!(classify_thread_role("trace_writer", 100, "game"), ThreadRole::AntiCheatSafe);
+
+        // UE4/UE5
+        assert_eq!(classify_thread_role("RHIInterrupt", 100, "ue5"), ThreadRole::RenderBackend);
+        assert_eq!(classify_thread_role("TaskGraphNP 0", 100, "ue5"), ThreadRole::EngineHeavyWorker);
+        assert_eq!(classify_thread_role("PoolThread 1", 100, "ue5"), ThreadRole::EngineHeavyWorker);
+        assert_eq!(classify_thread_role("FGWorkerThread", 100, "ue5"), ThreadRole::EngineHeavyWorker);
+        assert_eq!(classify_thread_role("AsyncLoadingTh", 100, "ue5"), ThreadRole::AssetStreamLoader);
+
+        // Cocos / Godot / SDL / Emulators
+        assert_eq!(classify_thread_role("GLThread 412", 100, "cocos"), ThreadRole::RenderBackend);
+        assert_eq!(classify_thread_role("VulkanThread", 100, "godot"), ThreadRole::RenderBackend);
+        assert_eq!(classify_thread_role("GS Thread", 100, "ps2"), ThreadRole::RenderBackend);
+        assert_eq!(classify_thread_role("SDLThread", 100, "emu"), ThreadRole::MainGameLoop);
+        assert_eq!(classify_thread_role("EmuThread", 100, "emu"), ThreadRole::MainGameLoop);
+        assert_eq!(classify_thread_role("CPUThread", 100, "emu"), ThreadRole::MainGameLoop);
+        assert_eq!(classify_thread_role("EE Thread", 100, "ps2"), ThreadRole::MainGameLoop);
+    }
+
+    #[test]
+    fn delta_tick_ranker_promotes_newly_active_custom_threads_over_stale_startup_threads() {
+        let mut prev = std::collections::HashMap::new();
+        // Sweep 1 (first pass): no history -> falls back to cumulative ticks
+        let s1 = compute_rank_ticks(4242, &[(1, 5000), (2, 100)], &mut prev);
+        assert_eq!(s1, vec![5000, 100]);
+
+        // Sweep 2: TID 1 was idle during menu, TID 2 burned 800 ticks in gameplay -> TID 2 wins!
+        let s2 = compute_rank_ticks(4242, &[(1, 5000), (2, 900)], &mut prev);
+        assert_eq!(s2, vec![0, 800]);
     }
 }

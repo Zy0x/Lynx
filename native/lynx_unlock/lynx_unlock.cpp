@@ -780,10 +780,19 @@ static bool is_debug_enabled(zygisk::Api *api) {
     return has_module_flag_file(api, "unlocker_debug", "/data/adb/modules/Lynx/unlocker_debug");
 }
 
-static bool is_protected_system_pkg(const char *base_pkg) {
+static bool is_protected_or_financial_pkg(const char *base_pkg) {
     if (!base_pkg || base_pkg[0] == '\0') return true;
     if (std::strncmp(base_pkg, "com.google.android.gms.", 23) == 0) return true;
+    if (std::strncmp(base_pkg, "id.bmri.", 8) == 0) return true;
+    if (std::strncmp(base_pkg, "id.co.bri.", 10) == 0) return true;
+    if (std::strncmp(base_pkg, "id.co.seabank.", 14) == 0) return true;
+    if (std::strncmp(base_pkg, "id.co.cimbniaga.", 16) == 0) return true;
+    if (std::strncmp(base_pkg, "id.co.btn.", 10) == 0) return true;
+    if (std::strncmp(base_pkg, "com.bca.", 8) == 0) return true;
+    if (std::strncmp(base_pkg, "com.btpn.", 9) == 0) return true;
+    if (std::strncmp(base_pkg, "com.gojek.", 10) == 0) return true;
     static constexpr const char *kProtected[] = {
+        // Core Android, GMS, Root Managers & Lynx itself
         "com.google.android.gms",
         "com.android.vending",
         "com.android.gsf",
@@ -798,6 +807,50 @@ static bool is_protected_system_pkg(const char *base_pkg) {
         "me.weishu.kernelsu",
         "com.rifsxd.ksunext",
         "com.topjohnwu.magisk",
+        // Indonesian Banking, E-Wallet, Fintech & Anti-Root Sensitive Apps
+        "id.bmri.livin",
+        "id.dana",
+        "com.gojek.gopay",
+        "com.gojek.app",
+        "com.gojek.partner",
+        "id.krom.app",
+        "id.co.seabank.android",
+        "com.bca",
+        "com.bca.mybca.omni.android",
+        "com.bca.blu",
+        "id.co.bri.brimo",
+        "bri.delivery.brimobile",
+        "com.bsm.activity2",
+        "ovo.id",
+        "com.shopee.id",
+        "com.shopeepay.id",
+        "id.co.bankraya",
+        "com.btpn.dc",
+        "com.btpn.wow",
+        "com.jago.digitalBanking",
+        "com.cimb.octomobile",
+        "com.bni.wondr",
+        "src.com.bni",
+        "id.co.bni",
+        "com.telkom.mwallet",
+        "id.co.bankmega.msmile",
+        "com.bankmega.msmile",
+        "id.co.permata.permataMobile",
+        "net.myinfosys.PermataMobileX",
+        "id.co.danamon.dbankpro",
+        "id.co.btn.mobilebanking.android",
+        "id.co.btn.bale",
+        "com.akulaku.android",
+        "com.kredivo.android",
+        "com.bibit.bibitid",
+        "com.stockbit.android",
+        "com.ajaib.co.id",
+        "id.co.pluang",
+        "com.pintu.pintu",
+        "com.grabtaxi.passenger",
+        "com.tokopedia.tkpd",
+        "com.paypal.android.p2pmobile",
+        "com.google.android.apps.walletnfcrel",
         nullptr
     };
     for (int i = 0; kProtected[i] != nullptr; ++i) {
@@ -984,12 +1037,8 @@ public:
 
     void preAppSpecialize(zygisk::AppSpecializeArgs *args) override {
         matched_ = false;
-        g_debug_log = is_debug_enabled(api_);
+        g_debug_log = false;
 
-        if (is_unlocker_disabled(api_)) {
-            if (api_) api_->setOption(zygisk::Option::DLCLOSE_MODULE_LIBRARY);
-            return;
-        }
         if (!args || !env_ || !args->nice_name) {
             if (api_) api_->setOption(zygisk::Option::DLCLOSE_MODULE_LIBRARY);
             return;
@@ -1013,7 +1062,16 @@ public:
         proc_copy[sizeof(proc_copy) - 1] = '\0';
         env_->ReleaseStringUTFChars(args->nice_name, raw_name);
 
-        if (is_protected_system_pkg(base_pkg) || !load_rule_for_package(api_, base_pkg, rule_)) {
+        // Zero-Leak Fast Bailout: ZERO file syscalls, ZERO companion IPC, ZERO logging
+        // for system/GMS/root managers and Indonesian banking/e-wallet/fintech apps.
+        if (is_protected_or_financial_pkg(base_pkg)) {
+            if (api_) api_->setOption(zygisk::Option::DLCLOSE_MODULE_LIBRARY);
+            return;
+        }
+
+        g_debug_log = is_debug_enabled(api_);
+
+        if (is_unlocker_disabled(api_) || !load_rule_for_package(api_, base_pkg, rule_)) {
             if (api_) api_->setOption(zygisk::Option::DLCLOSE_MODULE_LIBRARY);
             return;
         }

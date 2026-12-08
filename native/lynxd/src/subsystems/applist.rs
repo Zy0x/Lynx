@@ -11,7 +11,6 @@ impl ApplistController {
         vec![
             PathBuf::from("/data/adb/lynx/applist_perf.txt"),
             PathBuf::from("/data/adb/modules/Lynx/core/applist_perf.txt"),
-            PathBuf::from("/storage/emulated/0/Lynx/applist_perf.txt"),
         ]
     }
 
@@ -72,17 +71,11 @@ impl ApplistController {
             else { format!("Gagal menulis daftar aplikasi: {}", e) }
         })?;
 
-        // Keep secondary module core and legacy storage paths in sync
+        // Keep secondary module core path in sync (never write to public /sdcard to avoid scanner leaks)
         let secondary = PathBuf::from("/data/adb/modules/Lynx/core/applist_perf.txt");
         if let Some(parent) = secondary.parent() {
             if parent.exists() {
                 let _ = fs::write(&secondary, &content);
-            }
-        }
-        let legacy = PathBuf::from("/storage/emulated/0/Lynx/applist_perf.txt");
-        if let Some(parent) = legacy.parent() {
-            if parent.exists() {
-                let _ = fs::write(&legacy, &content);
             }
         }
 

@@ -287,8 +287,6 @@ impl ForegroundDetector {
             "/data/adb/modules/Lynx/app_rules.tsv",
             "/data/adb/lynx/applist_perf.txt",
             "/data/adb/modules/Lynx/core/applist_perf.txt",
-            "/storage/emulated/0/Lynx/app_rules.json",
-            "/storage/emulated/0/Lynx/applist_perf.txt",
         ];
         let mut max_mtime = 0u64;
         for path in &candidates {
@@ -343,7 +341,14 @@ impl ForegroundDetector {
         }
 
         // Evaluate rules & store in cache
-        let categorized = self.rules.categorize(&pkg);
+        let mut categorized = self.rules.categorize(&pkg);
+        // Universal Auto-Discovery fallback ONLY for apps with no explicit user profile override
+        if categorized.category == AppCategory::Normal && categorized.target_profile.is_none() {
+            if RulesEngine::detect_runtime_game_for_pkg(&pkg) {
+                categorized.category = AppCategory::Game;
+                categorized.confidence = crate::daemon::foreground::rules::Confidence::High;
+            }
+        }
         self.cache.store(pkg, categorized.clone());
         Some(categorized)
     }
