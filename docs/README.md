@@ -72,6 +72,7 @@ This documentation suite provides deep engineering specifications, kernel sysfs/
 | **13** | [`13_NATIVE_COMPANION_APP_AND_STATE_SYNC.md`](./13_NATIVE_COMPANION_APP_AND_STATE_SYNC.md) | Kotlin/Compose Native APK companion, libsu universal root, and 2-way atomic JSON state synchronization. |
 | **14** | [`14_CUSTOM_KERNEL_DRIVER_DEVELOPMENT_GUIDE.md`](./14_CUSTOM_KERNEL_DRIVER_DEVELOPMENT_GUIDE.md) | Panduan komprehensif penyediaan driver Sound Control (ALSA codec), Undervolt/Overvolt (VDD table), Overclock (DTS OPP), dan pengemasan AnyKernel3. |
 | **15** | [`15_UNIVERSAL_STORAGE_AND_IO_ARCHITECTURE.md`](./15_UNIVERSAL_STORAGE_AND_IO_ARCHITECTURE.md) | Universal Tri-Tier Storage Matrix (UFS vs eMMC 5.1 vs MicroSD), Device-Mapper encryption tunneling, F2FS dynamic IPU, and multi-vendor host controller tuning. |
+| **16** | [`ROADMAP_UNIVERSAL_GAME_ENGINE.md`](./ROADMAP_UNIVERSAL_GAME_ENGINE.md) | Roadmap Zero-Bias Universal Game Engine Overhaul: Auto-discovery game (`category=GAME` & `/proc/<pid>/maps`), Multi-Engine Thread Classifier + Anti-Cheat Safe Tier + Delta-Tick Adaptive Pinning, Multi-SoC WiFi Low-Latency, dan pairing Kernel `sol_game_pid`. |
 
 ---
 
