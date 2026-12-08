@@ -1,3 +1,18 @@
+# Lynx [Anti-Stutter Game Engine Overhaul: 2-Pass Dual-UnityMain Pinning, Download/Telemetry Quarantine, SF/HWC Top-App, Touch SPI3 IRQ, WiFi CAM & Swappiness 10] 7.0.0-RC580
+Released on: 2026-12-08
+> Lynx Kernel Manager v3.4.185 (Bundled `lynxd rev=1272`)
+
+### Anti-Stutter & Anti-Frame-Drop Game Engine Overhaul (`lynxd`)
+- **2-Pass Surgical Big-Core Pinning + Karantina Thread Gangguan ([game.rs](file:///e:/Data/GitHub/Lynx/native/lynxd/src/subsystems/game.rs))**:
+  - Menambahkan `select_exclusive_tids()` 3-pass untuk memastikan thread utama `RenderBackend` (`RenderThread` / `UnityGfxDeviceW`) dan `MainGameLoop` (`UnityMain` ganda di MLBB) mendapat prioritas absolut pada core Big (`CPU 6–7`, `nice -20`, RT I/O `0`) sebelum fallback ke `ActiveGeneric`.
+  - Menambahkan `ThreadRole::QuarantineLow` + `set_tid_ioprio_idle()` untuk mengarantina thread pengganggu di dalam proses game (`PreDownload*`, `bdgp_*`, `Download*`, `OkHttp*`, `NativeDownloader`, `Bugly`, `GCloud`, `Beacon`) ke LITTLE core bawah (`0-3`), `nice +10`, dan I/O class `IDLE`.
+  - Memindahkan `UnityChoreograp` (`choreogra`) ke `EngineHeavyWorker` agar penjadwalan VSync frame internal game mendapat `nice -12` + RT I/O.
+- **Compositor, Audio, IRQ, GED & Memori Anti-Stutter**:
+  - Mempromosikan `surfaceflinger` (`nice -20`) dan `composer@*`/`hwcomposer` (`nice -16`, `VSyncThread SCHED_FIFO 2`) ke `/top-app` (`0-7`) saat `game_on` sambil menjaga `mali-utility` dan `audioserver` (`nice -16`) di luar core Big `6-7`, dan memulihkannya cleanly di `game_off()`.
+  - Menambahkan offload IRQ SPI kontroler sentuh (`.spi` / `mt65xx-spi`, `IRQ 78 11013000.spi3 -> 0-5`) agar bebas dari core Big `6-7`.
+  - Memperbaiki stale cache `gx_top_app_pid` dengan pengecekan sysfs langsung, menambahkan `/proc/net/wlan/setCAM` (`CAM 1`/`CAM 0`) untuk WiFi zero power-save saat match, `vm.swappiness=10` selama sesi game (dipulihkan via `/dev/lynx_orig_game_swappiness`), serta sinkronisasi `kernel.sol_game_boost=768`.
+- **Verifikasi**: ARM64 device unit test `subsystems::game::tests` (`7/7` passed, `0` failed di `192.168.1.3:5555`), `:app:assembleRelease` (`v3.4.185` / `20261631`, `10,634,461 B`), `lynxd` (`1,672,200 B`, `SHA256: BB41D5F2...E820` sinkron di 4 lokasi + perangkat), `dist/Lynx-v7.0.0-RC580.zip` (`11,201,710 B`), serta uji live pasca-reboot pada `Sol-Kernel-Virtues R1.176+ #202` + Mobile Legends (`GX_TOP_APP_PID=16978 == :UnityKillsMe`, `RenderThread` di `CPU 7 ni=-20`, `UnityMain` di `CPU 6 ni=-20`, `OkHttp` & `NativeDownloader` di `CPU 0-3 ni=10`, `surfaceflinger` & `composer` di `/top-app 0-7`, `IRQ 78=0-5`, `swappiness=10`, `0` tombstone baru).
+
 # Lynx [Zygisk Unlocker v3 (Auto-DLCLOSE Stealth, GPU GL_RENDERER Spoof, Profil Kustom, Live Hook Proof & Watchdog Health) + Perbaikan Regex BLAST] 7.0.0-RC579
 Released on: 2026-12-08
 > Lynx Kernel Manager v3.4.184 (Bundled `lynxd rev=1271`)

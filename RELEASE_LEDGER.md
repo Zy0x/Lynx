@@ -7,7 +7,7 @@
 
 ## 📊 Ringkasan Statistik Repositori (Terverifikasi dari Git)
 
-- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-08` (`7.0.0-RC579`)
+- **Rentang Sejarah**: `2023-08-05` (`1ddb2bba`) hingga `2026-12-08` (`7.0.0-RC580`)
 - **Total Commit Historis (pra-`RC528`)**: `946` commit pada `main`
   - **2023**: `33` commit (Fondasi skrip modul root Qualcomm Snapdragon & dokumentasi awal)
   - **2024**: `35` commit (Panduan pengguna ID/EN, OTA `update.json` & skrip pembaruan)
@@ -17,6 +17,18 @@
 ---
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
+
+### `7.0.0-RC580` (`versionCode: 1272`) — *2026-12-08*
+- **APK Companion**: `LynxCompanion v3.4.185` (`versionCode: 20261631`, `app-release.apk` `10,634,461 B`, `SHA256: 8A4B1D9A2D62ACE53FB01B8E32811C346E67B8970AF9D7E8714E20F91990E551`)
+- **Arsip Modul**: `dist/Lynx-v7.0.0-RC580.zip` (`11,201,710 B`, `SHA256: EAF72AA7891A8970A9FCE54517DF439E9D600EEB72BF5745D7C4BA4F9A0F31B8`)
+- **Commit Induk**: Branch `main` (`d11c2ea4`, rilis `7.0.0-RC579`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik di 4 lokasi + perangkat)**:
+  - `SHA256`: `BB41D5F27F34CB2041C1698E66D0A0CC8840956CAA2E975A7A58EB5F8FE5E820` (`1,672,200 B` pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `system/bin/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, dan `LynxCompanion/app/src/main/assets/bin/lynxd`)
+- **Perubahan Nyata (`native/lynxd/src/subsystems/game.rs`, `module.prop`, `app/build.gradle.kts`)**:
+  - **2-Pass Surgical Big-Core Pinning + QuarantineLow**: Tambah `select_exclusive_tids()` & `compute_low_little_mask()` + `set_tid_ioprio_idle()`, karantina `PreDownload*`/`bdgp_*`/`OkHttp*`/`NativeDownloader` ke `CPU 0-3 nice +10 IDLE I/O`, serta pindahkan `UnityChoreograp` (`choreogra`) ke `EngineHeavyWorker`.
+  - **Anti-Stutter Compositor, Audio, IRQ, GED & Network**: Promosi `surfaceflinger` (`nice -20`) & `composer@*` (`nice -16`) ke `/top-app` (`0-7`) saat game dengan pemulihan ke `/foreground` di `game_off()`, boost `audioserver` (`CPU 0-5 nice -16`), offload IRQ `.spi` (`IRQ 78 -> 0-5`), live-check `gx_top_app_pid`, MTK WiFi `setCAM` (`CAM 1`/`CAM 0`), `vm.swappiness=10` selama game, dan `kernel.sol_game_boost=768`.
+- **Verifikasi Nyata**:
+  - ARM64 unit test `subsystems::game::tests` (`7/7` passed di `192.168.1.3:5555`), `:app:assembleRelease` (`BUILD SUCCESSFUL`), `pack_module.ps1` OK, serta uji live pasca-reboot pada `4.19.325-cip121-st5-Sol-Kernel-Virtues-R1.176+ #202` + Mobile Legends (`GX_TOP_APP_PID=16978`, `RenderThread CPU 7 ni=-20`, `UnityMain CPU 6 ni=-20`, `OkHttp`/`NativeDownloader CPU 0-3 ni=10`, `surfaceflinger`/`composer /top-app 0-7`, `IRQ 78=0-5`, `swappiness=10`, `0` tombstone baru).
 
 ### `7.0.0-RC579` (`versionCode: 1271`) — *2026-12-08*
 - **APK Companion**: `LynxCompanion v3.4.184` (`versionCode: 20261630`, `app-release.apk` `10,631,283 B`, `SHA256: 428879EE15E5DF4DA5259B5EC7942863C191AFB7ACB49F17C4441C35CB7B1162`)

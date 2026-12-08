@@ -383,7 +383,20 @@ impl GameController {
         let vm = tier.vm_profile_targets("performance");
 
         Self::write_opt("/proc/sys/vm/vfs_cache_pressure", vm.vfs_cache_pressure.to_string());
-        crate::subsystems::MemoryController::sync_swappiness_controls(vm.swappiness);
+        if Path::new("/proc/sys/vm/swappiness").exists()
+            && !Path::new("/dev/lynx_orig_game_swappiness").exists()
+        {
+            if let Some(orig_swap) = Self::read_trimmed("/proc/sys/vm/swappiness") {
+                let _ = fs::write("/dev/lynx_orig_game_swappiness", orig_swap);
+            }
+        }
+        crate::subsystems::MemoryController::sync_swappiness_controls(10);
+        if Path::new("/proc/sys/kernel/sol_game_boost").exists() {
+            Self::write_opt("/proc/sys/kernel/sol_game_boost", "768");
+        }
+        if Path::new("/proc/net/wlan/setCAM").exists() {
+            Self::write_opt("/proc/net/wlan/setCAM", "CAM 1");
+        }
         if Path::new("/sys/kernel/mm/lru_gen/min_ttl_ms").exists() {
             Self::write_opt("/sys/kernel/mm/lru_gen/min_ttl_ms", "500");
         }
@@ -487,7 +500,7 @@ impl GameController {
                 let _ = crate::subsystems::MemoryController::evict_cached_processes_filtered(protected_pkg.as_deref());
             }
         }
-        Self::prioritize_surfaceflinger(-10);
+        Self::prioritize_surfaceflinger(-20);
 
         let mut resolved_pid = pkg.and_then(Self::promote_package_to_top_app);
         if resolved_pid.is_none() {
@@ -808,10 +821,18 @@ impl GameController {
         }
 
         // Restore Virtual Memory & VFS Cache according to device hardware tier
+        if Path::new("/proc/net/wlan/setCAM").exists() {
+            Self::write_opt("/proc/net/wlan/setCAM", "CAM 0");
+        }
         let tier = crate::hardware::DeviceTier::detect_live();
         let vm = tier.vm_profile_targets("balance");
         Self::write_opt("/proc/sys/vm/vfs_cache_pressure", vm.vfs_cache_pressure.to_string());
-        crate::subsystems::MemoryController::sync_swappiness_controls(vm.swappiness);
+        let restored_swap = fs::read_to_string("/dev/lynx_orig_game_swappiness")
+            .ok()
+            .and_then(|s| s.trim().parse::<u32>().ok())
+            .unwrap_or(vm.swappiness);
+        let _ = fs::remove_file("/dev/lynx_orig_game_swappiness");
+        crate::subsystems::MemoryController::sync_swappiness_controls(restored_swap);
         if Path::new("/sys/kernel/mm/lru_gen/min_ttl_ms").exists() {
             Self::write_opt("/sys/kernel/mm/lru_gen/min_ttl_ms", "0");
         }
@@ -1082,6 +1103,7 @@ impl GameController {
     pub(crate) fn prioritize_surfaceflinger(nice: i32) {
         let cap = HardwareCapability::resolve();
         let topo = TopologyMasks::from_policies(&cap.cpu.policies, cap.cpu.total_cores);
+        let is_gaming = nice <= -10;
         let non_prime_mask = if !topo.prime_cores.is_empty() && topo.all_mask != 0 {
             let prime_mask: u64 = topo
                 .prime_cores
@@ -1098,7 +1120,15 @@ impl GameController {
                 let Ok(pid) = entry.file_name().to_string_lossy().parse::<u32>() else { continue };
                 let Ok(comm) = fs::read_to_string(entry.path().join("comm")) else { continue };
                 let cname = comm.trim();
+                let pid_str = pid.to_string();
                 if cname == "surfaceflinger" {
+                    if is_gaming {
+                        Self::write_opt("/dev/cpuset/top-app/cgroup.procs", &pid_str);
+                        Self::write_opt("/dev/cpuctl/top-app/cgroup.procs", &pid_str);
+                    } else {
+                        Self::write_opt("/dev/cpuset/foreground/cgroup.procs", &pid_str);
+                        Self::write_opt("/dev/cpuctl/foreground/cgroup.procs", &pid_str);
+                    }
                     Self::set_tid_nice(pid, nice);
                     // Quarantine SurfaceFlinger's Mali utility helper threads off reserved Big/Prime game cores
                     if non_prime_mask != 0 {
@@ -1113,13 +1143,21 @@ impl GameController {
                         }
                     }
                 } else if cname.starts_with("composer@") || cname.contains("hwcomposer") {
-                    // Move HWC composer out of narrow 0-2 system-background cpuset into foreground (0-5/0-7)
-                    // so affinity widening succeeds, then elevate VSyncThread_0 to SCHED_FIFO prio 2.
-                    Self::write_opt("/dev/cpuset/foreground/cgroup.procs", &pid.to_string());
+                    if is_gaming {
+                        Self::write_opt("/dev/cpuset/top-app/cgroup.procs", &pid_str);
+                        Self::write_opt("/dev/cpuctl/top-app/cgroup.procs", &pid_str);
+                        Self::set_tid_nice(pid, -16);
+                    } else {
+                        Self::write_opt("/dev/cpuset/foreground/cgroup.procs", &pid_str);
+                        Self::write_opt("/dev/cpuctl/foreground/cgroup.procs", &pid_str);
+                        Self::set_tid_nice(pid, -8);
+                    }
                     if let Ok(tasks) = fs::read_dir(entry.path().join("task")) {
                         for t in tasks.flatten() {
                             let Ok(tid) = t.file_name().to_string_lossy().parse::<u32>() else { continue };
-                            if non_prime_mask != 0 {
+                            if is_gaming && topo.all_mask != 0 {
+                                Self::set_thread_affinity(tid, topo.all_mask);
+                            } else if !is_gaming && non_prime_mask != 0 {
                                 Self::set_thread_affinity(tid, non_prime_mask);
                             }
                             if let Ok(tcomm) = fs::read_to_string(t.path().join("comm")) {
@@ -1139,6 +1177,21 @@ impl GameController {
                                 }
                             }
                         }
+                    }
+                } else if cname == "audioserver" {
+                    let audio_nice = if is_gaming { -16 } else { 0 };
+                    let audio_mask = if is_gaming && non_prime_mask != 0 {
+                        non_prime_mask
+                    } else {
+                        topo.all_mask
+                    };
+                    if let Ok(tasks) = fs::read_dir(entry.path().join("task")) {
+                        for t in tasks.flatten() {
+                            let Ok(tid) = t.file_name().to_string_lossy().parse::<u32>() else { continue };
+                            Self::set_thread_affinity_and_nice(tid, audio_mask, audio_nice);
+                        }
+                    } else {
+                        Self::set_thread_affinity_and_nice(pid, audio_mask, audio_nice);
                     }
                 }
             }
@@ -1247,76 +1300,48 @@ impl GameController {
         } else {
             topo.all_mask
         };
+        let low_little_mask = compute_low_little_mask(topo.little_mask);
         let (shader_compiler_mask, shader_compiler_nice) = resolve_shader_compiler_policy(&topo, reserved_mask);
 
-        let mut next_isolated_idx = 0usize;
-        let mut assigned_primary_render = false;
-        let mut assigned_primary_main = false;
+        // 2-Pass Surgical Big-Core Pinning: reserve critical RenderBackend/MainGameLoop threads first
+        // (including dual-UnityMain engines like MLBB) before falling back to ActiveGeneric.
+        let exclusive_tids = select_exclusive_tids(&threads, isolated_cores.len());
+        let mut assigned_core_by_idx: Vec<Option<usize>> = vec![None; threads.len()];
+        for (slot_idx, target_tid) in exclusive_tids.iter().enumerate() {
+            if let Some(pos) = threads.iter().position(|t| t.tid == *target_tid) {
+                assigned_core_by_idx[pos] = Some(isolated_cores[slot_idx]);
+            }
+        }
 
-        for t in &threads {
-            let mut pinned_exclusive = false;
-            if next_isolated_idx < isolated_cores.len() && t.role.is_exclusive_candidate() {
-                let take = match t.role {
-                    ThreadRole::RenderBackend if !assigned_primary_render => {
-                        assigned_primary_render = true;
-                        true
-                    }
-                    ThreadRole::MainGameLoop if !assigned_primary_main => {
-                        assigned_primary_main = true;
-                        true
-                    }
-                    ThreadRole::ActiveGeneric if next_isolated_idx == 0 && !assigned_primary_render && !assigned_primary_main => true,
-                    ThreadRole::ActiveGeneric if isolated_cores.len() > 1 && next_isolated_idx < isolated_cores.len() && t.ticks > 0 => true,
-                    _ => false,
-                };
-                if take {
-                    let core = isolated_cores[next_isolated_idx];
-                    next_isolated_idx += 1;
-                    let core_mask = if core < 64 { 1u64 << core } else { topo.all_mask };
-                    Self::set_thread_affinity_and_nice(t.tid, core_mask, -20);
-                    Self::set_tid_ioprio_rt(t.tid, 0);
-                    pinned_exclusive = true;
-                }
+        for (idx, t) in threads.iter().enumerate() {
+            if let Some(core) = assigned_core_by_idx[idx] {
+                let core_mask = if core < 64 { 1u64 << core } else { topo.all_mask };
+                Self::set_thread_affinity_and_nice(t.tid, core_mask, -20);
+                Self::set_tid_ioprio_rt(t.tid, 0);
+                continue;
             }
 
-            if !pinned_exclusive {
-                let (mask, nice, rt_io) = match t.role {
-                    // Secondary render/main threads stay on worker pool so they never fight primary -20 threads.
-                    ThreadRole::RenderBackend | ThreadRole::MainGameLoop => (worker_mask, -14, false),
-                    // On-demand GPU shader compilers & shader loaders (mali-compiler, qgl-compiler, vkpipeline,
-                    // ShaderLoadManag, etc.) run synchronously while the primary render thread blocks waiting
-                    // for shader compilation. Confining them strictly to Big/Prime cores (`big_plus_prime_mask`,
-                    // e.g. CPU 6-7 on 6+2 or CPU 4-7 on 1+3+4) at nice -12 + RT I/O prio 0 prevents CFS/EAS
-                    // from ever demoting shader IR compilation onto slow Little cores, while nice -20
-                    // RenderBackend/MainGameLoop strictly preempts whenever runnable.
-                    ThreadRole::GpuShaderCompiler => (shader_compiler_mask, shader_compiler_nice, true),
-                    // Burst asset/bundle streaming & decompression loaders (AsyncReadManage, MHYLoadThreadWo,
-                    // AssetBundle, Loading.Preload, FileIO, etc.) directly stall scene/character transitions
-                    // while primary render/main threads wait on I/O + LZ4/ZSTD decode. Allowing all_mask at
-                    // nice -11 + RT I/O prio 0 lets them jump ahead of background writes on SD/UFS and burst
-                    // onto idle Big/Prime cores without ever preempting nice -20 RenderBackend/MainGameLoop.
-                    ThreadRole::AssetStreamLoader => (topo.all_mask, -11, true),
-                    // Continuous per-frame workers (UnityMultiRende, NativeThread, Job.Worker) get
-                    // topo.all_mask at nice -12 + RT I/O so they can borrow the ~35% idle headroom on
-                    // Big/Prime cores during frame submission & .blk asset decompression while nice -20
-                    // MainGameLoop/RenderBackend strictly preempt whenever runnable.
-                    ThreadRole::EngineHeavyWorker => (topo.all_mask, -12, true),
-                    // GPU command/shader backend workers (e.g. Mali r32p1 mali-cmar-backe) handle synchronous
-                    // pipeline/shader backend submission on new areas; allowing all_mask at nice -12 lets them
-                    // burst onto idle Big/Prime cores while nice -20 RenderBackend/MainGameLoop strictly preempts.
-                    ThreadRole::GpuDriverWorker => (topo.all_mask, -12, false),
-                    ThreadRole::AudioRealtime => (topo.little_mask.max(1), -10, false),
-                    // Quarantine non-critical workers & background pools strictly off prime cores
-                    // so IL2CPP/pool/telemetry threads never steal cache/cycles from primary render.
-                    // Elevate Unity's core "Worker Thread" culling/animation/decompression pool to nice -10
-                    // inside the non-prime worker mask so frame preparation finishes faster without touching prime cores.
-                    ThreadRole::ActiveGeneric => (worker_mask, 0, false),
-                    ThreadRole::BackgroundHelper => (worker_mask, if t.is_engine_worker_pool { -10 } else { 0 }, false),
-                };
-                Self::set_thread_affinity_and_nice(t.tid, mask, nice);
-                if rt_io {
-                    Self::set_tid_ioprio_rt(t.tid, 0);
-                }
+            let (mask, nice, rt_io, idle_io) = match t.role {
+                ThreadRole::RenderBackend | ThreadRole::MainGameLoop => (worker_mask, -16, true, false),
+                ThreadRole::GpuShaderCompiler => (shader_compiler_mask, shader_compiler_nice, true, false),
+                ThreadRole::AssetStreamLoader => (topo.all_mask, -11, true, false),
+                ThreadRole::EngineHeavyWorker => (topo.all_mask, -12, true, false),
+                ThreadRole::GpuDriverWorker => (topo.all_mask, -12, false, false),
+                ThreadRole::AudioRealtime => (topo.little_mask.max(1), -12, false, false),
+                ThreadRole::ActiveGeneric => (worker_mask, 0, false, false),
+                ThreadRole::BackgroundHelper => (
+                    worker_mask,
+                    if t.is_engine_worker_pool { -10 } else { 0 },
+                    false,
+                    false,
+                ),
+                ThreadRole::QuarantineLow => (low_little_mask, 10, false, true),
+            };
+            Self::set_thread_affinity_and_nice(t.tid, mask, nice);
+            if rt_io {
+                Self::set_tid_ioprio_rt(t.tid, 0);
+            } else if idle_io {
+                Self::set_tid_ioprio_idle(t.tid);
             }
         }
 
@@ -1535,7 +1560,9 @@ impl GameController {
                 || lower.contains("dpmaif")
                 || lower.contains("novatek")
                 || lower.contains("nvt-ts")
-                || lower.contains("ts-spi");
+                || lower.contains("ts-spi")
+                || lower.contains(".spi")
+                || lower.contains("mt65xx-spi");
             if !is_heavy_irq {
                 continue;
             }
@@ -1650,6 +1677,34 @@ impl GameController {
 
     #[cfg(not(any(target_os = "android", target_os = "linux")))]
     pub(crate) fn set_tid_ioprio_rt(_tid: u32, _level: i32) {}
+
+    /// Demotes background download/telemetry threads inside game processes to `IOPRIO_CLASS_IDLE`
+    /// so asset pre-downloads never contend with active render/shader reads.
+    #[cfg(any(target_os = "android", target_os = "linux"))]
+    pub(crate) fn set_tid_ioprio_idle(tid: u32) {
+        extern "C" {
+            fn syscall(num: i64, ...) -> i64;
+        }
+        #[cfg(target_arch = "aarch64")]
+        const SYS_IOPRIO_SET: i64 = 30;
+        #[cfg(target_arch = "arm")]
+        const SYS_IOPRIO_SET: i64 = 314;
+        #[cfg(target_arch = "x86_64")]
+        const SYS_IOPRIO_SET: i64 = 251;
+        #[cfg(target_arch = "x86")]
+        const SYS_IOPRIO_SET: i64 = 289;
+
+        const IOPRIO_WHO_PROCESS: i64 = 1;
+        const IOPRIO_CLASS_IDLE: i32 = 3;
+        const IOPRIO_CLASS_SHIFT: i32 = 13;
+        let ioprio = ((IOPRIO_CLASS_IDLE << IOPRIO_CLASS_SHIFT) | 7) as i64;
+        unsafe {
+            let _ = syscall(SYS_IOPRIO_SET, IOPRIO_WHO_PROCESS, tid as i32 as i64, ioprio);
+        }
+    }
+
+    #[cfg(not(any(target_os = "android", target_os = "linux")))]
+    pub(crate) fn set_tid_ioprio_idle(_tid: u32) {}
 
     /// Finds all running PIDs belonging to a package (base process + `:UnityKillsMe` / `:render` sub-processes).
     pub fn find_all_pids_for_package(pkg: &str) -> Vec<u32> {
@@ -1778,8 +1833,12 @@ impl GameController {
             }
         }
 
-        if LAST_GX_TOP_PID.load(std::sync::atomic::Ordering::Relaxed) != primary_pid {
-            Self::write_opt("/sys/module/ged/parameters/gx_top_app_pid", &primary_pid.to_string());
+        let primary_pid_str = primary_pid.to_string();
+        let live_gx = Self::read_trimmed("/sys/module/ged/parameters/gx_top_app_pid");
+        if LAST_GX_TOP_PID.load(std::sync::atomic::Ordering::Relaxed) != primary_pid
+            || live_gx.as_deref() != Some(primary_pid_str.as_str())
+        {
+            Self::write_opt("/sys/module/ged/parameters/gx_top_app_pid", &primary_pid_str);
             LAST_GX_TOP_PID.store(primary_pid, std::sync::atomic::Ordering::Relaxed);
         }
 
@@ -1833,6 +1892,7 @@ pub(crate) enum ThreadRole {
     GpuDriverWorker,
     AudioRealtime,
     BackgroundHelper,
+    QuarantineLow,
 }
 
 impl ThreadRole {
@@ -1846,21 +1906,77 @@ impl ThreadRole {
             | Self::AssetStreamLoader
             | Self::GpuDriverWorker
             | Self::AudioRealtime
-            | Self::BackgroundHelper => 0,
+            | Self::BackgroundHelper
+            | Self::QuarantineLow => 0,
         }
-    }
-
-    pub(crate) fn is_exclusive_candidate(self) -> bool {
-        matches!(self, Self::RenderBackend | Self::MainGameLoop | Self::ActiveGeneric)
     }
 }
 
 #[derive(Debug, Clone)]
-struct ThreadInfo {
-    tid: u32,
-    ticks: u64,
-    role: ThreadRole,
-    is_engine_worker_pool: bool,
+pub(crate) struct ThreadInfo {
+    pub(crate) tid: u32,
+    pub(crate) ticks: u64,
+    pub(crate) role: ThreadRole,
+    pub(crate) is_engine_worker_pool: bool,
+}
+
+pub(crate) fn compute_low_little_mask(little_mask: u64) -> u64 {
+    if little_mask == 0 {
+        return 0x0F;
+    }
+    let mut low = 0u64;
+    let mut count = 0usize;
+    for bit in 0..64 {
+        if (little_mask & (1u64 << bit)) != 0 {
+            low |= 1u64 << bit;
+            count += 1;
+            if count >= 4 {
+                break;
+            }
+        }
+    }
+    if low != 0 { low } else { little_mask }
+}
+
+pub(crate) fn select_exclusive_tids(threads: &[ThreadInfo], max_slots: usize) -> Vec<u32> {
+    if max_slots == 0 || threads.is_empty() {
+        return Vec::new();
+    }
+    let mut picked: Vec<u32> = Vec::with_capacity(max_slots);
+
+    // Pass 1: Ensure #1 RenderBackend and #1 MainGameLoop each claim an exclusive core first
+    if let Some(t) = threads.iter().find(|t| t.role == ThreadRole::RenderBackend) {
+        picked.push(t.tid);
+    }
+    if picked.len() < max_slots {
+        if let Some(t) = threads
+            .iter()
+            .find(|t| t.role == ThreadRole::MainGameLoop && !picked.contains(&t.tid))
+        {
+            picked.push(t.tid);
+        }
+    }
+    // Pass 2: Promote secondary RenderBackend / MainGameLoop threads (e.g. dual UnityMain in MLBB)
+    for t in threads {
+        if picked.len() >= max_slots {
+            break;
+        }
+        if matches!(t.role, ThreadRole::RenderBackend | ThreadRole::MainGameLoop)
+            && !picked.contains(&t.tid)
+        {
+            picked.push(t.tid);
+        }
+    }
+    // Pass 3: Fallback only if unused slots remain (ActiveGeneric with non-zero CPU ticks)
+    for t in threads {
+        if picked.len() >= max_slots {
+            break;
+        }
+        if t.role == ThreadRole::ActiveGeneric && t.ticks > 0 && !picked.contains(&t.tid) {
+            picked.push(t.tid);
+        }
+    }
+    picked
 }
 
 #[derive(Debug, Clone)]
@@ -2058,9 +2174,33 @@ pub(crate) fn classify_thread_role(comm: &str, ticks: u64, proc_comm: &str) -> T
     {
         return ThreadRole::AssetStreamLoader;
     }
-    // Continuous per-frame workers (UnityMultiRende, NativeThread, Job.Worker) stay inside worker_mask
-    // at nice -10 so frame preparation stays fast without thrashing L1/L2 cache on Big/Prime cores.
+    // Quarantine background download, telemetry, and SDK noise threads strictly to low LITTLE cores
+    // + nice +10 + IDLE I/O so they never starve main/render threads during 5v5 battles.
+    if lower.contains("predownload")
+        || lower.starts_with("bdgp_")
+        || lower.contains("download")
+        || lower.contains("bugly")
+        || lower.contains("gcloud")
+        || lower.contains("tgp")
+        || lower.contains("beacon")
+        || lower.contains("crash")
+        || lower.contains("report")
+        || lower.contains("analytics")
+        || lower.contains("cronet")
+        || lower.contains("okhttp")
+        || lower.contains("webview")
+        || lower.contains("adservice")
+        || lower.contains("umsdk")
+        || lower.contains("tinker")
+        || lower.contains("patch")
+    {
+        return ThreadRole::QuarantineLow;
+    }
+
+    // Continuous per-frame workers (UnityMultiRende, UnityChoreograp, NativeThread, Job.Worker) get
+    // all_mask at nice -12 + RT I/O so frame preparation stays smooth without blocking frame pacing.
     if lower.contains("multirend")
+        || lower.contains("choreogra")
         || lower.contains("nativethread")
         || lower.starts_with("job.worker")
         || lower.contains("unityjob")
@@ -2078,7 +2218,6 @@ pub(crate) fn classify_thread_role(comm: &str, ticks: u64, proc_comm: &str) -> T
         || lower.contains("nanohttpd")
         || lower.contains("noelle")
         || lower.contains("deviceinfo")
-        || lower.contains("choreograph")
         || lower.starts_with("binder:")
         || lower.starts_with("thread-")
         || lower.starts_with("rx")
@@ -2198,7 +2337,22 @@ mod tests {
         assert_eq!(classify_thread_role("IL2CPP Threadpo", 120, "game"), ThreadRole::BackgroundHelper);
         assert_eq!(classify_thread_role("Thread-108", 20, "game"), ThreadRole::BackgroundHelper);
         assert_eq!(classify_thread_role("MIHOYO_NETWORK", 25, "game"), ThreadRole::BackgroundHelper);
+        assert_eq!(classify_thread_role("UnityChoreograp", 776, "game"), ThreadRole::EngineHeavyWorker);
+        assert_eq!(classify_thread_role("PreDownloadComb", 13957, "game"), ThreadRole::QuarantineLow);
+        assert_eq!(classify_thread_role("bdgp_1.4.173_2", 4845, "game"), ThreadRole::QuarantineLow);
         assert_eq!(classify_thread_role("CustomRenderX", 190, "custom"), ThreadRole::ActiveGeneric);
+    }
+
+    #[test]
+    fn exclusive_pinning_promotes_dual_unity_main_over_active_generic() {
+        let threads = vec![
+            ThreadInfo { tid: 101, ticks: 7457, role: ThreadRole::MainGameLoop, is_engine_worker_pool: false },
+            ThreadInfo { tid: 102, ticks: 5837, role: ThreadRole::MainGameLoop, is_engine_worker_pool: false },
+            ThreadInfo { tid: 103, ticks: 13957, role: ThreadRole::QuarantineLow, is_engine_worker_pool: false },
+            ThreadInfo { tid: 104, ticks: 5969, role: ThreadRole::ActiveGeneric, is_engine_worker_pool: false },
+        ];
+        assert_eq!(select_exclusive_tids(&threads, 2), vec![101, 102]);
+        assert_eq!(compute_low_little_mask(0b0011_1111), 0b0000_1111);
     }
 
     #[test]
