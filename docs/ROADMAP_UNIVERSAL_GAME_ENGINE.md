@@ -1,6 +1,6 @@
 # 🗺️ Roadmap: Universal Engine-Agnostic Game Engine, Modular Per-App Add-Ons & Zero-Leak Stealth
-> **Status**: `[📋 QUEUED — NEXT EXECUTION PHASE]`  
-> **Baseline**: `Lynx 7.0.0-RC580` / `LynxCompanion v3.4.185` + `Sol-Kernel-Virtues 4.19 R1.176+ #202`  
+> **Status**: `[🟡 FASE A, B, D SELESAI (v7.0.0-RC581) | FASE C DITUNDA | NEXT: TIKTOK SCROLL BLINK AUDIT & FIX (RC582)]`  
+> **Baseline Aktif**: `Lynx 7.0.0-RC581` / `LynxCompanion v3.4.186` (`f26e6209`) + `Sol-Kernel-Virtues 4.19 R1.177+ #203` (`b4eef8c28`)  
 > **Prinsip Utama**: *Zero-Bias, Zero-Hardcode, Multi-Engine + Emulator, Isolated Per-App Add-Ons, & Zero-Leak Financial/Anti-Cheat Stealth*
 
 ---
@@ -99,13 +99,20 @@ Seluruh boost performa kernel & `lynxd` berjalan *out-of-process* di level siste
 
 ## 📅 Tahapan Eksekusi & Kriteria Verifikasi
 
-1. **Fase A — Stealth Hardening & Path Isolation (`lynx_unlock.cpp`, `applist.rs`, `rules.rs`, `post-fs-data.sh`, `service.sh`)**:
-   - Tutup 4 celah stealth; uji buka **Livin' Mandiri, DANA, GoPay, Krom, SeaBank** untuk memastikan lolos bersih tanpa flag & `/proc/<pid>/maps` + `mountinfo` nol jejak.
-2. **Fase B — Auto-Discovery Engine (`rules.rs`) & Multi-Engine Scheduler (`game.rs`)**:
-   - Implementasi `category=GAME` + `/proc/<pid>/maps`, klasifikasi UE4/5/Cocos/Godot/SDL/Vulkan/Emulator, Anti-Cheat Safe Tier (`nice 0`), multi-vendor `score_game_engine_pid()`, Delta-Tick Adaptive Hot-Thread Promotion, serta Multi-SoC WiFi PSM.
-3. **Fase C — Modular Per-App Add-On Architecture (`addons/`) & UI Isolasi di `LynxCompanion`**:
-   - Bangun loader `/data/adb/lynx/addons/<id>/` terpisah untuk `wuwa`, `genshin`, `mlbb`, `pubg_ue`, dan `emulators` beserta auto-backup/restore & disclaimer risiko.
-4. **Fase D — Kernel Universal PID Pairing (`Sol-Kernel 4.19 R1.177` `[UPG-419-06]` + `lynxd`)**:
-   - Tambah sysctl `/proc/sys/kernel/sol_game_pid`, integrasikan dengan `lynxd`, verifikasi build `32MB` boot image & graceful fallback di kernel non-Sol.
-5. **Fase E — Uji Silang Lintas Game & Harian**:
-   - Verifikasi live pada Mobile Legends, Genshin Impact, game UE4/UE5 (WuWa/PUBG), Emulator/Custom Engine, serta uji regresi harian app perbankan/e-wallet Indonesia.
+1. **Fase A — Stealth Hardening & Path Isolation (`lynx_unlock.cpp`, `applist.rs`, `rules.rs`, `post-fs-data.sh`, `service.sh`)** — `[🟢 DONE — v7.0.0-RC581 LIVE VERIFIED]`:
+   - Penutupan celah stealth selesai & teruji di X698: `ovo.id` (`OVO_MAPS_LYNX=0`, `OVO_IN_UNLOCKER_LOG=0`), `MOUNT_LEAKS=0`, `SDCARD_APPLIST_EXISTS=NO`, `ZYGOTE64_DEL_FD=0`, `0` tombstone.
+2. **Fase B — Auto-Discovery Engine (`rules.rs`) & Multi-Engine Scheduler (`game.rs`)** — `[🟢 DONE — v7.0.0-RC581 LIVE VERIFIED]`:
+   - `dumpsys game`/`dumpsys package` + `/proc/<pid>/maps`, klasifikasi UE4/5/Cocos/Godot/SDL/Vulkan/Emulator, `ThreadRole::AntiCheatSafe` (`nice 0`), multi-vendor `score_game_engine_pid()`, Delta-Tick Adaptive (`compute_rank_ticks()`), & Multi-SoC WiFi PSM (`24/24` unit test ARM64 PASS).
+3. **Fase C — Modular Per-App Add-On Architecture (`addons/`) & UI Isolasi di `LynxCompanion`** — `[⏸️ DITUNDA / QUEUED]`:
+   - Ditunda sementara sesuai permintaan pengguna untuk memprioritaskan audit & perbaikan glitch layar berkedip pada scrolling TikTok (`7.0.0-RC582` + Kernel `R1.178`).
+4. **Fase D — Kernel Universal PID Pairing (`Sol-Kernel 4.19 R1.177` `[UPG-419-06]` + `lynxd`)** — `[🟢 DONE — v7.0.0-RC581 LIVE VERIFIED]`:
+   - Teruji live pada `com.mobile.legends` (`:UnityKillsMe` `SOL_GAME_PID=20142` -> reset `0` saat keluar game, `GX_TOP_APP_PID=20142`, `UnityMain` di Core `6-7`).
+5. **Prioritas Baru — Audit & Perbaikan TikTok / Short-Form Social Feed Screen-Blinking Glitch (`7.0.0-RC582` + `[UPG-419-08]`)** — `[🔴 IN AUDIT — SIAP EKSEKUSI]`:
+   - **Akar Masalah 1 — Regresi `5d23c59ec` (`7.0.0-RC535`) di `display.rs`**: Mengembalikan perilaku `is_social_feed` (TikTok, Reels, Instagram, X, Facebook) agar **turun `120Hz -> 60Hz`** setelah jendela sentuh `4.5–5.5 detik` (membatalkan fix `22463721` `RC407` yang mengunci `high_hz` stabil di social feed). Dampaknya, saat scrolling video TikTok lalu berhenti sebentar >4.5 detik, layar bolak-balik switch `120 <-> 60 Hz` (`42×` tercatat di `dmesg`).
+   - **Akar Masalah 2 — Kernel DSI VFP Stop/Restart VDO Blink (`mtk_dsi.c` + `arise_x698_419_defconfig`, `[UPG-419-08]`)**: Config nyasar `CONFIG_DRM_PANEL_DSI_K6T_38_0C_0A_DSC_VDO=y` (panel Xiaomi Redmi Note 11 Pro) ikut terkompilasi, mengaktifkan blok `#if defined (CONFIG_DRM_PANEL_DSI_K6T_38_0C_0A_DSC_VDO)` yang memanggil `mtk_dsi_send_switch_cmd_vfp()`. Karena panel asli X698 (`panel-nt36672c-fhdp-dsi-vdo-txd-boe-120hz-x697.c`) memiliki `send_mode = 0` (`LCM_SEND_IN_CMD`), cabang `else` mengeksekusi `mtk_dsi_stop_vdo_mode()` -> `mtk_dsi_start_vdo_mode()` + re-trigger mutex setiap kali refresh rate berubah, menyebabkan **kedipan/kedip blank sesaat pada video** (`42×` `mtk_dsi_send_switch_cmd_vfp i:0 -` di `dmesg` perangkat!).
+   - **Akar Masalah 3 — Pemicu Long-Uptime + Media/Fragmentasi**: Setelah pemakaian lama, `CMA/Normal zone` (`Order-4+` di `/proc/buddyinfo` hanya tersisa puluhan blok), ION `342.5 MB` (khususnya `mali_kbase` `216.6 MB`, `surfaceflinger` `143.2 MB`, `composer` `114.1 MB`, `trill` `72.5 MB`, `MtkOmxVdec` `38.6 MB`), `MTK_V4L2` `mtk_vdec_g_v_ctrl:2746 Error!! Cannot get param` saat pergantian video cepat (`H265 M21S`), `HWC missed frame count: 723`, serta SurfaceFlinger transisi `DEVICE <-> CLIENT` / PQ `MDP` + timeout idle `DisplayManager` memicu lebih banyak switch `120Hz <-> 60Hz` dan re-komposisi video.
+   - **Rencana Perbaikan 2-Lapis**:
+     - *Lynx `7.0.0-RC582` (`display.rs`)*: Pertahankan `high_hz` (atau target stabil bebas oscillation) saat `is_social_feed` aktif (`RC407` restore + `min_refresh_rate=high` sementara selama social-feed atau opsi per-app lock `120Hz`) + audit `scheduler`/`mem` long-uptime TikTok.
+     - *Sol-Kernel `R1.178` (`[UPG-419-08]`)*: Nonaktifkan `CONFIG_DRM_PANEL_DSI_K6T_38_0C_0A_DSC_VDO` (kembali ke seamless VFP porch update di `mtk_dsi_vdo_timing_change()` + guard `cmd_num == 0` di `mtk_dsi_send_switch_cmd_vfp()`), benahi warning `GET_PARAM_COLOR_DESC` pre-header di `mtk_vcodec_dec.c`, serta audit long-uptime VDEC/ION/PQ/Mali.
+6. **Fase E — Uji Silang Lintas Game & Harian**:
+   - Verifikasi live lanjutan pada Mobile Legends, Genshin Impact, UE4/UE5, Emulator, serta uji scrolling TikTok jangka panjang (uptime berjam-jam) bebas kedip/glitch.
