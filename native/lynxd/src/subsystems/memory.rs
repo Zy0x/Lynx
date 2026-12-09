@@ -35,6 +35,7 @@ impl MemoryController {
     }
 
     /// Universal RAM-tiered LMKD policy balancing daily app retention against low-RAM OOM safety.
+    /// Guarantees `0 < psi_partial_stall_ms < psi_complete_stall_ms < 1000` (AOSP `PSI_WINDOW_SIZE_MS`).
     pub fn lmkd_policy_for_ram(total_ram_mb: u64) -> LmkdPolicy {
         if total_ram_mb <= 3500 {
             LmkdPolicy {
@@ -51,7 +52,7 @@ impl MemoryController {
                 kill_heaviest_task: "true",
                 kill_timeout_ms: "100",
                 swap_free_low_percentage: "18",
-                psi_partial_stall_ms: "100",
+                psi_partial_stall_ms: "80",
                 psi_complete_stall_ms: "700",
                 thrashing_limit: "100",
                 thrashing_limit_decay: "10",
@@ -61,8 +62,8 @@ impl MemoryController {
                 kill_heaviest_task: "false",
                 kill_timeout_ms: "100",
                 swap_free_low_percentage: "12",
-                psi_partial_stall_ms: "150",
-                psi_complete_stall_ms: "1000",
+                psi_partial_stall_ms: "120",
+                psi_complete_stall_ms: "800",
                 thrashing_limit: "125",
                 thrashing_limit_decay: "10",
             }
@@ -71,8 +72,8 @@ impl MemoryController {
                 kill_heaviest_task: "false",
                 kill_timeout_ms: "100",
                 swap_free_low_percentage: "10",
-                psi_partial_stall_ms: "200",
-                psi_complete_stall_ms: "1200",
+                psi_partial_stall_ms: "150",
+                psi_complete_stall_ms: "850",
                 thrashing_limit: "150",
                 thrashing_limit_decay: "10",
             }
@@ -81,8 +82,8 @@ impl MemoryController {
                 kill_heaviest_task: "false",
                 kill_timeout_ms: "100",
                 swap_free_low_percentage: "8",
-                psi_partial_stall_ms: "250",
-                psi_complete_stall_ms: "1500",
+                psi_partial_stall_ms: "180",
+                psi_complete_stall_ms: "900",
                 thrashing_limit: "200",
                 thrashing_limit_decay: "10",
             }
@@ -924,28 +925,42 @@ mod tests {
         let p3 = MemoryController::lmkd_policy_for_ram(3000);
         assert_eq!(p3.kill_heaviest_task, "true");
         assert_eq!(p3.swap_free_low_percentage, "20");
+        assert_eq!(p3.psi_partial_stall_ms, "70");
         assert_eq!(p3.psi_complete_stall_ms, "700");
 
         let p4 = MemoryController::lmkd_policy_for_ram(4000);
         assert_eq!(p4.kill_heaviest_task, "true");
         assert_eq!(p4.swap_free_low_percentage, "18");
+        assert_eq!(p4.psi_partial_stall_ms, "80");
+        assert_eq!(p4.psi_complete_stall_ms, "700");
 
         let p6 = MemoryController::lmkd_policy_for_ram(6000);
         assert_eq!(p6.kill_heaviest_task, "false");
         assert_eq!(p6.swap_free_low_percentage, "12");
-        assert_eq!(p6.psi_complete_stall_ms, "1000");
+        assert_eq!(p6.psi_partial_stall_ms, "120");
+        assert_eq!(p6.psi_complete_stall_ms, "800");
 
         let p8 = MemoryController::lmkd_policy_for_ram(7800);
         assert_eq!(p8.kill_heaviest_task, "false");
         assert_eq!(p8.swap_free_low_percentage, "10");
-        assert_eq!(p8.psi_partial_stall_ms, "200");
-        assert_eq!(p8.psi_complete_stall_ms, "1200");
+        assert_eq!(p8.psi_partial_stall_ms, "150");
+        assert_eq!(p8.psi_complete_stall_ms, "850");
         assert_eq!(p8.thrashing_limit, "150");
 
         let p12 = MemoryController::lmkd_policy_for_ram(12000);
         assert_eq!(p12.kill_heaviest_task, "false");
         assert_eq!(p12.swap_free_low_percentage, "8");
-        assert_eq!(p12.psi_complete_stall_ms, "1500");
+        assert_eq!(p12.psi_partial_stall_ms, "180");
+        assert_eq!(p12.psi_complete_stall_ms, "900");
         assert_eq!(p12.thrashing_limit, "200");
+
+        // Invariant: AOSP PSI_WINDOW_SIZE_MS is 1000ms; threshold >= 1000ms makes kernel reject with -EINVAL
+        // and silently forces lmkd back to legacy cgroup v1 vmpressure!
+        for ram_mb in [2000u64, 3000, 4000, 6000, 7800, 12000, 16000] {
+            let p = MemoryController::lmkd_policy_for_ram(ram_mb);
+            let partial: u32 = p.psi_partial_stall_ms.parse().unwrap();
+            let complete: u32 = p.psi_complete_stall_ms.parse().unwrap();
+            assert!(partial > 0 && partial < complete && complete < 1000, "invalid PSI window for {ram_mb}MB: {partial}/{complete}");
+        }
     }
 }
