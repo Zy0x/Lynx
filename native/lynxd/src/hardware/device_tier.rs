@@ -191,13 +191,13 @@ impl DeviceTier {
         }
 
         // MountX MicroSD active gaming long-session protection:
-        // - MGLRU kernels (4.14 / 4.19 with lru_gen): sweet-spot wsf=75 + efk=24576 protects normal
-        //   zone against allocstall without over-waking kswapd or forcing ZRAM swap storms when >1.8GB RAM is free.
+        // - MGLRU kernels (4.14 / 4.19 with lru_gen): wider cushion wsf=125 + efk=49152 wakes kswapd
+        //   earlier during open-world streaming / region transitions without MemFree dropping to 35MB.
         // - Classic LRU kernels without MGLRU: wsf=65 + efk=24576 + swappiness=45 +
         //   vfs_cache_pressure=30 prevents kswapd thrashing while keeping enough contiguous order-4/8
         //   headroom for SurfaceFlinger ION allocations (verified zero allocstall & zero ION cache=0 stalls).
         if self.has_mountx_sd && matches!(profile, "extreme" | "performance" | "gaming" | "game") {
-            return if self.has_mglru { (75, 24576) } else { (65, 24576) };
+            return if self.has_mglru { (125, 49152) } else { (65, 24576) };
         }
 
         // Secondary microSD presence on full-duplex UFS/NVMe systems must not halve /data VM buffers.
@@ -655,8 +655,8 @@ mod tests {
 
         let ufs8g_sd = DeviceTier::classify_with_vm_caps(7812, Some(BlockDeviceType::Ufs), false, true, true, true);
         let ufs8g_sd_ext = ufs8g_sd.vm_profile_targets("extreme");
-        assert_eq!(ufs8g_sd_ext.watermark_scale_factor, 75);
-        assert_eq!(ufs8g_sd_ext.extra_free_kbytes, 24576);
+        assert_eq!(ufs8g_sd_ext.watermark_scale_factor, 125);
+        assert_eq!(ufs8g_sd_ext.extra_free_kbytes, 49152);
         assert_eq!(ufs8g_sd_ext.swappiness, 1);
         assert_eq!(ufs8g_sd_ext.vfs_cache_pressure, 40);
         assert_eq!(ufs8g_sd_ext.dirty_writeback_cs, 1500);

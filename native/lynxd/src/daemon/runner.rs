@@ -491,8 +491,8 @@ impl DaemonRunner {
                     } else if let Some(pid) = game_boost_pid {
                         crate::subsystems::GameController::optimize_pid(pid);
                     }
-                    // Keep periodic thread quarantine, noisy helper throttle, & multi-process child promotion lightweight (10s steady-state)
-                    // to catch late-spawning `:UnityKillsMe` / `:render` processes without starving combat.
+                    // Keep periodic thread quarantine, SystemUI priority yield, helper/push throttle, & child promotion sweeps lightweight
+                    Self::relax_systemui_for_game();
                     Self::throttle_noisy_helpers_for_game(game_boost_pkg.as_deref(), true);
                     game_boost_recheck_at = Some(now + 10);
                 }
@@ -604,6 +604,7 @@ impl DaemonRunner {
                 }
             } else if !in_exit_cooldown && !fg_is_transient_overlay && game_boost_active {
                 Self::throttle_noisy_helpers_for_game(None, false);
+                Self::shield_systemui();
                 crate::subsystems::GameController::game_off();
                 game_boost_active = false;
                 game_boost_pkg = None;
@@ -1359,22 +1360,20 @@ impl DaemonRunner {
         (soft_trim, hard_evict, mem_free_kb, mem_avail_kb, swap_free_kb)
     }
 
-    /// Protects SystemUI (com.android.systemui) and elevates its UI thread and RenderThread
-    /// to eliminate notification shade and status bar stutter when many notifications are active.
-    pub fn shield_systemui() {
+    fn apply_systemui_priorities(yield_for_game: bool) {
         if let Some(pid) = crate::subsystems::GameController::find_pid_for_package("com.android.systemui") {
-            // 1. Elevate Main UI thread priority to nice -10
+            let main_prio = if yield_for_game { 0 } else { -10 };
             #[cfg(unix)]
             unsafe {
-                setpriority(0, pid, -10);
+                setpriority(0, pid, main_prio);
             }
             #[cfg(not(unix))]
             {
                 let pid_str = pid.to_string();
-                let _ = std::process::Command::new("renice").args(&["-n", "-10", "-p", &pid_str]).output();
+                let prio_str = main_prio.to_string();
+                let _ = std::process::Command::new("renice").args(&["-n", &prio_str, "-p", &pid_str]).output();
             }
 
-            // 2. Scan child tasks (RenderThread, wmshell.anim, hwuiTask)
             if let Ok(entries) = std::fs::read_dir(format!("/proc/{}/task", pid)) {
                 for entry in entries.flatten() {
                     let comm_path = entry.path().join("comm");
@@ -1383,36 +1382,52 @@ impl DaemonRunner {
                         let tid_str = entry.file_name().to_string_lossy().to_string();
                         #[allow(unused_variables)]
                         if let Ok(tid) = tid_str.parse::<u32>() {
-                            let prio = if comm_trim == "RenderThread" {
-                                Some(-16)
-                            } else if comm_trim.starts_with("wmshell.anim") || comm_trim.starts_with("wmshell.main") {
-                                Some(-10)
+                            let is_ui_worker = comm_trim == "RenderThread"
+                                || comm_trim.starts_with("wmshell.anim")
+                                || comm_trim.starts_with("wmshell.main")
+                                || comm_trim.starts_with("hwuiTask");
+                            if !is_ui_worker {
+                                continue;
+                            }
+                            let p = if yield_for_game {
+                                0
+                            } else if comm_trim == "RenderThread" {
+                                -16
                             } else if comm_trim.starts_with("hwuiTask") {
-                                Some(-8)
+                                -8
                             } else {
-                                None
+                                -10
                             };
 
-                            if let Some(p) = prio {
-                                #[cfg(unix)]
-                                unsafe {
-                                    setpriority(0, tid, p);
-                                }
-                                #[cfg(not(unix))]
-                                {
-                                    let p_str = p.to_string();
-                                    let _ = std::process::Command::new("renice").args(&["-n", &p_str, "-p", &tid_str]).output();
-                                }
+                            #[cfg(unix)]
+                            unsafe {
+                                setpriority(0, tid, p);
+                            }
+                            #[cfg(not(unix))]
+                            {
+                                let p_str = p.to_string();
+                                let _ = std::process::Command::new("renice").args(&["-n", &p_str, "-p", &tid_str]).output();
                             }
                         }
                     }
                 }
             }
 
-            // 3. Ensure OOM immunity
             let oom_path = format!("/proc/{}/oom_score_adj", pid);
             let _ = std::fs::write(&oom_path, "-1000");
         }
+    }
+
+    /// Protects SystemUI (com.android.systemui) and elevates its UI thread and RenderThread
+    /// to eliminate notification shade and status bar stutter when many notifications are active.
+    pub fn shield_systemui() {
+        Self::apply_systemui_priorities(false);
+    }
+
+    /// Relaxes SystemUI priorities to normal (`nice=0`, keeping OOM `-1000`) while gaming so
+    /// incoming notification shade redraws never preempt active game render threads on Big cores.
+    pub fn relax_systemui_for_game() {
+        Self::apply_systemui_priorities(true);
     }
 
     fn read_uptime_secs() -> Option<f64> {
@@ -1664,15 +1679,30 @@ impl DaemonRunner {
         })
     }
 
-    /// Soft-throttles noisy background helpers into `/dev/cpuctl/system-background` (`nice=10`,
-    /// `IOPRIO_BE_LOWEST`) while active gaming is engaged, and reverses cleanly on game exit.
+    /// Identifies user-space background apps (`oom_adj >= 100`) woken by push notifications
+    /// during active gameplay (e.g. Facebook, WhatsApp, Nagram) while preserving audio/system/game.
+    pub(crate) fn is_game_bg_wake_app(
+        oom_adj: i32,
+        cmdline: &str,
+        active_fg_pkg: Option<&str>,
+    ) -> bool {
+        if oom_adj < 100 || Self::is_noisy_game_helper(cmdline, active_fg_pkg) {
+            return false;
+        }
+        let proc_name = cmdline.split('\0').next().unwrap_or("").trim();
+        if proc_name.is_empty() || !proc_name.contains('.') {
+            return false;
+        }
+        let lower = cmdline.replace('\0', " ").to_ascii_lowercase();
+        !Self::is_bg_sanitizer_exempt(&lower, active_fg_pkg)
+    }
+
+    /// Soft-throttles noisy helpers into `/dev/cpuctl/system-background` and push-woken background
+    /// apps into `/dev/cpuctl/background` (`nice=10`, `IOPRIO_BE_LOWEST`) while gaming is engaged.
     pub fn throttle_noisy_helpers_for_game(active_fg_pkg: Option<&str>, engage: bool) -> usize {
-        let target_cg = if engage {
-            std::path::Path::new("/dev/cpuctl/system-background/cgroup.procs")
-        } else {
-            std::path::Path::new("/dev/cpuctl/cgroup.procs")
-        };
-        let cg_exists = target_cg.exists();
+        let sysbg_cg = std::path::Path::new("/dev/cpuctl/system-background/cgroup.procs");
+        let bg_cg = std::path::Path::new("/dev/cpuctl/background/cgroup.procs");
+        let root_cg = std::path::Path::new("/dev/cpuctl/cgroup.procs");
         let mut adjusted = 0usize;
 
         let Ok(entries) = std::fs::read_dir("/proc") else {
@@ -1692,7 +1722,17 @@ impl DaemonRunner {
             let Ok(cmdline) = std::fs::read_to_string(path.join("cmdline")) else {
                 continue;
             };
-            if !Self::is_noisy_game_helper(&cmdline, active_fg_pkg) {
+            let is_helper = Self::is_noisy_game_helper(&cmdline, active_fg_pkg);
+            let is_wake_app = if !is_helper {
+                let oom_adj = std::fs::read_to_string(path.join("oom_score_adj"))
+                    .ok()
+                    .and_then(|s| s.trim().parse::<i32>().ok())
+                    .unwrap_or(0);
+                Self::is_game_bg_wake_app(oom_adj, &cmdline, active_fg_pkg)
+            } else {
+                false
+            };
+            if !is_helper && !is_wake_app {
                 continue;
             }
             if engage {
@@ -1701,14 +1741,18 @@ impl DaemonRunner {
                     let _ = setpriority(0, pid, 10);
                 }
                 Self::set_be_lowest_ioprio(pid as i64);
+                let target = if is_helper { sysbg_cg } else { bg_cg };
+                if target.exists() {
+                    let _ = std::fs::write(target, format!("{}\n", pid));
+                }
             } else {
                 #[cfg(unix)]
                 unsafe {
                     let _ = setpriority(0, pid, 0);
                 }
-            }
-            if cg_exists {
-                let _ = std::fs::write(target_cg, format!("{}\n", pid));
+                if root_cg.exists() {
+                    let _ = std::fs::write(root_cg, format!("{}\n", pid));
+                }
             }
             adjusted += 1;
         }
@@ -2022,6 +2066,17 @@ mod tests {
         assert!(!DaemonRunner::is_noisy_game_helper("com.android.systemui\0", None));
         assert!(!DaemonRunner::is_noisy_game_helper("audioserver\0", None));
         assert!(!DaemonRunner::is_noisy_game_helper("com.google.android.gms\0", Some("com.google.android.gms")));
+    }
+
+    #[test]
+    fn test_game_bg_wake_app_filter_throttles_push_apps_and_protects_game_audio_system() {
+        assert!(DaemonRunner::is_game_bg_wake_app(700, "com.facebook.katana\0", Some("com.miHoYo.GenshinImpact")));
+        assert!(DaemonRunner::is_game_bg_wake_app(250, "com.whatsapp\0", Some("com.miHoYo.GenshinImpact")));
+        assert!(!DaemonRunner::is_game_bg_wake_app(0, "com.miHoYo.GenshinImpact\0", Some("com.miHoYo.GenshinImpact")));
+        assert!(!DaemonRunner::is_game_bg_wake_app(700, "com.miHoYo.GenshinImpact\0", Some("com.miHoYo.GenshinImpact")));
+        assert!(!DaemonRunner::is_game_bg_wake_app(900, "com.android.systemui\0", None));
+        assert!(!DaemonRunner::is_game_bg_wake_app(-900, "com.noir.lynx\0", None));
+        assert!(!DaemonRunner::is_game_bg_wake_app(700, "audioserver\0", None));
     }
 }
 

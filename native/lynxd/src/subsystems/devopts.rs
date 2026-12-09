@@ -11,6 +11,7 @@ const BLURS_MODE_MARKER: &str = "/data/adb/lynx/devopts_blurs_mode";
 const GAME_BG_LIMIT_ORIG_PATH: &str = "/dev/lynx_orig_bg_limit";
 const GAME_BLURS_ACTIVE_PATH: &str = "/dev/lynx_auto_blurs_game";
 const GAME_HEADS_UP_ORIG_PATH: &str = "/data/adb/lynx/game_orig_heads_up";
+const GAME_DND_ORIG_PATH: &str = "/data/adb/lynx/game_dnd_orig";
 const NULL_SENTINEL: &str = "__NULL__";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -452,11 +453,35 @@ impl DevOptsController {
         true
     }
 
+    pub(crate) fn build_dnd_restore_command(saved: &str) -> String {
+        match saved.trim() {
+            "1" => "cmd notification set_dnd priority 2>/dev/null || settings put global zen_mode 1 2>/dev/null".to_string(),
+            "2" => "cmd notification set_dnd none 2>/dev/null || settings put global zen_mode 2 2>/dev/null".to_string(),
+            "3" => "cmd notification set_dnd alarms 2>/dev/null || settings put global zen_mode 3 2>/dev/null".to_string(),
+            _ => "cmd notification set_dnd off 2>/dev/null || settings put global zen_mode 0 2>/dev/null".to_string(),
+        }
+    }
+
+    fn restore_game_dnd_if_saved() -> bool {
+        let Ok(orig_dnd) = fs::read_to_string(GAME_DND_ORIG_PATH) else {
+            return false;
+        };
+        let cmd = Self::build_dnd_restore_command(&orig_dnd);
+        let _ = Self::run_shell_ok(&cmd);
+        let _ = fs::remove_file(GAME_DND_ORIG_PATH);
+        true
+    }
+
     pub fn recover_stale_game_overrides_on_boot() {
-        if !Path::new("/dev/lynx_active_game").exists() && Path::new(GAME_HEADS_UP_ORIG_PATH).exists() {
-            if Self::restore_game_heads_up_if_saved() {
+        if !Path::new("/dev/lynx_active_game").exists() {
+            if Path::new(GAME_HEADS_UP_ORIG_PATH).exists() && Self::restore_game_heads_up_if_saved() {
                 crate::utils::Logger::info(
                     "[DEVOPTS] Recovered stale heads-up notification setting from previous unexpected exit.",
+                );
+            }
+            if Path::new(GAME_DND_ORIG_PATH).exists() && Self::restore_game_dnd_if_saved() {
+                crate::utils::Logger::info(
+                    "[DEVOPTS] Recovered stale DND zen_mode setting from previous unexpected exit.",
                 );
             }
         }
@@ -481,6 +506,26 @@ impl DevOptsController {
                 let _ = fs::write(GAME_HEADS_UP_ORIG_PATH, Self::normalize_setting_read(&cur));
             }
             let _ = Self::run_shell_ok("settings put global heads_up_notifications_enabled 0 2>/dev/null");
+
+            if !Path::new(GAME_DND_ORIG_PATH).exists() {
+                let cur_dnd = Self::run_stdout("settings", &["get", "global", "zen_mode"])
+                    .unwrap_or_default();
+                let norm_dnd = Self::normalize_setting_read(&cur_dnd);
+                let _ = fs::create_dir_all("/data/adb/lynx");
+                let _ = fs::write(GAME_DND_ORIG_PATH, &norm_dnd);
+                if matches!(norm_dnd.as_str(), "0" | NULL_SENTINEL | "") {
+                    let _ = Self::run_shell_ok(
+                        "cmd notification set_dnd alarms 2>/dev/null || settings put global zen_mode 3 2>/dev/null",
+                    );
+                }
+            } else if matches!(
+                fs::read_to_string(GAME_DND_ORIG_PATH).ok().as_deref().map(str::trim),
+                Some("0" | NULL_SENTINEL | "")
+            ) {
+                let _ = Self::run_shell_ok(
+                    "cmd notification set_dnd alarms 2>/dev/null || settings put global zen_mode 3 2>/dev/null",
+                );
+            }
         }
 
         let limit = ConfigStore::get("devopts.game_bg_process_limit")
@@ -502,6 +547,7 @@ impl DevOptsController {
 
     pub fn restore_game_exit() {
         let _ = Self::restore_game_heads_up_if_saved();
+        let _ = Self::restore_game_dnd_if_saved();
 
         if let Ok(orig_blurs) = fs::read_to_string(GAME_BLURS_ACTIVE_PATH) {
             let val = orig_blurs.trim();
@@ -910,6 +956,15 @@ mod tests {
             DevOptsController::build_heads_up_restore_command(NULL_SENTINEL),
             "settings delete global heads_up_notifications_enabled 2>/dev/null"
         );
+    }
+
+    #[test]
+    fn dnd_restore_command_maps_all_zen_modes_cleanly() {
+        assert!(DevOptsController::build_dnd_restore_command("0\n").contains("set_dnd off"));
+        assert!(DevOptsController::build_dnd_restore_command(NULL_SENTINEL).contains("zen_mode 0"));
+        assert!(DevOptsController::build_dnd_restore_command("1").contains("set_dnd priority"));
+        assert!(DevOptsController::build_dnd_restore_command("2").contains("set_dnd none"));
+        assert!(DevOptsController::build_dnd_restore_command("3").contains("set_dnd alarms"));
     }
 
     #[test]
