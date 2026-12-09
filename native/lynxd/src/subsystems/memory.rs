@@ -392,14 +392,45 @@ impl MemoryController {
         Self::evict_cached_processes_filtered(None)
     }
 
-    /// Safely evicts idle background cached processes (`oom_score_adj >= min_oom_adj.max(900)`)
+    fn is_protected_from_game_evict(cmdline_lower: &str, protected_pkg_lower: &str) -> bool {
+        let is_self = cmdline_lower.contains("lynxd") || cmdline_lower.contains("com.noir.lynx");
+        let is_critical_ui = cmdline_lower.contains("com.android.systemui")
+            || cmdline_lower.contains("inputmethod")
+            || cmdline_lower.contains("gboard")
+            || cmdline_lower.contains("latinime")
+            || cmdline_lower.contains("swiftkey")
+            || cmdline_lower.contains("com.android.phone")
+            || cmdline_lower.contains("com.android.telecom")
+            || cmdline_lower.contains("launcher")
+            || cmdline_lower.contains("trebuchet");
+        let is_game = !protected_pkg_lower.is_empty() && cmdline_lower.contains(protected_pkg_lower);
+        is_self || is_critical_ui || is_game
+    }
+
+    fn read_proc_rss_kb(proc_path: &std::path::Path) -> u64 {
+        let Ok(status) = std::fs::read_to_string(proc_path.join("status")) else {
+            return 0;
+        };
+        for line in status.lines() {
+            if let Some(rest) = line.strip_prefix("VmRSS:") {
+                if let Some(kb_str) = rest.split_whitespace().next() {
+                    if let Ok(kb) = kb_str.parse::<u64>() {
+                        return kb;
+                    }
+                }
+            }
+        }
+        0
+    }
+
+    /// Safely evicts idle background cached/heavy processes (`oom_score_adj >= min_oom_adj.max(500)`)
     /// using direct native kernel signals (`SIGKILL`), identical to Android AOSP LMKD.
-    /// Shields `protected_pkg` as well as critical SystemUI, IME, and Lynx processes across all OEMs.
+    /// Shields `protected_pkg` as well as critical SystemUI, IME, launcher, telephony, and Lynx processes across all OEMs.
     pub fn evict_cached_processes_with_min_adj(
         protected_pkg: Option<&str>,
         min_oom_adj: i32,
     ) -> usize {
-        let min_adj = min_oom_adj.max(900);
+        let min_adj = min_oom_adj.max(500);
         let mut evicted = 0;
         let protected = protected_pkg.unwrap_or("").trim().to_lowercase();
         if let Ok(entries) = std::fs::read_dir("/proc") {
@@ -412,19 +443,10 @@ impl MemoryController {
                             let oom_path = path.join("oom_score_adj");
                             if let Ok(content) = std::fs::read_to_string(&oom_path) {
                                 if let Ok(score) = content.trim().parse::<i32>() {
-                                    // >= 900 are Android CACHED_APP processes ONLY
-                                    // Foreground active app has score=0, visible=100, audio=200
                                     if score >= min_adj {
                                         let is_safe = if let Ok(cmd) = std::fs::read_to_string(path.join("cmdline")) {
                                             let clean = cmd.replace('\0', " ").to_lowercase();
-                                            let is_self = clean.contains("lynxd") || clean.contains("com.noir.lynx");
-                                            let is_critical_ui = clean.contains("com.android.systemui")
-                                                || clean.contains("inputmethod")
-                                                || clean.contains("gboard")
-                                                || clean.contains("latinime")
-                                                || clean.contains("swiftkey");
-                                            let is_game = !protected.is_empty() && clean.contains(&protected);
-                                            !is_self && !is_critical_ui && !is_game
+                                            !Self::is_protected_from_game_evict(&clean, &protected)
                                         } else {
                                             false
                                         };
@@ -445,6 +467,123 @@ impl MemoryController {
             }
         }
         evicted
+    }
+
+    /// Non-destructively offloads cold anonymous pages of heavy background apps
+    /// (`oom_score_adj >= min_oom_adj.max(500)`, `VmRSS >= min_rss_mb`) into ZRAM via
+    /// `/proc/<pid>/reclaim` (`"anon"`) so foreground games keep file cache without killing BG apps.
+    pub fn reclaim_heavy_bg_anon_for_game(
+        protected_pkg: Option<&str>,
+        min_oom_adj: i32,
+        min_rss_mb: u64,
+    ) -> (usize, u64) {
+        let min_adj = min_oom_adj.max(500);
+        let min_rss_kb = min_rss_mb.saturating_mul(1024);
+        let protected = protected_pkg.unwrap_or("").trim().to_lowercase();
+        let mut reclaimed_procs = 0usize;
+        let mut targeted_rss_mb = 0u64;
+
+        let Ok(entries) = std::fs::read_dir("/proc") else {
+            return (0, 0);
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Some(pid) = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .and_then(|n| n.parse::<i32>().ok())
+            else {
+                continue;
+            };
+            if pid <= 1000 {
+                continue;
+            }
+            let reclaim_path = path.join("reclaim");
+            if !reclaim_path.exists() {
+                continue;
+            }
+            let Ok(adj_str) = std::fs::read_to_string(path.join("oom_score_adj")) else {
+                continue;
+            };
+            let Ok(score) = adj_str.trim().parse::<i32>() else {
+                continue;
+            };
+            if score < min_adj {
+                continue;
+            }
+            let Ok(cmd) = std::fs::read_to_string(path.join("cmdline")) else {
+                continue;
+            };
+            let clean = cmd.replace('\0', " ").to_lowercase();
+            if Self::is_protected_from_game_evict(&clean, &protected) {
+                continue;
+            }
+            let rss_kb = Self::read_proc_rss_kb(&path);
+            if rss_kb < min_rss_kb {
+                continue;
+            }
+            if std::fs::write(&reclaim_path, "anon\n").is_ok() {
+                reclaimed_procs += 1;
+                targeted_rss_mb = targeted_rss_mb.saturating_add(rss_kb / 1024);
+            }
+        }
+        (reclaimed_procs, targeted_rss_mb)
+    }
+
+    /// Last-resort eviction under critical game RAM/PSI pressure when no `adj >= 700`
+    /// cached processes remain: evicts heavy background hogs (`adj >= 500`, `VmRSS >= min_rss_mb`).
+    pub fn evict_heavy_bg_hogs_for_game(
+        protected_pkg: Option<&str>,
+        min_rss_mb: u64,
+    ) -> (usize, u64) {
+        let min_rss_kb = min_rss_mb.saturating_mul(1024);
+        let protected = protected_pkg.unwrap_or("").trim().to_lowercase();
+        let mut evicted = 0usize;
+        let mut freed_rss_mb = 0u64;
+
+        let Ok(entries) = std::fs::read_dir("/proc") else {
+            return (0, 0);
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Some(pid) = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .and_then(|n| n.parse::<i32>().ok())
+            else {
+                continue;
+            };
+            if pid <= 1000 {
+                continue;
+            }
+            let Ok(adj_str) = std::fs::read_to_string(path.join("oom_score_adj")) else {
+                continue;
+            };
+            let Ok(score) = adj_str.trim().parse::<i32>() else {
+                continue;
+            };
+            if score < 500 {
+                continue;
+            }
+            let Ok(cmd) = std::fs::read_to_string(path.join("cmdline")) else {
+                continue;
+            };
+            let clean = cmd.replace('\0', " ").to_lowercase();
+            if Self::is_protected_from_game_evict(&clean, &protected) {
+                continue;
+            }
+            let rss_kb = Self::read_proc_rss_kb(&path);
+            if rss_kb < min_rss_kb {
+                continue;
+            }
+            unsafe {
+                if kill(pid, 9) == 0 {
+                    evicted += 1;
+                    freed_rss_mb = freed_rss_mb.saturating_add(rss_kb / 1024);
+                }
+            }
+        }
+        (evicted, freed_rss_mb)
     }
 
     /// Safely evicts idle background cached processes (oom_score_adj >= 900)

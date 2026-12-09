@@ -157,6 +157,7 @@ impl DaemonRunner {
         let mut game_boost_recheck_at: Option<u64> = None;
         let mut game_mem_guard_at: Option<u64> = None;
         let mut last_am_kill_all_at: u64 = 0;
+        let mut last_bg_reclaim_at: u64 = 0;
         let mut last_bg_sanitize_ts = 0u64;
         let mut last_boot_relief_ts = 0u64;
         let mut last_maintenance_ts = SystemTime::now()
@@ -527,6 +528,9 @@ impl DaemonRunner {
                         let cpu_psi = std::fs::read_to_string("/proc/pressure/cpu")
                             .ok()
                             .and_then(|s| Self::parse_cpu_psi_some_avg10(&s));
+                        let mem_psi = std::fs::read_to_string("/proc/pressure/memory")
+                            .ok()
+                            .and_then(|s| Self::parse_mem_psi_avg10(&s));
                         let load_per_cpu = if cpu_psi.is_none() {
                             std::fs::read_to_string("/proc/loadavg")
                                 .ok()
@@ -547,18 +551,57 @@ impl DaemonRunner {
                             mem_avail_pct,
                             total_ram_mb,
                         );
+                        let (mem_psi_soft, mem_psi_hard) = Self::should_guard_game_mem_psi(
+                            mem_psi,
+                            mem_avail_pct,
+                            total_ram_mb,
+                        );
 
-                        let is_critical = ram_hard || cpu_hard;
-                        let is_pressure = is_critical || ram_soft || cpu_soft;
+                        let is_critical = ram_hard || cpu_hard || mem_psi_hard;
+                        let is_pressure = is_critical || ram_soft || cpu_soft || mem_psi_soft;
                         if is_pressure {
                             triggered = true;
+                            let reclaim_rss_mb = if total_ram_mb > 0 && total_ram_mb <= 6500 {
+                                192
+                            } else {
+                                256
+                            };
+                            let evict_hog_rss_mb = if total_ram_mb > 0 && total_ram_mb <= 6500 {
+                                256
+                            } else {
+                                384
+                            };
+                            let (reclaimed_bg, reclaimed_mb) =
+                                if swap_free_kb > 512 * 1024 && now.saturating_sub(last_bg_reclaim_at) >= 45 {
+                                    let res = crate::subsystems::MemoryController::reclaim_heavy_bg_anon_for_game(
+                                        game_boost_pkg.as_deref(),
+                                        500,
+                                        reclaim_rss_mb,
+                                    );
+                                    if res.0 > 0 {
+                                        last_bg_reclaim_at = now;
+                                    }
+                                    res
+                                } else {
+                                    (0, 0)
+                                };
                             let min_adj = if is_critical { 700 } else { 900 };
                             let evicted = crate::subsystems::MemoryController::evict_cached_processes_with_min_adj(
                                 game_boost_pkg.as_deref(),
                                 min_adj,
                             );
+                            let (heavy_evicted, heavy_freed_mb) =
+                                if is_critical && evicted == 0 && (ram_hard || mem_psi_hard) {
+                                    crate::subsystems::MemoryController::evict_heavy_bg_hogs_for_game(
+                                        game_boost_pkg.as_deref(),
+                                        evict_hog_rss_mb,
+                                    )
+                                } else {
+                                    (0, 0)
+                                };
+                            let total_evicted = evicted + heavy_evicted;
                             let did_am = Self::should_invoke_am_kill_all(
-                                evicted,
+                                total_evicted,
                                 now,
                                 last_am_kill_all_at,
                                 is_critical,
@@ -567,23 +610,30 @@ impl DaemonRunner {
                                 let _ = std::process::Command::new("am").arg("kill-all").output();
                                 last_am_kill_all_at = now;
                             }
-                            evicted_any = evicted > 0 || did_am;
+                            evicted_any = reclaimed_bg > 0 || total_evicted > 0 || did_am;
                             if evicted_any {
                                 let label = if is_critical { "CRITICAL" } else { "PRESSURE" };
                                 crate::utils::Logger::info(&format!(
-                                    "[GAME-PRESSURE-GUARD] {} (ram_hard={}, cpu_hard={}, ram_soft={}, cpu_soft={}, MemFree={}MB, MemAvail={}MB, SwapFree={}MB, cpu_psi={:?}, load_per_cpu={:?}) -> evicted={}(>={}) am_sync={}",
+                                    "[GAME-PRESSURE-GUARD] {} (ram_hard={}, cpu_hard={}, mem_psi_hard={}, ram_soft={}, cpu_soft={}, mem_psi_soft={}, MemFree={}MB, MemAvail={}MB, SwapFree={}MB, cpu_psi={:?}, mem_psi={:?}, load_per_cpu={:?}) -> reclaimed_bg={}({}MB) evicted={}(>={}) heavy_evicted={}({}MB) am_sync={}",
                                     label,
                                     ram_hard,
                                     cpu_hard,
+                                    mem_psi_hard,
                                     ram_soft,
                                     cpu_soft,
+                                    mem_psi_soft,
                                     mem_free_kb / 1024,
                                     mem_avail_kb / 1024,
                                     swap_free_kb / 1024,
                                     cpu_psi,
+                                    mem_psi,
                                     load_per_cpu,
+                                    reclaimed_bg,
+                                    reclaimed_mb,
                                     evicted,
                                     min_adj,
+                                    heavy_evicted,
+                                    heavy_freed_mb,
                                     did_am
                                 ));
                             }
@@ -607,6 +657,7 @@ impl DaemonRunner {
                 game_boost_recheck_at = None;
                 game_mem_guard_at = None;
                 last_am_kill_all_at = 0;
+                last_bg_reclaim_at = 0;
             }
 
             // Maintain or cleanly restore the universal 60s cold-boot Big-Core thermal burst window
@@ -1306,6 +1357,57 @@ impl DaemonRunner {
             }
         }
         None
+    }
+
+    /// Parses Linux `/proc/pressure/memory` (`some avg10=X`, `full avg10=Y`).
+    pub(crate) fn parse_mem_psi_avg10(content: &str) -> Option<(f32, f32)> {
+        let mut some_val: Option<f32> = None;
+        let mut full_val: Option<f32> = None;
+        for line in content.lines() {
+            let trimmed = line.trim();
+            let target = if trimmed.starts_with("some ") {
+                Some(&mut some_val)
+            } else if trimmed.starts_with("full ") {
+                Some(&mut full_val)
+            } else {
+                None
+            };
+            if let Some(slot) = target {
+                for tok in trimmed.split_whitespace() {
+                    if let Some(val) = tok.strip_prefix("avg10=") {
+                        if let Ok(parsed) = val.parse::<f32>() {
+                            *slot = Some(parsed);
+                        }
+                    }
+                }
+            }
+        }
+        match (some_val, full_val) {
+            (Some(s), Some(f)) => Some((s, f)),
+            (Some(s), None) => Some((s, 0.0)),
+            (None, Some(f)) => Some((f, f)),
+            (None, None) => None,
+        }
+    }
+
+    /// Universal Memory-PSI pressure classifier during gameplay (detects page-cache/reclaim thrash
+    /// even when `MemAvailable` looks high due to reclaimable file cache).
+    pub(crate) fn should_guard_game_mem_psi(
+        mem_psi: Option<(f32, f32)>,
+        mem_avail_pct: u64,
+        total_ram_mb: u64,
+    ) -> (bool, bool) {
+        let Some((some, full)) = mem_psi else {
+            return (false, false);
+        };
+        let hard_avail_gate = if total_ram_mb > 0 && total_ram_mb <= 4500 {
+            32
+        } else {
+            26
+        };
+        let hard = full >= 2.0 || (some >= 6.0 && mem_avail_pct < hard_avail_gate);
+        let soft = hard || some >= 2.5 || full >= 0.8;
+        (soft, hard)
     }
 
     /// Parses 1-minute load average from Linux `/proc/loadavg`.
@@ -2099,6 +2201,20 @@ mod tests {
         assert!(DaemonRunner::should_invoke_am_kill_all(0, 1050, 0, true));
         assert!(!DaemonRunner::should_invoke_am_kill_all(0, 1100, 1050, true));
         assert!(DaemonRunner::should_invoke_am_kill_all(0, 1175, 1050, true));
+    }
+
+    #[test]
+    fn test_mem_psi_pressure_guard_detects_reclaim_thrash() {
+        let sample = "some avg10=4.80 avg60=5.12 avg300=4.19 total=49895002\nfull avg10=2.12 avg60=2.42 avg300=2.04 total=22449444\n";
+        assert_eq!(DaemonRunner::parse_mem_psi_avg10(sample), Some((4.80, 2.12)));
+        // Calm idle
+        assert_eq!(DaemonRunner::should_guard_game_mem_psi(Some((0.40, 0.05)), 35, 7027), (false, false));
+        // Moderate file thrash -> non-destructive BG ZRAM offload
+        assert_eq!(DaemonRunner::should_guard_game_mem_psi(Some((2.80, 0.30)), 28, 7027), (true, false));
+        // Critical reclaim stall matching observed Genshin telemetry (full >= 2.0)
+        assert_eq!(DaemonRunner::should_guard_game_mem_psi(Some((4.80, 2.12)), 21, 7027), (true, true));
+        // High some + low avail on 8GB/7GB tier
+        assert_eq!(DaemonRunner::should_guard_game_mem_psi(Some((6.20, 1.10)), 22, 7027), (true, true));
     }
 }
 
