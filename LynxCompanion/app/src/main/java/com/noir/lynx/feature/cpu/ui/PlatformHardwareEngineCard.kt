@@ -104,17 +104,18 @@ fun PlatformHardwareEngineCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                    val tileBg = if (isExpanded) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+                    val tileFg = if (isExpanded) MaterialTheme.colorScheme.onPrimaryContainer else TextSecondary
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = primaryAccent.copy(alpha = 0.12f),
-                        border = BorderStroke(0.6.dp, primaryAccent.copy(alpha = 0.25f)),
+                        color = tileBg,
                         modifier = Modifier.size(38.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.Tune,
                                 contentDescription = null,
-                                tint = primaryAccent,
+                                tint = tileFg,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -130,21 +131,20 @@ fun PlatformHardwareEngineCard(
                             )
                             Surface(
                                 shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh
                             ) {
                                 Text(
                                     text = platformLabel,
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
                                     color = TextSecondary,
                                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                 )
                             }
                         }
                         Text(
-                            text = if (isExpanded) "Kontrol bus memori, sentuhan, dan proteksi termal" else "Ketuk untuk mengatur akselerasi chipset & inspeksi node",
-                            fontSize = 11.sp,
+                            text = if (isExpanded) "Kontrol bus memori, respons sentuh, dan batas termal" else "Bus memori, respons sentuh, & proteksi suhu",
+                            fontSize = 11.5.sp,
                             color = TextSecondary,
                             modifier = Modifier.padding(top = 2.dp)
                         )
@@ -354,7 +354,7 @@ fun PlatformHardwareEngineCard(
                                     Text(
                                         text = liveBusTelemetryText,
                                         color = TextSecondary,
-                                        fontSize = 10.5.sp,
+                                        fontSize = 11.sp,
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -390,15 +390,17 @@ fun PlatformHardwareEngineCard(
                                         ) {
                                             rowOpts.forEach { opt ->
                                                 val isSelected = activeBusProfile == opt.key
+                                                val optFg = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else TextPrimary
+                                                val optSubFg = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f) else TextSecondary
                                                 Box(
                                                     modifier = Modifier
                                                         .weight(1f)
                                                         .heightIn(min = 48.dp)
                                                         .clip(RoundedCornerShape(8.dp))
-                                                        .background(if (isSelected) opt.color.copy(alpha = 0.12f) else Color.Transparent)
+                                                        .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
                                                         .border(
-                                                            width = if (isSelected) 0.8.dp else 0.dp,
-                                                            color = if (isSelected) opt.color.copy(alpha = 0.38f) else Color.Transparent,
+                                                            width = if (isSelected) 0.9.dp else 0.dp,
+                                                            color = if (isSelected) opt.color.copy(alpha = 0.48f) else Color.Transparent,
                                                             shape = RoundedCornerShape(8.dp)
                                                         )
                                                         .clickable {
@@ -414,7 +416,7 @@ fun PlatformHardwareEngineCard(
                                                     ) {
                                                         Text(
                                                             text = opt.label,
-                                                            color = if (isSelected) opt.color else TextPrimary,
+                                                            color = optFg,
                                                             fontSize = 11.5.sp,
                                                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                                             maxLines = 1,
@@ -422,7 +424,7 @@ fun PlatformHardwareEngineCard(
                                                         )
                                                         Text(
                                                             text = opt.subHint,
-                                                            color = if (isSelected) opt.color else TextSecondary,
+                                                            color = optSubFg,
                                                             fontSize = 11.sp,
                                                             fontFamily = FontFamily.Monospace,
                                                             maxLines = 1,
@@ -483,6 +485,34 @@ fun PlatformHardwareEngineCard(
                             thickness = 0.6.dp,
                             modifier = Modifier.padding(vertical = 4.dp)
                         )
+
+                        // Semantic risk separator before thermal-ceiling controls
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Kontrol Plafon & Termal",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = TextSecondary
+                            )
+                            Surface(
+                                shape = CircleShape,
+                                color = LocalLynxSemanticColors.current.warnContainer
+                            ) {
+                                Text(
+                                    text = "Sensitif Suhu",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = LocalLynxSemanticColors.current.onWarnContainer,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
 
                         val guardChecked = schedInfo.antiThrottlingGuardEnabled || schedInfo.ppmDlptBypassEnabled
                         LynxSwitch(
@@ -568,7 +598,7 @@ fun PlatformHardwareEngineCard(
                         modifier = Modifier.padding(vertical = 4.dp)
                     )
 
-                    // ── Sub-section 4: Integrated Developer Verification Tile ─
+                    // ── Sub-section 4: Subtle Developer Diagnostics Tile ─
                     Surface(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -590,15 +620,14 @@ fun PlatformHardwareEngineCard(
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
-                                    color = primaryAccent.copy(alpha = 0.12f),
-                                    border = BorderStroke(0.5.dp, primaryAccent.copy(alpha = 0.25f)),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                     modifier = Modifier.size(34.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = Icons.Default.Terminal,
                                             contentDescription = null,
-                                            tint = primaryAccent,
+                                            tint = TextSecondary,
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }
@@ -606,14 +635,14 @@ fun PlatformHardwareEngineCard(
                                 Spacer(Modifier.width(10.dp))
                                 Column {
                                     Text(
-                                        text = "Inspeksi Node Sysfs Kernel",
+                                        text = "Diagnostik Driver & Node Sysfs",
                                         fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
+                                        fontWeight = FontWeight.Medium,
                                         color = TextPrimary
                                     )
                                     Text(
-                                        text = "Uji langsung izin tulis & nilai aktual driver",
-                                        fontSize = 11.sp,
+                                        text = "Inspeksi izin tulis & nilai aktual driver kernel",
+                                        fontSize = 11.5.sp,
                                         color = TextSecondary
                                     )
                                 }

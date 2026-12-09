@@ -41,7 +41,6 @@ fun CpuSystemMasterHeaderCard(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
-    val primaryAccent = MaterialTheme.colorScheme.primary
     val masterProfile = uiState.cpuComprehensiveProfile.lowercase()
     val masterLabel = when (masterProfile) {
         "battery" -> "Hemat Daya"
@@ -49,13 +48,22 @@ fun CpuSystemMasterHeaderCard(
         "extreme" -> "Ekstrem"
         else -> "Seimbang"
     }
-    val masterAccent = if (masterProfile == "extreme") SemanticDanger else primaryAccent
     val isModified = uiState.isCpuModified
+    val tileBg = when {
+        isModified -> MaterialTheme.colorScheme.secondaryContainer
+        masterProfile == "extreme" -> MaterialTheme.colorScheme.errorContainer
+        else -> MaterialTheme.colorScheme.primaryContainer
+    }
+    val tileFg = when {
+        isModified -> MaterialTheme.colorScheme.onSecondaryContainer
+        masterProfile == "extreme" -> MaterialTheme.colorScheme.onErrorContainer
+        else -> MaterialTheme.colorScheme.onPrimaryContainer
+    }
 
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
         modifier = modifier.fillMaxWidth()
     ) {
         Row(
@@ -71,14 +79,14 @@ fun CpuSystemMasterHeaderCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = if (isModified) AccentOrange.copy(alpha = 0.14f) else masterAccent.copy(alpha = 0.12f),
+                    color = tileBg,
                     modifier = Modifier.size(38.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Default.SettingsSuggest,
                             contentDescription = null,
-                            tint = if (isModified) AccentOrange else masterAccent,
+                            tint = tileFg,
                             modifier = Modifier.size(19.dp)
                         )
                     }
@@ -86,16 +94,16 @@ fun CpuSystemMasterHeaderCard(
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = if (isModified) "Penyetelan Sistem Kustom" else "Selaras dengan Profil $masterLabel",
-                        fontSize = 13.sp,
+                        text = if (isModified) "Penyetelan Sistem Lokal Aktif" else "Selaras dengan Profil $masterLabel",
+                        fontSize = 13.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (isModified) AccentOrange else TextPrimary
+                        color = TextPrimary
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "Ketuk bagian di bawah untuk atur penjadwal, istirahat inti, dan prioritas tugas.",
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
+                        text = "Penjadwal tugas, istirahat inti, dan alokasi aplikasi tanpa mengubah profil utama.",
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp,
                         color = TextSecondary
                     )
                 }
@@ -108,7 +116,7 @@ fun CpuSystemMasterHeaderCard(
                         onResetToStandardProfile()
                     },
                     shape = CircleShape,
-                    color = AccentOrange.copy(alpha = 0.14f),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
                     modifier = Modifier.heightIn(min = 44.dp)
                 ) {
                     Row(
@@ -116,9 +124,9 @@ fun CpuSystemMasterHeaderCard(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.Center
                     ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, tint = AccentOrange, modifier = Modifier.size(14.dp))
+                        Icon(Icons.Default.Sync, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(5.dp))
-                        Text("Reset", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = AccentOrange)
+                        Text("Selaraskan", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSecondaryContainer)
                     }
                 }
             }

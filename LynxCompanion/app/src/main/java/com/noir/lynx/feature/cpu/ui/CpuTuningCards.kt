@@ -68,11 +68,19 @@ fun CpuMasterProfileCard(
                 if (uiState.isCpuModified || isGlobalAuto) {
                     Surface(
                         shape = CircleShape,
-                        color = if (uiState.isCpuModified) AccentOrange.copy(alpha = 0.14f) else primaryAccent.copy(alpha = 0.14f)
+                        color = if (uiState.isCpuModified) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.primaryContainer
+                        }
                     ) {
                         Text(
-                            text = if (uiState.isCpuModified) "Kustom" else "Auto (AI)",
-                            color = if (uiState.isCpuModified) AccentOrange else primaryAccent,
+                            text = if (uiState.isCpuModified) "Penyesuaian Lokal" else "Auto (AI)",
+                            color = if (uiState.isCpuModified) {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            },
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -88,7 +96,7 @@ fun CpuMasterProfileCard(
                         onResetOverride()
                     },
                     shape = CircleShape,
-                    color = AccentOrange.copy(alpha = 0.14f),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
                     modifier = Modifier.heightIn(min = 44.dp)
                 ) {
                     Row(
@@ -97,16 +105,16 @@ fun CpuMasterProfileCard(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Refresh,
+                            imageVector = Icons.Default.Sync,
                             contentDescription = null,
-                            tint = AccentOrange,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.size(13.dp)
                         )
                         Text(
-                            text = "Ikuti Profil Aktif",
+                            text = "Selaraskan",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = AccentOrange
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                     }
                 }
@@ -130,8 +138,9 @@ fun CpuMasterProfileCard(
                 ) {
                     standardProfiles.forEach { (key, label, icon) ->
                         val isSelected = currentProfile == key || (key == "performance" && currentProfile == "gaming")
-                        val targetBg = if (isSelected) primaryAccent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer
+                        val targetBg = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer
                         val animatedBg by animateColorAsState(targetBg, animationSpec = tween(150), label = "cpu_pill_bg_$key")
+                        val selectedFg = MaterialTheme.colorScheme.onPrimaryContainer
 
                         Surface(
                             onClick = {
@@ -140,10 +149,10 @@ fun CpuMasterProfileCard(
                             },
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 56.dp),
+                                .heightIn(min = 60.dp),
                             shape = RoundedCornerShape(14.dp),
                             color = animatedBg,
-                            border = if (isSelected) BorderStroke(1.dp, primaryAccent.copy(alpha = 0.45f)) else null
+                            border = if (isSelected) BorderStroke(1.1.dp, primaryAccent.copy(alpha = 0.55f)) else null
                         ) {
                             Column(
                                 modifier = Modifier
@@ -155,7 +164,7 @@ fun CpuMasterProfileCard(
                                 Icon(
                                     imageVector = icon,
                                     contentDescription = localizedUiText(label),
-                                    tint = if (isSelected) primaryAccent else TextSecondary,
+                                    tint = if (isSelected) selectedFg else TextSecondary,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(Modifier.height(5.dp))
@@ -163,7 +172,7 @@ fun CpuMasterProfileCard(
                                     text = label,
                                     fontSize = 11.5.sp,
                                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (isSelected) TextPrimary else TextSecondary,
+                                    color = if (isSelected) selectedFg else TextSecondary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -171,10 +180,11 @@ fun CpuMasterProfileCard(
                         }
                     }
 
-                    // +1 Ekstrem Profile Pill
+                    // +1 Ekstrem Profile Pill (subtle thermal-risk cue before tapping)
                     val isExtremeSelected = currentProfile == "extreme"
-                    val targetExtremeBg = if (isExtremeSelected) SemanticDanger.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer
+                    val targetExtremeBg = if (isExtremeSelected) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainer
                     val animatedExtremeBg by animateColorAsState(targetExtremeBg, animationSpec = tween(150), label = "cpu_extreme_bg")
+                    val extremeFg = MaterialTheme.colorScheme.onErrorContainer
 
                     Surface(
                         onClick = {
@@ -187,10 +197,14 @@ fun CpuMasterProfileCard(
                         },
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 56.dp),
+                            .heightIn(min = 60.dp),
                         shape = RoundedCornerShape(14.dp),
                         color = animatedExtremeBg,
-                        border = if (isExtremeSelected) BorderStroke(1.dp, SemanticDanger.copy(alpha = 0.45f)) else null
+                        border = if (isExtremeSelected) {
+                            BorderStroke(1.1.dp, SemanticDanger.copy(alpha = 0.6f))
+                        } else {
+                            BorderStroke(0.6.dp, SemanticDanger.copy(alpha = 0.25f))
+                        }
                     ) {
                         Column(
                             modifier = Modifier
@@ -202,7 +216,7 @@ fun CpuMasterProfileCard(
                             Icon(
                                 imageVector = Icons.Default.LocalFireDepartment,
                                 contentDescription = localizedUiText("Ekstrem"),
-                                tint = if (isExtremeSelected) SemanticDanger else TextSecondary,
+                                tint = if (isExtremeSelected) extremeFg else SemanticDanger.copy(alpha = 0.85f),
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(Modifier.height(5.dp))
@@ -210,7 +224,7 @@ fun CpuMasterProfileCard(
                                 text = "Ekstrem",
                                 fontSize = 11.5.sp,
                                 fontWeight = if (isExtremeSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (isExtremeSelected) TextPrimary else TextSecondary,
+                                color = if (isExtremeSelected) extremeFg else TextSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -227,9 +241,9 @@ fun CpuMasterProfileCard(
                 }
                 Text(
                     text = profileDesc,
-                    fontSize = 11.5.sp,
+                    fontSize = 12.sp,
                     color = TextSecondary,
-                    lineHeight = 16.sp,
+                    lineHeight = 16.5.sp,
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
                 )
             }
@@ -264,9 +278,13 @@ fun CpuClusterSectionHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(
-                text = "Penyetelan Lanjutan",
+                text = "Kluster Prosesor",
                 color = TextSecondary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -277,9 +295,9 @@ fun CpuClusterSectionHeader(
                 color = MaterialTheme.colorScheme.surfaceContainerHigh
             ) {
                 Text(
-                    text = "$clusterCount Kluster • Ketuk untuk atur",
+                    text = "$clusterCount Kluster • Zona Lanjutan",
                     color = TextSecondary,
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                 )

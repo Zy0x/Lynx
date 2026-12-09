@@ -102,11 +102,16 @@ fun CpuTelemetryHeroCard(
         curLoad <= 85 -> Pair("Beban Tinggi", AccentOrange)
         else -> Pair("Beban Puncak", AccentRed)
     }
+    val waveformColor by animateColorAsState(
+        targetValue = loadCategoryColor,
+        animationSpec = tween(250),
+        label = "cpu_waveform_color"
+    )
 
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -118,33 +123,31 @@ fun CpuTelemetryHeroCard(
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = primaryAccent.copy(alpha = 0.12f),
-                        border = BorderStroke(0.6.dp, primaryAccent.copy(alpha = 0.28f)),
+                        color = MaterialTheme.colorScheme.primaryContainer,
                         modifier = Modifier.size(38.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Analytics, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Analytics, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(18.dp))
                         }
                     }
                     Spacer(Modifier.width(10.dp))
                     Column {
                         Text("Aktivitas CPU Langsung", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                        Text("Pemantauan frekuensi dan beban per inti", fontSize = 11.sp, color = TextSecondary)
+                        Text("Pemantauan frekuensi dan beban per inti", fontSize = 11.5.sp, color = TextSecondary)
                     }
                 }
 
                 Surface(
                     shape = CircleShape,
-                    color = SemanticSafe.copy(alpha = 0.14f),
-                    border = BorderStroke(0.6.dp, SemanticSafe.copy(alpha = 0.35f))
+                    color = LocalLynxSemanticColors.current.safeContainer
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Box(modifier = Modifier.size(5.dp).clip(CircleShape).background(SemanticSafe))
-                        Text("Aktif", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = SemanticSafe)
+                        Box(modifier = Modifier.size(5.dp).clip(CircleShape).background(LocalLynxSemanticColors.current.onSafeContainer))
+                        Text("Aktif", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = LocalLynxSemanticColors.current.onSafeContainer)
                     }
                 }
             }
@@ -181,7 +184,7 @@ fun CpuTelemetryHeroCard(
 
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer
+                    color = MaterialTheme.colorScheme.surfaceContainerLow
                 ) {
                     Column(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
@@ -255,15 +258,15 @@ fun CpuTelemetryHeroCard(
                     drawPath(
                         path = fillPath,
                         brush = Brush.verticalGradient(
-                            colors = listOf(primaryAccent.copy(alpha = 0.30f), primaryAccent.copy(alpha = 0.04f), Color.Transparent)
+                            colors = listOf(waveformColor.copy(alpha = 0.28f), waveformColor.copy(alpha = 0.04f), Color.Transparent)
                         )
                     )
-                    drawPath(path = path, color = primaryAccent, style = Stroke(width = 2f))
+                    drawPath(path = path, color = waveformColor, style = Stroke(width = 2.2f))
 
                     val lastX = w
                     val lastY = (1f - (curLoad / 100f)) * (h - 8f) + 4f
-                    drawCircle(color = primaryAccent.copy(alpha = 0.3f), radius = 6f, center = Offset(lastX, lastY))
-                    drawCircle(color = primaryAccent, radius = 3f, center = Offset(lastX, lastY))
+                    drawCircle(color = waveformColor.copy(alpha = 0.3f), radius = 6f, center = Offset(lastX, lastY))
+                    drawCircle(color = waveformColor, radius = 3f, center = Offset(lastX, lastY))
                 }
             }
 
@@ -286,11 +289,11 @@ fun CpuTelemetryHeroCard(
                 ) {
                     Text(
                         text = "Status Inti CPU (${if (cores.isNotEmpty()) cores.size else 8} Inti)",
-                        fontSize = 12.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = TextPrimary
                     )
-                    Text("Ketuk inti untuk kelola", fontSize = 11.sp, color = TextTertiary)
+                    Text("Ketuk C1–C7 untuk atur inti", fontSize = 11.5.sp, color = TextSecondary)
                 }
                 val hasPrime = uiState.clusters.any { it.role.contains("Prime", true) }
                 val hasMid = uiState.clusters.any { it.role.contains("Mid", true) }
@@ -302,8 +305,8 @@ fun CpuTelemetryHeroCard(
                 }.joinToString("  •  ")
                 Text(
                     text = legendText,
-                    fontSize = 10.5.sp,
-                    color = TextTertiary
+                    fontSize = 11.5.sp,
+                    color = TextSecondary
                 )
             }
 
@@ -324,12 +327,17 @@ fun CpuTelemetryHeroCard(
                             core.coreId >= 6 && uiState.clusters.isEmpty() -> "B"
                             else -> "L"
                         }
-                        val coreAccent = if (!core.isOnline) TextTertiary else primaryAccent
                         val load = core.loadPercent.coerceIn(0, 100)
+                        val coreAccent = when {
+                            !core.isOnline -> TextTertiary
+                            load > 85 -> SemanticDanger
+                            load > 65 -> SemanticWarn
+                            else -> primaryAccent
+                        }
 
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 68.dp)
@@ -362,7 +370,7 @@ fun CpuTelemetryHeroCard(
                                             Icon(
                                                 imageVector = Icons.Default.Lock,
                                                 contentDescription = null,
-                                                tint = TextTertiary,
+                                                tint = TextSecondary,
                                                 modifier = Modifier.size(10.dp)
                                             )
                                         }
@@ -370,25 +378,25 @@ fun CpuTelemetryHeroCard(
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text(
                                             text = roleBadge,
-                                            fontSize = 10.sp,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = TextTertiary
+                                            color = TextSecondary
                                         )
                                         Box(
                                             modifier = Modifier
                                                 .size(5.dp)
                                                 .clip(CircleShape)
-                                                .background(if (core.isOnline) SemanticSafe else SemanticDanger)
+                                                .background(if (core.isOnline) SemanticSafe else TextTertiary.copy(alpha = 0.55f))
                                         )
                                     }
                                 }
                                 Spacer(Modifier.height(5.dp))
                                 Text(
-                                    text = if (core.isOnline) "${core.curFreqKhz / 1000} MHz" else "Parkir",
+                                    text = if (core.isOnline) "${core.curFreqKhz / 1000} MHz" else "Tidur",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     fontFamily = FontFamily.Monospace,
-                                    color = if (core.isOnline) TextPrimary else SemanticDanger,
+                                    color = if (core.isOnline) TextPrimary else TextSecondary,
                                     maxLines = 1
                                 )
                                 Spacer(Modifier.height(5.dp))

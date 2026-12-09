@@ -18,6 +18,23 @@
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
 
+### `7.0.0-RC594` (`versionCode: 1286`) — *2026-12-09*
+- **APK Companion**: `LynxCompanion v3.4.199` (`versionCode: 20261645`, `app-release.apk` / `LynxKernelManager.apk` `10,650,420 B`, `SHA256: 829C3E0FCB0BA9BE5064C16335C35E43754CF1BAF5744C7217E5394858E689D2`)
+- **Commit Induk**: Branch `main` (`68121d55`, rilis `7.0.0-RC593` / `Companion v3.4.198`)
+- **Biner `lynxd` (`aarch64-linux-android`, bit-identik di 4 lokasi)**:
+  - `SHA256`: `90C2109F95B21D23EA5F7B7315B033AB641C3084987C45FA79E8D19E62C0DC83` (`1,680,872 B` pada `native/lynxd/target/aarch64-linux-android/release/lynxd`, `system/bin/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, dan `LynxCompanion/app/src/main/assets/bin/lynxd`)
+- **Perubahan Nyata (`feature/cpu/ui/`, `module.prop`, `app/build.gradle.kts`)**:
+  - **Penataan Psikologis & Tone MD3 Tab Performa (`CpuSubscreen.kt`, `CpuOverviewCards.kt`, `CpuTuningCards.kt`, `CpuClusterCard.kt`, `PlatformHardwareEngineCard.kt`, `CpuSchedLoadBoostCard.kt`)**:
+    - Menghilangkan warna peringatan oranye (`AccentOrange`) yang berlebihan dan duplikasi tombol reset pada penyesuaian lokal dengan konsolidasi strip status `secondary`/`secondaryContainer` (`Selaraskan`), sambil menjaga pembedaan risiko khusus mode `Ekstrem`.
+    - Menerapkan hierarki permukaan 3 lapis (`surfaceContainer` untuk kartu hero dengan metrik utama `Suhu CPU` & `Beban Total`, `primaryContainer`/`onPrimaryContainer` untuk pil aktif lintas tema Terang/Gelap, serta kartu lanjutan netral saat tertutup).
+    - Memisahkan zona harian vs lanjutan (`Kluster Prosesor`, `Kontrol Silikon & Platform`), menambahkan badge `Sensitif Suhu` sebelum kontrol plafon/termal di `PlatformHardwareEngineCard`, dan merapikan ubin diagnostik driver/sysfs.
+  - **Tab Sistem & Monitor (`CpuUnifiedSystemCard.kt`, `CpuUnifiedSystemAccordions.kt`, `CpuHardwareMonitorCard.kt`, `CpuTopologyAndVerification.kt`)**:
+    - Mengubah label zona slider responsivitas di Tab Sistem menjadi `Santai | Normal | Sigap | Instan` agar tidak bertabrakan istilah dengan Mode Cepat di Tab Performa, serta menetralkan tombol reset seksi dari merah destruktif ke tonal netral.
+    - Menyelaraskan warna grafik gelombang Bezier & bar beban inti Tab Monitor mengikuti kategori beban aktual, mengubah status inti idle dari `Parkir` merah menjadi `Tidur` netral, dan menaikkan keterbacaan label kecil ke `11.sp`–`12.sp`.
+- **Verifikasi Nyata**:
+  - `:app:assembleRelease` + `:app:testReleaseUnitTest` (`BUILD SUCCESSFUL in 4m 6s`, `37` suite / `155` unit test lulus, `0` skipped, `0` failed, `0` errors).
+  - Menjaga seluruh perubahan sebelumnya pada `origin/main` (`68121d55`) tetap sinkron; instalasi ke perangkat fisik `Infinix X698` dilewati sesuai arahan pengujian AVD.
+
 ### `7.0.0-RC580` (`versionCode: 1272`) — *2026-12-08*
 - **APK Companion**: `LynxCompanion v3.4.185` (`versionCode: 20261631`, `app-release.apk` `10,634,461 B`, `SHA256: 8A4B1D9A2D62ACE53FB01B8E32811C346E67B8970AF9D7E8714E20F91990E551`)
 - **Arsip Modul**: `dist/Lynx-v7.0.0-RC580.zip` (`11,201,710 B`, `SHA256: EAF72AA7891A8970A9FCE54517DF439E9D600EEB72BF5745D7C4BA4F9A0F31B8`)

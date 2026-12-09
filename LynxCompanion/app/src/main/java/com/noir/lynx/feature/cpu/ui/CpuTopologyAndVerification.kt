@@ -70,18 +70,17 @@ fun CpuTopologySpecCard(
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = primaryAccent.copy(alpha = 0.12f),
-                        border = BorderStroke(0.6.dp, primaryAccent.copy(alpha = 0.28f)),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier.size(38.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Memory, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Memory, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(18.dp))
                         }
                     }
                     Spacer(Modifier.width(10.dp))
                     Column {
                         Text("Topologi Silikon & Kluster Inti", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                        Text("Arsitektur mikro, bus data, dan level frekuensi", fontSize = 11.sp, color = TextSecondary)
+                        Text("Arsitektur mikro, bus data, dan level frekuensi", fontSize = 11.5.sp, color = TextSecondary)
                     }
                 }
 
@@ -416,10 +415,9 @@ fun CpuTopologySpecCard(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
                             shape = CircleShape,
-                            color = SemanticSafe.copy(alpha = 0.14f),
-                            border = BorderStroke(0.5.dp, SemanticSafe.copy(alpha = 0.35f))
+                            color = LocalLynxSemanticColors.current.safeContainer
                         ) {
-                            Text("Live Probe", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = SemanticSafe, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                            Text("Live Probe", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = LocalLynxSemanticColors.current.onSafeContainer, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
                         }
                         Spacer(Modifier.width(6.dp))
                         Icon(Icons.Default.ChevronRight, contentDescription = null, tint = primaryAccent.copy(alpha = 0.75f), modifier = Modifier.size(18.dp))

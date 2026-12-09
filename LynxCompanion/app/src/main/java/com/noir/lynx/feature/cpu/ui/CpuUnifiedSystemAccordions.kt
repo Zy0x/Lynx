@@ -61,10 +61,10 @@ fun CpuSchedulerAccordion(
     val schedRot by animateFloatAsState(targetValue = if (expanded) 180f else 0f, label = "schedRot")
     val currentVal = uclampMin.toInt().coerceIn(0, 100)
     val (activeZoneIndex, activeZoneLabel, activeColor, activeDescription) = when {
-        currentVal <= 15 -> Tuple4Ui(0, "Hemat", SemanticSafe, "Efisiensi baterai maksimal. Frekuensi naik bertahap sesuai beban aplikasi.")
-        currentVal <= 40 -> Tuple4Ui(1, "Seimbang", primaryAccent, "Respons sentuhan instan dan animasi layar halus tanpa membebani daya.")
-        currentVal <= 75 -> Tuple4Ui(2, "Cepat", secondaryAccent, "Frekuensi melonjak cepat saat frame aktif untuk menjaga kestabilan FPS.")
-        else -> Tuple4Ui(3, "Maksimal", SemanticDanger, "Kapasitas tugas dipatok tinggi sejak awal agar beban berat tidak mengalami jeda.")
+        currentVal <= 15 -> Tuple4Ui(0, "Santai", SemanticSafe, "Efisiensi baterai maksimal. Frekuensi naik bertahap sesuai beban aplikasi.")
+        currentVal <= 40 -> Tuple4Ui(1, "Normal", primaryAccent, "Respons sentuhan halus dan animasi stabil tanpa membebani daya.")
+        currentVal <= 75 -> Tuple4Ui(2, "Sigap", secondaryAccent, "Frekuensi melonjak lebih cepat saat interaksi aktif untuk menjaga FPS.")
+        else -> Tuple4Ui(3, "Instan", SemanticWarn, "Kapasitas tugas dipatok tinggi sejak awal agar beban berat bebas jeda.")
     }
 
     Surface(
@@ -86,21 +86,23 @@ fun CpuSchedulerAccordion(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f).padding(end = 8.dp)
                 ) {
+                    val schedTileBg = if (expanded) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+                    val schedTileFg = if (expanded) MaterialTheme.colorScheme.onPrimaryContainer else TextSecondary
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = primaryAccent.copy(alpha = 0.12f),
+                        color = schedTileBg,
                         modifier = Modifier.size(38.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Speed, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Speed, contentDescription = null, tint = schedTileFg, modifier = Modifier.size(18.dp))
                         }
                     }
                     Spacer(Modifier.width(10.dp))
                     Column {
                         Text("Penjadwal Tugas & Respons", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
                         Text(
-                            text = "Respons awal $currentVal% ($activeZoneLabel)",
-                            fontSize = 11.sp,
+                            text = "Respons sentuhan $currentVal% ($activeZoneLabel)",
+                            fontSize = 11.5.sp,
                             color = TextSecondary
                         )
                     }
@@ -167,15 +169,16 @@ fun CpuSchedulerAccordion(
                             ) {
                                 archModes.forEach { (archKey, archLabel, archColor) ->
                                     val isSel = currentArch == archKey
+                                    val selFg = if (isSel) MaterialTheme.colorScheme.onPrimaryContainer else TextSecondary
                                     Surface(
                                         onClick = { onArchitectureModeChange(archKey) },
                                         shape = RoundedCornerShape(10.dp),
-                                        color = if (isSel) archColor.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer,
-                                        border = if (isSel) BorderStroke(0.9.dp, archColor.copy(alpha = 0.42f)) else null,
+                                        color = if (isSel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                                        border = if (isSel) BorderStroke(0.9.dp, archColor.copy(alpha = 0.48f)) else null,
                                         modifier = Modifier.weight(1f).heightIn(min = 44.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
-                                            Text(archLabel, fontSize = 11.5.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium, color = if (isSel) archColor else TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(archLabel, fontSize = 11.5.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium, color = selFg, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
                                     }
                                 }
@@ -215,17 +218,17 @@ fun CpuSchedulerAccordion(
                             Spacer(Modifier.width(2.dp))
                             Box(Modifier.weight(35f).fillMaxHeight().background(if (activeZoneIndex == 2) secondaryAccent else secondaryAccent.copy(alpha = 0.25f)))
                             Spacer(Modifier.width(2.dp))
-                            Box(Modifier.weight(25f).fillMaxHeight().background(if (activeZoneIndex == 3) SemanticDanger else SemanticDanger.copy(alpha = 0.25f)))
+                            Box(Modifier.weight(25f).fillMaxHeight().background(if (activeZoneIndex == 3) SemanticWarn else SemanticWarn.copy(alpha = 0.25f)))
                         }
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Hemat", fontSize = 11.sp, color = if (activeZoneIndex == 0) SemanticSafe else TextTertiary)
-                            Text("Seimbang", fontSize = 11.sp, color = if (activeZoneIndex == 1) primaryAccent else TextTertiary)
-                            Text("Cepat", fontSize = 11.sp, color = if (activeZoneIndex == 2) secondaryAccent else TextTertiary)
-                            Text("Maksimal", fontSize = 11.sp, color = if (activeZoneIndex == 3) SemanticDanger else TextTertiary)
+                            Text("Santai", fontSize = 11.sp, color = if (activeZoneIndex == 0) SemanticSafe else TextSecondary)
+                            Text("Normal", fontSize = 11.sp, color = if (activeZoneIndex == 1) primaryAccent else TextSecondary)
+                            Text("Sigap", fontSize = 11.sp, color = if (activeZoneIndex == 2) secondaryAccent else TextSecondary)
+                            Text("Instan", fontSize = 11.sp, color = if (activeZoneIndex == 3) SemanticWarn else TextSecondary)
                         }
 
                         Row(
@@ -234,7 +237,7 @@ fun CpuSchedulerAccordion(
                         ) {
                             Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(activeColor))
                             Spacer(Modifier.width(8.dp))
-                            Text(activeDescription, fontSize = 11.sp, color = TextSecondary, lineHeight = 15.5.sp)
+                            Text(activeDescription, fontSize = 11.5.sp, color = TextSecondary, lineHeight = 16.sp)
                         }
                     }
 
@@ -353,22 +356,23 @@ fun CpuIdleEfficiencyAccordion(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f).padding(end = 8.dp)
                 ) {
+                    val idleTileBg = if (expanded) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+                    val idleTileFg = if (expanded) MaterialTheme.colorScheme.onPrimaryContainer else TextSecondary
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = primaryAccent.copy(alpha = 0.12f),
-                        border = BorderStroke(0.6.dp, primaryAccent.copy(alpha = 0.28f)),
+                        color = idleTileBg,
                         modifier = Modifier.size(38.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Nightlight, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Nightlight, contentDescription = null, tint = idleTileFg, modifier = Modifier.size(18.dp))
                         }
                     }
                     Spacer(Modifier.width(10.dp))
                     Column {
-                        Text("Efisiensi Daya & C-States", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                        Text("Efisiensi Daya & C-States", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
                         Text(
                             text = "$parkingModeLabel • $currentOnline/${cpuIdle.totalCores} Inti Aktif",
-                            fontSize = 11.sp,
+                            fontSize = 11.5.sp,
                             color = TextSecondary
                         )
                     }
@@ -411,15 +415,16 @@ fun CpuIdleEfficiencyAccordion(
                         ) {
                             parkingModes.forEach { (pKey, pLabel, pColor) ->
                                 val isSel = curPark == pKey
+                                val selFg = if (isSel) MaterialTheme.colorScheme.onPrimaryContainer else TextSecondary
                                 Surface(
                                     onClick = { onSetCoreParkingMode(pKey) },
                                     shape = RoundedCornerShape(10.dp),
-                                    color = if (isSel) pColor.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer,
-                                    border = if (isSel) BorderStroke(0.9.dp, pColor.copy(alpha = 0.42f)) else null,
+                                    color = if (isSel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                                    border = if (isSel) BorderStroke(0.9.dp, pColor.copy(alpha = 0.48f)) else null,
                                     modifier = Modifier.weight(1f).heightIn(min = 44.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
-                                        Text(pLabel, fontSize = 11.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium, color = if (isSel) pColor else TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(pLabel, fontSize = 11.5.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium, color = selFg, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             }
@@ -520,22 +525,23 @@ fun CpuSetsIsolationAccordion(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f).padding(end = 8.dp)
                 ) {
+                    val setsTileBg = if (expanded) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+                    val setsTileFg = if (expanded) MaterialTheme.colorScheme.onPrimaryContainer else TextSecondary
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = primaryAccent.copy(alpha = 0.12f),
-                        border = BorderStroke(0.6.dp, primaryAccent.copy(alpha = 0.28f)),
+                        color = setsTileBg,
                         modifier = Modifier.size(38.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Shield, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Shield, contentDescription = null, tint = setsTileFg, modifier = Modifier.size(18.dp))
                         }
                     }
                     Spacer(Modifier.width(10.dp))
                     Column {
-                        Text("Isolasi Tugas & CPU Sets", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                        Text("Isolasi Tugas & CPU Sets", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
                         Text(
                             text = "Distribusi Inti: $setsDisplayLabel",
-                            fontSize = 11.sp,
+                            fontSize = 11.5.sp,
                             color = TextSecondary
                         )
                     }
@@ -578,15 +584,16 @@ fun CpuSetsIsolationAccordion(
                         ) {
                             setsPresets.forEach { (pKey, pLabel, pColor) ->
                                 val isSel = curSetsKey == pKey || (pKey == "balanced" && curSetsKey !in listOf("gaming", "battery"))
+                                val selFg = if (isSel) MaterialTheme.colorScheme.onPrimaryContainer else TextSecondary
                                 Surface(
                                     onClick = { onApplyCpuSetPreset(pKey) },
                                     shape = RoundedCornerShape(10.dp),
-                                    color = if (isSel) pColor.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer,
-                                    border = if (isSel) BorderStroke(0.9.dp, pColor.copy(alpha = 0.42f)) else null,
+                                    color = if (isSel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                                    border = if (isSel) BorderStroke(0.9.dp, pColor.copy(alpha = 0.48f)) else null,
                                     modifier = Modifier.weight(1f).heightIn(min = 44.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
-                                        Text(pLabel, fontSize = 11.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium, color = if (isSel) pColor else TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(pLabel, fontSize = 11.5.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium, color = selFg, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             }
@@ -644,8 +651,8 @@ private fun CpuAccordionResetAction(
     Surface(
         onClick = onClick,
         shape = CircleShape,
-        color = SemanticDanger.copy(alpha = 0.10f),
-        border = BorderStroke(0.6.dp, SemanticDanger.copy(alpha = 0.35f)),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
     ) {
         Row(
@@ -653,9 +660,9 @@ private fun CpuAccordionResetAction(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Default.RestartAlt, contentDescription = null, tint = SemanticDanger, modifier = Modifier.size(16.dp))
+            Icon(Icons.Default.RestartAlt, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
-            Text(label, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = SemanticDanger)
+            Text(label, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
         }
     }
 }

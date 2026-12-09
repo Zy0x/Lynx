@@ -171,7 +171,7 @@ fun CpuSubscreen(
                 },
                 onDismiss = { pendingResetSection = null },
                 icon = Icons.Default.RestartAlt,
-                accentColor = AccentOrange
+                accentColor = MaterialTheme.colorScheme.primary
             )
         }
 
@@ -191,10 +191,13 @@ private fun CpuOverrideStatusBanner(
     onResetToGlobal: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val infoAccent = MaterialTheme.colorScheme.secondary
+    val infoContainer = MaterialTheme.colorScheme.secondaryContainer
+    val onInfoContainer = MaterialTheme.colorScheme.onSecondaryContainer
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
         modifier = modifier
     ) {
         Row(
@@ -208,22 +211,21 @@ private fun CpuOverrideStatusBanner(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(6.dp)
-                        .background(AccentOrange, CircleShape)
+                        .size(7.dp)
+                        .background(infoAccent, CircleShape)
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = stringResource(R.string.profile_override_status, "CPU", overrideProfile.uppercase(), activeProfile.uppercase()),
                     color = TextSecondary,
                     fontSize = 11.5.sp,
-                    lineHeight = 15.5.sp
+                    lineHeight = 16.sp
                 )
             }
             Surface(
                 onClick = onResetToGlobal,
                 shape = CircleShape,
-                color = AccentOrange.copy(alpha = 0.14f),
-                border = BorderStroke(0.6.dp, AccentOrange.copy(alpha = 0.42f)),
+                color = infoContainer,
                 modifier = Modifier.heightIn(min = 44.dp)
             ) {
                 Row(
@@ -232,15 +234,15 @@ private fun CpuOverrideStatusBanner(
                     horizontalArrangement = Arrangement.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Refresh,
+                        imageVector = Icons.Default.Sync,
                         contentDescription = null,
-                        tint = AccentOrange,
+                        tint = onInfoContainer,
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(Modifier.width(5.dp))
                     Text(
-                        text = "Ikuti Global",
-                        color = AccentOrange,
+                        text = "Selaraskan",
+                        color = onInfoContainer,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -317,7 +319,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.tuningCpuCategoryItems(
                     CpuMasterProfileCard(
                         uiState = uiState,
                         onApplyProfile = { profile -> viewModel.applyComprehensiveCpuProfile(profile, context) },
-                        onResetOverride = { viewModel.resetCpuToActiveProfile(context) }
+                        onResetOverride = null
                     )
                 }
             }
@@ -352,6 +354,36 @@ fun androidx.compose.foundation.lazy.LazyListScope.tuningCpuCategoryItems(
                             onLockToggle = { policyId, lock, min, max -> viewModel.setClusterLock(policyId, lock, min, max) },
                             onApplyGovernorPreset = { policyId, preset -> viewModel.applyGovernorPreset(preset, policyId) },
                             onSetCustomRateLimits = { policyId, upUs, downUs -> viewModel.setSchedutilRateLimits(policyId, upUs, downUs) }
+                        )
+                    }
+                }
+            }
+
+            item(key = "cpu_platform_section_header") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Kontrol Silikon & Platform",
+                        color = TextSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.2.sp
+                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ) {
+                        Text(
+                            text = "Pengguna Lanjutan",
+                            color = TextSecondary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
                     }
                 }
@@ -479,7 +511,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.tuningCpuCategoryItems(
                         },
                         onDismiss = { pendingReset = false },
                         icon = Icons.Default.RestartAlt,
-                        accentColor = AccentOrange
+                        accentColor = MaterialTheme.colorScheme.primary
                     )
                 }
             }
@@ -523,7 +555,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.tuningCpuCategoryItems(
                         },
                         onDismiss = { pendingReset = false },
                         icon = Icons.Default.RestartAlt,
-                        accentColor = AccentOrange
+                        accentColor = MaterialTheme.colorScheme.primary
                     )
                 }
             }
@@ -565,7 +597,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.tuningCpuCategoryItems(
                         },
                         onDismiss = { pendingReset = false },
                         icon = Icons.Default.RestartAlt,
-                        accentColor = AccentOrange
+                        accentColor = MaterialTheme.colorScheme.primary
                     )
                 }
             }

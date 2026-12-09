@@ -84,14 +84,14 @@ fun CpuSchedLoadBoostCard(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = presetColor.copy(alpha = 0.14f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier.size(34.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.VerticalAlignTop,
                                 contentDescription = null,
-                                tint = presetColor,
+                                tint = TextSecondary,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -125,7 +125,7 @@ fun CpuSchedLoadBoostCard(
                     Text(
                         text = presetLabel,
                         color = TextSecondary,
-                        fontSize = 10.5.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
@@ -154,15 +154,17 @@ fun CpuSchedLoadBoostCard(
                     ) {
                         rowOpts.forEach { (key, label, boostText, optColor, litVal, bigVal) ->
                             val isSelected = detectedPreset == key
+                            val selFg = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else TextPrimary
+                            val selSubFg = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f) else TextSecondary
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isSelected) optColor.copy(alpha = 0.12f) else Color.Transparent)
+                                    .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
                                     .border(
-                                        width = if (isSelected) 0.8.dp else 0.dp,
-                                        color = if (isSelected) optColor.copy(alpha = 0.38f) else Color.Transparent,
+                                        width = if (isSelected) 0.9.dp else 0.dp,
+                                        color = if (isSelected) optColor.copy(alpha = 0.48f) else Color.Transparent,
                                         shape = RoundedCornerShape(8.dp)
                                     )
                                     .clickable {
@@ -178,7 +180,7 @@ fun CpuSchedLoadBoostCard(
                                 ) {
                                     Text(
                                         text = label,
-                                        color = if (isSelected) optColor else TextPrimary,
+                                        color = selFg,
                                         fontSize = 11.5.sp,
                                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                         maxLines = 1,
@@ -186,7 +188,7 @@ fun CpuSchedLoadBoostCard(
                                     )
                                     Text(
                                         text = boostText,
-                                        color = if (isSelected) optColor else TextSecondary,
+                                        color = selSubFg,
                                         fontSize = 11.sp,
                                         fontFamily = FontFamily.Monospace,
                                         maxLines = 1

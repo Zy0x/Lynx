@@ -115,8 +115,8 @@ fun CpuDashboardHeroCard(
 
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -138,7 +138,7 @@ fun CpuDashboardHeroCard(
                     Text(
                         text = "Status CPU Saat Ini",
                         color = TextSecondary,
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -185,16 +185,18 @@ fun CpuDashboardHeroCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val iconTileBg = if (isExtremeActive) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer
+                val iconTileTint = if (isExtremeActive) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = profileAccent.copy(alpha = 0.12f),
+                    color = iconTileBg,
                     modifier = Modifier.size(44.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = profileIcon,
                             contentDescription = null,
-                            tint = profileAccent,
+                            tint = iconTileTint,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -204,7 +206,7 @@ fun CpuDashboardHeroCard(
                     Text(
                         text = profileLabel,
                         color = TextPrimary,
-                        fontSize = 16.sp,
+                        fontSize = 16.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = (-0.2).sp,
                         maxLines = 1,
@@ -214,8 +216,8 @@ fun CpuDashboardHeroCard(
                     Text(
                         text = profileSubtitle,
                         color = TextSecondary,
-                        fontSize = 11.5.sp,
-                        lineHeight = 16.sp,
+                        fontSize = 12.sp,
+                        lineHeight = 16.5.sp,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -248,18 +250,16 @@ fun CpuDashboardHeroCard(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    CpuHeroMetricCell(
-                        label = "Clock Puncak",
-                        value = peakStr,
-                        valueColor = TextPrimary,
-                        monospace = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    CpuHeroMetricCell(
+                    CpuHeroPrimaryStatCell(
                         label = "Suhu CPU",
                         value = tempStr,
                         valueColor = tempColor,
-                        monospace = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CpuHeroPrimaryStatCell(
+                        label = "Beban Total",
+                        value = "$totalLoad%",
+                        valueColor = if (totalLoad >= 85) SemanticDanger else if (totalLoad >= 65) SemanticWarn else TextPrimary,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -268,8 +268,8 @@ fun CpuDashboardHeroCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     CpuHeroMetricCell(
-                        label = "Beban Total",
-                        value = "$totalLoad%",
+                        label = "Clock Puncak",
+                        value = peakStr,
                         valueColor = TextPrimary,
                         monospace = true,
                         modifier = Modifier.weight(1f)
@@ -288,6 +288,45 @@ fun CpuDashboardHeroCard(
 }
 
 @Composable
+private fun CpuHeroPrimaryStatCell(
+    label: String,
+    value: String,
+    valueColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = label,
+                color = TextSecondary,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = value,
+                color = valueColor,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
 private fun CpuHeroMetricCell(
     label: String,
     value: String,
@@ -298,20 +337,20 @@ private fun CpuHeroMetricCell(
     // Borderless tonal fill eliminates inner-grid cage fatigue
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 11.dp, vertical = 10.dp),
+                .padding(horizontal = 11.dp, vertical = 9.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = label,
                 color = TextSecondary,
-                fontSize = 11.sp,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -341,11 +380,12 @@ fun CpuSmartRecommendationBanner(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val primaryAccent = MaterialTheme.colorScheme.primary
+    val primaryContainer = MaterialTheme.colorScheme.primaryContainer
+    val onPrimaryContainer = MaterialTheme.colorScheme.onPrimaryContainer
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(0.7.dp, primaryAccent.copy(alpha = 0.28f)),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
         modifier = modifier.fillMaxWidth()
     ) {
         Row(
@@ -361,14 +401,14 @@ fun CpuSmartRecommendationBanner(
             ) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = primaryAccent.copy(alpha = 0.14f),
+                    color = primaryContainer,
                     modifier = Modifier.size(34.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Default.Lightbulb,
                             contentDescription = null,
-                            tint = primaryAccent,
+                            tint = onPrimaryContainer,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -376,9 +416,9 @@ fun CpuSmartRecommendationBanner(
                 Spacer(Modifier.width(10.dp))
                 Text(
                     text = recommendation,
-                    fontSize = 11.5.sp,
+                    fontSize = 12.sp,
                     color = TextPrimary,
-                    lineHeight = 16.sp,
+                    lineHeight = 16.5.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -388,7 +428,7 @@ fun CpuSmartRecommendationBanner(
                 Surface(
                     onClick = onApplyRecommendation,
                     shape = CircleShape,
-                    color = primaryAccent.copy(alpha = 0.14f),
+                    color = primaryContainer,
                     modifier = Modifier.heightIn(min = 44.dp)
                 ) {
                     Box(
@@ -399,7 +439,7 @@ fun CpuSmartRecommendationBanner(
                             text = "Terapkan",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = primaryAccent
+                            color = onPrimaryContainer
                         )
                     }
                 }

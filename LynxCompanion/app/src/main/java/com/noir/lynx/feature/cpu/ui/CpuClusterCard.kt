@@ -127,16 +127,26 @@ fun CompactClusterRow(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f).padding(end = 8.dp)
                 ) {
+                    val clusterTileBg = if (isExpanded || cluster.isLocked) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    }
+                    val clusterTileFg = if (isExpanded || cluster.isLocked) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        TextSecondary
+                    }
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = primaryAccent.copy(alpha = 0.12f),
+                        color = clusterTileBg,
                         modifier = Modifier.size(38.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.DeveloperBoard,
                                 contentDescription = null,
-                                tint = primaryAccent,
+                                tint = clusterTileFg,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -162,7 +172,7 @@ fun CompactClusterRow(
                         val coreCount = cluster.cpus.split(Regex("\\s+")).filter { it.isNotBlank() }.size
                         Text(
                             text = "$coreCount Inti • $minGhzStr–$maxGhzStr GHz • $govDisplayName",
-                            fontSize = 11.sp,
+                            fontSize = 11.5.sp,
                             color = TextSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -240,7 +250,7 @@ fun CompactClusterRow(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Batas Frekuensi (Policy ${cluster.id})",
+                            text = "Rentang Frekuensi",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = TextSecondary
@@ -251,8 +261,8 @@ fun CompactClusterRow(
                             color = MaterialTheme.colorScheme.surfaceContainerHigh
                         ) {
                             Text(
-                                text = if (cluster.availFreqs.isEmpty()) "Dinamis" else "${cluster.availFreqs.size} Langkah",
-                                fontSize = 10.5.sp,
+                                text = if (cluster.availFreqs.isEmpty()) "Policy ${cluster.id}" else "Policy ${cluster.id} • ${cluster.availFreqs.size} Langkah",
+                                fontSize = 11.sp,
                                 color = TextSecondary,
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -315,7 +325,7 @@ fun CompactClusterRow(
                             }
                         }
 
-                        // Max MHz Pill
+                        // Max MHz Pill (MD3 tonal primaryContainer for consistent contrast in Light/Dark)
                         Surface(
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -323,7 +333,7 @@ fun CompactClusterRow(
                             },
                             modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                             shape = RoundedCornerShape(12.dp),
-                            color = primaryAccent.copy(alpha = 0.10f)
+                            color = MaterialTheme.colorScheme.primaryContainer
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
@@ -333,14 +343,14 @@ fun CompactClusterRow(
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = primaryAccent.copy(alpha = 0.16f),
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.65f),
                                         modifier = Modifier.size(28.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
                                                 imageVector = Icons.Default.ArrowUpward,
                                                 contentDescription = null,
-                                                tint = primaryAccent,
+                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                                 modifier = Modifier.size(14.dp)
                                             )
                                         }
@@ -350,18 +360,18 @@ fun CompactClusterRow(
                                             text = "Maksimal",
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Medium,
-                                            color = primaryAccent
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
                                         )
                                         Text(
                                             text = "$maxMhz MHz",
                                             fontSize = 12.5.sp,
                                             fontWeight = FontWeight.Bold,
                                             fontFamily = FontFamily.Monospace,
-                                            color = primaryAccent
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer
                                         )
                                     }
                                 }
-                                Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(16.dp))
                             }
                         }
 
@@ -443,7 +453,7 @@ fun CompactClusterRow(
                                         )
                                         Text(
                                             text = cluster.curGov,
-                                            fontSize = 10.5.sp,
+                                            fontSize = 11.sp,
                                             fontFamily = FontFamily.Monospace,
                                             color = TextSecondary,
                                             maxLines = 1,
