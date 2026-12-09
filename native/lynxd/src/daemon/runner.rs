@@ -496,27 +496,103 @@ impl DaemonRunner {
                     game_boost_recheck_at = Some(now + 10);
                 }
                 if game_mem_guard_at.map(|ts| now >= ts).unwrap_or(false) {
+                    static CACHED_NR_CPUS: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+                    let nr_cpus = *CACHED_NR_CPUS.get_or_init(|| {
+                        crate::hardware::capability::HardwareCapability::resolve_cpu()
+                            .total_cores
+                            .max(1)
+                    });
                     let mut triggered = false;
                     if let Ok(meminfo) = std::fs::read_to_string("/proc/meminfo") {
-                        let (soft_trim, hard_evict, mem_free_kb, mem_avail_kb, swap_free_kb) =
-                            Self::evaluate_game_mem_guard(&meminfo);
-                        if soft_trim {
+                        let (
+                            mem_total_kb,
+                            mem_free_kb,
+                            mem_avail_kb,
+                            swap_total_kb,
+                            swap_free_kb,
+                        ) = Self::parse_meminfo_kb(&meminfo);
+                        let total_ram_mb = mem_total_kb / 1024;
+                        let (ram_soft, ram_hard) = Self::evaluate_game_ram_tier_pressure(
+                            total_ram_mb,
+                            mem_total_kb,
+                            mem_free_kb,
+                            mem_avail_kb,
+                            swap_total_kb,
+                            swap_free_kb,
+                        );
+                        let cpu_psi = std::fs::read_to_string("/proc/pressure/cpu")
+                            .ok()
+                            .and_then(|s| Self::parse_cpu_psi_some_avg10(&s));
+                        let load_per_cpu = if cpu_psi.is_none() {
+                            std::fs::read_to_string("/proc/loadavg")
+                                .ok()
+                                .and_then(|s| Self::parse_loadavg_1m(&s))
+                                .map(|l| l / (nr_cpus.max(1) as f32))
+                        } else {
+                            None
+                        };
+                        let mem_avail_pct = if mem_total_kb > 0 {
+                            mem_avail_kb.saturating_mul(100) / mem_total_kb
+                        } else {
+                            100
+                        };
+                        let (cpu_soft, cpu_hard) = Self::should_guard_game_cpu_pressure(
+                            cpu_psi,
+                            load_per_cpu,
+                            mem_avail_pct,
+                            total_ram_mb,
+                        );
+
+                        if ram_hard || cpu_hard {
                             triggered = true;
                             crate::utils::Logger::info(&format!(
-                                "[GAME-MEM-GUARD] MemFree={}MB MemAvail={}MB SwapFree={}MB -> graceful am kill-all (hard_evict={})",
+                                "[GAME-PRESSURE-GUARD] CRITICAL (ram_hard={}, cpu_hard={}, MemFree={}MB, MemAvail={}MB, SwapFree={}MB, cpu_psi={:?}, load_per_cpu={:?}) -> am kill-all + native evict(>=900)",
+                                ram_hard,
+                                cpu_hard,
                                 mem_free_kb / 1024,
                                 mem_avail_kb / 1024,
                                 swap_free_kb / 1024,
-                                hard_evict
+                                cpu_psi,
+                                load_per_cpu
                             ));
                             let _ = std::process::Command::new("am").arg("kill-all").output();
-                            if hard_evict {
-                                let _ = crate::subsystems::MemoryController::evict_cached_processes_filtered(game_boost_pkg.as_deref());
+                            let _ = crate::subsystems::MemoryController::evict_cached_processes_with_min_adj(
+                                game_boost_pkg.as_deref(),
+                                900,
+                            );
+                        } else if ram_soft || cpu_soft {
+                            triggered = true;
+                            let free_crit = mem_total_kb > 0
+                                && mem_free_kb.saturating_mul(200) < mem_total_kb.saturating_mul(3);
+                            crate::utils::Logger::info(&format!(
+                                "[GAME-PRESSURE-GUARD] PRESSURE (ram_soft={}, cpu_soft={}, MemFree={}MB, MemAvail={}MB, SwapFree={}MB, cpu_psi={:?}, load_per_cpu={:?}) -> trim",
+                                ram_soft,
+                                cpu_soft,
+                                mem_free_kb / 1024,
+                                mem_avail_kb / 1024,
+                                swap_free_kb / 1024,
+                                cpu_psi,
+                                load_per_cpu
+                            ));
+                            if cpu_soft || free_crit {
+                                let _ = std::process::Command::new("am").arg("kill-all").output();
+                                let _ = crate::subsystems::MemoryController::evict_cached_processes_with_min_adj(
+                                    game_boost_pkg.as_deref(),
+                                    920,
+                                );
+                            } else {
+                                let evicted = crate::subsystems::MemoryController::evict_cached_processes_with_min_adj(
+                                    game_boost_pkg.as_deref(),
+                                    920,
+                                );
+                                if evicted == 0 {
+                                    let _ = std::process::Command::new("am").arg("kill-all").output();
+                                }
                             }
                         }
                     }
-                    // Use 45s cooldown after cleanup to prevent Binder IPC mid-fight; 25s poll when healthy.
-                    game_mem_guard_at = Some(now + if triggered { 45 } else { 25 });
+                    // Use 45s cooldown after cleanup to prevent Binder IPC storms mid-fight; 15s poll when healthy.
+                    game_mem_guard_at = Some(now + if triggered { 45 } else { 15 });
                 }
             } else if !in_exit_cooldown && !fg_is_transient_overlay && game_boost_active {
                 crate::subsystems::GameController::game_off();
@@ -1161,7 +1237,7 @@ impl DaemonRunner {
         (soft_trim, hard_evict)
     }
 
-    fn evaluate_game_mem_guard(meminfo: &str) -> (bool, bool, u64, u64, u64) {
+    fn parse_meminfo_kb(meminfo: &str) -> (u64, u64, u64, u64, u64) {
         let mut mem_total_kb = 0u64;
         let mut mem_free_kb = u64::MAX;
         let mut mem_avail_kb = u64::MAX;
@@ -1180,6 +1256,90 @@ impl DaemonRunner {
                 _ => {}
             }
         }
+        (mem_total_kb, mem_free_kb, mem_avail_kb, swap_total_kb, swap_free_kb)
+    }
+
+    pub(crate) fn evaluate_game_ram_tier_pressure(
+        total_ram_mb: u64,
+        mem_total_kb: u64,
+        mem_free_kb: u64,
+        mem_avail_kb: u64,
+        swap_total_kb: u64,
+        swap_free_kb: u64,
+    ) -> (bool, bool) {
+        let (mut soft, mut hard) = Self::should_guard_game_memory(
+            mem_total_kb,
+            mem_free_kb,
+            mem_avail_kb,
+            swap_total_kb,
+            swap_free_kb,
+        );
+        if total_ram_mb > 0 && total_ram_mb <= 4500 && mem_total_kb > 0 {
+            if mem_avail_kb.saturating_mul(100) < mem_total_kb.saturating_mul(30) {
+                soft = true;
+            }
+            if mem_avail_kb.saturating_mul(100) < mem_total_kb.saturating_mul(22) {
+                hard = true;
+            }
+        }
+        (soft, hard)
+    }
+
+    /// Parses Linux `/proc/pressure/cpu` `some avg10=XX.XX` percentage.
+    pub(crate) fn parse_cpu_psi_some_avg10(content: &str) -> Option<f32> {
+        for line in content.lines() {
+            let trimmed = line.trim();
+            if trimmed.starts_with("some ") {
+                for tok in trimmed.split_whitespace() {
+                    if let Some(val) = tok.strip_prefix("avg10=") {
+                        if let Ok(parsed) = val.parse::<f32>() {
+                            return Some(parsed);
+                        }
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    /// Parses 1-minute load average from Linux `/proc/loadavg`.
+    pub(crate) fn parse_loadavg_1m(content: &str) -> Option<f32> {
+        content
+            .split_whitespace()
+            .next()
+            .and_then(|s| s.parse::<f32>().ok())
+    }
+
+    /// Universal in-game CPU contention guard using PSI (`some avg10`) on modern kernels
+    /// or normalized `load1 / nr_cpus` fallback on legacy 4.4/4.9/4.14 kernels.
+    pub fn should_guard_game_cpu_pressure(
+        cpu_psi_some_avg10: Option<f32>,
+        load1_per_cpu: Option<f32>,
+        mem_avail_pct: u64,
+        total_ram_mb: u64,
+    ) -> (bool, bool) {
+        let avail_gate = if total_ram_mb > 0 && total_ram_mb <= 4500 {
+            48
+        } else {
+            42
+        };
+        if let Some(psi) = cpu_psi_some_avg10 {
+            let hard_evict = psi >= 50.0 && mem_avail_pct < 38;
+            let soft_trim = hard_evict || psi >= 35.0 || (psi >= 22.0 && mem_avail_pct < avail_gate);
+            (soft_trim, hard_evict)
+        } else if let Some(lpc) = load1_per_cpu {
+            let hard_evict = lpc >= 2.00 && mem_avail_pct < 35;
+            let soft_trim = hard_evict || lpc >= 1.50 || (lpc >= 1.15 && mem_avail_pct < avail_gate);
+            (soft_trim, hard_evict)
+        } else {
+            (false, false)
+        }
+    }
+
+    #[allow(dead_code)]
+    fn evaluate_game_mem_guard(meminfo: &str) -> (bool, bool, u64, u64, u64) {
+        let (mem_total_kb, mem_free_kb, mem_avail_kb, swap_total_kb, swap_free_kb) =
+            Self::parse_meminfo_kb(meminfo);
         let (soft_trim, hard_evict) = Self::should_guard_game_memory(
             mem_total_kb,
             mem_free_kb,
@@ -1711,6 +1871,52 @@ mod tests {
         assert_eq!(
             DaemonRunner::evaluate_bg_quarantine(900, rogue_cg, -10, "com.example.chat\0", Some("com.example.chat"), true),
             (None, false, false)
+        );
+    }
+
+    #[test]
+    fn test_game_cpu_and_tier_ram_pressure_guards() {
+        let psi_sample = "some avg10=28.40 avg60=12.10 avg300=4.00 total=123456\nfull avg10=4.20 avg60=1.10 avg300=0.40 total=9876\n";
+        assert_eq!(DaemonRunner::parse_cpu_psi_some_avg10(psi_sample), Some(28.40));
+        assert_eq!(DaemonRunner::parse_loadavg_1m("11.42 9.10 6.55 4/820 12345\n"), Some(11.42));
+
+        // Healthy CPU during gameplay -> no guard trigger
+        assert_eq!(
+            DaemonRunner::should_guard_game_cpu_pressure(Some(14.0), None, 48, 7800),
+            (false, false)
+        );
+        // Combined moderate CPU contention + tighter RAM on 8GB (<42%) -> soft trim
+        assert_eq!(
+            DaemonRunner::should_guard_game_cpu_pressure(Some(24.0), None, 38, 7800),
+            (true, false)
+        );
+        // Severe CPU contention (PSI >= 35%) even with 60% RAM free -> soft trim
+        assert_eq!(
+            DaemonRunner::should_guard_game_cpu_pressure(Some(36.0), None, 60, 7800),
+            (true, false)
+        );
+        // Critical CPU starvation + low RAM (<38%) -> hard evict
+        assert_eq!(
+            DaemonRunner::should_guard_game_cpu_pressure(Some(55.0), None, 30, 7800),
+            (true, true)
+        );
+        // Legacy non-PSI kernel loadavg fallback (normalized by cores): 1.60/core triggers soft trim, 2.20/core + low RAM -> hard
+        assert_eq!(
+            DaemonRunner::should_guard_game_cpu_pressure(None, Some(0.95), 55, 6000),
+            (false, false)
+        );
+        assert_eq!(
+            DaemonRunner::should_guard_game_cpu_pressure(None, Some(1.60), 50, 6000),
+            (true, false)
+        );
+        assert_eq!(
+            DaemonRunner::should_guard_game_cpu_pressure(None, Some(2.20), 30, 4000),
+            (true, true)
+        );
+        // Low-RAM 4GB device tier bonus check
+        assert_eq!(
+            DaemonRunner::evaluate_game_ram_tier_pressure(4000, 4_000_000, 220_000, 1_100_000, 2_000_000, 1_500_000),
+            (true, false)
         );
     }
 }

@@ -13,6 +13,17 @@ use crate::subsystems::tui::{is_english, ui};
 use crate::sysfs::{SysfsReader, SysfsWriter, WriteMode};
 use crate::Logger;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LmkdPolicy {
+    pub kill_heaviest_task: &'static str,
+    pub kill_timeout_ms: &'static str,
+    pub swap_free_low_percentage: &'static str,
+    pub psi_partial_stall_ms: &'static str,
+    pub psi_complete_stall_ms: &'static str,
+    pub thrashing_limit: &'static str,
+    pub thrashing_limit_decay: &'static str,
+}
+
 pub struct MemoryController;
 
 impl MemoryController {
@@ -21,6 +32,84 @@ impl MemoryController {
         if p.exists() {
             let _ = SysfsWriter::write(p, val, WriteMode::ForcePermission);
         }
+    }
+
+    /// Universal RAM-tiered LMKD policy balancing daily app retention against low-RAM OOM safety.
+    pub fn lmkd_policy_for_ram(total_ram_mb: u64) -> LmkdPolicy {
+        if total_ram_mb <= 3500 {
+            LmkdPolicy {
+                kill_heaviest_task: "true",
+                kill_timeout_ms: "100",
+                swap_free_low_percentage: "20",
+                psi_partial_stall_ms: "70",
+                psi_complete_stall_ms: "700",
+                thrashing_limit: "100",
+                thrashing_limit_decay: "10",
+            }
+        } else if total_ram_mb <= 4500 {
+            LmkdPolicy {
+                kill_heaviest_task: "true",
+                kill_timeout_ms: "100",
+                swap_free_low_percentage: "18",
+                psi_partial_stall_ms: "100",
+                psi_complete_stall_ms: "700",
+                thrashing_limit: "100",
+                thrashing_limit_decay: "10",
+            }
+        } else if total_ram_mb <= 6500 {
+            LmkdPolicy {
+                kill_heaviest_task: "false",
+                kill_timeout_ms: "100",
+                swap_free_low_percentage: "12",
+                psi_partial_stall_ms: "150",
+                psi_complete_stall_ms: "1000",
+                thrashing_limit: "125",
+                thrashing_limit_decay: "10",
+            }
+        } else if total_ram_mb <= 10500 {
+            LmkdPolicy {
+                kill_heaviest_task: "false",
+                kill_timeout_ms: "100",
+                swap_free_low_percentage: "10",
+                psi_partial_stall_ms: "200",
+                psi_complete_stall_ms: "1200",
+                thrashing_limit: "150",
+                thrashing_limit_decay: "10",
+            }
+        } else {
+            LmkdPolicy {
+                kill_heaviest_task: "false",
+                kill_timeout_ms: "100",
+                swap_free_low_percentage: "8",
+                psi_partial_stall_ms: "250",
+                psi_complete_stall_ms: "1500",
+                thrashing_limit: "200",
+                thrashing_limit_decay: "10",
+            }
+        }
+    }
+
+    /// Detects whether Android cgroup v2 freezer is available/enabled so frozen cached apps cost 0% CPU.
+    pub fn detect_cgroup_freezer() -> bool {
+        if Path::new("/sys/fs/cgroup/uid_0/cgroup.freeze").exists() {
+            return true;
+        }
+        if let Ok(out) = Command::new("getprop").arg("ro.product.freezer").output() {
+            let s = String::from_utf8_lossy(&out.stdout).trim().to_ascii_lowercase();
+            if s == "true" || s == "1" {
+                return true;
+            }
+        }
+        if let Ok(out) = Command::new("device_config")
+            .args(["get", "activity_manager_native_boot", "use_freezer"])
+            .output()
+        {
+            let s = String::from_utf8_lossy(&out.stdout).trim().to_ascii_lowercase();
+            if s == "true" || s == "1" {
+                return true;
+            }
+        }
+        false
     }
 
     /// Enables Linux MGLRU across both upstream boolean (`y`) and bitmask (`7`) kernels.
@@ -33,18 +122,36 @@ impl MemoryController {
         }
     }
 
-    /// Universal RAM-proportional cached process cap so Android 14+ with `use_freezer=true`
-    /// does not retain 50-100+ frozen processes in swap/ZRAM and thrash `kswapd0`.
-    pub fn cached_process_cap_for_ram(total_ram_mb: u64) -> &'static str {
-        if total_ram_mb <= 4500 {
+    /// Freezer-aware & RAM-proportional cached process cap across Android 10-15 & all OEMs.
+    pub fn cached_process_cap_for_tier(total_ram_mb: u64, has_freezer: bool) -> &'static str {
+        if has_freezer {
+            if total_ram_mb <= 3500 {
+                "20"
+            } else if total_ram_mb <= 4500 {
+                "24"
+            } else if total_ram_mb <= 6500 {
+                "40"
+            } else if total_ram_mb <= 10500 {
+                "64"
+            } else {
+                "80"
+            }
+        } else if total_ram_mb <= 3500 {
+            "18"
+        } else if total_ram_mb <= 4500 {
             "24"
         } else if total_ram_mb <= 6500 {
-            "32"
-        } else if total_ram_mb <= 10500 {
             "36"
-        } else {
+        } else if total_ram_mb <= 10500 {
             "48"
+        } else {
+            "64"
         }
+    }
+
+    /// Universal RAM-proportional cached process cap assuming modern freezer-capable Android.
+    pub fn cached_process_cap_for_ram(total_ram_mb: u64) -> &'static str {
+        Self::cached_process_cap_for_tier(total_ram_mb, true)
     }
 
     pub(crate) fn merge_activity_manager_constants(existing: &str, max_cached: &str) -> String {
@@ -67,7 +174,8 @@ impl MemoryController {
     /// `settings global activity_manager_constants` once `system_server` is live.
     pub fn sync_cached_process_cap() {
         let mem = HardwareCapability::resolve_memory();
-        let mc = Self::cached_process_cap_for_ram(mem.total_ram_mb);
+        let has_freezer = Self::detect_cgroup_freezer();
+        let mc = Self::cached_process_cap_for_tier(mem.total_ram_mb, has_freezer);
         let cur_constants = Command::new("/system/bin/settings")
             .args(["get", "global", "activity_manager_constants"])
             .output()
@@ -125,18 +233,16 @@ impl MemoryController {
         Self::write_opt("/proc/sys/vm/extra_free_kbytes", vm.extra_free_kbytes.to_string());
 
         // Multitasking & ActivityManager / LMKD Tiering
-        // Strictly guards <= 4GB and <= 6GB RAM devices from lag & OOM stuttering,
-        // while unleashing true seamless multitasking & recent app retention on 8GB+ RAM devices.
-        let (bg_limit, phantom, swap_low_pct, kill_heaviest, kill_timeout) =
-            if mem.total_ram_mb <= 4500 {
-                ("24", "24", "20", "true", "100")
-            } else if mem.total_ram_mb <= 6500 {
-                ("32", "2147483647", "20", "true", "100")
-            } else if mem.total_ram_mb <= 10500 {
-                ("36", "2147483647", "20", "true", "100")
-            } else {
-                ("48", "2147483647", "20", "true", "100")
-            };
+        // Strictly guards <= 4.5GB RAM devices from lag & OOM stuttering,
+        // while unleashing true seamless multitasking & recent app retention on 6GB-16GB+ devices.
+        let has_freezer = Self::detect_cgroup_freezer();
+        let bg_limit = Self::cached_process_cap_for_tier(mem.total_ram_mb, has_freezer);
+        let phantom = if mem.total_ram_mb <= 4500 {
+            "24"
+        } else {
+            "2147483647"
+        };
+        let lmkd = Self::lmkd_policy_for_ram(mem.total_ram_mb);
 
         Self::write_opt("/proc/sys/vm/vfs_cache_pressure", vm.vfs_cache_pressure.to_string());
         Self::sync_swappiness_controls(vm.swappiness);
@@ -146,7 +252,7 @@ impl MemoryController {
         }
 
         // Runtime dynamic Dalvik VM Heap & LMKD / ActivityManager enforcement batched in 1 shell call
-        // (avoids 13 serial subprocess fork/execs during cold boot).
+        // (synchronizes both Android 10-11 ro.lmk.* and Android 12-15 persist.device_config.lmkd_native.* + lmkd.reinit).
         let (growth_limit, heap_size, start_size, max_free) = if mem.total_ram_mb <= 4500 {
             ("192m", "512m", "8m", "16m")
         } else if mem.total_ram_mb <= 6500 {
@@ -160,16 +266,40 @@ impl MemoryController {
         let batch_props = format!(
             concat!(
                 "setprop persist.sys.fw.bg_apps_limit {bg} 2>/dev/null; ",
+                "CHANGED=0; ",
+                "sync_lmkd() {{ ",
+                "local k=\"$1\"; local v=\"$2\"; ",
+                "if [ \"$(getprop \"persist.device_config.lmkd_native.$k\" 2>/dev/null)\" != \"$v\" ]; then ",
+                "setprop \"persist.device_config.lmkd_native.$k\" \"$v\" 2>/dev/null && CHANGED=1; ",
+                "fi; ",
+                "if command -v device_config >/dev/null 2>&1; then ",
+                "[ \"$(device_config get lmkd_native \"$k\" 2>/dev/null)\" != \"$v\" ] && device_config put lmkd_native \"$k\" \"$v\" 2>/dev/null; ",
+                "fi; ",
+                "}}; ",
+                "sync_lmkd kill_heaviest_task {kill_h}; ",
+                "sync_lmkd kill_timeout_ms {kill_t}; ",
+                "sync_lmkd swap_free_low_percentage {swap_low}; ",
+                "sync_lmkd psi_partial_stall_ms {psi_p}; ",
+                "sync_lmkd psi_complete_stall_ms {psi_c}; ",
+                "sync_lmkd thrashing_limit {thrash}; ",
+                "sync_lmkd thrashing_limit_decay {thrash_d}; ",
                 "if command -v resetprop >/dev/null 2>&1; then ",
                 "resetprop ro.sys.fw.bg_apps_limit {bg} 2>/dev/null; ",
                 "resetprop ro.lmk.swap_free_low_percentage {swap_low} 2>/dev/null; ",
                 "resetprop ro.lmk.kill_heaviest_task {kill_h} 2>/dev/null; ",
                 "resetprop ro.lmk.kill_timeout_ms {kill_t} 2>/dev/null; ",
+                "resetprop ro.lmk.psi_partial_stall_ms {psi_p} 2>/dev/null; ",
+                "resetprop ro.lmk.psi_complete_stall_ms {psi_c} 2>/dev/null; ",
+                "resetprop ro.lmk.thrashing_limit {thrash} 2>/dev/null; ",
+                "resetprop ro.lmk.thrashing_limit_decay {thrash_d} 2>/dev/null; ",
                 "resetprop dalvik.vm.heapgrowthlimit {gl} 2>/dev/null; ",
                 "resetprop dalvik.vm.heapsize {hs} 2>/dev/null; ",
                 "resetprop dalvik.vm.heapstartsize {ss} 2>/dev/null; ",
                 "resetprop dalvik.vm.heapmaxfree {mf} 2>/dev/null; ",
                 "resetprop dalvik.vm.heaptargetutilization 0.75 2>/dev/null; ",
+                "fi; ",
+                "if [ \"$CHANGED\" = \"1\" ] && [ \"$(getprop sys.boot_completed 2>/dev/null)\" = \"1\" ] && pidof lmkd >/dev/null 2>&1; then ",
+                "setprop lmkd.reinit 1 2>/dev/null; ",
                 "fi; ",
                 "if command -v device_config >/dev/null 2>&1; then ",
                 "[ \"$(device_config get activity_manager max_phantom_processes 2>/dev/null)\" != \"{ph}\" ] && device_config put activity_manager max_phantom_processes {ph} 2>/dev/null; ",
@@ -177,9 +307,13 @@ impl MemoryController {
                 "fi"
             ),
             bg = bg_limit,
-            swap_low = swap_low_pct,
-            kill_h = kill_heaviest,
-            kill_t = kill_timeout,
+            swap_low = lmkd.swap_free_low_percentage,
+            kill_h = lmkd.kill_heaviest_task,
+            kill_t = lmkd.kill_timeout_ms,
+            psi_p = lmkd.psi_partial_stall_ms,
+            psi_c = lmkd.psi_complete_stall_ms,
+            thrash = lmkd.thrashing_limit,
+            thrash_d = lmkd.thrashing_limit_decay,
             gl = growth_limit,
             hs = heap_size,
             ss = start_size,
@@ -257,10 +391,14 @@ impl MemoryController {
         Self::evict_cached_processes_filtered(None)
     }
 
-    /// Safely evicts idle background cached processes (oom_score_adj >= 900)
-    /// using direct native kernel signals (SIGKILL), identical to Android AOSP LMKD.
-    /// If `protected_pkg` is supplied, any process belonging to the active game/app is strictly shielded.
-    pub fn evict_cached_processes_filtered(protected_pkg: Option<&str>) -> usize {
+    /// Safely evicts idle background cached processes (`oom_score_adj >= min_oom_adj.max(900)`)
+    /// using direct native kernel signals (`SIGKILL`), identical to Android AOSP LMKD.
+    /// Shields `protected_pkg` as well as critical SystemUI, IME, and Lynx processes across all OEMs.
+    pub fn evict_cached_processes_with_min_adj(
+        protected_pkg: Option<&str>,
+        min_oom_adj: i32,
+    ) -> usize {
+        let min_adj = min_oom_adj.max(900);
         let mut evicted = 0;
         let protected = protected_pkg.unwrap_or("").trim().to_lowercase();
         if let Ok(entries) = std::fs::read_dir("/proc") {
@@ -273,14 +411,19 @@ impl MemoryController {
                             let oom_path = path.join("oom_score_adj");
                             if let Ok(content) = std::fs::read_to_string(&oom_path) {
                                 if let Ok(score) = content.trim().parse::<i32>() {
-                                    // 900..=1000 are Android CACHED_APP processes ONLY
+                                    // >= 900 are Android CACHED_APP processes ONLY
                                     // Foreground active app has score=0, visible=100, audio=200
-                                    if score >= 900 {
+                                    if score >= min_adj {
                                         let is_safe = if let Ok(cmd) = std::fs::read_to_string(path.join("cmdline")) {
                                             let clean = cmd.replace('\0', " ").to_lowercase();
                                             let is_self = clean.contains("lynxd") || clean.contains("com.noir.lynx");
+                                            let is_critical_ui = clean.contains("com.android.systemui")
+                                                || clean.contains("inputmethod")
+                                                || clean.contains("gboard")
+                                                || clean.contains("latinime")
+                                                || clean.contains("swiftkey");
                                             let is_game = !protected.is_empty() && clean.contains(&protected);
-                                            !is_self && !is_game
+                                            !is_self && !is_critical_ui && !is_game
                                         } else {
                                             false
                                         };
@@ -301,6 +444,13 @@ impl MemoryController {
             }
         }
         evicted
+    }
+
+    /// Safely evicts idle background cached processes (oom_score_adj >= 900)
+    /// using direct native kernel signals (SIGKILL), identical to Android AOSP LMKD.
+    /// If `protected_pkg` is supplied, any process belonging to the active game/app is strictly shielded.
+    pub fn evict_cached_processes_filtered(protected_pkg: Option<&str>) -> usize {
+        Self::evict_cached_processes_with_min_adj(protected_pkg, 900)
     }
 
     pub fn clean_memory() -> String {
@@ -731,29 +881,71 @@ mod tests {
 
     #[test]
     fn cached_process_cap_and_constants_merge_prevent_freezer_bloat() {
+        assert_eq!(MemoryController::cached_process_cap_for_tier(3000, true), "20");
+        assert_eq!(MemoryController::cached_process_cap_for_tier(3800, true), "24");
+        assert_eq!(MemoryController::cached_process_cap_for_tier(6000, true), "40");
+        assert_eq!(MemoryController::cached_process_cap_for_tier(7800, true), "64");
+        assert_eq!(MemoryController::cached_process_cap_for_tier(12000, true), "80");
+
+        assert_eq!(MemoryController::cached_process_cap_for_tier(3000, false), "18");
+        assert_eq!(MemoryController::cached_process_cap_for_tier(3800, false), "24");
+        assert_eq!(MemoryController::cached_process_cap_for_tier(6000, false), "36");
+        assert_eq!(MemoryController::cached_process_cap_for_tier(7800, false), "48");
+        assert_eq!(MemoryController::cached_process_cap_for_tier(12000, false), "64");
+
         assert_eq!(MemoryController::cached_process_cap_for_ram(3800), "24");
-        assert_eq!(MemoryController::cached_process_cap_for_ram(6000), "32");
-        assert_eq!(MemoryController::cached_process_cap_for_ram(7800), "36");
-        assert_eq!(MemoryController::cached_process_cap_for_ram(12000), "48");
+        assert_eq!(MemoryController::cached_process_cap_for_ram(6000), "40");
+        assert_eq!(MemoryController::cached_process_cap_for_ram(7800), "64");
+        assert_eq!(MemoryController::cached_process_cap_for_ram(12000), "80");
 
         assert_eq!(
-            MemoryController::merge_activity_manager_constants("null", "36"),
-            "max_cached_processes=36"
+            MemoryController::merge_activity_manager_constants("null", "64"),
+            "max_cached_processes=64"
         );
         assert_eq!(
             MemoryController::merge_activity_manager_constants("", "24"),
             "max_cached_processes=24"
         );
         assert_eq!(
-            MemoryController::merge_activity_manager_constants("max_cached_processes=160", "36"),
-            "max_cached_processes=36"
+            MemoryController::merge_activity_manager_constants("max_cached_processes=160", "64"),
+            "max_cached_processes=64"
         );
         assert_eq!(
             MemoryController::merge_activity_manager_constants(
                 "power_check_interval=300000,max_cached_processes=160,cur_max_cached_processes=1024",
-                "36"
+                "64"
             ),
-            "power_check_interval=300000,cur_max_cached_processes=1024,max_cached_processes=36"
+            "power_check_interval=300000,cur_max_cached_processes=1024,max_cached_processes=64"
         );
+    }
+
+    #[test]
+    fn lmkd_policy_scales_across_all_ram_tiers() {
+        let p3 = MemoryController::lmkd_policy_for_ram(3000);
+        assert_eq!(p3.kill_heaviest_task, "true");
+        assert_eq!(p3.swap_free_low_percentage, "20");
+        assert_eq!(p3.psi_complete_stall_ms, "700");
+
+        let p4 = MemoryController::lmkd_policy_for_ram(4000);
+        assert_eq!(p4.kill_heaviest_task, "true");
+        assert_eq!(p4.swap_free_low_percentage, "18");
+
+        let p6 = MemoryController::lmkd_policy_for_ram(6000);
+        assert_eq!(p6.kill_heaviest_task, "false");
+        assert_eq!(p6.swap_free_low_percentage, "12");
+        assert_eq!(p6.psi_complete_stall_ms, "1000");
+
+        let p8 = MemoryController::lmkd_policy_for_ram(7800);
+        assert_eq!(p8.kill_heaviest_task, "false");
+        assert_eq!(p8.swap_free_low_percentage, "10");
+        assert_eq!(p8.psi_partial_stall_ms, "200");
+        assert_eq!(p8.psi_complete_stall_ms, "1200");
+        assert_eq!(p8.thrashing_limit, "150");
+
+        let p12 = MemoryController::lmkd_policy_for_ram(12000);
+        assert_eq!(p12.kill_heaviest_task, "false");
+        assert_eq!(p12.swap_free_low_percentage, "8");
+        assert_eq!(p12.psi_complete_stall_ms, "1500");
+        assert_eq!(p12.thrashing_limit, "200");
     }
 }

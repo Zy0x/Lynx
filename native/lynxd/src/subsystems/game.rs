@@ -9,6 +9,13 @@ use crate::subsystems::thermal::ThermalController;
 use crate::sysfs::{SysfsReader, SysfsWriter, WriteMode};
 use crate::utils::Logger;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GameEntryMemAction {
+    PreserveMultitasking,
+    TrimStaleBloat,
+    FullEvict,
+}
+
 pub struct GameController;
 
 static LAST_GX_TOP_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
@@ -522,27 +529,62 @@ impl GameController {
         // 10. Dynamic Low-Latency Network & Wi-Fi Silicon Engagement
         crate::subsystems::NetworkController::apply_game();
 
-        // 11. Graceful AMS background cache trim on game entry (evicts cached background bloat like
-        // social/sync apps while preserving accessibility services, overlays, and non-cached daemons).
-        let _ = Command::new("am").arg("kill-all").output();
-        if let Ok(meminfo) = fs::read_to_string("/proc/meminfo") {
-            let mut mem_total = 0u64;
-            let mut mem_avail = u64::MAX;
-            for line in meminfo.lines() {
-                if let Some(rest) = line.strip_prefix("MemTotal:") {
-                    mem_total = rest.split_whitespace().next().and_then(|s| s.parse().ok()).unwrap_or(0);
-                } else if let Some(rest) = line.strip_prefix("MemAvailable:") {
-                    mem_avail = rest.split_whitespace().next().and_then(|s| s.parse().ok()).unwrap_or(u64::MAX);
-                }
-            }
-            if mem_total > 0 && mem_avail.saturating_mul(100) < mem_total.saturating_mul(40) {
-                let protected_pkg = top_pid.and_then(|pid| {
+        // 11. Pressure-aware game entry memory policy: preserve 1-3+ recent apps when RAM headroom
+        // is healthy, trim stale bloat (oom_score_adj >= 930) under moderate pressure, and perform
+        // full eviction only when RAM/swap is genuinely tight.
+        let protected_pkg = pkg
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .or_else(|| {
+                top_pid.and_then(|pid| {
                     fs::read_to_string(format!("/proc/{}/cmdline", pid))
                         .ok()
                         .map(|raw| raw.split('\0').next().unwrap_or("").trim().to_string())
                         .filter(|s| !s.is_empty())
-                });
-                let _ = crate::subsystems::MemoryController::evict_cached_processes_filtered(protected_pkg.as_deref());
+                })
+            });
+        if let Some((mem_total, mem_free, mem_avail, swap_total, swap_free)) = Self::read_meminfo_snapshot() {
+            let total_ram_mb = HardwareCapability::resolve_memory().total_ram_mb;
+            match Self::evaluate_game_entry_mem_action(
+                total_ram_mb,
+                mem_total,
+                mem_free,
+                mem_avail,
+                swap_total,
+                swap_free,
+            ) {
+                GameEntryMemAction::PreserveMultitasking => {
+                    Logger::info(format!(
+                        "[GAME-ENTRY] Healthy RAM headroom (Avail={}MB, SwapFree={}MB) -> preserving recent multitasking apps.",
+                        mem_avail / 1024,
+                        swap_free / 1024
+                    ));
+                }
+                GameEntryMemAction::TrimStaleBloat => {
+                    let evicted = crate::subsystems::MemoryController::evict_cached_processes_with_min_adj(
+                        protected_pkg.as_deref(),
+                        930,
+                    );
+                    Logger::info(format!(
+                        "[GAME-ENTRY] Moderate RAM pressure (Avail={}MB, SwapFree={}MB) -> trimmed {} stale cached bloat.",
+                        mem_avail / 1024,
+                        swap_free / 1024,
+                        evicted
+                    ));
+                }
+                GameEntryMemAction::FullEvict => {
+                    let _ = Command::new("am").arg("kill-all").output();
+                    let evicted = crate::subsystems::MemoryController::evict_cached_processes_with_min_adj(
+                        protected_pkg.as_deref(),
+                        900,
+                    );
+                    Logger::info(format!(
+                        "[GAME-ENTRY] Tight RAM/swap (Avail={}MB, SwapFree={}MB) -> am kill-all + evicted {} cached processes.",
+                        mem_avail / 1024,
+                        swap_free / 1024,
+                        evicted
+                    ));
+                }
             }
         }
         Self::prioritize_surfaceflinger(-20);
@@ -561,6 +603,70 @@ impl GameController {
         };
 
         format!("Game Mode successfully engaged (UClamp: {}%, SchedLib, Audio MMAP, TouchBoost).{}", min_ratio, pid_msg)
+    }
+
+    /// Universal RAM-tiered game-entry memory gate so casual game switches keep 1-3+ recent apps
+    /// alive when memory headroom is healthy, while trimming bloat or evicting fully under real pressure.
+    pub fn evaluate_game_entry_mem_action(
+        total_ram_mb: u64,
+        mem_total_kb: u64,
+        mem_free_kb: u64,
+        mem_avail_kb: u64,
+        swap_total_kb: u64,
+        swap_free_kb: u64,
+    ) -> GameEntryMemAction {
+        if mem_total_kb == 0 {
+            return GameEntryMemAction::PreserveMultitasking;
+        }
+        let (soft_avail_pct, soft_free_x10, soft_swap_pct, hard_avail_pct, hard_swap_pct) =
+            if total_ram_mb > 0 && total_ram_mb <= 4500 {
+                (50u64, 40u64, 70u64, 35u64, 45u64)
+            } else if total_ram_mb > 0 && total_ram_mb <= 6500 {
+                (42u64, 30u64, 65u64, 28u64, 40u64)
+            } else {
+                (35u64, 25u64, 55u64, 22u64, 35u64)
+            };
+
+        let avail_hard = mem_avail_kb.saturating_mul(100) < mem_total_kb.saturating_mul(hard_avail_pct);
+        let swap_hard = swap_total_kb > 0
+            && swap_free_kb.saturating_mul(100) < swap_total_kb.saturating_mul(hard_swap_pct);
+        if avail_hard || swap_hard {
+            return GameEntryMemAction::FullEvict;
+        }
+
+        let avail_soft = mem_avail_kb.saturating_mul(100) < mem_total_kb.saturating_mul(soft_avail_pct);
+        let free_soft = mem_free_kb.saturating_mul(1000) < mem_total_kb.saturating_mul(soft_free_x10);
+        let swap_soft = swap_total_kb > 0
+            && swap_free_kb.saturating_mul(100) < swap_total_kb.saturating_mul(soft_swap_pct);
+        if avail_soft || free_soft || swap_soft {
+            GameEntryMemAction::TrimStaleBloat
+        } else {
+            GameEntryMemAction::PreserveMultitasking
+        }
+    }
+
+    /// Reads `/proc/meminfo` fields needed by universal game-entry & pressure decisions.
+    fn read_meminfo_snapshot() -> Option<(u64, u64, u64, u64, u64)> {
+        let meminfo = fs::read_to_string("/proc/meminfo").ok()?;
+        let mut mem_total = 0u64;
+        let mut mem_free = u64::MAX;
+        let mut mem_avail = u64::MAX;
+        let mut swap_total = 0u64;
+        let mut swap_free = 0u64;
+        for line in meminfo.lines() {
+            let mut parts = line.split_whitespace();
+            let Some(key) = parts.next() else { continue };
+            let Some(val) = parts.next().and_then(|s| s.parse::<u64>().ok()) else { continue };
+            match key {
+                "MemTotal:" => mem_total = val,
+                "MemFree:" => mem_free = val,
+                "MemAvailable:" => mem_avail = val,
+                "SwapTotal:" => swap_total = val,
+                "SwapFree:" => swap_free = val,
+                _ => {}
+            }
+        }
+        Some((mem_total, mem_free, mem_avail, swap_total, swap_free))
     }
 
     /// Pure policy decision for whether to reprobe external MicroSD (`48` for 24MHz DS recovery,
@@ -2663,5 +2769,80 @@ mod tests {
         // Sweep 2: TID 1 was idle during menu, TID 2 burned 800 ticks in gameplay -> TID 2 wins!
         let s2 = compute_rank_ticks(4242, &[(1, 5000), (2, 900)], &mut prev);
         assert_eq!(s2, vec![0, 800]);
+    }
+
+    #[test]
+    fn game_entry_mem_action_adapts_universally_across_ram_tiers_and_pressure() {
+        // 8GB RAM healthy (~3.7GB avail, 3.0GB/4.0GB swap free, 450MB free) -> keep recent apps!
+        assert_eq!(
+            GameController::evaluate_game_entry_mem_action(
+                7800,
+                8_000_000,
+                450_000,
+                3_700_000,
+                4_000_000,
+                3_000_000
+            ),
+            GameEntryMemAction::PreserveMultitasking
+        );
+        // 8GB RAM moderate bloat (avail 32% < 35%, swap 60%) -> trim stale bloat (>=930) only
+        assert_eq!(
+            GameController::evaluate_game_entry_mem_action(
+                7800,
+                8_000_000,
+                300_000,
+                2_560_000,
+                4_000_000,
+                2_400_000
+            ),
+            GameEntryMemAction::TrimStaleBloat
+        );
+        // 8GB RAM critical exhaustion (avail 20% < 22% or swap 30% < 35%) -> full evict
+        assert_eq!(
+            GameController::evaluate_game_entry_mem_action(
+                7800,
+                8_000_000,
+                100_000,
+                1_600_000,
+                4_000_000,
+                2_000_000
+            ),
+            GameEntryMemAction::FullEvict
+        );
+        // 4GB Low-RAM stricter gates: 45% avail (1.8GB/4GB) trims bloat; 30% avail triggers full evict
+        assert_eq!(
+            GameController::evaluate_game_entry_mem_action(
+                4000,
+                4_000_000,
+                250_000,
+                1_800_000,
+                2_000_000,
+                1_600_000
+            ),
+            GameEntryMemAction::TrimStaleBloat
+        );
+        assert_eq!(
+            GameController::evaluate_game_entry_mem_action(
+                4000,
+                4_000_000,
+                120_000,
+                1_200_000,
+                2_000_000,
+                1_500_000
+            ),
+            GameEntryMemAction::FullEvict
+        );
+        // 12GB flagship without swap configured (`swap_total_kb == 0`): must not false-trigger
+        assert_eq!(
+            GameController::evaluate_game_entry_mem_action(
+                12000,
+                12_000_000,
+                900_000,
+                6_000_000,
+                0,
+                0
+            ),
+            GameEntryMemAction::PreserveMultitasking
+        );
     }
 }

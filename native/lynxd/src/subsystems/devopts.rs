@@ -522,6 +522,7 @@ impl DevOptsController {
             let val = orig_limit.trim();
             if val == NULL_SENTINEL || val.is_empty() {
                 let _ = Self::run_shell_ok("device_config delete activity_manager max_cached_processes 2>/dev/null");
+                crate::subsystems::MemoryController::sync_cached_process_cap();
             } else {
                 let _ = Self::run_shell_ok(&format!(
                     "device_config put activity_manager max_cached_processes '{}' 2>/dev/null",
