@@ -300,11 +300,12 @@ impl DeviceTier {
                 } else if self.has_mountx_sd {
                     // On classic LRU kernels without MGLRU, swappiness=45 balances cold anon ZRAM offload
                     // without causing ION order=4/8 allocation pressure or allocstall spikes.
-                    // On MGLRU kernels with ZRAM, swappiness=15 opens cold anon offload when file cache thrashes.
+                    // On MGLRU kernels with ZRAM, keep swappiness=5 during calm play so file cache stays dominant
+                    // while Sol's MGLRU thrash escape hatch opens cold background swap only when needed.
                     if !self.has_mglru && self.has_zram {
                         45
                     } else if self.has_mglru && self.has_zram {
-                        15
+                        5
                     } else {
                         1
                     }
@@ -335,7 +336,7 @@ impl DeviceTier {
                     if !self.has_mglru && self.has_zram {
                         45
                     } else if self.has_mglru && self.has_zram {
-                        15
+                        5
                     } else {
                         1
                     }
@@ -670,7 +671,7 @@ mod tests {
         let ufs8g_sd_ext = ufs8g_sd.vm_profile_targets("extreme");
         assert_eq!(ufs8g_sd_ext.watermark_scale_factor, 95);
         assert_eq!(ufs8g_sd_ext.extra_free_kbytes, 32768);
-        assert_eq!(ufs8g_sd_ext.swappiness, 15);
+        assert_eq!(ufs8g_sd_ext.swappiness, 5);
         assert_eq!(ufs8g_sd_ext.vfs_cache_pressure, 40);
         assert_eq!(ufs8g_sd_ext.dirty_writeback_cs, 1500);
         assert_eq!(ufs8g_sd_ext.dirty_expire_cs, 3000);
