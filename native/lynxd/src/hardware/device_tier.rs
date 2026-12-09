@@ -191,24 +191,14 @@ impl DeviceTier {
         }
 
         // MountX MicroSD active gaming long-session protection:
-        // - MGLRU kernels (4.14 / 4.19 with lru_gen): scale reclaim runway by RAM tier
-        //   (8GB: wsf=135 + efk=49152 gives ~355MB WMARK_HIGH / ~225MB WMARK_LOW so +220MB/2s
-        //   open-world region streaming bursts stay cushioned without triggering allocstall;
-        //   6GB: 110/36864; >=10GB: 100/65536).
+        // - MGLRU kernels (4.14 / 4.19 with lru_gen): empirically verified sweet spot wsf=95 + efk=32768
+        //   wakes kswapd in time while keeping WMARK_HIGH below steady-state gaming MemFree (180-290MB),
+        //   whereas wsf=135/efk=49152 pushed WMARK_HIGH (~355MB) into perpetual reclaim<->refault loops.
         // - Classic LRU kernels without MGLRU: wsf=65 + efk=24576 + swappiness=45 +
         //   vfs_cache_pressure=30 prevents kswapd thrashing while keeping enough contiguous order-4/8
         //   headroom for SurfaceFlinger ION allocations (verified zero allocstall & zero ION cache=0 stalls).
         if self.has_mountx_sd && matches!(profile, "extreme" | "performance" | "gaming" | "game") {
-            if !self.has_mglru {
-                return (65, 24576);
-            }
-            return if ram_mb >= 10_000 {
-                (100, 65536)
-            } else if ram_mb > Self::MID_RAM_MAX_MB {
-                (135, 49152)
-            } else {
-                (110, 36864)
-            };
+            return if self.has_mglru { (95, 32768) } else { (65, 24576) };
         }
 
         // Secondary microSD presence on full-duplex UFS/NVMe systems must not halve /data VM buffers.
@@ -219,7 +209,7 @@ impl DeviceTier {
                 if is_halved_io {
                     Self::align_kb((mfk * 2) / 3, 12288, 16384)
                 } else if is_high_ram && self.has_zram {
-                    Self::align_kb((mfk * 4) / 3, 24576, 36864)
+                    Self::align_kb(mfk, 16384, 24576)
                 } else {
                     Self::align_kb(mfk / 2, 12288, 16384)
                 }
@@ -243,7 +233,6 @@ impl DeviceTier {
         let (permille, min_step_mb, max_step_mb): (u64, u64, u64) = if is_high_ram && self.has_zram && !is_halved_io {
             match profile {
                 "powersave" | "battery" => (45, 32, 48),
-                "extreme" | "performance" | "gaming" | "game" => (95, 68, 92),
                 _ => (75, 54, 72),
             }
         } else {
@@ -268,14 +257,10 @@ impl DeviceTier {
             .clamp(min_step_mb * 1024, max_step_mb * 1024);
         // When kernel omits /proc/sys/vm/extra_free_kbytes (e.g. GKI), shift half of EFK cushion into wsf.
         let efk_comp_kb = if self.has_extra_free_node { 0 } else { (extra_free as u64) / 2 };
-        let max_cap_kb = if self.has_extra_free_node {
-            max_step_mb * 1024
-        } else {
-            (max_step_mb + 16) * 1024
-        };
+        let max_cap_kb = if self.has_extra_free_node { 72 * 1024 } else { 84 * 1024 };
         let effective_step_kb = (base_step_kb + efk_comp_kb).min(max_cap_kb);
         let ram_kb = ram_mb.saturating_mul(1024);
-        let wsf = ((effective_step_kb.saturating_mul(10_000) + ram_kb / 2) / ram_kb).clamp(25, 115) as u32;
+        let wsf = ((effective_step_kb.saturating_mul(10_000) + ram_kb / 2) / ram_kb).clamp(25, 85) as u32;
 
         (wsf, extra_free)
     }
@@ -662,8 +647,8 @@ mod tests {
 
         let ufs8g_ext = ufs8g.vm_profile_targets("extreme");
         assert_eq!(ufs8g_ext.min_free_kbytes, 24576);
-        assert_eq!(ufs8g_ext.watermark_scale_factor, 95);
-        assert_eq!(ufs8g_ext.extra_free_kbytes, 32768);
+        assert_eq!(ufs8g_ext.watermark_scale_factor, 75);
+        assert_eq!(ufs8g_ext.extra_free_kbytes, 24576);
         assert_eq!(ufs8g_ext.swappiness, 60);
         assert_eq!(ufs8g_ext.vfs_cache_pressure, 100);
         assert_eq!(ufs8g_ext.f2fs_cp_interval_secs, 600);
@@ -677,16 +662,16 @@ mod tests {
         assert_eq!(ufs8g_bal.vfs_cache_pressure, 50);
         assert_eq!(ufs8g_bal.f2fs_cp_interval_secs, 300);
 
-        // 12GB UFS caps step size cleanly while widening gaming runway
+        // 12GB UFS caps step size cleanly without over-scanning normal zone
         let ufs12g_ext = ufs12g.vm_profile_targets("extreme");
         assert_eq!(ufs12g_ext.min_free_kbytes, 32768);
-        assert_eq!(ufs12g_ext.extra_free_kbytes, 36864);
-        assert_eq!(ufs12g_ext.watermark_scale_factor, 77);
+        assert_eq!(ufs12g_ext.extra_free_kbytes, 24576);
+        assert_eq!(ufs12g_ext.watermark_scale_factor, 60);
 
         let ufs8g_sd = DeviceTier::classify_with_vm_caps(7812, Some(BlockDeviceType::Ufs), false, true, true, true);
         let ufs8g_sd_ext = ufs8g_sd.vm_profile_targets("extreme");
-        assert_eq!(ufs8g_sd_ext.watermark_scale_factor, 135);
-        assert_eq!(ufs8g_sd_ext.extra_free_kbytes, 49152);
+        assert_eq!(ufs8g_sd_ext.watermark_scale_factor, 95);
+        assert_eq!(ufs8g_sd_ext.extra_free_kbytes, 32768);
         assert_eq!(ufs8g_sd_ext.swappiness, 5);
         assert_eq!(ufs8g_sd_ext.vfs_cache_pressure, 40);
         assert_eq!(ufs8g_sd_ext.dirty_writeback_cs, 1500);
@@ -694,13 +679,13 @@ mod tests {
 
         let ram6g_sd_ext = DeviceTier::classify_with_vm_caps(6000, Some(BlockDeviceType::Emmc), false, true, true, true)
             .vm_profile_targets("extreme");
-        assert_eq!(ram6g_sd_ext.watermark_scale_factor, 110);
-        assert_eq!(ram6g_sd_ext.extra_free_kbytes, 36864);
+        assert_eq!(ram6g_sd_ext.watermark_scale_factor, 95);
+        assert_eq!(ram6g_sd_ext.extra_free_kbytes, 32768);
 
         let ram12g_sd_ext = DeviceTier::classify_with_vm_caps(12000, Some(BlockDeviceType::Ufs), false, true, true, true)
             .vm_profile_targets("extreme");
-        assert_eq!(ram12g_sd_ext.watermark_scale_factor, 100);
-        assert_eq!(ram12g_sd_ext.extra_free_kbytes, 65536);
+        assert_eq!(ram12g_sd_ext.watermark_scale_factor, 95);
+        assert_eq!(ram12g_sd_ext.extra_free_kbytes, 32768);
 
         // Classic LRU (non-MGLRU, e.g. Kernel 4.19) + MountX SD + ZRAM must swap cold anon into ZRAM
         // while keeping ION order-4/8 headroom and bounded watermarks.
@@ -711,10 +696,10 @@ mod tests {
         assert_eq!(ufs8g_sd_classic_ext.swappiness, 45);
         assert_eq!(ufs8g_sd_classic_ext.vfs_cache_pressure, 30);
 
-        // Mainline/GKI kernel lacking extra_free_kbytes automatically compensates via wsf (bounded <= 115)
+        // Mainline/GKI kernel lacking extra_free_kbytes automatically compensates via wsf (bounded <= 85)
         let gki_ext = gki_no_efk.vm_profile_targets("extreme");
         assert!(gki_ext.watermark_scale_factor > ufs8g_ext.watermark_scale_factor);
-        assert!(gki_ext.watermark_scale_factor <= 115);
+        assert!(gki_ext.watermark_scale_factor <= 85);
     }
 
     #[test]

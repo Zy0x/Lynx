@@ -1550,7 +1550,7 @@ impl GameController {
         }
 
         if first_pass {
-            // Unblock kswapd0 across worker/big cores for allocation bursts while keeping kcompactd0 & lynxd on little cores
+            // Keep background VM reclaimers (kswapd0/kcompactd0) and lynxd confined to energy-efficient little cores
             Self::offload_kswapd_kcompactd(&topo, true);
             Self::pin_self_to_little(topo.little_mask);
 
@@ -1625,27 +1625,25 @@ impl GameController {
     }
 
     /// Resolves `(cpu_mask, nice)` for `kswapd*`:
-    /// - Gaming: unblocks Big/Mid cores (leaving exclusive Prime cores untouched on 3-cluster SoCs) at `nice -12`
-    ///   so sudden >200MB/2s asset-streaming bursts never starve behind Little-core reclaim, while remaining
-    ///   subordinate to `nice -20` RenderBackend/MainGameLoop threads.
+    /// - Gaming: isolates `kswapd*` strictly to energy-efficient Little cores (`topo.little_mask`,
+    ///   falling back to `topo.all_mask` only on symmetric SoCs) at `nice -10` so background VM scanning
+    ///   never contends on Big/Prime render & main-loop cores.
     /// - Balanced/Normal: allows `all_mask` at `nice -5` for snappy background app launches & multitasking.
     pub(crate) fn resolve_kswapd_policy(topo: &TopologyMasks, gaming: bool) -> (u64, i32) {
-        if topo.all_mask == 0 {
-            return (topo.little_mask, -10);
+        if gaming {
+            let mask = if topo.little_mask != 0 {
+                topo.little_mask
+            } else {
+                topo.all_mask
+            };
+            return (mask, -10);
         }
-        if !gaming {
-            return (topo.all_mask, -5);
-        }
-        let prime_mask: u64 = topo
-            .prime_cores
-            .iter()
-            .fold(0u64, |acc, &c| if c < 64 { acc | (1u64 << c) } else { acc });
-        let mid_big = topo.big_plus_prime_mask() & !prime_mask;
-        if mid_big != 0 {
-            (topo.little_mask | mid_big, -12)
+        let mask = if topo.all_mask != 0 {
+            topo.all_mask
         } else {
-            (topo.all_mask, -12)
-        }
+            topo.little_mask
+        };
+        (mask, -5)
     }
 
     pub(crate) fn offload_kswapd_kcompactd(topo: &TopologyMasks, gaming: bool) {
@@ -2931,12 +2929,12 @@ mod tests {
     }
 
     #[test]
-    fn kswapd_policy_unblocks_big_cores_without_touching_prime_on_tri_cluster() {
+    fn kswapd_policy_isolates_little_cluster_in_gaming_and_unblocks_in_balance() {
         let topo_6_2 = TopologyMasks::from_policies(
             &[mock_policy(0, "0 1 2 3 4 5", 2_000_000), mock_policy(6, "6 7", 2_050_000)],
             8,
         );
-        assert_eq!(GameController::resolve_kswapd_policy(&topo_6_2, true), (0xff, -12));
+        assert_eq!(GameController::resolve_kswapd_policy(&topo_6_2, true), (0x3f, -10));
         assert_eq!(GameController::resolve_kswapd_policy(&topo_6_2, false), (0xff, -5));
 
         let topo_1_3_4 = TopologyMasks::from_policies(
@@ -2947,11 +2945,11 @@ mod tests {
             ],
             8,
         );
-        assert_eq!(GameController::resolve_kswapd_policy(&topo_1_3_4, true), (0x7f, -12));
+        assert_eq!(GameController::resolve_kswapd_policy(&topo_1_3_4, true), (0x0f, -10));
         assert_eq!(GameController::resolve_kswapd_policy(&topo_1_3_4, false), (0xff, -5));
 
         let topo_sym = TopologyMasks::from_policies(&[mock_policy(0, "0 1 2 3", 1_800_000)], 4);
-        assert_eq!(GameController::resolve_kswapd_policy(&topo_sym, true), (0x0f, -12));
+        assert_eq!(GameController::resolve_kswapd_policy(&topo_sym, true), (0x0f, -10));
         assert_eq!(GameController::resolve_kswapd_policy(&topo_sym, false), (0x0f, -5));
     }
 }
