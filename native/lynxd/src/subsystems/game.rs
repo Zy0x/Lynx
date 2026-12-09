@@ -39,6 +39,23 @@ impl GameController {
         SysfsReader::read_trimmed(path.as_ref()).ok().filter(|s| !s.is_empty())
     }
 
+    /// Computes MGLRU/tier-aware game-session swappiness (`5` on 8GB+ MGLRU, `10` on classic 8GB+,
+    /// `30` on <=4GB RAM) so active game anon allocations remain resident in RAM without ZRAM thrash.
+    pub(crate) fn compute_game_swappiness(tier: &crate::hardware::DeviceTier) -> u32 {
+        if tier.is_low_end_ram {
+            30
+        } else if tier.has_mglru {
+            5
+        } else {
+            10
+        }
+    }
+
+    /// Maps configured `game_min_ratio` percentage into Sol Kernel `sol_game_boost` (0..1024 scale).
+    pub(crate) fn compute_sol_game_boost(min_ratio_pct: u32) -> u32 {
+        ((min_ratio_pct.min(100) * 1024) / 100).clamp(512, 920)
+    }
+
     /// Pairs the primary game engine PID directly with Sol Kernel's engine-agnostic
     /// `/proc/sys/kernel/sol_game_pid` hook (`uclamp_eff_get` & `latency_sensitive`).
     /// Gracefully no-ops on stock / Qualcomm / non-Sol kernels where the node is absent.
@@ -444,9 +461,13 @@ impl GameController {
                 let _ = fs::write("/dev/lynx_orig_game_swappiness", orig_swap);
             }
         }
-        crate::subsystems::MemoryController::sync_swappiness_controls(10);
+        let game_swap = Self::compute_game_swappiness(&tier);
+        crate::subsystems::MemoryController::sync_swappiness_controls(game_swap);
         if Path::new("/proc/sys/kernel/sol_game_boost").exists() {
-            Self::write_opt("/proc/sys/kernel/sol_game_boost", "768");
+            Self::write_opt(
+                "/proc/sys/kernel/sol_game_boost",
+                Self::compute_sol_game_boost(min_ratio).to_string(),
+            );
         }
         Self::set_wifi_low_latency(true);
         if Path::new("/sys/kernel/mm/lru_gen/min_ttl_ms").exists() {
@@ -761,6 +782,9 @@ impl GameController {
 
     /// Disengages game mode, restoring standard system responsiveness and scheduler balance.
     pub fn game_off() -> String {
+        // 0. Release Sol Kernel game PID lock BEFORE restoring top-app cpu.uclamp.min baseline
+        Self::sync_sol_game_pid(0);
+
         // 1. Unfreeze OEM Throttlers & restore game-only DevOpts cleanly to baseline
         ThermalController::unfreeze_oem_throttlers();
         crate::subsystems::DevOptsController::restore_game_exit();
@@ -880,10 +904,9 @@ impl GameController {
         Self::write_opt("/sys/kernel/ged/hal/gpu_boost_level", "0");
         Self::write_opt("/sys/kernel/ged/hal/dvfs_loading_mode", "0");
 
-        // Reset MediaTek GED, Sol Kernel game PID hook, FPSGO, and PPM Hooks completely (zero game-mode residue)
+        // Reset MediaTek GED, FPSGO, and PPM Hooks completely (zero game-mode residue; sol_game_pid cleared upfront)
         LAST_GX_TOP_PID.store(0, std::sync::atomic::Ordering::Relaxed);
         Self::write_opt("/sys/module/ged/parameters/gx_top_app_pid", "0");
-        Self::sync_sol_game_pid(0);
         if let Some(map) = PREV_THREAD_TICKS.get() {
             if let Ok(mut g) = map.lock() {
                 g.clear();
@@ -2844,5 +2867,27 @@ mod tests {
             ),
             GameEntryMemAction::PreserveMultitasking
         );
+    }
+
+    #[test]
+    fn game_swappiness_and_sol_boost_scale_across_ram_tiers_and_mglru() {
+        let mut mglru_8g = crate::hardware::DeviceTier::classify(8192, None, false, false);
+        mglru_8g.is_low_end_ram = false;
+        mglru_8g.has_mglru = true;
+        assert_eq!(GameController::compute_game_swappiness(&mglru_8g), 5);
+
+        let mut classic_8g = mglru_8g.clone();
+        classic_8g.has_mglru = false;
+        assert_eq!(GameController::compute_game_swappiness(&classic_8g), 10);
+
+        let mut low_4g = crate::hardware::DeviceTier::classify(4096, None, true, false);
+        low_4g.is_low_end_ram = true;
+        low_4g.has_mglru = true;
+        assert_eq!(GameController::compute_game_swappiness(&low_4g), 30);
+
+        assert_eq!(GameController::compute_sol_game_boost(30), 512);
+        assert_eq!(GameController::compute_sol_game_boost(70), 716);
+        assert_eq!(GameController::compute_sol_game_boost(80), 819);
+        assert_eq!(GameController::compute_sol_game_boost(100), 920);
     }
 }
