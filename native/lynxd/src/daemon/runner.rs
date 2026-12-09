@@ -156,6 +156,7 @@ impl DaemonRunner {
         let mut game_boost_pid: Option<u32> = None;
         let mut game_boost_recheck_at: Option<u64> = None;
         let mut game_mem_guard_at: Option<u64> = None;
+        let mut last_am_kill_all_at: u64 = 0;
         let mut last_bg_sanitize_ts = 0u64;
         let mut last_boot_relief_ts = 0u64;
         let mut last_maintenance_ts = SystemTime::now()
@@ -505,6 +506,7 @@ impl DaemonRunner {
                     });
                     let mut triggered = false;
                     let mut tight_mem = false;
+                    let mut evicted_any = false;
                     if let Ok(meminfo) = std::fs::read_to_string("/proc/meminfo") {
                         let (
                             mem_total_kb,
@@ -546,57 +548,50 @@ impl DaemonRunner {
                             total_ram_mb,
                         );
 
-                        if ram_hard || cpu_hard {
+                        let is_critical = ram_hard || cpu_hard;
+                        let is_pressure = is_critical || ram_soft || cpu_soft;
+                        if is_pressure {
                             triggered = true;
-                            crate::utils::Logger::info(&format!(
-                                "[GAME-PRESSURE-GUARD] CRITICAL (ram_hard={}, cpu_hard={}, MemFree={}MB, MemAvail={}MB, SwapFree={}MB, cpu_psi={:?}, load_per_cpu={:?}) -> am kill-all + native evict(>=700)",
-                                ram_hard,
-                                cpu_hard,
-                                mem_free_kb / 1024,
-                                mem_avail_kb / 1024,
-                                swap_free_kb / 1024,
-                                cpu_psi,
-                                load_per_cpu
-                            ));
-                            let _ = std::process::Command::new("am").arg("kill-all").output();
-                            let _ = crate::subsystems::MemoryController::evict_cached_processes_with_min_adj(
+                            let min_adj = if is_critical { 700 } else { 900 };
+                            let evicted = crate::subsystems::MemoryController::evict_cached_processes_with_min_adj(
                                 game_boost_pkg.as_deref(),
-                                700,
+                                min_adj,
                             );
-                        } else if ram_soft || cpu_soft {
-                            triggered = true;
-                            let free_crit = mem_total_kb > 0
-                                && mem_free_kb.saturating_mul(200) < mem_total_kb.saturating_mul(3);
-                            crate::utils::Logger::info(&format!(
-                                "[GAME-PRESSURE-GUARD] PRESSURE (ram_soft={}, cpu_soft={}, MemFree={}MB, MemAvail={}MB, SwapFree={}MB, cpu_psi={:?}, load_per_cpu={:?}) -> trim",
-                                ram_soft,
-                                cpu_soft,
-                                mem_free_kb / 1024,
-                                mem_avail_kb / 1024,
-                                swap_free_kb / 1024,
-                                cpu_psi,
-                                load_per_cpu
-                            ));
-                            if cpu_soft || free_crit {
+                            let did_am = Self::should_invoke_am_kill_all(
+                                evicted,
+                                now,
+                                last_am_kill_all_at,
+                                is_critical,
+                            );
+                            if did_am {
                                 let _ = std::process::Command::new("am").arg("kill-all").output();
-                                let _ = crate::subsystems::MemoryController::evict_cached_processes_with_min_adj(
-                                    game_boost_pkg.as_deref(),
-                                    900,
-                                );
-                            } else {
-                                let evicted = crate::subsystems::MemoryController::evict_cached_processes_with_min_adj(
-                                    game_boost_pkg.as_deref(),
-                                    900,
-                                );
-                                if evicted == 0 {
-                                    let _ = std::process::Command::new("am").arg("kill-all").output();
-                                }
+                                last_am_kill_all_at = now;
+                            }
+                            evicted_any = evicted > 0 || did_am;
+                            if evicted_any {
+                                let label = if is_critical { "CRITICAL" } else { "PRESSURE" };
+                                crate::utils::Logger::info(&format!(
+                                    "[GAME-PRESSURE-GUARD] {} (ram_hard={}, cpu_hard={}, ram_soft={}, cpu_soft={}, MemFree={}MB, MemAvail={}MB, SwapFree={}MB, cpu_psi={:?}, load_per_cpu={:?}) -> evicted={}(>={}) am_sync={}",
+                                    label,
+                                    ram_hard,
+                                    cpu_hard,
+                                    ram_soft,
+                                    cpu_soft,
+                                    mem_free_kb / 1024,
+                                    mem_avail_kb / 1024,
+                                    swap_free_kb / 1024,
+                                    cpu_psi,
+                                    load_per_cpu,
+                                    evicted,
+                                    min_adj,
+                                    did_am
+                                ));
                             }
                         }
                     }
-                    // Tight RAM (<22%) uses faster 20s re-trim cadence to prevent allocstall transitions; 45s otherwise, 15s when healthy.
+                    // When no cached apps or AMS sync happened (e.g. game alone holds RAM), back off 45s instead of churning every 20s.
                     let guard_cooldown = if triggered {
-                        if tight_mem { 20 } else { 45 }
+                        if evicted_any && tight_mem { 20 } else { 45 }
                     } else {
                         15
                     };
@@ -611,6 +606,7 @@ impl DaemonRunner {
                 game_boost_pid = None;
                 game_boost_recheck_at = None;
                 game_mem_guard_at = None;
+                last_am_kill_all_at = 0;
             }
 
             // Maintain or cleanly restore the universal 60s cold-boot Big-Core thermal burst window
@@ -1318,6 +1314,21 @@ impl DaemonRunner {
             .split_whitespace()
             .next()
             .and_then(|s| s.parse::<f32>().ok())
+    }
+
+    /// Rate-limits heavy `am kill-all` JVM spawns during gameplay: syncs AMS at most once/60s after
+    /// real native eviction, or at most once/120s under critical exhaustion when 0 cached apps remain.
+    pub(crate) fn should_invoke_am_kill_all(
+        native_evicted: usize,
+        now: u64,
+        last_am_at: u64,
+        is_critical: bool,
+    ) -> bool {
+        if native_evicted > 0 {
+            last_am_at == 0 || now.saturating_sub(last_am_at) >= 60
+        } else {
+            is_critical && (last_am_at == 0 || now.saturating_sub(last_am_at) >= 120)
+        }
     }
 
     /// Universal in-game CPU contention guard using PSI (`some avg10`) on modern kernels
@@ -2077,6 +2088,17 @@ mod tests {
         assert!(!DaemonRunner::is_game_bg_wake_app(900, "com.android.systemui\0", None));
         assert!(!DaemonRunner::is_game_bg_wake_app(-900, "com.noir.lynx\0", None));
         assert!(!DaemonRunner::is_game_bg_wake_app(700, "audioserver\0", None));
+    }
+
+    #[test]
+    fn test_am_kill_all_rate_limit_prevents_empty_jvm_storms() {
+        assert!(DaemonRunner::should_invoke_am_kill_all(2, 1000, 0, false));
+        assert!(!DaemonRunner::should_invoke_am_kill_all(2, 1030, 1000, true));
+        assert!(DaemonRunner::should_invoke_am_kill_all(1, 1065, 1000, false));
+        assert!(!DaemonRunner::should_invoke_am_kill_all(0, 1050, 0, false));
+        assert!(DaemonRunner::should_invoke_am_kill_all(0, 1050, 0, true));
+        assert!(!DaemonRunner::should_invoke_am_kill_all(0, 1100, 1050, true));
+        assert!(DaemonRunner::should_invoke_am_kill_all(0, 1175, 1050, true));
     }
 }
 
