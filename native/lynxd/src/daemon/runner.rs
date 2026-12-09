@@ -491,8 +491,9 @@ impl DaemonRunner {
                     } else if let Some(pid) = game_boost_pid {
                         crate::subsystems::GameController::optimize_pid(pid);
                     }
-                    // Keep periodic thread quarantine & multi-process child promotion sweeps lightweight (10s steady-state)
+                    // Keep periodic thread quarantine, noisy helper throttle, & multi-process child promotion lightweight (10s steady-state)
                     // to catch late-spawning `:UnityKillsMe` / `:render` processes without starving combat.
+                    Self::throttle_noisy_helpers_for_game(game_boost_pkg.as_deref(), true);
                     game_boost_recheck_at = Some(now + 10);
                 }
                 if game_mem_guard_at.map(|ts| now >= ts).unwrap_or(false) {
@@ -503,6 +504,7 @@ impl DaemonRunner {
                             .max(1)
                     });
                     let mut triggered = false;
+                    let mut tight_mem = false;
                     if let Ok(meminfo) = std::fs::read_to_string("/proc/meminfo") {
                         let (
                             mem_total_kb,
@@ -536,6 +538,7 @@ impl DaemonRunner {
                         } else {
                             100
                         };
+                        tight_mem = mem_avail_pct < 22;
                         let (cpu_soft, cpu_hard) = Self::should_guard_game_cpu_pressure(
                             cpu_psi,
                             load_per_cpu,
@@ -546,7 +549,7 @@ impl DaemonRunner {
                         if ram_hard || cpu_hard {
                             triggered = true;
                             crate::utils::Logger::info(&format!(
-                                "[GAME-PRESSURE-GUARD] CRITICAL (ram_hard={}, cpu_hard={}, MemFree={}MB, MemAvail={}MB, SwapFree={}MB, cpu_psi={:?}, load_per_cpu={:?}) -> am kill-all + native evict(>=900)",
+                                "[GAME-PRESSURE-GUARD] CRITICAL (ram_hard={}, cpu_hard={}, MemFree={}MB, MemAvail={}MB, SwapFree={}MB, cpu_psi={:?}, load_per_cpu={:?}) -> am kill-all + native evict(>=700)",
                                 ram_hard,
                                 cpu_hard,
                                 mem_free_kb / 1024,
@@ -558,7 +561,7 @@ impl DaemonRunner {
                             let _ = std::process::Command::new("am").arg("kill-all").output();
                             let _ = crate::subsystems::MemoryController::evict_cached_processes_with_min_adj(
                                 game_boost_pkg.as_deref(),
-                                900,
+                                700,
                             );
                         } else if ram_soft || cpu_soft {
                             triggered = true;
@@ -578,12 +581,12 @@ impl DaemonRunner {
                                 let _ = std::process::Command::new("am").arg("kill-all").output();
                                 let _ = crate::subsystems::MemoryController::evict_cached_processes_with_min_adj(
                                     game_boost_pkg.as_deref(),
-                                    920,
+                                    900,
                                 );
                             } else {
                                 let evicted = crate::subsystems::MemoryController::evict_cached_processes_with_min_adj(
                                     game_boost_pkg.as_deref(),
-                                    920,
+                                    900,
                                 );
                                 if evicted == 0 {
                                     let _ = std::process::Command::new("am").arg("kill-all").output();
@@ -591,10 +594,16 @@ impl DaemonRunner {
                             }
                         }
                     }
-                    // Use 45s cooldown after cleanup to prevent Binder IPC storms mid-fight; 15s poll when healthy.
-                    game_mem_guard_at = Some(now + if triggered { 45 } else { 15 });
+                    // Tight RAM (<22%) uses faster 20s re-trim cadence to prevent allocstall transitions; 45s otherwise, 15s when healthy.
+                    let guard_cooldown = if triggered {
+                        if tight_mem { 20 } else { 45 }
+                    } else {
+                        15
+                    };
+                    game_mem_guard_at = Some(now + guard_cooldown);
                 }
             } else if !in_exit_cooldown && !fg_is_transient_overlay && game_boost_active {
+                Self::throttle_noisy_helpers_for_game(None, false);
                 crate::subsystems::GameController::game_off();
                 game_boost_active = false;
                 game_boost_pkg = None;
@@ -1213,7 +1222,7 @@ impl DaemonRunner {
     ///   or `SwapFree < 55%`) so healthy Linux page-cache (`~150–260MB` free on 8GB) never
     ///   triggers spurious mid-combat `am kill-all` Binder IPC storms.
     /// - `hard_evict`: reserves selective native eviction strictly for critical exhaustion
-    ///   (`MemAvailable < 18%` or `SwapFree < 30%`).
+    ///   (`MemAvailable < 20%` or `SwapFree < 30%`).
     pub fn should_guard_game_memory(
         mem_total_kb: u64,
         mem_free_kb: u64,
@@ -1230,7 +1239,7 @@ impl DaemonRunner {
         let swap_soft_low = swap_total_kb > 0 && swap_free_kb.saturating_mul(100) < swap_total_kb.saturating_mul(55);
         let soft_trim = free_critical_low || free_with_swap_pressure || avail_soft_low || swap_soft_low;
 
-        let avail_critical = mem_total_kb > 0 && mem_avail_kb.saturating_mul(100) < mem_total_kb.saturating_mul(18);
+        let avail_critical = mem_total_kb > 0 && mem_avail_kb.saturating_mul(100) < mem_total_kb.saturating_mul(20);
         let swap_critical = swap_total_kb > 0 && swap_free_kb.saturating_mul(100) < swap_total_kb.saturating_mul(30);
         let hard_evict = avail_critical || swap_critical;
 
@@ -1325,7 +1334,7 @@ impl DaemonRunner {
         };
         if let Some(psi) = cpu_psi_some_avg10 {
             let hard_evict = psi >= 50.0 && mem_avail_pct < 38;
-            let soft_trim = hard_evict || psi >= 35.0 || (psi >= 22.0 && mem_avail_pct < avail_gate);
+            let soft_trim = hard_evict || psi >= 35.0 || (psi >= 18.0 && mem_avail_pct < avail_gate);
             (soft_trim, hard_evict)
         } else if let Some(lpc) = load1_per_cpu {
             let hard_evict = lpc >= 2.00 && mem_avail_pct < 35;
@@ -1624,6 +1633,88 @@ impl DaemonRunner {
         (reniced_count, cgroup_moved_count)
     }
 
+    /// Identifies noisy Google/system helper daemons that spike CPU/IO in root `cpuset:/foreground`
+    /// while a game is active, while strictly protecting critical Android OS servers and foreground apps.
+    pub(crate) fn is_noisy_game_helper(cmdline: &str, active_fg_pkg: Option<&str>) -> bool {
+        let proc_name = cmdline.split('\0').next().unwrap_or("").trim();
+        if proc_name.is_empty() {
+            return false;
+        }
+        if let Some(fg) = active_fg_pkg {
+            if !fg.is_empty() && (proc_name == fg || proc_name.starts_with(&format!("{}:", fg))) {
+                return false;
+            }
+        }
+        if matches!(
+            proc_name,
+            "system_server" | "com.android.systemui" | "audioserver" | "surfaceflinger"
+        ) {
+            return false;
+        }
+        const NOISY_HELPERS: &[&str] = &[
+            "com.google.android.gms",
+            "com.android.providers.media.module",
+            "com.google.android.as",
+            "com.google.android.ext.services",
+        ];
+        NOISY_HELPERS.iter().any(|prefix| {
+            proc_name == *prefix
+                || proc_name.starts_with(&format!("{}:", prefix))
+                || proc_name.starts_with(&format!("{}.", prefix))
+        })
+    }
+
+    /// Soft-throttles noisy background helpers into `/dev/cpuctl/system-background` (`nice=10`,
+    /// `IOPRIO_BE_LOWEST`) while active gaming is engaged, and reverses cleanly on game exit.
+    pub fn throttle_noisy_helpers_for_game(active_fg_pkg: Option<&str>, engage: bool) -> usize {
+        let target_cg = if engage {
+            std::path::Path::new("/dev/cpuctl/system-background/cgroup.procs")
+        } else {
+            std::path::Path::new("/dev/cpuctl/cgroup.procs")
+        };
+        let cg_exists = target_cg.exists();
+        let mut adjusted = 0usize;
+
+        let Ok(entries) = std::fs::read_dir("/proc") else {
+            return 0;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Some(pid_str) = path.file_name().and_then(|n| n.to_str()) else {
+                continue;
+            };
+            let Ok(pid) = pid_str.parse::<u32>() else {
+                continue;
+            };
+            if pid <= 1000 {
+                continue;
+            }
+            let Ok(cmdline) = std::fs::read_to_string(path.join("cmdline")) else {
+                continue;
+            };
+            if !Self::is_noisy_game_helper(&cmdline, active_fg_pkg) {
+                continue;
+            }
+            if engage {
+                #[cfg(unix)]
+                unsafe {
+                    let _ = setpriority(0, pid, 10);
+                }
+                Self::set_be_lowest_ioprio(pid as i64);
+            } else {
+                #[cfg(unix)]
+                unsafe {
+                    let _ = setpriority(0, pid, 0);
+                }
+            }
+            if cg_exists {
+                let _ = std::fs::write(target_cg, format!("{}\n", pid));
+            }
+            adjusted += 1;
+        }
+        adjusted
+    }
+
     /// Elevates the active Home Launcher (`nexuslauncher`/`launcher3`/`XOSLauncher`/etc.) and its RenderThread
     /// in a single `/proc` pass so home gestures stay smooth during post-boot storms.
     pub fn shield_launcher() {
@@ -1819,9 +1910,9 @@ mod tests {
             (false, false)
         );
 
-        // Critical exhaustion (< 18% MemAvailable or < 30% SwapFree): escalates to hard eviction.
+        // Critical exhaustion (< 20% MemAvailable or < 30% SwapFree): escalates to hard eviction.
         assert_eq!(
-            DaemonRunner::should_guard_game_memory(8_003_720, 48_000, 1_100_000, 4_384_368, 900_000),
+            DaemonRunner::should_guard_game_memory(8_003_720, 48_000, 1_520_000, 4_384_368, 2_000_000),
             (true, true)
         );
     }
@@ -1885,9 +1976,9 @@ mod tests {
             DaemonRunner::should_guard_game_cpu_pressure(Some(14.0), None, 48, 7800),
             (false, false)
         );
-        // Combined moderate CPU contention + tighter RAM on 8GB (<42%) -> soft trim
+        // Combined moderate CPU contention (>=18%) + tighter RAM on 8GB (<42%) -> soft trim
         assert_eq!(
-            DaemonRunner::should_guard_game_cpu_pressure(Some(24.0), None, 38, 7800),
+            DaemonRunner::should_guard_game_cpu_pressure(Some(19.0), None, 38, 7800),
             (true, false)
         );
         // Severe CPU contention (PSI >= 35%) even with 60% RAM free -> soft trim
@@ -1918,6 +2009,19 @@ mod tests {
             DaemonRunner::evaluate_game_ram_tier_pressure(4000, 4_000_000, 220_000, 1_100_000, 2_000_000, 1_500_000),
             (true, false)
         );
+    }
+
+    #[test]
+    fn test_noisy_game_helper_filter_protects_system_and_foreground() {
+        assert!(DaemonRunner::is_noisy_game_helper("com.google.android.gms\0", Some("com.miHoYo.GenshinImpact")));
+        assert!(DaemonRunner::is_noisy_game_helper("com.google.android.gms.persistent\0", Some("com.miHoYo.GenshinImpact")));
+        assert!(DaemonRunner::is_noisy_game_helper("com.google.android.gms:unstable\0", Some("com.miHoYo.GenshinImpact")));
+        assert!(DaemonRunner::is_noisy_game_helper("com.android.providers.media.module\0", Some("com.miHoYo.GenshinImpact")));
+        assert!(DaemonRunner::is_noisy_game_helper("com.google.android.as\0", None));
+        assert!(!DaemonRunner::is_noisy_game_helper("system_server\0", None));
+        assert!(!DaemonRunner::is_noisy_game_helper("com.android.systemui\0", None));
+        assert!(!DaemonRunner::is_noisy_game_helper("audioserver\0", None));
+        assert!(!DaemonRunner::is_noisy_game_helper("com.google.android.gms\0", Some("com.google.android.gms")));
     }
 }
 
