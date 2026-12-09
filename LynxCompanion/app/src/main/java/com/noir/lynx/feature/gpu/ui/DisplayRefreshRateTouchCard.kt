@@ -203,12 +203,12 @@ fun DisplayRefreshRateTouchCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             rateChunks.forEach { chunk ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     chunk.forEach { (hzOpt, label) ->
                         val isAutoChip = hzOpt == null
@@ -241,8 +241,11 @@ fun DisplayRefreshRateTouchCard(
                                 }
                             },
                             shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) cardAccent.copy(alpha = 0.22f) else BgElevated,
-                            border = BorderStroke(1.5.dp, if (isSelected) cardAccent else BorderGlass),
+                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(
+                                if (isSelected) 1.1.dp else 0.75.dp,
+                                if (isSelected) cardAccent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)
+                            ),
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 48.dp)
@@ -254,13 +257,13 @@ fun DisplayRefreshRateTouchCard(
                             ) {
                                 Text(
                                     label,
-                                    color = if (isSelected) cardAccent else TextPrimary,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                                     fontSize = 12.sp
                                 )
                                 Text(
                                     subText,
-                                    color = if (isSelected) cardAccent.copy(alpha = 0.85f) else TextSecondary,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f) else MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontSize = 11.sp
                                 )
                             }
@@ -277,180 +280,25 @@ fun DisplayRefreshRateTouchCard(
 
         if (supportedRates.size <= 1) {
             Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = BgElevated,
-                border = BorderStroke(1.dp, BorderGlass),
-                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
+                shape = RoundedCornerShape(10.dp),
+                color = BgSurfaceLowest,
+                border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(Icons.Default.Verified, contentDescription = null, tint = cardAccent, modifier = Modifier.size(14.dp))
+                    Icon(Icons.Default.Verified, contentDescription = null, tint = cardAccent, modifier = Modifier.size(15.dp))
                     Text(
                         "Panel Fisik: ${supportedRates.firstOrNull() ?: 60}Hz (Frekuensi Tunggal Layar)",
-                        color = TextSecondary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium
                     )
-                }
-            }
-        }
-
-        // Force Peak FPS Unlocker (Bypass Limit Game/Aplikasi)
-        if (onSetForcedFpsUnlocker != null) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = BgElevated,
-                border = BorderStroke(1.dp, if (forcedFpsUnlockerHz > 0) AccentOrange.copy(alpha = 0.5f) else BorderGlass),
-                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(
-                                imageVector = Icons.Default.Speed,
-                                contentDescription = null,
-                                tint = if (forcedFpsUnlockerHz > 0) AccentOrange else cardAccent,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "BUKA LIMIT FPS GAME",
-                                color = TextSecondary,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.6.sp
-                            )
-                        }
-                        if (forcedFpsUnlockerHz > 0) {
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = AccentOrange.copy(alpha = 0.15f),
-                                border = BorderStroke(0.6.dp, AccentOrange.copy(alpha = 0.45f))
-                            ) {
-                                Text(
-                                    "${forcedFpsUnlockerHz} FPS AKTIF",
-                                    color = AccentOrange,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                    }
-                    Text(
-                        text = "Izinkan game mendeteksi opsi frame rate tertinggi (90/120/144/240 FPS) tanpa dibatasi sistem.",
-                        color = TextSecondary,
-                        fontSize = 11.5.sp,
-                        lineHeight = 16.sp,
-                        modifier = Modifier.padding(bottom = 8.dp)
-                    )
-
-                    // Force Peak FPS Unlocker Options: Top Standar Mode + 4 Balanced Tiers (Zero scroll conflict with tab swipe)
-                    val isStdSelected = forcedFpsUnlockerHz == 0
-                    Surface(
-                        onClick = { onSetForcedFpsUnlocker(0) },
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (isStdSelected) AccentGreen.copy(alpha = 0.18f) else BgSurfaceLowest,
-                        border = BorderStroke(1.2.dp, if (isStdSelected) AccentGreen else BorderGlass),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (isStdSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
-                                    contentDescription = null,
-                                    tint = if (isStdSelected) AccentGreen else TextSecondary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                    Text(
-                                        text = "Standar (Limit Sistem Android)",
-                                        color = if (isStdSelected) AccentGreen else TextPrimary,
-                                        fontWeight = if (isStdSelected) FontWeight.Bold else FontWeight.Medium,
-                                        fontSize = 12.sp
-                                    )
-                                    Text(
-                                        text = "Ikuti batas frame dinamis bawaan sistem",
-                                        color = if (isStdSelected) AccentGreen.copy(alpha = 0.85f) else TextSecondary,
-                                        fontSize = 11.sp
-                                    )
-                                }
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = if (isStdSelected) AccentGreen.copy(alpha = 0.25f) else Color.Transparent,
-                                border = BorderStroke(0.6.dp, if (isStdSelected) AccentGreen.copy(alpha = 0.6f) else BorderGlass)
-                            ) {
-                                Text(
-                                    text = if (isStdSelected) "AKTIF" else "DEFAULT",
-                                    color = if (isStdSelected) AccentGreen else TextSecondary,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(6.dp))
-
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        listOf(90, 120, 144, 240).chunked(2).forEach { rowFps ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                rowFps.forEach { fps ->
-                                    val isSelected = forcedFpsUnlockerHz == fps
-                                    Surface(
-                                        onClick = { onSetForcedFpsUnlocker(fps) },
-                                        shape = RoundedCornerShape(9.dp),
-                                        color = if (isSelected) AccentOrange.copy(alpha = 0.22f) else BgSurfaceLowest,
-                                        border = BorderStroke(1.2.dp, if (isSelected) AccentOrange else BorderGlass),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 48.dp)
-                                    ) {
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.Center,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)
-                                        ) {
-                                            Text(
-                                                text = "${fps} FPS",
-                                                color = if (isSelected) AccentOrange else TextPrimary,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                fontSize = 12.sp
-                                            )
-                                            Text(
-                                                text = "Terbuka",
-                                                color = if (isSelected) AccentOrange.copy(alpha = 0.85f) else TextSecondary,
-                                                fontSize = 11.sp
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
             }
         }
@@ -516,10 +364,12 @@ fun DisplayRefreshRateTouchCard(
 
             if (nativeResolution.isNotEmpty()) {
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = BgElevated,
-                    border = BorderStroke(0.8.dp, BorderGlass),
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                    shape = RoundedCornerShape(10.dp),
+                    color = BgSurfaceLowest,
+                    border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -529,7 +379,7 @@ fun DisplayRefreshRateTouchCard(
                         Icon(Icons.Default.Smartphone, contentDescription = null, tint = cardAccent, modifier = Modifier.size(14.dp))
                         Text(
                             "Resolusi Asli: ${nativeResolution} → Aktif: ${activeResolution.ifEmpty { nativeResolution }}",
-                            color = TextSecondary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium
                         )
@@ -554,17 +404,17 @@ fun DisplayRefreshRateTouchCard(
                         "900p_balanced" -> isEsportsDownscaleActive && activeResolution.startsWith("900")
                         else -> false
                     }
-                    val chipColor = when (preset) {
-                        "native" -> AccentGreen
-                        "900p_balanced" -> cardAccent
-                        else -> AccentOrange
-                    }
                     Surface(
                         onClick = { onSetRenderScale(preset) },
                         shape = RoundedCornerShape(10.dp),
-                        color = if (isSelected) chipColor.copy(alpha = 0.2f) else BgElevated,
-                        border = BorderStroke(1.2.dp, if (isSelected) chipColor else BorderGlass),
-                        modifier = Modifier.weight(1f).heightIn(min = 56.dp)
+                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(
+                            if (isSelected) 1.1.dp else 0.75.dp,
+                            if (isSelected) cardAccent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 56.dp)
                     ) {
                         Column(
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
@@ -573,13 +423,13 @@ fun DisplayRefreshRateTouchCard(
                         ) {
                             Text(
                                 title,
-                                color = if (isSelected) chipColor else TextPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                fontSize = 12.5.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
                             )
                             Text(
                                 sub,
-                                color = if (isSelected) chipColor.copy(alpha = 0.85f) else TextSecondary,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f) else MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 11.sp,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                 lineHeight = 14.sp
@@ -589,22 +439,24 @@ fun DisplayRefreshRateTouchCard(
                 }
             }
 
-            // Safety warning
+            // Safety warning (subtle & non-glaring)
             Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = AccentOrange.copy(alpha = 0.07f),
-                border = BorderStroke(0.8.dp, AccentOrange.copy(alpha = 0.25f)),
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                shape = RoundedCornerShape(10.dp),
+                color = BgSurfaceLowest,
+                border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Default.Info, contentDescription = null, tint = AccentOrange, modifier = Modifier.size(14.dp))
+                    Icon(Icons.Default.Info, contentDescription = null, tint = SemanticWarn, modifier = Modifier.size(14.dp))
                     Text(
-                        "Resolusi otomatis dikembalikan ke normal saat reboot. Tekan tombol Native untuk reset kapan saja.",
-                        color = TextSecondary,
+                        "Resolusi otomatis pulih saat reboot. Pilih Native untuk reset kapan saja.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 11.sp,
                         lineHeight = 15.sp
                     )

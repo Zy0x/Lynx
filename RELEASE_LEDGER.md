@@ -18,6 +18,17 @@
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
 
+### `7.0.0-RC597` (`versionCode: 1289`) — *2026-12-10*
+- **APK Companion**: `LynxCompanion v3.4.201` (`versionCode: 20261647`, `app-release.apk` / `LynxKernelManager.apk` `10,677,078 B`, `SHA256: E6D9DAA93B9144B4B75D56810D1687A81B75010CD2CBDC229BDB05869B499B7E`)
+- **Commit Induk**: Branch `main` (`d23f82ef`, `Lynx 7.0.0-RC596`; berlanjut dari rilis UI `aa431bc5` / `Companion v3.4.200`)
+- **Perubahan Terverifikasi**:
+  - **Pemisahan Domain Arsitektur**: Memindahkan Tab **Lab (`Performance Lab — Frame Recorder`)** dari **GPU & Display** ke **Tools (`Lab Benchmark & Frame`)** di [BenchmarkLabSubscreen.kt](file:///E:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/benchmark/ui/BenchmarkLabSubscreen.kt), serta memindahkan fitur injeksi **Zygisk Deep Unlocker v3** + **Buka Limit FPS Game** ke modul baru **`Game Unlocker & FPS Boost`** di **Lynx Add-ons** ([AddonGameUnlockerDetail.kt](file:///E:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/hud/ui/AddonGameUnlockerDetail.kt) & [HudAddonSettings.kt](file:///E:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/hud/ui/HudAddonSettings.kt)).
+  - **Perombakan Total GPU & Display (`3 Tab`: `GPU`, `Layar`, `Info`)**: Menambahkan `GpuStatusHeroCard` di Tab 0 ([GpuHeroCard.kt](file:///E:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/gpu/ui/GpuHeroCard.kt)), merombak `GpuQuickProfilesCard` menjadi baris 4 pil horizontal anti-terpotong ([GpuQuickProfilesCard.kt](file:///E:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/gpu/ui/GpuQuickProfilesCard.kt)), merampingkan `GpuMasterTunerCard` & `DisplayHeroCard`, menyeragamkan palet monokrom MD3 + kontras *border* pada `DisplayRefreshRateTouchCard`, meratakan tinggi baris 2 kolom *Matriks Kapabilitas Vulkan & Hardware* di Tab `Info`, serta menyederhanakan `LynxGpuDisplayComponents.kt` menjadi kontrol driver AOSP murni + pintasan ke Add-ons.
+  - Sinkronisasi biner `lynxd` (`SHA256: 22AD1BB00F34239E5BE52947CED22981E70195F8232CEE0C2E837D23D4EC35FF`).
+- **Verifikasi Build & Uji**:
+  - `:app:assembleRelease :app:testReleaseUnitTest`: `37` suites, `155` tests, `0` failed, `0` skipped (`BUILD SUCCESSFUL`).
+  - Uji visual langsung APK Release `v3.4.201` pada AVD `emulator-5554` (Magisk `v31.1`) meliputi Tab `GPU` (hero, profil cepat, clock, 3 akordeon), `Layar`, `Info`, `Lynx Add-ons → Game Unlocker & FPS Boost`, dan `Tools → Lab Benchmark & Frame`; `/sdcard/Debug` dibersihkan (`total 0`).
+
 ### `7.0.0-RC595` (`versionCode: 1287`) — *2026-12-10*
 - **APK Companion**: `LynxCompanion v3.4.200` (`versionCode: 20261646`, `app-release.apk` / `LynxKernelManager.apk` `10,650,885 B`, `SHA256: 15D525BE02F1E7A06530CC9985E304B0715B87EBCC386DC6EA98A6D441BD8B44`)
 - **Commit Induk**: Branch `main` (`137ad20b`, rilis `7.0.0-RC594` / `Companion v3.4.199`)

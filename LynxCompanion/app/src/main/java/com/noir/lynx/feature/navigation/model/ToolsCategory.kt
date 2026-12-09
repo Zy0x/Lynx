@@ -28,8 +28,8 @@ enum class ToolsCategory(
     ),
     BENCHMARK(
         id = "benchmark",
-        title = "Lab Benchmark & Optimasi",
-        subtitle = "FPS Profiler, Storage I/O & CCleaner Purge",
+        title = "Lab Benchmark & Frame",
+        subtitle = "FPS Profiler, Frame Recorder BLAST, Storage I/O & CCleaner",
         icon = Icons.Default.Assessment,
         accentColor = StaticAccentPurple
     ),

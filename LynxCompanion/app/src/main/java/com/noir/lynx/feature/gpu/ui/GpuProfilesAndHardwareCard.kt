@@ -90,7 +90,7 @@ fun AdaptiveGpuHardwareCard(
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = BgSurfaceLowest,
-                    border = if (wrapInCard) BorderStroke(0.8.dp, BorderSubtle) else null,
+                    border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
                     modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)
                 ) {
                     Row(

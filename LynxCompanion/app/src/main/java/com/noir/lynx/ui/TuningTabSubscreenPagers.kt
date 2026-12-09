@@ -142,12 +142,12 @@ fun GpuSwipeableSubscreen(
     viewModel: LynxViewModel,
     context: Context,
     subscreenFling: FlingBehavior,
+    onOpenUnlockerAddon: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val page0State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val page1State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val page2State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-    val page3State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
 
     LaunchedEffect(Unit) {
         viewModel.refreshGpuInfo()
@@ -157,14 +157,13 @@ fun GpuSwipeableSubscreen(
         viewModel.refreshDisplayCalibration()
         viewModel.refreshGraphicsCapabilities()
         viewModel.refreshDisplayPipeline()
-        viewModel.refreshSavedLabSessions(context)
         viewModel.loadPerAppGraphicsRules(context)
         viewModel.refreshInstalledApps()
     }
 
     LynxTabPager(
-        pageCount = 4,
-        selectedPage = uiState.selectedGpuTab,
+        pageCount = 3,
+        selectedPage = uiState.selectedGpuTab.coerceIn(0, 2),
         onPageSelected = { page ->
             viewModel.selectGpuTab(page)
             if (page == 1) {
@@ -183,8 +182,7 @@ fun GpuSwipeableSubscreen(
         val listState = when (page) {
             0 -> page0State
             1 -> page1State
-            2 -> page2State
-            else -> page3State
+            else -> page2State
         }
         LazyColumn(
             state = listState,
@@ -197,7 +195,8 @@ fun GpuSwipeableSubscreen(
                 uiState = uiState,
                 viewModel = viewModel,
                 context = context,
-                targetTab = page
+                targetTab = page,
+                onOpenUnlockerAddon = onOpenUnlockerAddon
             )
             item(key = "gpu_p${page}_bottom") { Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding()) }
         }

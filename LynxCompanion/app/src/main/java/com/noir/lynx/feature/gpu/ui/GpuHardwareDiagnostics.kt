@@ -255,7 +255,7 @@ fun GpuSiliconIdentityCard(
             }
         }
 
-        // Modern 2x2 Clean Spec Tiles with Matching Height
+        // Modern 2x2 Clean Spec Tiles (Monochrome hierarchy + primary focus, no clashing rainbow colors)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -273,7 +273,7 @@ fun GpuSiliconIdentityCard(
                 label = "ARSITEKTUR SOC",
                 value = caps.groundTruthSoc,
                 sub = "Backend ${caps.backend.displayName}",
-                accentColor = MaterialTheme.colorScheme.secondary,
+                accentColor = TextPrimary,
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
         }
@@ -290,15 +290,15 @@ fun GpuSiliconIdentityCard(
                 label = "API OPENGL ES",
                 value = caps.glesVersion,
                 sub = "Driver ${caps.driverVersion}",
-                accentColor = AccentGreen,
+                accentColor = TextPrimary,
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
             val hasVk = !caps.vulkanVersion.isNullOrBlank()
             InfoSpecTile(
                 label = "API VULKAN",
                 value = if (hasVk) "Vulkan ${caps.vulkanVersion}" else "Tidak Didukung",
-                sub = if (hasVk) (caps.vulkanDriverId ?: "ARM Mali Driver") else "Perangkat Hanya OpenGL ES",
-                accentColor = if (hasVk) MaterialTheme.colorScheme.tertiary else TextTertiary,
+                sub = if (hasVk) (caps.vulkanDriverId ?: "Driver Vulkan") else "Hanya OpenGL ES",
+                accentColor = if (hasVk) cardAccent else TextTertiary,
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
         }
@@ -377,18 +377,27 @@ fun GpuSiliconIdentityCard(
                     )
                     caps.vulkanFeatures.chunked(2).forEach { row ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Min)
+                                .padding(vertical = 3.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             row.forEach { (name, supported) ->
                                 Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = if (supported) AccentGreen.copy(alpha = 0.12f) else BgSurfaceLowest,
-                                    border = BorderStroke(0.6.dp, if (supported) AccentGreen.copy(alpha = 0.35f) else BorderGlass),
-                                    modifier = Modifier.weight(1f).defaultMinSize(minHeight = 32.dp)
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (supported) SemanticSafe.copy(alpha = 0.12f) else BgSurfaceLowest,
+                                    border = BorderStroke(
+                                        0.7.dp,
+                                        if (supported) SemanticSafe.copy(alpha = 0.38f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .defaultMinSize(minHeight = 40.dp)
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
@@ -397,11 +406,11 @@ fun GpuSiliconIdentityCard(
                                             color = if (supported) TextPrimary else TextTertiary,
                                             fontSize = 11.sp,
                                             fontWeight = if (supported) FontWeight.Medium else FontWeight.Normal,
-                                            modifier = Modifier.weight(1f)
+                                            modifier = Modifier.weight(1f).padding(end = 4.dp)
                                         )
                                         Text(
                                             text = if (supported) "✓" else "—",
-                                            color = if (supported) AccentGreen else TextTertiary,
+                                            color = if (supported) SemanticSafe else TextTertiary,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -481,7 +490,7 @@ fun GpuOppTableCard(
                     Text("LANGKAH OPP", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text(
                         "${freqs.size} Level",
-                        color = MaterialTheme.colorScheme.secondary,
+                        color = TextPrimary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -497,7 +506,7 @@ fun GpuOppTableCard(
                     Text("GOVERNOR", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text(
                         formatGpuGovernorLabel(gpuInfo.currentGovernor, gpuInfo.platform).ifBlank { "Default" },
-                        color = AccentGreen,
+                        color = TextPrimary,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,

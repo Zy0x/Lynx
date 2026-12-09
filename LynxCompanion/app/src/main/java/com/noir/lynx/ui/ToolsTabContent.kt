@@ -216,12 +216,12 @@ fun ToolsTabContent(
                             onClick = { onSelectedCategoryChange(ToolsCategory.BATTERY_LAB.id) }
                         )
 
-                        // 2. Lab Benchmark & Optimasi
+                        // 2. Lab Benchmark & Frame Recorder
                         ToolCategoryCard(
                             category = ToolsCategory.BENCHMARK,
-                            badgeText = "BENCH",
-                            detailText1 = "Hardware FPS Studio",
-                            detailText2 = "Storage I/O & CCleaner",
+                            badgeText = if (uiState.isLabRecording) "REC" else "LAB",
+                            detailText1 = "FPS Profiler & Frame BLAST",
+                            detailText2 = "${uiState.savedLabSessions.size} Rekaman • Storage I/O",
                             onClick = { onSelectedCategoryChange(ToolsCategory.BENCHMARK.id) }
                         )
 

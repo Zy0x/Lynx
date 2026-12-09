@@ -10,50 +10,44 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material3.*
-import com.noir.lynx.core.locale.LynxText as Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.noir.lynx.R
+import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.designsystem.theme.*
 
 /**
- * DisplayHeroCard — Zen Reassurance Hero Card for Display & Panel Calibration Tab.
- * Presents key display telemetry, refresh rate modes, and calibration state.
- * Structured with the gold-standard 4x2 Micro-Bento Grid matching GpuHeroCard.
+ * DisplayHeroCard — Clean MD3 Reassurance Hero Card for Display Tab 1.
+ * Flattened from 3 nested surface layers down to 2 primary stat tiles on BgSurfaceLowest
+ * + inline metadata below a divider, matching CpuDashboardHeroCard and GpuStatusHeroCard.
  */
 @Composable
 fun DisplayHeroCard(
     uiState: LynxUiState,
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     val curHz = if (uiState.displayRefreshRate > 0) uiState.displayRefreshRate else 60
     val graphics = uiState.graphicsHwui
     val isAuto = uiState.isAutoRefreshRate
     val dcDimming = graphics.dcDimmingEnabled
 
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val heroAccent = primaryColor
-
-    val animatedAccent by animateColorAsState(
-        targetValue = heroAccent,
+    val heroAccent by animateColorAsState(
+        targetValue = colorScheme.primary,
         animationSpec = tween(durationMillis = 200),
         label = "display_hero_accent"
     )
 
     val profileTitle = if (isAuto) "Dinamis Auto" else "${curHz}Hz Terkunci"
-
     val maxSupportedHz = uiState.supportedRefreshRates.maxOrNull() ?: curHz.coerceAtLeast(60)
     val displaySubtitle = if (isAuto) {
-        "Dinamis Otomatis (60Hz – ${maxSupportedHz}Hz) • Siap Sentuh"
+        "Dinamis Otomatis (60Hz – ${maxSupportedHz}Hz) • Adaptif Sentuh"
     } else {
         "Refresh Rate Terkunci • ${curHz}Hz Konsisten"
     }
@@ -63,25 +57,21 @@ fun DisplayHeroCard(
         graphics.nativeResolution.isNotBlank() -> graphics.nativeResolution
         else -> "Tidak Terdeteksi"
     }
+    val resShort = if (resolutionLabel.contains("x", ignoreCase = true) || resolutionLabel.contains("×")) {
+        resolutionLabel.substringBefore(" ")
+    } else {
+        "--"
+    }
 
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = BgHeroSurface,
-        border = BorderStroke(
-            0.8.dp,
-            Brush.verticalGradient(
-                listOf(
-                    animatedAccent.copy(alpha = 0.28f),
-                    BorderSubtle
-                )
-            )
-        ),
+        shape = RoundedCornerShape(18.dp),
+        color = colorScheme.surfaceContainerLow,
+        border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.85f)),
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            // ── 1. Top Row: Zen Reassurance Status Bar ───────────
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -91,59 +81,51 @@ fun DisplayHeroCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Surface(
-                            shape = CircleShape,
-                            color = animatedAccent.copy(alpha = 0.18f),
-                            modifier = Modifier.size(12.dp)
-                        ) {}
-                        Surface(
-                            shape = CircleShape,
-                            color = animatedAccent,
-                            modifier = Modifier.size(6.dp)
-                        ) {}
-                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = heroAccent,
+                        modifier = Modifier.size(6.dp)
+                    ) {}
                     Text(
                         text = "Panel Display & Output Layar",
-                        color = TextSecondary.copy(alpha = 0.85f),
-                        fontSize = 11.sp,
+                        color = colorScheme.onSurfaceVariant,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium
                     )
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = BgElevated,
-                    border = BorderStroke(0.6.dp, BorderSubtle)
+                    shape = CircleShape,
+                    color = colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.8f))
                 ) {
                     Text(
                         text = profileTitle,
-                        color = TextSecondary,
+                        color = colorScheme.onSurfaceVariant,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                     )
                 }
             }
 
-            Spacer(Modifier.height(13.dp))
+            Spacer(Modifier.height(14.dp))
 
-            // ── 2. Main Row: Icon + Title & Desc + Hz Pill ───────
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = animatedAccent.copy(alpha = 0.10f),
-                    border = BorderStroke(0.6.dp, animatedAccent.copy(alpha = 0.25f)),
+                    color = colorScheme.primaryContainer,
+                    border = BorderStroke(0.6.dp, heroAccent.copy(alpha = 0.35f)),
                     modifier = Modifier.size(44.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Default.Smartphone,
                             contentDescription = null,
-                            tint = animatedAccent,
+                            tint = colorScheme.onPrimaryContainer,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -152,163 +134,131 @@ fun DisplayHeroCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = resolutionLabel,
-                        color = TextPrimary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        color = colorScheme.onSurface,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.2).sp
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = displaySubtitle,
-                        color = TextSecondary.copy(alpha = 0.75f),
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
+                        color = colorScheme.onSurfaceVariant,
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            // 2 Primary Stat Cells (No nested sub-cards)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                DisplayStatCell(
+                    label = "Refresh Aktif",
+                    value = "${curHz}Hz",
+                    valueColor = heroAccent,
+                    modifier = Modifier.weight(1f)
+                )
+                DisplayStatCell(
+                    label = "Resolusi Output",
+                    value = resShort,
+                    valueColor = colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Spacer(Modifier.height(10.dp))
+            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.45f), thickness = 0.7.dp)
+            Spacer(Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Mode Panel", color = colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = if (isAuto) "Otomatis Adaptif" else "Terkunci Tetap",
+                        color = colorScheme.onSurface,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-
-                Spacer(Modifier.width(8.dp))
-
-                // Refresh Rate Pill
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = BgElevated,
-                    border = BorderStroke(0.6.dp, BorderSubtle)
-                ) {
-                    Text(
-                        text = "${curHz}Hz",
-                        color = TextPrimary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
-                    )
-                }
-            }
-
-            // ── 3. Calm Unified Micro-Bento Telemetry Grid ─────────────
-            Spacer(Modifier.height(13.dp))
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = BgSurfaceLowest,
-                border = BorderStroke(0.6.dp, BorderSubtle),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
+                VerticalDivider(
+                    color = colorScheme.outlineVariant.copy(alpha = 0.55f),
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    val modeText = if (isAuto) "Otomatis" else "Terkunci"
-                    val resShort = if (resolutionLabel.contains("x", ignoreCase = true) || resolutionLabel.contains("×")) {
-                        resolutionLabel.substringBefore(" ")
-                    } else "--"
-                    val dcText = if (dcDimming) "Aktif" else "Off"
-
+                        .height(28.dp)
+                        .padding(horizontal = 10.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("DC Dimming", color = colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                    Spacer(Modifier.height(2.dp))
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        DisplayMetricTile(
-                            label = "Refresh",
-                            value = "${curHz}Hz",
-                            valueColor = TextPrimary,
-                            modifier = Modifier.weight(1f)
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = if (dcDimming) SemanticSafe else colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(13.dp)
                         )
-                        DisplayMetricTile(
-                            label = "Mode",
-                            value = modeText,
-                            valueColor = TextPrimary.copy(alpha = 0.9f),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        DisplayMetricTile(
-                            label = "Resolusi",
-                            value = resShort,
-                            valueColor = TextPrimary,
-                            modifier = Modifier.weight(1f)
-                        )
-                        DisplayMetricTile(
-                            label = "DC Dimming",
-                            value = dcText,
-                            valueColor = if (dcDimming) SemanticSafe else TextSecondary,
-                            modifier = Modifier.weight(1f)
+                        Text(
+                            text = if (dcDimming) "Aktif" else "Nonaktif",
+                            color = if (dcDimming) SemanticSafe else colorScheme.onSurface,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
-            }
-
-            // ── 4. Psychological Reassurance Footer ──────────────
-            Spacer(Modifier.height(9.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.CheckCircle,
-                    contentDescription = null,
-                    tint = AccentGreen,
-                    modifier = Modifier.size(13.dp)
-                )
-                Text(
-                    text = "Panel display terkalibrasi dengan proteksi refresh rate & responsivitas sentuh.",
-                    color = TextSecondary.copy(alpha = 0.78f),
-                    fontSize = 11.sp,
-                    lineHeight = 15.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
             }
         }
     }
 }
 
 @Composable
-private fun DisplayMetricTile(
+private fun DisplayStatCell(
     label: String,
     value: String,
     valueColor: Color,
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = BgCard,
-        border = BorderStroke(0.5.dp, BorderSubtle),
+        shape = RoundedCornerShape(12.dp),
+        color = BgSurfaceLowest,
+        border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
         modifier = modifier
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 7.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+                .padding(horizontal = 12.dp, vertical = 10.dp)
         ) {
             Text(
-                text = label.uppercase(),
-                color = TextSecondary.copy(alpha = 0.75f),
+                text = label,
+                color = colorScheme.onSurfaceVariant,
                 fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.3.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(3.dp))
             Text(
                 text = value,
                 color = valueColor,
-                fontSize = 12.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.1).sp,
+                letterSpacing = (-0.2).sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

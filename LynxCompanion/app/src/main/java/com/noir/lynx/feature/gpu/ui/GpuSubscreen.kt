@@ -42,14 +42,14 @@ import com.noir.lynx.designsystem.theme.rememberFluidFlingBehavior
 import com.noir.lynx.ui.*
 
 /**
- * Lazy items list scope for GPU & Display Category.
+ * Lazy items list scope for GPU & Display Category (3 Tabs: 0=GPU, 1=Layar, 2=Info).
  */
 fun LazyListScope.tuningGpuCategoryItems(
     uiState: LynxUiState,
     viewModel: LynxViewModel,
     context: Context,
     targetTab: Int = uiState.selectedGpuTab,
-    onOpenStressTest: () -> Unit = {}
+    onOpenUnlockerAddon: () -> Unit = {}
 ) {
     val state = uiState.state
     val gpu = uiState.gpuInfo
@@ -57,25 +57,32 @@ fun LazyListScope.tuningGpuCategoryItems(
     val gpuOverride = state.profileOverrides[com.noir.lynx.profiles.ProfileDomain.GPU]
         ?: state.profileOverrides[com.noir.lynx.profiles.ProfileDomain.GRAPHICS]
 
-    when (targetTab) {
+    when (targetTab.coerceIn(0, 2)) {
         0 -> {
             item(key = "gpu_silicon_init") {
                 LaunchedEffect(Unit) {
                     viewModel.refreshGpuSilicon()
                 }
             }
-            // ── TAB 0: TUNING ──
-            // ── SECTION 1: PROFIL & CLOCK OPP ──
-            item(key = "section_header_profiles_clock") {
-                GpuSectionHeader(
-                    title = "Profil & Clock OPP",
-                    subtitle = "Harmoni preset performa & kontrol frekuensi clock fisik",
-                    accentColor = MaterialTheme.colorScheme.primary,
-                    badge = "PRESET & TUNER"
+
+            // ── 1. HERO CARD STATUS GPU ──
+            item(key = "gpu_status_hero") {
+                GpuStatusHeroCard(
+                    gpu = gpu,
+                    graphics = graphics,
+                    caps = uiState.graphicsCapabilities
                 )
             }
 
-            // 1. One-Click GPU Quick Profiles (Harmonic Presets)
+            // ── 2. PILIH MODE CEPAT ──
+            item(key = "section_header_profiles_clock") {
+                GpuSectionHeader(
+                    title = "Pilih Mode Cepat",
+                    subtitle = "Preset performa & kontrol frekuensi clock fisik",
+                    accentColor = MaterialTheme.colorScheme.primary
+                )
+            }
+
             item(key = "gpu_quick_profiles") {
                 GpuQuickProfilesCard(
                     activeProfile = gpu.activeProfile,
@@ -87,8 +94,8 @@ fun LazyListScope.tuningGpuCategoryItems(
                 item(key = "gpu_profile_override_status") {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = BgHeroSurface,
-                        border = BorderStroke(0.6.dp, BorderSubtle),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 2.dp)
@@ -102,7 +109,7 @@ fun LazyListScope.tuningGpuCategoryItems(
                         ) {
                             Text(
                                 text = stringResource(R.string.profile_override_status, "GPU", overrideProfile.uppercase(), state.activeProfile.uppercase()),
-                                color = TextSecondary.copy(alpha = 0.85f),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 11.5.sp,
                                 modifier = Modifier.weight(1f)
                             )
@@ -117,7 +124,7 @@ fun LazyListScope.tuningGpuCategoryItems(
                 }
             }
 
-            // 2. Master GPU Tuner & Telemetri Card (Dual-Pill Clock, Lock, Waveform, & Micro-Tiles)
+            // ── 3. KONTROL CLOCK OPP & WAVEFORM ──
             item(key = "gpu_master_tuner") {
                 val renderer = graphics.hwuiRenderer.replace("skia", "").uppercase()
                 GpuMasterTunerCard(
@@ -128,19 +135,19 @@ fun LazyListScope.tuningGpuCategoryItems(
                 )
             }
 
-            // ── SECTION 2: DRIVER HARDWARE KERNEL (COLLAPSIBLE ACCORDION) ──
+            // ── 4. DRIVER HARDWARE KERNEL (ACCORDION) ──
             item(key = "gpu_accordion_kernel_hardware") {
                 val kernelSub = when {
                     gpu.activeBackendName.isNotBlank() -> "${gpu.activeBackendName} • Preemption & Power Collapse"
                     gpu.platform == "adreno" -> "Qualcomm Adreno KGSL • Preemption & Power Collapse"
                     gpu.platform == "mali_ged" -> "MediaTek GED • DVFS & Frame Pacing"
-                    else -> "Akselerasi silikon SoC, preemption, power collapse & scheduling"
+                    else -> "Akselerasi silikon SoC, preemption & power collapse"
                 }
                 GpuCollapsibleSection(
                     title = "Driver Hardware Kernel",
                     subtitle = kernelSub,
                     accentColor = MaterialTheme.colorScheme.primary,
-                    badge = "KERNEL HAL",
+                    badge = "KERNEL",
                     defaultExpanded = false
                 ) {
                     AdaptiveGpuHardwareCard(
@@ -170,13 +177,13 @@ fun LazyListScope.tuningGpuCategoryItems(
                 }
             }
 
-            // ── SECTION 3: COMPOSITOR & PIPELINE HWUI (COLLAPSIBLE ACCORDION) ──
+            // ── 5. COMPOSITOR & PIPELINE HWUI (ACCORDION) ──
             item(key = "gpu_accordion_compositor_pipeline") {
                 GpuCollapsibleSection(
                     title = "Compositor & Pipeline HWUI",
                     subtitle = "Backend render Vulkan, buffer swapchain & shader cache",
                     accentColor = MaterialTheme.colorScheme.primary,
-                    badge = "RENDER ENGINE",
+                    badge = "HWUI",
                     defaultExpanded = false
                 ) {
                     GraphicsDriverHwuiCard(
@@ -200,18 +207,15 @@ fun LazyListScope.tuningGpuCategoryItems(
                 }
             }
 
-            // ── SECTION 4: PENGATURAN PER-APLIKASI (COLLAPSIBLE ACCORDION) ──
+            // ── 6. DRIVER GRAFIS PER-APLIKASI (ACCORDION) ──
             item(key = "gpu_accordion_per_app_hub") {
                 GpuCollapsibleSection(
-                    title = "Pengaturan Per-Aplikasi",
-                    subtitle = "Konfigurasi driver grafis & refresh rate spesifik per-paket",
+                    title = "Driver Grafis Per-Aplikasi",
+                    subtitle = "Driver game AOSP, ANGLE Vulkan & kunci refresh rate",
                     accentColor = MaterialTheme.colorScheme.primary,
-                    badge = "GAME & EMULATOR HUB",
+                    badge = "PER-APP",
                     defaultExpanded = false
                 ) {
-                    val isZygiskActive by produceState<Boolean?>(initialValue = null) {
-                        value = com.noir.lynx.data.LynxGraphicsEngineRepository.detectZygiskActive()
-                    }
                     PerAppGraphicsHubCard(
                         rules = uiState.perAppGraphicsRules,
                         installedApps = uiState.installedAppList,
@@ -221,7 +225,7 @@ fun LazyListScope.tuningGpuCategoryItems(
                         installedDriverPackages = graphics.installedDriverPackages,
                         onSaveRule = { rule -> viewModel.savePerAppGraphicsRule(rule, context) },
                         onDeleteRule = { pkg -> viewModel.deletePerAppGraphicsRule(pkg, context) },
-                        isZygiskActive = isZygiskActive
+                        onOpenUnlockerAddon = onOpenUnlockerAddon
                     )
                 }
             }
@@ -232,17 +236,14 @@ fun LazyListScope.tuningGpuCategoryItems(
                 DisplayHeroCard(uiState = uiState)
             }
 
-            // ── SECTION 1: REFRESH RATE & SKALA RENDER ──
             item(key = "section_header_display_refresh") {
                 GpuSectionHeader(
                     title = "Refresh Rate & Skala Render",
-                    subtitle = "Mode fisik panel HWC, Auto Dynamic, FPS Unlocker & Render Scale",
-                    accentColor = MaterialTheme.colorScheme.primary,
-                    badge = "DISPLAY HZ"
+                    subtitle = "Mode HWC fisik, panel dinamis & skala resolusi",
+                    accentColor = MaterialTheme.colorScheme.primary
                 )
             }
 
-            // Display Refresh Rate & Scale Card
             item(key = "gpu_display_refresh") {
                 DisplayRefreshRateTouchCard(
                     currentHz = if (uiState.displayRefreshRate > 0) uiState.displayRefreshRate else 60,
@@ -253,11 +254,10 @@ fun LazyListScope.tuningGpuCategoryItems(
                     isEsportsDownscaleActive = graphics.isEsportsDownscaleActive,
                     nativeResolution = graphics.nativeResolution,
                     activeResolution = graphics.activeResolution,
-                    forcedFpsUnlockerHz = uiState.forcedFpsUnlockerHz,
                     onSetRefreshRate = { hz, isAuto -> viewModel.setDisplayRefreshRate(hz, isAuto) },
                     onSetDcDimming = { viewModel.setDcDimming(it) },
                     onSetRenderScale = { preset -> viewModel.setDisplayRenderScale(preset) },
-                    onSetForcedFpsUnlocker = { fps -> viewModel.setForcedFpsUnlocker(fps) },
+                    onSetForcedFpsUnlocker = null,
                     onLiveRateChanged = { hz -> viewModel.updateLiveRefreshRate(hz) }
                 )
             }
@@ -265,9 +265,8 @@ fun LazyListScope.tuningGpuCategoryItems(
             item(key = "section_header_touch_precision") {
                 GpuSectionHeader(
                     title = "Touch Micro-Sense & Presisi",
-                    subtitle = "Sensitivitas mikro Novatek, pelindung bezel, SPI clock & IRQ Big-Core",
-                    accentColor = MaterialTheme.colorScheme.primary,
-                    badge = "TOUCH HAL"
+                    subtitle = "Kalibrasi sensor Novatek, pelindung tepi, SPI & IRQ",
+                    accentColor = MaterialTheme.colorScheme.primary
                 )
             }
 
@@ -275,7 +274,6 @@ fun LazyListScope.tuningGpuCategoryItems(
                 TouchPrecisionCalibrationCard(context = context)
             }
 
-            // Kernel KCAL Hardware Card (If supported by kernel)
             if (uiState.displayCalibration.isKcalSupported) {
                 item(key = "gpu_kcal_hardware") {
                     KcalHardwareCard(
@@ -287,49 +285,8 @@ fun LazyListScope.tuningGpuCategoryItems(
                 }
             }
         }
-        2 -> {
-            // ── TAB 2: LAB (PERFORMANCE LAB & FRAME ANALYSIS) ──
-            // ── SECTION: ANALISIS FRAME SURFACEFLINGER ──
-            item(key = "section_header_blast_recorder") {
-                GpuSectionHeader(
-                    title = "Analisis Frame SurfaceFlinger",
-                    subtitle = "Perekam frame BLAST, kalkulasi jank 1% low & log sesi",
-                    accentColor = MaterialTheme.colorScheme.primary,
-                    badge = "BLAST RECORDER"
-                )
-            }
-
-            item(key = "gpu_lab_record") {
-                LabRecordCard(
-                    isRecording = uiState.isLabRecording,
-                    onStartRecording = { viewModel.startLabRecording(it) },
-                    onStopRecording = { viewModel.stopLabRecording(context) }
-                )
-            }
-
-            if (uiState.lastLabReport != null) {
-                item(key = "gpu_session_summary") {
-                    SessionSummaryCard(
-                        report = uiState.lastLabReport,
-                        onExportCsv = { viewModel.exportLabReport(context, uiState.lastLabReport) }
-                    )
-                }
-                item(key = "gpu_drop_analysis") {
-                    DropAnalysisCard(report = uiState.lastLabReport)
-                }
-            }
-
-            item(key = "gpu_session_history") {
-                SessionHistoryList(
-                    sessions = uiState.savedLabSessions,
-                    onSelectSession = { session ->
-                        viewModel.selectLabReport(session)
-                    }
-                )
-            }
-        }
-        3 -> {
-            // ── TAB 3: INFO (UNIFIED HARDWARE & COMPOSITOR DIAGNOSTICS) ──
+        else -> {
+            // ── TAB 2: INFO (UNIFIED HARDWARE & COMPOSITOR DIAGNOSTICS - READ ONLY) ──
             item(key = "gpu_info_silicon_identity") {
                 GpuSiliconIdentityCard(
                     caps = uiState.graphicsCapabilities,
@@ -417,10 +374,11 @@ fun GpuSectionHeader(
     badge: String? = null,
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -433,19 +391,18 @@ fun GpuSectionHeader(
                 modifier = Modifier
                     .size(width = 3.dp, height = 18.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(TextSecondary.copy(alpha = 0.5f))
+                    .background(accentColor.copy(alpha = 0.65f))
             )
             Column {
                 Text(
-                    text = title.uppercase(),
-                    color = TextSecondary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp
+                    text = title,
+                    color = colorScheme.onSurface,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = subtitle,
-                    color = TextSecondary.copy(alpha = 0.78f),
+                    color = colorScheme.onSurfaceVariant,
                     fontSize = 11.sp
                 )
             }
@@ -453,14 +410,14 @@ fun GpuSectionHeader(
         if (badge != null) {
             Surface(
                 shape = RoundedCornerShape(6.dp),
-                color = BgElevated,
-                border = BorderStroke(0.6.dp, BorderSubtle)
+                color = colorScheme.surfaceContainerHigh,
+                border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f))
             ) {
                 Text(
                     text = badge,
-                    color = TextSecondary,
+                    color = colorScheme.onSurfaceVariant,
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                 )
             }
@@ -482,6 +439,7 @@ fun GpuCollapsibleSection(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     var isExpanded by rememberSaveable { mutableStateOf(defaultExpanded) }
     val haptic = LocalHapticFeedback.current
     val chevronRotation by animateFloatAsState(
@@ -492,20 +450,20 @@ fun GpuCollapsibleSection(
 
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = BgHeroSurface,
+        color = colorScheme.surfaceContainerLow,
         border = BorderStroke(
             0.8.dp,
-            if (isExpanded) accentColor.copy(alpha = 0.35f) else BorderSubtle
+            if (isExpanded) accentColor.copy(alpha = 0.45f) else colorScheme.outlineVariant.copy(alpha = 0.85f)
         ),
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 5.dp)
+            .padding(horizontal = 16.dp, vertical = 4.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = 52.dp)
                     .clickable {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         isExpanded = !isExpanded
@@ -517,25 +475,26 @@ fun GpuCollapsibleSection(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(width = 3.dp, height = 20.dp)
+                            .size(width = 3.dp, height = 22.dp)
                             .clip(RoundedCornerShape(2.dp))
-                            .background(if (isExpanded) accentColor else TextSecondary.copy(alpha = 0.5f))
+                            .background(if (isExpanded) accentColor else colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = title.uppercase(),
-                            color = TextPrimary,
-                            fontSize = 12.sp,
+                            text = title,
+                            color = colorScheme.onSurface,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                         Text(
-                            text = if (isExpanded) subtitle else "Ketuk untuk membuka panel pengaturan",
-                            color = TextSecondary.copy(alpha = 0.78f),
+                            text = subtitle,
+                            color = colorScheme.onSurfaceVariant,
                             fontSize = 11.sp,
                             maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
@@ -549,28 +508,29 @@ fun GpuCollapsibleSection(
                     if (badge != null) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = BgElevated,
-                            border = BorderStroke(0.6.dp, BorderSubtle)
+                            color = colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f))
                         ) {
                             Text(
                                 text = badge,
-                                color = TextSecondary,
+                                color = colorScheme.onSurfaceVariant,
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                             )
                         }
                     }
                     Surface(
                         shape = CircleShape,
-                        color = BgElevated,
+                        color = colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
                         modifier = Modifier.size(32.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.KeyboardArrowDown,
                                 contentDescription = if (isExpanded) "Tutup" else "Buka",
-                                tint = if (isExpanded) accentColor else TextSecondary,
+                                tint = if (isExpanded) accentColor else colorScheme.onSurfaceVariant,
                                 modifier = Modifier
                                     .size(20.dp)
                                     .rotate(chevronRotation)

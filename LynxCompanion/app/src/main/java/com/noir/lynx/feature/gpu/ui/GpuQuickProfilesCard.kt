@@ -3,7 +3,6 @@ package com.noir.lynx.feature.gpu.ui
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -13,25 +12,32 @@ import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
-import com.noir.lynx.core.locale.LynxText as Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.designsystem.controls.LynxConfirmDialog
 import com.noir.lynx.designsystem.theme.*
 
+private data class GpuQuickProfileMode(
+    val id: String,
+    val title: String,
+    val description: String,
+    val icon: ImageVector,
+    val isExtreme: Boolean = false
+)
+
 /**
- * GpuQuickProfilesCard — 2x2 Bento Matrix for Instant 1-Tap GPU Profiles.
- * Follows the gold-standard calm design language of TuningProfilesCategory.
- * Anti AI slop, essential language only, zero redundant clutter.
+ * GpuQuickProfilesCard — Calm 4-Pill Horizontal Selector Matching CpuMasterProfileCard.
+ * Eliminates truncated 2x2 Bento subtitles and ensures sharp dark/light border contrast.
  */
 @Composable
 fun GpuQuickProfilesCard(
@@ -39,87 +45,83 @@ fun GpuQuickProfilesCard(
     onSelectProfile: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     var showExtremeConfirm by remember { mutableStateOf(false) }
-    val primaryAccent = MaterialTheme.colorScheme.primary
-    val profiles = listOf(
-        GpuProfilePresetItem(
-            id = "battery",
-            title = "Hemat Daya",
-            subtitle = "Batas 60% • Irit baterai",
-            icon = Icons.Default.BatteryChargingFull,
-            accent = primaryAccent
-        ),
-        GpuProfilePresetItem(
-            id = "balanced",
-            title = "Seimbang",
-            subtitle = "Responsif harian seimbang",
-            icon = Icons.Default.Tune,
-            accent = primaryAccent
-        ),
-        GpuProfilePresetItem(
-            id = "esports",
-            title = "Esports",
-            subtitle = "Latensi rendah • Stabil",
-            icon = Icons.Default.SportsEsports,
-            accent = primaryAccent
-        ),
-        GpuProfilePresetItem(
-            id = "extreme",
-            title = "Ekstrem",
-            subtitle = "Clock puncak tanpa batas",
-            icon = Icons.Default.LocalFireDepartment,
-            accent = SemanticDanger
-        )
-    )
 
-    Column(
+    val modes = remember {
+        listOf(
+            GpuQuickProfileMode(
+                id = "battery",
+                title = "Hemat",
+                description = "Membatasi clock GPU hingga 60% untuk menjaga suhu tetap sejuk dan menghemat daya.",
+                icon = Icons.Default.BatteryChargingFull
+            ),
+            GpuQuickProfileMode(
+                id = "balanced",
+                title = "Seimbang",
+                description = "Menyeimbangkan penghematan daya dan kelancaran visual aplikasi harian secara otomatis.",
+                icon = Icons.Default.Tune
+            ),
+            GpuQuickProfileMode(
+                id = "esports",
+                title = "Esports",
+                description = "Mengutamakan latensi render rendah dan konsistensi frame untuk sesi game kompetitif.",
+                icon = Icons.Default.SportsEsports
+            ),
+            GpuQuickProfileMode(
+                id = "extreme",
+                title = "Ekstrem",
+                description = "Mengunci frekuensi puncak tanpa batas. Gunakan pendingin eksternal untuk mencegah panas.",
+                icon = Icons.Default.LocalFireDepartment,
+                isExtreme = true
+            )
+        )
+    }
+
+    val currentKey = activeProfile.lowercase()
+    val currentMode = modes.firstOrNull { it.id == currentKey } ?: modes[1]
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = colorScheme.surfaceContainerLow,
+        border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.85f)),
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
     ) {
-        // 2x2 Bento Matrix: Row 1 (Battery & Balanced)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            GpuBentoProfileCard(
-                item = profiles[0],
-                isSelected = activeProfile == "battery",
-                onClick = { onSelectProfile("battery") },
-                modifier = Modifier.weight(1f)
-            )
-            GpuBentoProfileCard(
-                item = profiles[1],
-                isSelected = activeProfile == "balanced",
-                onClick = { onSelectProfile("balanced") },
-                modifier = Modifier.weight(1f)
-            )
-        }
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                modes.forEach { mode ->
+                    val isSelected = currentMode.id == mode.id
+                    GpuModePill(
+                        mode = mode,
+                        isSelected = isSelected,
+                        onClick = {
+                            if (mode.isExtreme && !isSelected) {
+                                showExtremeConfirm = true
+                            } else if (mode.isExtreme && isSelected) {
+                                onSelectProfile("balanced")
+                            } else {
+                                onSelectProfile(mode.id)
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
 
-        Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
+            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.45f), thickness = 0.7.dp)
+            Spacer(Modifier.height(10.dp))
 
-        // 2x2 Bento Matrix: Row 2 (Esports & Extreme)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            GpuBentoProfileCard(
-                item = profiles[2],
-                isSelected = activeProfile == "esports",
-                onClick = { onSelectProfile("esports") },
-                modifier = Modifier.weight(1f)
-            )
-            GpuBentoProfileCard(
-                item = profiles[3],
-                isSelected = activeProfile == "extreme",
-                onClick = {
-                    if (activeProfile == "extreme") {
-                        onSelectProfile("balanced")
-                    } else {
-                        showExtremeConfirm = true
-                    }
-                },
-                modifier = Modifier.weight(1f)
+            Text(
+                text = currentMode.description,
+                color = if (currentMode.isExtreme) SemanticDanger else colorScheme.onSurfaceVariant,
+                fontSize = 11.5.sp,
+                lineHeight = 16.sp
             )
         }
     }
@@ -140,108 +142,76 @@ fun GpuQuickProfilesCard(
     }
 }
 
-private data class GpuProfilePresetItem(
-    val id: String,
-    val title: String,
-    val subtitle: String,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
-    val accent: Color
-)
-
 @Composable
-private fun GpuBentoProfileCard(
-    item: GpuProfilePresetItem,
+private fun GpuModePill(
+    mode: GpuQuickProfileMode,
     isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
-    val cardBg by animateColorAsState(
-        targetValue = if (isSelected) item.accent.copy(alpha = 0.12f) else BgElevated,
-        animationSpec = tween(durationMillis = 180),
-        label = "gpu_bento_bg_${item.id}"
-    )
-    val cardBorder by animateColorAsState(
-        targetValue = if (isSelected) item.accent.copy(alpha = 0.38f) else BorderSubtle,
-        animationSpec = tween(durationMillis = 180),
-        label = "gpu_bento_border_${item.id}"
+
+    val containerBg by animateColorAsState(
+        targetValue = when {
+            isSelected && mode.isExtreme -> colorScheme.errorContainer
+            isSelected -> colorScheme.primaryContainer
+            else -> colorScheme.surfaceContainerHigh
+        },
+        animationSpec = tween(160),
+        label = "gpu_pill_bg_${mode.id}"
     )
 
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            isSelected && mode.isExtreme -> SemanticDanger
+            isSelected -> colorScheme.primary
+            mode.isExtreme -> SemanticDanger.copy(alpha = 0.45f)
+            else -> colorScheme.outlineVariant.copy(alpha = 0.8f)
+        },
+        animationSpec = tween(160),
+        label = "gpu_pill_border_${mode.id}"
+    )
+
+    val contentColor = when {
+        isSelected && mode.isExtreme -> colorScheme.onErrorContainer
+        isSelected -> colorScheme.onPrimaryContainer
+        mode.isExtreme -> SemanticDanger.copy(alpha = 0.9f)
+        else -> colorScheme.onSurface
+    }
+
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = cardBg,
-        border = BorderStroke(if (isSelected) 0.9.dp else 0.8.dp, cardBorder),
-        modifier = modifier
-            .heightIn(min = 60.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .clickable {
-                if (!isSelected) {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                }
-                onClick()
-            }
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        },
+        shape = RoundedCornerShape(12.dp),
+        color = containerBg,
+        border = BorderStroke(if (isSelected) 1.2.dp else 0.75.dp, borderColor),
+        modifier = modifier.heightIn(min = 60.dp)
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = if (isSelected) item.accent.copy(alpha = 0.14f) else BgCard,
-                border = BorderStroke(0.6.dp, if (isSelected) item.accent.copy(alpha = 0.32f) else BorderSubtle),
-                modifier = Modifier.size(38.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = item.icon,
-                        contentDescription = null,
-                        tint = if (isSelected) item.accent else TextSecondary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-            Spacer(Modifier.width(8.dp))
-            Column(
-                verticalArrangement = Arrangement.Center,
-                modifier = Modifier.weight(1f)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = item.title,
-                        fontSize = 13.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                        color = if (isSelected) item.accent else TextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (isSelected) {
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = item.accent.copy(alpha = 0.2f)
-                        ) {
-                            Text(
-                                "AKTIF",
-                                color = item.accent,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = item.subtitle,
-                    fontSize = 11.sp,
-                    lineHeight = 14.5.sp,
-                    color = TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            Icon(
+                imageVector = mode.icon,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.height(5.dp))
+            Text(
+                text = mode.title,
+                color = contentColor,
+                fontSize = 11.5.sp,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

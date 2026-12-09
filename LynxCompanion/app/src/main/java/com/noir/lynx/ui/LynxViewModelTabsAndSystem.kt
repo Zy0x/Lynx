@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.update
 
 
     fun LynxViewModel.setSelectedGpuTab(tab: Int) {
-        _uiState.update { it.copy(selectedGpuTab = tab) }
+        _uiState.update { it.copy(selectedGpuTab = tab.coerceIn(0, 2)) }
     }
 
 fun LynxViewModel.selectGpuTab(tab: Int) = setSelectedGpuTab(tab)

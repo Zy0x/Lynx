@@ -72,8 +72,8 @@ fun LabRecordCard(
     onStopRecording: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val cardAccent = AccentRed
     val primaryAccent = MaterialTheme.colorScheme.primary
+    val cardAccent = if (isRecording) SemanticDanger else primaryAccent
     val context = LocalContext.current
     val snackbarHostState = LocalLynxSnackbar.current
     val scope = rememberCoroutineScope()

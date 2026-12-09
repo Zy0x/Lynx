@@ -492,6 +492,10 @@ fun TuningTabContent(
                                         viewModel = viewModel,
                                         context = context,
                                         subscreenFling = subscreenFling,
+                                        onOpenUnlockerAddon = {
+                                            activeAddonId = "game_unlocker"
+                                            onSelectedCategoryChange("addons")
+                                        },
                                         modifier = Modifier.weight(1f).fillMaxWidth()
                                     )
                                     "charging" -> BatterySwipeableSubscreen(
@@ -554,6 +558,8 @@ fun TuningTabContent(
                                         onOpenEngine = { onSelectedCategoryChange("hud") },
                                         onOpenCharging = { onSelectedCategoryChange("charging") },
                                         subscreenFling = subscreenFling,
+                                        uiState = uiState,
+                                        viewModel = viewModel,
                                         modifier = Modifier.weight(1f).fillMaxWidth()
                                     )
                                     else -> {

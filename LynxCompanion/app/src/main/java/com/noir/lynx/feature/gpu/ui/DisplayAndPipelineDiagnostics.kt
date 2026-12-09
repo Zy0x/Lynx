@@ -69,7 +69,7 @@ fun DisplayTelemetryCard(
     currentHz: Int = 0,
     modifier: Modifier = Modifier
 ) {
-    val cardAccent = MaterialTheme.colorScheme.secondary
+    val cardAccent = MaterialTheme.colorScheme.primary
 
     LynxCard(
         title = "Panel Layar & Engine Visual",

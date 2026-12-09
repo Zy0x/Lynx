@@ -170,8 +170,11 @@ fun GraphicsDriverHwuiCard(
                                 onClick = { if (isSupported) onSetRenderer(backend) },
                                 enabled = isSupported,
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (isSel) cardAccent.copy(alpha = 0.22f) else if (!isSupported) BgElevated.copy(alpha = 0.35f) else BgElevated,
-                                border = BorderStroke(1.2.dp, if (isSel) cardAccent else BorderGlass),
+                                color = if (isSel) MaterialTheme.colorScheme.primaryContainer else if (!isSupported) MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(
+                                    if (isSel) 1.1.dp else 0.75.dp,
+                                    if (isSel) cardAccent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)
+                                ),
                                 modifier = Modifier
                                     .weight(1f)
                                     .defaultMinSize(minHeight = 48.dp)
@@ -184,19 +187,19 @@ fun GraphicsDriverHwuiCard(
                                 ) {
                                     Text(
                                         text = title,
-                                        color = if (isSel) cardAccent else if (!isSupported) TextSecondary else TextPrimary,
+                                        color = if (isSel) MaterialTheme.colorScheme.onPrimaryContainer else if (!isSupported) TextSecondary else TextPrimary,
                                         fontSize = 11.5.sp,
-                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
+                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.SemiBold
                                     )
                                     Spacer(Modifier.height(2.dp))
                                     Surface(
                                         shape = RoundedCornerShape(4.dp),
-                                        color = if (isSel) cardAccent.copy(alpha = 0.25f) else BgSurfaceLowest,
-                                        border = BorderStroke(0.6.dp, if (isSel) cardAccent.copy(alpha = 0.5f) else BorderGlass)
+                                        color = if (isSel) cardAccent.copy(alpha = 0.18f) else BgSurfaceLowest,
+                                        border = BorderStroke(0.6.dp, if (isSel) cardAccent.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
                                     ) {
                                         Text(
                                             text = if (!isSupported) "Tidak Didukung" else badge,
-                                            color = if (isSel) cardAccent else if (!isSupported) TextSecondary.copy(alpha = 0.8f) else TextSecondary,
+                                            color = if (isSel) MaterialTheme.colorScheme.onPrimaryContainer else if (!isSupported) TextSecondary.copy(alpha = 0.8f) else TextSecondary,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)

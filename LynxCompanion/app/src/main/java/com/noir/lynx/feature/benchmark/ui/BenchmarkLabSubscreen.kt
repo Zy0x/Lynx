@@ -40,6 +40,11 @@ import com.noir.lynx.feature.benchmark.SavedBenchmarkSession
 import com.noir.lynx.ui.AppIconImage
 import com.noir.lynx.ui.FrametimeCanvasChart
 import com.noir.lynx.ui.LynxViewModel
+import com.noir.lynx.feature.gpu.ui.DropAnalysisCard
+import com.noir.lynx.feature.gpu.ui.GpuSectionHeader
+import com.noir.lynx.feature.gpu.ui.LabRecordCard
+import com.noir.lynx.feature.gpu.ui.SessionHistoryList
+import com.noir.lynx.feature.gpu.ui.SessionSummaryCard
 import com.noir.lynx.ui.*
 import java.util.Locale
 import kotlinx.coroutines.launch
@@ -68,41 +73,77 @@ fun BenchmarkLabSubscreen(
 
     LaunchedEffect(Unit) {
         BenchmarkSessionManager.loadSessions(context)
+        viewModel.refreshSavedLabSessions(context)
     }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // ── 1. Live Hardware Profiler & Benchmark Studio Hero Card ─────────
-        LiveBenchmarkStudioHeroCard(
-            uiState = uiState,
-            selectedDuration = selectedDuration,
-            onSelectDuration = { selectedDuration = it },
-            onStartBenchmark = { viewModel.startBenchmark(selectedDuration) },
-            onCancelBenchmark = { viewModel.cancelBenchmark() },
-            onDetectTarget = { viewModel.openBenchmarkDialog() },
-            onOpenOverlay = onOpenOverlay
+        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            LiveBenchmarkStudioHeroCard(
+                uiState = uiState,
+                selectedDuration = selectedDuration,
+                onSelectDuration = { selectedDuration = it },
+                onStartBenchmark = { viewModel.startBenchmark(selectedDuration) },
+                onCancelBenchmark = { viewModel.cancelBenchmark() },
+                onDetectTarget = { viewModel.openBenchmarkDialog() },
+                onOpenOverlay = onOpenOverlay
+            )
+        }
+
+        // ── 2. Analisis Frame SurfaceFlinger (BLAST Frame Recorder) ───────
+        GpuSectionHeader(
+            title = "Analisis Frame SurfaceFlinger",
+            subtitle = "Perekam frame BLAST, kalkulasi jank 1% low & log sesi",
+            accentColor = MaterialTheme.colorScheme.primary,
+            badge = "BLAST RECORDER"
         )
 
-        // ── 2. Storage & System Optimization Bento Suite ────────────────────
-        SystemOptimizationSuiteCard(
-            uiState = uiState,
-            onRunFstrim = { viewModel.runQuickMaintenance("fstrim") },
-            onRunDropCaches = { viewModel.runQuickMaintenance("drop_caches") },
-            onExportDiagnostic = { viewModel.exportDiagnosticZip(context) },
-            onRequestResetStock = { showResetStockConfirm = true }
+        LabRecordCard(
+            isRecording = uiState.isLabRecording,
+            onStartRecording = { viewModel.startLabRecording(it) },
+            onStopRecording = { viewModel.stopLabRecording(context) }
         )
 
-        // ── 3. Persistent Benchmark History Log Card ────────────────────────
-        SavedBenchmarkHistoryCard(
-            savedSessions = savedSessions,
-            onInspect = { inspectedSession = it },
-            onDelete = { sessionToDelete = it },
-            onClearAll = { showClearAllConfirm = true }
+        uiState.lastLabReport?.let { report ->
+            SessionSummaryCard(
+                report = report,
+                onExportCsv = { viewModel.exportLabReport(context, report) }
+            )
+            DropAnalysisCard(report = report)
+        }
+
+        SessionHistoryList(
+            sessions = uiState.savedLabSessions,
+            onSelectSession = { session ->
+                viewModel.selectLabReport(session)
+            }
         )
+
+        // ── 3. Storage & System Optimization Bento Suite ────────────────────
+        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            SystemOptimizationSuiteCard(
+                uiState = uiState,
+                onRunFstrim = { viewModel.runQuickMaintenance("fstrim") },
+                onRunDropCaches = { viewModel.runQuickMaintenance("drop_caches") },
+                onExportDiagnostic = { viewModel.exportDiagnosticZip(context) },
+                onRequestResetStock = { showResetStockConfirm = true }
+            )
+        }
+
+        // ── 4. Persistent Benchmark History Log Card ────────────────────────
+        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            SavedBenchmarkHistoryCard(
+                savedSessions = savedSessions,
+                onInspect = { inspectedSession = it },
+                onDelete = { sessionToDelete = it },
+                onClearAll = { showClearAllConfirm = true }
+            )
+        }
 
         Spacer(Modifier.height(8.dp))
     }

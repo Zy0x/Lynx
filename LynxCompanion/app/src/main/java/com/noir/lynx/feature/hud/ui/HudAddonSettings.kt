@@ -42,6 +42,10 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.noir.lynx.core.locale.LynxText as Text
+import com.noir.lynx.data.LynxGraphicsEngineRepository
+import com.noir.lynx.data.LynxUiState
+import com.noir.lynx.ui.LynxViewModel
+import com.noir.lynx.ui.loadPerAppGraphicsRules
 import com.noir.lynx.designsystem.controls.LynxSearchField
 import com.noir.lynx.designsystem.controls.LynxSlider
 import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
@@ -63,6 +67,7 @@ enum class LynxAddonCategory(
 ) {
     ALL("all", "Semua", Icons.Default.Apps),
     AUTOMATION("automation", "Otomasi & Input", Icons.Default.FastForward),
+    GRAPHICS("graphics", "Grafis & Unlocker", Icons.Default.SportsEsports),
     FOCUS("focus", "Fokus & Layar", Icons.Default.NotificationsActive),
     NETWORK_POWER("network_power", "Jaringan & Daya", Icons.Default.Bolt),
     UTILITIES("utilities", "Utilitas", Icons.Default.Build)
@@ -151,6 +156,14 @@ private val BUILTIN_ADDON_CATALOG = listOf(
         hasDetailScreen = true
     ),
     LynxAddonCatalogItem(
+        id = "game_unlocker",
+        title = "Game Unlocker & FPS Boost",
+        subtitle = "Injeksi Zygisk 3-Tier, Spoof GPU/Perangkat & Buka Limit FPS Game",
+        category = LynxAddonCategory.GRAPHICS,
+        icon = Icons.Default.SportsEsports,
+        hasDetailScreen = true
+    ),
+    LynxAddonCatalogItem(
         id = "magic_box",
         title = "Magic Box & Lab Overlay",
         subtitle = "Atur koordinat tap otomatis, nama preset, & interval milidetik",
@@ -183,12 +196,13 @@ internal fun addonDetailHeader(id: String?): Pair<String, String>? = when (id) {
     "focus_shield" -> "Mode Fokus & Blokir Heads-Up" to "Preferensi Sesi Game & Uji DND Aman"
     "awake_brightness" -> "Kunci Kecerahan & Tetap Menyala" to "Otomasi Layar Terjurnal Selama Sesi HUD"
     "cooldown_timer" -> "Timer Pengingat Cooldown" to "Kustomisasi Slot Preset & Tes Getar"
+    "game_unlocker" -> "Game Unlocker & FPS Boost" to "Injeksi Zygisk 3-Tier & Buka Limit FPS Game"
     else -> null
 }
 
 private val DETAIL_ADDON_IDS = setOf(
     "autoskip", "glow", "combo", "zonetouch", "net_stabilizer",
-    "magic_box", "focus_shield", "awake_brightness", "cooldown_timer"
+    "magic_box", "focus_shield", "awake_brightness", "cooldown_timer", "game_unlocker"
 )
 
 /**
@@ -203,7 +217,9 @@ fun AddonsHubSubscreen(
     onOpenEngine: () -> Unit,
     subscreenFling: FlingBehavior,
     modifier: Modifier = Modifier,
-    onOpenCharging: () -> Unit = {}
+    onOpenCharging: () -> Unit = {},
+    uiState: LynxUiState? = null,
+    viewModel: LynxViewModel? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -286,6 +302,9 @@ fun AddonsHubSubscreen(
                         "focus_shield" -> FocusAddonDetailContent(prefs = prefs, store = store, context = context)
                         "awake_brightness" -> AwakeAddonDetailContent(prefs = prefs, store = store, context = context)
                         "cooldown_timer" -> TimerAddonDetailContent(prefs = prefs, store = store, context = context)
+                        "game_unlocker" -> if (uiState != null && viewModel != null) {
+                            GameUnlockerAddonDetailContent(uiState = uiState, viewModel = viewModel, context = context)
+                        }
                     }
                 }
                 item(key = "${currentAddon}_bottom") {
@@ -301,7 +320,9 @@ fun AddonsHubSubscreen(
                 onOpenEngine = onOpenEngine,
                 onOpenCharging = onOpenCharging,
                 onOpenAddon = onSelectAddon,
-                subscreenFling = subscreenFling
+                subscreenFling = subscreenFling,
+                uiState = uiState,
+                viewModel = viewModel
             )
         }
     }
@@ -316,15 +337,20 @@ private fun AddonsCatalogView(
     onOpenEngine: () -> Unit,
     onOpenCharging: () -> Unit,
     onOpenAddon: (String) -> Unit,
-    subscreenFling: FlingBehavior
+    subscreenFling: FlingBehavior,
+    uiState: LynxUiState? = null,
+    viewModel: LynxViewModel? = null
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val semantic = LocalLynxSemanticColors.current
     val context = LocalContext.current
     val labRepo = remember(context) { HudLabRepository(context) }
     var bypassStatus by remember { mutableStateOf(HudBypassStatus()) }
+    var unlockerMasterOn by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
+        viewModel?.loadPerAppGraphicsRules(context)
         bypassStatus = runCatching { labRepo.probeBypass() }.getOrDefault(HudBypassStatus())
+        unlockerMasterOn = runCatching { LynxGraphicsEngineRepository.readUnlockerMasterEnabled() }.getOrDefault(true)
     }
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -605,6 +631,27 @@ private fun AddonsCatalogView(
                             isShortcut = false,
                             onClick = { onOpenAddon("cooldown_timer") }
                         )
+                        "game_unlocker" -> {
+                            val unlockRuleCount = uiState?.perAppGraphicsRules?.count {
+                                (it.fpsUnlockPreset.isNotBlank() && it.fpsUnlockPreset != "none") ||
+                                    it.unlockOverlayFps > 0
+                            } ?: 0
+                            val forcedFps = uiState?.forcedFpsUnlockerHz ?: 0
+                            val badge = when {
+                                !unlockerMasterOn && forcedFps == 0 -> "Stealth (Mati)"
+                                unlockRuleCount > 0 && forcedFps > 0 -> "$unlockRuleCount Game • ${forcedFps} FPS"
+                                forcedFps > 0 -> "Global ${forcedFps} FPS"
+                                unlockRuleCount > 0 -> "$unlockRuleCount Game Aktif"
+                                else -> "Zygisk v3 • Siaga"
+                            }
+                            AddonCatalogDetailCard(
+                                item = item,
+                                badgeText = badge,
+                                highlighted = (unlockerMasterOn && unlockRuleCount > 0) || forcedFps > 0,
+                                isShortcut = false,
+                                onClick = { onOpenAddon("game_unlocker") }
+                            )
+                        }
                         "magic_box" -> AddonCatalogDetailCard(
                             item = item,
                             badgeText = "${magicPoints.size} titik • ${prefs.magicIntervalMs} ms",
