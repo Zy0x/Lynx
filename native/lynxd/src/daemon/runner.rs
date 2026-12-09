@@ -121,7 +121,7 @@ impl DaemonRunner {
         Self::shield_launcher();
         Self::shield_sysbta();
         crate::subsystems::GameController::prioritize_surfaceflinger(-10);
-        crate::subsystems::GameController::offload_kswapd_kcompactd(boot_topo.little_mask);
+        crate::subsystems::GameController::offload_kswapd_kcompactd(&boot_topo, false);
         crate::subsystems::thermal::ThermalController::un_isolate_all_cpus();
         crate::subsystems::DevOptsController::apply_boot_blurs_policy();
         crate::subsystems::DevOptsController::recover_stale_game_overrides_on_boot();

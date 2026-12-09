@@ -346,7 +346,7 @@ impl GameController {
         let topo_for_irq = TopologyMasks::from_policies(&cap_for_irq.cpu.policies, cap_for_irq.cpu.total_cores);
         Self::isolate_prime_cores_for_game(&topo_for_irq);
         Self::offload_heavy_irqs(&topo_for_irq);
-        Self::offload_kswapd_kcompactd(topo_for_irq.little_mask);
+        Self::offload_kswapd_kcompactd(&topo_for_irq, true);
         Self::pin_self_to_little(topo_for_irq.little_mask);
 
         // 8. Unified Media-Aware Storage Engine (Shared Single Source of Truth with StoragePolicy)
@@ -895,6 +895,9 @@ impl GameController {
         }
         Self::restore_prime_cores_after_game();
         Self::restore_offloaded_irqs();
+        let cap_for_reclaim = HardwareCapability::resolve();
+        let topo_for_reclaim = TopologyMasks::from_policies(&cap_for_reclaim.cpu.policies, cap_for_reclaim.cpu.total_cores);
+        Self::offload_kswapd_kcompactd(&topo_for_reclaim, false);
 
         // Restore MediaTek GPU limit table (Re-enable THERMAL ID 3 & PBM ID 7 & gpufreqv2)
         Self::write_opt("/proc/gpufreq/gpufreq_limit_table", "3 1 1");
@@ -1547,8 +1550,8 @@ impl GameController {
         }
 
         if first_pass {
-            // Keep background VM reclaimers and lynxd itself confined to energy-efficient cores
-            Self::offload_kswapd_kcompactd(topo.little_mask);
+            // Unblock kswapd0 across worker/big cores for allocation bursts while keeping kcompactd0 & lynxd on little cores
+            Self::offload_kswapd_kcompactd(&topo, true);
             Self::pin_self_to_little(topo.little_mask);
 
             // Trigger asynchronous Ahead-Of-Time (AOT) machine code compilation ONCE per PID if not already 'speed'
@@ -1621,8 +1624,34 @@ impl GameController {
         }
     }
 
-    pub(crate) fn offload_kswapd_kcompactd(little_mask: u64) {
-        if little_mask == 0 {
+    /// Resolves `(cpu_mask, nice)` for `kswapd*`:
+    /// - Gaming: unblocks Big/Mid cores (leaving exclusive Prime cores untouched on 3-cluster SoCs) at `nice -12`
+    ///   so sudden >200MB/2s asset-streaming bursts never starve behind Little-core reclaim, while remaining
+    ///   subordinate to `nice -20` RenderBackend/MainGameLoop threads.
+    /// - Balanced/Normal: allows `all_mask` at `nice -5` for snappy background app launches & multitasking.
+    pub(crate) fn resolve_kswapd_policy(topo: &TopologyMasks, gaming: bool) -> (u64, i32) {
+        if topo.all_mask == 0 {
+            return (topo.little_mask, -10);
+        }
+        if !gaming {
+            return (topo.all_mask, -5);
+        }
+        let prime_mask: u64 = topo
+            .prime_cores
+            .iter()
+            .fold(0u64, |acc, &c| if c < 64 { acc | (1u64 << c) } else { acc });
+        let mid_big = topo.big_plus_prime_mask() & !prime_mask;
+        if mid_big != 0 {
+            (topo.little_mask | mid_big, -12)
+        } else {
+            (topo.all_mask, -12)
+        }
+    }
+
+    pub(crate) fn offload_kswapd_kcompactd(topo: &TopologyMasks, gaming: bool) {
+        let little_mask = topo.little_mask;
+        let (kswapd_mask, kswapd_nice) = Self::resolve_kswapd_policy(topo, gaming);
+        if little_mask == 0 && kswapd_mask == 0 {
             return;
         }
         if let Ok(entries) = fs::read_dir("/proc") {
@@ -1630,31 +1659,41 @@ impl GameController {
                 let Ok(pid) = entry.file_name().to_string_lossy().parse::<u32>() else { continue };
                 if let Ok(comm) = fs::read_to_string(entry.path().join("comm")) {
                     let c = comm.trim();
-                    let should_offload = c.starts_with("kswapd")
-                        || c.starts_with("kcompactd")
-                        || c == "fuelgauged"
+                    let is_kswapd = c.starts_with("kswapd");
+                    let is_kcompactd = c.starts_with("kcompactd");
+                    let is_bg_sys = c == "fuelgauged"
                         || c == "charger_thread"
                         || c == "battery_thread"
                         || c == "thermal_manager"
                         || c == "logd"
                         || c == "statsd"
                         || c.starts_with("health@");
-                    if should_offload {
-                        let is_reclaim = c.starts_with("kswapd") || c.starts_with("kcompactd");
-                        if let Ok(tasks) = fs::read_dir(entry.path().join("task")) {
-                            for t in tasks.flatten() {
-                                if let Ok(tid) = t.file_name().to_string_lossy().parse::<u32>() {
-                                    Self::set_thread_affinity(tid, little_mask);
-                                    if is_reclaim {
-                                        Self::set_tid_nice(tid, -10);
-                                    }
+                    if !(is_kswapd || is_kcompactd || is_bg_sys) {
+                        continue;
+                    }
+                    let (target_mask, target_nice) = if is_kswapd {
+                        (kswapd_mask, Some(kswapd_nice))
+                    } else if is_kcompactd {
+                        (little_mask, Some(-10))
+                    } else {
+                        (little_mask, None)
+                    };
+                    if target_mask == 0 {
+                        continue;
+                    }
+                    if let Ok(tasks) = fs::read_dir(entry.path().join("task")) {
+                        for t in tasks.flatten() {
+                            if let Ok(tid) = t.file_name().to_string_lossy().parse::<u32>() {
+                                Self::set_thread_affinity(tid, target_mask);
+                                if let Some(n) = target_nice {
+                                    Self::set_tid_nice(tid, n);
                                 }
                             }
-                        } else {
-                            Self::set_thread_affinity(pid, little_mask);
-                            if is_reclaim {
-                                Self::set_tid_nice(pid, -10);
-                            }
+                        }
+                    } else {
+                        Self::set_thread_affinity(pid, target_mask);
+                        if let Some(n) = target_nice {
+                            Self::set_tid_nice(pid, n);
                         }
                     }
                 }
@@ -2889,5 +2928,30 @@ mod tests {
         assert_eq!(GameController::compute_sol_game_boost(70), 716);
         assert_eq!(GameController::compute_sol_game_boost(80), 819);
         assert_eq!(GameController::compute_sol_game_boost(100), 920);
+    }
+
+    #[test]
+    fn kswapd_policy_unblocks_big_cores_without_touching_prime_on_tri_cluster() {
+        let topo_6_2 = TopologyMasks::from_policies(
+            &[mock_policy(0, "0 1 2 3 4 5", 2_000_000), mock_policy(6, "6 7", 2_050_000)],
+            8,
+        );
+        assert_eq!(GameController::resolve_kswapd_policy(&topo_6_2, true), (0xff, -12));
+        assert_eq!(GameController::resolve_kswapd_policy(&topo_6_2, false), (0xff, -5));
+
+        let topo_1_3_4 = TopologyMasks::from_policies(
+            &[
+                mock_policy(0, "0-3", 1_800_000),
+                mock_policy(4, "4-6", 2_400_000),
+                mock_policy(7, "7", 3_000_000),
+            ],
+            8,
+        );
+        assert_eq!(GameController::resolve_kswapd_policy(&topo_1_3_4, true), (0x7f, -12));
+        assert_eq!(GameController::resolve_kswapd_policy(&topo_1_3_4, false), (0xff, -5));
+
+        let topo_sym = TopologyMasks::from_policies(&[mock_policy(0, "0 1 2 3", 1_800_000)], 4);
+        assert_eq!(GameController::resolve_kswapd_policy(&topo_sym, true), (0x0f, -12));
+        assert_eq!(GameController::resolve_kswapd_policy(&topo_sym, false), (0x0f, -5));
     }
 }
