@@ -45,7 +45,7 @@ impl GameController {
         if tier.is_low_end_ram {
             30
         } else if tier.has_mglru {
-            5
+            15
         } else {
             10
         }
@@ -2874,7 +2874,7 @@ mod tests {
         let mut mglru_8g = crate::hardware::DeviceTier::classify(8192, None, false, false);
         mglru_8g.is_low_end_ram = false;
         mglru_8g.has_mglru = true;
-        assert_eq!(GameController::compute_game_swappiness(&mglru_8g), 5);
+        assert_eq!(GameController::compute_game_swappiness(&mglru_8g), 15);
 
         let mut classic_8g = mglru_8g.clone();
         classic_8g.has_mglru = false;

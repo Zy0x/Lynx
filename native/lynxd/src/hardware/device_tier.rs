@@ -191,13 +191,13 @@ impl DeviceTier {
         }
 
         // MountX MicroSD active gaming long-session protection:
-        // - MGLRU kernels (4.14 / 4.19 with lru_gen): wider cushion wsf=125 + efk=49152 wakes kswapd
-        //   earlier during open-world streaming / region transitions without MemFree dropping to 35MB.
+        // - MGLRU kernels (4.14 / 4.19 with lru_gen): balanced cushion wsf=95 + efk=32768 wakes kswapd
+        //   in time to prevent allocstall while preserving ~70MB of extra hot page cache during area transitions.
         // - Classic LRU kernels without MGLRU: wsf=65 + efk=24576 + swappiness=45 +
         //   vfs_cache_pressure=30 prevents kswapd thrashing while keeping enough contiguous order-4/8
         //   headroom for SurfaceFlinger ION allocations (verified zero allocstall & zero ION cache=0 stalls).
         if self.has_mountx_sd && matches!(profile, "extreme" | "performance" | "gaming" | "game") {
-            return if self.has_mglru { (125, 49152) } else { (65, 24576) };
+            return if self.has_mglru { (95, 32768) } else { (65, 24576) };
         }
 
         // Secondary microSD presence on full-duplex UFS/NVMe systems must not halve /data VM buffers.
@@ -300,7 +300,14 @@ impl DeviceTier {
                 } else if self.has_mountx_sd {
                     // On classic LRU kernels without MGLRU, swappiness=45 balances cold anon ZRAM offload
                     // without causing ION order=4/8 allocation pressure or allocstall spikes.
-                    if !self.has_mglru && self.has_zram { 45 } else { 1 }
+                    // On MGLRU kernels with ZRAM, swappiness=15 opens cold anon offload when file cache thrashes.
+                    if !self.has_mglru && self.has_zram {
+                        45
+                    } else if self.has_mglru && self.has_zram {
+                        15
+                    } else {
+                        1
+                    }
                 } else if is_high_ram_zram {
                     60
                 } else {
@@ -325,7 +332,13 @@ impl DeviceTier {
                 swappiness: if self.is_low_end_ram {
                     35
                 } else if self.has_mountx_sd {
-                    if !self.has_mglru && self.has_zram { 45 } else { 1 }
+                    if !self.has_mglru && self.has_zram {
+                        45
+                    } else if self.has_mglru && self.has_zram {
+                        15
+                    } else {
+                        1
+                    }
                 } else if is_high_ram_zram {
                     60
                 } else {
@@ -655,9 +668,9 @@ mod tests {
 
         let ufs8g_sd = DeviceTier::classify_with_vm_caps(7812, Some(BlockDeviceType::Ufs), false, true, true, true);
         let ufs8g_sd_ext = ufs8g_sd.vm_profile_targets("extreme");
-        assert_eq!(ufs8g_sd_ext.watermark_scale_factor, 125);
-        assert_eq!(ufs8g_sd_ext.extra_free_kbytes, 49152);
-        assert_eq!(ufs8g_sd_ext.swappiness, 1);
+        assert_eq!(ufs8g_sd_ext.watermark_scale_factor, 95);
+        assert_eq!(ufs8g_sd_ext.extra_free_kbytes, 32768);
+        assert_eq!(ufs8g_sd_ext.swappiness, 15);
         assert_eq!(ufs8g_sd_ext.vfs_cache_pressure, 40);
         assert_eq!(ufs8g_sd_ext.dirty_writeback_cs, 1500);
         assert_eq!(ufs8g_sd_ext.dirty_expire_cs, 3000);
