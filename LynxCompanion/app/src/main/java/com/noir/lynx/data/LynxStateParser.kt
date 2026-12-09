@@ -118,8 +118,11 @@ internal object LynxStateParser {
         )
 
         private fun parseThermal(j: JSONObject?) = ThermalConfig(
+            mode = j?.optString("mode", "stable")?.ifBlank { "stable" } ?: "stable",
             fullBypass = j?.optBoolean("full_bypass", false) ?: false,
-            customTempLimitC = j?.optInt("custom_temp_limit_c", 50) ?: 50,
+            customTempLimitC = j?.optInt("custom_temp_limit_c", 52) ?: 52,
             tripPointOverrideC = j?.optInt("trip_point_override_c", 150) ?: 150,
+            hardwareSafetyDominant = j?.optBoolean("hardware_safety_dominant", false) ?: false,
+            antiDimming = j?.optBoolean("anti_dimming", true) ?: true,
         )
 }

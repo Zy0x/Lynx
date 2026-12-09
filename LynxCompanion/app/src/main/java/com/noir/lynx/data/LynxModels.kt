@@ -337,6 +337,34 @@ enum class ThermalEngineMode {
     CUSTOM
 }
 
+fun resolveThermalEngineMode(thermal: ThermalConfig): ThermalEngineMode {
+    val key = thermal.mode.trim().lowercase()
+    return when {
+        thermal.fullBypass ||
+            thermal.hardwareSafetyDominant ||
+            key == "hardware_safety_dominant" ||
+            key == "unrestricted" ||
+            key == "dominant" -> ThermalEngineMode.HARDWARE_SAFETY_DOMINANT
+        key == "default" || key == "default_oem" -> ThermalEngineMode.DEFAULT_OEM
+        key == "performance" -> ThermalEngineMode.PERFORMANCE
+        key == "custom" -> ThermalEngineMode.CUSTOM
+        key == "stable" || key == "thermal_stable" -> {
+            if (thermal.customTempLimitC != 52 && thermal.customTempLimitC > 0) {
+                ThermalEngineMode.CUSTOM
+            } else {
+                ThermalEngineMode.THERMAL_STABLE
+            }
+        }
+        else -> when (thermal.customTempLimitC) {
+            45 -> ThermalEngineMode.DEFAULT_OEM
+            52 -> ThermalEngineMode.THERMAL_STABLE
+            58 -> ThermalEngineMode.PERFORMANCE
+            75 -> ThermalEngineMode.HARDWARE_SAFETY_DOMINANT
+            else -> ThermalEngineMode.CUSTOM
+        }
+    }
+}
+
 data class ThermalStatusDetails(
     val activeMode: ThermalEngineMode = ThermalEngineMode.THERMAL_STABLE,
     val softwareThrottlingActive: Boolean = false,

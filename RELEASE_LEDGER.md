@@ -18,6 +18,17 @@
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
 
+### `7.0.0-RC598` (`versionCode: 1290`) — *2026-12-10*
+- **APK Companion**: `LynxCompanion v3.4.202` (`versionCode: 20261648`, `app-release.apk` / `LynxKernelManager.apk` `10,682,554 B`, `SHA256: FFDACB0B5355F395E9DE0F9065E51ABE98BE389578E3AB94928151EF4EACECA6`)
+- **Commit Induk**: Branch `main` (`da7ae8df`, `Lynx 7.0.0-RC597` / `Companion v3.4.201`)
+- **Perubahan Terverifikasi**:
+  - **Sinkronisasi State & Eksekusi Atomik Thermal**: Menyelaraskan default batas trip point `custom_temp_limit_c` ke `52°C`, mem-parsing `mode`, `hardware_safety_dominant`, dan memulihkan `thermal.anti_dimming` di [LynxStateParser.kt](file:///E:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/data/LynxStateParser.kt) & [LynxViewModel.kt](file:///E:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/LynxViewModel.kt), menambahkan *single source of truth* `resolveThermalEngineMode()` di [LynxModels.kt](file:///E:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/data/LynxModels.kt), serta menyatukan perubahan profil ke `applyThermalPresetAtomically()` di [LynxViewModelThermalNetwork.kt](file:///E:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/LynxViewModelThermalNetwork.kt).
+  - **Perombakan Total Thermal & Anti-Throttling (`2 Tab`: `Mode & Proteksi`, `Vendor & Sensor`)**: Menyeragamkan [ThermalHeroCard.kt](file:///E:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/thermal/ui/ThermalHeroCard.kt) dengan gaya MD3 `CpuDashboardHeroCard`/`GpuStatusHeroCard`, merombak [ThermalSubscreen.kt](file:///E:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/thermal/ui/ThermalSubscreen.kt) menjadi baris 4 pil horizontal + grid trip point `3×2` anti-clipping, menjadikan label mitigasi OEM & Tuning Hub dinamis berdasarkan `ThermalCapabilities` di [TuningTabContent.kt](file:///E:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/ui/TuningTabContent.kt), merombak matriks sensor berbasis `ThermalZoneClassifier.classifyDomain`, serta menambahkan ringkasan *baseline safety* `ThermalProfileManager.resolveActiveProfile()` di [VendorThermalCard.kt](file:///E:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/thermal/ui/VendorThermalCard.kt).
+  - Sinkronisasi biner `lynxd` (`SHA256: CD004AD0F5974B8C5F12CA86E0DABA189BEEB9230F7DE27954D57DF687695CC8`).
+- **Verifikasi Build & Uji**:
+  - `:app:assembleRelease :app:testReleaseUnitTest`: `37` suites, `155` tests, `0` failed, `0` skipped (`BUILD SUCCESSFUL`).
+  - Uji visual langsung APK Release `v3.4.202` pada AVD `emulator-5554` (Magisk) mencakup Kartu Thermal di Tuning Hub, Tab `Mode & Proteksi` (Hero, 4 pil mode, grid trip `3×2`, toggle mitigasi OEM & Anti-Dimming), serta Tab `Vendor & Sensor` (baseline profil SoC, filter domain sensor, kartu sensor 2 kolom); `/sdcard/Debug` bersih (`total 0`).
+
 ### `7.0.0-RC597` (`versionCode: 1289`) — *2026-12-10*
 - **APK Companion**: `LynxCompanion v3.4.201` (`versionCode: 20261647`, `app-release.apk` / `LynxKernelManager.apk` `10,677,078 B`, `SHA256: E6D9DAA93B9144B4B75D56810D1687A81B75010CD2CBDC229BDB05869B499B7E`)
 - **Commit Induk**: Branch `main` (`d23f82ef`, `Lynx 7.0.0-RC596`; berlanjut dari rilis UI `aa431bc5` / `Companion v3.4.200`)

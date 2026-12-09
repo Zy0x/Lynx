@@ -633,6 +633,7 @@ class LynxViewModel : ViewModel() {
                 customTempLimitC = intOf("thermal.custom_temp_limit_c", rawState.thermal.customTempLimitC),
                 tripPointOverrideC = intOf("thermal.trip_point_override_c", rawState.thermal.tripPointOverrideC),
                 hardwareSafetyDominant = boolOf("thermal.hardware_safety_dominant", rawState.thermal.hardwareSafetyDominant),
+                antiDimming = boolOf("thermal.anti_dimming", rawState.thermal.antiDimming),
             ),
             audio = rawState.audio.copy(
                 lowLatencyMmap = boolOf("audio.low_latency_mmap", rawState.audio.lowLatencyMmap),

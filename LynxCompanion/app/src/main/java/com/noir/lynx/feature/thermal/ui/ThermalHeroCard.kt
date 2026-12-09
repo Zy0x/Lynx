@@ -3,94 +3,125 @@ package com.noir.lynx.feature.thermal.ui
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import com.noir.lynx.core.locale.LynxText as Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.data.*
 import com.noir.lynx.designsystem.theme.*
+import com.noir.lynx.feature.thermal.model.ThermalZoneClassifier
+import java.util.Locale
 
 /**
- * ThermalHeroCard — Zen Reassurance Hero Card for Hardware Thermal Management.
- * Streamlined to eliminate redundant metrics that duplicate controls below it.
- * Focuses on active mode status, live peak temperature badge, and hardware watchdog reassurance.
+ * ThermalHeroCard — Unified MD3 Reassurance Hero Card for Thermal Management.
+ * Mirrors CpuDashboardHeroCard & GpuStatusHeroCard hierarchy:
+ * 2 primary stat tiles (Peak Temp & Trip Limit) on BgSurfaceLowest
+ * and crisp inline hardware metadata beneath a subtle divider.
  */
 @Composable
 internal fun ThermalHeroCard(uiState: LynxUiState) {
+    val colorScheme = MaterialTheme.colorScheme
     val state = uiState.state
     val validZones = remember(uiState.thermalZones) {
         uiState.thermalZones.filter { it.tempC in 15f..115f }
     }
-    val maxTemp = validZones.maxOfOrNull { it.tempC } ?: (uiState.telemetry?.temp?.toFloat() ?: 0f)
-    val fullBypass = state.thermal.fullBypass
-    val statusDetails = uiState.thermalStatusDetails
-    val mode = statusDetails.activeMode
-    val isDominant = mode == ThermalEngineMode.HARDWARE_SAFETY_DOMINANT || fullBypass
+    val peakZone = remember(validZones) { validZones.maxByOrNull { it.tempC } }
+    val maxTemp = peakZone?.tempC ?: (uiState.telemetry?.temp?.toFloat() ?: 0f)
+    val peakDomainLabel = remember(peakZone) {
+        peakZone?.let { ThermalZoneClassifier.classifyDomain(it.type).compactLabel } ?: "Sensor"
+    }
 
-    val modeTitle = when (mode) {
-        ThermalEngineMode.HARDWARE_SAFETY_DOMINANT -> "Hardware Safety Dominant"
-        ThermalEngineMode.THERMAL_STABLE -> "Thermal Stabil (Sustained)"
-        ThermalEngineMode.PERFORMANCE -> "Performa Kompetitif"
-        ThermalEngineMode.DEFAULT_OEM -> "Default OEM (Baseline)"
-        ThermalEngineMode.CUSTOM -> "Mode Kustom (${state.thermal.customTempLimitC}°C)"
+    val mode = resolveThermalEngineMode(state.thermal)
+    val isDominant = mode == ThermalEngineMode.HARDWARE_SAFETY_DOMINANT
+    val tripLimitC = state.thermal.customTempLimitC
+
+    val (modeTitle, modeSub, heroIcon) = when (mode) {
+        ThermalEngineMode.HARDWARE_SAFETY_DOMINANT -> Triple(
+            "Safety Dominant",
+            "Software throttling dinonaktifkan; proteksi darurat silikon & baterai tetap aktif.",
+            Icons.Default.LocalFireDepartment
+        )
+        ThermalEngineMode.THERMAL_STABLE -> Triple(
+            "Thermal Stabil",
+            "Menahan kurva frekuensi agar FPS stabil dan suhu tetap terkendali (Trip 52°C).",
+            Icons.Default.Shield
+        )
+        ThermalEngineMode.PERFORMANCE -> Triple(
+            "Performa Kompetitif",
+            "Toleransi panas lebih longgar untuk menjaga puncak performa saat bermain game (58°C).",
+            Icons.Default.Bolt
+        )
+        ThermalEngineMode.DEFAULT_OEM -> Triple(
+            "Default OEM",
+            "Mengikuti pembatasan suhu bawaan pabrik demi keamanan harian maksimal (45°C).",
+            Icons.Default.Tune
+        )
+        ThermalEngineMode.CUSTOM -> Triple(
+            "Mode Kustom (${tripLimitC}°C)",
+            "Batas mitigasi termal disesuaikan manual ke ${tripLimitC}°C oleh pengguna.",
+            Icons.Default.Tune
+        )
     }
-    val modeSub = when (mode) {
-        ThermalEngineMode.HARDWARE_SAFETY_DOMINANT -> "Software throttling dinonaktifkan • Proteksi silikon & baterai aktif"
-        ThermalEngineMode.THERMAL_STABLE -> "Stabilisasi kurva OPP • Menahan FPS drop • Trip 52°C"
-        ThermalEngineMode.PERFORMANCE -> "Toleransi panas tinggi • Target Trip 58°C"
-        ThermalEngineMode.DEFAULT_OEM -> "Proteksi standar pabrik • OEM throttling aktif"
-        ThermalEngineMode.CUSTOM -> "Mitigasi termal dikustomisasi mandiri oleh pengguna"
-    }
-    val primaryAccent = MaterialTheme.colorScheme.primary
+
     val heroAccent = when {
         isDominant -> SemanticDanger
         mode == ThermalEngineMode.PERFORMANCE -> SemanticWarn
-        else -> primaryAccent
-    }
-    val heroIcon = when (mode) {
-        ThermalEngineMode.HARDWARE_SAFETY_DOMINANT -> Icons.Default.LocalFireDepartment
-        ThermalEngineMode.THERMAL_STABLE -> Icons.Default.Shield
-        ThermalEngineMode.PERFORMANCE -> Icons.Default.Bolt
-        ThermalEngineMode.DEFAULT_OEM -> Icons.Default.Tune
-        ThermalEngineMode.CUSTOM -> Icons.Default.Tune
+        else -> colorScheme.primary
     }
 
-    val animatedAccent by animateColorAsState(
-        targetValue = heroAccent,
+    val caps = uiState.thermalCapabilities
+    val socBadge = when (caps?.socVendor?.lowercase()) {
+        "mediatek" -> "MediaTek"
+        "qcom" -> "Snapdragon"
+        else -> "Generic"
+    }
+
+    val statusText = when {
+        isDominant -> "Bypass"
+        maxTemp >= 60f -> "Panas"
+        maxTemp >= 45f -> "Hangat"
+        else -> "Optimal"
+    }
+    val statusColor by animateColorAsState(
+        targetValue = when {
+            isDominant || maxTemp >= 60f -> SemanticDanger
+            maxTemp >= 45f -> SemanticWarn
+            else -> SemanticSafe
+        },
         animationSpec = tween(durationMillis = 200),
-        label = "thermal_hero_accent"
+        label = "thermal_status_color"
     )
 
+    val oemMitigationValue = when {
+        mode == ThermalEngineMode.DEFAULT_OEM -> "Pabrik Aktif"
+        caps?.hasJoyose == true && state.oemNeutralizer.joyoseNeutralize -> "Anti-Joyose"
+        caps?.hasGos == true && state.oemNeutralizer.gosNeutralize -> "Anti-GOS"
+        caps?.hasPpm == true && state.oemNeutralizer.joyoseNeutralize -> "Anti-PPM"
+        (caps?.hasMsmThermal == true || caps?.hasBcl == true) && state.oemNeutralizer.joyoseNeutralize -> "Anti-Throttle"
+        state.oemNeutralizer.joyoseNeutralize -> "Anti-Throttle"
+        else -> "Standar Sistem"
+    }
+
+    val writableCount = caps?.writableZonesCount ?: validZones.count { it.isWritable }
+
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = BgHeroSurface,
-        border = BorderStroke(
-            0.8.dp,
-            Brush.verticalGradient(
-                listOf(
-                    animatedAccent.copy(alpha = 0.35f),
-                    BorderSubtle
-                )
-            )
-        ),
+        shape = RoundedCornerShape(18.dp),
+        color = colorScheme.surfaceContainerLow,
+        border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.85f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            // ── 1. Top Row: Zen Reassurance Status Bar ───────────
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -99,23 +130,18 @@ internal fun ThermalHeroCard(uiState: LynxUiState) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Surface(
-                            shape = CircleShape,
-                            color = animatedAccent.copy(alpha = 0.18f),
-                            modifier = Modifier.size(12.dp)
-                        ) {}
-                        Surface(
-                            shape = CircleShape,
-                            color = animatedAccent,
-                            modifier = Modifier.size(6.dp)
-                        ) {}
-                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = heroAccent,
+                        modifier = Modifier.size(6.dp)
+                    ) {}
                     Text(
                         text = "Manajemen Termal Hardware",
-                        color = TextSecondary,
+                        color = colorScheme.onSurfaceVariant,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
@@ -123,48 +149,56 @@ internal fun ThermalHeroCard(uiState: LynxUiState) {
                     )
                 }
 
-                // Calm Status Pill
-                val statusText = when {
-                    isDominant -> "Bypass Throttling"
-                    mode == ThermalEngineMode.THERMAL_STABLE -> "Stabil & Dingin"
-                    mode == ThermalEngineMode.PERFORMANCE -> "Performa Siaga"
-                    mode == ThermalEngineMode.CUSTOM -> "Tuning Mandiri"
-                    else -> "Standar Pabrik"
-                }
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = animatedAccent.copy(alpha = 0.12f),
-                    border = BorderStroke(0.8.dp, animatedAccent.copy(alpha = 0.35f))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
-                        text = statusText,
-                        color = animatedAccent,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.8f))
+                    ) {
+                        Text(
+                            text = socBadge,
+                            color = colorScheme.onSurfaceVariant,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                        )
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = statusColor.copy(alpha = 0.14f),
+                        border = BorderStroke(0.7.dp, statusColor.copy(alpha = 0.45f))
+                    ) {
+                        Text(
+                            text = statusText,
+                            color = statusColor,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                        )
+                    }
                 }
             }
 
-            Spacer(Modifier.height(13.dp))
+            Spacer(Modifier.height(14.dp))
 
-            // ── 2. Main Row: Icon + Title & Desc + Temp Pill ──────
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = animatedAccent.copy(alpha = 0.12f),
-                    border = BorderStroke(0.8.dp, animatedAccent.copy(alpha = 0.35f)),
+                    color = if (isDominant) colorScheme.errorContainer else colorScheme.primaryContainer,
+                    border = BorderStroke(0.6.dp, heroAccent.copy(alpha = 0.35f)),
                     modifier = Modifier.size(44.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = heroIcon,
                             contentDescription = null,
-                            tint = animatedAccent,
+                            tint = if (isDominant) colorScheme.onErrorContainer else colorScheme.onPrimaryContainer,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -173,84 +207,129 @@ internal fun ThermalHeroCard(uiState: LynxUiState) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = modeTitle,
-                        color = TextPrimary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        color = colorScheme.onSurface,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.2).sp
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = modeSub,
-                        color = TextSecondary.copy(alpha = 0.75f),
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
-                        maxLines = 1,
+                        color = colorScheme.onSurfaceVariant,
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
 
-                Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.height(14.dp))
 
-                // Reassuring Live Peak Temperature Pill
-                val tempAccent = when {
+            // 2 Primary Stat Cells
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val peakColor = when {
                     maxTemp >= 60f -> SemanticDanger
                     maxTemp >= 45f -> SemanticWarn
                     else -> SemanticSafe
                 }
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = tempAccent.copy(alpha = 0.12f),
-                    border = BorderStroke(0.8.dp, tempAccent.copy(alpha = 0.35f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Thermostat,
-                            contentDescription = null,
-                            tint = tempAccent,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Text(
-                            text = if (maxTemp > 0) String.format("%.1f°C", maxTemp) else "--",
-                            color = TextPrimary,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
+                ThermalHeroStatCell(
+                    label = "Suhu Puncak ($peakDomainLabel)",
+                    value = if (maxTemp > 0f) String.format(Locale.US, "%.1f°C", maxTemp) else "--",
+                    valueColor = if (maxTemp > 0f) peakColor else colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                ThermalHeroStatCell(
+                    label = "Batas Trip Point",
+                    value = "${tripLimitC}°C",
+                    valueColor = heroAccent,
+                    modifier = Modifier.weight(1f)
+                )
             }
 
-            // ── 3. Psychological Reassurance Footer ──────────────
-            Spacer(Modifier.height(11.dp))
+            Spacer(Modifier.height(10.dp))
+            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.45f), thickness = 0.7.dp)
+            Spacer(Modifier.height(10.dp))
+
+            // Inline Hardware Metadata
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = if (isDominant) Icons.Default.Shield else Icons.Default.CheckCircle,
-                    contentDescription = null,
-                    tint = if (isDominant) SemanticSafe else primaryAccent.copy(alpha = 0.85f),
-                    modifier = Modifier.size(13.dp)
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Mitigasi OEM", color = colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                    Spacer(Modifier.height(2.dp))
                     Text(
-                        text = if (isDominant) {
-                            "Proteksi silikon kernel & cutoff baterai tetap aktif."
-                        } else {
-                            "Thermal governor mengatur clock dinamis sesuai kurva OPP."
-                        },
-                        color = TextSecondary,
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
-                        maxLines = 2,
+                        text = oemMitigationValue,
+                        color = colorScheme.onSurface,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                }
+                VerticalDivider(
+                    color = colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    modifier = Modifier
+                        .height(28.dp)
+                        .padding(horizontal = 10.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Zona Sensor", color = colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "${validZones.size} Aktif • $writableCount RW",
+                        color = colorScheme.primary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun ThermalHeroStatCell(
+    label: String,
+    value: String,
+    valueColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = BgSurfaceLowest,
+        border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+        ) {
+            Text(
+                text = label,
+                color = colorScheme.onSurfaceVariant,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = value,
+                color = valueColor,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.2).sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

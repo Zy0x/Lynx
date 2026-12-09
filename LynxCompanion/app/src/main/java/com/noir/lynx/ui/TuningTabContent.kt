@@ -307,11 +307,27 @@ fun TuningTabContent(
                                 item(key = "hub_card_thermal") {
                                     val validThermalZones = uiState.thermalZones.filter { it.tempC in 15f..115f }
                                     val maxT = validThermalZones.maxOfOrNull { it.tempC } ?: (uiState.telemetry?.temp?.toFloat() ?: 0f)
+                                    val caps = uiState.thermalCapabilities
+                                    val activeThermalMode = com.noir.lynx.data.resolveThermalEngineMode(state.thermal)
+                                    val thermalBadge = when (activeThermalMode) {
+                                        com.noir.lynx.data.ThermalEngineMode.HARDWARE_SAFETY_DOMINANT -> "Bypass 75°C"
+                                        com.noir.lynx.data.ThermalEngineMode.DEFAULT_OEM -> "OEM 45°C"
+                                        com.noir.lynx.data.ThermalEngineMode.PERFORMANCE -> "Performa 58°C"
+                                        com.noir.lynx.data.ThermalEngineMode.THERMAL_STABLE -> "Stabil 52°C"
+                                        com.noir.lynx.data.ThermalEngineMode.CUSTOM -> "Batas ${state.thermal.customTempLimitC}°C"
+                                    }
+                                    val oemTag = when {
+                                        caps?.hasJoyose == true && state.oemNeutralizer.joyoseNeutralize -> "Anti-Joyose"
+                                        caps?.hasGos == true && state.oemNeutralizer.gosNeutralize -> "Anti-GOS"
+                                        caps?.hasPpm == true && state.oemNeutralizer.joyoseNeutralize -> "Anti-PPM"
+                                        (caps?.hasMsmThermal == true || caps?.hasBcl == true) && state.oemNeutralizer.joyoseNeutralize -> "Anti-Throttle"
+                                        else -> "${validThermalZones.size} Sensor"
+                                    }
                                     SubsystemCategoryCard(
                                         category = TuningCategory.THERMAL,
-                                        badgeText = if (state.thermal.fullBypass) "Bypass Aktif" else "Batas ${state.thermal.customTempLimitC}°C",
+                                        badgeText = thermalBadge,
                                         detailText1 = if (maxT > 0) "Maks ${String.format("%.1f", maxT)}°C" else "Normal",
-                                        detailText2 = if (state.oemNeutralizer.joyoseNeutralize) "Anti-Joyose" else "${validThermalZones.size} Sensor",
+                                        detailText2 = oemTag,
                                         onClick = { onSelectedCategoryChange("thermal") },
                                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)
                                     )
