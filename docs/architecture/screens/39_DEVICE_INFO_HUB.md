@@ -1,162 +1,149 @@
 # 📐 Screen Architecture 39: Device Info Hub (DevCheck × Device Info HW Unified)
 > **Scope**: Tab Navbar Ke-5 (`Device Info`) — Pusat Informasi Perangkat Read-Only Penuh, Anti-Truncate, dengan Interactive Drill-Down Sheets  
 > **Target Package**: `com.noir.lynx.feature.deviceinfo` (`LynxCompanion`)  
-> **Referensi Utama**: `DevCheck v6.69` (Bento UI, OpenGL/Vulkan Analysis, Camera/Sensors) × `Device Info HW v5.27.1` (Probing Kernel/Sysfs, Panel LCM, DRAM, UFS/eMMC, PMIC, Partitions, Mounts, Drivers, Codecs, USB)  
-> **Status**: `[📋 DESIGN BLUEPRINT — FULL DEPTH / ANTI-TRUNCATE]`
+> **Referensi Utama**: `DevCheck v6.69` (Bento UI, OpenGL/Vulkan Analysis, Camera/Sensors, Network/Apps/Play Integrity) × `Device Info HW v5.27.1` (Probing Kernel/Sysfs, Panel LCM, DRAM, UFS/eMMC, PMIC, Partitions, Mounts, I2C/SPI/IIO/Platform Drivers, Project, Codecs, USB)  
+> **Status**: `[📋 DESIGN BLUEPRINT — COMPLETE AUDIT & CALM M3 ATOMIC UI]`
 
 ---
 
-## 🎯 1. Prinsip Utama: Lengkap Penuh, Anti-Truncate, & 0% Redundansi Dashboard
+## 🎯 1. Prinsip Utama: Lengkap Penuh, Anti-Truncate, Anti-Tumpuk & 0% Redundansi
 
-1. **Langsung Mendalam (Tanpa Mode Penyembunyian `Umum vs Mendalam`)**:
-   - Seluruh data gabungan **DevCheck** dan **Device Info HW** langsung tersedia tanpa gerbang filter yang menyembunyikan informasi teknis.
-   - Kerapian dijaga melalui **pengelompokan kartu `LynxCard` / `Segmented Bento`** serta **Interactive Drill-Down Sheets** untuk daftar panjang (seperti *GPU Extensions*, *CPU/GPU Step Clocks*, *Partitions*, *Mounts*, *Codecs*, `getprop`, dan *Drivers*).
-2. **Kebijakan Keras Anti-Truncate**:
-   - **Dilarang keras memotong nilai spesifikasi** (`maxLines = 1` + `TextOverflow.Ellipsis`) pada baris data teknis (`Build.FINGERPRINT`, `Linux /proc/version`, string driver panel, MIME codec, mount flags, nama ekstensi OpenGL/Vulkan).
-   - Baris dengan nilai panjang otomatis menggunakan **layout bertumpuk (Stacked Key-Value)** atau **`softWrap = true`** multi-baris monospace yang tetap terbaca penuh, lengkap dengan **1-Tap Copy**.
+1. **Langsung Mendalam (Tanpa Gate `Umum vs Mendalam`)**:
+   - Seluruh data gabungan **DevCheck** dan **Device Info HW** langsung tersedia tanpa mode penyembunyian.
+2. **Aturan Tampilan Anti-Tumpuk (`1 Metric = 1 Clean Row`)**:
+   - **Dilarang keras menggabungkan 2–4 fakta berbeda** dengan pemisah titik tengah (`·`) dalam satu kalimat panjang yang terpecah di tengah kata (mis. `60 Hz, 90 Hz · HDR10 · Wide Color DCI-P3`).
+   - **Nilai Tunggal Pendek (≤ 22 karakter)**: Tampil horizontal **Label kiri ↔ Nilai kanan** agar cepat dipindai mata.
+   - **Nilai Tunggal Panjang** (`Build.FINGERPRINT`, `/proc/version`, `/proc/cmdline`, path sysfs): Tampil vertikal **Label atas → Nilai penuh di bawah** (`softWrap = true`, tanpa `...`).
+   - **Himpunan / Daftar Kemampuan** (Refresh Rates, HDR, Color Gamut, ISA CPU, Wi-Fi/BT Features, Camera AF Modes, GNSS Constellations): Tampil sebagai **M3 Tonal Chip Group (`FlowRow`)** dengan `maxLines = 1` per chip sehingga setiap tag utuh dan rapi.
 3. **Semua Daftar & Step Teknis Bisa Diklik untuk Detail Penuh**:
-   - Mengetuk baris atau badge interaktif (`▶ Buka Detail`) langsung membuka **Full Detail Bottom Sheet / Sub-view** yang dapat di-scroll dan dicari (misal: semua ekstensi GL/Vulkan, semua step MHz & `time_in_state` CPU/GPU, seluruh tabel partisi/mount, seluruh properti `CameraCharacteristics`, atau seluruh node `/sys/class/power_supply/*`).
+   - Mengetuk baris dengan indikator jumlah + chevron (`›`) membuka **Material 3 ModalBottomSheet** (`28.dp` top radius) yang dapat dicari (*searchable*) dan mendukung **1-Tap Copy** di setiap baris.
 4. **Pemisahan Tegas dengan `Dashboard` (`Tab 0`) — Zero Redundancy**:
-   - **Dashboard (`Tab 0`)** tetap fokus sebagai **Live Cockpit & Quick Actions** (`Quick Profile`, `Charging Mode`, `Clean RAM`, `Flush ZRAM`, `Live CPU/GPU Gauge`, `Live Thermal`).
-   - **Device Info (`Tab 2` Navbar)** fokus sebagai **Hardware Passport & Deep Inspector (100% Read-Only)** — membedah identitas silikon, arsitektur, kapabilitas grafis, memori/flash, driver kernel, partisi, kodek, kamera, sensor, dan konektivitas tanpa mengulang kontrol atau kartu live Dashboard.
+   - **Dashboard (`Tab 0`)** = *Live Cockpit & Quick Actions* (`Quick Profile`, `Charging Mode`, `Clean RAM`, `Flush ZRAM`, `Live CPU/GPU Gauge`, `Live Thermal`).
+   - **Device Info (`Tab 2` Navbar)** = *Hardware Passport & Deep Inspector (100% Read-Only)*.
 
 ---
 
 ## 🧭 2. Integrasi Navbar 5-Tab (`LynxBottomNavigationDock.kt`)
 
-Menambah opsi **`Device Info`** pada `LynxBottomNavigationDock`:
-
 ```text
 [ ⚡ Dashboard (0) ]  [ 🎛️ Tuning (1) ]  [ 📱 Device Info (2) ]  [ 🛠️ Tools (3) ]  [ ⚙️ Settings (4) ]
 ```
 
-- Mengikuti mekanisme *expanding pill* `LynxBottomNavigationDock`: **hanya tab aktif** yang menampilkan label teks; 4 tab lainnya tampil sebagai tombol ikon `48.dp` (`10.dp` padding horizontal, `4.dp` gap) sehingga seluruh 5 item tetap muat bersih di layar `360dp`–`412dp` tanpa scroll dock.
-- Shortcut tambahan: mengetuk **Chip SoC** di `DashboardHeaderCard` (`Tab 0`) langsung mengarahkan ke tab `Device Info`.
-- `MainDashboard.kt`: memperbarui `BackHandler` top-level menjadi `uiState.currentTab in 1..4` (serta menutup detail sheet sebelum keluar tab).
+- Mengikuti mekanisme *expanding pill* `LynxBottomNavigationDock`: hanya tab aktif yang menampilkan label teks; 4 tab lainnya tampil sebagai tombol ikon `48.dp` (`10.dp` padding horizontal, `4.dp` gap).
+- Shortcut tambahan: ketuk **Chip SoC** di `DashboardHeaderCard` (`Tab 0`) untuk melompat langsung ke `Device Info`.
+- `MainDashboard.kt`: memperbarui `BackHandler` menjadi `uiState.currentTab in 1..4`.
 
 ---
 
-## 🎨 3. Bar Kontrol Atas & Komponen Standar (`LynxThemeTokens` + `LynxCard`)
+## 🎨 3. Bar Kontrol Atas & Sistem Komponen Compose
 
-### Bar Kontrol Atas `DeviceInfoHubScreen` (M3 TopAppBar Tenang)
-- **Single-Line TopAppBar (`56.dp`)**: Judul `Device Info` + 3 tombol ikon tonal bersih (*Search*, *Privacy Shield*, *Export*). Bilah pencarian penuh (`rounded-full`) hanya mengembang saat ikon *Search* diketuk agar area pandang awal tetap lega.
-- **M3 Secondary Scrollable Tabs**: Strip tab dengan indikator garis bawah tipis (`3.dp`), tanpa kotak ganda atau border berat.
-- **Privacy Shield**: 1-klik menyensor `SSID`, `BSSID`, `IP`, `MAC`, `Serial`, dan `Carrier ID` sebelum screenshot atau ekspor (`Markdown` / `JSON`).
-
-### Pola Komponen Compose (Material 3 Expressive Tonal Segmented List)
-- **Zero Border Soup (Tonal Hierarchy)**: Menggunakan kontainer grup `surfaceContainer` di atas latar `surface` dengan celah `2.dp` antar-baris (`20.dp` sudut luar grup, `6.dp` sudut dalam), menggantikan kotak-di-dalam-kotak dan garis border keras.
-- **Label-over-Value Konsisten (`AntiTruncateSpecRow`)**: Setiap baris memakai ritme vertikal seragam — label tenang (`12.sp`, `onSurfaceVariant`) di atas dan nilai penuh (`14.sp`, `onSurface`, `softWrap = true`) di bawah — sehingga teks pendek maupun panjang terbaca rapi tanpa terpotong `...` dan tanpa pola zig-zag yang melelahkan mata.
-- **Ikon Vektor Monokrom / Tonal**: Menggunakan ikon Material vector bersih (`20.dp`), bebas dari emoji atau badge kotak warna-warni yang bersaing di setiap baris.
-- **`DrillDownActionRow`**: Baris M3 standar (`minHeight = 56.dp`) dengan jumlah ringkas dan chevron (`›`) yang membuka `ModalBottomSheet` bertipe tonal (`28.dp` top radius) lengkap dengan bilah pencarian internal.
+- **Single-Line TopAppBar (`56.dp`)**: Judul `Device Info` + 3 ikon tonal bersih (*Search*, *Privacy Shield*, *Export*). Kolom pencarian (`rounded-full`) mengembang hanya saat ikon *Search* diketuk.
+- **M3 Secondary Scrollable Tabs**: Strip tab bersih dengan indikator garis bawah tipis (`3.dp`).
+- **Tonal Segmented List (Zero Border Soup)**: Grup item `surfaceContainer` di atas latar `surface` dengan celah `2.dp` antar-baris (`20.dp` sudut luar grup, `6.dp` sudut dalam), bebas dari border ganda atau emoji/badge warna-warni yang bersaing.
+- **Privacy Shield**: 1-klik menyensor `SSID`, `BSSID`, `IP`, `MAC`, `Gateway`, `DHCP`, `Serial`, `GSF ID`, `IMEI/SIM ICC`, dan `Carrier ID` sebelum screenshot atau ekspor (`Markdown` / `JSON`).
 
 ---
 
-## 🗂️ 4. Spesifikasi 7 Tab & Seluruh Drill-Down Detail
+## 🗂️ 4. Cakupan Lengkap 7 Tab (Hasil Audit DevCheck × Device Info HW)
 
-### Tab 1: `Identitas` (Paspor Hardware & Indeks Lengkap)
-*(Menggantikan overview live agar tidak menduplikasi Dashboard)*
-- **Identitas Perangkat & Anti-Spoof**:
-  - Brand, Manufacturer, Model, Device Codename, Board, Hardware (`ro.hardware`), Build Fingerprint lengkap (anti-truncate).
-  - **SoC Ground Truth vs Reported**: `/sys/firmware/devicetree/base/compatible`, `/proc/device-tree/model`, `/sys/devices/soc0/*` dibandingkan dengan `ro.soc.manufacturer` & `ro.board.platform` — menampilkan peringatan merah bila terdeteksi SoC Spoofer.
-  - Lingkungan Root (`KernelSU` / `APatch` / `Magisk` + Modul Lynx), SELinux Mode, Active Slot (`_a`/`_b`), Verified Boot State.
-- **Peta Hardware Segmented Bento (Ketuk untuk Lompat ke Tab Detail)**:
-  - `SoC & GPU` · `Memori & Flash` · `Layar & Touch IC` · `Baterai & PMIC` · `Kamera & Sensor` · `Sistem & Driver`
+### Tab 1: `Identitas` (Paspor Hardware, Keamanan & Runtime)
+- **Identitas Perangkat**: Manufacturer, Brand, Model, Codename, Product, Board, Hardware, Initial Android Release (`ro.product.first_api_level`).
+- **Anti-Spoof Verifier**: SoC Ground Truth (DTB / `/sys/devices/soc0`) vs Reported Property (`ro.soc.manufacturer`, `ro.board.platform`) — menampilkan banner peringatan jika terdeteksi spoofer.
+- **Keamanan & Ekosistem Runtime**:
+  - Lingkungan Root (`KernelSU` / `APatch` / `Magisk` + Modul Lynx) & BusyBox (versi/path).
+  - SELinux Mode, Verified Boot State, Encryption (`FBE`), Play Integrity Capabilities (*Basic / Device / Strong Integrity*).
+  - Google Play Services (GMS) / HMS Version, Android System WebView Version, SSL/OpenSSL/BoringSSL Version, Java VM (ART), GSF ID (Privacy Shield).
+- **Bento Akses Cepat 2×2**: Pintasan ke `SoC & GPU`, `Memori & Storage`, `Layar & Media`, dan `Kamera & Sensor`.
 
 ---
 
 ### Tab 2: `SoC & GPU` (Silikon, Step Clocks, OpenGL ES, Vulkan & PMIC)
 1. **Identifikasi SoC & CPU Arsitektur**:
-   - Nama SoC, Implementer + Part (`MIDR_EL1` decode ke `Cortex-A55/A76/X*` / `Kryo`), Process Node (jika terpetakan), ABI (`arm64-v8a`, `armeabi-v7a`), seluruh CPU ISA Features (`/proc/cpuinfo` `Features`: `fp`, `asimd`, `aes`, `pmull`, `sha1`, `sha2`, `crc32`, `sve`, dll. ditampilkan penuh tanpa terpotong).
-   - **Cache Hierarchy**: L1 Instruction, L1 Data, L2, L3 Shared dari `/sys/devices/system/cpu/cpu*/cache/index*`.
+   - Nama SoC, Vendor, Revision, Process Node, ABI (`arm64-v8a`, `armeabi-v7a`), CPU Codenames / `MIDR_EL1` (`Cortex-A55/A76/X*` / `Kryo`).
+   - **ISA Extensions** (`/proc/cpuinfo` `Features`) disajikan sebagai **M3 Tonal Chips** (`fp`, `asimd`, `aes`, `pmull`, `sha1`, `sha2`, `crc32`, `sve`, `fp16`).
+   - **Cache Hierarchy**: L1i, L1d, L2, L3 Shared per cluster.
 2. **CPU Step Clocks & `time_in_state` (Klik Per Cluster → Sheet Lengkap)**:
-   - Setiap cluster menampilkan min–max MHz, jumlah step (`scaling_available_frequencies`), governor, serta `cpufreq/affected_cpus`.
-   - **Drill-Down Sheet per Cluster**:
-     - Daftar **seluruh step frekuensi (MHz)** secara vertikal lengkap (jika kernel mengekspos `opp_table` / voltase mV, ikut ditampilkan).
-     - Tabel **`time_in_state`**: waktu (jam:menit:detik) dan persentase di setiap frekuensi + `Deep Sleep`.
-3. **GPU Step Clocks, OpenGL ES & Vulkan Analysis (Klik → Sheet Lengkap)**:
-   - **GPU Hardware**: Renderer, Vendor, Driver Platform (`Adreno KGSL` / `Mali GED` / `PowerVR`), frekuensi min–max & jumlah OPP steps.
-   - **Drill-Down: GPU Step Clocks (OPP Table)**: Membaca `/sys/class/kgsl/kgsl-3d0/gpu_available_frequencies` + `pwrlevel` atau `/proc/gpufreq/gpufreq_opp_dump` / `/proc/gpufreqv2/*` (Frekuensi MHz, Powerlevel, Voltase jika tersedia).
-   - **Drill-Down: OpenGL ES & EGL Detail (ala DevCheck `OpenGLInfoActivity`)**:
-     - `GL_VERSION`, `GL_SHADING_LANGUAGE_VERSION`, `GL_VENDOR`, `GL_RENDERER`, `EGL_VERSION`, `EGL_VENDOR`.
-     - Limits: `GL_MAX_TEXTURE_SIZE`, `MAX_VIEWPORT_DIMS`, `MAX_VERTEX_ATTRIBS`, `MAX_COMBINED_TEXTURE_IMAGE_UNITS`, `ALIASED_LINE_WIDTH_RANGE`, `NUM_COMPRESSED_TEXTURE_FORMATS`.
-     - **Semua Ekstensi OpenGL ES & EGL**: tombol `Lihat Semua Ekstensi (N)` → membuka sheet dengan search bar dan daftar penuh 1 ekstensi per baris.
-   - **Drill-Down: Vulkan Analysis (ala DevCheck `VulkanInfoActivity`)**:
-     - API Version, Driver Version, Device Name, Device Type, Vendor ID / Device ID, dEQP Level.
-     - **Instance Extensions (N)**, **Device Extensions (N)**, **Physical Device Features & Limits**, dan **Queue Families** — masing-masing dapat dibuka penuh dalam sheet yang bisa dicari.
-4. **PMIC & Voltage Regulators (Klik → Sheet Lengkap)**:
-   - Nama IC PMIC terdeteksi + tombol membuka daftar seluruh `/sys/class/regulator/regulator.*/name`, `state`, `microvolts`.
+   - Daftar **seluruh step frekuensi (MHz)**, voltase OPP (jika diekspos), waktu aktif (`hh:mm:ss`), persentase pemakaian, `Deep Sleep`, `affected_cpus`, dan governor.
+3. **GPU, Step Clocks, OpenGL ES & Vulkan (Klik → Sheet Lengkap)**:
+   - GPU Renderer, Vendor, Cores, Driver Platform (`Adreno KGSL` / `Mali GED` / `PowerVR`).
+   - **GPU Step Clocks (OPP Table)**: Seluruh frekuensi MHz, powerlevel, dan voltase.
+   - **OpenGL ES & EGL Detail**: Version, GLSL Version, EGL Version, Limits (`MAX_TEXTURE_SIZE`, `MAX_3D_TEXTURE_SIZE`, `MAX_VIEWPORT_DIMS`, `ALIASED_LINE_WIDTH`, `FB_COLOR_ATTACHMENTS`), Shaders (`Compute`, `Geometry`), Texture Compression (`ASTC`, `ETC1`, `ETC2`), dan **Semua Ekstensi GL/EGL (searchable)**.
+   - **Vulkan Analysis**: API Version (1.1–1.4), Driver Version, Device Name, dEQP Level, Queue Families, Limits, **Instance Extensions (searchable)**, dan **Device Extensions (searchable)**.
+4. **PMIC, Regulators & RTC**:
+   - Nama IC PMIC & Sub-PMIC, Real-Time Clock (`RTC`), dan sheet seluruh `/sys/class/regulator/*` (`name`, `state`, `microvolts`).
 
 ---
 
 ### Tab 3: `Memori & Storage` (DRAM, ZRAM, UFS/eMMC, Partitions & Mounts)
 1. **DRAM & `/proc/meminfo` Lengkap**:
-   - Total Fisik vs Usable, Tipe & Channel (`LPDDR4X`/`LPDDR5`/`LPDDR5X`, `ch_cnt`, density/vendor dari `/proc/device-tree/dram*`, `/proc/ddr_info`, `/proc/AllHWList/draminfo`, `/proc/devinfo/ddr_type`).
-   - **Drill-Down: Full `/proc/meminfo`**: `MemTotal`, `MemFree`, `MemAvailable`, `Buffers`, `Cached`, `SwapCached`, `Active`, `Inactive`, `Shmem`, `Slab`, `SReclaimable`, `SUnreclaim`, `KernelStack`, `PageTables`, `VmTotal`.
-   - **ZRAM Detail (`/sys/block/zram0/mm_stat`)**: Disksize, `orig_data_size`, `compr_data_size`, rasio kompresi aktual, `mem_used_total`, `comp_algorithm`, `max_comp_streams`, `vm.swappiness`.
-2. **Penyimpanan Flash (UFS / eMMC) & Health**:
-   - Interface (`/proc/bootdevice/type`), Vendor & Model IC (`/sys/block/sda/device/model`, `vendor`, `rev` atau `mmcblk0/device/name`, `manfid`, `oemid`), Serial/CID (terproteksi Privacy Shield), I/O Scheduler & `read_ahead_kb`.
-   - **Health / EOL Descriptors**: `bDeviceLifeTimeEstA/B`, `bPreEOLInfo` (UFS) atau `life_time`, `pre_eol_info` (eMMC).
-3. **Partitions & Mounts Explorer (Klik → Tabel Penuh Searchable)**:
-   - **Partisi (`/proc/partitions` + `/dev/block/by-name/*` + `/proc/dumchar_info`)**: Nama partisi, block node, ukuran MB/GB, slot A/B.
-   - **Mounts (`/proc/mounts`)**: Mount point, block source, filesystem (`erofs`, `ext4`, `f2fs`, `vfat`, `tmpfs`), dan seluruh mount options lengkap (anti-truncate, toggle filter *Physical Only* vs *All Mounts*).
+   - Total Fisik vs Usable, Tipe & Channel (`LPDDR4X`/`LPDDR5`/`LPDDR5X`, `ch_cnt`, vendor DRAM dari DTB/`draminfo`/`ddr_info`).
+   - **Sheet `/proc/meminfo` & ZRAM `mm_stat`**: `MemTotal`, `MemFree`, `MemAvailable`, `Buffers`, `Cached`, `Active`, `Inactive`, `Slab`, `KernelStack`, `PageTables`, rasio kompresi ZRAM, `comp_algorithm`, `vm.swappiness`.
+2. **Storage (UFS / eMMC / SCSI / SD Card)**:
+   - Interface (`UFS 2.2/3.1/4.0` vs `eMMC 5.1`), `FLASH_NAME`, `FLASH_ID`, Vendor/Revision, `/proc/scsi/scsi`, I/O Scheduler & `read_ahead_kb`.
+   - **Storage Health**: `LifeTime A`, `LifeTime B`, `LifeTime C`, `Pre-EOL Info`.
+   - **SD Card Eksternal** (jika terpasang: kapasitas, path, filesystem).
+3. **Partitions & Mounts Explorer (Sheet Searchable)**:
+   - **Partitions**: `/proc/partitions`, `/dev/block/by-name/*`, `/proc/dumchar_info` (Nama, Start Address, Ukuran, Slot).
+   - **Mounts**: `/proc/mounts` (Mount point, Source block, Filesystem `erofs`/`ext4`/`f2fs`, Mount flags lengkap).
 
 ---
 
-### Tab 4: `Layar, Sentuh & Media` (Panel LCM, Input, DRM & Codecs)
-1. **Display Hardware & Panel Driver IC**:
-   - Resolusi fisik (px) & logis (dp), Aspect Ratio, Diagonal (inch), `xdpi`/`ydpi` & Density Bucket.
-   - **Panel Vendor & Driver IC**: `/proc/AllHWList/LCM`, `/proc/driver/lcm_info`, `/sys/android_lcd/lcd_name`, `/sys/class/drm/*/edid`, `/proc/cmdline`.
-   - **Display Modes (Klik → Daftar Mode Fisik)**: Semua `Display.Mode` (`WxH @ Hz`), Wide Color Gamut (`DCI-P3`, `sRGB`), HDR Capabilities (`HDR10`, `HDR10+`, `Dolby Vision`, `HLG`), Luminance Min/Max (nits).
-2. **Touchscreen & Input Devices (`/proc/bus/input/devices`)**:
-   - Touch Controller IC (`/proc/driver/tp_info`, `/proc/tp_info`, `/proc/hw_info/tp_info`), Max Pointers.
-   - **Drill-Down: Semua Input Devices**: Nama, Vendor/Product ID, Bus Type, Capabilities (`ABS_MT`, `KEY`, `REL`, `SW`).
-3. **DRM Security & Media Codecs Explorer**:
-   - **Widevine CDM & ClearKey (`MediaDrm`)**: Vendor, Version, Security Level (`L1`/`L3`), Algorithms, Max HDCP Level, Current HDCP Level, System ID.
-   - **MediaCodecList (Klik Tiap Codec → Detail Penuh)**: Filter `Semua` / `Hardware` / `Decoder` / `Encoder`. Mengetuk salah satu codec membuka MIME type, Hardware/Software flag, Profile & Level didukung, Max Resolution, Bitrate Range, Frame Rate Range, dan Color Formats.
+### Tab 4: `Layar, Sentuh, Audio & Media`
+1. **Display Hardware & Panel LCM**:
+   - Resolusi (px & dp), Diagonal (inch), Dimensi Fisik (mm), `xdpi`/`ydpi` & Density Bucket, Aspect Ratio, Orientation, Display Cutout / Notch Insets.
+   - **Panel & Driver IC**: `/proc/AllHWList/LCM`, `/proc/driver/lcm_info`, `/sys/android_lcd/lcd_name`, `LCM Technology` & `LCD Type` (LTPS IPS/AMOLED), dukungan dual-display (`LCM2`).
+   - **Refresh Rate & HDR (Tonal Chips)**: Daftar `Display.Mode`, **Adaptive Refresh Rate (ARR)**, **HBM Support**, **HDR** (`HDR10`, `HDR10+`, `Dolby Vision`, `HLG`), **Wide Color Gamut** (`DCI-P3`, `sRGB`), Luminance (nits).
+2. **Touchscreen & Input Devices**:
+   - `TOUCHSCREEN_VENDOR`, `TOUCHSCREEN_MODEL`, `TOUCHSCREEN_FW`, `TOUCHSCREEN_KEY`, Max Pointers.
+   - **Sheet Input Devices**: Daftar lengkap `/proc/bus/input/devices` + `InputDevice` (Touchscreen, Stylus, Gamepad, Keys).
+3. **Subsistem Audio & USB Audio**:
+   - Sound Card (`/proc/asound/cards`), **Audio Output Routes** (`Speaker`, `Earpiece`, `Wired`, `BT`, `USB`), dukungan **Low-Latency Audio**, **MIDI**, **Unprocessed Audio Source**, dan **USB Audio Capabilities**.
+4. **DRM Security & Media Codecs**:
+   - **Widevine CDM & ClearKey**: Security Level (`L1`/`L3`), Version, Max/Current HDCP, System ID.
+   - **Sheet `MediaCodecList`**: Filter `Hardware` / `Software` / `Decoder` / `Encoder`, detail penuh MIME, Profil/Level, Max Resolusi, Bitrate, Frame Rate, Color Formats.
 
 ---
 
-### Tab 5: `Baterai & Daya` (Sel, Kesehatan & Power Supply Raw Nodes)
-1. **Spesifikasi & Kesehatan Sel**:
-   - Design Capacity (`charge_full_design`), Actual Full Capacity (`charge_full`), Estimasi Health %, Cycle Count (`cycle_count`), Chemistry (`Li-poly` / `Li-ion`), Status & Health String.
-   - Tegangan Min/Max Sel, Internal Resistance (jika tersedia), Gauge / Charger IC terdeteksi.
-2. **Power Supply Subsystem Explorer (Klik Tiap Node → Semua Atribut Sysfs)**:
-   - Memindai semua direktori di `/sys/class/power_supply/*` (`battery`, `usb`, `bms`, `main`, `dc`, `wireless`, `parallel`).
-   - Mengetuk node langsung menampilkan **seluruh file atribut terbaca** di node tersebut (`type`, `online`, `voltage_max`, `current_max`, `input_current_limit`, `pd_active`, `temp`, `capacity`, `status`, dll.) tanpa pemotongan!
+### Tab 5: `Baterai & Daya`
+1. **Kesehatan, Kapasitas & Profil Daya**:
+   - Design Capacity (`charge_full_design`), **Power Profile (`power_profile.xml`) vs Nominal vs Kernel Profile**, Actual Full Capacity (`charge_full`), Estimasi Health %, Cycle Count, Chemistry, Dual-Cell status (`Single`/`Dual`).
+   - Charger & Gauge IC, Charge/Discharge Speed (`%/jam`) & Time to Full, USB Fastcharge / Type-C PD status.
+2. **Sheet Power Supply Raw Nodes (`/sys/class/power_supply/*`)**:
+   - Inspeksi seluruh atribut terbaca pada `battery`, `usb`, `bms`, `main`, `dc`, `wireless`.
 
 ---
 
-### Tab 6: `Sistem, Kernel, Drivers & USB`
-1. **Android OS, Build, Treble & Security**:
-   - Android Version, Codename, SDK/API Level, Build ID, Build Fingerprint (multi-line penuh), Security Patch, Build Date, Baseband/Radio, Bootloader, Active Slot (`_a`/`_b`), Dynamic Partitions, Project Treble & VNDK, Seamless Updates, Encryption (`FBE`), Play Services & WebView Version.
-2. **Kernel, Runtime & Root**:
-   - `/proc/version` penuh (Compiler Clang/GCC, build host/date), `uname -s -r -m`, Java VM (ART), SELinux (`Enforcing`/`Permissive`), Verified Boot State, Root Manager (`KernelSU`/`APatch`/`Magisk`) + status Lynx Module.
-3. **Hardware Drivers, USB & `getprop` (Klik → Explorer Penuh Searchable)**:
-   - **I2C / Platform Drivers**: Daftar `/sys/bus/i2c/devices/*/name` & `/sys/bus/i2c/drivers/`, Fingerprint IC (`/proc/fp_id`), NFC IC.
-   - **USB Host & Devices (`UsbManager` + `/sys/class/android_usb/` + `/dev/bus/usb/`)**: OTG support, active USB gadget functions, detail device tersambung (VID, PID, Class, Endpoints).
-   - **Kernel Modules (`/proc/modules`)** (jika kernel modular).
-   - **Full `getprop` Explorer**: Seluruh properti sistem dengan search bar & filter grup (`ro.*`, `persist.*`, `vendor.*`, `sys.*`), tetap patuh pada Privacy Shield.
+### Tab 6: `Sistem, Drivers, USB & Aplikasi`
+1. **OS, Build & Firmware Lengkap**:
+   - Android Version, SDK/API, Build ID, Build Type (`user`/`userdebug`), Build Tags, Incremental, Build Date, Builder, Baseband/Radio, Bootloader, Active Slot (`_a`/`_b`), Treble/VNDK, Dynamic Partitions, Seamless Updates, MTK Build/Platform, Language & Timezone.
+   - **Kernel Command Line (`/proc/cmdline`)** & **`/proc/version`** lengkap (anti-truncate).
+2. **Hardware Drivers, Bus & Perangkat Terpasang (Sheets Searchable)**:
+   - **Drivers Lengkap**: **`I2C`**, **`SPI`**, **`IIO`**, dan **`Platform Drivers`** (`/sys/bus/{i2c,spi,iio,platform}/...`), serta Kernel Modules (`/proc/modules`).
+   - **Chip Spesifik**: Fingerprint IC, NFC / Secure NFC IC, Haptic/Vibrator IC, IR Blaster, UWB, USB Type-C Controller.
+   - **USB Host & Gadget**: USB Host/Accessory support, USB Debugging (ADB), active gadget functions, dan descriptor perangkat USB tersambung.
+   - **OEM Project Info**: `/proc/hwinfo`, `/proc/app_info`, metadata board/ODM.
+3. **System Features, `getprop` & Apps Audit (Sheets Searchable)**:
+   - **System Features**: Daftar `PackageManager.getSystemAvailableFeatures()`.
+   - **`getprop` Explorer**: Pencarian seluruh properti sistem.
+   - **Aplikasi & Ringkasan Izin**: Daftar User vs System apps (Target/Min SDK, Native ABI, Ukuran, Izin Sensitif Camera/Mic/Location).
 
 ---
 
 ### Tab 7: `Kamera, Sensor & Konektivitas`
-Menggunakan 3 sub-tab rapi (`Kamera` | `Sensor & Termal` | `Jaringan & BT`):
+Sub-pilihan rapi (`Kamera` | `Sensor & Termal` | `Jaringan & BT`):
 
-1. **Kamera (`Camera2` + Kernel Module Probe — Klik Tiap Lensa → Dump Penuh)**:
-   - Ringkasan per kamera (`Camera ID 0, 1, 2...`): Arah (`Back`/`Front`), Megapiksel, Aperture, Focal Length, **Sensor Hardware IC** (`IMX`/`S5K`/`OV`/`GC` dari `/proc/driver/CameraModule*`, `persist.vendor.camera.*`), Hardware Support Level.
-   - **Drill-Down Sheet per Kamera**: Sensor Physical Size (`mm`), Pixel Array, Pixel Size (`µm`), Crop Factor, OIS/EIS, RAW/DNG, ISO Range, Exposure Time Range, **Semua Supported Output Resolutions & FPS Ranges**, AE/AF/AWB Modes, Color Filter Arrangement.
-2. **Sensor MEMS & Thermal Zones**:
-   - Daftar lengkap `SensorManager` (Nama, Vendor, Tipe, Daya mA, Resolusi, Max Range, Min/Max Delay, FIFO Max Event, Wake-Up Sensor).
-   - Mengetuk sensor membuka **Live Value Inspector** (X/Y/Z, Lux, hPa, Proximity, Step) dengan grafik mini real-time on-demand.
-   - Daftar seluruh **Thermal Zones** (`/sys/class/thermal/thermal_zone*` + `/proc/mtktz/*`) beserta tipe mentah & klasifikasi `ThermalZoneClassifier`.
-3. **Konektivitas (`Wi-Fi`, `Seluler`, `Bluetooth`, `GNSS`, `NFC`)**:
-   - **Wi-Fi**: SSID/BSSID/MAC/IP/Gateway/DNS (terproteksi Privacy Shield), Wi-Fi Standard (4/5/6/6E/7), Frekuensi & Channel, Link Speed Tx/Rx, RSSI, Security Type, WLAN Chipset (`/proc/device-tree/wireless-wlan/wifi_chip_type`, `persist.vendor.connsys.chipid`), Wi-Fi Direct / RTT / Aware support.
-   - **Seluler**: Operator, MCC/MNC, Tipe Jaringan (`5G NR`/`LTE`/`HSPA+`), Dual-SIM / eSIM, Band / Signal (dBm, ASU, RSRP/RSRQ).
-   - **Bluetooth & GNSS**: Versi BT, LE/2M PHY/Coded PHY/LE Audio, Supported Audio Codecs (`SBC`, `AAC`, `aptX`, `aptX HD`, `LDAC`, `LHDC`), dan konstelasi GNSS (`GPS`, `GLONASS`, `Galileo`, `BeiDou`, `QZSS`, `NavIC`).
+1. **Kamera (`Camera2` + Kernel Sensor IC + EXIF)**:
+   - Kartu ringkas per kamera (`0, 1, 2...`) + **Sheet Dump Penuh**:
+     - Sensor IC (`/proc/driver/CameraModule*`, `persist.vendor.camera.*`), Aperture, Focal Length & **35mm Equivalent**, **Field of View (View Angle)**, **Optical Format**, **Sensor Size & Diagonal (mm)**, **Pixel Size (µm)**, **Crop Factor**, **Max Digital Zoom**.
+     - Capabilities Chips: `LEVEL_3`/`FULL`, `RAW/DNG`, `OIS`, `EIS`, `Flash`, `Burst`, `Depth`, `Monochrome`, `Motion Tracking`, `Ultra High-Res (Remosaic)`.
+     - **Focus Modes (`AF`)**, `Color Filter Arrangement` (`RGGB`/`BGGR`), Physical Camera Count, Supported Output Resolutions & FPS Ranges, serta pintasan **EXIF Reader**.
+2. **Sensor MEMS, Thermal Zones & Pintasan Tes Hardware**:
+   - Daftar lengkap `SensorManager` (Vendor, Daya mA, Resolusi, Max Range, Min/Max Delay, FIFO, Wake-Up flag) + **Live Stream On-Demand** saat diketuk.
+   - **Thermal Zones**: `/sys/class/thermal/thermal_zone*` & `/proc/mtktz/*` dengan nama driver mentah dan label `ThermalZoneClassifier`.
+3. **Konektivitas Lengkap (`Wi-Fi`, `Seluler`, `Bluetooth`, `GNSS`)**:
+   - **Wi-Fi**: SSID/BSSID/MAC/IP/Gateway/DNS/DHCP Server & Lease/MTU/VPN Status (terproteksi Privacy Shield), Standar (`Wi-Fi 4/5/6/6E/7`), Frekuensi & Channel, Link Speed Tx/Rx, RSSI, Chipset WLAN, Capabilities Chips (`WPA3`, `5/6 GHz`, `Wi-Fi Direct`, `Wi-Fi Aware`, `OFDMA`, `MU-MIMO`), mDNS/Bonjour, dan pintasan ke **LAN Scanner** (jika ditempatkan di Tools).
+   - **Seluler Per-SIM (SIM 1 & SIM 2)**: SIM State, Phone Type, Operator Name & Code (`MCC/MNC`), Country Code, ICC Card, Dual-SIM/eSIM, Tipe Jaringan, **5G NR Mode (`SA`/`NSA`)**, **Carrier Aggregation**, Band & **Cell Identifier** (Privacy Shield).
+   - **Bluetooth**: Versi BT, Capabilities Chips (`LE`, `LE 2M PHY`, `LE Coded PHY`, `Extended/Periodic Advertising`, `Multiple Adv`, `Offloaded Filter/Batching`, `LE Audio`), dan Audio Codecs (`SBC`, `AAC`, `aptX`, `aptX HD`, `LDAC`, `LHDC`).
+   - **GNSS / GPS**: Konstelasi (`GPS`, `GLONASS`, `Galileo`, `BeiDou`, `QZSS`, `NavIC`) + status satelit live (`CN0/SNR`, `Azimuth`, `Elevation`, `Used in Fix`) saat dibuka.
 
----
-
-## ⚙️ 5. Arsitektur Data & Performa (`LynxCompanion`)
-
-- **Batch Root Probe (`libsu`) + Lazy Per-Tab Caching**: Pembacaan `/sys` & `/proc` dieksekusi sekali per tab saat pertama dibuka menggunakan batch shell di `Dispatchers.IO`, disimpan di `StateFlow` cache, dan bisa di-refresh manual.
-- **Zero-Truncate UI Contract**: Seluruh composable `SpecKeyValueRow` wajib memakai `softWrap = true` dan berpindah otomatis ke layout vertikal saat nilai panjang sehingga tidak ada satu pun karakter teknis yang terpotong `...`.
+> **Catatan Pemisahan Tes Hardware Interaktif**: Alat uji fisik (LCD Color/Burn-in Test, Multi-Touch/Drawing/Sample Rate Test, Speaker/Mic Audio Test, Vibration/Flashlight Test, LAN Mapper) dapat diakses melalui tautan pintas dari Device Info menuju modul **Tools (`Tab 3`)** agar tab **Device Info** tetap murni 100% sebagai inspektor read-only yang bersih.
