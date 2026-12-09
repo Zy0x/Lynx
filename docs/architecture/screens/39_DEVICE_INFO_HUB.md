@@ -38,16 +38,16 @@ Menambah opsi **`Device Info`** pada `LynxBottomNavigationDock`:
 
 ## 🎨 3. Bar Kontrol Atas & Komponen Standar (`LynxThemeTokens` + `LynxCard`)
 
-### Bar Kontrol Atas `DeviceInfoHubScreen`
-- **Global Search Instan**: Mengetik kata kunci (mis. `vulkan`, `ufs`, `widevine`, `s5k`, `opp`, `i2c`, `selinux`) langsung memfilter seluruh kategori & isi detail sheet.
-- **Privacy Shield (`Aman` / `Disensor`)**: 1-klik menyensor `SSID`, `BSSID`, `IP`, `MAC`, `Serial`, dan `Carrier ID` sebelum screenshot atau ekspor.
-- **Ekspor Snapshot (`Markdown` / `JSON`)**: Menghasilkan laporan hardware penuh yang menghormati status Privacy Shield.
+### Bar Kontrol Atas `DeviceInfoHubScreen` (M3 TopAppBar Tenang)
+- **Single-Line TopAppBar (`56.dp`)**: Judul `Device Info` + 3 tombol ikon tonal bersih (*Search*, *Privacy Shield*, *Export*). Bilah pencarian penuh (`rounded-full`) hanya mengembang saat ikon *Search* diketuk agar area pandang awal tetap lega.
+- **M3 Secondary Scrollable Tabs**: Strip tab dengan indikator garis bawah tipis (`3.dp`), tanpa kotak ganda atau border berat.
+- **Privacy Shield**: 1-klik menyensor `SSID`, `BSSID`, `IP`, `MAC`, `Serial`, dan `Carrier ID` sebelum screenshot atau ekspor (`Markdown` / `JSON`).
 
-### Pola Komponen Compose
-- **`LynxCard`** (`18.dp` radius, `surfaceContainer`, `0.8.dp` `outlineVariant`, icon tile `8.dp`).
-- **`LynxSegmentedTabRow`** (`14.dp` container `surfaceContainerLow`, tab aktif `10.dp` `surfaceContainerHighest` dengan border aksen gradasi).
-- **`AntiTruncateSpecRow`**: Jika `value.length <= 28` dan 1 baris muat, tampilkan sejajar kiri-kanan; jika lebih panjang (atau mengandung `\n`), otomatis beralih ke **layout vertikal label atas → nilai penuh di bawah** tanpa pemotongan karakter.
-- **`DrillDownActionRow`**: Baris dengan indikator jumlah item (mis. `118 Ekstensi →`, `16 Step OPP →`, `42 Partisi →`) yang membuka `ModalBottomSheet` penuh dengan search bar internal.
+### Pola Komponen Compose (Material 3 Expressive Tonal Segmented List)
+- **Zero Border Soup (Tonal Hierarchy)**: Menggunakan kontainer grup `surfaceContainer` di atas latar `surface` dengan celah `2.dp` antar-baris (`20.dp` sudut luar grup, `6.dp` sudut dalam), menggantikan kotak-di-dalam-kotak dan garis border keras.
+- **Label-over-Value Konsisten (`AntiTruncateSpecRow`)**: Setiap baris memakai ritme vertikal seragam — label tenang (`12.sp`, `onSurfaceVariant`) di atas dan nilai penuh (`14.sp`, `onSurface`, `softWrap = true`) di bawah — sehingga teks pendek maupun panjang terbaca rapi tanpa terpotong `...` dan tanpa pola zig-zag yang melelahkan mata.
+- **Ikon Vektor Monokrom / Tonal**: Menggunakan ikon Material vector bersih (`20.dp`), bebas dari emoji atau badge kotak warna-warni yang bersaing di setiap baris.
+- **`DrillDownActionRow`**: Baris M3 standar (`minHeight = 56.dp`) dengan jumlah ringkas dan chevron (`›`) yang membuka `ModalBottomSheet` bertipe tonal (`28.dp` top radius) lengkap dengan bilah pencarian internal.
 
 ---
 
