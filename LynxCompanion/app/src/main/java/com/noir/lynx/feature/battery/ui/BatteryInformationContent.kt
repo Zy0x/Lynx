@@ -61,6 +61,8 @@ private fun BatteryHardwareLiveCard(uiState: LynxUiState, viewModel: LynxViewMod
         stats = liveState.stats,
         currentLevel = currentLevel,
         isCalibrating = uiState.isCalibratingBattery,
+        activeICName = liveState.details?.activeICName.orEmpty(),
+        hardwarePlatform = liveState.details?.hardwarePlatform.orEmpty(),
         onCalibrate = { viewModel.calibrateBatteryStats() },
         onOpenDetail = { viewModel.openBatteryDetailSheet() }
     )

@@ -241,15 +241,24 @@ fun BatterySwipeableSubscreen(
                 }
                 item(key = "charging_section_fast") {
                     com.noir.lynx.designsystem.card.LynxSectionHeader(
-                        title = "Pilihan Mode Pengisian Daya",
-                        subtitle = "Preset regulasi arus charger & batas panas pengisian",
+                        title = "Pilih Mode Pengisian",
+                        subtitle = "Regulasi arus charger dari hemat suhu hingga kecepatan puncak",
                         accentColor = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                        badgeText = "4 MODE",
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)
+                        badgeText = null,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                     )
                 }
                 item(key = "charging_fast_control") {
                     FastChargingControlCard(uiState, viewModel)
+                }
+                item(key = "charging_section_protection") {
+                    com.noir.lynx.designsystem.card.LynxSectionHeader(
+                        title = "Proteksi & Isolasi Pengisian",
+                        subtitle = "Bypass motherboard, Auto-Cut persentase & penjaga suhu",
+                        accentColor = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                        badgeText = null,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
                 }
                 item(key = "charging_protection") {
                     BatteryProtectionCard(uiState, viewModel)

@@ -162,6 +162,11 @@ class LynxViewModel : ViewModel() {
                             val statLoadsDeferred = async { safeInitStep(0 to emptyMap<Int, Int>()) { LynxRepository.readCpuStatLoads() } }
                             val socPlatformNameDeferred = async { safeInitStep("Unknown") { LynxRepository.getSocPlatformName() } }
                             val batteryDetailsDeferred = async { safeInitStep<BatteryDetails?>(null) { LynxRepository.readBatteryDetails() } }
+                            val chargingCapsDeferred = async {
+                                safeInitStep<com.noir.lynx.hardware.ChargingCapabilities?>(null) {
+                                    com.noir.lynx.hardware.ChargingCapabilityDetector.detect()
+                                }
+                            }
                             val thermalZonesDeferred = async { safeInitStep(emptyList()) { LynxRepository.readThermalZones() } }
                             val cachedTunablesDeferred = async { safeInitStep(emptyList()) { LynxRepository.loadCachedDeepTunables() } }
 
@@ -175,6 +180,7 @@ class LynxViewModel : ViewModel() {
                             val statLoads = statLoadsDeferred.await()
                             val socPlatformName = socPlatformNameDeferred.await()
                             val batteryDetails = batteryDetailsDeferred.await()
+                            val chargingCaps = chargingCapsDeferred.await()
                             val thermalZones = thermalZonesDeferred.await()
                             val cachedTunables = cachedTunablesDeferred.await()
 
@@ -195,6 +201,7 @@ class LynxViewModel : ViewModel() {
                                     gpuInfo = gpuInfo,
                                     cpuCores = cpuCores,
                                     thermalZones = thermalZones.ifEmpty { it.thermalZones },
+                                    chargingCapabilities = chargingCaps ?: it.chargingCapabilities,
                                     totalCpuLoadPercent = statLoads.first,
                                     cpuLoadHistory = listOf(statLoads.first),
                                     socPlatformName = socPlatformName,
@@ -595,6 +602,8 @@ class LynxViewModel : ViewModel() {
                 bypassEnabled = boolOf("charging.bypass_enabled", rawState.charging.bypassEnabled),
                 extremeChargingEnabled = boolOf("charging.extreme_charging_enabled", rawState.charging.extremeChargingEnabled),
                 limitCurrentMa = intOf("charging.limit_current_ma", rawState.charging.limitCurrentMa),
+                customLimitCurrentMa = intOf("charging.custom_limit_current_ma", rawState.charging.customLimitCurrentMa),
+                tempCutoffC = intOf("charging.temp_cutoff_c", rawState.charging.tempCutoffC),
                 autoCutEnabled = boolOf("charging.auto_cut_enabled", rawState.charging.autoCutEnabled),
                 maxBatteryPercent = intOf("charging.max_battery_percent", rawState.charging.maxBatteryPercent),
                 highCurrentTargetPercent = intOf("charging.high_current_target_percent", rawState.charging.highCurrentTargetPercent),
@@ -603,6 +612,7 @@ class LynxViewModel : ViewModel() {
                 smartTaperingEnabled = boolOf("charging.smart_tapering_enabled", rawState.charging.smartTaperingEnabled),
                 isUnconstrainedMaxHw = boolOf("charging.is_unconstrained_max_hw", rawState.charging.isUnconstrainedMaxHw),
                 nightSleepGuardEnabled = boolOf("charging.night_sleep_guard_enabled", rawState.charging.nightSleepGuardEnabled),
+                dualCellMultiplier = intOf("charging.dual_cell_multiplier", rawState.charging.dualCellMultiplier),
             ),
             network = rawState.network.copy(
                 wifiPingStabilizer = boolOf("network.wifi_ping_stabilizer", rawState.network.wifiPingStabilizer),

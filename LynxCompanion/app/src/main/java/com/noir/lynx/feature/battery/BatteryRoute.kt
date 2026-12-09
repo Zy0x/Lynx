@@ -33,6 +33,7 @@ fun ChargingScreenLifecycle(
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             viewModel.isBatteryScreenActive = true
             try {
+                viewModel.refreshChargingCapabilities(forceRefresh = false)
                 viewModel.refreshBatteryDetails(forceDeepStats = true)
                 while (isActive) {
                     delay(2000L)
@@ -47,8 +48,11 @@ fun ChargingScreenLifecycle(
 
     // Custom Current Limit Dialog
     if (uiState.isCustomCurrentDialogOpen) {
+        val currentCustomMa = com.noir.lynx.feature.battery.model
+            .resolveChargingUiSummary(state.charging, battDetails)
+            .effectiveCustomMa
         CustomCurrentLimitDialog(
-            currentLimitMa = state.charging.limitCurrentMa,
+            currentLimitMa = currentCustomMa,
             onConfirm = { viewModel.setCustomCurrentLimit(it) },
             onDismiss = { viewModel.closeCustomCurrentDialog() }
         )

@@ -342,9 +342,14 @@ internal object LynxTelemetryReader {
             val rawCurrentNow = bm?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: 0
             val battCurrentMa = if (Math.abs(rawCurrentNow) > 10000) rawCurrentNow / 1000 else rawCurrentNow
             val battStatus = bm?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_STATUS) ?: android.os.BatteryManager.BATTERY_STATUS_UNKNOWN
-            val isCharging = battCurrentMa > 50 || (battStatus == android.os.BatteryManager.BATTERY_STATUS_CHARGING && battCurrentMa >= 0)
+            val battIntent = try {
+                ctx?.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+            } catch (_: Exception) { null }
+            val osPlugged = (battIntent?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0) > 0
+            val osCharging = battStatus == android.os.BatteryManager.BATTERY_STATUS_CHARGING
+            val isCharging = osCharging || (osPlugged && battCurrentMa > 50)
 
-            var tempStr = "38.0"
+            var tempStr = ""
             val tempCandidates = listOf(
                 File("/sys/class/power_supply/battery/temp"),
                 File("/sys/class/power_supply/bms/temp"),
@@ -362,6 +367,15 @@ internal object LynxTelemetryReader {
                         break
                     }
                 }
+            }
+            if (tempStr.isBlank() && battIntent != null) {
+                val tenthsC = battIntent.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, -1)
+                if (tenthsC in 50..950) {
+                    tempStr = String.format(java.util.Locale.US, "%.1f", tenthsC / 10.0)
+                }
+            }
+            if (tempStr.isBlank()) {
+                tempStr = "0.0"
             }
 
             var ramTotalMb = 4096

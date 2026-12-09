@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.R
+import com.noir.lynx.designsystem.theme.BgSurfaceLowest
 import com.noir.lynx.designsystem.theme.BorderSubtle
 import com.noir.lynx.designsystem.theme.TextPrimary
 import com.noir.lynx.designsystem.theme.TextSecondary
@@ -44,12 +45,14 @@ fun ChargingSparklineWaveform(
     samples: List<Float>,
     currentMa: Int,
     accentColor: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    displayCurrentText: String? = null
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(0.6.dp, BorderSubtle),
+        color = BgSurfaceLowest,
+        border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
@@ -72,16 +75,16 @@ fun ChargingSparklineWaveform(
                         text = stringResource(R.string.battery_current_realtime),
                         style = MaterialTheme.typography.labelSmall,
                         fontSize = 11.sp,
-                        color = TextSecondary,
+                        color = colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
                 Text(
-                    text = if (currentMa > 0) "+$currentMa mA" else "$currentMa mA",
+                    text = displayCurrentText ?: if (currentMa > 0) "+$currentMa mA" else "$currentMa mA",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
-                    color = if (currentMa != 0) accentColor else TextPrimary
+                    color = if (currentMa != 0) accentColor else colorScheme.onSurface
                 )
             }
             Spacer(Modifier.height(6.dp))

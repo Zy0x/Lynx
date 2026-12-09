@@ -62,6 +62,7 @@ fun LynxViewModel.setSelectedTuningCategory(category: String?) {
         viewModelScope.launch(Dispatchers.IO) {
             when (category) {
                 "thermal" -> loadThermalSubsystemData()
+                "charging" -> refreshChargingCapabilities(forceRefresh = false)
                 "memory" -> loadMemorySubsystemData(forceRefresh = true)
                 "network" -> {
                     refreshNetworkEngineAll(runPing = true)

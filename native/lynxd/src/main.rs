@@ -818,6 +818,7 @@ fn handle_charging(args: &[String]) {
                         ("charging.bypass_enabled".to_string(), "false".to_string(), Some("bool".to_string())),
                         ("charging.extreme_charging_enabled".to_string(), "false".to_string(), Some("bool".to_string())),
                         ("charging.limit_current_ma".to_string(), target_ma.to_string(), Some("val".to_string())),
+                        ("charging.custom_limit_current_ma".to_string(), target_ma.to_string(), Some("val".to_string())),
                         ("charging.is_unconstrained_max_hw".to_string(), "false".to_string(), Some("bool".to_string())),
                     ]);
                     ChargingRegulator::apply_from_config();

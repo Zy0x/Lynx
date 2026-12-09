@@ -102,8 +102,8 @@
     <string name="battery_fast_charging">Pengisian Daya Cepat</string>
     <string name="battery_fast_charging_desc">Meminta mode tercepat yang dinegosiasikan adaptor dan ponsel. Pengaturan arus dan penurunan daya tetap dikendalikan proteksi suhu serta kebijakan OEM.</string>
     <string name="battery_mode_cool">Sejuk</string>
-    <string name="battery_mode_cool_sub">1.5A–2.0A</string>
-    <string name="battery_mode_cool_desc">Arus dibatasi (1.5A–2.0A). Suhu minimal &amp; menjaga keawetan sel baterai jangka panjang.</string>
+    <string name="battery_mode_cool_sub">~1.0A</string>
+    <string name="battery_mode_cool_desc">Arus dibatasi (~1.0A). Suhu minimal &amp; menjaga keawetan sel baterai jangka panjang.</string>
     <string name="battery_mode_standard">Standar</string>
     <string name="battery_mode_standard_sub">Bawaan OEM</string>
     <string name="battery_mode_standard_desc">Regulasi pabrik OEM. Keseimbangan alami antara kecepatan dan kontrol termal.</string>

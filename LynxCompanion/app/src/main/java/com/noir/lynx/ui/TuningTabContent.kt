@@ -334,15 +334,20 @@ fun TuningTabContent(
                                 }
 
                                 item(key = "hub_card_charging") {
+                                    val chgSummary = com.noir.lynx.feature.battery.model.resolveChargingUiSummary(
+                                        charging = state.charging,
+                                        batteryDetails = uiState.batteryDetails
+                                    )
+                                    val tempText = if (chgSummary.normalizedTempC > 0f) {
+                                        "${String.format(java.util.Locale.US, "%.1f", chgSummary.normalizedTempC)}°C"
+                                    } else {
+                                        "Normal"
+                                    }
                                     SubsystemCategoryCard(
                                         category = TuningCategory.CHARGING,
-                                        badgeText = if (state.charging.bypassEnabled) "Bypass" else if (state.charging.extremeChargingEnabled) "Ekstrem" else "${state.charging.limitCurrentMa} mA",
-                                        detailText1 = run {
-                                            val t = uiState.batteryDetails?.tempC ?: 0f
-                                            val normT = if (t > 100f) t / 10f else t
-                                            "${String.format(java.util.Locale.US, "%.1f", normT)}°C"
-                                        },
-                                        detailText2 = "${uiState.batteryDetails?.currentMa ?: 0} mA",
+                                        badgeText = chgSummary.hubBadgeText,
+                                        detailText1 = tempText,
+                                        detailText2 = chgSummary.formattedCurrentText,
                                         onClick = { onSelectedCategoryChange("charging") },
                                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)
                                     )

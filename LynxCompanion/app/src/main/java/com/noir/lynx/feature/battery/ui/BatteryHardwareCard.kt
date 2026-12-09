@@ -57,11 +57,18 @@ fun BatteryHardwareCard(
     isCalibrating: Boolean,
     onCalibrate: () -> Unit,
     onOpenDetail: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    activeICName: String = "",
+    hardwarePlatform: String = ""
 ) {
     var showCalibrateConfirm by remember { mutableStateOf(false) }
 
-    val primaryAccent = MaterialTheme.colorScheme.primary
+    val colorScheme = MaterialTheme.colorScheme
+    val primaryAccent = colorScheme.primary
+    val resolvedChipName = stats.fuelGaugeChip.takeIf { it.isNotBlank() && it != "-" }
+        ?: activeICName.takeIf { it.isNotBlank() && !it.startsWith("Standby", ignoreCase = true) }
+        ?: hardwarePlatform.takeIf { it.isNotBlank() }?.let { "Fuel Gauge ($it)" }
+        ?: "PMIC Standard"
     val soh = stats.stateOfHealthPercent.coerceIn(0, 100)
     val wear = stats.wearLevelPercent.coerceIn(0, 100)
     val sohAccent = when {
@@ -87,8 +94,8 @@ fun BatteryHardwareCard(
         // 1. State of Health (SoH) & Cell Degradation Hero Banner
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(0.8.dp, sohAccent.copy(alpha = 0.35f)),
+            color = BgSurfaceLowest,
+            border = BorderStroke(0.8.dp, sohAccent.copy(alpha = 0.40f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
@@ -194,14 +201,16 @@ fun BatteryHardwareCard(
 
         // 2. 2x2 Primary Hardware Capacities & Cycle Count
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = BgElevated,
-                border = BorderStroke(0.6.dp, BorderSubtle),
-                modifier = Modifier.weight(1f)
+                color = BgSurfaceLowest,
+                border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                modifier = Modifier.weight(1f).fillMaxHeight()
             ) {
                 Column(modifier = Modifier.padding(11.dp)) {
                     Text(
@@ -221,7 +230,7 @@ fun BatteryHardwareCard(
                     )
                     if (designWh > 0f) {
                         Text(
-                            text = String.format(Locale.US, "≈ %.1f Wh (3.85V)", designWh),
+                            text = String.format(Locale.US, "≈ %.1f Wh (%.2fV)", designWh, nominalV),
                             fontSize = 11.sp,
                             color = TextSecondary
                         )
@@ -231,9 +240,9 @@ fun BatteryHardwareCard(
 
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = BgElevated,
-                border = BorderStroke(0.6.dp, BorderSubtle),
-                modifier = Modifier.weight(1f)
+                color = BgSurfaceLowest,
+                border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                modifier = Modifier.weight(1f).fillMaxHeight()
             ) {
                 Column(modifier = Modifier.padding(11.dp)) {
                     Text(
@@ -265,14 +274,16 @@ fun BatteryHardwareCard(
         Spacer(Modifier.height(8.dp))
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = BgElevated,
-                border = BorderStroke(0.6.dp, BorderSubtle),
-                modifier = Modifier.weight(1f)
+                color = BgSurfaceLowest,
+                border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                modifier = Modifier.weight(1f).fillMaxHeight()
             ) {
                 Column(modifier = Modifier.padding(11.dp)) {
                     Text(
@@ -295,9 +306,9 @@ fun BatteryHardwareCard(
 
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = BgElevated,
-                border = BorderStroke(0.6.dp, BorderSubtle),
-                modifier = Modifier.weight(1f)
+                color = BgSurfaceLowest,
+                border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                modifier = Modifier.weight(1f).fillMaxHeight()
             ) {
                 Column(modifier = Modifier.padding(11.dp)) {
                     Text(
@@ -356,8 +367,8 @@ fun BatteryHardwareCard(
         // 4. Non-Redundant BMS Hardware Architecture Details
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = BgElevated,
-            border = BorderStroke(0.6.dp, BorderSubtle),
+            color = BgSurfaceLowest,
+            border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -376,7 +387,7 @@ fun BatteryHardwareCard(
                         modifier = Modifier.weight(1f).padding(end = 8.dp)
                     )
                     Text(
-                        text = stats.fuelGaugeChip,
+                        text = resolvedChipName,
                         style = MaterialTheme.typography.bodySmall,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
@@ -575,8 +586,8 @@ private fun ThermalSensorChip(
     }
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = BgElevated,
-        border = BorderStroke(0.8.dp, chipColor.copy(alpha = 0.35f)),
+        color = BgSurfaceLowest,
+        border = BorderStroke(0.7.dp, chipColor.copy(alpha = 0.40f)),
         modifier = modifier
     ) {
         Column(

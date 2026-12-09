@@ -141,6 +141,13 @@ fun LynxViewModel.refreshThermalCapabilities() {
     }
 }
 
+fun LynxViewModel.refreshChargingCapabilities(forceRefresh: Boolean = false) {
+    viewModelScope.launch(Dispatchers.IO) {
+        val caps = com.noir.lynx.hardware.ChargingCapabilityDetector.detect(forceRefresh = forceRefresh)
+        _uiState.update { it.copy(chargingCapabilities = caps) }
+    }
+}
+
 fun LynxViewModel.cleanRam() {
     if (_uiState.value.isCleaningRam) return
     _uiState.update { it.copy(isCleaningRam = true) }

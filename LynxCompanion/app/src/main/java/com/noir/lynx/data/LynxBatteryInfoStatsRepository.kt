@@ -12,6 +12,25 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.abs
 internal object LynxBatteryInfoStatsRepository {
+        internal fun normalizeRemainingChargeMah(rawChargeCounter: Int, fullChargeMah: Int, currentLevel: Int): Int {
+            val scaledMah = when {
+                rawChargeCounter > 50_000 -> rawChargeCounter / 1000
+                rawChargeCounter in 50..20_000 -> {
+                    // Reject stub values (e.g. emulator reporting raw 10000 uAh/counter while fullChargeMah is 3000)
+                    if (fullChargeMah > 0 && rawChargeCounter > (fullChargeMah * 1.15f).toInt()) 0
+                    else rawChargeCounter
+                }
+                else -> 0
+            }
+            val safeCap = fullChargeMah
+            if (scaledMah > 0 && (safeCap <= 0 || scaledMah <= (safeCap * 1.15f).toInt())) {
+                return scaledMah
+            }
+            return if (safeCap > 0 && currentLevel in 1..100) {
+                kotlin.math.round((safeCap.toFloat() * currentLevel.toFloat()) / 100f).toInt()
+            } else 0
+        }
+
         private fun parseBatteryStatsDurationMs(raw: String): Long {
             if (raw.isBlank()) return 0L
             val clean = raw.substringBefore("(").replace("+", "").replace("realtime", "").replace("uptime", "").trim()
@@ -189,7 +208,10 @@ internal object LynxBatteryInfoStatsRepository {
                 val ttfSec = p.getOrNull(18)?.trim()?.toIntOrNull() ?: 0
                 val cycSys = p.getOrNull(19)?.trim()?.toIntOrNull() ?: -1
                 val esrSys = p.getOrNull(20)?.trim()?.toIntOrNull() ?: 0
-                val chipName = p.getOrNull(21)?.trim()?.ifBlank { "-" } ?: "-"
+                val rawFuelGauge = p.getOrNull(21)?.trim()?.takeIf { it.isNotBlank() && it != "-" }
+                val chipName = rawFuelGauge ?: currentDetails?.activeICName?.takeIf {
+                    it.isNotBlank() && !it.startsWith("Standby", ignoreCase = true)
+                } ?: "-"
 
                 // Parse dumpsys batterystats --charged lines directly in Kotlin
                 var inBatStats = false
@@ -435,11 +457,8 @@ internal object LynxBatteryInfoStatsRepository {
                 }
                 val fullChargeMah = listOf(normChgFull, normMaxCap, learnedCapacityMah).firstOrNull { it >= 500 } ?: 0
 
-                val remainingChargeMah = when {
-                    rawChgCnt in 50..20000 -> rawChgCnt
-                    rawChgCnt > 50000 -> rawChgCnt / 1000
-                    else -> 0
-                }
+                val curLvl = if (sysLevel in 1..100) sysLevel else (currentDetails?.level ?: 0)
+                val remainingChargeMah = normalizeRemainingChargeMah(rawChgCnt, fullChargeMah, curLvl)
 
                 val soh = if (designMah > 0 && fullChargeMah > 0) {
                     ((fullChargeMah.toFloat() / designMah.toFloat()) * 100f).toInt().coerceIn(1, 100)
@@ -499,7 +518,6 @@ internal object LynxBatteryInfoStatsRepository {
                 val awakePctOfScreenOff = if (screenOffTotalMs > 0L) (100 - sleepPctOfScreenOff).coerceIn(0, 100) else 0
 
                 // Start Level & Discharged %
-                val curLvl = if (sysLevel in 1..100) sysLevel else (currentDetails?.level ?: 0)
                 val dischargedPct = maxOf(
                     amtDischargedUpper,
                     amtDischargedLower,

@@ -110,7 +110,7 @@ class ChargingRepository(
                 }
             }
 
-            val effectiveMa = if (isLaptopPort) 1500 else if (isUnconstrainedMaxHw) 6000 else limitMa.coerceIn(500, 6000)
+            val effectiveMa = if (isLaptopPort) 1500 else if (isUnconstrainedMaxHw) 12000 else limitMa.coerceIn(500, 25000)
             val allowUnconstrained = isUnconstrainedMaxHw && extremeCharging
             val nativeCmd = """
                 if [ -x '$LYNXD_PATH' ]; then
@@ -386,12 +386,14 @@ class ChargingRepository(
 
             // Fallback: batch write config state keys when native daemon is not reachable
             if (repository.isModuleInstalled()) {
-                val batchStateCmd = "if [ -x '$LYNXD_PATH' ]; then '$LYNXD_PATH' state set charging.charging_mode=$normalizedMode charging.extreme_charging_enabled=$isExtreme charging.limit_current_ma=$targetMa charging.is_unconstrained_max_hw=${normalizedMode == "hyper"} charging.bypass_enabled=false; fi"
+                val customPair = if (normalizedMode == "custom") " charging.custom_limit_current_ma=$targetMa" else ""
+                val batchStateCmd = "if [ -x '$LYNXD_PATH' ]; then '$LYNXD_PATH' state set charging.charging_mode=$normalizedMode charging.extreme_charging_enabled=$isExtreme charging.limit_current_ma=$targetMa$customPair charging.is_unconstrained_max_hw=${normalizedMode == "hyper"} charging.bypass_enabled=false; fi"
                 val res = Shell.cmd(batchStateCmd).exec()
                 if (!res.isSuccess) {
                     repository.writeStateKey("charging.charging_mode", normalizedMode, "str")
                     repository.writeStateKey("charging.extreme_charging_enabled", isExtreme.toString(), "bool")
                     repository.writeStateKey("charging.limit_current_ma", targetMa.toString(), "val")
+                    if (normalizedMode == "custom") repository.writeStateKey("charging.custom_limit_current_ma", targetMa.toString(), "val")
                     repository.writeStateKey("charging.is_unconstrained_max_hw", (normalizedMode == "hyper").toString(), "bool")
                     repository.writeStateKey("charging.bypass_enabled", "false", "bool")
                 }
@@ -399,6 +401,7 @@ class ChargingRepository(
                 repository.writeStateKey("charging.charging_mode", normalizedMode, "str")
                 repository.writeStateKey("charging.extreme_charging_enabled", isExtreme.toString(), "bool")
                 repository.writeStateKey("charging.limit_current_ma", targetMa.toString(), "val")
+                if (normalizedMode == "custom") repository.writeStateKey("charging.custom_limit_current_ma", targetMa.toString(), "val")
                 repository.writeStateKey("charging.is_unconstrained_max_hw", (normalizedMode == "hyper").toString(), "bool")
                 repository.writeStateKey("charging.bypass_enabled", "false", "bool")
             }

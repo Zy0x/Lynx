@@ -716,6 +716,7 @@ data class LynxUiState(
     val customRulesRunning: Boolean = false,
     val thermalZones: List<ThermalZoneInfo> = emptyList(),
     val thermalCapabilities: com.noir.lynx.hardware.ThermalCapabilities? = null,
+    val chargingCapabilities: com.noir.lynx.hardware.ChargingCapabilities? = null,
     val thermalStatusDetails: ThermalStatusDetails = ThermalStatusDetails(),
     val rootEnvironment: com.noir.lynx.hardware.RootEnvironmentInfo? = null,
     val installedAppList: List<AppInfo> = emptyList(),

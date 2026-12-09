@@ -121,7 +121,7 @@ fun CustomCurrentLimitDialog(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Contoh: 8000 (8A), 12000 (12A), 18000 (18A)",
+                    text = "Rentang aman: 500 – 25000 mA (Contoh: 1500, 3000, 6000, 12000)",
                     style = MaterialTheme.typography.labelSmall,
                     fontSize = 11.sp,
                     color = TextSecondary

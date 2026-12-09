@@ -225,6 +225,9 @@ fun LynxViewModel.setChargingMode(mode: String, customMa: Int = 2000) {
     recordSettingIntent("charging.charging_mode", normalized)
     recordSettingIntent("charging.extreme_charging_enabled", isExtreme)
     recordSettingIntent("charging.limit_current_ma", targetMa)
+    if (normalized == "custom") {
+        recordSettingIntent("charging.custom_limit_current_ma", targetMa)
+    }
     recordSettingIntent("charging.is_unconstrained_max_hw", isMaxHw)
     recordSettingIntent("charging.bypass_enabled", false)
 
@@ -235,6 +238,7 @@ fun LynxViewModel.setChargingMode(mode: String, customMa: Int = 2000) {
                     chargingMode = normalized,
                     extremeChargingEnabled = isExtreme,
                     limitCurrentMa = targetMa,
+                    customLimitCurrentMa = if (normalized == "custom") targetMa else current.state.charging.customLimitCurrentMa,
                     isUnconstrainedMaxHw = isMaxHw,
                     bypassEnabled = false
                 )
@@ -479,15 +483,21 @@ fun LynxViewModel.setSmartTapering(enabled: Boolean) {
 }
 
 fun LynxViewModel.setTempCutoff(temp: Int) {
+    val safeTemp = temp.coerceIn(38, 52)
     recordStateMutation()
+    recordSettingIntent("charging.temp_cutoff_c", safeTemp)
     _uiState.update { current ->
         current.copy(
             state = current.state.copy(
-                charging = current.state.charging.copy(tempCutoffC = temp)
+                charging = current.state.charging.copy(tempCutoffC = safeTemp)
             )
         )
     }
-    setKey("charging.temp_cutoff_c", temp.toString(), "val")
+    setKey("charging.temp_cutoff_c", safeTemp.toString(), "val")
+    viewModelScope.launch(Dispatchers.IO) {
+        val lynxdPath = LynxRepository.getLynxdPath()
+        com.topjohnwu.superuser.Shell.cmd("if [ -x '$lynxdPath' ]; then '$lynxdPath' charging apply 2>/dev/null; fi").exec()
+    }
 }
 
 fun LynxViewModel.setChargeCurrentLimit(ma: Int) {

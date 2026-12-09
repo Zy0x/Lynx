@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -346,14 +347,16 @@ fun BatteryRuntimeCard(
 
         // 2x2 Bento Grid: Real Drain Rates & Remaining Runtime Estimates
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = BgElevated,
-                border = BorderStroke(0.6.dp, BorderSubtle),
-                modifier = Modifier.weight(1f)
+                color = BgSurfaceLowest,
+                border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                modifier = Modifier.weight(1f).fillMaxHeight()
             ) {
                 Column(modifier = Modifier.padding(11.dp)) {
                     Text("Laju Drain Layar Aktif", fontSize = 11.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -370,9 +373,9 @@ fun BatteryRuntimeCard(
             }
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = BgElevated,
-                border = BorderStroke(0.6.dp, BorderSubtle),
-                modifier = Modifier.weight(1f)
+                color = BgSurfaceLowest,
+                border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                modifier = Modifier.weight(1f).fillMaxHeight()
             ) {
                 Column(modifier = Modifier.padding(11.dp)) {
                     Text(stringResource(R.string.battery_idle_drain_rate), fontSize = 11.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -392,14 +395,16 @@ fun BatteryRuntimeCard(
         Spacer(Modifier.height(8.dp))
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = BgElevated,
-                border = BorderStroke(0.6.dp, BorderSubtle),
-                modifier = Modifier.weight(1f)
+                color = BgSurfaceLowest,
+                border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                modifier = Modifier.weight(1f).fillMaxHeight()
             ) {
                 Column(modifier = Modifier.padding(11.dp)) {
                     Text(stringResource(R.string.battery_estimated_screen_remaining), fontSize = 11.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -415,9 +420,9 @@ fun BatteryRuntimeCard(
             }
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = BgElevated,
-                border = BorderStroke(0.6.dp, BorderSubtle),
-                modifier = Modifier.weight(1f)
+                color = BgSurfaceLowest,
+                border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                modifier = Modifier.weight(1f).fillMaxHeight()
             ) {
                 Column(modifier = Modifier.padding(11.dp)) {
                     Text(stringResource(R.string.battery_estimated_standby_remaining), fontSize = 11.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -438,8 +443,8 @@ fun BatteryRuntimeCard(
         // Screen-Off Total Summary Strip
         Surface(
             shape = RoundedCornerShape(10.dp),
-            color = BgElevated,
-            border = BorderStroke(0.6.dp, BorderSubtle),
+            color = BgSurfaceLowest,
+            border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(

@@ -66,7 +66,8 @@ internal object LynxBatteryTelemetryRepository {
                     if [ -z "${'$'}full" ] || [ "${'$'}full" = "0" ]; then full=${'$'}(cat /sys/class/power_supply/bms/charge_full_design 2>/dev/null); fi
                     [ -z "${'$'}full" ] && full=0
 
-                    uon=${'$'}(cat /sys/class/power_supply/usb/online 2>/dev/null || cat /sys/class/power_supply/ac/online 2>/dev/null || echo 0)
+                    uon=${'$'}(for onl in /sys/class/power_supply/usb/online /sys/class/power_supply/ac/online /sys/class/power_supply/charger/online /sys/class/power_supply/wireless/online /sys/class/power_supply/main/online; do [ -r "${'$'}onl" ] && [ "${'$'}(cat "${'$'}onl" 2>/dev/null)" = "1" ] && { echo 1; break; }; done)
+                    [ -z "${'$'}uon" ] && uon=0
                     chgtyp=${'$'}(cat /sys/devices/platform/charger/Charger_Type 2>/dev/null || cat /sys/class/power_supply/usb/type 2>/dev/null || echo "")
                     adpv_probe=${'$'}(cat /sys/devices/platform/charger/ADC_Charger_Voltage 2>/dev/null || cat /sys/devices/platform/odm/odm:tran_battery/Pump_Express_VCharger 2>/dev/null || cat /sys/class/power_supply/usb/voltage_now 2>/dev/null || echo 0)
                     [ "${'$'}adpv_probe" -gt 100000 ] 2>/dev/null && adpv_probe=${'$'}(( adpv_probe / 1000 ))

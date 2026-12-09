@@ -197,21 +197,25 @@ internal object LynxTelemetryMapper {
                 rawParsed in 5f..95f -> rawParsed
                 else -> 0f
             }
-            val tempFloat = if (parsedTemp > 0f) parsedTemp else (existingBatt?.tempC ?: 35.0f)
+            val tempFloat = when {
+                parsedTemp > 0f -> parsedTemp
+                (existingBatt?.realPhysicalTempC ?: 0f) > 0f -> existingBatt!!.realPhysicalTempC
+                (existingBatt?.tempC ?: 0f) > 0f -> existingBatt!!.tempC
+                else -> 0f
+            }
 
-            val isDischargingHardware = tel.battCurrentMa < -50
+            val isDischargingHardware = tel.battCurrentMa < -50 || !tel.isCharging
             val isBypass = existingBatt?.isBypassActive == true
             val isPlugged = when {
-                isDischargingHardware && !isBypass -> false
-                tel.battCurrentMa > 50 -> true
-                tel.isCharging && tel.battCurrentMa >= 0 -> true
+                tel.isCharging -> true
                 isBypass -> existingBatt?.isPlugged == true
+                isDischargingHardware -> false
                 else -> existingBatt?.isPlugged == true && tel.battCurrentMa >= 0
             }
             val statusStr = when {
-                isDischargingHardware && !isBypass -> "Discharging"
                 isBypass -> "Not charging"
                 isPlugged && tel.battCurrentMa > 50 -> "Charging"
+                isPlugged -> existingBatt?.status ?: "Charging"
                 else -> "Discharging"
             }
 
@@ -368,6 +372,14 @@ internal object LynxTelemetryMapper {
                 spoofDetails = existingBatt?.spoofDetails ?: "",
 
                 hardwarePlatform = existingBatt?.hardwarePlatform ?: "",
+
+                capacityCenti = existingBatt?.capacityCenti ?: -1,
+
+                hyperDecimalActive = existingBatt?.hyperDecimalActive ?: false,
+
+                preciseSocSource = existingBatt?.preciseSocSource ?: "",
+
+                kernelRfcFastTa = existingBatt?.kernelRfcFastTa ?: false,
 
             )
 
