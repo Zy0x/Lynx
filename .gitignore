@@ -74,6 +74,7 @@ archive/packages/*.zip
 archive/packages/*.apk
 archive/kpm_backup/
 references/kernel_managers/
+references/app/decompiled/
 
 # ── 7. Agent Context & Temporary Workspaces ───────────────────────────────
 .agents/
