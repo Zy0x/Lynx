@@ -66,7 +66,6 @@ fun CpuSchedLoadBoostCard(
     }
 
     val primaryAccent = MaterialTheme.colorScheme.primary
-    val presetColor = primaryAccent
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -84,14 +83,14 @@ fun CpuSchedLoadBoostCard(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        color = primaryAccent.copy(alpha = 0.14f),
                         modifier = Modifier.size(34.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.VerticalAlignTop,
                                 contentDescription = null,
-                                tint = TextSecondary,
+                                tint = primaryAccent,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -143,9 +142,10 @@ fun CpuSchedLoadBoostCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
-                    .padding(4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                    .background(BgSurfaceLowest, RoundedCornerShape(12.dp))
+                    .border(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
+                    .padding(5.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 biasOptions.chunked(2).forEach { rowOpts ->
                     Row(

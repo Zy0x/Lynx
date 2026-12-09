@@ -110,13 +110,14 @@ fun CpuDashboardHeroCard(
     val healthStatusText = when {
         isThrottled -> "Pembatasan Suhu"
         isExtremeActive && isGuardActive -> "Batas Dibuka"
+        healthQuality == CpuHealthQuality.WARM -> if (tempC >= 65) "Hangat" else "Beban Padat"
         else -> "Optimal"
     }
 
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -150,7 +151,8 @@ fun CpuDashboardHeroCard(
                     val socName = if (uiState.socPlatformName.isNotBlank()) uiState.socPlatformName else "ARMv8 SoC"
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                     ) {
                         Text(
                             text = socName,
@@ -166,7 +168,8 @@ fun CpuDashboardHeroCard(
 
                     Surface(
                         shape = CircleShape,
-                        color = healthAccent.copy(alpha = 0.14f)
+                        color = healthAccent.copy(alpha = 0.14f),
+                        border = BorderStroke(0.6.dp, healthAccent.copy(alpha = 0.42f))
                     ) {
                         Text(
                             text = healthStatusText,
@@ -245,7 +248,7 @@ fun CpuDashboardHeroCard(
                 tempC >= 45 -> SemanticWarn
                 else -> SemanticSafe
             }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -263,18 +266,33 @@ fun CpuDashboardHeroCard(
                         modifier = Modifier.weight(1f)
                     )
                 }
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                    thickness = 0.6.dp
+                )
+
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    CpuHeroMetricCell(
+                    CpuHeroInlineMeta(
                         label = "Clock Puncak",
                         value = peakStr,
                         valueColor = TextPrimary,
                         monospace = true,
                         modifier = Modifier.weight(1f)
                     )
-                    CpuHeroMetricCell(
+                    Box(
+                        modifier = Modifier
+                            .width(0.6.dp)
+                            .height(26.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    )
+                    CpuHeroInlineMeta(
                         label = "Kontrol Daya",
                         value = ceilingStr,
                         valueColor = ceilingColor,
@@ -296,7 +314,8 @@ private fun CpuHeroPrimaryStatCell(
 ) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = BgSurfaceLowest,
+        border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
         modifier = modifier
     ) {
         Column(
@@ -327,45 +346,34 @@ private fun CpuHeroPrimaryStatCell(
 }
 
 @Composable
-private fun CpuHeroMetricCell(
+private fun CpuHeroInlineMeta(
     label: String,
     value: String,
     valueColor: Color,
     monospace: Boolean,
     modifier: Modifier = Modifier
 ) {
-    // Borderless tonal fill eliminates inner-grid cage fatigue
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = modifier
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(1.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 11.dp, vertical = 9.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = label,
-                color = TextSecondary,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = value,
-                color = valueColor,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = if (monospace) FontFamily.Monospace else FontFamily.Default,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+        Text(
+            text = label,
+            color = TextSecondary,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = value,
+            color = valueColor,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            fontFamily = if (monospace) FontFamily.Monospace else FontFamily.Default,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

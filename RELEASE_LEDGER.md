@@ -18,6 +18,17 @@
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
 
+### `7.0.0-RC595` (`versionCode: 1287`) — *2026-12-10*
+- **APK Companion**: `LynxCompanion v3.4.200` (`versionCode: 20261646`, `app-release.apk` / `LynxKernelManager.apk` `10,650,885 B`, `SHA256: 15D525BE02F1E7A06530CC9985E304B0715B87EBCC386DC6EA98A6D441BD8B44`)
+- **Commit Induk**: Branch `main` (`137ad20b`, rilis `7.0.0-RC594` / `Companion v3.4.199`)
+- **Perubahan Terverifikasi**:
+  - Perbaikan pemisahan kontras & hierarki kotak bertumpuk (*nested containers*) pada layar **CPU Performa**: mempertegas *border* `0.7–1.2 dp` dan diferensiasi elevasi *surface* antara kartu induk (`surfaceContainerLow`), sel metrik/grid selector (`BgSurfaceLowest`), tombol/pil non-aktif (`surfaceContainerHigh`), serta menyingkirkan kotak bertumpuk pada `Clock Puncak` & `Kontrol Daya` menjadi metadata *inline* di bawah pembatas tipis.
+  - Perbaikan sinkronisasi status lencana kesehatan CPU pada `CpuDashboardHeroCard`: menangani `CpuHealthQuality.WARM` menjadi `"Hangat"` (`>= 65°C`) atau `"Beban Padat"` sehingga tidak lagi menampilkan teks `"Optimal"` berwarna kuning saat suhu sejuk namun beban CPU sesaat tinggi.
+  - Sinkronisasi biner `lynxd` (`SHA256: 0E78619BC4F1B0F3AB6AF868E5AE3247891C08BA9125940D96614B72739AB748`, identik pada `native/lynxd`, `system/bin/lynxd`, `assets/lynxd`, dan `assets/bin/lynxd`).
+- **Verifikasi Build & Uji**:
+  - `:app:assembleRelease :app:testReleaseUnitTest`: `37` suites, `155` tests, `0` failed, `0` skipped (`BUILD SUCCESSFUL`).
+  - Uji visual langsung APK Release `v3.4.200` pada AVD `emulator-5554` (Magisk `v31.1`) dengan verifikasi tangkapan layar pada Tab Performa (atas, kluster expanded, platform expanded), Tab Sistem (expanded), dan Tab Monitor; perangkat fisik tidak disentuh dan `/sdcard/Debug` AVD dibersihkan.
+
 ### `7.0.0-RC594` (`versionCode: 1286`) — *2026-12-09*
 - **APK Companion**: `LynxCompanion v3.4.199` (`versionCode: 20261645`, `app-release.apk` / `LynxKernelManager.apk` `10,650,420 B`, `SHA256: 829C3E0FCB0BA9BE5064C16335C35E43754CF1BAF5744C7217E5394858E689D2`)
 - **Commit Induk**: Branch `main` (`68121d55`, rilis `7.0.0-RC593` / `Companion v3.4.198`)

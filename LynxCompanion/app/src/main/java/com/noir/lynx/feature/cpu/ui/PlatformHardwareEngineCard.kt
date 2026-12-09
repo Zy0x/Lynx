@@ -207,7 +207,8 @@ fun PlatformHardwareEngineCard(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
+                                    .background(BgSurfaceLowest, RoundedCornerShape(12.dp))
+                                    .border(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
                                     .padding(4.dp),
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
@@ -218,10 +219,10 @@ fun PlatformHardwareEngineCard(
                                             .weight(1f)
                                             .heightIn(min = 44.dp)
                                             .clip(RoundedCornerShape(10.dp))
-                                            .background(if (isSelected) activeColor.copy(alpha = 0.14f) else Color.Transparent)
+                                            .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
                                             .border(
                                                 width = if (isSelected) 0.9.dp else 0.dp,
-                                                color = if (isSelected) activeColor.copy(alpha = 0.42f) else Color.Transparent,
+                                                color = if (isSelected) activeColor.copy(alpha = 0.55f) else Color.Transparent,
                                                 shape = RoundedCornerShape(10.dp)
                                             )
                                             .clickable {
@@ -232,7 +233,7 @@ fun PlatformHardwareEngineCard(
                                     ) {
                                         Text(
                                             text = modeLabel,
-                                            color = if (isSelected) activeColor else TextSecondary,
+                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else TextSecondary,
                                             fontSize = 11.5.sp,
                                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                                         )
@@ -379,9 +380,10 @@ fun PlatformHardwareEngineCard(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
-                                        .padding(4.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        .background(BgSurfaceLowest, RoundedCornerShape(12.dp))
+                                        .border(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
+                                        .padding(5.dp),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     busOptions.chunked(2).forEach { rowOpts ->
                                         Row(
@@ -605,7 +607,8 @@ fun PlatformHardwareEngineCard(
                             onOpenDeveloperVerification?.invoke()
                         },
                         shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)

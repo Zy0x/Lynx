@@ -275,7 +275,7 @@ fun CompactClusterRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Min MHz Pill (tonal surface, no box-cage border)
+                        // Min MHz Pill (distinct interactive surface with clear border)
                         Surface(
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -283,7 +283,8 @@ fun CompactClusterRow(
                             },
                             modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                             shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f))
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
@@ -333,7 +334,8 @@ fun CompactClusterRow(
                             },
                             modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                             shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            border = BorderStroke(0.8.dp, primaryAccent.copy(alpha = 0.5f))
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
@@ -376,22 +378,27 @@ fun CompactClusterRow(
                         }
 
                         // Thermal Lock Toggle (highlight only when actively locked)
-                        IconButton(
+                        Surface(
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onLockToggle(cluster.id, !cluster.isLocked, cluster.curMin, cluster.curMax)
                             },
-                            modifier = Modifier
-                                .size(52.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (cluster.isLocked) SemanticWarn.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainer)
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (cluster.isLocked) SemanticWarn.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(
+                                0.7.dp,
+                                if (cluster.isLocked) SemanticWarn.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)
+                            ),
+                            modifier = Modifier.size(52.dp)
                         ) {
-                            Icon(
-                                imageVector = if (cluster.isLocked) Icons.Default.Lock else Icons.Default.LockOpen,
-                                contentDescription = localizedUiText("Kunci Frekuensi"),
-                                tint = if (cluster.isLocked) SemanticWarn else TextSecondary,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = if (cluster.isLocked) Icons.Default.Lock else Icons.Default.LockOpen,
+                                    contentDescription = localizedUiText("Kunci Frekuensi"),
+                                    tint = if (cluster.isLocked) SemanticWarn else TextSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
 
@@ -416,7 +423,8 @@ fun CompactClusterRow(
                             },
                             modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                             shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f))
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
@@ -474,7 +482,8 @@ fun CompactClusterRow(
                             },
                             modifier = Modifier.heightIn(min = 52.dp),
                             shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f))
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp),

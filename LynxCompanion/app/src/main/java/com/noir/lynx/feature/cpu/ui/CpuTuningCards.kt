@@ -121,24 +121,24 @@ fun CpuMasterProfileCard(
             }
         }
 
-        // Master Profile Bento Card (no heavy inner borders)
+        // Master Profile Bento Card (defined pill borders prevent surface blending)
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant),
+            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
                 modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(11.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     standardProfiles.forEach { (key, label, icon) ->
                         val isSelected = currentProfile == key || (key == "performance" && currentProfile == "gaming")
-                        val targetBg = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer
+                        val targetBg = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
                         val animatedBg by animateColorAsState(targetBg, animationSpec = tween(150), label = "cpu_pill_bg_$key")
                         val selectedFg = MaterialTheme.colorScheme.onPrimaryContainer
 
@@ -152,7 +152,11 @@ fun CpuMasterProfileCard(
                                 .heightIn(min = 60.dp),
                             shape = RoundedCornerShape(14.dp),
                             color = animatedBg,
-                            border = if (isSelected) BorderStroke(1.1.dp, primaryAccent.copy(alpha = 0.55f)) else null
+                            border = if (isSelected) {
+                                BorderStroke(1.2.dp, primaryAccent)
+                            } else {
+                                BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f))
+                            }
                         ) {
                             Column(
                                 modifier = Modifier
@@ -172,7 +176,7 @@ fun CpuMasterProfileCard(
                                     text = label,
                                     fontSize = 11.5.sp,
                                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (isSelected) selectedFg else TextSecondary,
+                                    color = if (isSelected) selectedFg else TextPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -182,7 +186,7 @@ fun CpuMasterProfileCard(
 
                     // +1 Ekstrem Profile Pill (subtle thermal-risk cue before tapping)
                     val isExtremeSelected = currentProfile == "extreme"
-                    val targetExtremeBg = if (isExtremeSelected) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainer
+                    val targetExtremeBg = if (isExtremeSelected) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHigh
                     val animatedExtremeBg by animateColorAsState(targetExtremeBg, animationSpec = tween(150), label = "cpu_extreme_bg")
                     val extremeFg = MaterialTheme.colorScheme.onErrorContainer
 
@@ -201,9 +205,9 @@ fun CpuMasterProfileCard(
                         shape = RoundedCornerShape(14.dp),
                         color = animatedExtremeBg,
                         border = if (isExtremeSelected) {
-                            BorderStroke(1.1.dp, SemanticDanger.copy(alpha = 0.6f))
+                            BorderStroke(1.2.dp, SemanticDanger)
                         } else {
-                            BorderStroke(0.6.dp, SemanticDanger.copy(alpha = 0.25f))
+                            BorderStroke(0.75.dp, SemanticDanger.copy(alpha = 0.45f))
                         }
                     ) {
                         Column(
@@ -224,7 +228,7 @@ fun CpuMasterProfileCard(
                                 text = "Ekstrem",
                                 fontSize = 11.5.sp,
                                 fontWeight = if (isExtremeSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (isExtremeSelected) extremeFg else TextSecondary,
+                                color = if (isExtremeSelected) extremeFg else TextPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -232,7 +236,12 @@ fun CpuMasterProfileCard(
                     }
                 }
 
-                // Clean Description Text (no enclosing box border clutter)
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                    thickness = 0.6.dp
+                )
+
+                // Clean Description Text separated clearly from buttons above
                 val profileDesc = when (currentProfile) {
                     "battery" -> "Membatasi frekuensi puncak agar baterai lebih awet dan perangkat tetap sejuk."
                     "performance", "gaming" -> "Menaikkan responsivitas inti performa supaya frame rate tetap stabil saat bermain."
@@ -244,7 +253,7 @@ fun CpuMasterProfileCard(
                     fontSize = 12.sp,
                     color = TextSecondary,
                     lineHeight = 16.5.sp,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                    modifier = Modifier.padding(horizontal = 2.dp)
                 )
             }
         }

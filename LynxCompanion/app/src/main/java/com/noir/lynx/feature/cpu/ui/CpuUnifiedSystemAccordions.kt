@@ -173,8 +173,8 @@ fun CpuSchedulerAccordion(
                                     Surface(
                                         onClick = { onArchitectureModeChange(archKey) },
                                         shape = RoundedCornerShape(10.dp),
-                                        color = if (isSel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                                        border = if (isSel) BorderStroke(0.9.dp, archColor.copy(alpha = 0.48f)) else null,
+                                        color = if (isSel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        border = if (isSel) BorderStroke(1.dp, archColor.copy(alpha = 0.55f)) else BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
                                         modifier = Modifier.weight(1f).heightIn(min = 44.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
@@ -419,8 +419,8 @@ fun CpuIdleEfficiencyAccordion(
                                 Surface(
                                     onClick = { onSetCoreParkingMode(pKey) },
                                     shape = RoundedCornerShape(10.dp),
-                                    color = if (isSel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                                    border = if (isSel) BorderStroke(0.9.dp, pColor.copy(alpha = 0.48f)) else null,
+                                    color = if (isSel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    border = if (isSel) BorderStroke(1.dp, pColor.copy(alpha = 0.55f)) else BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
                                     modifier = Modifier.weight(1f).heightIn(min = 44.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
@@ -435,7 +435,8 @@ fun CpuIdleEfficiencyAccordion(
                     Surface(
                         onClick = onOpenCStateSheet,
                         shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     ) {
                         Row(
@@ -588,8 +589,8 @@ fun CpuSetsIsolationAccordion(
                                 Surface(
                                     onClick = { onApplyCpuSetPreset(pKey) },
                                     shape = RoundedCornerShape(10.dp),
-                                    color = if (isSel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                                    border = if (isSel) BorderStroke(0.9.dp, pColor.copy(alpha = 0.48f)) else null,
+                                    color = if (isSel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    border = if (isSel) BorderStroke(1.dp, pColor.copy(alpha = 0.55f)) else BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
                                     modifier = Modifier.weight(1f).heightIn(min = 44.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
@@ -604,7 +605,8 @@ fun CpuSetsIsolationAccordion(
                     Surface(
                         onClick = onOpenCpuSetSheet,
                         shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     ) {
                         Row(
