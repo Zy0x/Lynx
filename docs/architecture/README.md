@@ -61,6 +61,7 @@ Setiap dokumen di bawah ini membedah secara mendalam struktur komponen Jetpack C
 | **09** | [`09_TUNING_SYSTEM.md`](./screens/09_TUNING_SYSTEM.md) | Sub-halaman Sistem: Pengelola Skrip Kustom Shell, Deep Kernel Tunables Store, Dmesg Viewer, dan Audit Status SELinux. | `SystemSubscreen`, `CustomScriptManagerCard`, `DeepTunableItemCard` |
 | **10** | [`10_TOOLS_AND_DIAGNOSTICS.md`](./screens/10_TOOLS_AND_DIAGNOSTICS.md) | Tab 2 & 3: Battery Degradation Lab, Benchmark Studio, AnyKernel3 Flasher, Boot Backup/Restore, SQLite WAL TRIM, dan Preferensi. | `ToolsTabContent`, `BatteryLabSubscreen`, `BenchmarkStudioComponents` |
 | **11** | [`11_FLOATING_HUD_SERVICE.md`](./screens/11_FLOATING_HUD_SERVICE.md) | Layanan Latar Belakang: Floating Telemetry HUD Overlay, Edge Drawer Quick Tools, Quick Settings Tiles, dan Broadcast Receivers. | `LynxFloatingHudService`, `FloatingHudContent`, `LynxProfileReceiver` |
+| **39** | [`39_DEVICE_INFO_HUB.md`](./screens/39_DEVICE_INFO_HUB.md) | Halaman Informasi Perangkat Terpadu (Read-Only): Gabungan DevCheck & Device Info HW dengan Progressive Disclosure, Dual Depth, Privacy Shield, dan Probing Sysfs/API. | `DeviceInfoHubScreen`, `DeviceInfoRepository`, `SegmentedBentoPair` |
 
 ---
 
