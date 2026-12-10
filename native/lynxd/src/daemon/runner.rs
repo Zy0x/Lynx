@@ -31,7 +31,14 @@ const IOPRIO_BE_LOWEST: i64 = (2 << 13) | 7;
 #[cfg(all(target_os = "android", target_arch = "aarch64"))]
 const SYS_IOPRIO_SET: i64 = 30;
 
-static ORIG_THROTTLED_CGROUP: OnceLock<Mutex<HashMap<u32, String>>> = OnceLock::new();
+#[derive(Debug, Clone)]
+struct OrigThrottledState {
+    cpuctl: String,
+    cpuset: Option<String>,
+    is_systemui: bool,
+}
+
+static ORIG_THROTTLED_CGROUP: OnceLock<Mutex<HashMap<u32, OrigThrottledState>>> = OnceLock::new();
 
 pub struct DaemonRunner;
 
@@ -164,6 +171,7 @@ impl DaemonRunner {
         let mut game_boost_pkg: Option<String> = None;
         let mut game_boost_pid: Option<u32> = None;
         let mut game_boost_recheck_at: Option<u64> = None;
+        let mut game_notif_quarantine_at: Option<u64> = None;
         let mut game_mem_guard_at: Option<u64> = None;
         let mut last_bg_reclaim_at: u64 = 0;
         let mut last_bg_sanitize_ts = 0u64;
@@ -375,6 +383,7 @@ impl DaemonRunner {
                         game_boost_pkg = None;
                         game_boost_pid = None;
                         game_boost_recheck_at = None;
+                        game_notif_quarantine_at = None;
                         game_mem_guard_at = None;
                     }
                     if let Some(prof) = get_profile_by_name(target_profile) {
@@ -471,29 +480,37 @@ impl DaemonRunner {
                     game_boost_active = true;
                     game_boost_pkg = fg_pkg;
                     game_boost_pid = active_pid;
+                    Self::relax_systemui_for_game();
+                    Self::throttle_noisy_helpers_for_game(game_boost_pkg.as_deref(), true);
                     game_boost_recheck_at = Some(now + 6);
+                    game_notif_quarantine_at = Some(now + 3);
                     game_mem_guard_at = Some(now + 10);
-                } else if game_boost_pid.is_none() {
-                    if let Some(ref pkg) = game_boost_pkg {
-                        if let Some(pid) = crate::subsystems::GameController::promote_package_to_top_app(pkg) {
-                            game_boost_pid = Some(pid);
-                            game_boost_recheck_at = Some(now + 6);
+                } else {
+                    if game_boost_pid.is_none() {
+                        if let Some(ref pkg) = game_boost_pkg {
+                            if let Some(pid) = crate::subsystems::GameController::promote_package_to_top_app(pkg) {
+                                game_boost_pid = Some(pid);
+                                game_boost_recheck_at = Some(now + 6);
+                            }
                         }
-                    }
-                } else if game_boost_recheck_at.map(|ts| now >= ts).unwrap_or(false) {
-                    if let Some(ref pkg) = game_boost_pkg {
-                        if let Some(primary_pid) = crate::subsystems::GameController::promote_package_to_top_app(pkg) {
-                            game_boost_pid = Some(primary_pid);
+                    } else if game_boost_recheck_at.map(|ts| now >= ts).unwrap_or(false) {
+                        if let Some(ref pkg) = game_boost_pkg {
+                            if let Some(primary_pid) = crate::subsystems::GameController::promote_package_to_top_app(pkg) {
+                                game_boost_pid = Some(primary_pid);
+                            } else if let Some(pid) = game_boost_pid {
+                                crate::subsystems::GameController::optimize_pid(pid);
+                            }
                         } else if let Some(pid) = game_boost_pid {
                             crate::subsystems::GameController::optimize_pid(pid);
                         }
-                    } else if let Some(pid) = game_boost_pid {
-                        crate::subsystems::GameController::optimize_pid(pid);
+                        // Keep periodic thread quarantine, SystemUI priority yield, & child promotion sweeps lightweight
+                        Self::relax_systemui_for_game();
+                        game_boost_recheck_at = Some(now + 10);
                     }
-                    // Keep periodic thread quarantine, SystemUI priority yield, helper/push throttle, & child promotion sweeps lightweight
-                    Self::relax_systemui_for_game();
-                    Self::throttle_noisy_helpers_for_game(game_boost_pkg.as_deref(), true);
-                    game_boost_recheck_at = Some(now + 10);
+                    if game_notif_quarantine_at.map(|ts| now >= ts).unwrap_or(false) {
+                        Self::throttle_noisy_helpers_for_game(game_boost_pkg.as_deref(), true);
+                        game_notif_quarantine_at = Some(now + 3);
+                    }
                 }
                 if game_mem_guard_at.map(|ts| now >= ts).unwrap_or(false) {
                     static CACHED_NR_CPUS: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
@@ -632,6 +649,7 @@ impl DaemonRunner {
                 game_boost_pkg = None;
                 game_boost_pid = None;
                 game_boost_recheck_at = None;
+                game_notif_quarantine_at = None;
                 game_mem_guard_at = None;
                 last_bg_reclaim_at = 0;
             }
@@ -1795,14 +1813,69 @@ impl DaemonRunner {
         })
     }
 
-    /// Identifies user-space background apps (`oom_adj >= 500`) woken during gameplay
-    /// while preserving FCM/messaging/shopping/audio/system/game.
+    /// Returns true if a process is core OS/rendering/audio/input/mount/overlay/voice-music
+    /// infrastructure that must remain unthrottled during active gameplay (unlike social/shopping
+    /// push apps which are soft-quarantined instead of killed so notifications arrive without stutter).
+    pub(crate) fn is_game_quarantine_exempt(cmdline_lower: &str, active_fg_pkg: Option<&str>) -> bool {
+        let trimmed = cmdline_lower.trim();
+        if trimmed.is_empty() {
+            return true;
+        }
+        if let Some(fg) = active_fg_pkg {
+            let fg_low = fg.trim().to_ascii_lowercase();
+            if !fg_low.is_empty() && trimmed.contains(&fg_low) {
+                return true;
+            }
+        }
+        const GAME_EXEMPT_TOKENS: &[&str] = &[
+            "lynxd",
+            "com.noir.lynx",
+            "app.mountx",
+            "system_server",
+            "surfaceflinger",
+            "systemui",
+            "audioserver",
+            "bluetooth",
+            "sysbta",
+            "media.",
+            "mediaserver",
+            "mediaextractor",
+            "inputmethod",
+            "latinime",
+            "gboard",
+            "webview",
+            "com.google.android.gms.persistent",
+            "com.android.phone",
+            "com.android.telecom",
+            "com.android.bluetooth",
+            "android.hardware.",
+            "vendor.",
+            "launcher",
+            "nexuslauncher",
+            "trebuchet",
+            "quickstep",
+            "miui.home",
+            "com.discord",
+            "com.spotify",
+            "youtube.music",
+            "com.apple.android.music",
+            "dirac",
+            "dolby",
+            "jamesdsp",
+            "viper",
+        ];
+        GAME_EXEMPT_TOKENS.iter().any(|tok| trimmed.contains(tok))
+    }
+
+    /// Identifies user-space background/push/broadcast apps (`oom_adj >= 0`, including transient
+    /// `broadcast=0` & `started-services=200..250` wakes) during active gameplay so they stay alive
+    /// for real-time notifications while confined to background CPU/cpuset/I/O limits.
     pub(crate) fn is_game_bg_wake_app(
         oom_adj: i32,
         cmdline: &str,
         active_fg_pkg: Option<&str>,
     ) -> bool {
-        if oom_adj < 500 || Self::is_noisy_game_helper(cmdline, active_fg_pkg) {
+        if oom_adj < 0 || Self::is_noisy_game_helper(cmdline, active_fg_pkg) {
             return false;
         }
         let proc_name = cmdline.split('\0').next().unwrap_or("").trim();
@@ -1810,46 +1883,97 @@ impl DaemonRunner {
             return false;
         }
         let lower = cmdline.replace('\0', " ").to_ascii_lowercase();
-        !Self::is_bg_sanitizer_exempt(&lower, active_fg_pkg)
+        !Self::is_game_quarantine_exempt(&lower, active_fg_pkg)
     }
 
-    fn read_pid_cpuctl_group(proc_path: &std::path::Path) -> Option<String> {
-        let cgroup_raw = std::fs::read_to_string(proc_path.join("cgroup")).ok()?;
+    fn read_pid_cgroups(proc_path: &std::path::Path) -> (Option<String>, Option<String>) {
+        let Ok(cgroup_raw) = std::fs::read_to_string(proc_path.join("cgroup")) else {
+            return (None, None);
+        };
+        let mut cpuctl = None;
+        let mut cpuset = None;
         for line in cgroup_raw.lines() {
             let mut parts = line.splitn(3, ':');
             let _id = parts.next();
             let subs = parts.next().unwrap_or("");
             let path = parts.next().unwrap_or("").trim();
-            if subs.split(',').any(|s| s == "cpu") {
-                return Some(path.to_string());
+            if cpuctl.is_none() && subs.split(',').any(|s| s == "cpu") {
+                cpuctl = Some(path.to_string());
+            }
+            if cpuset.is_none() && subs.split(',').any(|s| s == "cpuset") {
+                cpuset = Some(path.to_string());
             }
         }
-        None
+        (cpuctl, cpuset)
     }
 
-    /// Soft-throttles noisy helpers into `/dev/cpuctl/system-background` and non-messaging
-    /// background apps into `/dev/cpuctl/background` while recording original cgroups so exit
-    /// restores both `ioprio` (`BE/4`) and original cgroups cleanly.
+    fn set_proc_tree_nice_and_ioprio(pid: u32, target_nice: i32, lowest_io: bool) {
+        #[cfg(unix)]
+        unsafe {
+            let _ = setpriority(0, pid, target_nice);
+        }
+        if lowest_io {
+            Self::set_be_lowest_ioprio(pid as i64);
+        } else {
+            Self::set_be_normal_ioprio(pid as i64);
+        }
+        let task_dir = std::path::PathBuf::from(format!("/proc/{}/task", pid));
+        if let Ok(tids) = std::fs::read_dir(task_dir) {
+            for t_entry in tids.flatten() {
+                let t_path = t_entry.path();
+                let Some(tid_str) = t_path.file_name().and_then(|n| n.to_str()) else {
+                    continue;
+                };
+                let Ok(tid) = tid_str.parse::<u32>() else {
+                    continue;
+                };
+                if lowest_io {
+                    let cur_nice = std::fs::read_to_string(t_path.join("stat"))
+                        .ok()
+                        .and_then(|s| Self::parse_proc_stat_nice(&s))
+                        .unwrap_or(0);
+                    if cur_nice < target_nice {
+                        #[cfg(unix)]
+                        unsafe {
+                            let _ = setpriority(0, tid, target_nice);
+                        }
+                        Self::set_be_lowest_ioprio(tid as i64);
+                    }
+                } else {
+                    #[cfg(unix)]
+                    unsafe {
+                        let _ = setpriority(0, tid, target_nice);
+                    }
+                    Self::set_be_normal_ioprio(tid as i64);
+                }
+            }
+        }
+    }
+
+    /// Soft-throttles noisy helpers + `SystemUI` into `/dev/cpuctl/system-background` and
+    /// woken push/notification/user apps into `/dev/cpuctl/background` + `/dev/cpuset/background`
+    /// while recording original cgroups/cpusets so game exit restores `nice`, `ioprio`, and cgroups cleanly.
     pub fn throttle_noisy_helpers_for_game(active_fg_pkg: Option<&str>, engage: bool) -> usize {
         let sysbg_cg = std::path::Path::new("/dev/cpuctl/system-background/cgroup.procs");
         let bg_cg = std::path::Path::new("/dev/cpuctl/background/cgroup.procs");
         let fg_cg = std::path::Path::new("/dev/cpuctl/foreground/cgroup.procs");
         let root_cg = std::path::Path::new("/dev/cpuctl/cgroup.procs");
+        let sysbg_cpuset = std::path::Path::new("/dev/cpuset/system-background/cgroup.procs");
+        let bg_cpuset = std::path::Path::new("/dev/cpuset/background/cgroup.procs");
+        let fg_cpuset = std::path::Path::new("/dev/cpuset/foreground/cgroup.procs");
         let orig_map = ORIG_THROTTLED_CGROUP.get_or_init(|| Mutex::new(HashMap::new()));
         let mut adjusted = 0usize;
 
         if !engage {
             if let Ok(mut guard) = orig_map.lock() {
-                for (pid, orig_rel) in guard.drain() {
+                for (pid, orig_state) in guard.drain() {
                     if !std::path::Path::new(&format!("/proc/{}", pid)).exists() {
                         continue;
                     }
-                    #[cfg(unix)]
-                    unsafe {
-                        let _ = setpriority(0, pid, 0);
+                    if !orig_state.is_systemui {
+                        Self::set_proc_tree_nice_and_ioprio(pid, 0, false);
                     }
-                    Self::set_be_normal_ioprio(pid as i64);
-                    let trimmed = orig_rel.trim_start_matches('/');
+                    let trimmed = orig_state.cpuctl.trim_start_matches('/');
                     let candidate = if trimmed.is_empty() {
                         root_cg.to_path_buf()
                     } else {
@@ -1861,6 +1985,19 @@ impl DaemonRunner {
                         let _ = std::fs::write(fg_cg, format!("{}\n", pid));
                     } else if root_cg.exists() {
                         let _ = std::fs::write(root_cg, format!("{}\n", pid));
+                    }
+                    if let Some(orig_cs) = orig_state.cpuset {
+                        let cs_trimmed = orig_cs.trim_start_matches('/');
+                        let cs_candidate = if cs_trimmed.is_empty() {
+                            std::path::PathBuf::from("/dev/cpuset/cgroup.procs")
+                        } else {
+                            std::path::PathBuf::from(format!("/dev/cpuset/{}/cgroup.procs", cs_trimmed))
+                        };
+                        if cs_candidate.exists() {
+                            let _ = std::fs::write(&cs_candidate, format!("{}\n", pid));
+                        } else if fg_cpuset.exists() {
+                            let _ = std::fs::write(fg_cpuset, format!("{}\n", pid));
+                        }
                     }
                     adjusted += 1;
                 }
@@ -1898,21 +2035,50 @@ impl DaemonRunner {
             if !is_helper && !is_wake_app {
                 continue;
             }
-            if let Some(orig_grp) = Self::read_pid_cpuctl_group(&path) {
+            let (cur_cpuctl, cur_cpuset) = Self::read_pid_cgroups(&path);
+            let target_cpuctl_name = if is_helper { "/system-background" } else { "/background" };
+            let target_cpuset_name = if is_helper { "/system-background" } else { "/background" };
+            if let Some(orig_grp) = cur_cpuctl.clone() {
                 if let Ok(mut guard) = orig_map.lock() {
-                    guard.entry(pid).or_insert(orig_grp);
+                    guard.entry(pid).or_insert(OrigThrottledState {
+                        cpuctl: orig_grp,
+                        cpuset: cur_cpuset.clone(),
+                        is_systemui: false,
+                    });
                 }
             }
-            #[cfg(unix)]
-            unsafe {
-                let _ = setpriority(0, pid, 10);
+            Self::set_proc_tree_nice_and_ioprio(pid, 10, true);
+            if cur_cpuctl.as_deref() != Some(target_cpuctl_name) {
+                let target = if is_helper { sysbg_cg } else { bg_cg };
+                if target.exists() {
+                    let _ = std::fs::write(target, format!("{}\n", pid));
+                }
             }
-            Self::set_be_lowest_ioprio(pid as i64);
-            let target = if is_helper { sysbg_cg } else { bg_cg };
-            if target.exists() {
-                let _ = std::fs::write(target, format!("{}\n", pid));
+            if cur_cpuset.as_deref() != Some(target_cpuset_name) {
+                let cs_target = if is_helper { sysbg_cpuset } else { bg_cpuset };
+                if cs_target.exists() {
+                    let _ = std::fs::write(cs_target, format!("{}\n", pid));
+                }
             }
             adjusted += 1;
+        }
+
+        if let Some(sui_pid) = crate::subsystems::GameController::find_pid_for_package("com.android.systemui") {
+            let sui_path = std::path::PathBuf::from(format!("/proc/{}", sui_pid));
+            let (cur_cpuctl, _) = Self::read_pid_cgroups(&sui_path);
+            if let Some(orig_grp) = cur_cpuctl.clone() {
+                if let Ok(mut guard) = orig_map.lock() {
+                    guard.entry(sui_pid).or_insert(OrigThrottledState {
+                        cpuctl: orig_grp,
+                        cpuset: None,
+                        is_systemui: true,
+                    });
+                }
+            }
+            if cur_cpuctl.as_deref() != Some("/system-background") && sysbg_cg.exists() {
+                let _ = std::fs::write(sysbg_cg, format!("{}\n", sui_pid));
+                adjusted += 1;
+            }
         }
         adjusted
     }
@@ -2233,12 +2399,19 @@ mod tests {
     #[test]
     fn test_game_bg_wake_app_filter_throttles_push_apps_and_protects_game_audio_system() {
         assert!(DaemonRunner::is_game_bg_wake_app(700, "com.facebook.katana\0", Some("com.miHoYo.GenshinImpact")));
-        assert!(!DaemonRunner::is_game_bg_wake_app(250, "com.whatsapp\0", Some("com.miHoYo.GenshinImpact")));
-        assert!(!DaemonRunner::is_game_bg_wake_app(700, "com.whatsapp\0", Some("com.miHoYo.GenshinImpact")));
+        assert!(DaemonRunner::is_game_bg_wake_app(0, "com.instagram.android\0", Some("com.miHoYo.GenshinImpact")));
+        assert!(DaemonRunner::is_game_bg_wake_app(227, "com.whatsapp\0", Some("com.miHoYo.GenshinImpact")));
+        assert!(DaemonRunner::is_game_bg_wake_app(700, "com.whatsapp\0", Some("com.miHoYo.GenshinImpact")));
+        assert!(DaemonRunner::is_game_bg_wake_app(905, "com.shopee.id\0", Some("com.miHoYo.GenshinImpact")));
         assert!(!DaemonRunner::is_game_bg_wake_app(0, "com.miHoYo.GenshinImpact\0", Some("com.miHoYo.GenshinImpact")));
         assert!(!DaemonRunner::is_game_bg_wake_app(700, "com.miHoYo.GenshinImpact\0", Some("com.miHoYo.GenshinImpact")));
         assert!(!DaemonRunner::is_game_bg_wake_app(900, "com.android.systemui\0", None));
-        assert!(!DaemonRunner::is_game_bg_wake_app(-900, "com.noir.lynx\0", None));
+        assert!(!DaemonRunner::is_game_bg_wake_app(100, "com.noir.lynx\0", None));
+        assert!(!DaemonRunner::is_game_bg_wake_app(200, "app.mountx\0", None));
+        assert!(!DaemonRunner::is_game_bg_wake_app(-900, "com.whatsapp\0", None));
+        assert!(!DaemonRunner::is_game_bg_wake_app(0, "com.google.android.gms.persistent\0", None));
+        assert!(!DaemonRunner::is_game_bg_wake_app(200, "com.spotify.music\0", None));
+        assert!(!DaemonRunner::is_game_bg_wake_app(200, "com.discord\0", None));
         assert!(!DaemonRunner::is_game_bg_wake_app(700, "audioserver\0", None));
     }
 
