@@ -1,6 +1,9 @@
 use std::path::PathBuf;
+use std::sync::OnceLock;
 
 use crate::sysfs::SysfsReader;
+
+static CACHED_SCREEN_NODE: OnceLock<Option<PathBuf>> = OnceLock::new();
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScreenState {
@@ -17,6 +20,12 @@ pub struct ScreenDetector {
 impl ScreenDetector {
     /// Probes and selects the primary kernel display status node.
     pub fn probe() -> Self {
+        let found = Self::probe_uncached();
+        let _ = CACHED_SCREEN_NODE.set(found.clone());
+        Self { active_node: found }
+    }
+
+    fn probe_uncached() -> Option<PathBuf> {
         // Priority 1: Direct Backlight Brightness (MediaTek, Qualcomm, Samsung)
         let common_backlights = [
             "/sys/class/leds/lcd-backlight/brightness",
@@ -30,9 +39,7 @@ impl ScreenDetector {
             if SysfsReader::exists(&p) {
                 if let Ok(val) = SysfsReader::read_trimmed(&p) {
                     if val.parse::<u64>().is_ok() {
-                        return Self {
-                            active_node: Some(p),
-                        };
+                        return Some(p);
                     }
                 }
             }
@@ -45,9 +52,7 @@ impl ScreenDetector {
                 if SysfsReader::exists(&brightness) {
                     if let Ok(val) = SysfsReader::read_trimmed(&brightness) {
                         if val.parse::<u64>().is_ok() {
-                            return Self {
-                                active_node: Some(brightness),
-                            };
+                            return Some(brightness);
                         }
                     }
                 }
@@ -63,9 +68,7 @@ impl ScreenDetector {
                     if SysfsReader::exists(&brightness) {
                         if let Ok(val) = SysfsReader::read_trimmed(&brightness) {
                             if val.parse::<u64>().is_ok() {
-                                return Self {
-                                    active_node: Some(brightness),
-                                };
+                                return Some(brightness);
                             }
                         }
                     }
@@ -78,9 +81,7 @@ impl ScreenDetector {
         if SysfsReader::exists(&fb_blank) {
             if let Ok(val) = SysfsReader::read_trimmed(&fb_blank) {
                 if !val.is_empty() {
-                    return Self {
-                        active_node: Some(fb_blank),
-                    };
+                    return Some(fb_blank);
                 }
             }
         }
@@ -88,12 +89,27 @@ impl ScreenDetector {
         // Priority 3: DRM Runtime Power Status
         let drm_status = PathBuf::from("/sys/class/drm/card0/device/power/runtime_status");
         if SysfsReader::exists(&drm_status) {
-            return Self {
-                active_node: Some(drm_status),
-            };
+            return Some(drm_status);
         }
 
-        Self { active_node: None }
+        None
+    }
+
+    /// Reads only the cached kernel display node (<0.05 ms, never forks `dumpsys power`).
+    pub fn is_fast_node_awake() -> bool {
+        let Some(ref node) = *CACHED_SCREEN_NODE.get_or_init(Self::probe_uncached) else {
+            return false;
+        };
+        let Ok(val) = SysfsReader::read_trimmed(node) else {
+            return false;
+        };
+        if node.ends_with("brightness") {
+            return val.parse::<u64>().map(|b| b > 0).unwrap_or(false);
+        }
+        if node.ends_with("blank") && !val.is_empty() {
+            return val == "0";
+        }
+        val == "active"
     }
 
     /// Detects current screen status with zero forks in sub-0.1ms.

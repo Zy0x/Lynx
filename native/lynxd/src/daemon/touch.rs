@@ -9,6 +9,7 @@ static LAST_MOTION_MS: AtomicU64 = AtomicU64::new(0);
 static TOUCH_ACTIVE: AtomicBool = AtomicBool::new(false);
 static IS_FINGER_DOWN: AtomicBool = AtomicBool::new(false);
 static SCREEN_SUSPENDED: AtomicBool = AtomicBool::new(false);
+static WAKE_HINT: AtomicBool = AtomicBool::new(false);
 
 // Ring buffer of last 16 touch event timestamps (in ms) for rapid gesture / velocity detection
 const TOUCH_HISTORY_LEN: usize = 16;
@@ -139,8 +140,21 @@ impl TouchDetector {
                                             let ev_code = u16::from_ne_bytes([buf[18], buf[19]]);
                                             let ev_value = i32::from_ne_bytes([buf[20], buf[21], buf[22], buf[23]]);
 
-                                            // EV_KEY (1) or EV_ABS (3); ignore pocket/suspend events when display is OFF
-                                            if !SCREEN_SUSPENDED.load(Ordering::Relaxed) && (ev_type == 1 || ev_type == 3) {
+                                            // EV_KEY (1) or EV_ABS (3); ignore pocket/suspend events when display is truly OFF.
+                                            // If display backlight already came ON before main loop woke, clear SCREEN_SUSPENDED immediately
+                                            // so the very first post-wake swipe receives 0ms CPU/GPU/120Hz boost and signals WAKE_HINT.
+                                            let touch_allowed = if ev_type != 1 && ev_type != 3 {
+                                                false
+                                            } else if !SCREEN_SUSPENDED.load(Ordering::Relaxed) {
+                                                true
+                                            } else if crate::daemon::screen::ScreenDetector::is_fast_node_awake() {
+                                                SCREEN_SUSPENDED.store(false, Ordering::Relaxed);
+                                                WAKE_HINT.store(true, Ordering::Release);
+                                                true
+                                            } else {
+                                                false
+                                            };
+                                            if touch_allowed {
                                                 let now_ms = std::time::SystemTime::now()
                                                     .duration_since(std::time::UNIX_EPOCH)
                                                     .unwrap_or_default()
@@ -261,11 +275,16 @@ impl TouchDetector {
         TOUCH_TOTAL_EVENTS.load(Ordering::Relaxed)
     }
 
+    pub fn take_wake_hint() -> bool {
+        WAKE_HINT.swap(false, Ordering::AcqRel)
+    }
+
     pub fn set_screen_suspended(suspended: bool) {
         SCREEN_SUSPENDED.store(suspended, Ordering::Relaxed);
         if suspended {
             IS_FINGER_DOWN.store(false, Ordering::Relaxed);
             TOUCH_ACTIVE.store(false, Ordering::Relaxed);
+            WAKE_HINT.store(false, Ordering::Relaxed);
         }
     }
 

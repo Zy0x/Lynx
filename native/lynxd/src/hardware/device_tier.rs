@@ -409,7 +409,7 @@ impl DeviceTier {
                     } else if self.is_emmc_primary {
                         65
                     } else if is_high_ram_zram {
-                        50
+                        40
                     } else {
                         55
                     }
@@ -446,9 +446,9 @@ impl DeviceTier {
                     } else if self.is_emmc_primary {
                         70
                     } else if self.is_mid_ram {
-                        65
+                        55
                     } else if is_high_ram_zram {
-                        60
+                        40
                     } else {
                         50
                     }
@@ -565,12 +565,10 @@ impl DeviceTier {
             if is_little || is_single_cluster {
                 ("1000", "4000")
             } else {
-                ("2000", "2500")
+                ("1500", "3000")
             }
-        } else if is_little {
-            ("1500", "2500")
         } else {
-            ("2500", "2000")
+            ("1000", "3000")
         }
     }
 
@@ -662,7 +660,7 @@ mod tests {
 
         let ufs8g_classic = DeviceTier::classify_with_vm_caps(7812, Some(BlockDeviceType::Ufs), false, false, false, true);
         let ufs8g_classic_bal = ufs8g_classic.vm_profile_targets("balance");
-        assert_eq!(ufs8g_classic_bal.swappiness, 60);
+        assert_eq!(ufs8g_classic_bal.swappiness, 40);
         assert_eq!(ufs8g_classic_bal.vfs_cache_pressure, 50);
 
         let no_zram_bal = rn7.with_zram(false).vm_profile_targets("balance");
@@ -773,14 +771,14 @@ mod tests {
         let low_emmc = DeviceTier::classify(3663, Some(BlockDeviceType::Emmc), false, false);
         let ufs_8g = DeviceTier::classify(7812, Some(BlockDeviceType::Ufs), false, false);
 
-        // Low-RAM/eMMC keeps fast 1ms Little ramp & 4ms hold to avoid lag on weak CPUs
+        // Low-RAM/eMMC keeps fast 1ms Little ramp & 4ms hold while lifting Big cluster responsiveness
         assert_eq!(low_emmc.balance_schedutil_rates(true, false), ("1000", "4000"));
-        assert_eq!(low_emmc.balance_schedutil_rates(false, false), ("2000", "2500"));
+        assert_eq!(low_emmc.balance_schedutil_rates(false, false), ("1500", "3000"));
         assert_eq!(low_emmc.balance_schedutil_rates(true, true), ("1000", "4000"));
 
-        // High-RAM UFS balances crisp Big-core wakeup/app-launch response (2.5ms) with clean idle filtering
-        assert_eq!(ufs_8g.balance_schedutil_rates(true, false), ("1500", "2500"));
-        assert_eq!(ufs_8g.balance_schedutil_rates(false, false), ("2500", "2000"));
+        // High-RAM UFS uses symmetric 1ms instant ramp-up and 3ms hold across Little & Big clusters
+        assert_eq!(ufs_8g.balance_schedutil_rates(true, false), ("1000", "3000"));
+        assert_eq!(ufs_8g.balance_schedutil_rates(false, false), ("1000", "3000"));
 
         // Background uclamp caps protect Low-RAM/eMMC breathing room and system-background HAL headroom
         assert_eq!(low_emmc.background_uclamp_max_pct("balance"), Some((45, 90)));

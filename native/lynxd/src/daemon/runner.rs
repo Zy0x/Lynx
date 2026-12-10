@@ -308,6 +308,7 @@ impl DaemonRunner {
                     ScreenState::On => {
                         Logger::info(ui("[DAEMON] Layar MENYALA terdeteksi. Pemantauan aktif dilanjutkan.", "[DAEMON] Screen ON detected. Resuming active monitoring."));
                         crate::daemon::TouchDetector::set_screen_suspended(false);
+                        crate::subsystems::DisplayController::on_screen_wake(&prof_for_screen);
                         let _ = std::fs::write("/dev/lynx_screen_state", "on");
                         ChargingRegulator::apply_from_config();
                         let allow_wake_boost = prof_for_screen != "dormant"
@@ -317,6 +318,8 @@ impl DaemonRunner {
                             if allow_wake_boost {
                                 crate::subsystems::SystemController::wakeup_boost(0);
                             }
+                            Self::shield_systemui();
+                            Self::shield_launcher();
                             crate::subsystems::NetworkController::on_screen_state_changed(true, &prof_for_screen);
                         });
                     }
@@ -341,16 +344,22 @@ impl DaemonRunner {
                     } else {
                         format!("[DAEMON] GAME_DETECTED_NS: {} | Peralihan aplikasi depan: '{}' [Kategori: {}, Keyakinan: {:?}]", detect_ns, app.package, app.category.as_str(), app.confidence)
                     });
+                    let is_launcher = crate::subsystems::DisplayController::is_launcher_package(&app.package);
                     if current_screen == ScreenState::On
                         && decision_engine.current_profile() == "balance"
-                        && matches!(app.category, AppCategory::Normal | AppCategory::Media)
-                        && !crate::daemon::foreground::ForegroundDetector::is_transient_system_overlay(&app.package)
-                        && !app.package.contains("launcher")
-                        && !app.package.contains("miui.home")
                     {
-                        std::thread::spawn(|| {
-                            crate::subsystems::SystemController::app_launch_boost(0);
-                        });
+                        if is_launcher {
+                            std::thread::spawn(|| {
+                                Self::shield_launcher();
+                                crate::subsystems::SystemController::app_launch_boost(850);
+                            });
+                        } else if matches!(app.category, AppCategory::Normal | AppCategory::Media)
+                            && !crate::daemon::foreground::ForegroundDetector::is_transient_system_overlay(&app.package)
+                        {
+                            std::thread::spawn(|| {
+                                crate::subsystems::SystemController::app_launch_boost(0);
+                            });
+                        }
                     }
                 }
             }
@@ -805,10 +814,13 @@ impl DaemonRunner {
                 crate::subsystems::MemoryController::check_vma_health(fg_app.as_ref());
             }
 
-            // Autonomous Companion App Shield & SystemUI/SysBTA Priority Guardian tick (Screen-ON only, every ~120 cycles)
-            if current_screen == ScreenState::On && daemon_state.cycle_count % 120 == 0 {
+            // Autonomous Companion App Shield & SystemUI/Launcher/SysBTA Priority Guardian tick (Screen-ON only, every ~30 cycles)
+            if current_screen == ScreenState::On && daemon_state.cycle_count % 30 == 0 {
                 Self::shield_companion_app();
-                Self::shield_systemui();
+                if !game_boost_active {
+                    Self::shield_systemui();
+                }
+                Self::shield_launcher();
                 Self::shield_sysbta();
             }
 
@@ -937,16 +949,20 @@ impl DaemonRunner {
                     }
                 }
             } else if current_screen == ScreenState::Off {
-                // Deep Sleep Shield: Unplugged & screen OFF uses relaxed 2s/5s chunking without
-                // waking at 2Hz under partial wakelocks or spawning dumpsys during sleep.
-                let chunk_ms: u64 = if screen.active_node.is_some() { 2000 } else { 5000 };
+                // Deep Sleep Shield: Unplugged & screen OFF uses monotonic 500ms chunking when a
+                // zero-fork sysfs display node exists (kernel sleep suspends CLOCK_MONOTONIC timers,
+                // so C-state sleep wakes 0 extra times while guaranteeing <=500ms button-wake detection
+                // plus instant TouchDetector WAKE_HINT break on first finger contact).
+                let chunk_ms: u64 = if screen.active_node.is_some() { 500 } else { 2000 };
                 let total_chunks = ((sleep_duration.as_millis() as u64) / chunk_ms).max(1);
                 for _ in 0..total_chunks {
                     if !DaemonLifecycle::is_running() {
                         break;
                     }
                     sleep(Duration::from_millis(chunk_ms));
-                    if screen.detect() == ScreenState::On {
+                    if crate::daemon::TouchDetector::take_wake_hint()
+                        || screen.detect() == ScreenState::On
+                    {
                         break;
                     }
                 }

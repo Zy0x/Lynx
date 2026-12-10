@@ -400,10 +400,12 @@ impl ClusterController {
 
         if prof_tier == 1 {
             // Balance (Daily Mode): Crisp, energy-frugal touch response supporting BOTH EAS schedtune
-            // and modern UCLAMP kernels (scoped strictly to top-app cgroup, zero global idle drain).
+            // and modern UCLAMP kernels (scoped strictly to top-app cgroup, lifts RenderThread onto Big cores).
+            let tier = DeviceTier::cached_live();
+            let uclamp_touch = if tier.is_low_end_ram || tier.is_emmc_primary { 20 } else { 28 };
             let cur_stune = SysfsReader::read_int::<u32>("/dev/stune/top-app/schedtune.boost").unwrap_or(0);
-            if cur_stune < 10 {
-                let _ = SysfsWriter::write("/dev/stune/top-app/schedtune.boost", "10", WriteMode::Direct);
+            if cur_stune < 15 {
+                let _ = SysfsWriter::write("/dev/stune/top-app/schedtune.boost", "15", WriteMode::Direct);
             }
             for uclamp_p in [
                 "/dev/cpuctl/top-app/cpu.uclamp.min",
@@ -411,8 +413,8 @@ impl ClusterController {
             ] {
                 if Path::new(uclamp_p).exists() {
                     let cur_u = SysfsReader::read_int::<u32>(uclamp_p).unwrap_or(0);
-                    if cur_u < 15 {
-                        let _ = SysfsWriter::write(uclamp_p, "15", WriteMode::Direct);
+                    if cur_u < uclamp_touch {
+                        let _ = SysfsWriter::write(uclamp_p, uclamp_touch.to_string(), WriteMode::Direct);
                     }
                 }
             }
@@ -626,14 +628,34 @@ impl ClusterController {
                 _ => "25",
             }
         }
+        let fg_uclamp_pct = crate::subsystems::wakeup::foreground_uclamp_baseline_pct(current_profile);
         let _ = SysfsWriter::write("/dev/stune/top-app/schedtune.boost", target_boost, WriteMode::Direct);
         let _ = SysfsWriter::write("/dev/stune/top-app/schedtune.prefer_high_cap", prefer_high, WriteMode::Direct);
         let _ = SysfsWriter::write("/dev/stune/top-app/schedtune.prefer_idle", "1", WriteMode::Direct);
         let _ = SysfsWriter::write("/dev/stune/top-app/schedtune.util.min", idle_util_min, WriteMode::Direct);
         let _ = SysfsWriter::write("/dev/cpuctl/top-app/cpu.uclamp.min", idle_uclamp_pct, WriteMode::Direct);
         let _ = SysfsWriter::write("/sys/fs/cgroup/top-app/cpu.uclamp.min", idle_uclamp_pct, WriteMode::Direct);
+        let _ = SysfsWriter::write("/dev/cpuctl/foreground/cpu.uclamp.min", fg_uclamp_pct, WriteMode::Direct);
+        let _ = SysfsWriter::write("/sys/fs/cgroup/foreground/cpu.uclamp.min", fg_uclamp_pct, WriteMode::Direct);
         let _ = SysfsWriter::write("/dev/stune/foreground/schedtune.boost", fg_boost, WriteMode::Direct);
         let _ = SysfsWriter::write("/dev/stune/foreground/schedtune.prefer_high_cap", "0", WriteMode::Direct);
+        let bg_caps = tier.background_uclamp_max_pct(current_profile);
+        for cg_dir in ["/dev/cpuctl", "/sys/fs/cgroup"] {
+            let max_ref = std::fs::read_to_string(format!("{}/top-app/cpu.uclamp.max", cg_dir)).ok();
+            let (bg_val, sysbg_val) = match bg_caps {
+                Some((bg, sysbg)) => (
+                    crate::subsystems::game::format_uclamp_min_for_max(bg, max_ref.as_deref()),
+                    crate::subsystems::game::format_uclamp_min_for_max(sysbg, max_ref.as_deref()),
+                ),
+                None => ("max".to_string(), "max".to_string()),
+            };
+            for (grp, val) in [("background", bg_val), ("system-background", sysbg_val)] {
+                let p = format!("{}/{}/cpu.uclamp.max", cg_dir, grp);
+                if Path::new(&p).exists() {
+                    let _ = SysfsWriter::write(&p, val, WriteMode::Direct);
+                }
+            }
+        }
 
         if let Some(prof) = crate::profile::get_profile_by_name(current_profile) {
             let anti_heat_enabled = crate::state::ConfigStore::get("cpu.anti_heat_mode")

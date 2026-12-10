@@ -15,8 +15,25 @@ static LAST_WAKEUP_MS: AtomicU64 = AtomicU64::new(0);
 static LAST_LAUNCH_MS: AtomicU64 = AtomicU64::new(0);
 pub static WAKEUP_BOOST_ACTIVE_UNTIL_MS: AtomicU64 = AtomicU64::new(0);
 static WAKEUP_GENERATION: AtomicU64 = AtomicU64::new(0);
+static SHARED_VENDOR_SNAPSHOTS: OnceLock<Mutex<Option<Vec<(PathBuf, String)>>>> = OnceLock::new();
 static ELEVATED_PIDS: OnceLock<Mutex<HashMap<&'static str, i32>>> = OnceLock::new();
 static CACHED_CPU_CAP: OnceLock<crate::hardware::capability::CpuCapability> = OnceLock::new();
+
+#[inline]
+pub(crate) fn staged_wakeup_split_ms(dur_ms: u64) -> (u64, u64) {
+    let stage1_ms = (dur_ms / 2).min(900);
+    let stage2_ms = dur_ms.saturating_sub(stage1_ms);
+    (stage1_ms, stage2_ms)
+}
+
+#[inline]
+pub(crate) fn foreground_uclamp_baseline_pct(profile: &str) -> &'static str {
+    match profile {
+        "extreme" => "20",
+        "performance" => "10",
+        _ => "0",
+    }
+}
 
 #[inline]
 fn now_unix_ms() -> u64 {
@@ -125,6 +142,9 @@ fn run_transient_boost_internal(
 
     let marker_path = Path::new("/dev/lynx_last_wakeup_ms");
     if is_app_launch {
+        if is_wakeup_boost_active() {
+            return ("App-launch boost coalesced into active wakeup boost.".to_string(), None);
+        }
         let last_launch = LAST_LAUNCH_MS.load(Ordering::Relaxed);
         if last_launch > 0 && now_ms.saturating_sub(last_launch) < APP_LAUNCH_COOLDOWN_MS {
             return ("App-launch boost skipped (cooldown active).".to_string(), None);
@@ -205,15 +225,21 @@ fn run_transient_boost_internal(
         )
     });
 
-    // Helper to snapshot-before-write so decay restores every modified node with zero leaks
-    let mut restore_snapshots: Vec<(PathBuf, String)> = Vec::new();
-    let mut write_snapshotted = |path: &str, val: &str| {
+    // Helper to record pre-burst vendor baselines once (never overwrite an active burst's baseline)
+    let vendor_snap_lock = SHARED_VENDOR_SNAPSHOTS.get_or_init(|| Mutex::new(None));
+    let mut pending_vendor_snaps: Option<Vec<(PathBuf, String)>> = match vendor_snap_lock.lock() {
+        Ok(guard) if guard.is_none() => Some(Vec::new()),
+        _ => None,
+    };
+    let mut write_vendor_snapshotted = |path: &str, val: &str| {
         let p = PathBuf::from(path);
         if p.exists() {
-            if let Ok(prev) = std::fs::read_to_string(&p) {
-                let t = prev.trim().to_string();
-                if !t.is_empty() {
-                    restore_snapshots.push((p.clone(), t));
+            if let Some(ref mut snaps) = pending_vendor_snaps {
+                if let Ok(prev) = std::fs::read_to_string(&p) {
+                    let t = prev.trim().to_string();
+                    if !t.is_empty() {
+                        snaps.push((p.clone(), t));
+                    }
                 }
             }
             let _ = SysfsWriter::write(&p, val, WriteMode::ForcePermission);
@@ -231,16 +257,16 @@ fn run_transient_boost_internal(
     write_opt("/sys/fs/cgroup/cpuset/top-app/cpus", &all_cores_str);
     write_opt("/sys/fs/cgroup/cpuset/foreground/cpus", &all_cores_str);
 
-    // 2. Universal EAS Schedtune + Modern UCLAMP cgroup surge (covers kernels 3.18..6.6)
+    // 2. Universal EAS Schedtune + Modern UCLAMP cgroup surge (deterministic baseline restore in ClusterController)
     let uclamp_pct: u32 = if quantile_pct <= 35 { 30 } else if is_low_end_or_emmc { 50 } else { 35 };
     let fg_uclamp_pct: u32 = if quantile_pct <= 35 { 20 } else { 30 };
     let fg_boost = if quantile_pct <= 35 { "20" } else { "30" };
 
-    write_snapshotted("/dev/stune/top-app/schedtune.boost", stune_boost);
-    write_snapshotted("/dev/stune/top-app/schedtune.prefer_idle", "1");
-    write_snapshotted("/dev/stune/top-app/schedtune.prefer_high_cap", "1");
-    write_snapshotted("/dev/stune/foreground/schedtune.boost", fg_boost);
-    write_snapshotted("/dev/cpuctl/top-app/cpu.shares", top_shares);
+    write_opt("/dev/stune/top-app/schedtune.boost", stune_boost);
+    write_opt("/dev/stune/top-app/schedtune.prefer_idle", "1");
+    write_opt("/dev/stune/top-app/schedtune.prefer_high_cap", "1");
+    write_opt("/dev/stune/foreground/schedtune.boost", fg_boost);
+    write_opt("/dev/cpuctl/top-app/cpu.shares", top_shares);
 
     for cg_dir in ["/dev/cpuctl", "/sys/fs/cgroup"] {
         for (grp, pct) in [("top-app", uclamp_pct), ("foreground", fg_uclamp_pct)] {
@@ -248,17 +274,7 @@ fn run_transient_boost_internal(
             if Path::new(&p).exists() {
                 let prev = std::fs::read_to_string(&p).ok();
                 let formatted = crate::subsystems::game::format_uclamp_min_for_max(pct, prev.as_deref());
-                write_snapshotted(&p, &formatted);
-            }
-        }
-    }
-
-    // Temporarily uncap system-background & background uclamp.max on wakeup so FCM/WA/Shopee notification flood drains cleanly
-    if !is_app_launch {
-        for cg_dir in ["/dev/cpuctl", "/sys/fs/cgroup"] {
-            for grp in ["system-background", "background"] {
-                let p = format!("{}/{}/cpu.uclamp.max", cg_dir, grp);
-                write_snapshotted(&p, "max");
+                write_opt(&p, &formatted);
             }
         }
     }
@@ -308,32 +324,67 @@ fn run_transient_boost_internal(
     }
     crate::subsystems::GpuController::on_hardware_touch();
 
-    // 5. Vendor acceleration (all modified nodes snapshotted before mutation)
+    // 5. Vendor acceleration (all modified vendor nodes recorded once in SHARED_VENDOR_SNAPSHOTS)
     let walt_upmigrate_val = if cpu.policies.len() <= 2 { "65" } else { "65 80" };
     match vendor {
         crate::hardware::detector::Vendor::Qualcomm => {
-            write_snapshotted(crate::hardware::QcomHardware::SCHED_BOOST, "1");
-            write_snapshotted("/proc/sys/walt/sched_boost", "1");
-            write_snapshotted("/proc/sys/kernel/sched_upmigrate", walt_upmigrate_val);
-            write_snapshotted("/proc/sys/walt/sched_upmigrate", walt_upmigrate_val);
+            write_vendor_snapshotted(crate::hardware::QcomHardware::SCHED_BOOST, "1");
+            write_vendor_snapshotted("/proc/sys/walt/sched_boost", "1");
+            write_vendor_snapshotted("/proc/sys/kernel/sched_upmigrate", walt_upmigrate_val);
+            write_vendor_snapshotted("/proc/sys/walt/sched_upmigrate", walt_upmigrate_val);
             for node in discover_core_ctl_min_nodes() {
                 let node_str = node.to_string_lossy().to_string();
                 let target_min = if quantile_pct <= 35 { "1" } else { "2" };
-                write_snapshotted(&node_str, target_min);
+                write_vendor_snapshotted(&node_str, target_min);
             }
-            write_snapshotted(crate::hardware::QcomHardware::CPU_BOOST_INPUT_MS, "100");
-            write_snapshotted(crate::hardware::QcomHardware::CPU_BOOST_SCHED_BOOST_ON_INPUT, "1");
+            write_vendor_snapshotted(crate::hardware::QcomHardware::CPU_BOOST_INPUT_MS, "100");
+            write_vendor_snapshotted(crate::hardware::QcomHardware::CPU_BOOST_SCHED_BOOST_ON_INPUT, "1");
         }
         crate::hardware::detector::Vendor::MediaTek => {
-            write_snapshotted("/proc/perfmgr/boost_ta/req_boost", "1");
-            write_snapshotted("/proc/perfmgr/syslimiter/syslimiter_force_disable", "1");
+            write_vendor_snapshotted("/proc/perfmgr/boost_ta/req_boost", "1");
+            write_vendor_snapshotted("/proc/perfmgr/syslimiter/syslimiter_force_disable", "1");
         }
         crate::hardware::detector::Vendor::Generic => {}
     }
 
-    // 6. Gracefully decay every snapshotted node unless a newer boost superseded this generation
+    if let Some(snaps) = pending_vendor_snaps {
+        if let Ok(mut guard) = vendor_snap_lock.lock() {
+            if guard.is_none() {
+                *guard = Some(snaps);
+            }
+        }
+    }
+
+    // 6. Staged wakeup decay: give UI/Keyguard/Recents clear priority in Stage 1, uncap background
+    //    notification queues in Stage 2 (on wakeup), then deterministically restore profile baselines.
     let handle = std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(dur));
+        if !is_app_launch {
+            let (stage1_ms, stage2_ms) = staged_wakeup_split_ms(dur);
+            std::thread::sleep(std::time::Duration::from_millis(stage1_ms));
+            if WAKEUP_GENERATION.load(Ordering::Acquire) != my_gen {
+                return;
+            }
+            let mid_profile = std::fs::read_to_string("/data/adb/lynx/active_profile")
+                .or_else(|_| std::fs::read_to_string("/data/local/tmp/lynxd_profile"))
+                .unwrap_or_else(|_| "balance".to_string())
+                .trim()
+                .to_ascii_lowercase();
+            let skip_bg_uncap = Path::new("/dev/lynx_active_game").exists()
+                || matches!(mid_profile.as_str(), "performance" | "extreme" | "powersave");
+            if !skip_bg_uncap {
+                for cg_dir in ["/dev/cpuctl", "/sys/fs/cgroup"] {
+                    for grp in ["system-background", "background"] {
+                        let p = format!("{}/{}/cpu.uclamp.max", cg_dir, grp);
+                        write_opt(&p, "max");
+                    }
+                }
+            }
+            if stage2_ms > 0 {
+                std::thread::sleep(std::time::Duration::from_millis(stage2_ms));
+            }
+        } else {
+            std::thread::sleep(std::time::Duration::from_millis(dur));
+        }
 
         if WAKEUP_GENERATION.load(Ordering::Acquire) != my_gen {
             return;
@@ -349,13 +400,18 @@ fn run_transient_boost_internal(
         let cpu = CACHED_CPU_CAP.get_or_init(crate::hardware::capability::HardwareCapability::resolve_cpu);
         crate::subsystems::ClusterController::restore_baseline_floor(cpu, &latest_profile);
 
-        // Restore all snapshotted stune, uclamp, core_ctl, QCOM cpu_boost/WALT, & MTK boost nodes
-        // (unless active gaming was entered while this transient boost was active).
+        // Restore shared pre-burst vendor nodes cleanly (unless active gaming/perf was entered)
         let game_active = Path::new("/dev/lynx_active_game").exists()
             || matches!(latest_profile.as_str(), "performance" | "extreme");
-        if !game_active {
-            for (path, orig_val) in &restore_snapshots {
-                write_opt(path, orig_val);
+        if let Some(lock) = SHARED_VENDOR_SNAPSHOTS.get() {
+            if let Ok(mut guard) = lock.lock() {
+                if let Some(snaps) = guard.take() {
+                    if !game_active {
+                        for (path, orig_val) in &snaps {
+                            write_opt(path, orig_val);
+                        }
+                    }
+                }
             }
         }
 
@@ -483,7 +539,10 @@ pub fn elevate_ui_io_priority() {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_wakeup_cooldown_active, resolve_wakeup_boost_params};
+    use super::{
+        foreground_uclamp_baseline_pct, is_wakeup_cooldown_active, resolve_wakeup_boost_params,
+        staged_wakeup_split_ms,
+    };
 
     #[test]
     fn wakeup_cooldown_allows_rapid_toggles_after_700ms() {
@@ -515,5 +574,17 @@ mod tests {
             resolve_wakeup_boost_params(3500, "powersave", 32.0, 80, false),
             (1200, 25, "20", "2048")
         );
+    }
+
+    #[test]
+    fn staged_wakeup_splits_ui_window_and_deterministic_fg_uclamp_baseline() {
+        assert_eq!(staged_wakeup_split_ms(1800), (900, 900));
+        assert_eq!(staged_wakeup_split_ms(3000), (900, 2100));
+        assert_eq!(staged_wakeup_split_ms(1200), (600, 600));
+
+        assert_eq!(foreground_uclamp_baseline_pct("balance"), "0");
+        assert_eq!(foreground_uclamp_baseline_pct("powersave"), "0");
+        assert_eq!(foreground_uclamp_baseline_pct("performance"), "10");
+        assert_eq!(foreground_uclamp_baseline_pct("extreme"), "20");
     }
 }

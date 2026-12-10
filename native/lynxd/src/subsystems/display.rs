@@ -619,6 +619,47 @@ impl DisplayController {
     /// Autonomous Universal Multi-Factor Dynamic Display Governor tick executed on every daemon cycle.
     /// Scales physical display refresh rate instantly (0 ms) on touch, drops to low-rate during media/reading,
     /// and locks to high-rate during gaming to prevent mode-switching flickers.
+    pub(crate) fn is_launcher_package(pkg: &str) -> bool {
+        let p = pkg.trim().to_ascii_lowercase();
+        p.contains("launcher")
+            || p.contains("miui.home")
+            || p.contains("quickstep")
+            || p.contains("trebuchet")
+    }
+
+    /// Immediately restores high refresh rate on physical screen wake so post-deep-sleep gestures
+    /// and Recents transitions never start stuck at 60Hz.
+    pub fn on_screen_wake(active_profile: &str) {
+        if active_profile == "powersave" || active_profile == "dormant" {
+            return;
+        }
+        let modes = Self::get_display_modes();
+        if modes.supported_rates.len() <= 1 {
+            return;
+        }
+        STEADY_SOCIAL_HZ_LOCKED.store(false, Ordering::Relaxed);
+        let high_hz = modes.supported_rates.last().copied().unwrap_or(60);
+        let lock_cfg = Self::effective_refresh_lock_hz();
+        let target_hz = if lock_cfg > 0 { lock_cfg } else { high_hz };
+        let sf_id = modes.sf_modes.iter().find(|(h, _)| *h == target_hz).map(|(_, id)| *id);
+
+        Self::write_panel_fps_nodes(&target_hz.to_string());
+        let now_ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis() as u64;
+        CURRENT_DISPLAY_HZ.store(target_hz, Ordering::Relaxed);
+        LAST_HZ_CHANGE_MS.store(now_ms, Ordering::Relaxed);
+
+        let is_perf = matches!(active_profile, "performance" | "extreme");
+        std::thread::spawn(move || {
+            if let Some(id) = sf_id {
+                let _ = Self::run_cmd("service", &["call", "SurfaceFlinger", "1035", "i32", &id.to_string()]);
+            }
+            Self::sync_cfs_and_hwc_for_hz(target_hz, is_perf);
+        });
+    }
+
     pub fn tick_dynamic_display_scaler(
         fg_app: Option<&ForegroundApp>,
         active_profile: &str,
@@ -697,11 +738,14 @@ impl DisplayController {
                 })
                 .unwrap_or(false);
 
-        // Tier-aware kinetic interaction window: keeps touch scrolling & multitasking locked at
-        // peak Hz (`on_hardware_touch()` always recovers peak Hz in <1ms) while stepping down cleanly
-        // to low_hz on idle reading or hands-off social clips to save display + SoC power.
+        // Tier-aware kinetic interaction window: keeps touch scrolling & multitasking (plus active
+        // Launcher/Recents browsing) locked at peak Hz while stepping down cleanly when idle.
+        let is_launcher = fg_app
+            .map(|a| Self::is_launcher_package(&a.package))
+            .unwrap_or(false);
+        let effective_multitask = is_multitask || is_launcher;
         let tier = crate::hardware::DeviceTier::cached_live();
-        let (kinetic_window_ms, dwell_ms) = tier.balance_display_idle_windows_ms(is_multitask, is_social_feed);
+        let (kinetic_window_ms, dwell_ms) = tier.balance_display_idle_windows_ms(effective_multitask, is_social_feed);
 
         let is_kinetic_active = TouchDetector::is_touch_recent(kinetic_window_ms)
             || TouchDetector::is_touch_moving(kinetic_window_ms)
@@ -713,9 +757,9 @@ impl DisplayController {
         } else if is_game {
             // Gaming: Lock to High Tier continuously to eliminate panel switching flicker
             high_hz
-        } else if is_multitask && is_kinetic_active {
-            // Multitasking (Split-Screen / Freeform / PiP): Keep pinned at High Tier (120Hz)
-            // during active window interaction to guarantee zero compositor jank
+        } else if effective_multitask && is_kinetic_active {
+            // Multitasking (Split-Screen / Freeform / PiP) or active Recents/Launcher browsing:
+            // Keep pinned at High Tier (120Hz) to guarantee zero compositor jank
             high_hz
         } else if is_media {
             if is_social_feed {
@@ -941,5 +985,15 @@ mod tests {
         assert!(!DisplayController::should_skip_touch_hz_boost(0, false));
         assert!(DisplayController::should_skip_touch_hz_boost(90, false));
         assert!(DisplayController::should_skip_touch_hz_boost(0, true));
+    }
+
+    #[test]
+    fn identifies_launcher_packages_for_recents_multitasking_hz() {
+        assert!(DisplayController::is_launcher_package("com.google.android.apps.nexuslauncher"));
+        assert!(DisplayController::is_launcher_package("com.android.launcher3"));
+        assert!(DisplayController::is_launcher_package("com.miui.home"));
+        assert!(DisplayController::is_launcher_package("com.android.quickstep"));
+        assert!(!DisplayController::is_launcher_package("com.zhiliaoapp.musically"));
+        assert!(!DisplayController::is_launcher_package("com.whatsapp"));
     }
 }

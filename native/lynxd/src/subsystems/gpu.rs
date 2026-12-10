@@ -694,7 +694,12 @@ impl GpuController {
                 smoothed
             };
 
-            let (thresh_peak, thresh_fluid, thresh_light) = if multitasking_active {
+            let is_launcher = fg_app
+                .map(|a| crate::subsystems::DisplayController::is_launcher_package(&a.package))
+                .unwrap_or(false);
+            let effective_multitask = multitasking_active || is_launcher;
+
+            let (thresh_peak, thresh_fluid, thresh_light) = if effective_multitask {
                 (52u64, 30u64, 18u64)
             } else {
                 (62u64, 36u64, 22u64)
@@ -744,7 +749,7 @@ impl GpuController {
         };
 
         let fluid_hold_ms = if matches!(active_profile, "balance" | "balanced") {
-            350
+            700
         } else if tier.is_low_end_ram || tier.is_emmc_primary {
             450
         } else {
