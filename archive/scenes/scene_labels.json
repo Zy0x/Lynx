@@ -1,0 +1,317 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-10T13:36:17+08:00",
+  "counts": {
+    "total": 38,
+    "dialog": 17,
+    "non_dialog": 21,
+    "v4_correct": 29,
+    "v4_accuracy_pct": 76.3
+  },
+  "scenes": [
+    {
+      "num": 1,
+      "filename": "Screenshot_20261025-051421_Genshin Impact.png",
+      "category": "non_dialog",
+      "sub_type": "start_screen_overlay",
+      "v4_predicted": "OPEN_WORLD",
+      "v4_match": true
+    },
+    {
+      "num": 2,
+      "filename": "Screenshot_20261025-051429_Genshin Impact.png",
+      "category": "non_dialog",
+      "sub_type": "start_screen_loading",
+      "v4_predicted": "OPEN_WORLD",
+      "v4_match": true
+    },
+    {
+      "num": 3,
+      "filename": "Screenshot_20261112-021815_Genshin Impact.png",
+      "category": "non_dialog",
+      "sub_type": "menu_artifact",
+      "v4_predicted": "OPEN_WORLD",
+      "v4_match": true
+    },
+    {
+      "num": 4,
+      "filename": "scene_20261028_012101_full.png",
+      "category": "non_dialog",
+      "sub_type": "start_screen_hud",
+      "v4_predicted": "START_SCREEN",
+      "v4_match": true
+    },
+    {
+      "num": 5,
+      "filename": "scene_20261028_012707_full.png",
+      "category": "non_dialog",
+      "sub_type": "white_loading",
+      "v4_predicted": "WHITE_LOADING",
+      "v4_match": true
+    },
+    {
+      "num": 6,
+      "filename": "scene_20261028_012723_full.png",
+      "category": "non_dialog",
+      "sub_type": "start_screen",
+      "v4_predicted": "START_SCREEN",
+      "v4_match": true
+    },
+    {
+      "num": 7,
+      "filename": "scene_20261028_012726_full.png",
+      "category": "non_dialog",
+      "sub_type": "start_screen",
+      "v4_predicted": "START_SCREEN",
+      "v4_match": true
+    },
+    {
+      "num": 8,
+      "filename": "scene_20261028_012727_full.png",
+      "category": "non_dialog",
+      "sub_type": "start_screen",
+      "v4_predicted": "START_SCREEN",
+      "v4_match": true
+    },
+    {
+      "num": 9,
+      "filename": "scene_20261028_022228_full.png",
+      "category": "non_dialog",
+      "sub_type": "open_world",
+      "v4_predicted": "OPEN_WORLD",
+      "v4_match": true
+    },
+    {
+      "num": 10,
+      "filename": "scene_20261028_025228_full.png",
+      "category": "dialog",
+      "sub_type": "black_interstitial",
+      "v4_predicted": "BLACK_INTERSTITIAL",
+      "v4_match": true
+    },
+    {
+      "num": 11,
+      "filename": "scene_20261028_032655_full.png",
+      "category": "dialog",
+      "sub_type": "black_interstitial",
+      "v4_predicted": "BLACK_INTERSTITIAL",
+      "v4_match": true
+    },
+    {
+      "num": 12,
+      "filename": "scene_20261028_033521_full.png",
+      "category": "dialog",
+      "sub_type": "black_interstitial",
+      "v4_predicted": "BLACK_INTERSTITIAL",
+      "v4_match": true
+    },
+    {
+      "num": 13,
+      "filename": "scene_20261028_033609_full.png",
+      "category": "dialog",
+      "sub_type": "black_interstitial",
+      "v4_predicted": "BLACK_INTERSTITIAL",
+      "v4_match": true
+    },
+    {
+      "num": 14,
+      "filename": "scene_20261028_033638_full.png",
+      "category": "dialog",
+      "sub_type": "black_interstitial",
+      "v4_predicted": "BLACK_INTERSTITIAL",
+      "v4_match": true
+    },
+    {
+      "num": 15,
+      "filename": "scene_20261108_194201_full.png",
+      "category": "dialog",
+      "sub_type": "standard_dialogue",
+      "v4_predicted": "STANDARD_DIALOGUE",
+      "v4_match": true
+    },
+    {
+      "num": 16,
+      "filename": "scene_20261112_021838_full.png",
+      "category": "non_dialog",
+      "sub_type": "menu_artifact",
+      "v4_predicted": "OPEN_WORLD",
+      "v4_match": true
+    },
+    {
+      "num": 17,
+      "filename": "scene_20261112_022416_full.png",
+      "category": "non_dialog",
+      "sub_type": "open_world",
+      "v4_predicted": "OPEN_WORLD",
+      "v4_match": true
+    },
+    {
+      "num": 18,
+      "filename": "scene_20261112_022431_full.png",
+      "category": "non_dialog",
+      "sub_type": "npc_service_menu",
+      "v4_predicted": "STANDARD_DIALOGUE",
+      "v4_match": false
+    },
+    {
+      "num": 19,
+      "filename": "scene_20261113_145636_full.png",
+      "category": "non_dialog",
+      "sub_type": "open_world",
+      "v4_predicted": "OPEN_WORLD",
+      "v4_match": true
+    },
+    {
+      "num": 20,
+      "filename": "scene_20261116_153051_full.png",
+      "category": "non_dialog",
+      "sub_type": "open_world",
+      "v4_predicted": "OPEN_WORLD",
+      "v4_match": true
+    },
+    {
+      "num": 21,
+      "filename": "scene_20261116_154903_full.png",
+      "category": "non_dialog",
+      "sub_type": "open_world",
+      "v4_predicted": "OPEN_WORLD",
+      "v4_match": true
+    },
+    {
+      "num": 22,
+      "filename": "scene_20261116_155030_full.png",
+      "category": "non_dialog",
+      "sub_type": "open_world",
+      "v4_predicted": "OPEN_WORLD",
+      "v4_match": true
+    },
+    {
+      "num": 23,
+      "filename": "scene_20261117_193234_full.png",
+      "category": "non_dialog",
+      "sub_type": "open_world",
+      "v4_predicted": "OPEN_WORLD",
+      "v4_match": true
+    },
+    {
+      "num": 24,
+      "filename": "scene_20261117_193813_full.png",
+      "category": "non_dialog",
+      "sub_type": "open_world",
+      "v4_predicted": "OPEN_WORLD",
+      "v4_match": true
+    },
+    {
+      "num": 25,
+      "filename": "scene_20261117_200613_full.png",
+      "category": "dialog",
+      "sub_type": "standard_dialogue",
+      "v4_predicted": "STANDARD_DIALOGUE",
+      "v4_match": true
+    },
+    {
+      "num": 26,
+      "filename": "scene_20261117_200736_full.png",
+      "category": "dialog",
+      "sub_type": "special_narration",
+      "v4_predicted": "SPECIAL_NARRATION",
+      "v4_match": true
+    },
+    {
+      "num": 27,
+      "filename": "scene_20261117_200803_full.png",
+      "category": "dialog",
+      "sub_type": "standard_dialogue",
+      "v4_predicted": "STANDARD_DIALOGUE",
+      "v4_match": true
+    },
+    {
+      "num": 28,
+      "filename": "scene_20261117_200819_full.png",
+      "category": "dialog",
+      "sub_type": "standard_dialogue",
+      "v4_predicted": "STANDARD_DIALOGUE",
+      "v4_match": true
+    },
+    {
+      "num": 29,
+      "filename": "scene_20261117_200847_full.png",
+      "category": "dialog",
+      "sub_type": "standard_dialogue",
+      "v4_predicted": "STANDARD_DIALOGUE",
+      "v4_match": true
+    },
+    {
+      "num": 30,
+      "filename": "scene_20261117_200916_full.png",
+      "category": "dialog",
+      "sub_type": "standard_dialogue",
+      "v4_predicted": "STANDARD_DIALOGUE",
+      "v4_match": true
+    },
+    {
+      "num": 31,
+      "filename": "scene_20261118_025335_full.png",
+      "category": "non_dialog",
+      "sub_type": "npc_service_menu",
+      "v4_predicted": "STANDARD_DIALOGUE",
+      "v4_match": false
+    },
+    {
+      "num": 32,
+      "filename": "scene_20261129_115454_full.png",
+      "category": "dialog",
+      "sub_type": "choice_dialogue",
+      "v4_predicted": "OPEN_WORLD",
+      "v4_match": false
+    },
+    {
+      "num": 33,
+      "filename": "scene_20261129_115857_full.png",
+      "category": "dialog",
+      "sub_type": "standard_dialogue",
+      "v4_predicted": "OPEN_WORLD",
+      "v4_match": false
+    },
+    {
+      "num": 34,
+      "filename": "scene_20261129_214705_full.png",
+      "category": "dialog",
+      "sub_type": "choice_dialogue",
+      "v4_predicted": "OPEN_WORLD",
+      "v4_match": false
+    },
+    {
+      "num": 35,
+      "filename": "scene_20261203_184943_full.png",
+      "category": "dialog",
+      "sub_type": "choice_dialogue",
+      "v4_predicted": "OPEN_WORLD",
+      "v4_match": false
+    },
+    {
+      "num": 36,
+      "filename": "scene_20261203_185951_full.png",
+      "category": "non_dialog",
+      "sub_type": "menu_party",
+      "v4_predicted": "STANDARD_DIALOGUE",
+      "v4_match": false
+    },
+    {
+      "num": 37,
+      "filename": "scene_20261203_230900_full.png",
+      "category": "non_dialog",
+      "sub_type": "menu_paimon",
+      "v4_predicted": "STANDARD_DIALOGUE",
+      "v4_match": false
+    },
+    {
+      "num": 38,
+      "filename": "scene_20261209_163509_full.png",
+      "category": "dialog",
+      "sub_type": "choice_dialogue",
+      "v4_predicted": "OPEN_WORLD",
+      "v4_match": false
+    }
+  ]
+}
