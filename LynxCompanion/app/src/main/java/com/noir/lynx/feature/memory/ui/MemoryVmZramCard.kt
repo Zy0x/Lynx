@@ -9,6 +9,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
@@ -17,11 +18,11 @@ import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
+import com.noir.lynx.core.locale.LynxText as Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
@@ -29,7 +30,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.designsystem.card.LynxCard
 import com.noir.lynx.designsystem.card.UnsupportedBadge
@@ -44,10 +44,9 @@ import com.noir.lynx.ui.setSwappiness
 
 /**
  * MemoryVmZramCard — Sub-tab 0 (RAM & ZRAM).
- * Clean, zero-redundancy layout:
- * 1. ZRAM Configuration: Compression algorithm selector + interactive target capacity row opening
- *    a dedicated preset+custom GB overlay dialog, with a single guarded Apply action.
- * 2. Quick VM Profile & Swappiness: 1-tap macro presets + clean Swappiness preset/input row.
+ * Clean MD3 layout with zero premature Unsupported flashing before kernel probe hydration:
+ * 1. ZRAM Configuration: balanced single-row 4-pill algorithm strip (when <=4 algos) + ZRAM capacity modal row.
+ * 2. Quick VM Profile & Swappiness: calm 3-pill selector with active preset description + swappiness picker.
  */
 @Composable
 fun MemoryVmZramCard(
@@ -55,6 +54,7 @@ fun MemoryVmZramCard(
     viewModel: LynxViewModel,
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
     val ramTotalMb = uiState.telemetry?.ramTotalMb?.takeIf { it > 0 } ?: 4096
     val recommendedMaxZramMb = (ramTotalMb / 2).coerceAtLeast(128)
@@ -66,13 +66,15 @@ fun MemoryVmZramCard(
     } else 0
 
     val kernelAlgos = uiState.availZramCompAlgorithms
+    val isHydrated = uiState.isMemoryHydrated
     val zramSupported = kernelAlgos.isNotEmpty() ||
         (telemetryZramTotalMb ?: 0) > 0 ||
         uiState.zramCompAlgorithm.isNotBlank()
     val liveAlgo = uiState.zramCompAlgorithm.ifBlank { kernelAlgos.firstOrNull().orEmpty() }
     val swappinessMax = uiState.vmAdvanced.swappinessMax.coerceAtLeast(100)
+    val liveSwappiness = if (isHydrated) uiState.vmAdvanced.swappiness else uiState.state.memory.swappiness
 
-    val primary = MaterialTheme.colorScheme.primary
+    val primary = colorScheme.primary
     var stagedAlgo by remember(liveAlgo) { mutableStateOf(liveAlgo) }
     var stagedZramMb by remember(liveZramMb) { mutableIntStateOf(liveZramMb) }
     var showHazardConfirmDialog by remember { mutableStateOf(false) }
@@ -120,34 +122,58 @@ fun MemoryVmZramCard(
         // ── Card 1: ZRAM Configuration ──
         LynxCard(
             title = "Pengaturan RAM Virtual (ZRAM)",
-            subtitle = "Pilih metode kompresi & kapasitas tambahan RAM",
+            subtitle = "Metode kompresi swap & kapasitas tambahan RAM",
             icon = Icons.Default.Memory,
             accentColor = primary,
             action = {
                 if (zramSupported) {
-                    val activeText = if (liveZramMb > 0) {
-                        "${liveAlgo.ifBlank { "-" }.uppercase()} • ${formatZramGb(liveZramMb)}"
-                    } else {
-                        "NONAKTIF"
+                    val activeText = when {
+                        !isHydrated && liveAlgo.isBlank() -> "Memindai..."
+                        liveZramMb > 0 -> "${liveAlgo.ifBlank { "-" }.uppercase()} • ${formatZramGb(liveZramMb)}"
+                        else -> "Nonaktif"
                     }
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = BgElevated,
-                        border = BorderStroke(0.8.dp, BorderSubtle)
+                        shape = CircleShape,
+                        color = BgSurfaceLowest,
+                        border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f))
                     ) {
                         Text(
                             text = activeText,
                             fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             color = TextSecondary,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                         )
                     }
                 }
             }
         ) {
-            if (!zramSupported) {
+            if (!isHydrated && !zramSupported) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = BgSurfaceLowest,
+                    border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = primary
+                        )
+                        Text(
+                            text = "Membaca algoritma & status ZRAM kernel...",
+                            fontSize = 12.sp,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            } else if (!zramSupported) {
                 UnsupportedBadge(
                     reason = "Node /sys/block/zram0/comp_algorithm tidak ditemukan pada kernel ini."
                 )
@@ -164,20 +190,23 @@ fun MemoryVmZramCard(
                                     text = "Algoritma Kompresi",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = TextSecondary
+                                    color = colorScheme.onSurfaceVariant
                                 )
                                 Text(
                                     text = describeCompressionAlgo(stagedAlgo),
                                     fontSize = 11.sp,
-                                    color = primary.copy(alpha = 0.85f),
+                                    color = primary.copy(alpha = 0.90f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            kernelAlgos.chunked(3).forEach { rowAlgos ->
+
+                            // Balanced single row when <= 4 algorithms (eliminates orphan 4th chip on row 2)
+                            val perRow = if (kernelAlgos.size <= 4) kernelAlgos.size else 3
+                            kernelAlgos.chunked(perRow).forEach { rowAlgos ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     rowAlgos.forEach { algo ->
                                         MemoryOptionChip(
@@ -189,22 +218,23 @@ fun MemoryVmZramCard(
                                             modifier = Modifier.weight(1f)
                                         )
                                     }
-                                    repeat(3 - rowAlgos.size) { Spacer(Modifier.weight(1f)) }
+                                    if (rowAlgos.size < perRow) {
+                                        repeat(perRow - rowAlgos.size) { Spacer(Modifier.weight(1f)) }
+                                    }
                                 }
                             }
                         }
                     }
 
-                    HorizontalDivider(color = BorderGlass, thickness = 0.6.dp)
+                    HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.45f), thickness = 0.7.dp)
 
-                    // Interactive target capacity row opening dedicated ZRAM GB preset + custom overlay
                     val isDirtySize = stagedZramMb != liveZramMb
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = BgElevated,
+                        color = BgSurfaceLowest,
                         border = BorderStroke(
-                            if (isDirtySize) 0.9.dp else 0.8.dp,
-                            if (isDirtySize) primary.copy(alpha = 0.50f) else BorderSubtle
+                            if (isDirtySize) 0.9.dp else 0.7.dp,
+                            if (isDirtySize) primary.copy(alpha = 0.50f) else colorScheme.outlineVariant.copy(alpha = 0.7f)
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -232,16 +262,16 @@ fun MemoryVmZramCard(
                                     text = "Ukuran ZRAM",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = TextPrimary
+                                    color = colorScheme.onSurface
                                 )
                                 Text(
                                     text = if (isDirtySize) {
                                         "Target baru: ${if (stagedZramMb == 0) "Nonaktif (0 GB)" else formatZramGb(stagedZramMb)} (aktif: ${formatZramGb(liveZramMb)})"
                                     } else {
-                                        "Ketuk untuk memilih kapasitas GB"
+                                        "Ketuk untuk memilih kapasitas target ZRAM"
                                     },
                                     fontSize = 11.sp,
-                                    color = if (isDirtySize) primary else TextSecondary,
+                                    color = if (isDirtySize) primary else colorScheme.onSurfaceVariant,
                                     maxLines = 2,
                                     lineHeight = 14.sp,
                                     overflow = TextOverflow.Ellipsis
@@ -250,8 +280,8 @@ fun MemoryVmZramCard(
 
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = primary.copy(alpha = 0.12f),
-                                border = BorderStroke(0.8.dp, primary.copy(alpha = 0.30f))
+                                color = primary.copy(alpha = 0.14f),
+                                border = BorderStroke(0.7.dp, primary.copy(alpha = 0.35f))
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -277,7 +307,7 @@ fun MemoryVmZramCard(
                         }
                     }
 
-                    val isDirty = (stagedZramMb > 0 && stagedAlgo != liveAlgo) || stagedZramMb != liveZramMb
+                    val isDirty = (stagedZramMb > 0 && liveAlgo.isNotBlank() && stagedAlgo != liveAlgo) || stagedZramMb != liveZramMb
                     AnimatedVisibility(
                         visible = isDirty || uiState.isApplyingZram,
                         enter = expandVertically(animationSpec = tween(200)) + fadeIn(animationSpec = tween(200)),
@@ -315,31 +345,13 @@ fun MemoryVmZramCard(
         // ── Card 2: Quick VM Profile & Swappiness ──
         LynxCard(
             title = "Prioritas RAM vs ZRAM",
-            subtitle = "Atur seberapa sering data dipindahkan ke ZRAM",
+            subtitle = "Atur keseimbangan alokasi RAM fisik terhadap swap ZRAM",
             icon = Icons.Default.Speed,
-            accentColor = primary,
-            action = {
-                if (uiState.vmAdvanced.activePreset == "custom") {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = BgElevated,
-                        border = BorderStroke(0.8.dp, BorderSubtle)
-                    ) {
-                        Text(
-                            text = "KUSTOM",
-                            fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            color = TextSecondary,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                        )
-                    }
-                }
-            }
+            accentColor = primary
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val vmPresets = listOf(
-                    "gaming" to "Mode Gaming",
+                    "gaming" to "Gaming",
                     "balanced" to "Seimbang",
                     "battery" to "Hemat Daya"
                 )
@@ -358,10 +370,21 @@ fun MemoryVmZramCard(
                     }
                 }
 
+                Text(
+                    text = when (uiState.vmAdvanced.activePreset) {
+                        "gaming" -> "Mode Gaming: menahan aplikasi & tekstur di RAM lebih lama dengan penulisan cache latar cepat."
+                        "balanced" -> "Mode Seimbang: kompromi optimal antara kelancaran multitasking dan efisiensi memori."
+                        "battery" -> "Hemat Daya: writeback longgar dan reclaim moderat untuk menekan aktivitas I/O latar."
+                        else -> "Profil Kustom aktif (Swappiness $liveSwappiness/$swappinessMax • Dirty ${uiState.vmAdvanced.dirtyRatio}%)."
+                    },
+                    fontSize = 11.5.sp,
+                    color = colorScheme.onSurfaceVariant,
+                    lineHeight = 16.sp
+                )
+
                 HorizontalDivider(
-                    color = BorderGlass.copy(alpha = 0.6f),
-                    thickness = 0.6.dp,
-                    modifier = Modifier.padding(vertical = 4.dp)
+                    color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                    thickness = 0.7.dp
                 )
 
                 val swappinessPresets = remember(swappinessMax) {
@@ -377,8 +400,8 @@ fun MemoryVmZramCard(
                 LynxNumericPresetRow(
                     label = "Agresivitas ZRAM (Swappiness)",
                     subtitle = "Rendah = utamakan RAM fisik • Tinggi = aktif gunakan ZRAM",
-                    value = uiState.vmAdvanced.swappiness,
-                    displayValue = "${uiState.vmAdvanced.swappiness} / $swappinessMax",
+                    value = liveSwappiness,
+                    displayValue = "$liveSwappiness / $swappinessMax",
                     min = 0,
                     max = swappinessMax,
                     dialogTitle = "Atur Agresivitas ZRAM",

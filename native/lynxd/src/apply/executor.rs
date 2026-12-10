@@ -157,11 +157,14 @@ impl ProfileExecutor {
             {
                 continue;
             }
-            let dev_type = op
-                .path
-                .parent()
-                .and_then(|q| q.parent())
-                .map(crate::hardware::storage::StoragePolicy::classify);
+            let dev_type = if op.subsystem == "Storage" {
+                op.path
+                    .parent()
+                    .and_then(|q| q.parent())
+                    .map(crate::hardware::storage::StoragePolicy::classify)
+            } else {
+                None
+            };
             let is_sd_prefetch = Self::requires_sd_read_ahead_backup(&op.subsystem, &op.path, dev_type);
             if is_sd_prefetch {
                 if crate::state::storage_state::StorageState::remember_read_ahead(&op.path, &op.target_value).is_err() {
@@ -257,12 +260,16 @@ impl ProfileExecutor {
         } else {
             ChargingRegulator::signal_processes(&["mi_thermald", "ituxd"], pause_charging_throttlers);
         }
-        crate::subsystems::thermal::ThermalController::un_isolate_all_cpus();
+        let is_powersave = plan.base_profile == "powersave";
+        crate::subsystems::thermal::ThermalController::un_isolate_all_cpus_opt(!is_powersave);
 
         // Synchronize Thermal Controller, GPU Dynamic State & Hardware Bypass with Profile
         crate::subsystems::gpu::GpuController::reset_dynamic_state_for_profile(plan.base_profile);
         match plan.base_profile {
             "extreme" => {
+                if plan.vendor == crate::hardware::Vendor::MediaTek {
+                    crate::hardware::mtk::MtkHardware::boost_ddr_peak(true);
+                }
                 crate::subsystems::thermal::ThermalController::set_mode("extreme");
                 crate::subsystems::cpuset::CpusetController::apply_preset("gaming");
                 // Extreme: disable deep C-states (states 2–9) for zero-latency gaming

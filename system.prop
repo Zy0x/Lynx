@@ -14,8 +14,6 @@ ro.config.nocheckin=1
 # USAP pool policy is dynamically reconciled at boot by lynxd zygote-guard
 
 # ── 3. Universal Dalvik & ART Runtime Performance ─────────────────────────────
-dalvik.vm.dexopt-flags=m=y
-dalvik.vm.dexopt.thermal-cutoff=0
 debug.graphics.game_default_frame_rate.disabled=true
 
 # Dalvik VM Heap Baseline (Dynamically scaled per hardware RAM tier by customize.sh & lynxd)

@@ -66,10 +66,44 @@ impl SwapController {
         }
     }
 
+    fn data_free_mb() -> Option<u64> {
+        let out = Command::new("df").args(["-k", "/data"]).output().ok()?;
+        let s = String::from_utf8_lossy(&out.stdout);
+        for line in s.lines().skip(1) {
+            let parts: Vec<&str> = line.split_whitespace().collect();
+            if parts.len() >= 4 {
+                if let Ok(avail_kb) = parts[3].parse::<u64>() {
+                    return Some(avail_kb / 1024);
+                }
+            }
+        }
+        None
+    }
+
     /// Creates and enables a new SWAP file at /data/swap with the specified size string (e.g. "2G", "1024M").
     pub fn set(size_str: &str) -> Result<String, String> {
         let bytes = Self::parse_size_to_bytes(size_str)?;
         let size_mb = (bytes / (1024 * 1024)).max(1);
+
+        if crate::hardware::storage::StoragePolicy::is_primary_system_emmc()
+            && !crate::state::ConfigStore::get("swap.allow_emmc")
+                .is_some_and(|v| v == "true" || v == "1")
+        {
+            return Err(ui(
+                "Disk swap di eMMC diblokir default demi umur flash & cegah stall (aktifkan 'swap.allow_emmc' jika sengaja).",
+                "Disk swap on eMMC is blocked by default to prevent flash wear & I/O stalls (set 'swap.allow_emmc=true' to override).",
+            )
+            .to_string());
+        }
+        if let Some(free_mb) = Self::data_free_mb() {
+            if free_mb < size_mb.saturating_add(2048) {
+                return Err(if is_english() {
+                    format!("Insufficient /data free space ({} MB free, need {} MB + 2048 MB headroom).", free_mb, size_mb)
+                } else {
+                    format!("Ruang kosong /data tidak cukup ({} MB tersedia, butuh {} MB + 2048 MB cadangan).", free_mb, size_mb)
+                });
+            }
+        }
 
         // 1. Disable existing swap files
         let _ = Self::disable_all_swaps();
@@ -117,10 +151,11 @@ impl SwapController {
             return Err(ui("mkswap gagal memformat /data/swap.", "mkswap failed to format /data/swap.").to_string());
         }
 
-        // 6. Enable swapon with priority 3
+        // 6. Enable swapon with priority 1 (strictly lower than ZRAM priority 100)
         let swapon_res = Command::new("swapon")
-            .args(&[swap_path, "-p", "3"])
+            .args(&["-p", "1", swap_path])
             .output()
+            .or_else(|_| Command::new("swapon").args(&[swap_path, "-p", "1"]).output())
             .map_err(|e| if is_english() { format!("Failed to run swapon: {}", e) } else { format!("Gagal menjalankan swapon: {}", e) })?;
 
         if !swapon_res.status.success() {
@@ -138,7 +173,7 @@ impl SwapController {
         }
 
         let res = Command::new("swapon")
-            .args(&[swap_path, "-p", "3"])
+            .args(&["-p", "1", swap_path])
             .output()
             .map_err(|e| if is_english() { format!("swapon failed: {}", e) } else { format!("swapon gagal: {}", e) })?;
 

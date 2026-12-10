@@ -29,7 +29,7 @@ impl SystemController {
             ("/proc/sys/kernel/sched_tunable_scaling", "0"),
             ("/proc/sys/kernel/sched_child_runs_first", "0"),
             ("/proc/sys/kernel/timer_migration", "1"),
-            ("/proc/sys/kernel/sched_autogroup_enabled", "1"),
+            ("/proc/sys/kernel/sched_autogroup_enabled", "0"),
             ("/proc/sys/kernel/sched_min_task_util_for_boost", "15"),
             ("/proc/sys/kernel/sched_min_task_util_for_colocation", "0"),
             ("/proc/sys/kernel/sched_rt_runtime_us", "950000"),
@@ -44,9 +44,9 @@ impl SystemController {
             }
         }
 
-        // 2. RCU Expedited Synchronization
+        // 2. Normal RCU (avoid rcu_expedited IPI storms that wake idle CPUs in daily mode)
         let rcu_tunables = [
-            ("/sys/kernel/rcu_expedited", "1"),
+            ("/sys/kernel/rcu_expedited", "0"),
             ("/sys/module/rcupdate/parameters/rcu_cpu_stall_suppress", "1"),
         ];
 
@@ -90,7 +90,6 @@ impl SystemController {
         let panic_nodes = [
             ("/proc/sys/kernel/printk", "0 0 0 0"),
             ("/proc/sys/kernel/panic_on_oops", "0"),
-            ("/proc/sys/kernel/panic", "0"),
         ];
 
         for (path, val) in panic_nodes {
@@ -132,7 +131,8 @@ impl SystemController {
                     Self::write_opt(format!("{}/log_level_pwr", dbg), "0");
                 }
                 Self::write_opt("/sys/module/cpu_boost/parameters/sched_boost_on_input", "0");
-                Self::write_opt("/proc/sys/kernel/sched_walt_io_is_busy", "0");
+                Self::write_opt("/proc/sys/kernel/sched_walt_io_is_busy", "1");
+                Self::write_opt("/proc/sys/walt/sched_walt_io_is_busy", "1");
                 Self::write_opt("/proc/sys/kernel/sched_walt_cross_window_migration", "1");
                 // Keep MDP/DPU core_perf baseline dynamic; HardwareTranslator boosts only in Perf/Extreme.
                 Self::write_opt("/d/dri/0/debug/core_perf/perf_mode", "0");
@@ -145,7 +145,7 @@ impl SystemController {
             crate::hardware::detector::Vendor::Generic => {}
         }
         Self::write_opt("/sys/module/workqueue/parameters/power_efficient", "Y");
-        Self::write_opt("/proc/sys/kernel/sched_autogroup_enabled", "1");
+        Self::write_opt("/proc/sys/kernel/sched_autogroup_enabled", "0");
         count += Self::apply_universal_graphics_pipeline();
 
         format!("Universal system and kernel core optimizations applied ({} nodes written).", count)
@@ -376,7 +376,9 @@ impl SystemController {
         format!("{{\"state\":\"{}\"}}", state_str)
     }
 
-    /// Toggles aggressive Android Doze idle constants.
+    /// Toggles notification-safe Android Doze idle constants.
+    /// Keeps maintenance windows bounded (idle_to <= 1h, max_idle_to <= 2h, light_idle_to <= 10m)
+    /// so push notifications (FCM/WhatsApp/Telegram/Shopee) are never delayed across multi-hour sleep.
     pub fn set_doze(enabled: bool) -> String {
         if enabled {
             let _ = Command::new("dumpsys").args(["deviceidle", "enable"]).output();
@@ -384,9 +386,9 @@ impl SystemController {
                 "put",
                 "global",
                 "device_idle_constants",
-                "light_after_inactive_to=5000,light_pre_idle_to=30000,light_idle_to=1800000,light_max_idle_to=21600000,locating_to=10000,location_accuracy=500,inactive_to=30000,sensing_to=30000,motion_inactive_to=30000,idle_after_inactive_to=30000,idle_to=14400000,max_idle_to=43200000,quick_doze_delay_to=10000,min_time_to_alarm=600000",
+                "light_after_inactive_to=30000,light_pre_idle_to=30000,light_idle_to=600000,light_max_idle_to=1800000,locating_to=15000,location_accuracy=500,inactive_to=60000,sensing_to=60000,motion_inactive_to=60000,idle_after_inactive_to=60000,idle_to=3600000,max_idle_to=7200000,quick_doze_delay_to=30000,min_time_to_alarm=600000",
             ]).output();
-            "Aggressive Doze enabled (Deep sleep parameters expedited).".to_string()
+            "Notification-safe Doze enabled (Deep sleep active with timely sync windows).".to_string()
         } else {
             let _ = Command::new("settings").args(["delete", "global", "device_idle_constants"]).output();
             "Aggressive Doze disabled (Restored OEM default idle timers).".to_string()
@@ -472,6 +474,14 @@ impl SystemController {
     /// Triggers an instantaneous, debounced, hardware-level Wakeup Boost to absorb deep sleep wakeup stutter.
     pub fn wakeup_boost(duration_ms: u64) -> String {
         super::wakeup::run_wakeup_boost(duration_ms)
+    }
+
+    pub fn wakeup_boost_blocking(duration_ms: u64) -> String {
+        super::wakeup::run_wakeup_boost_blocking(duration_ms)
+    }
+
+    pub fn app_launch_boost(duration_ms: u64) -> String {
+        super::wakeup::run_app_launch_boost(duration_ms)
     }
 
     /// Bundles system diagnostics into a timestamped archive on /sdcard/Lynx/.

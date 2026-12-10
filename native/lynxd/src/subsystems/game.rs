@@ -39,11 +39,12 @@ impl GameController {
         SysfsReader::read_trimmed(path.as_ref()).ok().filter(|s| !s.is_empty())
     }
 
-    /// Computes MGLRU/tier-aware game-session swappiness (`5` on 8GB+ MGLRU, `10` on classic 8GB+,
-    /// `30` on <=4GB RAM) so active game anon allocations remain resident in RAM without ZRAM thrash.
+    /// Computes MGLRU/tier-aware game-session swappiness (`50` on classic <=4GB, `30` on MGLRU <=4GB,
+    /// `5` on 8GB+ MGLRU, `10` on classic 8GB+) so active game anon allocations remain resident
+    /// without starving clean file cache on classic LRU kernels.
     pub(crate) fn compute_game_swappiness(tier: &crate::hardware::DeviceTier) -> u32 {
         if tier.is_low_end_ram {
-            30
+            if tier.has_mglru { 30 } else { 50 }
         } else if tier.has_mglru {
             5
         } else {
@@ -140,8 +141,18 @@ impl GameController {
 
         // 4. Kernel Game Library Priority Injection (only on kernels exposing sched_lib_name)
         if Path::new("/proc/sys/kernel/sched_lib_name").exists() {
+            let cpu_cap = HardwareCapability::resolve_cpu();
+            let lib_topo = TopologyMasks::from_policies(&cpu_cap.policies, cpu_cap.total_cores);
+            let non_little = lib_topo.all_mask & !lib_topo.little_mask;
+            let lib_mask = if non_little != 0 {
+                non_little
+            } else if lib_topo.all_mask != 0 {
+                lib_topo.all_mask
+            } else {
+                255
+            };
             Self::write_opt("/proc/sys/kernel/sched_lib_name", GAME_LIBS);
-            Self::write_opt("/proc/sys/kernel/sched_lib_mask_force", "255");
+            Self::write_opt("/proc/sys/kernel/sched_lib_mask_force", lib_mask.to_string());
         }
 
         // 5. Audio Pipeline Safety: Preserve OEM/user audio policies to prevent
@@ -249,16 +260,38 @@ impl GameController {
             let peak_khz = verified_peak.as_ref().map(|e| e.freq_khz).unwrap_or(peak_mhz * 1000);
             Self::write_opt(MtkHardware::LYNX_GPU_MAX_KHZ, peak_khz.to_string());
 
+            let tier_gpu = crate::hardware::DeviceTier::cached_live();
+            let is_extreme_prof = ConfigStore::active_profile_name() == "extreme";
+            let target_floor_mhz = if is_extreme_prof {
+                peak_mhz
+            } else {
+                let target_mhz = (peak_mhz * tier_gpu.gpu_high_floor_percent()) / 100;
+                gpu.opp_table
+                    .iter()
+                    .filter(|e| e.freq_mhz >= target_mhz && e.freq_mhz <= peak_mhz)
+                    .min_by_key(|e| e.freq_mhz)
+                    .map(|e| e.freq_mhz)
+                    .unwrap_or_else(|| {
+                        gpu.available_freqs_mhz
+                            .iter()
+                            .copied()
+                            .filter(|&f| f >= target_mhz && f <= peak_mhz)
+                            .min()
+                            .unwrap_or(peak_mhz)
+                    })
+            };
+            let target_floor_khz = target_floor_mhz * 1000;
+
             // Apply universal GPU frequency boost ephemerally without mutating user config.json
-            crate::subsystems::GpuController::apply_freq_ephemeral(peak_mhz, Some(peak_mhz));
+            crate::subsystems::GpuController::apply_freq_ephemeral(target_floor_mhz, Some(peak_mhz));
 
             // Specialized MediaTek GED parameter bindings (Dynamic kHz & respects live OC ceiling)
             let final_upbound_khz = peak_khz;
 
             Self::write_opt(MtkHardware::GED_GPU_CUST_UPBOUND_FREQ, final_upbound_khz.to_string());
             Self::write_opt(MtkHardware::GED_GPU_CUST_BOOST_FREQ, peak_khz.to_string());
-            Self::write_opt(MtkHardware::GED_GPU_BOTTOM_FREQ, peak_khz.to_string());
-            Self::write_opt("/sys/module/ged/parameters/gpu_bottom_freq", peak_khz.to_string());
+            Self::write_opt(MtkHardware::GED_GPU_BOTTOM_FREQ, target_floor_khz.to_string());
+            Self::write_opt("/sys/module/ged/parameters/gpu_bottom_freq", target_floor_khz.to_string());
             Self::write_opt("/sys/module/ged/parameters/gpu_cust_boost_freq", peak_khz.to_string());
             Self::write_opt("/sys/module/ged/parameters/gpu_cust_upbound_freq", final_upbound_khz.to_string());
             Self::write_opt("/sys/module/ged/parameters/boost_upper_bound", "100");
@@ -333,15 +366,6 @@ impl GameController {
         MtkHardware::capture_and_disable_imax();
         Self::write_opt(MtkHardware::CPUFREQ_IMAX_THERMAL_PROTECT, "0");
         MtkHardware::boost_ddr_peak(true);
-        Self::write_opt(MtkHardware::FPSGO_BOOST_TA, "1");
-        Self::write_opt(MtkHardware::FPSGO_ULTRA_RESCUE, "1");
-        Self::write_opt("/sys/kernel/fpsgo/fbt/switch_idleprefer", "0");
-        Self::write_opt("/sys/kernel/fpsgo/fbt/enable_switch_down_throttle", "0");
-        Self::write_opt("/sys/kernel/fpsgo/common/gpu_block_boost", "1 1 -1");
-        Self::write_opt("/sys/kernel/fpsgo/common/force_onoff", "1");
-        Self::write_opt(MtkHardware::PPM_POLICY_STATUS, "9 1");
-        Self::write_opt(MtkHardware::PERFMGR_TA_BOOST, "60");
-        Self::write_opt(MtkHardware::PERFMGR_BIG_TASK_ROTATION, "1");
         let cap_for_irq = HardwareCapability::resolve();
         let topo_for_irq = TopologyMasks::from_policies(&cap_for_irq.cpu.policies, cap_for_irq.cpu.total_cores);
         Self::isolate_prime_cores_for_game(&topo_for_irq);
@@ -353,9 +377,19 @@ impl GameController {
         // Even when MountX protects SD disks during idle/compile/download, apply bounded low-latency
         // game overrides cleanly (with snapshot restore in game_off) so 1024KB/512 FIFO bloat never chokes gameplay.
         let mountx = crate::subsystems::IoController::detect_mountx();
+        let mountx_active = mountx.mountx_installed && mountx.active_bind_count > 0;
+        let kernel_ge_54 = SysfsReader::read_trimmed("/proc/sys/kernel/osrelease")
+            .ok()
+            .and_then(|r| {
+                let mut parts = r.split('.');
+                let maj = parts.next()?.parse::<u32>().ok()?;
+                let min = parts.next()?.parse::<u32>().ok()?;
+                Some(maj > 5 || (maj == 5 && min >= 4))
+            })
+            .unwrap_or(false);
         let storage = HardwareCapability::resolve_storage();
         for dev in &storage.devices {
-            if !dev.queue_path.is_dir() {
+            if !dev.queue_path.is_dir() || dev.name.contains("boot") || dev.name.contains("rpmb") {
                 continue;
             }
             let block = match dev.queue_path.parent() {
@@ -401,10 +435,14 @@ impl GameController {
                 continue;
             }
             if let Some(params) = crate::hardware::storage::StoragePolicy::profile_targets(dev, "performance") {
-                Self::apply_game_block_params(&dev.queue_path, &params);
-                Self::write_opt(dev.queue_path.join("nomerges"), "0");
                 let sched_candidates: &[&str] = match effective_type {
-                    crate::hardware::capability::BlockDeviceType::Emmc => &["bfq", "mq-deadline", "deadline", "none"],
+                    crate::hardware::capability::BlockDeviceType::Emmc => {
+                        if kernel_ge_54 {
+                            &["bfq", "mq-deadline", "deadline", "none"]
+                        } else {
+                            &["mq-deadline", "deadline", "bfq", "none"]
+                        }
+                    }
                     crate::hardware::capability::BlockDeviceType::Ufs
                     | crate::hardware::capability::BlockDeviceType::Nvme => &["ssg", "none", "mq-deadline", "deadline", "kyber", "bfq", "noop"],
                     crate::hardware::capability::BlockDeviceType::Sd => &["mq-deadline", "deadline", "bfq", "noop", "none"],
@@ -417,6 +455,8 @@ impl GameController {
                         Self::write_opt(dev.queue_path.join("iosched/boost_sync_read"), "1");
                     }
                 }
+                Self::apply_game_block_params(&dev.queue_path, &params);
+                Self::write_opt(dev.queue_path.join("nomerges"), "0");
                 if effective_type == crate::hardware::capability::BlockDeviceType::Ufs {
                     Self::write_opt(Path::new("/sys/devices/platform/bootdevice/clkgate_enable"), "0");
                 }
@@ -446,7 +486,7 @@ impl GameController {
             mem.total_ram_mb,
             primary_type,
             has_emmc && !has_ufs,
-            mountx.is_detected,
+            mountx_active,
             mem.mglru_supported,
             Path::new("/proc/sys/vm/extra_free_kbytes").exists(),
         )
@@ -489,7 +529,9 @@ impl GameController {
         Self::write_opt("/proc/sys/vm/watermark_boost_factor", "0");
         Self::write_opt("/proc/sys/vm/extfrag_threshold", "750");
         Self::write_opt("/proc/sys/vm/compact_unevictable_allowed", "0");
-        Self::ensure_unfragmented_normal_zone();
+        if !tier.is_emmc_primary && !tier.is_low_end_ram {
+            Self::ensure_unfragmented_normal_zone();
+        }
         Self::write_opt("/proc/sys/vm/min_free_kbytes", vm.min_free_kbytes.to_string());
         Self::write_opt("/proc/sys/vm/watermark_scale_factor", vm.watermark_scale_factor.to_string());
         Self::write_opt("/proc/sys/vm/extra_free_kbytes", vm.extra_free_kbytes.to_string());
@@ -504,7 +546,7 @@ impl GameController {
         crate::subsystems::zram::ZramController::disable_swap_readahead();
         Self::write_opt("/proc/sys/vm/stat_interval", "20");
 
-        if mountx.mountx_installed || mountx.is_detected {
+        if mountx_active {
             let _ = std::fs::write("/dev/lynx_mountx_active", "1\n");
         } else {
             let _ = std::fs::remove_file("/dev/lynx_mountx_active");
@@ -594,13 +636,12 @@ impl GameController {
                     ));
                 }
                 GameEntryMemAction::FullEvict => {
-                    let _ = Command::new("am").arg("kill-all").output();
                     let evicted = crate::subsystems::MemoryController::evict_cached_processes_with_min_adj(
                         protected_pkg.as_deref(),
                         900,
                     );
                     Logger::info(format!(
-                        "[GAME-ENTRY] Tight RAM/swap (Avail={}MB, SwapFree={}MB) -> am kill-all + evicted {} cached processes.",
+                        "[GAME-ENTRY] Tight RAM/swap (Avail={}MB, SwapFree={}MB) -> evicted {} cached processes (protected messaging/GMS/launchers).",
                         mem_avail / 1024,
                         swap_free / 1024,
                         evicted
@@ -905,7 +946,7 @@ impl GameController {
         Self::write_opt("/proc/gpufreqv2/gpufreq_power_limited", "ignore_thermal_protect 0");
         Self::write_opt("/proc/gpufreqv2/gpufreq_power_limited", "ignore_pbm_limited 0");
         Self::write_opt("/sys/kernel/ged/hal/gpu_boost_level", "0");
-        Self::write_opt("/sys/kernel/ged/hal/dvfs_loading_mode", "0");
+        Self::write_opt("/sys/kernel/ged/hal/dvfs_loading_mode", "1");
 
         // Reset MediaTek GED, FPSGO, and PPM Hooks completely (zero game-mode residue; sol_game_pid cleared upfront)
         LAST_GX_TOP_PID.store(0, std::sync::atomic::Ordering::Relaxed);
@@ -945,7 +986,11 @@ impl GameController {
         Self::write_opt(MtkHardware::FPSGO_FBT_THRM_TEMP_TH, "65");
         Self::write_opt(MtkHardware::FPSGO_FBT_THRM_LIMIT_CPU, "1");
         Self::write_opt(MtkHardware::FBT_CPU_RESCUE_SECOND, "0");
+        Self::write_opt(MtkHardware::FBT_CPU_RESCUE_PERCENT, "0");
+        Self::write_opt(MtkHardware::FBT_CPU_CM_BIG_CAP, "100");
+        Self::write_opt(MtkHardware::FBT_CPU_BHR_OPP, "1");
         Self::write_opt(MtkHardware::FBT_CPU_GCC_ENABLE, "0");
+        Self::write_opt("/proc/sys/kernel/sol_game_boost", "0");
 
         Self::write_opt(MtkHardware::PPM_POLICY_STATUS, "9 0");
         Self::write_opt(MtkHardware::PERFMGR_TA_BOOST, "10");
@@ -967,9 +1012,9 @@ impl GameController {
             Self::write_opt(entry.join("js_ctx_scheduling_mode"), "1");
             crate::subsystems::GpuController::sync_mali_mempool_dir(&entry, mali_4k, mali_2m);
         }
-        Self::write_opt("/sys/kernel/ged/hal/dvfs_margin_value", "0");
+        Self::write_opt("/sys/kernel/ged/hal/dvfs_margin_value", "25");
         Self::write_opt("/sys/kernel/ged/hal/timer_base_dvfs_margin", "0");
-        Self::write_opt("/sys/kernel/ged/hal/loading_base_dvfs_step", "1");
+        Self::write_opt("/sys/kernel/ged/hal/loading_base_dvfs_step", "5");
         Self::write_opt(MtkHardware::LYNX_THERMAL_SILENCER, "0");
         MtkHardware::restore_orig_imax();
         Self::write_opt(MtkHardware::CPUFREQ_IMAX_THERMAL_PROTECT, "1");
@@ -993,20 +1038,29 @@ impl GameController {
                 }
             }
         }
+        let tier = crate::hardware::DeviceTier::detect_live();
         if let Ok(entries) = fs::read_dir("/sys/fs/f2fs") {
             for entry in entries.flatten() {
                 let p = entry.path();
                 if p.is_dir() && entry.file_name() != "features" {
                     Self::write_opt(p.join("ram_thresh"), "10");
-                    Self::write_opt(p.join("discard_granularity"), "16");
+                    Self::write_opt(p.join("ipu_policy"), "2");
+                    Self::write_opt(p.join("max_victim_search"), "16");
+                    Self::write_opt(
+                        p.join("discard_granularity"),
+                        if tier.is_emmc_primary { "64" } else { "16" },
+                    );
                 }
             }
         }
 
         // Restore Virtual Memory & VFS Cache according to device hardware tier
         Self::set_wifi_low_latency(false);
-        let tier = crate::hardware::DeviceTier::detect_live();
         let vm = tier.vm_profile_targets("balance");
+        let eff_min_free = crate::hardware::DeviceTier::compute_min_free_kbytes_for_storage(
+            tier.total_ram_mb,
+            tier.is_emmc_primary,
+        );
         Self::write_opt("/proc/sys/vm/vfs_cache_pressure", vm.vfs_cache_pressure.to_string());
         let restored_swap = fs::read_to_string("/dev/lynx_orig_game_swappiness")
             .ok()
@@ -1017,7 +1071,12 @@ impl GameController {
         if Path::new("/sys/kernel/mm/lru_gen/min_ttl_ms").exists() {
             Self::write_opt("/sys/kernel/mm/lru_gen/min_ttl_ms", "0");
         }
-        Self::write_opt("/proc/sys/vm/min_free_kbytes", vm.min_free_kbytes.to_string());
+        Self::write_opt("/proc/sys/vm/min_free_kbytes", eff_min_free.to_string());
+        if let Some((bg_b, fg_b)) = tier.dirty_bytes_caps("balance") {
+            Self::write_opt("/proc/sys/vm/dirty_background_bytes", bg_b.to_string());
+            Self::write_opt("/proc/sys/vm/dirty_bytes", fg_b.to_string());
+        }
+        Self::write_opt("/proc/sys/vm/stat_interval", "1");
         Self::write_opt("/proc/sys/vm/extra_free_kbytes", vm.extra_free_kbytes.to_string());
         Self::write_opt("/proc/sys/vm/watermark_scale_factor", vm.watermark_scale_factor.to_string());
         Self::write_opt("/proc/sys/vm/watermark_boost_factor", "0");
@@ -1034,8 +1093,14 @@ impl GameController {
         Self::write_opt(QcomHardware::KGSL_IDLE_TIMER, "80");
         Self::write_opt(QcomHardware::KGSL_THROTTLING, "1");
         Self::write_opt(QcomHardware::KGSL_THERMAL_PWRLEVEL, "0");
+        Self::write_opt(QcomHardware::KGSL_PMQOS_ACTIVE_LATENCY, "100");
         Self::write_opt(QcomHardware::KGSL_ADRENOBOOST, "0");
         Self::write_opt("/sys/class/kgsl/kgsl-3d0/adrenoboost", "0");
+        Self::write_opt(QcomHardware::KGSL_BUS_SPLIT, "1");
+        Self::write_opt(QcomHardware::KGSL_FORCE_BUS_ON, "0");
+        Self::write_opt(QcomHardware::KGSL_FORCE_CLK_ON, "0");
+        Self::write_opt(QcomHardware::KGSL_FORCE_RAIL_ON, "0");
+        Self::write_opt(QcomHardware::KGSL_GPU_LLC_SLICE, "0");
         Self::write_opt(QcomHardware::KGSL_SPTP_PC, "1");
         Self::write_opt(QcomHardware::KGSL_SKIPSAVERESTORE, "0");
         Self::write_opt(QcomHardware::KGSL_WAKE_NICE, "0");
@@ -1044,6 +1109,7 @@ impl GameController {
         Self::write_opt(QcomHardware::SCHED_UPMIGRATE, "85 95");
         Self::write_opt(QcomHardware::SCHED_DOWNMIGRATE, "65 85");
         Self::write_opt(QcomHardware::SCHED_BOOST, "0");
+        Self::write_opt(QcomHardware::SCHED_WALT_ROTATE_BIG_TASKS, "0");
         Self::write_opt(QcomHardware::SCHED_MIN_TASK_UTIL_FOR_BOOST, "15");
 
         // Dynamic Core Control Reset across any cluster topology
@@ -1284,7 +1350,7 @@ impl GameController {
     pub(crate) fn prioritize_surfaceflinger(nice: i32) {
         let cap = HardwareCapability::resolve();
         let topo = TopologyMasks::from_policies(&cap.cpu.policies, cap.cpu.total_cores);
-        let is_gaming = nice <= -10;
+        let is_gaming = nice <= -16;
         let non_prime_mask = if !topo.prime_cores.is_empty() && topo.all_mask != 0 {
             let prime_mask: u64 = topo
                 .prime_cores
@@ -1527,9 +1593,9 @@ impl GameController {
             let (mask, nice, rt_io, idle_io) = match t.role {
                 ThreadRole::RenderBackend | ThreadRole::MainGameLoop => (worker_mask, -16, true, false),
                 ThreadRole::GpuShaderCompiler => (shader_compiler_mask, shader_compiler_nice, true, false),
-                ThreadRole::AssetStreamLoader => (topo.all_mask, -11, true, false),
-                ThreadRole::EngineHeavyWorker => (topo.all_mask, -12, true, false),
-                ThreadRole::GpuDriverWorker => (topo.all_mask, -12, false, false),
+                ThreadRole::AssetStreamLoader => (worker_mask, -11, true, false),
+                ThreadRole::EngineHeavyWorker => (worker_mask, -12, true, false),
+                ThreadRole::GpuDriverWorker => (worker_mask, -12, false, false),
                 ThreadRole::AudioRealtime => (topo.little_mask.max(1), -12, false, false),
                 ThreadRole::AntiCheatSafe => (worker_mask, 0, false, false),
                 ThreadRole::ActiveGeneric => (worker_mask, 0, false, false),
@@ -1554,21 +1620,25 @@ impl GameController {
             Self::offload_kswapd_kcompactd(&topo, true);
             Self::pin_self_to_little(topo.little_mask);
 
-            // Trigger asynchronous Ahead-Of-Time (AOT) machine code compilation ONCE per PID if not already 'speed'
-            if let Ok(cmd_bytes) = fs::read(format!("/proc/{}/cmdline", pid)) {
-                let cmd_str = String::from_utf8_lossy(&cmd_bytes);
-                let pkg = cmd_str.split('\0').next().unwrap_or("").trim().to_string();
-                if !pkg.is_empty() && !pkg.starts_with('/') && pkg.contains('.') {
-                    std::thread::spawn(move || {
-                        let dump = Command::new("dumpsys").args(&["package", &pkg]).output().ok();
-                        let already_speed = dump.map(|d| {
-                            let s = String::from_utf8_lossy(&d.stdout);
-                            s.contains("status=speed]")
-                        }).unwrap_or(false);
-                        if !already_speed {
-                            let _ = Command::new("cmd").args(&["package", "compile", "-m", "speed", &pkg]).output();
-                        }
-                    });
+            // Trigger asynchronous Ahead-Of-Time (AOT) machine code compilation ONCE per PID only on
+            // higher-RAM/UFS devices so mid-game dex2oat never starves 2-4GB RAM or half-duplex eMMC I/O.
+            let tier = crate::hardware::DeviceTier::cached_live();
+            if !tier.is_low_end_ram && !tier.is_emmc_primary {
+                if let Ok(cmd_bytes) = fs::read(format!("/proc/{}/cmdline", pid)) {
+                    let cmd_str = String::from_utf8_lossy(&cmd_bytes);
+                    let pkg = cmd_str.split('\0').next().unwrap_or("").trim().to_string();
+                    if !pkg.is_empty() && !pkg.starts_with('/') && pkg.contains('.') {
+                        std::thread::spawn(move || {
+                            let dump = Command::new("dumpsys").args(&["package", &pkg]).output().ok();
+                            let already_speed = dump.map(|d| {
+                                let s = String::from_utf8_lossy(&d.stdout);
+                                s.contains("status=speed]")
+                            }).unwrap_or(false);
+                            if !already_speed {
+                                let _ = Command::new("cmd").args(&["package", "compile", "-m", "speed", &pkg]).output();
+                            }
+                        });
+                    }
                 }
             }
         }
@@ -2921,6 +2991,10 @@ mod tests {
         low_4g.is_low_end_ram = true;
         low_4g.has_mglru = true;
         assert_eq!(GameController::compute_game_swappiness(&low_4g), 30);
+
+        let mut low_4g_classic = low_4g.clone();
+        low_4g_classic.has_mglru = false;
+        assert_eq!(GameController::compute_game_swappiness(&low_4g_classic), 50);
 
         assert_eq!(GameController::compute_sol_game_boost(30), 512);
         assert_eq!(GameController::compute_sol_game_boost(70), 716);

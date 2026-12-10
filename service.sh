@@ -43,11 +43,14 @@ fi
         done
     done
 
-    # Respect user DevOpts Window Blurs preference (off | auto | oem) — never clobber 'oem'/'auto'
-    BLURS_MODE=$(cat /data/adb/lynx/devopts_blurs_mode 2>/dev/null | tr -d '\r\n ')
-    if [ -z "$BLURS_MODE" ] || [ "$BLURS_MODE" = "off" ]; then
-        [ "$(settings get global disable_window_blurs 2>/dev/null)" != "1" ] && settings put global disable_window_blurs 1 2>/dev/null
-        setprop persist.sys.sf.disable_blurs 1 2>/dev/null
+    # Respect Dormant first-boot safety & user DevOpts Window Blurs preference
+    ACTIVE_PROF=$(grep -o '"active_profile"[[:space:]]*:[[:space:]]*"[^"]*"' "$MODPATH/config.json" 2>/dev/null | head -n1 | cut -d'"' -f4)
+    if [ "$ACTIVE_PROF" != "dormant" ]; then
+        BLURS_MODE=$(cat /data/adb/lynx/devopts_blurs_mode 2>/dev/null | tr -d '\r\n ')
+        if [ "$BLURS_MODE" = "off" ]; then
+            [ "$(settings get global disable_window_blurs 2>/dev/null)" != "1" ] && settings put global disable_window_blurs 1 2>/dev/null
+            setprop persist.sys.sf.disable_blurs 1 2>/dev/null
+        fi
     fi
 
     # Universal Haptic & Vibrator strength restore (opt-in via Lynx Companion)
@@ -146,10 +149,10 @@ fi
         RPS_ENTRIES=8192
     fi
 
-    # Android DNS caching & data stall timeout threshold (TCP/UDP sysctls are applied natively by lynxd boot)
+    # Android DNS caching (TCP/UDP sysctls, qdisc & push-safe network params are managed by lynxd boot
+    # so OEM baseline capture in NetworkController stays completely clean)
     setprop net.dns_cache_size 1024 2>/dev/null
     setprop net.dns_cache_ttl 7200 2>/dev/null
-    setprop persist.device_config.connectivity.data_stall_consecutive_dns_timeout_threshold 3 2>/dev/null
 
     # Dynamic Interface Queue Enumeration (Wi-Fi, Cellular RMNET/CCCI, Ethernet, USB)
     for if_path in /sys/class/net/*; do
@@ -174,22 +177,6 @@ fi
         for tx in "$if_path"/queues/tx-*; do
             [ -f "$tx/xps_cpus" ] && echo "$RPS_HEX" > "$tx/xps_cpus" 2>/dev/null
         done
-        [ -f "$if_path/gro_flush_timeout" ] && echo 0 > "$if_path/gro_flush_timeout" 2>/dev/null
-        case "$iface" in
-            wlan*|wlp*|mlan*|eth*|rmnet*|ccmni*)
-                echo fq_codel > /proc/sys/net/core/default_qdisc 2>/dev/null
-                TX_CNT=0
-                for tx in "$if_path"/queues/tx-*; do
-                    [ -d "$tx" ] && TX_CNT=$(( TX_CNT + 1 ))
-                done
-                if [ "$TX_CNT" -gt 1 ]; then
-                    tc qdisc del dev "$iface" root 2>/dev/null
-                    tc qdisc replace dev "$iface" root mq 2>/dev/null
-                else
-                    tc qdisc replace dev "$iface" root fq_codel 2>/dev/null
-                fi
-                ;;
-        esac
     done
 ) &
 

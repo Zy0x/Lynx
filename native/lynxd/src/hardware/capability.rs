@@ -262,8 +262,6 @@ impl HardwareCapability {
             }
         }
 
-        let total_policies = present_indices.len();
-
         for (ord, &idx) in present_indices.iter().enumerate() {
             let pol_dir = format!("/sys/devices/system/cpu/cpufreq/policy{}", idx);
             let pol_path = PathBuf::from(&pol_dir);
@@ -307,14 +305,14 @@ impl HardwareCapability {
                 .unwrap_or(max_freq);
 
             let mut gov_tunable_dirs = Vec::new();
-            for gname in &["schedutil", "walt", "sugov_ext"] {
+            for gname in &["schedutil", "walt", "sugov_ext", "interactive", "ondemand"] {
                 let gpath = pol_path.join(gname);
                 if gpath.is_dir() {
                     gov_tunable_dirs.push(gpath);
                 }
             }
             if gov_tunable_dirs.is_empty() {
-                for gname in &["schedutil", "walt", "sugov_ext"] {
+                for gname in &["schedutil", "walt", "sugov_ext", "interactive", "ondemand"] {
                     let global_gpath = Path::new("/sys/devices/system/cpu/cpufreq").join(gname);
                     if global_gpath.is_dir() {
                         gov_tunable_dirs.push(global_gpath);
@@ -322,21 +320,7 @@ impl HardwareCapability {
                 }
             }
 
-            let role = if total_policies <= 1 {
-                "Kluster Utama".to_string()
-            } else if total_policies == 2 {
-                if ord == 0 {
-                    "Efisiensi Little".to_string()
-                } else {
-                    "Performa Big".to_string()
-                }
-            } else if ord == 0 {
-                "Efisiensi Little".to_string()
-            } else if ord == total_policies - 1 {
-                "Prime Super".to_string()
-            } else {
-                "Performa Mid".to_string()
-            };
+            let role = "Kluster Utama".to_string();
 
             let is_locked = Self::is_node_readonly(&pol_path.join("scaling_max_freq"));
 
@@ -356,6 +340,37 @@ impl HardwareCapability {
                 current_max_freq,
                 is_locked,
             });
+        }
+
+        // Classify cluster roles strictly by frequency tier rank rather than policy index,
+        // so reverse-ordered SoCs (e.g., SD435/MSM8940 where policy0 is Big and policy4 is Little)
+        // never get Little and Big roles inverted while preserving physical mtk_cluster_index.
+        if policies.len() > 1 {
+            let mut distinct_max: Vec<u64> = policies.iter().map(|p| p.max_freq).collect();
+            distinct_max.sort_unstable();
+            distinct_max.dedup();
+            let tier_count = distinct_max.len();
+            for p in &mut policies {
+                let rank = distinct_max
+                    .iter()
+                    .position(|&f| f == p.max_freq)
+                    .unwrap_or(0);
+                p.role = if tier_count <= 1 {
+                    "Kluster Utama".to_string()
+                } else if tier_count == 2 {
+                    if rank == 0 {
+                        "Efisiensi Little".to_string()
+                    } else {
+                        "Performa Big".to_string()
+                    }
+                } else if rank == 0 {
+                    "Efisiensi Little".to_string()
+                } else if rank + 1 == tier_count {
+                    "Prime Super".to_string()
+                } else {
+                    "Performa Mid".to_string()
+                };
+            }
         }
 
         CpuCapability {
@@ -386,6 +401,7 @@ impl HardwareCapability {
             "/sys/class/kgsl/kgsl-3d0/gpu_available_frequencies",
             "/sys/class/kgsl/kgsl-3d0/freq_table_mhz",
             "/sys/class/kgsl/kgsl-3d0/devfreq/available_frequencies",
+            "/sys/devices/platform/soc/3d00000.qcom,kgsl-3d0/devfreq/3d00000.qcom,kgsl-3d0/available_frequencies",
             "/sys/devices/platform/soc/5000000.qcom,kgsl-3d0/devfreq/5000000.qcom,kgsl-3d0/available_frequencies",
         ];
 
@@ -498,16 +514,7 @@ impl HardwareCapability {
             }
         }
 
-        // 4. Overclock (OC) ground truth for Qualcomm Adreno 512 / SDM660 (San-Kernel-Aegis / lavender)
-        // If binsoc node exists in device-tree, the kernel explicitly contains OC powerlevel bins up to 750 MHz!
-        let has_binsoc = Path::new("/proc/device-tree/soc/qcom,kgsl-3d0@5000000/qcom,gpu-pwrlevel-binsoc").is_dir()
-            || Path::new("/proc/device-tree/soc/qcom,kgsl-3d0/qcom,gpu-pwrlevel-binsoc").is_dir();
-        if has_binsoc {
-            freqs_set.insert(750);
-            freqs_set.insert(700);
-            freqs_set.insert(647);
-        }
-
+        // 4. Rely strictly on probed sysfs & DT OPP tables without fabricating unverified OC clocks.
         let mut available_freqs_mhz: Vec<u64> = freqs_set.into_iter().collect();
         available_freqs_mhz.sort_unstable();
 
@@ -581,10 +588,10 @@ impl HardwareCapability {
                         "{{\"vendor\":\"Qualcomm Adreno\",\"cur_freq_mhz\":{},\"min_freq_mhz\":{},\"max_freq_mhz\":{},\"num_pwrlevels\":{},\"avail_freqs\":{:?}}}\n",
                         cur_freq_mhz, min_freq_mhz, max_freq_mhz, num_pwrlevels, available_freqs_mhz
                     );
-                    let diag_path = Path::new("/data/local/tmp/lynxd_gpu_diag.json");
+                    let diag_path = Path::new("/dev/lynxd_gpu_diag.json");
                     if std::fs::write(diag_path, &diag).is_ok() {
                         use std::os::unix::fs::PermissionsExt;
-                        let _ = std::fs::set_permissions(diag_path, std::fs::Permissions::from_mode(0o666));
+                        let _ = std::fs::set_permissions(diag_path, std::fs::Permissions::from_mode(0o644));
                     }
                 });
             }
@@ -635,6 +642,9 @@ impl HardwareCapability {
                     freq_khz: true_max_mhz * 1000,
                     freq_mhz: true_max_mhz,
                 });
+                for (i, entry) in opp_table.iter_mut().enumerate() {
+                    entry.index = i;
+                }
                 available_freqs_mhz.push(true_max_mhz);
                 available_freqs_mhz.sort_unstable();
                 available_freqs_mhz.dedup();
@@ -1081,17 +1091,42 @@ impl HardwareCapability {
     pub fn resolve_scheduler() -> SchedulerCapability {
         let uclamp_min = PathBuf::from("/proc/sys/kernel/sched_util_clamp_min");
         let uclamp_max = PathBuf::from("/proc/sys/kernel/sched_util_clamp_max");
-        let top_app_uclamp = PathBuf::from("/dev/cpuset/top-app/cpu.uclamp.min");
+
+        let top_app_uclamp_min = [
+            "/dev/cpuctl/top-app/cpu.uclamp.min",
+            "/dev/cpuset/top-app/cpu.uclamp.min",
+            "/sys/fs/cgroup/top-app/cpu.uclamp.min",
+        ]
+        .iter()
+        .map(PathBuf::from)
+        .find(|p| p.exists());
 
         let uclamp_min_node = if uclamp_min.exists() { Some(uclamp_min) } else { None };
         let uclamp_max_node = if uclamp_max.exists() { Some(uclamp_max) } else { None };
-        let top_app_uclamp_min = if top_app_uclamp.exists() { Some(top_app_uclamp) } else { None };
 
-        let mut uclamp_max_scale = 1024u32;
-        if let Ok(s) = SysfsReader::read_trimmed("/dev/cpuset/top-app/cpu.uclamp.max") {
-            if let Ok(v) = s.parse::<u32>() {
-                if v == 100 {
-                    uclamp_max_scale = 100;
+        // GKI cgroup v2 (`cpu.uclamp.min` under `/dev/cpuctl` or `/sys/fs/cgroup`) uses 0..100 percent
+        // (and `cpu.uclamp.max` reports "max" or "100.00"), whereas legacy EAS backports use 0..1024.
+        let mut uclamp_max_scale = if top_app_uclamp_min
+            .as_ref()
+            .and_then(|p| p.to_str())
+            .is_some_and(|s| s.starts_with("/dev/cpuctl/") || s.starts_with("/sys/fs/cgroup/"))
+        {
+            100u32
+        } else {
+            1024u32
+        };
+        if let Some(ref min_path) = top_app_uclamp_min {
+            if let Some(max_path) = min_path.parent().map(|dir| dir.join("cpu.uclamp.max")) {
+                if let Ok(s) = SysfsReader::read_trimmed(&max_path) {
+                    if s.eq_ignore_ascii_case("max") {
+                        uclamp_max_scale = 100;
+                    } else if let Ok(v) = s.parse::<u32>() {
+                        if v == 100 {
+                            uclamp_max_scale = 100;
+                        } else if v == 1024 {
+                            uclamp_max_scale = 1024;
+                        }
+                    }
                 }
             }
         }

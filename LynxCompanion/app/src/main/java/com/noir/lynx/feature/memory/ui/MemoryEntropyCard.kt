@@ -37,6 +37,7 @@ import com.noir.lynx.designsystem.theme.*
 @Composable
 fun MemoryEntropyCard(
     memoryEntropy: MemoryEntropyInfo,
+    isHydrated: Boolean = true,
     onApplyEntropy: (readThresh: Int, writeThresh: Int) -> Unit,
     onApplyLmkPreset: (preset: String) -> Unit,
     onApplyCustomLmkMb: (tiersMb: List<Int>) -> Unit,
@@ -50,7 +51,8 @@ fun MemoryEntropyCard(
     val writeMax = maxOf(128, poolSize)
 
     var showCustomLmkDialog by remember { mutableStateOf(false) }
-    val primary = MaterialTheme.colorScheme.primary
+    val colorScheme = MaterialTheme.colorScheme
+    val primary = colorScheme.primary
 
     if (showCustomLmkDialog) {
         CustomLmkMinfreeDialog(
@@ -68,178 +70,243 @@ fun MemoryEntropyCard(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // ── Card 1: Memory Pressure & Process Kill Engine (PSI / LMK) ──
-        LynxCard(
-            title = "Low Memory Killer (LMK / LMKD)",
-            subtitle = "Pengatur batas penutupan aplikasi latar saat RAM hampir penuh",
-            icon = Icons.Default.Security,
-            accentColor = primary,
-            action = {
-                val badgeText = when {
-                    !memoryEntropy.isLmkLegacySupported -> "LMKD USERSPACE"
-                    memoryEntropy.isLmkWritable -> "MINFREE AKTIF"
-                    else -> "READ-ONLY"
-                }
-                val isMinfreeActive = memoryEntropy.isLmkLegacySupported && memoryEntropy.isLmkWritable
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = if (isMinfreeActive) primary.copy(alpha = 0.12f) else BgElevated,
-                    border = BorderStroke(
-                        0.8.dp,
-                        if (isMinfreeActive) primary.copy(alpha = 0.30f) else BorderSubtle
-                    )
-                ) {
-                    Text(
-                        text = badgeText,
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isMinfreeActive) primary else TextSecondary,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                    )
-                }
-            }
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (memoryEntropy.psiMemorySomeAvg10.isNotBlank() || memoryEntropy.psiMemoryFullAvg10.isNotBlank()) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = BgElevated,
-                        border = BorderStroke(0.6.dp, BorderSubtle),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = "PSI Memory Stall (10 Detik)",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = TextPrimary
-                                )
-                                Text(
-                                    text = "Persentase waktu aplikasi tertahan menunggu alokasi RAM",
-                                    fontSize = 11.sp,
-                                    color = TextTertiary
-                                )
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                if (memoryEntropy.psiMemorySomeAvg10.isNotBlank()) {
-                                    val someVal = memoryEntropy.psiMemorySomeAvg10.toFloatOrNull() ?: 0f
-                                    PsiPill(
-                                        label = "Some ${memoryEntropy.psiMemorySomeAvg10}%",
-                                        isHighPressure = someVal >= 15f
-                                    )
-                                }
-                                if (memoryEntropy.psiMemoryFullAvg10.isNotBlank()) {
-                                    val fullVal = memoryEntropy.psiMemoryFullAvg10.toFloatOrNull() ?: 0f
-                                    PsiPill(
-                                        label = "Full ${memoryEntropy.psiMemoryFullAvg10}%",
-                                        isHighPressure = fullVal >= 5f
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+        val hasPsi = memoryEntropy.psiMemorySomeAvg10.isNotBlank() ||
+            memoryEntropy.psiMemoryFullAvg10.isNotBlank()
+        val hasLegacyLmkContent = memoryEntropy.isLmkLegacySupported &&
+            (memoryEntropy.minfreeMb.isNotEmpty() || memoryEntropy.isLmkWritable)
 
-                if (!memoryEntropy.isLmkLegacySupported) {
+        if (!hasPsi && !hasLegacyLmkContent) {
+            // Compact 1-row LMKD/LMK status bar when neither PSI telemetry nor tunable legacy minfree exist
+            val statusLabel = when {
+                !isHydrated -> "Memindai..."
+                !memoryEntropy.isLmkLegacySupported -> "LMKD Userspace"
+                else -> "Read-Only"
+            }
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = colorScheme.surfaceContainerLow,
+                border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.65f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = BgSurfaceLowest,
-                        border = BorderStroke(0.6.dp, BorderSubtle),
-                        modifier = Modifier.fillMaxWidth()
+                        border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Security,
+                                contentDescription = null,
+                                tint = primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
                     ) {
                         Text(
-                            text = "Pembersihan aplikasi latar dikelola otomatis oleh daemon LMKD userspace berbasis tekanan memori (PSI).",
+                            text = "Low Memory Killer",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (!memoryEntropy.isLmkLegacySupported) {
+                                "Dikelola otomatis oleh daemon LMKD sistem"
+                            } else {
+                                "Node minfree kernel dikunci read-only"
+                            },
                             fontSize = 11.sp,
-                            color = TextSecondary,
-                            lineHeight = 15.sp,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                            color = colorScheme.onSurfaceVariant
                         )
                     }
+                    Surface(
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        color = BgSurfaceLowest,
+                        border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f))
+                    ) {
+                        Text(
+                            text = statusLabel,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextSecondary,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+        } else {
+            LynxCard(
+                title = "Low Memory Killer",
+                subtitle = if (!memoryEntropy.isLmkLegacySupported) {
+                    "Dikelola LMKD userspace berbasis tekanan memori (PSI)"
                 } else {
-                    if (memoryEntropy.minfreeMb.isNotEmpty()) {
+                    "Pengelolaan batas memori aplikasi latar oleh kernel"
+                },
+                icon = Icons.Default.Security,
+                accentColor = primary,
+                action = {
+                    val badgeText = when {
+                        !memoryEntropy.isLmkLegacySupported -> "LMKD Userspace"
+                        memoryEntropy.isLmkWritable -> "Minfree Aktif"
+                        else -> "Read-Only"
+                    }
+                    val isMinfreeActive = memoryEntropy.isLmkLegacySupported && memoryEntropy.isLmkWritable
+                    Surface(
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        color = if (isMinfreeActive) primary.copy(alpha = 0.14f) else BgSurfaceLowest,
+                        border = BorderStroke(
+                            0.7.dp,
+                            if (isMinfreeActive) primary.copy(alpha = 0.45f) else colorScheme.outlineVariant.copy(alpha = 0.7f)
+                        )
+                    ) {
+                        Text(
+                            text = badgeText,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isMinfreeActive) primary else TextSecondary,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (hasPsi) {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = BgElevated,
-                            border = BorderStroke(0.6.dp, BorderSubtle),
+                            shape = RoundedCornerShape(12.dp),
+                            color = BgSurfaceLowest,
+                            border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(
-                                    text = "LMK Minfree (6 Kategori Prioritas Aplikasi)",
-                                    fontSize = 11.sp,
-                                    color = TextSecondary
-                                )
-                                Text(
-                                    text = memoryEntropy.minfreeMb.joinToString(" • ") { "${it}M" },
-                                    fontSize = 12.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold,
-                                    color = primary
-                                )
-                            }
-                        }
-                    }
-
-                    if (memoryEntropy.isLmkWritable) {
-                        val activePreset = remember(memoryEntropy.minfreeMb) {
-                            when (memoryEntropy.minfreeMb) {
-                                listOf(72, 90, 108, 126, 216, 315) -> "conservative"
-                                listOf(72, 90, 108, 144, 256, 360) -> "balanced"
-                                listOf(72, 90, 108, 168, 280, 392) -> "gaming"
-                                listOf(72, 90, 126, 192, 315, 456) -> "aggressive"
-                                else -> "custom"
-                            }
-                        }
-
-                        val lmkOptions = listOf(
-                            "conservative" to "Multitasking",
-                            "balanced" to "Seimbang",
-                            "gaming" to "Mode Gaming",
-                            "aggressive" to "Lega Maksimal"
-                        )
-
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            lmkOptions.chunked(2).forEach { pair ->
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "PSI Memory Stall (10 Detik)",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Persentase waktu aplikasi tertahan menunggu alokasi RAM",
+                                        fontSize = 11.sp,
+                                        color = colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    pair.forEach { (key, label) ->
-                                        MemoryOptionChip(
-                                            label = label,
-                                            selected = activePreset == key,
-                                            accentColor = primary,
-                                            onClick = { onApplyLmkPreset(key) },
+                                    if (memoryEntropy.psiMemorySomeAvg10.isNotBlank()) {
+                                        val someVal = memoryEntropy.psiMemorySomeAvg10.toFloatOrNull() ?: 0f
+                                        PsiMetricTile(
+                                            title = "Stall Parsial (Some)",
+                                            value = "${memoryEntropy.psiMemorySomeAvg10}%",
+                                            isHighPressure = someVal >= 15f,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    if (memoryEntropy.psiMemoryFullAvg10.isNotBlank()) {
+                                        val fullVal = memoryEntropy.psiMemoryFullAvg10.toFloatOrNull() ?: 0f
+                                        PsiMetricTile(
+                                            title = "Stall Penuh (Full)",
+                                            value = "${memoryEntropy.psiMemoryFullAvg10}%",
+                                            isHighPressure = fullVal >= 5f,
                                             modifier = Modifier.weight(1f)
                                         )
                                     }
                                 }
                             }
-
-                            MemoryOptionChip(
-                                label = if (activePreset == "custom") "Atur Manual 6 Tier Minfree (Aktif)" else "Atur Manual 6 Tier Minfree (MB)",
-                                selected = activePreset == "custom",
-                                accentColor = primary,
-                                onClick = { showCustomLmkDialog = true },
-                                modifier = Modifier.fillMaxWidth()
-                            )
                         }
-                    } else {
-                        Text(
-                            text = "Node LMK minfree dikunci hanya-baca (read-only) oleh kernel.",
-                            fontSize = 11.sp,
-                            color = TextTertiary
-                        )
+                    }
+
+                    if (memoryEntropy.isLmkLegacySupported) {
+                        if (memoryEntropy.minfreeMb.isNotEmpty()) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = BgSurfaceLowest,
+                                border = BorderStroke(0.6.dp, BorderSubtle),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = "LMK Minfree (6 Kategori Prioritas Aplikasi)",
+                                        fontSize = 11.sp,
+                                        color = TextSecondary
+                                    )
+                                    Text(
+                                        text = memoryEntropy.minfreeMb.joinToString(" • ") { "${it}M" },
+                                        fontSize = 12.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Bold,
+                                        color = primary
+                                    )
+                                }
+                            }
+                        }
+
+                        if (memoryEntropy.isLmkWritable) {
+                            val activePreset = remember(memoryEntropy.minfreeMb) {
+                                when (memoryEntropy.minfreeMb) {
+                                    listOf(72, 90, 108, 126, 216, 315) -> "conservative"
+                                    listOf(72, 90, 108, 144, 256, 360) -> "balanced"
+                                    listOf(72, 90, 108, 168, 280, 392) -> "gaming"
+                                    listOf(72, 90, 126, 192, 315, 456) -> "aggressive"
+                                    else -> "custom"
+                                }
+                            }
+
+                            val lmkOptions = listOf(
+                                "conservative" to "Multitasking",
+                                "balanced" to "Seimbang",
+                                "gaming" to "Mode Gaming",
+                                "aggressive" to "Lega Maksimal"
+                            )
+
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                lmkOptions.chunked(2).forEach { pair ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        pair.forEach { (key, label) ->
+                                            MemoryOptionChip(
+                                                label = label,
+                                                selected = activePreset == key,
+                                                accentColor = primary,
+                                                onClick = { onApplyLmkPreset(key) },
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                MemoryOptionChip(
+                                    label = if (activePreset == "custom") "Atur Manual 6 Tier Minfree (Aktif)" else "Atur Manual 6 Tier Minfree (MB)",
+                                    selected = activePreset == "custom",
+                                    accentColor = primary,
+                                    onClick = { showCustomLmkDialog = true },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -249,14 +316,14 @@ fun MemoryEntropyCard(
         if (memoryEntropy.isEntropySupported) {
             LynxCard(
                 title = "Kernel Entropy Pool (RNG)",
-                subtitle = "Cadangan bit acak kriptografi untuk mempercepat enkripsi & pembukaan sesi aplikasi",
+                subtitle = "Cadangan bit acak kriptografi untuk enkripsi & keamanan sistem",
                 icon = Icons.Default.Tune,
                 accentColor = primary,
                 action = {
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = BgElevated,
-                        border = BorderStroke(0.8.dp, BorderSubtle)
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        color = BgSurfaceLowest,
+                        border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f))
                     ) {
                         Text(
                             text = "$entropyAvail / $poolSize bit",
@@ -264,7 +331,8 @@ fun MemoryEntropyCard(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                             color = TextSecondary,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                         )
                     }
                 }
@@ -341,23 +409,42 @@ fun MemoryEntropyCard(
 }
 
 @Composable
-private fun PsiPill(label: String, isHighPressure: Boolean) {
+private fun PsiMetricTile(
+    title: String,
+    value: String,
+    isHighPressure: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val tileColor = if (isHighPressure) SemanticWarn else SemanticSafe
     Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = if (isHighPressure) SemanticWarn.copy(alpha = 0.12f) else BgElevated,
+        shape = RoundedCornerShape(10.dp),
+        color = colorScheme.surfaceContainerLow,
         border = BorderStroke(
-            0.8.dp,
-            if (isHighPressure) SemanticWarn.copy(alpha = 0.35f) else BorderSubtle
-        )
+            0.7.dp,
+            if (isHighPressure) SemanticWarn.copy(alpha = 0.45f) else colorScheme.outlineVariant.copy(alpha = 0.7f)
+        ),
+        modifier = modifier
     ) {
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Bold,
-            color = if (isHighPressure) SemanticWarn else TextSecondary,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-        )
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                fontSize = 11.sp,
+                color = colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+            Text(
+                text = value,
+                fontSize = 14.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                color = if (isHighPressure) tileColor else colorScheme.onSurface,
+                maxLines = 1
+            )
+        }
     }
 }
 
@@ -367,7 +454,8 @@ private fun CustomLmkMinfreeDialog(
     onDismiss: () -> Unit,
     onConfirm: (List<Int>) -> Unit
 ) {
-    val primary = MaterialTheme.colorScheme.primary
+    val colorScheme = MaterialTheme.colorScheme
+    val primary = colorScheme.primary
     val tierLabels = listOf(
         "Foreground",
         "Visible",

@@ -21,6 +21,7 @@ static LAST_CFG_SIZE: AtomicU64 = AtomicU64::new(0);
 static CACHED_REFRESH_LOCK_HZ: AtomicU32 = AtomicU32::new(0);
 static WAS_HZ_LOCKED: AtomicBool = AtomicBool::new(false);
 static WAS_GAME_HZ_LOCKED: AtomicBool = AtomicBool::new(false);
+static LAST_ANDROID_HZ_KEY: AtomicU64 = AtomicU64::new(0);
 static LAST_NVT_GAMING_STATE: AtomicU32 = AtomicU32::new(0); // 0=unset, 1=off, 2=on
 static NVT_WRITE_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
 
@@ -482,6 +483,10 @@ impl DisplayController {
     }
 
     fn sync_android_game_lock_refresh_settings(hz_str: &str, target_str: &str) {
+        let key = Self::encode_android_hz_key(target_str, target_str, true);
+        if LAST_ANDROID_HZ_KEY.swap(key, Ordering::Relaxed) == key {
+            return;
+        }
         let cmd = format!(
             "settings put system min_refresh_rate {hz} 2>/dev/null; \
              settings put system peak_refresh_rate {hz} 2>/dev/null; \
@@ -497,6 +502,10 @@ impl DisplayController {
     }
 
     fn sync_android_auto_refresh_settings(min_hz_str: &str, peak_hz_str: &str) {
+        let key = Self::encode_android_hz_key(min_hz_str, peak_hz_str, false);
+        if LAST_ANDROID_HZ_KEY.swap(key, Ordering::Relaxed) == key {
+            return;
+        }
         let cmd = format!(
             "settings put system min_refresh_rate {min} 2>/dev/null; \
              settings put system peak_refresh_rate {peak} 2>/dev/null; \
@@ -509,6 +518,12 @@ impl DisplayController {
             peak = peak_hz_str,
         );
         let _ = Self::run_cmd("sh", &["-c", &cmd]);
+    }
+
+    fn encode_android_hz_key(min_hz_str: &str, peak_hz_str: &str, locked: bool) -> u64 {
+        let min_v = min_hz_str.split('.').next().and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+        let peak_v = peak_hz_str.split('.').next().and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+        (min_v << 17) | (peak_v << 1) | if locked { 1 } else { 0 }
     }
 
     fn sync_android_refresh_settings(hz_str: &str, target_str: &str) {
@@ -550,13 +565,7 @@ impl DisplayController {
                 .as_millis() as u64;
             LAST_HZ_CHANGE_MS.store(now_ms, Ordering::Relaxed);
 
-            // 1. Direct sub-1ms SurfaceFlinger HWC mode switch
-            let sf_id = modes.sf_modes.iter().find(|(h, _)| *h == high_hz).map(|(_, id)| *id);
-            if let Some(id) = sf_id {
-                let _ = Self::run_cmd("service", &["call", "SurfaceFlinger", "1035", "i32", &id.to_string()]);
-            }
-
-            // 2. Direct sub-1ms kernel panel sysfs write
+            // 1. Direct sub-1ms kernel panel sysfs write inline on touch contact
             let nodes = [
                 "/proc/driver/disp_fps",
                 "/sys/devices/virtual/graphics/fb0/mode",
@@ -567,7 +576,8 @@ impl DisplayController {
                 Self::write_opt(node, &high_hz.to_string());
             }
 
-            // 3. Preserve active-game/social-feed refresh lock if engaged, else keep genuine Auto range (min < peak, user=0)
+            // 2. Offload SurfaceFlinger Binder IPC & settings sync off the input event reader thread
+            let sf_id = modes.sf_modes.iter().find(|(h, _)| *h == high_hz).map(|(_, id)| *id);
             let lock_bounds = Self::should_lock_steady_hz_bounds(
                 false,
                 WAS_GAME_HZ_LOCKED.load(Ordering::Relaxed),
@@ -577,6 +587,9 @@ impl DisplayController {
             let high_str = format!("{}.0", high_hz);
             let high_int_str = high_hz.to_string();
             std::thread::spawn(move || {
+                if let Some(id) = sf_id {
+                    let _ = Self::run_cmd("service", &["call", "SurfaceFlinger", "1035", "i32", &id.to_string()]);
+                }
                 if lock_bounds {
                     Self::sync_android_game_lock_refresh_settings(&high_str, &high_int_str);
                 } else {
@@ -687,10 +700,15 @@ impl DisplayController {
             high_hz
         } else if is_media {
             if is_social_feed {
-                // Short-form social video feeds (TikTok, Instagram, Reels, X, Facebook):
-                // Hold steady peak high_hz while active so hands-off clip pauses (>4.5s) and rapid
-                // swipes never flap 120Hz <-> 60Hz and trigger DSI/SurfaceFlinger blink glitches.
-                high_hz
+                // Short-form social video feeds: hold peak high_hz while user is actively swiping/interacting,
+                // and step down cleanly to intermediate rate (e.g. 90Hz) or low_hz when hands-off idle to save battery!
+                if is_kinetic_active {
+                    high_hz
+                } else if modes.supported_rates.len() >= 3 {
+                    modes.supported_rates[modes.supported_rates.len() / 2]
+                } else {
+                    low_hz
+                }
             } else {
                 // Long-form video streaming (YouTube, Netflix, VLC, MX Player):
                 // If actively touching / scrubbing timeline: High Tier (120Hz)
@@ -711,7 +729,7 @@ impl DisplayController {
 
         Self::sync_nvt_game_mode(is_game);
 
-        let need_steady_lock = is_game || is_social_feed;
+        let need_steady_lock = is_game;
         let was_steady_locked = WAS_GAME_HZ_LOCKED.swap(need_steady_lock, Ordering::Relaxed);
         let entered_steady_lock = need_steady_lock && !was_steady_locked;
         let exited_steady_lock = !need_steady_lock && was_steady_locked;

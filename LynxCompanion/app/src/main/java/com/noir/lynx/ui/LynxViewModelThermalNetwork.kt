@@ -19,13 +19,15 @@ import android.util.Log
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
 
 /**
  * LynxViewModel: Manages UI state and orchestrates root operations.
@@ -335,22 +337,34 @@ fun LynxViewModel.setNetworkQdisc(qdisc: String) {
 
 fun LynxViewModel.refreshNetworkEngineAll(runPing: Boolean = false) {
     viewModelScope.launch(Dispatchers.IO) {
-        val engine = LynxRepository.readNetworkEngineInfo()
-        val tele = LynxRepository.readWifiTelemetry(includePing = runPing)
-        val dns = LynxRepository.readPrivateDns()
-        syncStateFromEngine(engine)
-        _uiState.update {
-            it.copy(
-                wifiTelemetry = tele,
-                privateDnsMode = dns.first,
-                privateDnsSpecifier = dns.second,
-                state = it.state.copy(
-                    network = it.state.network.copy(
-                        privateDnsMode = dns.first,
-                        privateDnsSpecifier = dns.second
+        supervisorScope {
+            val engineDef = async { LynxRepository.readNetworkEngineInfo() }
+            val teleFastDef = async { LynxRepository.readWifiTelemetry(includePing = false) }
+            val dnsDef = async { LynxRepository.readPrivateDns() }
+
+            val engine = engineDef.await()
+            val teleFast = teleFastDef.await()
+            val dns = dnsDef.await()
+            syncStateFromEngine(engine)
+            _uiState.update {
+                it.copy(
+                    isNetworkHydrated = true,
+                    wifiTelemetry = teleFast,
+                    privateDnsMode = dns.first,
+                    privateDnsSpecifier = dns.second,
+                    state = it.state.copy(
+                        network = it.state.network.copy(
+                            privateDnsMode = dns.first,
+                            privateDnsSpecifier = dns.second
+                        )
                     )
                 )
-            )
+            }
+
+            if (runPing) {
+                val telePing = LynxRepository.readWifiTelemetry(includePing = true)
+                _uiState.update { it.copy(wifiTelemetry = telePing) }
+            }
         }
     }
 }

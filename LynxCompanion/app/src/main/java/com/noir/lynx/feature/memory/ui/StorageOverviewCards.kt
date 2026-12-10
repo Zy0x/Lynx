@@ -110,21 +110,21 @@ internal fun StorageHeroCard(
         }
     }
 
+    val colorScheme = MaterialTheme.colorScheme
+    val compactBusLabel = when {
+        busLabel.contains("UFS", ignoreCase = true) -> "UFS"
+        busLabel.contains("eMMC", ignoreCase = true) -> "eMMC"
+        busLabel.contains("NVMe", ignoreCase = true) -> "NVMe"
+        else -> "Internal"
+    }
+
     Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = BgHeroSurface,
-        border = BorderStroke(
-            0.8.dp,
-            Brush.verticalGradient(
-                listOf(
-                    primaryAccent.copy(alpha = 0.28f),
-                    BorderGlass
-                )
-            )
-        ),
+        shape = RoundedCornerShape(18.dp),
+        color = colorScheme.surfaceContainerLow,
+        border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.85f)),
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .padding(horizontal = 16.dp, vertical = 2.dp)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -157,29 +157,29 @@ internal fun StorageHeroCard(
                         Text(
                             text = "Kapasitas & Kesehatan Penyimpanan",
                             fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = TextPrimary,
-                            maxLines = 1,
+                            fontWeight = FontWeight.Bold,
+                            color = colorScheme.onSurface,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = if (storage.emmcName.isNotBlank()) {
-                                "Chip ${storage.emmcName} • Ruang internal, umur chip & eksternal"
+                                "Chip ${storage.emmcName} • Ruang internal & eksternal"
                             } else {
-                                "Ruang memori internal, umur chip & kartu eksternal"
+                                "Ruang internal, umur chip & kartu eksternal"
                             },
-                            fontSize = 11.sp,
-                            color = TextSecondary,
-                            maxLines = 1,
+                            fontSize = 11.5.sp,
+                            color = colorScheme.onSurfaceVariant,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
                 StorageMetaBadge(
-                    text = if (fsLabel.isNotBlank()) "$busLabel • $fsLabel" else busLabel
+                    text = if (fsLabel.isNotBlank()) "$compactBusLabel • $fsLabel" else compactBusLabel
                 )
             }
-            HorizontalDivider(color = BorderSubtle, thickness = 0.7.dp)
+            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.45f), thickness = 0.7.dp)
 
             if (totalBytes > 0L) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -268,21 +268,21 @@ internal fun StorageHeroCard(
                     }
                     primaryDev?.let { dev ->
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = BgElevated,
-                            border = BorderStroke(0.6.dp, BorderSubtle),
+                            shape = RoundedCornerShape(12.dp),
+                            color = BgSurfaceLowest,
+                            border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
                             modifier = (if (wearInfo != null) Modifier.weight(1f) else Modifier.fillMaxWidth())
                                 .fillMaxHeight()
                         ) {
                             Column(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
-                                    text = "I/O SCHEDULER (${dev.device})",
+                                    text = "I/O Scheduler (${dev.device})",
                                     fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = TextSecondary,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -840,21 +840,21 @@ internal fun StorageSectionHeader(
 
 @Composable
 internal fun StorageMetaBadge(text: String, color: Color? = null) {
+    val colorScheme = MaterialTheme.colorScheme
     if (color == null) {
         Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = BgElevated,
-            border = BorderStroke(0.8.dp, BorderSubtle)
+            shape = CircleShape,
+            color = BgSurfaceLowest,
+            border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.75f))
         ) {
             Text(
                 text = text,
                 fontSize = 11.sp,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Bold,
-                color = TextSecondary,
+                fontWeight = FontWeight.SemiBold,
+                color = colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 softWrap = false,
-                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
             )
         }
     } else {

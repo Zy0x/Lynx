@@ -42,10 +42,11 @@ fun MemoryStorageSwipeableSubscreen(
     val page1State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val page2State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
 
+    // Only refresh if startup pre-hydration has not completed yet (prevents double-trigger flicker on entry)
     LaunchedEffect(Unit) {
-        viewModel.loadMemorySubsystemData(forceRefresh = true)
-        viewModel.refreshMountXStorageInfo()
-        viewModel.refreshIoDevices(forceRefresh = true)
+        if (!uiState.isMemoryHydrated || !uiState.isStorageHydrated) {
+            viewModel.loadMemorySubsystemData(forceRefresh = false)
+        }
     }
 
     LynxTabPager(
@@ -342,8 +343,10 @@ fun NetworkSwipeableSubscreen(
     modifier: Modifier = Modifier
 ) {
     LaunchedEffect(Unit) {
-        viewModel.refreshNetworkEngineAll(runPing = true)
-        viewModel.refreshAdbConfig()
+        if (!uiState.isNetworkHydrated) {
+            viewModel.refreshNetworkEngineAll(runPing = true)
+            viewModel.refreshAdbConfig()
+        }
     }
 
     val page0State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
@@ -395,8 +398,9 @@ fun AudioSwipeableSubscreen(
     modifier: Modifier = Modifier
 ) {
     LaunchedEffect(Unit) {
-        viewModel.refreshAudioSubsystem()
-        viewModel.refreshHapticControl()
+        if (!uiState.isAudioHydrated) {
+            viewModel.refreshAudioSubsystem()
+        }
     }
 
     var selectedAudioTab by rememberSaveable { mutableIntStateOf(0) }

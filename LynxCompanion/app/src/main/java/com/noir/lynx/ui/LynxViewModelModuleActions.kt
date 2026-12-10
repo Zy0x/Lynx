@@ -18,6 +18,8 @@ import com.noir.lynx.sync.StateFileObserver
 import android.util.Log
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
@@ -63,7 +65,7 @@ fun LynxViewModel.setSelectedTuningCategory(category: String?) {
             when (category) {
                 "thermal" -> loadThermalSubsystemData()
                 "charging" -> refreshChargingCapabilities(forceRefresh = false)
-                "memory" -> loadMemorySubsystemData(forceRefresh = true)
+                "memory" -> loadMemorySubsystemData(forceRefresh = !_uiState.value.isMemoryHydrated)
                 "network" -> {
                     refreshNetworkEngineAll(runPing = true)
                     refreshAdbConfig()
@@ -93,52 +95,70 @@ fun LynxViewModel.loadThermalSubsystemData() {
     }
 }
 
-fun LynxViewModel.loadMemorySubsystemData(forceRefresh: Boolean = false) {
-    viewModelScope.launch(Dispatchers.IO) {
-        val ksmStats = LynxRepository.readKsmStats(forceRefresh = forceRefresh)
-        val ioDevices = LynxRepository.readIoDevices(forceRefresh = forceRefresh)
-        val vmAdvanced = LynxRepository.readVirtualMemoryAdvancedConfig(forceRefresh = forceRefresh)
-        val zramComp = LynxRepository.readZramCompAlgorithms()
-        val memoryEntropy = LynxRepository.readMemoryEntropy()
+internal suspend fun LynxViewModel.fetchMemorySubsystemSnapshot(forceRefresh: Boolean) {
+    supervisorScope {
+        val zramDef = async { LynxRepository.readZramCompAlgorithms() }
+        val vmDef = async { LynxRepository.readVirtualMemoryAdvancedConfig(forceRefresh = forceRefresh) }
+        val ksmDef = async { LynxRepository.readKsmStats(forceRefresh = forceRefresh) }
+        val entDef = async { LynxRepository.readMemoryEntropy() }
+        val ioDef = async { LynxRepository.readIoDevices(forceRefresh = forceRefresh) }
+        val mxDef = async { fetchMountXStorageSnapshot() }
+
+        val zramComp = zramDef.await()
+        val vmAdvanced = vmDef.await()
+        val ksmStats = ksmDef.await()
+        val memoryEntropy = entDef.await()
+        val ioDevices = ioDef.await()
+        // Reuses cachedStorageVolumes populated by readIoDevices without re-running block scan.
+        val volumes = LynxRepository.readStorageVolumes(forceRefresh = false)
+        val mountXInfo = mxDef.await()
+
         _uiState.update {
             it.copy(
+                isMemoryHydrated = true,
+                isStorageHydrated = true,
                 ksmStats = ksmStats,
                 ioDevices = ioDevices,
+                storageVolumes = volumes,
+                mountXStorageInfo = mountXInfo,
                 vmAdvanced = vmAdvanced,
-                zramCompAlgorithm = zramComp.first,
-                availZramCompAlgorithms = zramComp.second,
+                zramCompAlgorithm = zramComp.first.ifBlank { it.zramCompAlgorithm },
+                availZramCompAlgorithms = zramComp.second.ifEmpty { it.availZramCompAlgorithms },
                 memoryEntropy = memoryEntropy
             )
         }
     }
 }
 
+fun LynxViewModel.loadMemorySubsystemData(forceRefresh: Boolean = false) {
+    viewModelScope.launch(Dispatchers.IO) {
+        fetchMemorySubsystemSnapshot(forceRefresh = forceRefresh)
+    }
+}
+
 fun LynxViewModel.loadSystemSubsystemData() {
     viewModelScope.launch(Dispatchers.IO) {
-        val customRules = LynxRepository.readCustomRules()
-        val customScripts = LynxRepository.readCustomScripts()
-        val voltageInfo = LynxRepository.readVoltageInfo()
-        val batteryHealth = LynxRepository.readBatteryHealth()
-        val backups = LynxRepository.listBackups()
-        _uiState.update {
-            it.copy(
-                customRulesScript = customRules,
-                customScripts = customScripts,
-                voltageInfo = voltageInfo,
-                batteryHealthStats = batteryHealth,
-                backups = backups
-            )
+        supervisorScope {
+            val rulesDef = async { LynxRepository.readCustomRules() }
+            val scriptsDef = async { LynxRepository.readCustomScripts() }
+            val voltDef = async { LynxRepository.readVoltageInfo() }
+            val battDef = async { LynxRepository.readBatteryHealth() }
+            val backupsDef = async { LynxRepository.listBackups() }
+            _uiState.update {
+                it.copy(
+                    customRulesScript = rulesDef.await(),
+                    customScripts = scriptsDef.await(),
+                    voltageInfo = voltDef.await(),
+                    batteryHealthStats = battDef.await(),
+                    backups = backupsDef.await()
+                )
+            }
         }
     }
 }
 
 fun LynxViewModel.loadAudioSubsystemData() {
-    viewModelScope.launch(Dispatchers.IO) {
-        val sound = LynxRepository.readSoundControl()
-        val haptic = LynxRepository.readHapticControl()
-        _uiState.update { it.copy(soundControl = sound, hapticControl = haptic) }
-        refreshAudioSubsystem()
-    }
+    refreshAudioSubsystem()
 }
 
 fun LynxViewModel.loadWakelocksData() {

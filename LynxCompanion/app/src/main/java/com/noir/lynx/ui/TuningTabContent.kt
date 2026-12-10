@@ -365,11 +365,20 @@ fun TuningTabContent(
                                 }
 
                                 item(key = "hub_card_memory") {
+                                    val zramTotalMb = (uiState.telemetry?.zramTotalMb ?: state.memory.zramSizeMb).coerceAtLeast(0)
+                                    val memBadge = when {
+                                        !uiState.isMemoryHydrated && uiState.zramCompAlgorithm.isBlank() -> "ZRAM ..."
+                                        zramTotalMb <= 0 && uiState.isMemoryHydrated -> "ZRAM OFF"
+                                        uiState.zramCompAlgorithm.isNotBlank() -> "ZRAM ${uiState.zramCompAlgorithm.uppercase()}"
+                                        else -> "ZRAM"
+                                    }
+                                    val liveSwap = if (uiState.isMemoryHydrated) uiState.vmAdvanced.swappiness else state.memory.swappiness
+                                    val ioCountText = if (uiState.isStorageHydrated) "${uiState.ioDevices.size} I/O Dev" else "Memindai I/O"
                                     SubsystemCategoryCard(
                                         category = TuningCategory.MEMORY,
-                                        badgeText = "ZRAM ${uiState.zramCompAlgorithm.ifBlank { "lz4" }.uppercase()}",
-                                        detailText1 = "Swap ${state.memory.swappiness}%",
-                                        detailText2 = "${uiState.ioDevices.size} I/O Dev",
+                                        badgeText = memBadge,
+                                        detailText1 = "Swap $liveSwap%",
+                                        detailText2 = ioCountText,
                                         onClick = { onSelectedCategoryChange("memory") },
                                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)
                                     )
@@ -384,6 +393,7 @@ fun TuningTabContent(
                                         else -> if (state.network.wifiPingStabilizer) "Low-Latency" else "Standard"
                                     }
                                     val netDetail2 = when {
+                                        !uiState.isNetworkHydrated -> "Memeriksa..."
                                         netTele.isConnected -> "${netTele.linkSpeedMbps} Mbps"
                                         netTele.cellularConnected -> netTele.cellularNetworkType.ifBlank { "Seluler" }
                                         netTele.activeIface.isNotBlank() -> netTele.activeIface

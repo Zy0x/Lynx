@@ -40,21 +40,22 @@ internal fun MemoryOptionChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
     val bgColor = when {
-        !enabled -> BgElevated.copy(alpha = 0.45f)
-        selected -> accentColor.copy(alpha = 0.12f)
-        else -> BgElevated
+        !enabled -> BgSurfaceLowest.copy(alpha = 0.45f)
+        selected -> accentColor.copy(alpha = 0.16f)
+        else -> BgSurfaceLowest
     }
     val borderColor = when {
-        !enabled -> BorderSubtle.copy(alpha = 0.4f)
-        selected -> accentColor.copy(alpha = 0.50f)
-        else -> BorderSubtle
+        !enabled -> colorScheme.outlineVariant.copy(alpha = 0.35f)
+        selected -> accentColor.copy(alpha = 0.55f)
+        else -> colorScheme.outlineVariant.copy(alpha = 0.7f)
     }
     val textColor = when {
         !enabled -> TextTertiary
         selected -> accentColor
-        else -> TextPrimary
+        else -> colorScheme.onSurface
     }
 
     Surface(

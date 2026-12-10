@@ -61,28 +61,29 @@ fun MemoryVmAdvancedCard(
     var isWritebackExpanded by remember { mutableStateOf(false) }
     val primary = MaterialTheme.colorScheme.primary
 
+    val colorScheme = MaterialTheme.colorScheme
     LynxCard(
-        title = "Virtual Memory & Kernel Paging (VM)",
-        subtitle = "Pengaturan VFS cache, pelindung aplikasi aktif (MGLRU) & tunda tulis (writeback)",
+        title = "Virtual Memory & Paging",
+        subtitle = "Cache VFS, pelindung halaman aktif (MGLRU) & writeback disk",
         icon = Icons.Default.Tune,
         accentColor = primary,
         action = {
             if (vm.mglruSupported) {
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = if (vm.mglruEnabled) primary.copy(alpha = 0.12f) else BgElevated,
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    color = if (vm.mglruEnabled) primary.copy(alpha = 0.14f) else BgSurfaceLowest,
                     border = BorderStroke(
-                        0.8.dp,
-                        if (vm.mglruEnabled) primary.copy(alpha = 0.30f) else BorderSubtle
+                        0.7.dp,
+                        if (vm.mglruEnabled) primary.copy(alpha = 0.45f) else colorScheme.outlineVariant.copy(alpha = 0.7f)
                     )
                 ) {
                     Text(
-                        text = if (vm.mglruEnabled) "MGLRU AKTIF" else "MGLRU OFF",
+                        text = if (vm.mglruEnabled) "MGLRU Aktif" else "MGLRU Off",
                         fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = if (vm.mglruEnabled) primary else TextSecondary,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                     )
                 }
             }
@@ -92,8 +93,8 @@ fun MemoryVmAdvancedCard(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // ── 1. Core Memory Reclaim & Paging Tunables ──
             LynxNumericPresetRow(
-                label = "VFS Cache Pressure (Penyimpanan Cache File)",
-                subtitle = "Mengatur seberapa lama struktur folder & berkas disimpan di RAM (rendah = buka aplikasi cepat)",
+                label = "VFS Cache Pressure",
+                subtitle = "Menahan cache direktori file di RAM (rendah = buka app lebih cepat)",
                 value = vm.vfsCachePressure,
                 displayValue = "${vm.vfsCachePressure}%",
                 min = 1,
@@ -129,8 +130,8 @@ fun MemoryVmAdvancedCard(
                 }
 
                 LynxNumericPresetRow(
-                    label = "MGLRU Min TTL (Waktu Lindung Aplikasi)",
-                    subtitle = "Batas waktu minimum halaman aplikasi aktif dilindungi di RAM sebelum boleh dipindah ke ZRAM",
+                    label = "MGLRU Min TTL",
+                    subtitle = "Durasi lindung aplikasi aktif sebelum dipindah ke ZRAM",
                     value = vm.mglruMinTtlMs,
                     displayValue = "${vm.mglruMinTtlMs} ms",
                     min = 0,
@@ -150,12 +151,12 @@ fun MemoryVmAdvancedCard(
             }
 
             if (vm.pageCluster >= 0) {
-                HorizontalDivider(color = BorderGlass.copy(alpha = 0.6f), thickness = 0.7.dp)
+                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.45f), thickness = 0.7.dp)
 
                 val pagesCount = 1 shl vm.pageCluster.coerceIn(0, 10)
                 LynxNumericPresetRow(
                     label = "Page-Cluster (Swap Read-Ahead)",
-                    subtitle = "Jumlah halaman ZRAM yang dibaca sekaligus (0 = 1 halaman, paling responsif untuk ZRAM di RAM)",
+                    subtitle = "Jumlah halaman ZRAM yang dibaca sekaligus (0 = tercepat)",
                     value = vm.pageCluster,
                     displayValue = "${vm.pageCluster} ($pagesCount hal)",
                     min = 0,
@@ -179,11 +180,11 @@ fun MemoryVmAdvancedCard(
             // ── 2. Disk Writeback Collapsible Group (inline live summary inside header) ──
             Surface(
                 onClick = { isWritebackExpanded = !isWritebackExpanded },
-                shape = RoundedCornerShape(10.dp),
-                color = BgElevated,
+                shape = RoundedCornerShape(12.dp),
+                color = BgSurfaceLowest,
                 border = BorderStroke(
-                    0.8.dp,
-                    if (isWritebackExpanded) primary.copy(alpha = 0.45f) else BorderSubtle
+                    if (isWritebackExpanded) 0.9.dp else 0.7.dp,
+                    if (isWritebackExpanded) primary.copy(alpha = 0.45f) else colorScheme.outlineVariant.copy(alpha = 0.7f)
                 ),
                 modifier = Modifier
                     .fillMaxWidth()

@@ -56,13 +56,13 @@ impl MaintenanceController {
         count
     }
 
-    /// Prunes system tombstones, ANR traces, dropbox crash records, and local temporary files.
+    /// Prunes system tombstones, ANR traces, and dropbox crash records safely.
+    /// Never wipes `/data/local/tmp` indiscriminately so runtime binaries & logs stay intact.
     pub fn prune_system_clutter() -> usize {
         let mut total = 0;
         total += Self::remove_dir_contents("/data/tombstones");
         total += Self::remove_dir_contents("/data/anr");
         total += Self::remove_dir_contents("/data/system/dropbox");
-        total += Self::remove_dir_contents("/data/local/tmp");
         total
     }
 
@@ -117,44 +117,10 @@ impl MaintenanceController {
         }
     }
 
-    /// Optimizes and defragments SQLite databases in /data/system and /data/data.
+    /// Live SQLite VACUUM/REINDEX on open /data/system or /data/data DBs is unsafe under active WAL handles;
+    /// keep disabled as a safe no-op to prevent DB corruption and eMMC write stalls.
     pub fn vacuum_sqlite_databases() -> usize {
-        let bin_candidates = [
-            "/data/adb/modules/Lynx/system/bin/sqlite3",
-            "/system/bin/sqlite3",
-            "sqlite3",
-        ];
-        let sqlite_bin = bin_candidates.iter().find(|&&b| Path::new(b).exists() || b == "sqlite3");
-        let bin = match sqlite_bin {
-            Some(&b) => b,
-            None => return 0,
-        };
-
-        let mut db_files = Vec::new();
-        Self::find_db_files(Path::new("/data/system"), 2, 0, &mut db_files);
-
-        // Scan databases in /data/data (top 20 high-frequency apps to prevent I/O choke)
-        if let Ok(entries) = fs::read_dir("/data/data") {
-            for entry in entries.flatten().take(25) {
-                let db_dir = entry.path().join("databases");
-                if db_dir.exists() {
-                    Self::find_db_files(&db_dir, 1, 0, &mut db_files);
-                }
-            }
-        }
-
-        let mut optimized = 0;
-        for db in db_files {
-            if let Some(p_str) = db.to_str() {
-                let res = Command::new(bin)
-                    .args(&[p_str, "PRAGMA optimize; VACUUM; REINDEX;"])
-                    .output();
-                if res.map(|o| o.status.success()).unwrap_or(false) {
-                    optimized += 1;
-                }
-            }
-        }
-        optimized
+        0
     }
 
     /// Ahead-of-Time (AOT) Dexopt compilation for high-frequency game packages.

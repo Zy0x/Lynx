@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
 use std::thread::sleep;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -24,9 +26,12 @@ extern "C" {
 }
 
 const IOPRIO_WHO_PROCESS: i64 = 1;
+const IOPRIO_BE_NORMAL: i64 = (2 << 13) | 4;
 const IOPRIO_BE_LOWEST: i64 = (2 << 13) | 7;
 #[cfg(all(target_os = "android", target_arch = "aarch64"))]
 const SYS_IOPRIO_SET: i64 = 30;
+
+static ORIG_THROTTLED_CGROUP: OnceLock<Mutex<HashMap<u32, String>>> = OnceLock::new();
 
 pub struct DaemonRunner;
 
@@ -122,7 +127,11 @@ impl DaemonRunner {
         Self::shield_sysbta();
         crate::subsystems::GameController::prioritize_surfaceflinger(-10);
         crate::subsystems::GameController::offload_kswapd_kcompactd(&boot_topo, false);
-        crate::subsystems::thermal::ThermalController::un_isolate_all_cpus();
+        if initial_profile == "powersave" {
+            crate::subsystems::thermal::ThermalController::un_isolate_all_cpus_opt(false);
+        } else {
+            crate::subsystems::thermal::ThermalController::un_isolate_all_cpus_opt(true);
+        }
         crate::subsystems::DevOptsController::apply_boot_blurs_policy();
         crate::subsystems::DevOptsController::recover_stale_game_overrides_on_boot();
         crate::subsystems::MemoryController::sync_cached_process_cap();
@@ -139,12 +148,12 @@ impl DaemonRunner {
         }
 
         crate::state::ConfigStore::sync_profile_markers(&initial_profile, true);
+        Self::ensure_tmp_ram_symlinks();
 
         let monotonic_boot = std::time::Instant::now();
         let mut last_detect_instant = std::time::Instant::now();
         let mut last_cooldown_check = 0u64;
         let mut last_dev_tele_sync = 0u64;
-        let mut last_tmp_telemetry_sync = 0u64;
         let mut last_tmp_status_sync = 0u64;
         let mut last_tmp_status_sig = String::new();
         let mut last_tmp_bat_pct = u32::MAX;
@@ -156,7 +165,6 @@ impl DaemonRunner {
         let mut game_boost_pid: Option<u32> = None;
         let mut game_boost_recheck_at: Option<u64> = None;
         let mut game_mem_guard_at: Option<u64> = None;
-        let mut last_am_kill_all_at: u64 = 0;
         let mut last_bg_reclaim_at: u64 = 0;
         let mut last_bg_sanitize_ts = 0u64;
         let mut last_boot_relief_ts = 0u64;
@@ -164,6 +172,7 @@ impl DaemonRunner {
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
             .as_secs();
+        let mut last_state = DeviceState::capture();
 
         while DaemonLifecycle::is_running() {
             let now = SystemTime::now()
@@ -271,37 +280,6 @@ impl DaemonRunner {
                 }
             }
 
-            // Autonomous Self-Update Listener (/data/local/tmp/lynxd_new)
-            if std::path::Path::new("/data/local/tmp/lynxd_new").exists() {
-                Logger::info(ui(
-                    "[DAEMON] Terdeteksi pembaruan biner lynxd_new! Memperbarui dan memulai ulang...",
-                    "[DAEMON] Detected lynxd_new binary update! Updating and restarting daemon...",
-                ));
-                let _ = std::fs::remove_file("/data/local/tmp/lynxd");
-                let _ = std::fs::copy("/data/local/tmp/lynxd_new", "/data/local/tmp/lynxd");
-                let _ = std::process::Command::new("chmod").args(&["755", "/data/local/tmp/lynxd"]).output();
-                let _ = std::fs::remove_file("/system/bin/lynxd");
-                let _ = std::fs::copy("/data/local/tmp/lynxd_new", "/system/bin/lynxd");
-                let _ = std::process::Command::new("chmod").args(&["755", "/system/bin/lynxd"]).output();
-                let _ = std::fs::remove_file("/data/adb/modules/Lynx/system/bin/lynxd");
-                let _ = std::fs::copy("/data/local/tmp/lynxd_new", "/data/adb/modules/Lynx/system/bin/lynxd");
-                let _ = std::process::Command::new("chmod").args(&["755", "/data/adb/modules/Lynx/system/bin/lynxd"]).output();
-                let _ = std::fs::remove_file("/data/local/tmp/lynxd_new");
-
-                let _ = std::process::Command::new("/data/local/tmp/lynxd")
-                    .args(&["daemon", "run"])
-                    .spawn();
-                std::process::exit(0);
-            }
-
-            // Universal Script Command Listener (/data/local/tmp/lynx_cmd.sh)
-            if std::path::Path::new("/data/local/tmp/lynx_cmd.sh").exists() {
-                let _ = std::process::Command::new("sh")
-                    .arg("/data/local/tmp/lynx_cmd.sh")
-                    .output();
-                let _ = std::fs::remove_file("/data/local/tmp/lynx_cmd.sh");
-            }
-
             // Screen transition tracking
             if daemon_state.update_screen(current_screen, now) {
                 let prof_for_screen = decision_engine.current_profile().to_string();
@@ -320,13 +298,16 @@ impl DaemonRunner {
                         });
                     }
                     ScreenState::On => {
-                        Logger::info(ui("[DAEMON] Layar MENYALA terdeteksi. Pemantauan aktif dilanjutkan (interval: 5 dtk).", "[DAEMON] Screen ON detected. Resuming active monitoring (interval: 5s)."));
+                        Logger::info(ui("[DAEMON] Layar MENYALA terdeteksi. Pemantauan aktif dilanjutkan.", "[DAEMON] Screen ON detected. Resuming active monitoring."));
                         crate::daemon::TouchDetector::set_screen_suspended(false);
                         let _ = std::fs::write("/dev/lynx_screen_state", "on");
                         ChargingRegulator::apply_from_config();
+                        let allow_wake_boost = prof_for_screen != "dormant"
+                            && (prof_for_screen != "powersave"
+                                || decision_engine.baseline_profile() != "powersave");
                         std::thread::spawn(move || {
-                            if !matches!(prof_for_screen.as_str(), "powersave" | "dormant") {
-                                crate::subsystems::SystemController::wakeup_boost(3000);
+                            if allow_wake_boost {
+                                crate::subsystems::SystemController::wakeup_boost(0);
                             }
                             crate::subsystems::NetworkController::on_screen_state_changed(true, &prof_for_screen);
                         });
@@ -342,7 +323,7 @@ impl DaemonRunner {
                 fg_detector.detect()
             };
 
-            // App transition tracking
+            // App transition tracking + Transient App-Launch Burst for daily apps
             if daemon_state.update_app(fg_app.clone(), now) {
                 last_detect_instant = std::time::Instant::now();
                 let detect_ns = last_detect_instant.duration_since(monotonic_boot).as_nanos();
@@ -352,11 +333,25 @@ impl DaemonRunner {
                     } else {
                         format!("[DAEMON] GAME_DETECTED_NS: {} | Peralihan aplikasi depan: '{}' [Kategori: {}, Keyakinan: {:?}]", detect_ns, app.package, app.category.as_str(), app.confidence)
                     });
+                    if current_screen == ScreenState::On
+                        && decision_engine.current_profile() == "balance"
+                        && matches!(app.category, AppCategory::Normal | AppCategory::Media)
+                        && !crate::daemon::foreground::ForegroundDetector::is_transient_system_overlay(&app.package)
+                        && !app.package.contains("launcher")
+                        && !app.package.contains("miui.home")
+                    {
+                        std::thread::spawn(|| {
+                            crate::subsystems::SystemController::app_launch_boost(0);
+                        });
+                    }
                 }
             }
 
-            // Health snapshot
-            let state = DeviceState::capture();
+            // Health snapshot: skip expensive 64-zone thermal/sysfs crawls while Screen OFF & unplugged
+            if current_screen != ScreenState::Off || ChargingRegulator::is_hardware_plugged() {
+                last_state = DeviceState::capture();
+            }
+            let state = last_state.clone();
 
             // ── Phase 4C: Autonomous Profile Decision & Hysteresis ───────────
             let action = decision_engine.evaluate(
@@ -372,7 +367,9 @@ impl DaemonRunner {
                     let switch_start = std::time::Instant::now();
                     Logger::info(if is_english() { format!("[DAEMON] Profile switch triggered -> '{}' (Reason: {})", target_profile, reason) } else { format!("[DAEMON] Peralihan profil dipicu -> '{}' (Alasan: {})", target_profile, reason) });
                     if game_boost_active && !matches!(target_profile, "performance" | "extreme") {
-                        // Disengage Game Mode BEFORE committing Balance/Powersave so game_off() never overwrites Powersave.
+                        // Disengage Game Mode & restore throttled push/messenger cgroups/ioprio BEFORE committing Balance/Powersave.
+                        Self::throttle_noisy_helpers_for_game(None, false);
+                        Self::shield_systemui();
                         crate::subsystems::GameController::game_off();
                         game_boost_active = false;
                         game_boost_pkg = None;
@@ -566,11 +563,6 @@ impl DaemonRunner {
                             } else {
                                 256
                             };
-                            let evict_hog_rss_mb = if total_ram_mb > 0 && total_ram_mb <= 6500 {
-                                256
-                            } else {
-                                384
-                            };
                             let (reclaimed_bg, reclaimed_mb) =
                                 if swap_free_kb > 512 * 1024 && now.saturating_sub(last_bg_reclaim_at) >= 45 {
                                     let res = crate::subsystems::MemoryController::reclaim_heavy_bg_anon_for_game(
@@ -585,31 +577,16 @@ impl DaemonRunner {
                                 } else {
                                     (0, 0)
                                 };
-                            let min_adj = if is_critical { 700 } else { 900 };
+                            // Never SIGKILL adj < 900 (keeps previous app, active services, launcher & messaging intact),
+                            // and never run dangerous Binder `am kill-all` under pressure.
+                            let min_adj = 900;
                             let evicted = crate::subsystems::MemoryController::evict_cached_processes_with_min_adj(
                                 game_boost_pkg.as_deref(),
                                 min_adj,
                             );
-                            let (heavy_evicted, heavy_freed_mb) =
-                                if is_critical && evicted == 0 && (ram_hard || mem_psi_hard) {
-                                    crate::subsystems::MemoryController::evict_heavy_bg_hogs_for_game(
-                                        game_boost_pkg.as_deref(),
-                                        evict_hog_rss_mb,
-                                    )
-                                } else {
-                                    (0, 0)
-                                };
-                            let total_evicted = evicted + heavy_evicted;
-                            let did_am = Self::should_invoke_am_kill_all(
-                                total_evicted,
-                                now,
-                                last_am_kill_all_at,
-                                is_critical,
-                            );
-                            if did_am {
-                                let _ = std::process::Command::new("am").arg("kill-all").output();
-                                last_am_kill_all_at = now;
-                            }
+                            let (heavy_evicted, heavy_freed_mb) = (0usize, 0u64);
+                            let total_evicted = evicted;
+                            let did_am = false;
                             evicted_any = reclaimed_bg > 0 || total_evicted > 0 || did_am;
                             if evicted_any {
                                 let label = if is_critical { "CRITICAL" } else { "PRESSURE" };
@@ -656,7 +633,6 @@ impl DaemonRunner {
                 game_boost_pid = None;
                 game_boost_recheck_at = None;
                 game_mem_guard_at = None;
-                last_am_kill_all_at = 0;
                 last_bg_reclaim_at = 0;
             }
 
@@ -764,8 +740,12 @@ impl DaemonRunner {
             };
             crate::subsystems::SchedulerGuardian::tick(guardian_prof, current_screen == ScreenState::On);
 
-            // Check if multitasking is active (Split-Screen / Freeform / PiP)
-            let is_multitask = fg_detector.is_multitasking_active();
+            // Check if multitasking is active (reuses latest ForegroundDetector pass, zero extra /proc scan)
+            let is_multitask = if current_screen == ScreenState::On {
+                fg_detector.is_multitasking_active()
+            } else {
+                false
+            };
 
             // Autonomous Universal Multi-Factor Dynamic GPU Governor tick
             crate::subsystems::GpuController::tick_dynamic_scaler(
@@ -802,13 +782,13 @@ impl DaemonRunner {
             // Autonomous Zygote & USAP Pool Integrity Guard tick (Screen-on, throttled)
             crate::subsystems::ZygoteGuard::tick(current_screen == ScreenState::On);
 
-            // Autonomous VMA Shield Watchdog tick (Monitors system_server VMA every ~60 cycles)
-            if daemon_state.cycle_count % 60 == 0 {
+            // Autonomous VMA Shield Watchdog tick (Screen-ON only, every ~60 cycles)
+            if current_screen == ScreenState::On && daemon_state.cycle_count % 60 == 0 {
                 crate::subsystems::MemoryController::check_vma_health(fg_app.as_ref());
             }
 
-            // Autonomous Companion App Shield & SystemUI/SysBTA Priority Guardian tick (every ~30 cycles)
-            if daemon_state.cycle_count % 30 == 0 {
+            // Autonomous Companion App Shield & SystemUI/SysBTA Priority Guardian tick (Screen-ON only, every ~120 cycles)
+            if current_screen == ScreenState::On && daemon_state.cycle_count % 120 == 0 {
                 Self::shield_companion_app();
                 Self::shield_systemui();
                 Self::shield_sysbta();
@@ -835,22 +815,9 @@ impl DaemonRunner {
             let bat_changed = bat_pct != last_tmp_bat_pct;
             let tier = crate::hardware::DeviceTier::cached_live();
             let is_plugged_now = ChargingRegulator::is_hardware_plugged();
-            let tele_mirror_interval = if !is_plugged_now
-                && (active_prof == "balance" || active_prof == "powersave")
-            {
-                if tier.is_emmc_primary || tier.is_low_end_ram { 6u64 } else { 5u64 }
-            } else if !is_plugged_now && active_prof == "extreme" && game_boost_active {
-                5u64
-            } else if tier.is_emmc_primary {
-                3u64
-            } else {
-                2u64
-            };
-
             let mirror_status_tmp = status_changed
-                || (screen_on && (bat_changed || now.saturating_sub(last_tmp_status_sync) >= 30));
-            let mirror_tele_tmp = status_changed
-                || (screen_on && now.saturating_sub(last_tmp_telemetry_sync) >= tele_mirror_interval);
+                || (screen_on && (bat_changed || now.saturating_sub(last_tmp_status_sync) >= 60));
+            let mirror_tele_tmp = false;
 
             if status_changed {
                 last_tmp_status_sig = status_sig;
@@ -859,28 +826,25 @@ impl DaemonRunner {
                 last_tmp_status_sync = now;
                 last_tmp_bat_pct = bat_pct;
             }
-            if mirror_tele_tmp {
-                last_tmp_telemetry_sync = now;
+
+            // Live status & telemetry live strictly in RAM tmpfs (`/dev/lynxd_*.json`);
+            // `/data/local/tmp/lynxd_*.json` symlinks point to `/dev` at daemon startup (zero flash wear).
+            if screen_on || status_changed || is_plugged_now {
+                Self::write_status_snapshot(
+                    active_prof,
+                    current_mod,
+                    &app_desc,
+                    temp_c,
+                    bat_pct,
+                    mirror_status_tmp,
+                );
             }
 
-            // Ephemeral runtime status snapshot: always fast RAM tmpfs (/dev/), eMMC mirror throttled/on-change
-            Self::write_status_snapshot(
-                active_prof,
-                current_mod,
-                &app_desc,
-                temp_c,
-                bat_pct,
-                mirror_status_tmp,
-            );
-
-            // Unified hardware telemetry snapshot to RAM tmpfs (/dev/):
-            // throttle JSON serialization in unplugged Balance/Powersave to >=3s (or on state change)
-            // to eliminate unnecessary CPU wake churn when idle or reading.
-            let refresh_dev_tele = status_changed
-                || is_plugged_now
-                || !matches!(active_prof, "balance" | "powersave")
-                || now.saturating_sub(last_dev_tele_sync) >= 3
-                || mirror_tele_tmp;
+            let refresh_dev_tele = (screen_on || is_plugged_now)
+                && (status_changed
+                    || is_plugged_now
+                    || !matches!(active_prof, "balance" | "powersave")
+                    || now.saturating_sub(last_dev_tele_sync) >= 3);
             if refresh_dev_tele {
                 last_dev_tele_sync = now;
                 let unified_json = state.to_unified_json(
@@ -950,12 +914,14 @@ impl DaemonRunner {
                         crate::subsystems::AdbController::tick();
                     }
                     sleep(Duration::from_millis(500));
+                    if current_screen == ScreenState::Off && screen.detect() == ScreenState::On {
+                        break;
+                    }
                 }
             } else if current_screen == ScreenState::Off {
-                // Deep Sleep Shield: Unplugged & screen OFF sleeps with CLOCK_MONOTONIC (never triggers
-                // RTC wake alarms during kernel suspend), while catching hardware-triggered Screen ON
-                // within <= 500ms via active sysfs node so `wakeup_boost` fires promptly on unlock.
-                let chunk_ms: u64 = if screen.active_node.is_some() { 500 } else { 2500 };
+                // Deep Sleep Shield: Unplugged & screen OFF uses relaxed 2s/5s chunking without
+                // waking at 2Hz under partial wakelocks or spawning dumpsys during sleep.
+                let chunk_ms: u64 = if screen.active_node.is_some() { 2000 } else { 5000 };
                 let total_chunks = ((sleep_duration.as_millis() as u64) / chunk_ms).max(1);
                 for _ in 0..total_chunks {
                     if !DaemonLifecycle::is_running() {
@@ -1058,6 +1024,22 @@ impl DaemonRunner {
             }
         }
         std::path::PathBuf::from("./lynxd_telemetry.json")
+    }
+
+    fn ensure_tmp_ram_symlinks() {
+        #[cfg(target_os = "android")]
+        {
+            for (src, dst) in [
+                ("/dev/lynxd_telemetry.json", "/data/local/tmp/lynxd_telemetry.json"),
+                ("/dev/lynxd_status.json", "/data/local/tmp/lynxd_status.json"),
+            ] {
+                if !std::path::Path::new(src).exists() {
+                    let _ = std::fs::write(src, "{}\n");
+                }
+                let _ = std::fs::remove_file(dst);
+                let _ = std::os::unix::fs::symlink(src, dst);
+            }
+        }
     }
 
     fn write_telemetry_snapshot(content: &str, mirror_to_tmp: bool) {
@@ -1254,8 +1236,12 @@ impl DaemonRunner {
         None
     }
 
-    /// Protects the Companion App (com.noir.lynx) by setting its OOM score to -900 (system critical).
+    /// Protects the Companion App (com.noir.lynx) by setting its OOM score to -900 on >=6GB RAM,
+    /// while skipping -900 lock on <=4.5GB devices so the 120-250MB UI never squeezes foreground multitasking.
     pub fn shield_companion_app() {
+        if crate::hardware::DeviceTier::cached_live().is_low_end_ram {
+            return;
+        }
         for pkg in &["com.noir.lynx", "com.noir.lynx.debug"] {
             if let Some(pid) = crate::subsystems::GameController::find_pid_for_package(pkg) {
                 let oom_path = format!("/proc/{}/oom_score_adj", pid);
@@ -1593,6 +1579,12 @@ impl DaemonRunner {
             "quickstep",
             "miui.home",
             "webview",
+            "com.google.android.gms.persistent",
+            "com.whatsapp",
+            "org.telegram",
+            "org.thoughtcrime.securesms",
+            "jp.naver.line",
+            "com.shopee",
         ];
         EXEMPT_TOKENS.iter().any(|tok| trimmed.contains(tok))
     }
@@ -1641,6 +1633,16 @@ impl DaemonRunner {
         };
         let needs_ioprio = boot_window || nice < 0;
         (nice_override, in_root_cpu_cg, needs_ioprio)
+    }
+
+    #[inline]
+    fn set_be_normal_ioprio(who_id: i64) {
+        #[cfg(all(target_os = "android", target_arch = "aarch64"))]
+        unsafe {
+            let _ = syscall(SYS_IOPRIO_SET, IOPRIO_WHO_PROCESS, who_id, IOPRIO_BE_NORMAL);
+        }
+        #[cfg(not(all(target_os = "android", target_arch = "aarch64")))]
+        let _ = (who_id, IOPRIO_WHO_PROCESS, IOPRIO_BE_NORMAL);
     }
 
     #[inline]
@@ -1776,7 +1778,8 @@ impl DaemonRunner {
         if matches!(
             proc_name,
             "system_server" | "com.android.systemui" | "audioserver" | "surfaceflinger"
-        ) {
+        ) || proc_name == "com.google.android.gms.persistent"
+        {
             return false;
         }
         const NOISY_HELPERS: &[&str] = &[
@@ -1792,14 +1795,14 @@ impl DaemonRunner {
         })
     }
 
-    /// Identifies user-space background apps (`oom_adj >= 100`) woken by push notifications
-    /// during active gameplay (e.g. Facebook, WhatsApp, Nagram) while preserving audio/system/game.
+    /// Identifies user-space background apps (`oom_adj >= 500`) woken during gameplay
+    /// while preserving FCM/messaging/shopping/audio/system/game.
     pub(crate) fn is_game_bg_wake_app(
         oom_adj: i32,
         cmdline: &str,
         active_fg_pkg: Option<&str>,
     ) -> bool {
-        if oom_adj < 100 || Self::is_noisy_game_helper(cmdline, active_fg_pkg) {
+        if oom_adj < 500 || Self::is_noisy_game_helper(cmdline, active_fg_pkg) {
             return false;
         }
         let proc_name = cmdline.split('\0').next().unwrap_or("").trim();
@@ -1810,13 +1813,60 @@ impl DaemonRunner {
         !Self::is_bg_sanitizer_exempt(&lower, active_fg_pkg)
     }
 
-    /// Soft-throttles noisy helpers into `/dev/cpuctl/system-background` and push-woken background
-    /// apps into `/dev/cpuctl/background` (`nice=10`, `IOPRIO_BE_LOWEST`) while gaming is engaged.
+    fn read_pid_cpuctl_group(proc_path: &std::path::Path) -> Option<String> {
+        let cgroup_raw = std::fs::read_to_string(proc_path.join("cgroup")).ok()?;
+        for line in cgroup_raw.lines() {
+            let mut parts = line.splitn(3, ':');
+            let _id = parts.next();
+            let subs = parts.next().unwrap_or("");
+            let path = parts.next().unwrap_or("").trim();
+            if subs.split(',').any(|s| s == "cpu") {
+                return Some(path.to_string());
+            }
+        }
+        None
+    }
+
+    /// Soft-throttles noisy helpers into `/dev/cpuctl/system-background` and non-messaging
+    /// background apps into `/dev/cpuctl/background` while recording original cgroups so exit
+    /// restores both `ioprio` (`BE/4`) and original cgroups cleanly.
     pub fn throttle_noisy_helpers_for_game(active_fg_pkg: Option<&str>, engage: bool) -> usize {
         let sysbg_cg = std::path::Path::new("/dev/cpuctl/system-background/cgroup.procs");
         let bg_cg = std::path::Path::new("/dev/cpuctl/background/cgroup.procs");
+        let fg_cg = std::path::Path::new("/dev/cpuctl/foreground/cgroup.procs");
         let root_cg = std::path::Path::new("/dev/cpuctl/cgroup.procs");
+        let orig_map = ORIG_THROTTLED_CGROUP.get_or_init(|| Mutex::new(HashMap::new()));
         let mut adjusted = 0usize;
+
+        if !engage {
+            if let Ok(mut guard) = orig_map.lock() {
+                for (pid, orig_rel) in guard.drain() {
+                    if !std::path::Path::new(&format!("/proc/{}", pid)).exists() {
+                        continue;
+                    }
+                    #[cfg(unix)]
+                    unsafe {
+                        let _ = setpriority(0, pid, 0);
+                    }
+                    Self::set_be_normal_ioprio(pid as i64);
+                    let trimmed = orig_rel.trim_start_matches('/');
+                    let candidate = if trimmed.is_empty() {
+                        root_cg.to_path_buf()
+                    } else {
+                        std::path::PathBuf::from(format!("/dev/cpuctl/{}/cgroup.procs", trimmed))
+                    };
+                    if candidate.exists() {
+                        let _ = std::fs::write(&candidate, format!("{}\n", pid));
+                    } else if fg_cg.exists() {
+                        let _ = std::fs::write(fg_cg, format!("{}\n", pid));
+                    } else if root_cg.exists() {
+                        let _ = std::fs::write(root_cg, format!("{}\n", pid));
+                    }
+                    adjusted += 1;
+                }
+            }
+            return adjusted;
+        }
 
         let Ok(entries) = std::fs::read_dir("/proc") else {
             return 0;
@@ -1848,24 +1898,19 @@ impl DaemonRunner {
             if !is_helper && !is_wake_app {
                 continue;
             }
-            if engage {
-                #[cfg(unix)]
-                unsafe {
-                    let _ = setpriority(0, pid, 10);
+            if let Some(orig_grp) = Self::read_pid_cpuctl_group(&path) {
+                if let Ok(mut guard) = orig_map.lock() {
+                    guard.entry(pid).or_insert(orig_grp);
                 }
-                Self::set_be_lowest_ioprio(pid as i64);
-                let target = if is_helper { sysbg_cg } else { bg_cg };
-                if target.exists() {
-                    let _ = std::fs::write(target, format!("{}\n", pid));
-                }
-            } else {
-                #[cfg(unix)]
-                unsafe {
-                    let _ = setpriority(0, pid, 0);
-                }
-                if root_cg.exists() {
-                    let _ = std::fs::write(root_cg, format!("{}\n", pid));
-                }
+            }
+            #[cfg(unix)]
+            unsafe {
+                let _ = setpriority(0, pid, 10);
+            }
+            Self::set_be_lowest_ioprio(pid as i64);
+            let target = if is_helper { sysbg_cg } else { bg_cg };
+            if target.exists() {
+                let _ = std::fs::write(target, format!("{}\n", pid));
             }
             adjusted += 1;
         }
@@ -2171,7 +2216,7 @@ mod tests {
     #[test]
     fn test_noisy_game_helper_filter_protects_system_and_foreground() {
         assert!(DaemonRunner::is_noisy_game_helper("com.google.android.gms\0", Some("com.miHoYo.GenshinImpact")));
-        assert!(DaemonRunner::is_noisy_game_helper("com.google.android.gms.persistent\0", Some("com.miHoYo.GenshinImpact")));
+        assert!(!DaemonRunner::is_noisy_game_helper("com.google.android.gms.persistent\0", Some("com.miHoYo.GenshinImpact")));
         assert!(DaemonRunner::is_noisy_game_helper("com.google.android.gms:unstable\0", Some("com.miHoYo.GenshinImpact")));
         assert!(DaemonRunner::is_noisy_game_helper("com.android.providers.media.module\0", Some("com.miHoYo.GenshinImpact")));
         assert!(DaemonRunner::is_noisy_game_helper("com.google.android.as\0", None));
@@ -2184,7 +2229,8 @@ mod tests {
     #[test]
     fn test_game_bg_wake_app_filter_throttles_push_apps_and_protects_game_audio_system() {
         assert!(DaemonRunner::is_game_bg_wake_app(700, "com.facebook.katana\0", Some("com.miHoYo.GenshinImpact")));
-        assert!(DaemonRunner::is_game_bg_wake_app(250, "com.whatsapp\0", Some("com.miHoYo.GenshinImpact")));
+        assert!(!DaemonRunner::is_game_bg_wake_app(250, "com.whatsapp\0", Some("com.miHoYo.GenshinImpact")));
+        assert!(!DaemonRunner::is_game_bg_wake_app(700, "com.whatsapp\0", Some("com.miHoYo.GenshinImpact")));
         assert!(!DaemonRunner::is_game_bg_wake_app(0, "com.miHoYo.GenshinImpact\0", Some("com.miHoYo.GenshinImpact")));
         assert!(!DaemonRunner::is_game_bg_wake_app(700, "com.miHoYo.GenshinImpact\0", Some("com.miHoYo.GenshinImpact")));
         assert!(!DaemonRunner::is_game_bg_wake_app(900, "com.android.systemui\0", None));

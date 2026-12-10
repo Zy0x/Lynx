@@ -246,6 +246,15 @@ class LynxViewModel : ViewModel() {
                     }
 
                     // Stage 2: Staged background hydration of secondary subsystem metadata (Zero-Jank Dispatchers.IO)
+                    // Run Memory/Storage, Network, Audio, Thermal, CPU & GPU pre-hydration concurrently without 1000ms sleeps
+                    viewModelScope.launch(Dispatchers.IO) {
+                        supervisorScope {
+                            launch { fetchMemorySubsystemSnapshot(forceRefresh = false) }
+                            launch { refreshNetworkEngineAll(runPing = false) }
+                            launch { refreshAudioSubsystem() }
+                            launch { refreshThermalCapabilities() }
+                        }
+                    }
                     viewModelScope.launch(Dispatchers.IO) {
                         // Startup hydration is observational; profile changes require a user action.
                         val appContext = LynxRepository.appContext ?: com.noir.lynx.LynxApp.instance
@@ -263,7 +272,7 @@ class LynxViewModel : ViewModel() {
                             } catch (_: Exception) {}
                         }
 
-                        delay(500L)
+                        delay(60L)
                         CpuPolicyManager.initialize(appContext)
                         val recoveryInfo = RecoveryManager.getRecoveryInfo(appContext)
                         val protectedTasks = ProtectedTaskManager.getDefaultProtectedTasks()
@@ -291,7 +300,7 @@ class LynxViewModel : ViewModel() {
                             )
                         }
 
-                        delay(300L)
+                        delay(60L)
                         val graphicsCaps = LynxRepository.readGraphicsCapabilities()
                         val displayPipe = LynxRepository.readDisplayPipeline()
                         val refreshRate = LynxRepository.readDisplayRefreshRate()
@@ -312,7 +321,7 @@ class LynxViewModel : ViewModel() {
                             )
                         }
 
-                        delay(200L)
+                        delay(60L)
                         val selinux = LynxRepository.readSelinuxMode()
                         val printkSilent = LynxRepository.readPrintkSilent()
                         val dirtyRatio = LynxRepository.readDirtyRatio()

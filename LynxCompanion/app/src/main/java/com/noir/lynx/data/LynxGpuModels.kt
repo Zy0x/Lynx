@@ -684,7 +684,11 @@ data class LynxUiState(
     val socOverride: String = "auto",
     val capabilityReport: KernelCapabilityReport? = null,
     // Dynamic Zero-Hardcoding Capabilities
-    val zramCompAlgorithm: String = "lz4",
+    val isMemoryHydrated: Boolean = false,
+    val isStorageHydrated: Boolean = false,
+    val isNetworkHydrated: Boolean = false,
+    val isAudioHydrated: Boolean = false,
+    val zramCompAlgorithm: String = "",
     val availZramCompAlgorithms: List<String> = emptyList(),
     val supportedRefreshRates: List<Int> = emptyList(),
     val isAutoRefreshRate: Boolean = false,

@@ -13,11 +13,13 @@ impl ForegroundCache {
         }
     }
 
-    pub fn lookup(&self, package: &str) -> Option<ForegroundApp> {
-        for (pkg, app) in &self.entries {
-            if pkg == package {
-                return Some(app.clone());
+    pub fn lookup(&mut self, package: &str) -> Option<ForegroundApp> {
+        if let Some(pos) = self.entries.iter().position(|(pkg, _)| pkg == package) {
+            if pos > 0 {
+                let item = self.entries.remove(pos);
+                self.entries.insert(0, item);
             }
+            return Some(self.entries[0].1.clone());
         }
         None
     }
@@ -74,12 +76,13 @@ mod tests {
         cache.store("pkg1".to_string(), app1.clone());
         cache.store("pkg2".to_string(), app2.clone());
 
-        assert_eq!(cache.lookup("pkg1"), Some(app1));
+        assert_eq!(cache.lookup("pkg1"), Some(app1.clone()));
         assert_eq!(cache.lookup("pkg2"), Some(app2));
 
-        // Add 3rd: pkg1 was accessed recently, so pkg1 stays, oldest is evicted or replaced
+        // Add 3rd: pkg2 was accessed most recently, so pkg1 is evicted as LRU
         cache.store("pkg3".to_string(), app3.clone());
         assert_eq!(cache.lookup("pkg3"), Some(app3));
+        assert_eq!(cache.lookup("pkg1"), None);
         assert!(cache.entries.len() <= 2);
     }
 }

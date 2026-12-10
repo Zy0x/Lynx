@@ -59,18 +59,12 @@ enable_network_turbo() {
     apply_sysctl net/core/netdev_max_backlog 16384
     apply_sysctl net/core/somaxconn 4096
 
-    # 5. MediaTek & Qualcomm Wi-Fi driver power save nodes
-    for p in /sys/module/wlan/parameters/con_mode \
-             /sys/module/wlan/parameters/gActiveMaxChBw \
+    # 5. Qualcomm Wi-Fi low-latency driver parameters (never write con_mode=1 which switches STA to FTM!)
+    for p in /sys/module/wlan/parameters/gActiveMaxChBw \
              /sys/module/wcn36xx/parameters/msi; do
         [ -e "$p" ] && echo 1 > "$p" 2>/dev/null
     done
 
-    # MTK Wi-Fi fast TX & PowerSave disable
-    if [ -f /proc/net/wlan/cfg ]; then
-        echo "PowerSave 0" > /proc/net/wlan/cfg 2>/dev/null
-        echo "AdvPws 0" > /proc/net/wlan/cfg 2>/dev/null
-    fi
     [ -e /proc/net/wlan/low_latency ] && echo 1 > /proc/net/wlan/low_latency 2>/dev/null
 }
 
@@ -82,6 +76,10 @@ disable_network_turbo() {
     settings put global wifi_scan_always_enabled 1 2>/dev/null
     apply_sysctl net/ipv4/tcp_low_latency 0
     apply_sysctl net/ipv4/tcp_notsent_lowat 4294967295
+    for p in /sys/module/wlan/parameters/gActiveMaxChBw \
+             /sys/module/wcn36xx/parameters/msi; do
+        [ -e "$p" ] && echo 0 > "$p" 2>/dev/null
+    done
     [ -e /proc/net/wlan/low_latency ] && echo 0 > /proc/net/wlan/low_latency 2>/dev/null
 }
 

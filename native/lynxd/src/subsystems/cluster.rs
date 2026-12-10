@@ -31,6 +31,7 @@ struct CachedTouchCluster {
 }
 
 static TOUCH_CLUSTERS_CACHE: OnceLock<Vec<CachedTouchCluster>> = OnceLock::new();
+static CACHED_CPU_CAP: OnceLock<crate::hardware::capability::CpuCapability> = OnceLock::new();
 
 pub struct ClusterController;
 
@@ -398,11 +399,22 @@ impl ClusterController {
         IS_CPU_TOUCH_BOOSTED.store(true, Ordering::Relaxed);
 
         if prof_tier == 1 {
-            // Balance (Daily Mode): Crisp, energy-frugal touch response without forcing keyboard taps
-            // onto 2GHz+ Big cores or locking PPM floors (heavy bursts still ramp in 2ms via schedutil).
+            // Balance (Daily Mode): Crisp, energy-frugal touch response supporting BOTH EAS schedtune
+            // and modern UCLAMP kernels (scoped strictly to top-app cgroup, zero global idle drain).
             let cur_stune = SysfsReader::read_int::<u32>("/dev/stune/top-app/schedtune.boost").unwrap_or(0);
             if cur_stune < 10 {
                 let _ = SysfsWriter::write("/dev/stune/top-app/schedtune.boost", "10", WriteMode::Direct);
+            }
+            for uclamp_p in [
+                "/dev/cpuctl/top-app/cpu.uclamp.min",
+                "/sys/fs/cgroup/top-app/cpu.uclamp.min",
+            ] {
+                if Path::new(uclamp_p).exists() {
+                    let cur_u = SysfsReader::read_int::<u32>(uclamp_p).unwrap_or(0);
+                    if cur_u < 15 {
+                        let _ = SysfsWriter::write(uclamp_p, "15", WriteMode::Direct);
+                    }
+                }
             }
             return;
         }
@@ -513,8 +525,11 @@ impl ClusterController {
                         }
                     }
                 }
-                // In Extreme mode with screen ON, keep every cluster pinned flat at ceiling (zero frequency dip)
-                if current_profile == "extreme" {
+                // In Extreme mode with screen ON (and NOT thermally throttled), keep every cluster pinned flat at ceiling
+                let thermal_throttled = std::fs::read_to_string("/dev/lynxd_status.json")
+                    .map(|s| s.contains("ThermalCooling") || s.contains("ThermalThrottled"))
+                    .unwrap_or(false);
+                if current_profile == "extreme" && !thermal_throttled {
                     if SysfsReader::read_trimmed(&pol.gov_path).ok().as_deref() != Some("performance") {
                         let _ = SysfsWriter::write(&pol.gov_path, "performance", WriteMode::ForcePermission);
                     }
@@ -538,9 +553,13 @@ impl ClusterController {
             }
         }
 
-        // 2. Adaptive Touch Boost Decay (fast cooldown when idle, stretched smoothly while flinging)
+        // 2. Adaptive Touch Boost Decay (fast cooldown when idle, stretched smoothly while flinging,
+        // and NEVER cancels an active Wakeup / App-Launch Burst window)
         let was_boosted = IS_CPU_TOUCH_BOOSTED.load(Ordering::Relaxed);
         if was_boosted {
+            if is_screen_on && crate::subsystems::wakeup::is_wakeup_boost_active() {
+                return;
+            }
             let last_touch = LAST_CPU_TOUCH_BOOST_MS.load(Ordering::Relaxed);
             let tier = DeviceTier::cached_live();
             let actively_moving = crate::daemon::TouchDetector::is_touch_moving(200)
@@ -548,14 +567,33 @@ impl ClusterController {
             let hold_ms = touch_decay_window_ms(&tier, actively_moving);
             if !is_screen_on || now_ms.saturating_sub(last_touch) >= hold_ms {
                 IS_CPU_TOUCH_BOOSTED.store(false, Ordering::Relaxed);
-                let cpu = HardwareCapability::resolve_cpu();
-                Self::restore_baseline_floor(&cpu, current_profile);
+                let cpu = CACHED_CPU_CAP.get_or_init(HardwareCapability::resolve_cpu);
+                Self::restore_baseline_floor(cpu, current_profile);
             }
         }
     }
 
     pub fn restore_baseline_floor(cpu: &crate::hardware::capability::CpuCapability, current_profile: &str) {
         let tier = crate::hardware::DeviceTier::cached_live();
+        let active_game = Path::new("/dev/lynx_active_game").exists();
+        if active_game && matches!(current_profile, "performance" | "extreme") {
+            let game_uclamp = crate::state::ConfigStore::get("uclamp.game_min_ratio")
+                .and_then(|s| s.parse::<u32>().ok())
+                .map(|v| v.clamp(20, 100))
+                .unwrap_or_else(|| if tier.is_low_end_ram { 50 } else { 70 });
+            let game_stune = if current_profile == "extreme" {
+                "55"
+            } else if tier.is_low_end_ram {
+                "35"
+            } else {
+                "50"
+            };
+            let _ = SysfsWriter::write("/dev/stune/top-app/schedtune.boost", game_stune, WriteMode::Direct);
+            let _ = SysfsWriter::write("/dev/stune/top-app/schedtune.prefer_high_cap", "1", WriteMode::Direct);
+            let _ = SysfsWriter::write("/dev/cpuctl/top-app/cpu.uclamp.min", game_uclamp.to_string(), WriteMode::Direct);
+            let _ = SysfsWriter::write("/sys/fs/cgroup/top-app/cpu.uclamp.min", game_uclamp.to_string(), WriteMode::Direct);
+            return;
+        }
         let (target_boost, _, fg_boost) = tier.stune_targets(current_profile);
         let prefer_high = match current_profile {
             "extreme" => "1",
@@ -570,13 +608,30 @@ impl ClusterController {
         let idle_uclamp_pct = match current_profile {
             "extreme" => "25",
             "performance" => if tier.is_low_end_ram { "10" } else { "15" },
-            _ => "0",
+            _ => if let Some(prof) = crate::profile::get_profile_by_name(current_profile) {
+                if current_profile == "powersave" { "0" } else {
+                    // Preserve configured balanced top-app floor (default 10%)
+                    return_pct_str(prof.scheduler.uclamp_min_percent)
+                }
+            } else {
+                "0"
+            },
         };
+        fn return_pct_str(p: u8) -> &'static str {
+            match p {
+                0 => "0",
+                1..=10 => "10",
+                11..=15 => "15",
+                16..=20 => "20",
+                _ => "25",
+            }
+        }
         let _ = SysfsWriter::write("/dev/stune/top-app/schedtune.boost", target_boost, WriteMode::Direct);
         let _ = SysfsWriter::write("/dev/stune/top-app/schedtune.prefer_high_cap", prefer_high, WriteMode::Direct);
         let _ = SysfsWriter::write("/dev/stune/top-app/schedtune.prefer_idle", "1", WriteMode::Direct);
         let _ = SysfsWriter::write("/dev/stune/top-app/schedtune.util.min", idle_util_min, WriteMode::Direct);
         let _ = SysfsWriter::write("/dev/cpuctl/top-app/cpu.uclamp.min", idle_uclamp_pct, WriteMode::Direct);
+        let _ = SysfsWriter::write("/sys/fs/cgroup/top-app/cpu.uclamp.min", idle_uclamp_pct, WriteMode::Direct);
         let _ = SysfsWriter::write("/dev/stune/foreground/schedtune.boost", fg_boost, WriteMode::Direct);
         let _ = SysfsWriter::write("/dev/stune/foreground/schedtune.prefer_high_cap", "0", WriteMode::Direct);
 

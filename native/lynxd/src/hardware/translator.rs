@@ -79,7 +79,7 @@ impl HardwareTranslator {
             return requested;
         }
         let chain: &[&str] = if is_powersave {
-            &["conservative", "schedutil", "walt", "energy_step", "interactive", "ondemand", "powersave"]
+            &["schedutil", "walt", "sugov_ext", "energy_step", "interactive", "conservative", "ondemand", "powersave"]
         } else {
             &["walt", "sugov_ext", "schedutil", "energy_step", "conservative", "interactive", "ondemand"]
         };
@@ -296,14 +296,34 @@ impl HardwareTranslator {
             let (up_rate, down_rate) = match profile.name {
                 "extreme" => ("0", "20000"),
                 "performance" => ("0", "15000"),
-                "powersave" => ("5000", "1000"),
+                "powersave" => ("2000", "2000"),
                 _ => tier.balance_schedutil_rates(is_little_pol, is_single_cluster),
             };
 
             // Skip schedutil rate-limit nodes when switching into performance/powersave
             // because kernels remove `schedutil/` sysfs once governor changes away from schedutil.
             if target_gov != "performance" && target_gov != "powersave" {
+                let is_interactive = target_gov == "interactive" || target_gov == "ondemand";
+                let go_hispeed = if is_perf_or_ext { "75" } else if is_powersave { "95" } else { "90" };
+                let timer_rate = if is_perf_or_ext { "20000" } else if is_powersave { "40000" } else { "20000" };
                 for gdir in &pol.gov_tunable_dirs {
+                    let dir_name = gdir.file_name().and_then(|s| s.to_str()).unwrap_or("");
+                    if dir_name == "interactive" {
+                        if !is_interactive {
+                            continue;
+                        }
+                        Self::push_op(&mut ops, "CPU", format!("Policy {} interactive go_hispeed_load", pol.index), gdir.join("go_hispeed_load"), go_hispeed, false);
+                        Self::push_op(&mut ops, "CPU", format!("Policy {} interactive timer_rate", pol.index), gdir.join("timer_rate"), timer_rate, false);
+                        Self::push_op(&mut ops, "CPU", format!("Policy {} interactive min_sample_time", pol.index), gdir.join("min_sample_time"), "40000", false);
+                        continue;
+                    }
+                    if dir_name == "ondemand" {
+                        if !is_interactive {
+                            continue;
+                        }
+                        Self::push_op(&mut ops, "CPU", format!("Policy {} ondemand up_threshold", pol.index), gdir.join("up_threshold"), go_hispeed, false);
+                        continue;
+                    }
                     Self::push_op(
                         &mut ops,
                         "CPU",
@@ -372,35 +392,18 @@ impl HardwareTranslator {
         // ── 2. Vendor & GPU OPP Acceleration ────────────────────────────────
         match cap.vendor {
             Vendor::MediaTek => {
-                let target_mode = match profile.name {
-                    "extreme" | "performance" => "3",
-                    "powersave" => "1",
-                    _ => "0",
-                };
-                Self::push_op(
-                    &mut ops,
-                    "MTK",
-                    "MediaTek cpufreq power mode",
-                    MtkHardware::CPUFREQ_POWER_MODE,
-                    target_mode,
-                    false,
-                );
-
-                let target_cci = if is_perf_or_ext { "1" } else { "0" };
-                Self::push_op(
-                    &mut ops,
-                    "MTK",
-                    "MediaTek CCI interconnect boost",
-                    MtkHardware::CPUFREQ_CCI_MODE,
-                    target_cci,
-                    false,
-                );
-
-                // MediaTek EEM (Energy Estimation Model) Hardware Calibration Undervolt
-                // Dynamically discovers all exposed /proc/eem/EEM_DET_*/eem_offset CPU/CCI detectors (excluding GPU)
-                let eem_step = match profile.name {
-                    "powersave" => "-4",
-                    _ => "-3",
+                // MediaTek EEM (Energy Estimation Model) Undervolt: strictly opt-in via config
+                // (`mtk.eem_undervolt_enabled`), defaulting to "0" so unbinned silicon never crashes.
+                let eem_enabled = ConfigStore::get("mtk.eem_undervolt_enabled")
+                    .map(|v| v == "true" || v == "1")
+                    .unwrap_or(false);
+                let eem_step = if eem_enabled {
+                    match profile.name {
+                        "powersave" => "-4",
+                        _ => "-3",
+                    }
+                } else {
+                    "0"
                 };
                 if let Ok(entries) = std::fs::read_dir("/proc/eem") {
                     let mut paths: Vec<PathBuf> = entries
@@ -425,8 +428,8 @@ impl HardwareTranslator {
 
                 // Dynamic MediaTek GPU OPP & GED Translation
                 if !cap.gpu.opp_table.is_empty() {
-                    let lowest_opp = cap.gpu.opp_table.last().unwrap();
-                    let highest_opp = cap.gpu.opp_table.first().unwrap();
+                    let lowest_opp = cap.gpu.lowest_opp().unwrap();
+                    let highest_opp = cap.gpu.highest_opp().unwrap();
                     let peak_mhz = highest_opp.freq_mhz;
                     let target_95_pct = (peak_mhz * 95) / 100;
 
@@ -734,20 +737,24 @@ impl HardwareTranslator {
                     false,
                 );
 
-                // ── B. Qualcomm WALT Scheduler (Safe Migration Ordering) ────
+                // ── B. Qualcomm WALT Scheduler (Safe Migration Ordering, Legacy + GKI /proc/sys/walt) ─
                 let sched_boost_val = if is_extreme || (profile.name == "performance" && !tier.is_low_end_ram) {
                     "1"
                 } else {
                     "0"
                 };
-                Self::push_op(
-                    &mut ops,
-                    "Qualcomm",
-                    "Qualcomm WALT task placement sched_boost",
-                    QcomHardware::SCHED_BOOST,
-                    sched_boost_val,
-                    false,
-                );
+                for boost_node in [QcomHardware::SCHED_BOOST, "/proc/sys/walt/sched_boost"] {
+                    if Path::new(boost_node).exists() {
+                        Self::push_op(
+                            &mut ops,
+                            "Qualcomm",
+                            "Qualcomm WALT task placement sched_boost",
+                            boost_node,
+                            sched_boost_val,
+                            false,
+                        );
+                    }
+                }
 
                 let (qcom_up, qcom_down) = match profile.name {
                     "extreme" => ("50 70", "35 55"),
@@ -761,16 +768,34 @@ impl HardwareTranslator {
                     "powersave" => ("90 95", "75 85"),
                     _ => ("80 90", "65 75"), // Balanced: pack light daily work on efficiency cores, burst >80% to Big cores
                 };
+                // Some Qualcomm 2-cluster kernels expect 1 integer for sched_upmigrate instead of "up1 up2"
+                let up_node = if Path::new(QcomHardware::SCHED_UPMIGRATE).exists() {
+                    QcomHardware::SCHED_UPMIGRATE
+                } else {
+                    "/proc/sys/walt/sched_upmigrate"
+                };
+                let down_node = if Path::new(QcomHardware::SCHED_DOWNMIGRATE).exists() {
+                    QcomHardware::SCHED_DOWNMIGRATE
+                } else {
+                    "/proc/sys/walt/sched_downmigrate"
+                };
+                let single_token = SysfsReader::read_trimmed(up_node)
+                    .map(|s| s.split_whitespace().count() == 1)
+                    .unwrap_or(false);
+                let eff_up = if single_token { qcom_up.split_whitespace().next().unwrap_or(qcom_up) } else { qcom_up };
+                let eff_down = if single_token { qcom_down.split_whitespace().next().unwrap_or(qcom_down) } else { qcom_down };
 
                 // Critical Linux WALT rule: downmigrate must strictly be <= upmigrate.
                 // When lowering thresholds (performance/extreme), lower downmigrate FIRST!
                 // When raising thresholds (powersave/balance), raise upmigrate FIRST!
-                if is_perf_or_ext {
-                    Self::push_op(&mut ops, "Qualcomm", "Qualcomm WALT task downmigrate threshold", QcomHardware::SCHED_DOWNMIGRATE, qcom_down, false);
-                    Self::push_op(&mut ops, "Qualcomm", "Qualcomm WALT task upmigrate threshold", QcomHardware::SCHED_UPMIGRATE, qcom_up, false);
-                } else {
-                    Self::push_op(&mut ops, "Qualcomm", "Qualcomm WALT task upmigrate threshold", QcomHardware::SCHED_UPMIGRATE, qcom_up, false);
-                    Self::push_op(&mut ops, "Qualcomm", "Qualcomm WALT task downmigrate threshold", QcomHardware::SCHED_DOWNMIGRATE, qcom_down, false);
+                if Path::new(up_node).exists() && Path::new(down_node).exists() {
+                    if is_perf_or_ext {
+                        Self::push_op(&mut ops, "Qualcomm", "Qualcomm WALT task downmigrate threshold", down_node, eff_down, false);
+                        Self::push_op(&mut ops, "Qualcomm", "Qualcomm WALT task upmigrate threshold", up_node, eff_up, false);
+                    } else {
+                        Self::push_op(&mut ops, "Qualcomm", "Qualcomm WALT task upmigrate threshold", up_node, eff_up, false);
+                        Self::push_op(&mut ops, "Qualcomm", "Qualcomm WALT task downmigrate threshold", down_node, eff_down, false);
+                    }
                 }
 
                 let min_task_util = match profile.name {
@@ -798,10 +823,10 @@ impl HardwareTranslator {
                 // ── C. Dynamic Cluster-Aware Core Control (Tri/Quad/Dual Clusters: cpu3/cpu4/cpu6/cpu7) ─
                 let total_pols = cap.cpu.policies.len();
                 let mut pushed_core_ctl = false;
-                for pol in &cap.cpu.policies {
+                for (pol_idx, pol) in cap.cpu.policies.iter().enumerate() {
                     let is_little = pol.role.contains("Little")
                         || pol.role.contains("Efisiensi")
-                        || (total_pols > 1 && pol.index == 0);
+                        || (total_pols > 1 && pol_idx == 0 && !pol.role.contains("Big") && !pol.role.contains("Prime"));
                     if is_little {
                         continue;
                     }
@@ -817,7 +842,7 @@ impl HardwareTranslator {
                         continue;
                     }
                     pushed_core_ctl = true;
-                    let is_prime = pol.role.contains("Prime") || (total_pols >= 3 && pol.index + 1 == total_pols) || core_count == 1;
+                    let is_prime = pol.role.contains("Prime") || (total_pols >= 3 && pol_idx + 1 == total_pols) || core_count == 1;
                     let (min_cpus, up_pct, down_pct) = match profile.name {
                         "extreme" => (core_count, 40, 20),
                         "performance" => (if is_prime { 1 } else { (core_count * 2 + 2) / 3 }.min(core_count), 50, 30),
@@ -853,8 +878,16 @@ impl HardwareTranslator {
                 if let Ok(entries) = std::fs::read_dir("/sys/class/devfreq") {
                     for entry in entries.flatten() {
                         let name = entry.file_name().to_string_lossy().to_lowercase();
-                        if name.contains("gpubw") || name.contains("llcc-ddr-bw") || name.contains("ddr-bw") {
+                        if name.contains("gpubw") || name.contains("llcc-ddr-bw") || name.contains("ddr-bw") || name.contains("memlat") || name.contains("latfloor") {
                             bus_dirs.push(entry.path());
+                        }
+                    }
+                }
+                if let Ok(entries) = std::fs::read_dir("/sys/devices/system/cpu/bus_dcvs") {
+                    for entry in entries.flatten() {
+                        let d = entry.path();
+                        if d.join("governor").exists() && !bus_dirs.contains(&d) {
+                            bus_dirs.push(d);
                         }
                     }
                 }
@@ -873,7 +906,7 @@ impl HardwareTranslator {
                         Self::push_op(&mut ops, "MEMLAT", "Qualcomm bus/DDR performance governor", gov_path, "performance", false);
                     } else {
                         let bw_gov_candidates: &[&str] = if is_powersave {
-                            &["powersave", "simple_ondemand", "bw_hwmon", "mem_latency", "gpubw_hwmon", "ondemand"]
+                            &["bw_hwmon", "mem_latency", "gpubw_hwmon", "simple_ondemand", "ondemand", "powersave"]
                         } else {
                             &["bw_hwmon", "mem_latency", "gpubw_hwmon", "simple_ondemand", "ondemand", "powersave"]
                         };
@@ -1225,11 +1258,15 @@ impl HardwareTranslator {
             profile.scheduler.uclamp_min_percent
         };
         if let Some(ref uclamp_min) = cap.scheduler.uclamp_min_node {
-            let target_uclamp_val = ((eff_uclamp_pct as u32 * 1024) / 100).to_string();
+            // Only elevate global kernel sched_util_clamp_min in Performance/Extreme;
+            // Balanced/Powersave keep global at "0" so kworkers, timers & idle wakes stay efficient,
+            // while scoping top-app's mild floor strictly to the top-app cgroup below.
+            let global_pct = if is_perf_or_ext { eff_uclamp_pct } else { 0 };
+            let target_uclamp_val = ((global_pct as u32 * 1024) / 100).to_string();
             Self::push_op(
                 &mut ops,
                 "Scheduler",
-                format!("EAS sched_util_clamp_min ({}%)", eff_uclamp_pct),
+                format!("EAS global sched_util_clamp_min ({}%)", global_pct),
                 uclamp_min.clone(),
                 target_uclamp_val,
                 false,
@@ -1259,7 +1296,7 @@ impl HardwareTranslator {
         } else if is_perf_or_ext {
             ("6000000", "1000000", "750000", "1500000", "1", "0", "1")
         } else if is_powersave {
-            ("24000000", "6000000", "4000000", "500000", "1", "0", "1")
+            ("14000000", "3500000", "2500000", "500000", "1", "0", "1")
         } else {
             // Balanced: 10ms period, 3ms min gran, 2ms wakeup, 500us migration, timer migration & cstate aware active
             ("10000000", "3000000", "2000000", "500000", "1", "0", "1")
@@ -1375,7 +1412,12 @@ impl HardwareTranslator {
         Self::push_op(&mut ops, "Memory", "Kernel page_writeback vm_dirty_ratio sync", "/sys/module/page_writeback/parameters/vm_dirty_ratio", &dirty_fg, false);
         Self::push_op(&mut ops, "Memory", "VM dirty_writeback_centisecs (smooth flush cadence)", "/proc/sys/vm/dirty_writeback_centisecs", vm_targets.dirty_writeback_cs.to_string(), false);
         Self::push_op(&mut ops, "Memory", "VM dirty_expire_centisecs", "/proc/sys/vm/dirty_expire_centisecs", vm_targets.dirty_expire_cs.to_string(), false);
-        Self::push_op(&mut ops, "Memory", "VM min_free_kbytes baseline", "/proc/sys/vm/min_free_kbytes", vm_targets.min_free_kbytes.to_string(), false);
+        if let Some((bg_bytes, fg_bytes)) = tier.dirty_bytes_caps(profile.name) {
+            Self::push_op(&mut ops, "Memory", "VM eMMC dirty_background_bytes cap", "/proc/sys/vm/dirty_background_bytes", bg_bytes.to_string(), false);
+            Self::push_op(&mut ops, "Memory", "VM eMMC dirty_bytes cap", "/proc/sys/vm/dirty_bytes", fg_bytes.to_string(), false);
+        }
+        let eff_min_free_kb = DeviceTier::compute_min_free_kbytes_for_storage(cap.memory.total_ram_mb, tier.is_emmc_primary);
+        Self::push_op(&mut ops, "Memory", "VM min_free_kbytes baseline", "/proc/sys/vm/min_free_kbytes", eff_min_free_kb.to_string(), false);
         Self::push_op(&mut ops, "Memory", "VM watermark_scale_factor (anti-allocstall buffer)", "/proc/sys/vm/watermark_scale_factor", vm_targets.watermark_scale_factor.to_string(), false);
         Self::push_op(&mut ops, "Memory", "VM extra_free_kbytes buffer", "/proc/sys/vm/extra_free_kbytes", vm_targets.extra_free_kbytes.to_string(), false);
 
@@ -1390,9 +1432,8 @@ impl HardwareTranslator {
             }
         }
 
-        // KSM (Kernel Samepage Merging): only needed on <=4.5GB low-end RAM devices; avoid ksmd idle wakeups on 6GB+ RAM
-        let ksm_run = if tier.is_low_end_ram && !is_perf_or_ext { "1" } else { "0" };
-        Self::push_op(&mut ops, "Memory", "KSM background memory scanning control", "/sys/kernel/mm/ksm/run", ksm_run, false);
+        // Keep KSM disabled on Android (ksmd continuous scanning burns battery & CPU on weak A53/A73 cores).
+        Self::push_op(&mut ops, "Memory", "KSM background memory scanning control", "/sys/kernel/mm/ksm/run", "0", false);
 
         // ── 5. EAS Schedtune, CFS CPU Shares & Media-Aware Storage Policy ───
 
@@ -1427,20 +1468,24 @@ impl HardwareTranslator {
             Self::push_op(&mut ops, "Scheduler", "Schedtune background prefer_high_cap clamp", stune_bg.join("schedtune.prefer_high_cap"), "0", false);
         }
 
-        // B. CFS CPU Controller Shares & Background UClamp Caps (/dev/cpuctl)
+        // B. CFS CPU Controller Shares & Background UClamp Caps (/dev/cpuctl + /sys/fs/cgroup)
         // Always keep `top-app` & `foreground` uncapped (`max`) so multitasking & app launches stay instant,
         // while limiting background daemons proportionally to hardware tier in Balance/Powersave.
-        let cpuctl = Path::new("/dev/cpuctl");
-        if cpuctl.is_dir() {
-            let top_shares = if is_perf_or_ext { "4096" } else if is_powersave { "1024" } else { "2048" };
-            let fg_shares = if is_perf_or_ext { "2048" } else if is_powersave { "1024" } else { "1536" };
-            let bg_shares = if is_perf_or_ext { "64" } else { "128" };
-            Self::push_op(&mut ops, "Scheduler", "CFS top-app cpu.shares priority", cpuctl.join("top-app/cpu.shares"), top_shares, false);
-            Self::push_op(&mut ops, "Scheduler", "CFS foreground cpu.shares priority", cpuctl.join("foreground/cpu.shares"), fg_shares, false);
-            Self::push_op(&mut ops, "Scheduler", "CFS system cpu.shares priority", cpuctl.join("system/cpu.shares"), "1024", false);
-            Self::push_op(&mut ops, "Scheduler", "CFS system-background cpu.shares clamp", cpuctl.join("system-background/cpu.shares"), "256", false);
-            Self::push_op(&mut ops, "Scheduler", "CFS background cpu.shares clamp", cpuctl.join("background/cpu.shares"), bg_shares, false);
-            Self::push_op(&mut ops, "Scheduler", "CFS dex2oat cpu.shares clamp", cpuctl.join("dex2oat/cpu.shares"), "128", false);
+        let top_shares = if is_perf_or_ext { "4096" } else if is_powersave { "1024" } else { "2048" };
+        let fg_shares = if is_perf_or_ext { "2048" } else if is_powersave { "1024" } else { "1536" };
+        let bg_shares = if is_perf_or_ext { "64" } else { "128" };
+        for base_dir in ["/dev/cpuctl", "/sys/fs/cgroup"] {
+            let root = Path::new(base_dir);
+            if root.is_dir() {
+                Self::push_op(&mut ops, "Scheduler", "CFS top-app cpu.shares priority", root.join("top-app/cpu.shares"), top_shares, false);
+                Self::push_op(&mut ops, "Scheduler", "CFS foreground cpu.shares priority", root.join("foreground/cpu.shares"), fg_shares, false);
+                Self::push_op(&mut ops, "Scheduler", "CFS system cpu.shares priority", root.join("system/cpu.shares"), "1024", false);
+                Self::push_op(&mut ops, "Scheduler", "CFS system-background cpu.shares clamp", root.join("system-background/cpu.shares"), "256", false);
+                Self::push_op(&mut ops, "Scheduler", "CFS background cpu.shares clamp", root.join("background/cpu.shares"), bg_shares, false);
+                Self::push_op(&mut ops, "Scheduler", "CFS dex2oat cpu.shares clamp", root.join("dex2oat/cpu.shares"), "128", false);
+            }
+        }
+        if Path::new("/dev/cpuctl").is_dir() || Path::new("/sys/fs/cgroup/top-app").is_dir() {
 
             for fg_group in ["top-app", "foreground"] {
                 for base_dir in ["/dev/cpuctl", "/sys/fs/cgroup"] {
@@ -1490,7 +1535,11 @@ impl HardwareTranslator {
         // Protect MountX-managed disks unless explicit override is unlocked.
         let mountx = crate::subsystems::IoController::detect_mountx();
         for dev in &cap.storage.devices {
-            if !dev.queue_path.is_dir() || mountx.is_disk_protected(&dev.name) {
+            if !dev.queue_path.is_dir()
+                || mountx.is_disk_protected(&dev.name)
+                || dev.name.contains("boot")
+                || dev.name.contains("rpmb")
+            {
                 continue;
             }
             let block = match dev.queue_path.parent() {
@@ -1515,10 +1564,24 @@ impl HardwareTranslator {
                 );
 
                 // Dynamic Adaptive Scheduler Selection using effective physical media type (incl. dm-* slaves):
+                // On Linux >= 5.4 BFQ is well-optimized when present; below 5.4 prefer mq-deadline first on eMMC
+                let kernel_ge_54 = SysfsReader::read_trimmed("/proc/sys/kernel/osrelease")
+                    .ok()
+                    .and_then(|r| {
+                        let mut parts = r.split('.');
+                        let maj = parts.next()?.parse::<u32>().ok()?;
+                        let min = parts.next()?.parse::<u32>().ok()?;
+                        Some(maj > 5 || (maj == 5 && min >= 4))
+                    })
+                    .unwrap_or(false);
                 let effective_type = StoragePolicy::effective_device_type(dev);
                 let candidate_schedulers: &[&str] = match effective_type {
                     crate::hardware::capability::BlockDeviceType::Emmc => {
-                        &["bfq", "mq-deadline", "deadline", "cfq", "noop", "none"]
+                        if kernel_ge_54 {
+                            &["bfq", "mq-deadline", "deadline", "cfq", "noop", "none"]
+                        } else {
+                            &["mq-deadline", "deadline", "bfq", "cfq", "noop", "none"]
+                        }
                     }
                     crate::hardware::capability::BlockDeviceType::Ufs
                     | crate::hardware::capability::BlockDeviceType::Nvme => {
@@ -1577,105 +1640,90 @@ impl HardwareTranslator {
                     }
                 }
 
-                if is_perf_or_ext {
-                    Self::push_op(
-                        &mut ops,
-                        "Storage",
-                        format!("Block {} ({}): disable iostats overhead", dev.name, effective_type.as_str()),
-                        q_dir.join("iostats"),
-                        "0",
-                        false,
-                    );
-                }
+                let iostats_val = if is_perf_or_ext { "0" } else { "1" };
+                Self::push_op(
+                    &mut ops,
+                    "Storage",
+                    format!("Block {} ({}): iostats telemetry", dev.name, effective_type.as_str()),
+                    q_dir.join("iostats"),
+                    iostats_val,
+                    false,
+                );
 
-                if let Some(exp) = params.read_expire_ms {
-                    let p = q_dir.join("iosched/read_expire");
-                    if p.exists() {
+                // Push iosched/* tunables without gating on pre-switch exists() when scheduler changes in the same apply
+                let deadline_active = chosen_sched.contains("deadline");
+                let bfq_active = chosen_sched == "bfq";
+                if deadline_active || q_dir.join("iosched/read_expire").exists() {
+                    if let Some(exp) = params.read_expire_ms {
                         Self::push_op(
                             &mut ops,
                             "Storage",
                             format!("Block {} ({}): iosched read_expire", dev.name, dev.device_type.as_str()),
-                            p,
+                            q_dir.join("iosched/read_expire"),
                             exp.to_string(),
                             false,
                         );
                     }
-                }
-                if let Some(starv) = params.writes_starved {
-                    let p = q_dir.join("iosched/writes_starved");
-                    if p.exists() {
+                    if let Some(starv) = params.writes_starved {
                         Self::push_op(
                             &mut ops,
                             "Storage",
                             format!("Block {} ({}): iosched writes_starved", dev.name, dev.device_type.as_str()),
-                            p,
+                            q_dir.join("iosched/writes_starved"),
                             starv.to_string(),
                             false,
                         );
                     }
-                }
-                if let Some(wexp) = params.write_expire_ms {
-                    let p = q_dir.join("iosched/write_expire");
-                    if p.exists() {
+                    if let Some(wexp) = params.write_expire_ms {
                         Self::push_op(
                             &mut ops,
                             "Storage",
                             format!("Block {} ({}): iosched write_expire", dev.name, dev.device_type.as_str()),
-                            p,
+                            q_dir.join("iosched/write_expire"),
                             wexp.to_string(),
                             false,
                         );
                     }
-                }
-                if let Some(batch) = params.fifo_batch {
-                    let p = q_dir.join("iosched/fifo_batch");
-                    if p.exists() {
+                    if let Some(batch) = params.fifo_batch {
                         Self::push_op(
                             &mut ops,
                             "Storage",
                             format!("Block {} ({}): iosched fifo_batch", dev.name, dev.device_type.as_str()),
-                            p,
+                            q_dir.join("iosched/fifo_batch"),
                             batch.to_string(),
                             false,
                         );
                     }
                 }
 
-                // BFQ scheduler tunables (verified dynamically before pushing ops)
-                if let Some(slice_idle) = params.bfq_slice_idle_us {
-                    let p = q_dir.join("iosched/slice_idle");
-                    if p.exists() {
+                // BFQ scheduler tunables
+                if bfq_active || q_dir.join("iosched/slice_idle").exists() {
+                    if let Some(slice_idle) = params.bfq_slice_idle_us {
                         Self::push_op(
                             &mut ops,
                             "Storage",
                             format!("Block {} ({}): bfq slice_idle", dev.name, dev.device_type.as_str()),
-                            p,
+                            q_dir.join("iosched/slice_idle"),
                             slice_idle.to_string(),
                             false,
                         );
                     }
-                }
-                if let Some(low_lat) = params.bfq_low_latency {
-                    let p = q_dir.join("iosched/low_latency");
-                    if p.exists() {
+                    if let Some(low_lat) = params.bfq_low_latency {
                         Self::push_op(
                             &mut ops,
                             "Storage",
                             format!("Block {} ({}): bfq low_latency", dev.name, dev.device_type.as_str()),
-                            p,
+                            q_dir.join("iosched/low_latency"),
                             low_lat.to_string(),
                             false,
                         );
                     }
-                }
-                if let Some(to_sync) = params.bfq_timeout_sync_ms {
-                    let p = q_dir.join("iosched/timeout_sync");
-                    if p.exists() {
+                    if let Some(to_sync) = params.bfq_timeout_sync_ms {
                         Self::push_op(
                             &mut ops,
                             "Storage",
                             format!("Block {} ({}): bfq timeout_sync", dev.name, dev.device_type.as_str()),
-                            p,
+                            q_dir.join("iosched/timeout_sync"),
                             to_sync.to_string(),
                             false,
                         );
@@ -1732,7 +1780,8 @@ impl HardwareTranslator {
         // D. F2FS Dynamic In-Place Updates (IPU) & Checkpoint Interval (Module 15)
         let f2fs_dir = Path::new("/sys/fs/f2fs");
         if f2fs_dir.is_dir() {
-            let ipu_target = if is_perf_or_ext { "3" } else { "0" };
+            let ipu_target = if is_perf_or_ext { "3" } else { "2" };
+            let daily_discard = if tier.is_emmc_primary { "64" } else { "16" };
             if let Ok(entries) = fs::read_dir(f2fs_dir) {
                 for entry in entries.flatten() {
                     let p = entry.path();
@@ -1774,9 +1823,9 @@ impl HardwareTranslator {
                             Self::push_op(
                                 &mut ops,
                                 "Storage",
-                                format!("F2FS {} discard granularity (512 gaming / 16 daily anti-fragmentation)", entry_name),
+                                format!("F2FS {} discard granularity", entry_name),
                                 discard_gran_node,
-                                if is_perf_or_ext { "512" } else { "16" },
+                                if is_perf_or_ext { "512" } else { daily_discard },
                                 false,
                             );
                         }
@@ -1807,24 +1856,25 @@ impl HardwareTranslator {
             }
         }
 
-        // Dynamic Fsync (Dyn_Fsync) & UFS clock gating restoration on Balance / Powersave
+        // Dynamic Fsync (Dyn_Fsync) & safe fsync_enabled retention + UFS clock gating
         let dyn_fsync = if is_perf_or_ext { "0" } else { "1" };
-        for fsync_node in &["/sys/kernel/dyn_fsync/Dyn_fsync_active", "/sys/class/misc/fsynccontrol/fsync_enabled"] {
-            Self::push_op(&mut ops, "Storage", "Dynamic Fsync storage barrier suspend", *fsync_node, dyn_fsync, false);
-        }
+        Self::push_op(&mut ops, "Storage", "Dynamic Fsync storage barrier suspend", "/sys/kernel/dyn_fsync/Dyn_fsync_active", dyn_fsync, false);
+        Self::push_op(&mut ops, "Storage", "Keep filesystem fsync enabled for integrity", "/sys/class/misc/fsynccontrol/fsync_enabled", "1", false);
         // UFS Controller Link Power Management (UFS-only; never executes on eMMC)
         let mut ufs_dirs: Vec<PathBuf> = Vec::new();
         let bootdev = Path::new("/sys/devices/platform/bootdevice");
         if bootdev.join("clkgate_enable").exists() || bootdev.join("auto_hibern8").exists() {
             ufs_dirs.push(bootdev.to_path_buf());
         }
-        if let Ok(entries) = std::fs::read_dir("/sys/devices/platform/soc") {
-            for entry in entries.flatten() {
-                let name = entry.file_name().to_string_lossy().to_lowercase();
-                if name.ends_with(".ufshc") {
-                    let p = entry.path();
-                    if p.join("clkgate_enable").exists() || p.join("auto_hibern8").exists() {
-                        ufs_dirs.push(p);
+        for scan_root in ["/sys/devices/platform/soc", "/sys/devices/platform"] {
+            if let Ok(entries) = std::fs::read_dir(scan_root) {
+                for entry in entries.flatten() {
+                    let name = entry.file_name().to_string_lossy().to_lowercase();
+                    if name.ends_with(".ufshc") {
+                        let p = entry.path();
+                        if (p.join("clkgate_enable").exists() || p.join("auto_hibern8").exists()) && !ufs_dirs.contains(&p) {
+                            ufs_dirs.push(p);
+                        }
                     }
                 }
             }
@@ -1968,7 +2018,7 @@ impl HardwareTranslator {
                 "CPU",
                 "MediaTek Perf PMU hardware counter",
                 *pmu_node,
-                perf_flag,
+                "0",
                 false,
             );
         }

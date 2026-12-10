@@ -19,8 +19,8 @@ const PROP_DALVIK_USAP: &str = "dalvik.vm.usap_pool_enabled";
 const UNSET_BASELINE_MARKER: &str = "__UNSET__";
 
 const CPU_SPIN_THRESHOLD_PCT: f64 = 70.0;
-const TICK_INTERVAL_SECS: u64 = 10;
-const MODULE_SCAN_INTERVAL_SECS: u64 = 60;
+const TICK_INTERVAL_SECS: u64 = 120;
+const MODULE_SCAN_INTERVAL_SECS: u64 = 86_400;
 const COLD_PROBE_MS: u64 = 220;
 const MAX_SCRIPT_BYTES: u64 = 256 * 1024;
 const MAX_FILES_PER_MODULE: usize = 16;
@@ -183,8 +183,9 @@ impl ZygoteGuard {
     }
 
     /// Periodic daemon guardian tick (screen-on only, throttled, near-zero overhead).
+    /// Skipped while active gaming is engaged so background Zygote/proc scans never steal frame time.
     pub fn tick(screen_on: bool) {
-        if !screen_on {
+        if !screen_on || Path::new("/dev/lynx_active_game").exists() {
             return;
         }
 
@@ -402,7 +403,14 @@ fn gather_discovery_input(
     conflicts: Vec<ModuleConflict>,
     live_spin_detected: bool,
 ) -> UsapDiscoveryInput {
-    let rom_policy = discover_rom_usap_policy(&paths.rom_prop_files);
+    static CACHED_ROM_POLICY: OnceLock<RomUsapPolicy> = OnceLock::new();
+    let rom_policy = if paths.rom_prop_files.iter().map(|p| p.as_path()).eq(DEFAULT_ROM_PROP_FILES.iter().map(Path::new)) {
+        CACHED_ROM_POLICY
+            .get_or_init(|| discover_rom_usap_policy(&paths.rom_prop_files))
+            .clone()
+    } else {
+        discover_rom_usap_policy(&paths.rom_prop_files)
+    };
     let current_dalvik_usap = read_prop_bool(PROP_DALVIK_USAP);
     let current_persist_usap = read_prop_bool(PROP_USAP_RUNTIME);
     let rom_default_usap = rom_policy.effective().or(current_dalvik_usap);

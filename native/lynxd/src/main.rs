@@ -993,7 +993,7 @@ fn handle_system(args: &[String]) {
             }
             "wakeup-boost" | "wakeup" => {
                 let duration_ms = args.get(3).and_then(|s| s.parse::<u64>().ok()).unwrap_or(2000);
-                println!("{}", SystemController::wakeup_boost(duration_ms));
+                println!("{}", SystemController::wakeup_boost_blocking(duration_ms));
             }
             "zygote-guard" | "usap-guard" => {
                 std::process::exit(crate::subsystems::ZygoteGuard::cli(&args[3..]));

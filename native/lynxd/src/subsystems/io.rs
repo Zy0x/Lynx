@@ -707,6 +707,20 @@ impl IoController {
         )
     }
 
+    /// Returns true strictly when MountX is actively installed AND has live SD bind mounts
+    /// (or the explicit `/dev/lynx_mountx_active` runtime override flag exists).
+    pub fn probe_mountx_sd_active() -> bool {
+        if Path::new("/dev/lynx_mountx_active").exists() {
+            return true;
+        }
+        let installed = find_mountx_module().is_some() || detect_app_mountx_installed();
+        if !installed {
+            return false;
+        }
+        let (bind_count, _, _) = scan_mountx_mountinfo();
+        bind_count > 0
+    }
+
     pub fn detect_mountx() -> MountXInfo {
         let storage = HardwareCapability::resolve_storage();
         let volumes = StoragePolicy::mounted_volumes(&storage);

@@ -587,6 +587,22 @@ impl GpuController {
         };
         ACTIVE_GPU_PROFILE_TIER.store(tier_code, Ordering::Relaxed);
 
+        // When screen is OFF, drop directly to Idle BEFORE reading flash ConfigStore or probing GPUs.
+        if !is_screen_on {
+            if !SCREEN_OFF_IDLE_APPLIED.swap(true, Ordering::Relaxed)
+                || CURRENT_SCALER_STATE.load(Ordering::Relaxed) != 0
+            {
+                let vendor = cached_gpu_vendor();
+                let gpu = HardwareCapability::sample_gpu_fast(vendor);
+                if gpu.is_supported && !gpu.opp_table.is_empty() {
+                    CURRENT_SCALER_STATE.store(0, Ordering::Relaxed);
+                    Self::apply_state_hardware(&gpu, DynamicGpuState::Idle);
+                }
+            }
+            return;
+        }
+        SCREEN_OFF_IDLE_APPLIED.store(false, Ordering::Relaxed);
+
         let now_ms = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
@@ -613,19 +629,6 @@ impl GpuController {
         if !gpu.is_supported || gpu.opp_table.is_empty() {
             return;
         }
-
-        // When screen is OFF, immediately drop to Idle (0 ms latency) on every transition
-        // (even if CURRENT_SCALER_STATE was still 0 after an external/static profile apply).
-        if !is_screen_on {
-            if !SCREEN_OFF_IDLE_APPLIED.swap(true, Ordering::Relaxed)
-                || CURRENT_SCALER_STATE.load(Ordering::Relaxed) != 0
-            {
-                CURRENT_SCALER_STATE.store(0, Ordering::Relaxed);
-                Self::apply_state_hardware(&gpu, DynamicGpuState::Idle);
-            }
-            return;
-        }
-        SCREEN_OFF_IDLE_APPLIED.store(false, Ordering::Relaxed);
 
         let tier = DeviceTier::cached_live();
         let normalized_pct = normalized_gpu_compute_pct(gpu.cur_freq_mhz, gpu.max_freq_mhz, gpu.load_pct);
@@ -673,8 +676,7 @@ impl GpuController {
             let is_rapid = crate::daemon::TouchDetector::is_rapid_touch(150, 3);
             let is_moving = crate::daemon::TouchDetector::is_touch_moving(400);
             let is_touch = crate::daemon::TouchDetector::is_touch_recent(350);
-            let is_finger_down = crate::daemon::TouchDetector::is_finger_down();
-            let is_holding_still = is_finger_down && !is_moving;
+            let _is_finger_down = crate::daemon::TouchDetector::is_finger_down();
             let is_kinetic_motion = crate::daemon::TouchDetector::is_touch_recent(600)
                 || crate::daemon::TouchDetector::is_touch_moving(600);
 
@@ -709,8 +711,6 @@ impl GpuController {
                 DynamicGpuState::Fluid
             } else if is_touch
                 || is_kinetic_motion
-                || (!is_holding_still && is_touch)
-                || fg_app.map(|a| a.category == AppCategory::Media).unwrap_or(false)
                 || effective_calc > thresh_light
                 || gpu.load_pct > 30
             {
@@ -743,7 +743,7 @@ impl GpuController {
             _ => DynamicGpuState::Idle,
         };
 
-        let fluid_hold_ms = if active_profile == "balance" {
+        let fluid_hold_ms = if matches!(active_profile, "balance" | "balanced") {
             350
         } else if tier.is_low_end_ram || tier.is_emmc_primary {
             450
@@ -869,9 +869,9 @@ impl GpuController {
                             Self::write_opt("/sys/module/ged/parameters/gpu_bottom_freq", low.freq_khz.to_string());
                         }
                         Self::write_opt("/sys/kernel/ged/hal/gpu_boost_level", "0");
-                        Self::write_opt("/sys/kernel/ged/hal/dvfs_margin_value", "50");
+                        Self::write_opt("/sys/kernel/ged/hal/dvfs_margin_value", "25");
                         Self::write_opt("/sys/kernel/ged/hal/loading_base_dvfs_step", "4");
-                        Self::write_opt("/sys/kernel/ged/hal/dvfs_loading_mode", "0");
+                        Self::write_opt("/sys/kernel/ged/hal/dvfs_loading_mode", "1");
                         Self::write_opt("/sys/module/ged/parameters/boost_amp", "0");
                         Self::write_opt("/sys/module/ged/parameters/ged_boost_enable", "0");
                         Self::write_opt("/proc/gpufreq/gpufreq_opp_freq", "0");

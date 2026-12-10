@@ -206,7 +206,15 @@ tune_dalvik_heap() {
     local target_util="0.75"
     local tier_label="6GB (Optimal)"
 
-    if [ "$mem_total_mb" -le 4500 ]; then
+    if [ "$mem_total_mb" -le 2500 ]; then
+        # ── Tier 0: 2GB Ultra-Low RAM (Strict Anti-OOM) ──────────────
+        tier_label="<=2GB (Ultra-Low Anti-OOM)"
+        growth_limit="128m"
+        heap_size="256m"
+        start_size="4m"
+        min_free="2m"
+        max_free="8m"
+    elif [ "$mem_total_mb" -le 4500 ]; then
         # ── Tier 1: 3GB - 4GB RAM (Conservative) ─────────────────────
         # Prevents excessive heap bloat, thrashing, and aggressive LMK background app killing
         tier_label="3GB-4GB (Konservatif)"

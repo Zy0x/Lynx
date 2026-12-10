@@ -39,20 +39,20 @@ impl MemoryController {
     pub fn lmkd_policy_for_ram(total_ram_mb: u64) -> LmkdPolicy {
         if total_ram_mb <= 3500 {
             LmkdPolicy {
-                kill_heaviest_task: "true",
+                kill_heaviest_task: if total_ram_mb <= 2500 { "true" } else { "false" },
                 kill_timeout_ms: "100",
-                swap_free_low_percentage: "20",
-                psi_partial_stall_ms: "70",
+                swap_free_low_percentage: "10",
+                psi_partial_stall_ms: "200",
                 psi_complete_stall_ms: "700",
                 thrashing_limit: "100",
                 thrashing_limit_decay: "10",
             }
         } else if total_ram_mb <= 4500 {
             LmkdPolicy {
-                kill_heaviest_task: "true",
+                kill_heaviest_task: "false",
                 kill_timeout_ms: "100",
-                swap_free_low_percentage: "18",
-                psi_partial_stall_ms: "80",
+                swap_free_low_percentage: "10",
+                psi_partial_stall_ms: "150",
                 psi_complete_stall_ms: "700",
                 thrashing_limit: "100",
                 thrashing_limit_decay: "10",
@@ -229,7 +229,15 @@ impl MemoryController {
         let max_maps = if mem.total_ram_mb <= 4500 { "524288" } else { "1048576" };
         Self::write_opt("/proc/sys/vm/max_map_count", max_maps);
 
-        Self::write_opt("/proc/sys/vm/min_free_kbytes", vm.min_free_kbytes.to_string());
+        let eff_min_free = crate::hardware::DeviceTier::compute_min_free_kbytes_for_storage(
+            mem.total_ram_mb,
+            tier.is_emmc_primary,
+        );
+        Self::write_opt("/proc/sys/vm/min_free_kbytes", eff_min_free.to_string());
+        if let Some((bg_b, fg_b)) = tier.dirty_bytes_caps("balance") {
+            Self::write_opt("/proc/sys/vm/dirty_background_bytes", bg_b.to_string());
+            Self::write_opt("/proc/sys/vm/dirty_bytes", fg_b.to_string());
+        }
         Self::write_opt("/proc/sys/vm/watermark_scale_factor", vm.watermark_scale_factor.to_string());
         Self::write_opt("/proc/sys/vm/extra_free_kbytes", vm.extra_free_kbytes.to_string());
 
@@ -239,9 +247,14 @@ impl MemoryController {
         let has_freezer = Self::detect_cgroup_freezer();
         let bg_limit = Self::cached_process_cap_for_tier(mem.total_ram_mb, has_freezer);
         let phantom = if mem.total_ram_mb <= 4500 {
-            "24"
+            "32"
         } else {
             "2147483647"
+        };
+        let empty_ms = if mem.total_ram_mb <= 4500 {
+            "1800000"
+        } else {
+            "7200000"
         };
         let lmkd = Self::lmkd_policy_for_ram(mem.total_ram_mb);
 
@@ -304,7 +317,7 @@ impl MemoryController {
                 "fi; ",
                 "if command -v device_config >/dev/null 2>&1; then ",
                 "[ \"$(device_config get activity_manager max_phantom_processes 2>/dev/null)\" != \"{ph}\" ] && device_config put activity_manager max_phantom_processes {ph} 2>/dev/null; ",
-                "[ \"$(device_config get activity_manager max_empty_time_millis 2>/dev/null)\" != \"7200000\" ] && device_config put activity_manager max_empty_time_millis 7200000 2>/dev/null; ",
+                "[ \"$(device_config get activity_manager max_empty_time_millis 2>/dev/null)\" != \"{emp}\" ] && device_config put activity_manager max_empty_time_millis {emp} 2>/dev/null; ",
                 "fi"
             ),
             bg = bg_limit,
@@ -320,6 +333,7 @@ impl MemoryController {
             ss = start_size,
             mf = max_free,
             ph = phantom,
+            emp = empty_ms,
         );
         let _ = Command::new("/system/bin/sh")
             .args(["-c", &batch_props])
@@ -327,10 +341,16 @@ impl MemoryController {
         Self::sync_cached_process_cap();
 
         let default_swap = vm.swappiness.to_string();
-        let swap_val = ConfigStore::get("swappiness")
-            .or_else(|| ConfigStore::get("memory.swappiness"))
-            .filter(|v| !v.is_empty() && v != "0")
-            .unwrap_or(default_swap);
+        let swappiness_custom = ConfigStore::get("memory.swappiness_custom")
+            .is_some_and(|v| v == "true" || v == "1");
+        let swap_val = if swappiness_custom {
+            ConfigStore::get("swappiness")
+                .or_else(|| ConfigStore::get("memory.swappiness"))
+                .filter(|v| !v.is_empty() && v != "0")
+                .unwrap_or(default_swap)
+        } else {
+            default_swap
+        };
 
         Self::write_opt("/proc/sys/vm/swappiness", &swap_val);
         Self::write_opt("/dev/memcg/memory.swappiness", &swap_val);
@@ -402,9 +422,19 @@ impl MemoryController {
             || cmdline_lower.contains("com.android.phone")
             || cmdline_lower.contains("com.android.telecom")
             || cmdline_lower.contains("launcher")
-            || cmdline_lower.contains("trebuchet");
+            || cmdline_lower.contains("trebuchet")
+            || cmdline_lower.contains("com.miui.home")
+            || cmdline_lower.contains("quickstep")
+            || cmdline_lower.contains("lawnchair")
+            || cmdline_lower.contains("com.teslacoilsw.launcher");
+        let is_push_or_messaging = cmdline_lower.contains("com.google.android.gms")
+            || cmdline_lower.contains("com.whatsapp")
+            || cmdline_lower.contains("org.telegram")
+            || cmdline_lower.contains("org.thoughtcrime.securesms")
+            || cmdline_lower.contains("jp.naver.line")
+            || cmdline_lower.contains("com.shopee");
         let is_game = !protected_pkg_lower.is_empty() && cmdline_lower.contains(protected_pkg_lower);
-        is_self || is_critical_ui || is_game
+        is_self || is_critical_ui || is_push_or_messaging || is_game
     }
 
     fn read_proc_rss_kb(proc_path: &std::path::Path) -> u64 {
@@ -544,6 +574,7 @@ impl MemoryController {
         let Ok(entries) = std::fs::read_dir("/proc") else {
             return (0, 0);
         };
+        let mut victims: Vec<(i32, u64, i32)> = Vec::new();
         for entry in entries.flatten() {
             let path = entry.path();
             let Some(pid) = path
@@ -576,6 +607,11 @@ impl MemoryController {
             if rss_kb < min_rss_kb {
                 continue;
             }
+            victims.push((score, rss_kb, pid));
+        }
+        // Evict highest oom_score_adj (999 -> 900) and largest RSS processes first (LMKD order).
+        victims.sort_unstable_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
+        for (_, rss_kb, pid) in victims {
             unsafe {
                 if kill(pid, 9) == 0 {
                     evicted += 1;
@@ -609,8 +645,11 @@ impl MemoryController {
             } else {
                 let _ = Command::new("sync").status();
                 let _ = SysfsWriter::write("/proc/sys/vm/drop_caches", "3", WriteMode::Direct);
+                let total_ram_mb = HardwareCapability::resolve_memory().total_ram_mb;
+                if total_ram_mb > 4500 {
+                    compact = SysfsWriter::write("/proc/sys/vm/compact_memory", "1", WriteMode::Direct).is_ok();
+                }
             }
-            compact = SysfsWriter::write("/proc/sys/vm/compact_memory", "1", WriteMode::Direct).is_ok();
         } else {
             // Gaming Mode (HUD shortcut during active gameplay like Genshin Impact / MLBB):
             // 1. Strictly DO NOT execute blocking sync to prevent flash storage bus contention with game asset streaming.
@@ -962,7 +1001,21 @@ impl MemoryController {
             let vma_count = reader.lines().count();
 
             if vma_count >= 40000 {
-                Self::write_opt("/proc/sys/vm/compact_memory", "1");
+                let tier = crate::hardware::DeviceTier::detect_live();
+                if !tier.is_emmc_primary && !tier.is_low_end_ram {
+                    let now_secs = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_secs())
+                        .unwrap_or(0);
+                    let last = std::fs::read_to_string("/dev/lynx_last_compact_ts")
+                        .ok()
+                        .and_then(|s| s.trim().parse::<u64>().ok())
+                        .unwrap_or(0);
+                    if now_secs.saturating_sub(last) >= 300 {
+                        let _ = std::fs::write("/dev/lynx_last_compact_ts", now_secs.to_string());
+                        Self::write_opt("/proc/sys/vm/compact_memory", "1");
+                    }
+                }
             }
         } else {
             let _ = std::fs::remove_file("/dev/lynx_system_server_pid");
@@ -1061,16 +1114,21 @@ mod tests {
 
     #[test]
     fn lmkd_policy_scales_across_all_ram_tiers() {
+        let p2 = MemoryController::lmkd_policy_for_ram(2000);
+        assert_eq!(p2.kill_heaviest_task, "true");
+        assert_eq!(p2.swap_free_low_percentage, "10");
+        assert_eq!(p2.psi_partial_stall_ms, "200");
+
         let p3 = MemoryController::lmkd_policy_for_ram(3000);
-        assert_eq!(p3.kill_heaviest_task, "true");
-        assert_eq!(p3.swap_free_low_percentage, "20");
-        assert_eq!(p3.psi_partial_stall_ms, "70");
+        assert_eq!(p3.kill_heaviest_task, "false");
+        assert_eq!(p3.swap_free_low_percentage, "10");
+        assert_eq!(p3.psi_partial_stall_ms, "200");
         assert_eq!(p3.psi_complete_stall_ms, "700");
 
         let p4 = MemoryController::lmkd_policy_for_ram(4000);
-        assert_eq!(p4.kill_heaviest_task, "true");
-        assert_eq!(p4.swap_free_low_percentage, "18");
-        assert_eq!(p4.psi_partial_stall_ms, "80");
+        assert_eq!(p4.kill_heaviest_task, "false");
+        assert_eq!(p4.swap_free_low_percentage, "10");
+        assert_eq!(p4.psi_partial_stall_ms, "150");
         assert_eq!(p4.psi_complete_stall_ms, "700");
 
         let p6 = MemoryController::lmkd_policy_for_ram(6000);

@@ -32,9 +32,9 @@ fun MemorySubscreen(
     // Only self-load when used standalone (targetTab == null); the tabbed pager loads once at screen entry.
     if (targetTab == null) {
         LaunchedEffect(Unit) {
-            viewModel.loadMemorySubsystemData(forceRefresh = true)
-            viewModel.refreshMountXStorageInfo()
-            viewModel.refreshIoDevices(forceRefresh = true)
+            if (!uiState.isMemoryHydrated || !uiState.isStorageHydrated) {
+                viewModel.loadMemorySubsystemData(forceRefresh = false)
+            }
         }
     }
 
@@ -57,6 +57,7 @@ fun MemorySubscreen(
             )
             MemoryEntropyCard(
                 memoryEntropy = uiState.memoryEntropy,
+                isHydrated = uiState.isMemoryHydrated,
                 onApplyEntropy = { readThresh, writeThresh ->
                     viewModel.setEntropyThresholds(readThresh, writeThresh)
                 },

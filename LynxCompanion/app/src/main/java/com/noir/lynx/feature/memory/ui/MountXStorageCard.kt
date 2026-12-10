@@ -148,7 +148,7 @@ fun MountXStorageCard(
                         StorageSectionHeader(
                             title = "Media Penyimpanan Utama",
                             subtitle = "Memori internal, kartu MicroSD & penyimpanan eksternal",
-                            badgeText = "${storageGroups.size} KATEGORI",
+                            badgeText = null,
                             accentColor = primary
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -172,7 +172,7 @@ fun MountXStorageCard(
                         StorageSectionHeader(
                             title = "Partisi Sistem & Virtual (Lanjutan)",
                             subtitle = "Partisi terenkripsi, ZRAM swap & blok sistem internal",
-                            badgeText = "${nonStorageGroups.size} KATEGORI",
+                            badgeText = null,
                             accentColor = primary
                         )
                         Surface(

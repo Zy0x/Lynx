@@ -145,9 +145,12 @@ impl LifecycleHooks {
             Self::log_msg(&format!("[+] Boot recovery verified system state: {:?}", report));
         }
 
-        // 4. WebUI HTTP Server on 127.0.0.1:8080 (deferred 10s in background to keep cold-boot I/O & CPU uncontested)
+        // 4. Optional WebUI HTTP Server on 127.0.0.1:8080 (opt-in via `webui.httpd_enabled` in config.json)
+        let httpd_enabled = ConfigStore::get("webui.httpd_enabled")
+            .map(|v| v == "true" || v == "1")
+            .unwrap_or(false);
         let webroot = format!("{}/webroot", MODPATH);
-        if Path::new(&webroot).is_dir() {
+        if httpd_enabled && Path::new(&webroot).is_dir() {
             let webroot_bg = webroot.clone();
             std::thread::spawn(move || {
                 sleep(Duration::from_secs(10));

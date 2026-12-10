@@ -70,7 +70,7 @@ impl ZramController {
             if used_kb > 0 {
                 let avail_kb = Self::read_mem_available_kb();
                 const SAFETY_HEADROOM_KB: u64 = 524_288; // 512 MB
-                if avail_kb > 0 && avail_kb < used_kb.saturating_add(SAFETY_HEADROOM_KB) {
+                if avail_kb == 0 || avail_kb < used_kb.saturating_add(SAFETY_HEADROOM_KB) {
                     let used_mb = used_kb / 1024;
                     let avail_mb = avail_kb / 1024;
                     return Err(if is_english() {
@@ -232,20 +232,39 @@ impl ZramController {
         };
 
         if let Some(bytes) = target_bytes {
+            let old_bytes = std::fs::read_to_string("/sys/block/zram0/disksize")
+                .ok()
+                .and_then(|s| s.trim().parse::<u64>().ok())
+                .unwrap_or(0);
+            let old_algo = mem.zram_active_algo.clone();
+            let rollback_zram = || {
+                let _ = Self::reset_zram_with_retry();
+                if !old_algo.is_empty() {
+                    let _ = SysfsWriter::write("/sys/block/zram0/comp_algorithm", &old_algo, WriteMode::Direct);
+                }
+                if old_bytes > 0 {
+                    let _ = SysfsWriter::write("/sys/block/zram0/disksize", old_bytes.to_string(), WriteMode::Direct);
+                    let _ = Command::new("mkswap").arg("/dev/block/zram0").output();
+                    if !Command::new("swapon").args(["-p", "100", "/dev/block/zram0"]).output().map(|o| o.status.success()).unwrap_or(false) {
+                        let _ = Command::new("swapon").arg("/dev/block/zram0").output();
+                    }
+                }
+            };
+
             Self::stop_unused_zram(active)?;
             Self::reset_zram_with_retry()?;
             let algo = algo_arg
                 .filter(|algo| !algo.is_empty())
                 .unwrap_or(&mem.zram_active_algo);
             if !algo.is_empty() {
-                SysfsWriter::write("/sys/block/zram0/comp_algorithm", algo, WriteMode::Direct)
-                    .map_err(|_| {
-                        ui(
-                            "Penulisan algoritma ZRAM gagal.",
-                            "Failed to write the ZRAM algorithm.",
-                        )
-                        .to_string()
-                    })?;
+                if SysfsWriter::write("/sys/block/zram0/comp_algorithm", algo, WriteMode::Direct).is_err() {
+                    rollback_zram();
+                    return Err(ui(
+                        "Penulisan algoritma ZRAM gagal; konfigurasi sebelumnya dipulihkan.",
+                        "Failed to write the ZRAM algorithm; previous configuration restored.",
+                    )
+                    .to_string());
+                }
             }
             let _ = SysfsWriter::write(
                 "/sys/block/zram0/disksize",
@@ -257,25 +276,43 @@ impl ZramController {
                 .and_then(|s| s.trim().parse::<u64>().ok())
                 .unwrap_or(0);
             if actual_bytes == 0 {
+                rollback_zram();
                 return Err(ui(
-                    "Ukuran ZRAM gagal diterapkan.",
-                    "Failed to apply the ZRAM size.",
+                    "Ukuran ZRAM gagal diterapkan; konfigurasi sebelumnya dipulihkan.",
+                    "Failed to apply the ZRAM size; previous configuration restored.",
                 )
                 .to_string());
             }
-            for command in ["mkswap", "swapon"] {
-                if !Command::new(command)
-                    .arg("/dev/block/zram0")
+            if !Command::new("mkswap")
+                .arg("/dev/block/zram0")
+                .output()
+                .map(|out| out.status.success())
+                .unwrap_or(false)
+            {
+                rollback_zram();
+                return Err(if is_english() {
+                    "ZRAM configuration stopped: mkswap failed (previous ZRAM restored).".to_string()
+                } else {
+                    "Konfigurasi ZRAM dihentikan: mkswap gagal (ZRAM sebelumnya dipulihkan).".to_string()
+                });
+            }
+            let swapon_ok = Command::new("swapon")
+                .args(["-p", "100", "/dev/block/zram0"])
+                .output()
+                .map(|out| out.status.success())
+                .unwrap_or(false)
+                || Command::new("swapon")
+                    .args(["/dev/block/zram0", "-p", "100"])
                     .output()
                     .map(|out| out.status.success())
-                    .unwrap_or(false)
-                {
-                    return Err(if is_english() {
-                        format!("ZRAM configuration stopped: {} failed.", command)
-                    } else {
-                        format!("Konfigurasi ZRAM dihentikan: {} gagal.", command)
-                    });
-                }
+                    .unwrap_or(false);
+            if !swapon_ok {
+                rollback_zram();
+                return Err(if is_english() {
+                    "ZRAM configuration stopped: swapon failed (previous ZRAM restored).".to_string()
+                } else {
+                    "Konfigurasi ZRAM dihentikan: swapon gagal (ZRAM sebelumnya dipulihkan).".to_string()
+                });
             }
             Self::disable_swap_readahead();
             if actual_bytes != bytes {

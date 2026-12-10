@@ -16,11 +16,11 @@ pub struct AdbController;
 
 impl AdbController {
     /// Loads ADB Keepalive configuration from config.json.
-    /// Defaults to enabled: true, port: 5555.
+    /// Defaults to enabled: false, port: 5555 so daily Wi-Fi Deep Sleep is preserved unless enabled.
     pub fn load_config() -> AdbKeepAliveConfig {
         let enabled = ConfigStore::get("adb_keepalive.enabled")
             .map(|v| v == "true" || v == "1")
-            .unwrap_or(true);
+            .unwrap_or(false);
 
         let port = ConfigStore::get("adb_keepalive.port")
             .and_then(|v| v.parse::<u16>().ok())

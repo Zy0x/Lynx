@@ -298,6 +298,7 @@ fn baseline_setting_keys() -> &'static [&'static str] {
         "wifi_scan_throttle_enabled",
         "wifi_framework_scan_interval_ms",
         "wifi_sleep_policy",
+        "wifi_wakeup_enabled",
         "mobile_data_always_on",
         "tether_offload_disabled",
         "wifi_watchdog_poor_network_test_enabled",
@@ -1040,8 +1041,10 @@ impl NetworkController {
 
             let gro_path = entry.path().join("gro_flush_timeout");
             if gro_path.exists() {
-                // Keep GRO flush timeout 0 to prevent micro-batching stalls on interactive gaming Wi-Fi
-                outcome.record_write(gro_path, "0");
+                // Only disable GRO flush micro-batching during active low-latency gaming (`avoid_cpu0`);
+                // daily balance/idle preserves coalescing (20us) to cut SoftIRQ wakeups & power draw.
+                let gro_val = if enable && avoid_cpu0 { "0" } else { "20000" };
+                outcome.record_write(gro_path, gro_val);
             }
         }
 
@@ -1332,7 +1335,9 @@ impl NetworkController {
             let _ = run_cmd_ok("cmd", &["wifi", "enable-scanning", "disabled"]);
         } else {
             let _ = run_cmd_ok("cmd", &["wifi", "enable-scanning", "enabled"]);
-            outcome.record_setting("global", "wifi_wakeup_enabled", "1");
+            if let Some(wakeup_orig) = baseline.get("setting:global.wifi_wakeup_enabled") {
+                outcome.record_setting("global", "wifi_wakeup_enabled", wakeup_orig);
+            }
             let wifi_orig = baseline
                 .get("setting:global.wifi_scan_always_enabled")
                 .map(|s| s.as_str())
@@ -1384,7 +1389,10 @@ impl NetworkController {
             outcome.record_write("/proc/sys/net/ipv4/tcp_adv_win_scale", "1");
             outcome.record_write("/proc/sys/net/ipv4/tcp_mtu_probing", "1");
 
-            let prop_val = format!("524288,1048576,{},262144,524288,{}", max_buf, max_buf);
+            let min_rx = def_buf.min(524_288);
+            let def_rx = (def_buf * 2).min(1_048_576);
+            let min_tx = (def_buf / 2).min(262_144);
+            let prop_val = format!("{},{},{},{},{},{}", min_rx, def_rx, max_buf, min_tx, min_rx, max_buf);
             for k in &["default", "wifi", "lte", "5g"] {
                 let pkey = format!("net.tcp.buffersize.{}", k);
                 let _ = run_cmd_ok("setprop", &[&pkey, &prop_val]);
@@ -1453,15 +1461,16 @@ impl NetworkController {
             outcome.record_write("/proc/sys/net/ipv4/tcp_sack", "1");
             outcome.record_write("/proc/sys/net/ipv4/tcp_dsack", "1");
             outcome.record_write("/proc/sys/net/ipv4/tcp_fin_timeout", "15");
-            // Keep tcp_mtu_probing=0 & passive RFC tcp_ecn=2 to prevent SYN drops/blackholes on ISP/home NATs
+            // Keep tcp_mtu_probing=0, passive RFC tcp_ecn=2, and Linux default tcp_syn_retries=6 (~127s)
+            // so Doze wakeup & LTE/Wi-Fi handoffs never drop FCM/WhatsApp/Telegram SYN reconnects.
             outcome.record_write("/proc/sys/net/ipv4/tcp_mtu_probing", "0");
             outcome.record_write("/proc/sys/net/ipv4/tcp_ecn", "2");
             outcome.record_write("/proc/sys/net/core/netdev_max_backlog", &backlog.to_string());
             outcome.record_write("/proc/sys/net/core/netdev_budget", &budget.to_string());
             outcome.record_write("/proc/sys/net/core/somaxconn", &somaxconn.to_string());
             outcome.record_write("/proc/sys/net/ipv4/tcp_max_syn_backlog", &syn_backlog.to_string());
-            outcome.record_write("/proc/sys/net/ipv4/tcp_syn_retries", "3");
-            outcome.record_write("/proc/sys/net/ipv4/tcp_synack_retries", "3");
+            outcome.record_write("/proc/sys/net/ipv4/tcp_syn_retries", "6");
+            outcome.record_write("/proc/sys/net/ipv4/tcp_synack_retries", "6");
             let _ = run_cmd_ok("setprop", &["net.dns_cache_size", "1024"]);
             let _ = run_cmd_ok("setprop", &["net.dns_cache_ttl", "7200"]);
         } else {
@@ -1488,6 +1497,14 @@ impl NetworkController {
                 &restore("sysctl:net.ipv4.tcp_slow_start_after_idle", "1"),
             );
             outcome.record_write(
+                "/proc/sys/net/ipv4/tcp_tw_reuse",
+                &restore("sysctl:net.ipv4.tcp_tw_reuse", "2"),
+            );
+            outcome.record_write(
+                "/proc/sys/net/ipv4/tcp_ecn",
+                &restore("sysctl:net.ipv4.tcp_ecn", "2"),
+            );
+            outcome.record_write(
                 "/proc/sys/net/ipv4/tcp_fin_timeout",
                 &restore("sysctl:net.ipv4.tcp_fin_timeout", "60"),
             );
@@ -1500,9 +1517,19 @@ impl NetworkController {
                 &restore("sysctl:net.core.netdev_max_backlog", "1000"),
             );
             outcome.record_write(
+                "/proc/sys/net/core/netdev_budget",
+                &restore("sysctl:net.core.netdev_budget", "300"),
+            );
+            outcome.record_write(
                 "/proc/sys/net/core/somaxconn",
                 &restore("sysctl:net.core.somaxconn", "128"),
             );
+            outcome.record_write(
+                "/proc/sys/net/ipv4/tcp_max_syn_backlog",
+                &restore("sysctl:net.ipv4.tcp_max_syn_backlog", "128"),
+            );
+            outcome.record_write("/proc/sys/net/ipv4/tcp_syn_retries", "6");
+            outcome.record_write("/proc/sys/net/ipv4/tcp_synack_retries", "6");
         }
         outcome
     }
@@ -1916,6 +1943,14 @@ impl NetworkController {
                 outcome.merge(Self::apply_tcp_buffers(false));
                 outcome.merge(Self::apply_tcp_fastopen(false, false));
                 outcome.merge(Self::apply_vendor_wifi_hooks(false, false));
+                let ipv6_orig_disabled = baseline
+                    .get("sysctl:net.ipv6.conf.all.disable_ipv6")
+                    .map(|v| v.trim() == "1")
+                    .unwrap_or(false);
+                outcome.merge(Self::apply_ipv6_disable(ipv6_orig_disabled));
+                if let Some(mdata_orig) = baseline.get("setting:global.mobile_data_always_on") {
+                    outcome.record_setting("global", "mobile_data_always_on", mdata_orig);
+                }
                 let budget = baseline
                     .get("sysctl:net.core.netdev_budget")
                     .map(|s| s.as_str())
@@ -1940,19 +1975,22 @@ impl NetworkController {
                 outcome.merge(Self::apply_hal_low_latency(false));
                 outcome.merge(Self::apply_scan_guard(false));
                 outcome.merge(Self::apply_qdisc_stack(None, true, &updated_cap.current_tcp_algo));
-                outcome.merge(Self::apply_dynamic_rps_xps(true, true));
+                outcome.merge(Self::apply_dynamic_rps_xps(true, false));
                 outcome.merge(Self::apply_tcp_buffers(true));
                 outcome.merge(Self::apply_tcp_fastopen(true, false));
                 outcome.merge(Self::apply_vendor_wifi_hooks(false, false));
                 outcome.record_write("/proc/sys/net/core/netdev_budget", "600");
                 outcome.record_write("/proc/sys/net/core/netdev_budget_usecs", "4000");
-                // Balance Wi-Fi power efficiency: disable mobile_data_always_on when Wi-Fi is primary
-                // unless the user explicitly enabled cellular_hot_standby in config.json.
-                let user_hot_standby = crate::state::ConfigStore::get("network.cellular_hot_standby")
+                if crate::state::ConfigStore::get("network.cellular_hot_standby")
                     .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "true" | "1"))
-                    .unwrap_or(false);
-                if updated_cap.current_tcp_algo != "" && !user_hot_standby {
-                    outcome.record_setting("global", "mobile_data_always_on", "0");
+                    .unwrap_or(false)
+                {
+                    outcome.record_setting("global", "mobile_data_always_on", "1");
+                } else {
+                    let baseline = Self::load_baseline();
+                    if let Some(mdata_orig) = baseline.get("setting:global.mobile_data_always_on") {
+                        outcome.record_setting("global", "mobile_data_always_on", mdata_orig);
+                    }
                 }
                 let _ = fs::write(RADIO_OVERRIDE_LOCK_MARKER, "balance");
                 outcome.to_json("Profil Balance diterapkan (Kecepatan BBR + RPS penuh, Wi-Fi Power Save & CAM 0 terjaga).")
@@ -1992,7 +2030,7 @@ impl NetworkController {
                 outcome.merge(Self::apply_dynamic_rps_xps(true, false));
                 outcome.merge(Self::apply_tcp_buffers(true));
                 outcome.merge(Self::apply_tcp_fastopen(true, false));
-                outcome.merge(Self::apply_vendor_wifi_hooks(true, false));
+                outcome.merge(Self::apply_vendor_wifi_hooks(false, false));
                 let (_, _, _, _, budget, _, _, _, _) = Self::resolve_ram_scaled_params();
                 outcome.record_write("/proc/sys/net/core/netdev_budget", &budget.to_string());
                 outcome.record_write("/proc/sys/net/core/netdev_budget_usecs", "8000");
@@ -2072,6 +2110,10 @@ impl NetworkController {
         }
         LAST_SCREEN_LL_ENGAGED.store(next, Ordering::Release);
         let _ = Self::apply_hal_low_latency(engage);
+        if !engage {
+            // Re-enable vendor Wi-Fi driver power-save knobs (QCOM/Broadcom/Exynos/Unisoc) on Screen OFF
+            let _ = Self::apply_vendor_wifi_hooks(false, false);
+        }
         let cam_path = Path::new("/proc/net/wlan/setCAM");
         if cam_path.exists() {
             let _ = SysfsWriter::write(

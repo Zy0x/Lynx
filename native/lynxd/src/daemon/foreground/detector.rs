@@ -10,6 +10,7 @@ pub struct ForegroundDetector {
     cache: ForegroundCache,
     cgroup_nodes: Vec<PathBuf>,
     last_rules_mtime: u64,
+    last_multitask: bool,
 }
 
 impl ForegroundDetector {
@@ -44,6 +45,7 @@ impl ForegroundDetector {
             cache: ForegroundCache::new(64),
             cgroup_nodes,
             last_rules_mtime: 0,
+            last_multitask: false,
         };
         detector.last_rules_mtime = detector.probe_max_rules_mtime();
         detector
@@ -164,7 +166,7 @@ impl ForegroundDetector {
 
     /// Detects the raw package name of the top-most foreground application.
     /// Priority 1 & 2: Direct kernel cpuset procfs & cgroup v2 inspection (Sub-1ms, Zero Fork).
-    pub fn detect_top_package(&self) -> Option<String> {
+    pub fn detect_top_package(&mut self) -> Option<String> {
         // ── Priority 1: Kernel Cpuset top-app Inspection ─────────────────────
         let mut top_candidates: Vec<String> = Vec::new();
         let mut fg_candidates: Vec<String> = Vec::new();
@@ -175,6 +177,12 @@ impl ForegroundDetector {
                 Self::scan_cgroup_node(node_path, &mut top_candidates, &mut best_fallback);
             }
         }
+
+        self.last_multitask = top_candidates
+            .iter()
+            .filter(|p| p.as_str() != "com.android.systemui")
+            .count()
+            >= 2;
 
         if !top_candidates.is_empty() {
             let dumpsys_pkg = if top_candidates.len() >= 2 {
@@ -230,50 +238,10 @@ impl ForegroundDetector {
         }
     }
 
-    /// Detects if multitasking (Split-Screen / Freeform / PiP) is actively running
-    /// by checking for multiple distinct user packages at TOP_APP priority inside `top-app` cgroups.
+    /// Returns whether Split-Screen / Freeform / PiP multitasking was observed in the latest
+    /// `detect_top_package()` scan (zero extra `/proc` traversal).
     pub fn is_multitasking_active(&self) -> bool {
-        let mut active_packages = std::collections::HashSet::new();
-
-        for node_path in &self.cgroup_nodes {
-            if !node_path.to_string_lossy().contains("top-app") {
-                continue;
-            }
-            if let Ok(content) = fs::read_to_string(node_path) {
-                for line in content.lines() {
-                    let pid_str = line.trim();
-                    if pid_str.is_empty() {
-                        continue;
-                    }
-
-                    let oom_adj_path = format!("/proc/{}/oom_score_adj", pid_str);
-                    let oom_adj = fs::read_to_string(&oom_adj_path)
-                        .ok()
-                        .and_then(|s| s.trim().parse::<i32>().ok())
-                        .unwrap_or(999);
-
-                    if oom_adj <= 0 {
-                        let cmdline_path = format!("/proc/{}/cmdline", pid_str);
-                        if let Ok(cmd_bytes) = fs::read(&cmdline_path) {
-                            if !cmd_bytes.is_empty() {
-                                let cmd_str = String::from_utf8_lossy(&cmd_bytes);
-                                let first_token = cmd_str.split('\0').next().unwrap_or("").trim();
-                                if Self::is_valid_user_package(first_token) {
-                                    let clean_pkg = first_token.split(':').next().unwrap_or(first_token);
-                                    if clean_pkg != "com.android.systemui" {
-                                        active_packages.insert(clean_pkg.to_string());
-                                        if active_packages.len() >= 2 {
-                                            return true;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        false
+        self.last_multitask
     }
 
     fn probe_max_rules_mtime(&self) -> u64 {
@@ -487,7 +455,7 @@ impl ForegroundDetector {
             .as_secs();
 
         if let Ok(guard) = cache.lock() {
-            if now.saturating_sub(guard.0) < 1 && guard.0 > 0 {
+            if now.saturating_sub(guard.0) < 3 && guard.0 > 0 {
                 return guard.1.clone();
             }
         }

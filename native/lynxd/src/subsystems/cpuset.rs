@@ -94,21 +94,47 @@ impl CpusetController {
         let total_cores = cap.cpu.total_cores.max(1);
         let max_core = total_cores - 1;
 
-        let mut little_max = if total_cores >= 8 { 3 } else { (total_cores / 2).max(1) - 1 };
+        let mut little_cpus: Vec<usize> = Vec::new();
         for p in &cap.cpu.policies {
-            if p.role.to_lowercase().contains("little") || p.role.to_lowercase().contains("silver") {
+            let role_l = p.role.to_lowercase();
+            if role_l.contains("little") || role_l.contains("efisiensi") || role_l.contains("silver") {
                 for part in p.related_cpus.split_whitespace() {
                     if let Ok(id) = part.parse::<usize>() {
-                        little_max = little_max.max(id);
+                        little_cpus.push(id);
                     } else if let Some(dash) = part.find('-') {
-                        if let Ok(id) = part[dash + 1..].parse::<usize>() {
-                            little_max = little_max.max(id);
+                        if let (Ok(s), Ok(e)) = (part[..dash].parse::<usize>(), part[dash + 1..].parse::<usize>()) {
+                            for id in s..=e {
+                                little_cpus.push(id);
+                            }
                         }
                     }
                 }
             }
         }
-        let bg_max = if total_cores >= 8 { 2 } else { 1 };
+        little_cpus.sort_unstable();
+        little_cpus.dedup();
+        if little_cpus.is_empty() {
+            let fallback_max = if total_cores >= 8 { 3 } else { (total_cores / 2).max(1) - 1 };
+            little_cpus.extend(0..=fallback_max);
+        }
+        let format_cpulist = |cpus: &[usize]| -> String {
+            if cpus.is_empty() {
+                return "0".to_string();
+            }
+            let first = cpus[0];
+            let last = *cpus.last().unwrap();
+            let is_contig = cpus.windows(2).all(|w| w[1] == w[0] + 1);
+            if is_contig && first < last {
+                format!("{}-{}", first, last)
+            } else {
+                cpus.iter().map(|c| c.to_string()).collect::<Vec<_>>().join(",")
+            }
+        };
+        let little_mask = format_cpulist(&little_cpus);
+        let bg_count = if total_cores >= 8 { 3.min(little_cpus.len()) } else { 2.min(little_cpus.len()) };
+        let bg_mask = format_cpulist(&little_cpus[..bg_count.max(1)]);
+        let min_bg_mask = format_cpulist(&little_cpus[..2.min(little_cpus.len()).max(1)]);
+        let solo_bg_mask = little_cpus[0].to_string();
 
         let p = preset.trim().to_lowercase();
         match p.as_str() {
@@ -119,55 +145,53 @@ impl CpusetController {
                 Self::write_cpuset_group("top-app", &fg_mask);
                 Self::write_cpuset_group("foreground", &fg_mask);
                 Self::write_cpuset_group("foreground_window", &fg_mask);
-                Self::write_cpuset_group("background", "0-1");
-                Self::write_cpuset_group("system-background", &format!("0-{}", bg_max));
-                Self::write_cpuset_group("restricted", "0-1");
+                Self::write_cpuset_group("background", &min_bg_mask);
+                Self::write_cpuset_group("system-background", &bg_mask);
+                Self::write_cpuset_group("restricted", &min_bg_mask);
                 format!(
-                    "Cpuset Gaming preset applied (top-app/fg: 0-{}, sys-bg: 0-{}, bg: 0-1).",
-                    max_core, bg_max
+                    "Cpuset Gaming preset applied (top-app/fg: 0-{}, sys-bg: {}, bg: {}).",
+                    max_core, bg_mask, min_bg_mask
                 )
             }
 
             "battery" | "powersave" => {
-                Self::write_cpuset_group("top-app", &format!("0-{}", little_max));
-                Self::write_cpuset_group("foreground", &format!("0-{}", little_max));
-                Self::write_cpuset_group("background", "0-1");
-                Self::write_cpuset_group("system-background", "0-1");
-                Self::write_cpuset_group("restricted", "0-1");
-                format!("Cpuset Battery preset applied (top-app restricted to little cores 0-{}).", little_max)
+                // Keep top-app able to schedule across all online cores (bounded by 60% scaling_max_freq ceiling)
+                // so low-end devices don't suffer severe UI jank while background stays confined to Little cores.
+                let all_mask = format!("0-{}", max_core);
+                Self::write_cpuset_group("top-app", &all_mask);
+                Self::write_cpuset_group("foreground", &little_mask);
+                Self::write_cpuset_group("background", &min_bg_mask);
+                Self::write_cpuset_group("system-background", &min_bg_mask);
+                Self::write_cpuset_group("restricted", &min_bg_mask);
+                format!("Cpuset Battery preset applied (top-app: {}, fg: {}).", all_mask, little_mask)
             }
 
             "balanced" | "default" => {
                 // Keep top-app & foreground uncontested across ALL cores (0-max_core) for instant app launch,
                 // multitasking, and heavy bursts, while containing background/dex2oat on a frugal Little subset
                 // so noisy background tasks never crowd foreground headroom or wake idle Big cores.
-                let bg_idle_max = if little_max >= 5 {
-                    3
-                } else if little_max >= 3 {
-                    2
-                } else {
-                    little_max
-                };
                 let all_mask = format!("0-{}", max_core);
-                let bg_mask = format!("0-{}", bg_idle_max);
                 Self::write_cpuset_group("top-app", &all_mask);
                 Self::write_cpuset_group("foreground", &all_mask);
                 Self::write_cpuset_group("foreground_window", &all_mask);
                 Self::write_cpuset_group("background", &bg_mask);
                 Self::write_cpuset_group("system-background", &bg_mask);
                 Self::write_cpuset_group("dex2oat", &bg_mask);
-                Self::write_cpuset_group("restricted", "0-1");
+                Self::write_cpuset_group("restricted", &min_bg_mask);
                 format!(
-                    "Cpuset Balanced preset applied (top-app/fg: 0-{}, bg/dex2oat: 0-{}).",
-                    max_core, bg_idle_max
+                    "Cpuset Balanced preset applied (top-app/fg: 0-{}, bg/dex2oat: {}).",
+                    max_core, bg_mask
                 )
             }
 
             "background-isolation" => {
-                Self::write_cpuset_group("background", "0");
-                Self::write_cpuset_group("system-background", "0");
-                Self::write_cpuset_group("restricted", "0");
-                "Cpuset Background Isolation preset applied (background clamped to cpu0 only).".to_string()
+                Self::write_cpuset_group("background", &solo_bg_mask);
+                Self::write_cpuset_group("system-background", &solo_bg_mask);
+                Self::write_cpuset_group("restricted", &solo_bg_mask);
+                format!(
+                    "Cpuset Background Isolation preset applied (background clamped to little cpu{}).",
+                    solo_bg_mask
+                )
             }
 
             unknown => format!("Error: Unknown cpuset preset '{}'. Valid presets: gaming, battery, balanced, background-isolation.", unknown),

@@ -203,22 +203,22 @@ impl StoragePolicy {
             }
             BlockDeviceType::Emmc => {
                 // eMMC 5.1: Half-Duplex serial bus with Android File-Based Encryption (FBE).
-                // Keep queue depth capped at 64 (anti-bufferbloat), rq_affinity=1 (avoid A73/A53 IPI bounce),
-                // and tight WBT latency (30ms) so dirty writebacks never starve foreground 4K reads.
-                let (ra, nr, exp, starv, slice_idle, low_lat, to_sync, wbt) = match profile_name {
-                    "extreme" => (128, 64, 50, 2, 0, 1, 100, 35000),
-                    "performance" => (128, 64, 50, 2, 0, 1, 100, 30000),
-                    "powersave" => (64, 32, 200, 2, 0, 0, 80, 100000),
-                    _ => (128, 64, 50, 2, 0, 1, 80, 30000), // Balance
+                // Keep read_ahead_kb <= 64KB (32KB powersave) and queue depth 32..=64 so random 4K
+                // app/dex reads don't saturate the half-duplex bus, with tight 15ms WBT in all profiles.
+                let (ra, nr, r_exp, w_exp, starv, fifo, slice_idle, low_lat, to_sync, wbt) = match profile_name {
+                    "extreme" => (64, 64, 30, 3000, 8, 16, 0, 1, 100, 15000),
+                    "performance" => (64, 64, 30, 3000, 8, 16, 0, 1, 100, 15000),
+                    "powersave" => (32, 32, 30, 3000, 8, 16, 0, 1, 80, 15000),
+                    _ => (64, 32, 30, 3000, 8, 16, 0, 1, 80, 15000), // Balance
                 };
                 Some(StorageTuneParams {
                     read_ahead_kb: ra,
-                    scheduler: "bfq",
+                    scheduler: "mq-deadline",
                     nr_requests: Some(nr),
-                    read_expire_ms: Some(exp),
-                    write_expire_ms: None,
+                    read_expire_ms: Some(r_exp),
+                    write_expire_ms: Some(w_exp),
                     writes_starved: Some(starv),
-                    fifo_batch: None,
+                    fifo_batch: Some(fifo),
                     rq_affinity: 1,
                     bfq_slice_idle_us: Some(slice_idle),
                     bfq_low_latency: Some(low_lat),
@@ -304,7 +304,10 @@ impl StoragePolicy {
             return None;
         }
         let mut slaves = Vec::new();
-        for entry in fs::read_dir(block.join("slaves")).ok()? {
+        let Ok(rd) = fs::read_dir(block.join("slaves")) else {
+            return Some(vec![block]);
+        };
+        for entry in rd {
             slaves.push(entry.ok()?.path());
         }
         if slaves.is_empty() {
@@ -677,7 +680,6 @@ impl StoragePolicy {
                         if let Some(i) = idx {
                             return Some((i, dev_type));
                         }
-                        return Some((0, dev_type));
                     }
                 }
             }

@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 use std::process::Command;
+use std::sync::OnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::state::ConfigStore;
@@ -26,6 +27,8 @@ pub struct DevOptsCapabilities {
     pub supports_bt_abs_vol: bool,
     pub driver_packages: Vec<String>,
 }
+
+static CACHED_CAPS: OnceLock<DevOptsCapabilities> = OnceLock::new();
 
 pub struct DevOptsController;
 
@@ -117,35 +120,39 @@ impl DevOptsController {
     }
 
     pub fn probe_capabilities() -> DevOptsCapabilities {
-        let sdk_version = Self::run_stdout("getprop", &["ro.build.version.sdk"])
-            .and_then(|s| s.parse::<u32>().ok())
-            .unwrap_or(30);
+        CACHED_CAPS
+            .get_or_init(|| {
+                let sdk_version = Self::run_stdout("getprop", &["ro.build.version.sdk"])
+                    .and_then(|s| s.parse::<u32>().ok())
+                    .unwrap_or(30);
 
-        let freezer_paths = Path::new("/sys/fs/cgroup/freezer/cgroup.freeze").exists()
-            || Path::new("/sys/fs/cgroup/uid_0/cgroup.freeze").exists()
-            || Path::new("/dev/freezer").exists();
-        let cgroups_raw = fs::read_to_string("/proc/cgroups").ok();
-        let supports_cached_apps_freezer =
-            sdk_version >= 30 && Self::has_cgroup_freezer(cgroups_raw.as_deref(), freezer_paths);
+                let freezer_paths = Path::new("/sys/fs/cgroup/freezer/cgroup.freeze").exists()
+                    || Path::new("/sys/fs/cgroup/uid_0/cgroup.freeze").exists()
+                    || Path::new("/dev/freezer").exists();
+                let cgroups_raw = fs::read_to_string("/proc/cgroups").ok();
+                let supports_cached_apps_freezer =
+                    sdk_version >= 30 && Self::has_cgroup_freezer(cgroups_raw.as_deref(), freezer_paths);
 
-        let pkg_out = Self::run_shell_stdout(
-            "pm list packages 2>/dev/null | grep -iE 'angle|gamedriver|updatable_driver'; \
-             pm has-feature android.hardware.bluetooth 2>/dev/null && echo __HAS_BT=1 || echo __HAS_BT=0",
-        );
-        let supports_bt_abs_vol = pkg_out.contains("__HAS_BT=1") || Path::new("/sys/class/bluetooth").exists();
-        let (driver_packages, supports_game_driver, supports_angle) = Self::parse_driver_packages(&pkg_out);
+                let pkg_out = Self::run_shell_stdout(
+                    "pm list packages 2>/dev/null | grep -iE 'angle|gamedriver|updatable_driver'; \
+                     pm has-feature android.hardware.bluetooth 2>/dev/null && echo __HAS_BT=1 || echo __HAS_BT=0",
+                );
+                let supports_bt_abs_vol = pkg_out.contains("__HAS_BT=1") || Path::new("/sys/class/bluetooth").exists();
+                let (driver_packages, supports_game_driver, supports_angle) = Self::parse_driver_packages(&pkg_out);
 
-        DevOptsCapabilities {
-            sdk_version,
-            supports_cached_apps_freezer,
-            supports_window_blurs: sdk_version >= 31,
-            supports_phantom_guard: sdk_version >= 31,
-            supports_tether_offload: sdk_version >= 28,
-            supports_game_driver,
-            supports_angle,
-            supports_bt_abs_vol,
-            driver_packages,
-        }
+                DevOptsCapabilities {
+                    sdk_version,
+                    supports_cached_apps_freezer,
+                    supports_window_blurs: sdk_version >= 31,
+                    supports_phantom_guard: sdk_version >= 31,
+                    supports_tether_offload: sdk_version >= 28,
+                    supports_game_driver,
+                    supports_angle,
+                    supports_bt_abs_vol,
+                    driver_packages,
+                }
+            })
+            .clone()
     }
 
     pub(crate) fn normalize_setting_read(raw: &str) -> String {
@@ -223,6 +230,7 @@ impl DevOptsController {
             "global.updatable_driver_production_all_apps",
             "global.settings_enable_monitor_phantom_procs",
             "global.heads_up_notifications_enabled",
+            "global.zen_mode",
             "secure.usb_audio_automatic_routing_disabled",
             "device_config.activity_manager.max_phantom_processes",
             "device_config.activity_manager.max_cached_processes",
@@ -341,6 +349,7 @@ impl DevOptsController {
         let _ = fs::remove_file(GAME_BG_LIMIT_ORIG_PATH);
         let _ = fs::remove_file(GAME_BLURS_ACTIVE_PATH);
         let _ = fs::remove_file(GAME_HEADS_UP_ORIG_PATH);
+        let _ = fs::remove_file(GAME_DND_ORIG_PATH);
         let _ = ConfigStore::set_batch(&[
             ("devopts.blurs_mode".to_string(), "oem".to_string(), Some("str".to_string())),
             ("devopts.game_bg_process_limit".to_string(), "-1".to_string(), Some("int".to_string())),
@@ -430,6 +439,13 @@ impl DevOptsController {
         )
     }
 
+    pub(crate) fn should_enable_game_dnd(cfg_val: Option<&str>) -> bool {
+        matches!(
+            cfg_val.map(|v| v.trim().to_ascii_lowercase()).as_deref(),
+            Some("1" | "true" | "on" | "yes")
+        )
+    }
+
     pub(crate) fn build_heads_up_restore_command(saved: &str) -> String {
         let trimmed = saved.trim();
         if trimmed == NULL_SENTINEL || trimmed.is_empty() {
@@ -489,94 +505,111 @@ impl DevOptsController {
 
     pub fn apply_game_entry() {
         let mode = Self::read_blurs_mode();
-        if mode == "auto" {
-            let orig = Self::run_stdout("settings", &["get", "global", "disable_window_blurs"])
-                .unwrap_or_else(|| "0".to_string());
-            let _ = fs::write(GAME_BLURS_ACTIVE_PATH, Self::normalize_setting_read(&orig));
-            let _ = Self::run_shell_ok(
-                "settings put global disable_window_blurs 1 2>/dev/null; setprop persist.sys.sf.disable_blurs 1 2>/dev/null",
-            );
-        }
-
-        if Self::should_suppress_heads_up_in_game(ConfigStore::get("game.suppress_heads_up").as_deref()) {
-            if !Path::new(GAME_HEADS_UP_ORIG_PATH).exists() {
-                let cur = Self::run_stdout("settings", &["get", "global", "heads_up_notifications_enabled"])
-                    .unwrap_or_default();
-                let _ = fs::create_dir_all("/data/adb/lynx");
-                let _ = fs::write(GAME_HEADS_UP_ORIG_PATH, Self::normalize_setting_read(&cur));
-            }
-            let _ = Self::run_shell_ok("settings put global heads_up_notifications_enabled 0 2>/dev/null");
-
-            if !Path::new(GAME_DND_ORIG_PATH).exists() {
-                let cur_dnd = Self::run_stdout("settings", &["get", "global", "zen_mode"])
-                    .unwrap_or_default();
-                let norm_dnd = Self::normalize_setting_read(&cur_dnd);
-                let _ = fs::create_dir_all("/data/adb/lynx");
-                let _ = fs::write(GAME_DND_ORIG_PATH, &norm_dnd);
-                if matches!(norm_dnd.as_str(), "0" | NULL_SENTINEL | "") {
-                    let _ = Self::run_shell_ok(
-                        "cmd notification set_dnd alarms 2>/dev/null || settings put global zen_mode 3 2>/dev/null",
-                    );
-                }
-            } else if matches!(
-                fs::read_to_string(GAME_DND_ORIG_PATH).ok().as_deref().map(str::trim),
-                Some("0" | NULL_SENTINEL | "")
-            ) {
-                let _ = Self::run_shell_ok(
-                    "cmd notification set_dnd alarms 2>/dev/null || settings put global zen_mode 3 2>/dev/null",
-                );
-            }
-        }
-
+        let suppress_hu = Self::should_suppress_heads_up_in_game(
+            ConfigStore::get("game.suppress_heads_up").as_deref(),
+        );
+        let enable_dnd = Self::should_enable_game_dnd(
+            ConfigStore::get("game.enable_dnd").as_deref(),
+        );
         let limit = ConfigStore::get("devopts.game_bg_process_limit")
             .and_then(|s| s.trim().parse::<i32>().ok())
             .unwrap_or(-1);
-        if (1..=8).contains(&limit) {
-            Self::capture_baseline_if_missing();
-            if !Path::new(GAME_BG_LIMIT_ORIG_PATH).exists() {
-                let cur = Self::run_stdout("device_config", &["get", "activity_manager", "max_cached_processes"])
-                    .unwrap_or_default();
-                let _ = fs::write(GAME_BG_LIMIT_ORIG_PATH, Self::normalize_setting_read(&cur));
+
+        // Dispatch Binder-heavy `settings`/`cmd`/`device_config` IPC asynchronously off the
+        // main daemon hot path to eliminate 200-800ms stalls on low-end CPUs.
+        std::thread::spawn(move || {
+            let mut cmds: Vec<String> = Vec::new();
+            if mode == "auto" {
+                let orig = Self::run_stdout("settings", &["get", "global", "disable_window_blurs"])
+                    .unwrap_or_else(|| "0".to_string());
+                let _ = fs::write(GAME_BLURS_ACTIVE_PATH, Self::normalize_setting_read(&orig));
+                cmds.push("settings put global disable_window_blurs 1 2>/dev/null; setprop persist.sys.sf.disable_blurs 1 2>/dev/null".to_string());
             }
-            let _ = Self::run_shell_ok(&format!(
-                "device_config put activity_manager max_cached_processes {} 2>/dev/null",
-                limit
-            ));
-        }
+
+            if suppress_hu {
+                if !Path::new(GAME_HEADS_UP_ORIG_PATH).exists() {
+                    let cur = Self::run_stdout("settings", &["get", "global", "heads_up_notifications_enabled"])
+                        .unwrap_or_default();
+                    let _ = fs::create_dir_all("/data/adb/lynx");
+                    let _ = fs::write(GAME_HEADS_UP_ORIG_PATH, Self::normalize_setting_read(&cur));
+                }
+                cmds.push("settings put global heads_up_notifications_enabled 0 2>/dev/null".to_string());
+
+                // System DND (zen_mode=3) is strictly opt-in (`game.enable_dnd=true`) so incoming push/calls aren't muted silently.
+                if enable_dnd {
+                    if !Path::new(GAME_DND_ORIG_PATH).exists() {
+                        let cur_dnd = Self::run_stdout("settings", &["get", "global", "zen_mode"])
+                            .unwrap_or_default();
+                        let norm_dnd = Self::normalize_setting_read(&cur_dnd);
+                        let _ = fs::create_dir_all("/data/adb/lynx");
+                        let _ = fs::write(GAME_DND_ORIG_PATH, &norm_dnd);
+                        if matches!(norm_dnd.as_str(), "0" | NULL_SENTINEL | "") {
+                            cmds.push("cmd notification set_dnd alarms 2>/dev/null || settings put global zen_mode 3 2>/dev/null".to_string());
+                        }
+                    } else if matches!(
+                        fs::read_to_string(GAME_DND_ORIG_PATH).ok().as_deref().map(str::trim),
+                        Some("0" | NULL_SENTINEL | "")
+                    ) {
+                        cmds.push("cmd notification set_dnd alarms 2>/dev/null || settings put global zen_mode 3 2>/dev/null".to_string());
+                    }
+                }
+            }
+
+            if (1..=8).contains(&limit) {
+                Self::capture_baseline_if_missing();
+                if !Path::new(GAME_BG_LIMIT_ORIG_PATH).exists() {
+                    let cur = Self::run_stdout("device_config", &["get", "activity_manager", "max_cached_processes"])
+                        .unwrap_or_default();
+                    let _ = fs::write(GAME_BG_LIMIT_ORIG_PATH, Self::normalize_setting_read(&cur));
+                }
+                cmds.push(format!(
+                    "device_config put activity_manager max_cached_processes {} 2>/dev/null",
+                    limit
+                ));
+            }
+
+            if !cmds.is_empty() {
+                let _ = Self::run_shell_ok(&cmds.join("; "));
+            }
+        });
     }
 
     pub fn restore_game_exit() {
-        let _ = Self::restore_game_heads_up_if_saved();
-        let _ = Self::restore_game_dnd_if_saved();
+        std::thread::spawn(|| {
+            let _ = Self::restore_game_heads_up_if_saved();
+            let _ = Self::restore_game_dnd_if_saved();
 
-        if let Ok(orig_blurs) = fs::read_to_string(GAME_BLURS_ACTIVE_PATH) {
-            let val = orig_blurs.trim();
-            if val == NULL_SENTINEL || val.is_empty() {
-                let _ = Self::run_shell_ok(
-                    "settings delete global disable_window_blurs 2>/dev/null; setprop persist.sys.sf.disable_blurs 0 2>/dev/null",
-                );
-            } else {
-                let _ = Self::run_shell_ok(&format!(
-                    "settings put global disable_window_blurs '{}' 2>/dev/null; setprop persist.sys.sf.disable_blurs '{}' 2>/dev/null",
-                    val, val
-                ));
+            if let Ok(orig_blurs) = fs::read_to_string(GAME_BLURS_ACTIVE_PATH) {
+                let val = orig_blurs.trim();
+                if val == NULL_SENTINEL || val.is_empty() {
+                    let _ = Self::run_shell_ok(
+                        "settings delete global disable_window_blurs 2>/dev/null; setprop persist.sys.sf.disable_blurs 0 2>/dev/null",
+                    );
+                } else {
+                    let clean = val.replace('\'', "");
+                    let _ = Self::run_shell_ok(&format!(
+                        "settings put global disable_window_blurs '{}' 2>/dev/null; setprop persist.sys.sf.disable_blurs '{}' 2>/dev/null",
+                        clean, clean
+                    ));
+                }
+                let _ = fs::remove_file(GAME_BLURS_ACTIVE_PATH);
             }
-            let _ = fs::remove_file(GAME_BLURS_ACTIVE_PATH);
-        }
 
-        if let Ok(orig_limit) = fs::read_to_string(GAME_BG_LIMIT_ORIG_PATH) {
-            let val = orig_limit.trim();
-            if val == NULL_SENTINEL || val.is_empty() {
-                let _ = Self::run_shell_ok("device_config delete activity_manager max_cached_processes 2>/dev/null");
-                crate::subsystems::MemoryController::sync_cached_process_cap();
-            } else {
-                let _ = Self::run_shell_ok(&format!(
-                    "device_config put activity_manager max_cached_processes '{}' 2>/dev/null",
-                    val
-                ));
+            if let Ok(orig_limit) = fs::read_to_string(GAME_BG_LIMIT_ORIG_PATH) {
+                let val = orig_limit.trim();
+                if val == NULL_SENTINEL || val.is_empty() {
+                    let _ = Self::run_shell_ok("device_config delete activity_manager max_cached_processes 2>/dev/null");
+                    crate::subsystems::MemoryController::sync_cached_process_cap();
+                } else {
+                    let clean = val.replace('\'', "");
+                    let _ = Self::run_shell_ok(&format!(
+                        "device_config put activity_manager max_cached_processes '{}' 2>/dev/null",
+                        clean
+                    ));
+                }
+                let _ = fs::remove_file(GAME_BG_LIMIT_ORIG_PATH);
             }
-            let _ = fs::remove_file(GAME_BG_LIMIT_ORIG_PATH);
-        }
+        });
     }
 
     pub fn set_option(key: &str, value: &str) -> String {

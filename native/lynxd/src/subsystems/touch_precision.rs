@@ -160,8 +160,8 @@ impl TouchPrecisionController {
         }
 
         let ktch_en = Self::read_bool("display_touch.ktch_enabled", true);
-        let ktch_dur = Self::read_i64("display_touch.ktch_duration_ms", 280, 0, 2000);
-        let ktch_eas = Self::read_i64("display_touch.ktch_eas_boost", 80, 0, 100);
+        let ktch_dur = Self::read_i64("display_touch.ktch_duration_ms", 150, 0, 2000);
+        let ktch_eas = Self::read_i64("display_touch.ktch_eas_boost", 50, 0, 100);
         if Self::write_node_if_exists(Self::KTCH_ENABLE_NODE, if ktch_en { "1" } else { "0" }) {
             applied += 1;
         }
@@ -172,7 +172,7 @@ impl TouchPrecisionController {
             applied += 1;
         }
 
-        let touch_big_cores = Self::read_bool("display_touch.touch_irq_big_cores", true);
+        let touch_big_cores = Self::read_bool("display_touch.touch_irq_big_cores", false);
         if Self::write_node_if_exists(Self::NVT_IRQ_BIG_CORES_NODE, if touch_big_cores { "1" } else { "0" }) {
             applied += 1;
         }

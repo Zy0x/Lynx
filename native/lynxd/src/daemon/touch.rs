@@ -100,17 +100,6 @@ impl TouchDetector {
             }
         }
 
-        // Priority 3: Fallback check for /dev/input/event0 .. event16 if still empty
-        if devices.is_empty() {
-            for idx in 0..=16 {
-                let p = PathBuf::from(format!("/dev/input/event{}", idx));
-                if p.exists() {
-                    devices.push(p);
-                    break;
-                }
-            }
-        }
-
         devices.sort();
         devices
     }
@@ -160,24 +149,35 @@ impl TouchDetector {
                                                 if ev_type == 1 && ev_code == 330 {
                                                     // BTN_TOUCH: finger down / up
                                                     IS_FINGER_DOWN.store(ev_value > 0, Ordering::Relaxed);
+                                                    if ev_value > 0 {
+                                                        LAST_MOTION_MS.store(now_ms, Ordering::Relaxed);
+                                                    }
                                                 } else if ev_type == 3 {
-                                                    // EV_ABS: finger moving / coordinates update
-                                                    LAST_MOTION_MS.store(now_ms, Ordering::Relaxed);
-                                                    IS_FINGER_DOWN.store(true, Ordering::Relaxed);
+                                                    // EV_ABS: MT Protocol B finger release emits ABS_MT_TRACKING_ID (57) == -1
+                                                    if ev_code == 57 {
+                                                        IS_FINGER_DOWN.store(ev_value >= 0, Ordering::Relaxed);
+                                                    }
+                                                    if !(ev_code == 57 && ev_value < 0) {
+                                                        LAST_MOTION_MS.store(now_ms, Ordering::Relaxed);
+                                                    }
                                                 }
 
-                                                LAST_TOUCH_MS.store(now_ms, Ordering::Relaxed);
-                                                TOUCH_ACTIVE.store(true, Ordering::Relaxed);
-                                                TOUCH_TOTAL_EVENTS.fetch_add(1, Ordering::Relaxed);
+                                                let is_touch_release = (ev_type == 1 && ev_code == 330 && ev_value <= 0)
+                                                    || (ev_type == 3 && ev_code == 57 && ev_value < 0);
+                                                if !is_touch_release {
+                                                    LAST_TOUCH_MS.store(now_ms, Ordering::Relaxed);
+                                                    TOUCH_ACTIVE.store(true, Ordering::Relaxed);
+                                                    TOUCH_TOTAL_EVENTS.fetch_add(1, Ordering::Relaxed);
 
-                                                // Record in circular history buffer
-                                                let head = TOUCH_HISTORY_HEAD.fetch_add(1, Ordering::Relaxed) % TOUCH_HISTORY_LEN;
-                                                TOUCH_HISTORY[head].store(now_ms, Ordering::Relaxed);
+                                                    // Record in circular history buffer
+                                                    let head = TOUCH_HISTORY_HEAD.fetch_add(1, Ordering::Relaxed) % TOUCH_HISTORY_LEN;
+                                                    TOUCH_HISTORY[head].store(now_ms, Ordering::Relaxed);
 
-                                                // Immediate sub-1ms hardware touch boost notification
-                                                crate::subsystems::ClusterController::on_hardware_touch();
-                                                crate::subsystems::GpuController::on_hardware_touch();
-                                                crate::subsystems::DisplayController::on_hardware_touch();
+                                                    // Immediate non-blocking hardware touch boost notification
+                                                    crate::subsystems::ClusterController::on_hardware_touch();
+                                                    crate::subsystems::GpuController::on_hardware_touch();
+                                                    crate::subsystems::DisplayController::on_hardware_touch();
+                                                }
                                             }
                                         }
                                         Err(_) => {

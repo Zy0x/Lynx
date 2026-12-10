@@ -19,13 +19,15 @@ import android.util.Log
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
 
 /**
  * LynxViewModel: Manages UI state and orchestrates root operations.
@@ -429,48 +431,58 @@ private fun deriveAudioPreset(
 fun LynxViewModel.refreshAudioSubsystem() {
     viewModelScope.launch(Dispatchers.IO) {
         try {
-            val audioTelem = LynxRepository.readAudioTelemetry()
-            val soundCtrl = LynxRepository.readSoundControl()
-            _uiState.update { current ->
-                val btGuard = audioTelem.isBtCrackleGuardActive || current.state.audio.btCrackleGuard
-                val preset = deriveAudioPreset(
-                    mmap = audioTelem.isMmapForced,
-                    deepBypass = audioTelem.isDeepBufferBypassed,
-                    dacOffload = audioTelem.isDirectDacOffload,
-                    btGuard = btGuard
-                )
-                current.copy(
-                    audioTelemetry = audioTelem,
-                    soundControl = soundCtrl,
-                    state = current.state.copy(audio = current.state.audio.copy(
-                        lowLatencyMmap = audioTelem.isMmapForced,
-                        deepBufferBypass = audioTelem.isDeepBufferBypassed,
-                        directDacOffload = audioTelem.isDirectDacOffload,
-                        btCrackleGuard = btGuard,
-                        hiresResampler24Bit = audioTelem.isHiresResamplerActive,
-                        codecIdlePopGuard = audioTelem.isCodecIdlePopGuardActive,
-                        spatializerBoost = audioTelem.isSpatializerBoostActive,
-                        activePreset = preset,
-                        disableA2dpHwOffload = audioTelem.a2dpOffloadDisabledLive,
-                        systemBtAudioHalEnabled = audioTelem.systemBtAudioHalLive,
-                        disableAbsoluteVolume = audioTelem.absoluteVolumeDisabledLive,
-                        ldacQualityMode = audioTelem.ldacQualityModeLive,
-                        sbcDualChannelHd = audioTelem.sbcDualChannelHdLive,
-                        aptxAdaptiveLowLatency = audioTelem.aptxAdaptiveLive,
-                        leAudioLc3Enabled = audioTelem.leAudioLc3Live,
-                        btHfpHdVoiceNrecBypass = audioTelem.btHfpHdVoiceNrecBypassLive,
-                        avrcpVersion = audioTelem.avrcpVersionLive,
-                        disableUsbAudioRouting = audioTelem.usbRoutingDisabledLive,
-                        phhDisableAudioEffects = audioTelem.phhDisableAudioEffectsLive,
-                        phhCafAudioPolicy = audioTelem.phhCafAudioPolicyLive,
-                        phhDisableVolumeListener = audioTelem.phhDisableVolumeListenerLive,
-                        phhDisableVoiceCallIn = audioTelem.phhDisableVoiceCallInLive,
-                        phhAllowIncomingCallBinder = audioTelem.phhAllowIncomingCallBinderLive,
-                        qcomFluenceBypass = audioTelem.qcomFluenceBypassLive,
-                        vendorBesLoudnessEnabled = audioTelem.vendorBesLoudnessLive,
-                        fineVolumeSteps30 = audioTelem.fineVolumeSteps30Live
-                    ))
-                )
+            supervisorScope {
+                val audioDef = async { LynxRepository.readAudioTelemetry() }
+                val soundDef = async { LynxRepository.readSoundControl() }
+                val hapticDef = async { LynxRepository.readHapticControl() }
+
+                val audioTelem = audioDef.await()
+                val soundCtrl = soundDef.await()
+                val hapticCtrl = hapticDef.await()
+
+                _uiState.update { current ->
+                    val btGuard = audioTelem.isBtCrackleGuardActive || current.state.audio.btCrackleGuard
+                    val preset = deriveAudioPreset(
+                        mmap = audioTelem.isMmapForced,
+                        deepBypass = audioTelem.isDeepBufferBypassed,
+                        dacOffload = audioTelem.isDirectDacOffload,
+                        btGuard = btGuard
+                    )
+                    current.copy(
+                        isAudioHydrated = true,
+                        audioTelemetry = audioTelem,
+                        soundControl = soundCtrl,
+                        hapticControl = hapticCtrl,
+                        state = current.state.copy(audio = current.state.audio.copy(
+                            lowLatencyMmap = audioTelem.isMmapForced,
+                            deepBufferBypass = audioTelem.isDeepBufferBypassed,
+                            directDacOffload = audioTelem.isDirectDacOffload,
+                            btCrackleGuard = btGuard,
+                            hiresResampler24Bit = audioTelem.isHiresResamplerActive,
+                            codecIdlePopGuard = audioTelem.isCodecIdlePopGuardActive,
+                            spatializerBoost = audioTelem.isSpatializerBoostActive,
+                            activePreset = preset,
+                            disableA2dpHwOffload = audioTelem.a2dpOffloadDisabledLive,
+                            systemBtAudioHalEnabled = audioTelem.systemBtAudioHalLive,
+                            disableAbsoluteVolume = audioTelem.absoluteVolumeDisabledLive,
+                            ldacQualityMode = audioTelem.ldacQualityModeLive,
+                            sbcDualChannelHd = audioTelem.sbcDualChannelHdLive,
+                            aptxAdaptiveLowLatency = audioTelem.aptxAdaptiveLive,
+                            leAudioLc3Enabled = audioTelem.leAudioLc3Live,
+                            btHfpHdVoiceNrecBypass = audioTelem.btHfpHdVoiceNrecBypassLive,
+                            avrcpVersion = audioTelem.avrcpVersionLive,
+                            disableUsbAudioRouting = audioTelem.usbRoutingDisabledLive,
+                            phhDisableAudioEffects = audioTelem.phhDisableAudioEffectsLive,
+                            phhCafAudioPolicy = audioTelem.phhCafAudioPolicyLive,
+                            phhDisableVolumeListener = audioTelem.phhDisableVolumeListenerLive,
+                            phhDisableVoiceCallIn = audioTelem.phhDisableVoiceCallInLive,
+                            phhAllowIncomingCallBinder = audioTelem.phhAllowIncomingCallBinderLive,
+                            qcomFluenceBypass = audioTelem.qcomFluenceBypassLive,
+                            vendorBesLoudnessEnabled = audioTelem.vendorBesLoudnessLive,
+                            fineVolumeSteps30 = audioTelem.fineVolumeSteps30Live
+                        ))
+                    )
+                }
             }
         } catch (_: Exception) {}
     }

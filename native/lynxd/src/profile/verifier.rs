@@ -58,21 +58,25 @@ impl ProfileVerifier {
         };
 
         let cap = HardwareCapability::resolve();
+        let tier = crate::hardware::DeviceTier::detect(&cap);
+        let anti_heat_enabled = crate::state::ConfigStore::get("cpu.anti_heat_mode")
+            .map(|s| s != "false" && s != "0")
+            .unwrap_or(true);
         let is_perf_or_ext = matches!(profile.name, "extreme" | "performance");
         let is_extreme = profile.name == "extreme";
 
         let mut items = Vec::new();
 
-        // 1. Audit CPU Policies
+        // 1. Audit CPU Policies using exact HardwareTranslator target bounds & governor resolution
         for pol in &cap.cpu.policies {
-            let gov_str = profile.cpu.governor.as_str();
-            let expected_gov = if is_extreme && profile.cpu.min_percent >= 100 && pol.available_governors.iter().any(|g| g == "performance") {
-                "performance"
-            } else if pol.available_governors.iter().any(|g| g == gov_str) {
-                gov_str
-            } else {
-                pol.current_governor.as_str()
-            };
+            let (expected_gov, _, _, target_min, target_max) =
+                HardwareTranslator::resolve_policy_cpu_targets(
+                    &profile,
+                    pol,
+                    &tier,
+                    anti_heat_enabled,
+                    cap.cpu.policies.len(),
+                );
 
             let gov_path = pol.path.join("scaling_governor");
             let actual_gov = SysfsReader::read_trimmed(&gov_path).unwrap_or_else(|_| "unknown".to_string());
@@ -91,21 +95,6 @@ impl ProfileVerifier {
                 actual: actual_gov,
                 status: gov_status,
             });
-
-            let target_min = HardwareTranslator::snap_frequency(
-                pol.min_freq,
-                pol.max_freq,
-                profile.cpu.min_percent,
-                &pol.available_freqs,
-                true,
-            );
-            let target_max = HardwareTranslator::snap_frequency(
-                pol.min_freq,
-                pol.max_freq,
-                profile.cpu.max_percent,
-                &pol.available_freqs,
-                false,
-            );
 
             let min_path = pol.path.join("scaling_min_freq");
             let actual_min = SysfsReader::read_int::<u64>(&min_path).unwrap_or(pol.current_min_freq);
@@ -153,7 +142,7 @@ impl ProfileVerifier {
                 MtkHardware::CPUFREQ_POWER_MODE,
                 match profile.name {
                     "extreme" | "performance" => "3",
-                    "balanced" => "1",
+                    "powersave" => "1",
                     _ => "0",
                 },
             );
@@ -169,7 +158,7 @@ impl ProfileVerifier {
                 "GPU",
                 "GED Boost GPU Enable",
                 "/sys/module/ged/parameters/boost_gpu_enable",
-                if is_perf_or_ext { "1" } else { "0" },
+                if profile.name == "powersave" { "0" } else { "1" },
             );
         } else if cap.vendor == Vendor::Qualcomm && cap.gpu.driver == GpuDriver::QcomKgsl {
             Self::audit_exact(
@@ -177,13 +166,20 @@ impl ProfileVerifier {
                 "GPU",
                 "Adreno KGSL Throttling",
                 "/sys/class/kgsl/kgsl-3d0/throttling",
-                if is_perf_or_ext { "0" } else { "1" },
+                if is_extreme || (profile.name == "performance" && !tier.is_low_end_ram) { "0" } else { "1" },
             );
         }
 
         // 3. Audit Scheduler & Memory
         if let Some(ref uclamp_min) = cap.scheduler.uclamp_min_node {
-            let expected_uclamp = ((profile.scheduler.uclamp_min_percent as u32 * 1024) / 100).to_string();
+            let global_pct = if profile.name == "performance" {
+                tier.performance_uclamp_min_percent(profile.scheduler.uclamp_min_percent)
+            } else if is_extreme {
+                profile.scheduler.uclamp_min_percent
+            } else {
+                0
+            };
+            let expected_uclamp = ((global_pct as u32 * 1024) / 100).to_string();
             Self::audit_exact(
                 &mut items,
                 "Scheduler",
@@ -198,7 +194,7 @@ impl ProfileVerifier {
             "Scheduler",
             "Kernel Migration Cost",
             "/proc/sys/kernel/sched_migration_cost_ns",
-            "500000",
+            if is_perf_or_ext { "1500000" } else { "500000" },
         );
 
         if cap.vendor == Vendor::MediaTek {
@@ -237,12 +233,7 @@ impl ProfileVerifier {
         }
 
         if std::path::Path::new("/dev/stune/top-app/schedtune.boost").exists() {
-            let exp_stune = match profile.name {
-                "extreme" => "50",
-                "performance" => "35",
-                "powersave" => "0",
-                _ => "18",
-            };
+            let (exp_stune, _, _) = tier.stune_targets(profile.name);
             Self::audit_exact(
                 &mut items,
                 "Scheduler",
@@ -269,7 +260,10 @@ impl ProfileVerifier {
         // 4. Audit Storage I/O
         let mountx = crate::subsystems::IoController::detect_mountx();
         for dev in &cap.storage.devices {
-            if mountx.is_disk_protected(&dev.name) {
+            if mountx.is_disk_protected(&dev.name)
+                || dev.name.contains("boot")
+                || dev.name.contains("rpmb")
+            {
                 continue;
             }
             if let Some(target) = StoragePolicy::read_ahead_target(dev) {

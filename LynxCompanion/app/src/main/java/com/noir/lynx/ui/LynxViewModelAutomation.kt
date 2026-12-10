@@ -316,6 +316,13 @@ import kotlinx.coroutines.flow.update
 
     fun LynxViewModel.refreshMountXStorageInfo() {
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val baseInfo = fetchMountXStorageSnapshot()
+            _uiState.update { it.copy(mountXStorageInfo = baseInfo, isStorageHydrated = true) }
+        }
+    }
+
+    internal suspend fun LynxViewModel.fetchMountXStorageSnapshot(): MountXStorageInfo =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val (dataTotalBytes, dataAvailBytes) = runCatching {
                 val stat = android.os.StatFs(android.os.Environment.getDataDirectory().path)
                 stat.totalBytes to stat.availableBytes
@@ -442,10 +449,8 @@ import kotlinx.coroutines.flow.update
                     ioTweaksActive = fbMod || fbApp
                 )
             }
-
-            _uiState.update { it.copy(mountXStorageInfo = baseInfo) }
+            baseInfo
         }
-    }
 
     fun LynxViewModel.triggerMountXBoost(context: Context, boost: Boolean) {
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {

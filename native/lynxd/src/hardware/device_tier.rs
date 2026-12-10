@@ -108,11 +108,8 @@ impl DeviceTier {
             .devices
             .iter()
             .any(|d| d.device_type == BlockDeviceType::Ufs);
-        let has_mountx_module = Path::new("/data/adb/modules/MountX").exists()
-            && !Path::new("/data/adb/modules/MountX/disable").exists();
-        let has_mountx_sd = StoragePolicy::mounted_sd(&cap.storage).is_some()
-            || Path::new("/dev/lynx_mountx_active").exists()
-            || has_mountx_module;
+        let has_mountx_sd = Path::new("/dev/lynx_mountx_active").exists()
+            || crate::subsystems::IoController::probe_mountx_sd_active();
         Self::classify_with_vm_caps(
             cap.memory.total_ram_mb,
             primary_type,
@@ -137,11 +134,8 @@ impl DeviceTier {
             .devices
             .iter()
             .any(|d| d.device_type == BlockDeviceType::Ufs);
-        let has_mountx_module = Path::new("/data/adb/modules/MountX").exists()
-            && !Path::new("/data/adb/modules/MountX/disable").exists();
-        let has_mountx_sd = StoragePolicy::mounted_sd(&storage).is_some()
-            || Path::new("/dev/lynx_mountx_active").exists()
-            || has_mountx_module;
+        let has_mountx_sd = Path::new("/dev/lynx_mountx_active").exists()
+            || crate::subsystems::IoController::probe_mountx_sd_active();
         Self::classify_with_vm_caps(
             mem.total_ram_mb,
             primary_type,
@@ -165,6 +159,34 @@ impl DeviceTier {
         }
         let raw_kb = (total_ram_mb.saturating_mul(32)) / 10;
         Self::align_kb(raw_kb, 16384, 32768)
+    }
+
+    /// Storage-aware `vm.min_free_kbytes` that avoids pinning excessive lowmem reserves on
+    /// ultra-low-RAM eMMC devices (`<= 2.5GB`: 8 MiB, `<= 3.5GB`: 12 MiB) so cached apps fit cleanly.
+    pub fn compute_min_free_kbytes_for_storage(total_ram_mb: u64, is_emmc: bool) -> u32 {
+        if is_emmc && total_ram_mb > 0 && total_ram_mb <= 2500 {
+            8192
+        } else if is_emmc && total_ram_mb > 0 && total_ram_mb <= 3500 {
+            12288
+        } else {
+            Self::compute_min_free_kbytes(total_ram_mb)
+        }
+    }
+
+    /// Returns `(dirty_background_bytes, dirty_bytes)` caps for half-duplex eMMC primary storage
+    /// so dirty writeback never bursts to hundreds of megabytes on 12GB/eMMC devices and stalls reads.
+    pub fn dirty_bytes_caps(&self, profile: &str) -> Option<(u64, u64)> {
+        if !self.is_emmc_primary {
+            return None;
+        }
+        let is_2g = self.total_ram_mb > 0 && self.total_ram_mb <= 2500;
+        if is_2g {
+            Some((8 * 1024 * 1024, 20 * 1024 * 1024))
+        } else if matches!(profile, "powersave" | "battery") {
+            Some((8 * 1024 * 1024, 16 * 1024 * 1024))
+        } else {
+            Some((12 * 1024 * 1024, 24 * 1024 * 1024))
+        }
     }
 
     /// Computes dynamic `(watermark_scale_factor, extra_free_kbytes)` headroom from physical RAM,
@@ -297,7 +319,11 @@ impl DeviceTier {
         let targets = match profile.as_str() {
             "extreme" => VmProfileTargets {
                 swappiness: if self.is_low_end_ram {
-                    35
+                    if !self.has_mglru && self.has_zram {
+                        60
+                    } else {
+                        35
+                    }
                 } else if self.has_mountx_sd {
                     // On classic LRU kernels without MGLRU, swappiness=45 balances cold anon ZRAM offload
                     // without causing ION order=4/8 allocation pressure or allocstall spikes.
@@ -332,7 +358,11 @@ impl DeviceTier {
             },
             "performance" | "gaming" | "game" => VmProfileTargets {
                 swappiness: if self.is_low_end_ram {
-                    35
+                    if !self.has_mglru && self.has_zram {
+                        60
+                    } else {
+                        35
+                    }
                 } else if self.has_mountx_sd {
                     if !self.has_mglru && self.has_zram {
                         45

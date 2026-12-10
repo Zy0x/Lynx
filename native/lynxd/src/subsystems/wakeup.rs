@@ -9,10 +9,41 @@ use crate::sysfs::{SysfsWriter, WriteMode};
 use crate::Logger;
 
 const WAKEUP_COOLDOWN_MS: u64 = 700;
+const APP_LAUNCH_COOLDOWN_MS: u64 = 2000;
 
 static LAST_WAKEUP_MS: AtomicU64 = AtomicU64::new(0);
+static LAST_LAUNCH_MS: AtomicU64 = AtomicU64::new(0);
+pub static WAKEUP_BOOST_ACTIVE_UNTIL_MS: AtomicU64 = AtomicU64::new(0);
 static WAKEUP_GENERATION: AtomicU64 = AtomicU64::new(0);
 static ELEVATED_PIDS: OnceLock<Mutex<HashMap<&'static str, i32>>> = OnceLock::new();
+static CACHED_CPU_CAP: OnceLock<crate::hardware::capability::CpuCapability> = OnceLock::new();
+
+#[inline]
+fn now_unix_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64
+}
+
+pub fn is_wakeup_boost_active() -> bool {
+    let until = WAKEUP_BOOST_ACTIVE_UNTIL_MS.load(Ordering::Acquire);
+    until > 0 && now_unix_ms() < until
+}
+
+fn fast_battery_temp_and_pct_charging() -> (f32, u32, bool) {
+    let cap = std::fs::read_to_string("/sys/class/power_supply/battery/capacity")
+        .ok()
+        .and_then(|s| s.trim().parse::<u32>().ok())
+        .unwrap_or(50);
+    let temp = std::fs::read_to_string("/sys/class/power_supply/battery/temp")
+        .ok()
+        .and_then(|s| s.trim().parse::<i32>().ok())
+        .map(|t| (t as f32) / 10.0)
+        .unwrap_or(33.0);
+    let plugged = crate::hardware::ChargingRegulator::is_hardware_plugged();
+    (temp, cap, plugged)
+}
 
 pub(crate) fn is_wakeup_cooldown_active(now_ms: u64, last_ms: u64) -> bool {
     last_ms > 0 && now_ms.saturating_sub(last_ms) < WAKEUP_COOLDOWN_MS
@@ -66,22 +97,51 @@ fn discover_core_ctl_min_nodes() -> Vec<PathBuf> {
 
 /// Triggers an instantaneous, debounced, hardware-level Wakeup Boost to absorb deep sleep wakeup stutter.
 pub fn run_wakeup_boost(duration_ms: u64) -> String {
-    let now_ms = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis() as u64;
+    let (msg, _) = run_transient_boost_internal(duration_ms, false);
+    msg
+}
+
+/// Runs Wakeup Boost synchronously waiting for decay completion (for standalone CLI invocation).
+pub fn run_wakeup_boost_blocking(duration_ms: u64) -> String {
+    let (msg, handle) = run_transient_boost_internal(duration_ms, false);
+    if let Some(h) = handle {
+        let _ = h.join();
+    }
+    msg
+}
+
+/// Triggers a short, tier-scaled transient App-Launch Burst (1.5-2.0s) on foreground app switch
+/// so heavy daily apps (Shopee, TikTok, WhatsApp, Instagram, Chrome) cold-launch cleanly.
+pub fn run_app_launch_boost(duration_ms: u64) -> String {
+    let (msg, _) = run_transient_boost_internal(duration_ms, true);
+    msg
+}
+
+fn run_transient_boost_internal(
+    duration_ms: u64,
+    is_app_launch: bool,
+) -> (String, Option<std::thread::JoinHandle<()>>) {
+    let now_ms = now_unix_ms();
 
     let marker_path = Path::new("/dev/lynx_last_wakeup_ms");
-    let last_cross_ms = std::fs::read_to_string(marker_path)
-        .ok()
-        .and_then(|s| s.trim().parse::<u64>().ok())
-        .unwrap_or(0);
-    let last_ms = LAST_WAKEUP_MS.load(Ordering::Relaxed).max(last_cross_ms);
-    if is_wakeup_cooldown_active(now_ms, last_ms) {
-        return "Wakeup boost skipped (cooldown active).".to_string();
+    if is_app_launch {
+        let last_launch = LAST_LAUNCH_MS.load(Ordering::Relaxed);
+        if last_launch > 0 && now_ms.saturating_sub(last_launch) < APP_LAUNCH_COOLDOWN_MS {
+            return ("App-launch boost skipped (cooldown active).".to_string(), None);
+        }
+        LAST_LAUNCH_MS.store(now_ms, Ordering::Relaxed);
+    } else {
+        let last_cross_ms = std::fs::read_to_string(marker_path)
+            .ok()
+            .and_then(|s| s.trim().parse::<u64>().ok())
+            .unwrap_or(0);
+        let last_ms = LAST_WAKEUP_MS.load(Ordering::Relaxed).max(last_cross_ms);
+        if is_wakeup_cooldown_active(now_ms, last_ms) {
+            return ("Wakeup boost skipped (cooldown active).".to_string(), None);
+        }
+        LAST_WAKEUP_MS.store(now_ms, Ordering::Relaxed);
     }
 
-    LAST_WAKEUP_MS.store(now_ms, Ordering::Relaxed);
     let my_gen = WAKEUP_GENERATION.fetch_add(1, Ordering::AcqRel) + 1;
     let _ = std::fs::write(marker_path, now_ms.to_string());
 
@@ -91,55 +151,121 @@ pub fn run_wakeup_boost(duration_ms: u64) -> String {
         .trim()
         .to_ascii_lowercase();
 
-    let snap = crate::state::DeviceState::capture();
-    let is_plugged = snap.raw.battery.status.eq_ignore_ascii_case("Charging")
-        || crate::hardware::ChargingRegulator::is_hardware_plugged();
-    let (dur, quantile_pct, stune_boost, top_shares) = resolve_wakeup_boost_params(
-        duration_ms,
-        &active_profile,
-        snap.derived.temp_celsius_float,
-        snap.raw.battery.capacity,
+    if active_profile == "dormant" {
+        return ("Boost skipped (dormant).".to_string(), None);
+    }
+
+    // Fast single-node sysfs thermal/battery read (never block hot wake path on 64-zone DeviceState::capture)
+    let (batt_temp_c, batt_pct, is_plugged) = fast_battery_temp_and_pct_charging();
+    let tier = crate::hardware::DeviceTier::cached_live();
+    let is_low_end_or_emmc = tier.is_low_end_ram || tier.is_emmc_primary;
+    let effective_req = if duration_ms == 0 {
+        if is_app_launch {
+            if is_low_end_or_emmc { 2000 } else { 1500 }
+        } else if is_low_end_or_emmc {
+            3000
+        } else {
+            1800
+        }
+    } else {
+        duration_ms
+    };
+    let effective_prof = if !is_app_launch && active_profile == "powersave" {
+        let baseline = std::fs::read_to_string("/data/adb/lynx/baseline_profile")
+            .or_else(|_| std::fs::read_to_string("/data/adb/modules/Lynx/baseline_profile"))
+            .unwrap_or_else(|_| "balance".to_string())
+            .trim()
+            .to_ascii_lowercase();
+        if baseline == "powersave" { "powersave" } else { "balance" }
+    } else {
+        active_profile.as_str()
+    };
+
+    let (dur, base_q, stune_boost, top_shares) = resolve_wakeup_boost_params(
+        effective_req,
+        effective_prof,
+        batt_temp_c,
+        batt_pct,
         is_plugged,
     );
+    let quantile_pct = if is_low_end_or_emmc && base_q > 35 { 75 } else { base_q };
 
-    Logger::info(ui(
-        "[WAKEUP-BOOST] Memicu lonjakan CPU adaptif sementara untuk menyerap beban bangun tidur...",
-        "[WAKEUP-BOOST] Triggering adaptive transient CPU boost to absorb wakeup thundering herd...",
-    ));
+    // Protect burst from premature touch-decay cancellation inside ClusterController
+    WAKEUP_BOOST_ACTIVE_UNTIL_MS.store(now_ms.saturating_add(dur).saturating_add(150), Ordering::Release);
+
+    Logger::info(if is_app_launch {
+        ui(
+            "[LAUNCH-BOOST] Memicu akselerasi peluncuran aplikasi harian...",
+            "[LAUNCH-BOOST] Triggering transient daily app-launch burst...",
+        )
+    } else {
+        ui(
+            "[WAKEUP-BOOST] Memicu lonjakan CPU adaptif untuk menyerap banjir notifikasi & bangun tidur...",
+            "[WAKEUP-BOOST] Triggering adaptive transient CPU boost for wakeup & notification drain...",
+        )
+    });
+
+    // Helper to snapshot-before-write so decay restores every modified node with zero leaks
+    let mut restore_snapshots: Vec<(PathBuf, String)> = Vec::new();
+    let mut write_snapshotted = |path: &str, val: &str| {
+        let p = PathBuf::from(path);
+        if p.exists() {
+            if let Ok(prev) = std::fs::read_to_string(&p) {
+                let t = prev.trim().to_string();
+                if !t.is_empty() {
+                    restore_snapshots.push((p.clone(), t));
+                }
+            }
+            let _ = SysfsWriter::write(&p, val, WriteMode::ForcePermission);
+        }
+    };
 
     // 1. Ensure top-app and foreground have access to all online cores
+    let cpu = CACHED_CPU_CAP.get_or_init(crate::hardware::capability::HardwareCapability::resolve_cpu);
     let (vendor, _) = crate::hardware::detector::ScoreBoard::evaluate();
-    let total_cores = std::fs::read_to_string("/sys/devices/system/cpu/online")
-        .unwrap_or_default()
-        .trim()
-        .split('-')
-        .last()
-        .and_then(|s| s.parse::<usize>().ok())
-        .map(|m| m + 1)
-        .unwrap_or(8);
-
-    let max_core_idx = total_cores.saturating_sub(1);
-    let all_cores_str = format!("0-{}", max_core_idx);
+    let total_cores = cpu.total_cores.max(1);
+    let all_cores_str = format!("0-{}", total_cores.saturating_sub(1));
 
     write_opt("/dev/cpuset/top-app/cpus", &all_cores_str);
     write_opt("/dev/cpuset/foreground/cpus", &all_cores_str);
     write_opt("/sys/fs/cgroup/cpuset/top-app/cpus", &all_cores_str);
     write_opt("/sys/fs/cgroup/cpuset/foreground/cpus", &all_cores_str);
 
-    // 2. Universal EAS Schedtune & CFS CPU Shares Surge
+    // 2. Universal EAS Schedtune + Modern UCLAMP cgroup surge (covers kernels 3.18..6.6)
+    let uclamp_pct: u32 = if quantile_pct <= 35 { 30 } else if is_low_end_or_emmc { 50 } else { 35 };
+    let fg_uclamp_pct: u32 = if quantile_pct <= 35 { 20 } else { 30 };
     let fg_boost = if quantile_pct <= 35 { "20" } else { "30" };
-    write_opt("/dev/stune/top-app/schedtune.boost", stune_boost);
-    write_opt("/dev/stune/top-app/schedtune.prefer_idle", "1");
-    write_opt("/dev/stune/top-app/schedtune.prefer_high_cap", "1");
-    write_opt("/dev/stune/foreground/schedtune.boost", fg_boost);
-    write_opt("/dev/cpuctl/top-app/cpu.shares", top_shares);
-    // Temporarily uncap system-background so fingerprint/biometric/keyguard HALs run unthrottled on wake
-    write_opt("/dev/cpuctl/system-background/cpu.uclamp.max", "max");
-    write_opt("/sys/fs/cgroup/system-background/cpu.uclamp.max", "max");
 
-    // Elevate dynamic OPP floor across non-efficiency clusters without hardcoding frequencies
-    let cpu = crate::hardware::capability::HardwareCapability::resolve_cpu();
+    write_snapshotted("/dev/stune/top-app/schedtune.boost", stune_boost);
+    write_snapshotted("/dev/stune/top-app/schedtune.prefer_idle", "1");
+    write_snapshotted("/dev/stune/top-app/schedtune.prefer_high_cap", "1");
+    write_snapshotted("/dev/stune/foreground/schedtune.boost", fg_boost);
+    write_snapshotted("/dev/cpuctl/top-app/cpu.shares", top_shares);
+
+    for cg_dir in ["/dev/cpuctl", "/sys/fs/cgroup"] {
+        for (grp, pct) in [("top-app", uclamp_pct), ("foreground", fg_uclamp_pct)] {
+            let p = format!("{}/{}/cpu.uclamp.min", cg_dir, grp);
+            if Path::new(&p).exists() {
+                let prev = std::fs::read_to_string(&p).ok();
+                let formatted = crate::subsystems::game::format_uclamp_min_for_max(pct, prev.as_deref());
+                write_snapshotted(&p, &formatted);
+            }
+        }
+    }
+
+    // Temporarily uncap system-background & background uclamp.max on wakeup so FCM/WA/Shopee notification flood drains cleanly
+    if !is_app_launch {
+        for cg_dir in ["/dev/cpuctl", "/sys/fs/cgroup"] {
+            for grp in ["system-background", "background"] {
+                let p = format!("{}/{}/cpu.uclamp.max", cg_dir, grp);
+                write_snapshotted(&p, "max");
+            }
+        }
+    }
+
+    // 3. Elevate OPP floors across Big/Prime (and Little on low-end/eMMC so system_server/keyguard never choke)
     let single_cluster = cpu.policies.len() <= 1;
+    let little_q = if quantile_pct <= 35 { 35 } else { 55 };
     for pol in &cpu.policies {
         for gdir in &pol.gov_tunable_dirs {
             write_opt(gdir.join("up_rate_limit_us"), "0");
@@ -148,14 +274,15 @@ pub fn run_wakeup_boost(duration_ms: u64) -> String {
             || pol.index > 0
             || pol.role.contains("Big")
             || pol.role.contains("Prime");
-        if !is_big || pol.is_locked || pol.current_governor == "performance" {
+        if (!is_big && !is_low_end_or_emmc) || pol.is_locked || pol.current_governor == "performance" {
             continue;
         }
+        let pol_q = if is_big { quantile_pct } else { little_q };
         let boost_hz = crate::subsystems::cluster::pick_opp_quantile_freq(
             &pol.available_freqs,
             pol.min_freq,
             pol.max_freq,
-            quantile_pct,
+            pol_q,
             100,
         );
         if pol.current_min_freq < boost_hz {
@@ -175,48 +302,43 @@ pub fn run_wakeup_boost(duration_ms: u64) -> String {
     }
     write_opt("/sys/devices/system/cpu/cpufreq/schedutil/up_rate_limit_us", "0");
 
-    // 3. Asynchronous I/O Priority Elevation (never block wakeup boost caller on /proc scan)
-    if crate::hardware::DeviceTier::cached_live().is_emmc_primary {
+    // 4. Asynchronous UI/Keystore I/O priority boost & touch GPU pulse
+    if is_low_end_or_emmc {
         std::thread::spawn(elevate_ui_io_priority);
     }
+    crate::subsystems::GpuController::on_hardware_touch();
 
-    // Snapshot core_ctl min_cpus dynamically across all non-efficiency clusters before boosting
-    let mut core_ctl_snapshots: Vec<(PathBuf, String)> = Vec::new();
+    // 5. Vendor acceleration (all modified nodes snapshotted before mutation)
+    let walt_upmigrate_val = if cpu.policies.len() <= 2 { "65" } else { "65 80" };
     match vendor {
         crate::hardware::detector::Vendor::Qualcomm => {
-            write_opt(crate::hardware::QcomHardware::SCHED_BOOST, "1");
+            write_snapshotted(crate::hardware::QcomHardware::SCHED_BOOST, "1");
+            write_snapshotted("/proc/sys/walt/sched_boost", "1");
+            write_snapshotted("/proc/sys/kernel/sched_upmigrate", walt_upmigrate_val);
+            write_snapshotted("/proc/sys/walt/sched_upmigrate", walt_upmigrate_val);
             for node in discover_core_ctl_min_nodes() {
-                if let Ok(prev) = std::fs::read_to_string(&node) {
-                    let trimmed = prev.trim().to_string();
-                    if !trimmed.is_empty() {
-                        core_ctl_snapshots.push((node.clone(), trimmed));
-                    }
-                }
+                let node_str = node.to_string_lossy().to_string();
                 let target_min = if quantile_pct <= 35 { "1" } else { "2" };
-                write_opt(&node, target_min);
+                write_snapshotted(&node_str, target_min);
             }
-            write_opt(crate::hardware::QcomHardware::CPU_BOOST_INPUT_MS, "100");
-            write_opt(crate::hardware::QcomHardware::CPU_BOOST_SCHED_BOOST_ON_INPUT, "1");
+            write_snapshotted(crate::hardware::QcomHardware::CPU_BOOST_INPUT_MS, "100");
+            write_snapshotted(crate::hardware::QcomHardware::CPU_BOOST_SCHED_BOOST_ON_INPUT, "1");
         }
         crate::hardware::detector::Vendor::MediaTek => {
-            write_opt("/proc/perfmgr/boost_ta/req_boost", "1");
-            write_opt("/proc/perfmgr/syslimiter/syslimiter_force_disable", "1");
+            write_snapshotted("/proc/perfmgr/boost_ta/req_boost", "1");
+            write_snapshotted("/proc/perfmgr/syslimiter/syslimiter_force_disable", "1");
         }
         crate::hardware::detector::Vendor::Generic => {}
     }
 
-    // Spawn background thread to gracefully decay boost back to baseline if no newer boost superseded it
-    std::thread::spawn(move || {
+    // 6. Gracefully decay every snapshotted node unless a newer boost superseded this generation
+    let handle = std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_millis(dur));
 
         if WAKEUP_GENERATION.load(Ordering::Acquire) != my_gen {
             return;
         }
-        if let Ok(latest_ts) = std::fs::read_to_string("/dev/lynx_last_wakeup_ms") {
-            if latest_ts.trim().parse::<u64>().unwrap_or(now_ms) > now_ms {
-                return;
-            }
-        }
+        WAKEUP_BOOST_ACTIVE_UNTIL_MS.store(0, Ordering::Release);
 
         let latest_profile = std::fs::read_to_string("/data/adb/lynx/active_profile")
             .or_else(|_| std::fs::read_to_string("/data/local/tmp/lynxd_profile"))
@@ -224,15 +346,19 @@ pub fn run_wakeup_boost(duration_ms: u64) -> String {
             .trim()
             .to_string();
 
-        let cpu = crate::hardware::capability::HardwareCapability::resolve_cpu();
-        crate::subsystems::ClusterController::restore_baseline_floor(&cpu, &latest_profile);
+        let cpu = CACHED_CPU_CAP.get_or_init(crate::hardware::capability::HardwareCapability::resolve_cpu);
+        crate::subsystems::ClusterController::restore_baseline_floor(cpu, &latest_profile);
 
-        let restored_shares = if latest_profile == "powersave" {
-            "1024"
-        } else {
-            "2048"
-        };
-        write_opt("/dev/cpuctl/top-app/cpu.shares", restored_shares);
+        // Restore all snapshotted stune, uclamp, core_ctl, QCOM cpu_boost/WALT, & MTK boost nodes
+        // (unless active gaming was entered while this transient boost was active).
+        let game_active = Path::new("/dev/lynx_active_game").exists()
+            || matches!(latest_profile.as_str(), "performance" | "extreme");
+        if !game_active {
+            for (path, orig_val) in &restore_snapshots {
+                write_opt(path, orig_val);
+            }
+        }
+
         let multi_cluster = cpu.policies.len() > 1;
         let is_single = !multi_cluster;
         let tier = crate::hardware::DeviceTier::cached_live();
@@ -241,7 +367,7 @@ pub fn run_wakeup_boost(duration_ms: u64) -> String {
                 && (pol.role.contains("Little") || pol.role.contains("Efficiency") || pol.index == 0);
             let restored_up = match latest_profile.as_str() {
                 "extreme" | "performance" => "0",
-                "powersave" => "5000",
+                "powersave" => "2000",
                 _ => tier.balance_schedutil_rates(is_little, is_single).0,
             };
             for gdir in &pol.gov_tunable_dirs {
@@ -250,54 +376,35 @@ pub fn run_wakeup_boost(duration_ms: u64) -> String {
         }
         let global_restored_up = match latest_profile.as_str() {
             "extreme" | "performance" => "0",
-            "powersave" => "5000",
+            "powersave" => "2000",
             _ => tier.balance_schedutil_rates(true, is_single).0,
         };
         write_opt("/sys/devices/system/cpu/cpufreq/schedutil/up_rate_limit_us", global_restored_up);
 
-        if !std::path::Path::new("/dev/lynx_active_game").exists() {
-            let sysbg_pct = tier.background_uclamp_max_pct(&latest_profile).map(|(_, s)| s);
-            for dir in ["/dev/cpuctl", "/sys/fs/cgroup"] {
-                let p = format!("{}/system-background/cpu.uclamp.max", dir);
-                if std::path::Path::new(&p).exists() {
-                    let target = match sysbg_pct {
-                        Some(pct) => {
-                            let cur = std::fs::read_to_string(&p).ok();
-                            crate::subsystems::game::format_uclamp_min_for_max(pct, cur.as_deref())
-                        }
-                        None => "max".to_string(),
-                    };
-                    write_opt(&p, &target);
-                }
-            }
-        }
-
-        match vendor {
-            crate::hardware::detector::Vendor::Qualcomm => {
-                write_opt(crate::hardware::QcomHardware::SCHED_BOOST, "0");
-                for (node, prev) in &core_ctl_snapshots {
-                    write_opt(node, prev);
-                }
-                write_opt(crate::hardware::QcomHardware::CPU_BOOST_INPUT_MS, "60");
-                write_opt(crate::hardware::QcomHardware::CPU_BOOST_SCHED_BOOST_ON_INPUT, "0");
-            }
-            crate::hardware::detector::Vendor::MediaTek => {
-                write_opt("/proc/perfmgr/boost_ta/req_boost", "0");
-                if !matches!(latest_profile.as_str(), "performance" | "extreme") {
-                    write_opt("/proc/perfmgr/syslimiter/syslimiter_force_disable", "0");
-                }
-            }
-            crate::hardware::detector::Vendor::Generic => {}
-        }
-        Logger::info(ui(
-            "[WAKEUP-BOOST] Lonjakan bangun tidur selesai, ritme seimbang normal dipulihkan.",
-            "[WAKEUP-BOOST] Wakeup surge completed, restored to normal balanced rhythm.",
-        ));
+        Logger::info(if is_app_launch {
+            ui(
+                "[LAUNCH-BOOST] Lonjakan peluncuran selesai, ritme seimbang normal dipulihkan.",
+                "[LAUNCH-BOOST] Launch surge completed, restored to normal balanced rhythm.",
+            )
+        } else {
+            ui(
+                "[WAKEUP-BOOST] Lonjakan bangun tidur selesai, ritme seimbang normal dipulihkan.",
+                "[WAKEUP-BOOST] Wakeup surge completed, restored to normal balanced rhythm.",
+            )
+        });
     });
 
-    format!(
-        "Wakeup boost triggered for {}ms (OPP quantile {}%, schedtune.boost={}, profile={}).",
-        dur, quantile_pct, stune_boost, active_profile
+    (
+        format!(
+            "{} triggered for {}ms (OPP quantile {}%, uclamp={}%, stune={}, profile={}).",
+            if is_app_launch { "App launch boost" } else { "Wakeup boost" },
+            dur,
+            quantile_pct,
+            uclamp_pct,
+            stune_boost,
+            active_profile
+        ),
+        Some(handle),
     )
 }
 

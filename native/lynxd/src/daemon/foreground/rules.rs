@@ -301,23 +301,9 @@ impl RulesEngine {
             };
         }
 
-        // ── Tier 3: User Custom Applist (applist_perf.txt / app_rules.json) ─
-        for custom in &self.custom_games {
-            if pkg_lower.contains(custom) {
-                let target = custom_target_profile
-                    .or_else(|| Some("performance".to_string()));
-                return ForegroundApp {
-                    package: package.to_string(),
-                    category: AppCategory::Game,
-                    confidence: Confidence::High,
-                    target_profile: target,
-                };
-            }
-        }
-
-        // ── Tier 4: Exact Known Media & Video Streaming Signatures ──────────
-        // Media players & video feeds run with adaptive battery-efficient balance.
-        // Touch boost & hardware codec offload are handled dynamically without locking CPU high.
+        // ── Tier 3: Exact Known Media & Video Streaming Signatures ──────────
+        // Checked BEFORE custom/keyword substring rules so WeChat, CapCut, TikTok, IG, etc.
+        // are never hijacked into Game Mode by broad package prefixes.
         const MEDIA_APPS: &[&str] = &[
             "com.spotify.music",
             "com.google.android.youtube",
@@ -357,6 +343,20 @@ impl RulesEngine {
             };
         }
 
+        // ── Tier 4: User Custom Applist (applist_perf.txt / app_rules.json) ─
+        for custom in &self.custom_games {
+            if pkg_lower.contains(custom) {
+                let target = custom_target_profile
+                    .or_else(|| Some("performance".to_string()));
+                return ForegroundApp {
+                    package: package.to_string(),
+                    category: AppCategory::Game,
+                    confidence: Confidence::High,
+                    target_profile: target,
+                };
+            }
+        }
+
         // ── Tier 5: System Services & UI ────────────────────────────────────
         if pkg_lower.starts_with("com.android.systemui")
             || pkg_lower.starts_with("com.android.settings")
@@ -387,7 +387,6 @@ impl RulesEngine {
             || pkg_lower.contains("codm")
             || pkg_lower.contains("genshin")
             || pkg_lower.contains("moonton")
-            || pkg_lower.contains("tencent")
             || pkg_lower.contains("garena")
             || pkg_lower.contains("hoyoverse")
             || pkg_lower.contains("gameloft")
@@ -462,8 +461,16 @@ impl RulesEngine {
             "id.co.btn.",
             "com.whatsapp",
             "org.telegram",
+            "org.thoughtcrime.securesms",
+            "jp.naver.line",
+            "com.facebook.orca",
             "com.discord",
+            "com.linkedin.",
             "com.chrome",
+            "com.brave.",
+            "com.opera.",
+            "com.microsoft.emmx",
+            "com.kiwibrowser.",
             "org.mozilla",
             "com.sec.android.",
             "com.miui.",
@@ -472,6 +479,9 @@ impl RulesEngine {
             "com.tecno.",
             "com.grabtaxi.",
             "com.tokopedia.",
+            "com.lazada.",
+            "com.bukalapak.",
+            "com.blibli.",
         ];
         PREFIXES.iter().any(|p| base.starts_with(p))
     }

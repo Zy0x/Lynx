@@ -1,6 +1,5 @@
 # Add your app package name for using performance profiles mode in here, no need reboot after add app
 
-nextgen
 YoStarJP
 YoStarEN
 bluearchive
@@ -14,7 +13,6 @@ konami
 bandainamco
 netmarble
 edengames
-tencent
 krmobile
 moonton
 gameloft
@@ -56,7 +54,6 @@ ea.gp
 com.miHoYo.bh3oversea
 com.miHoYo.GenshinImpact
 com.mobile.legends
-com.lemon.lvoverseas
 me.tigerhix.cytoid
 com.gravity
 com.gravity.romg
@@ -75,7 +72,6 @@ com.silentlexx.ffmpeggui
 cyou.joiplay.joiplay
 glip.gg
 com.GlobalSoFunny
-com.xd
 com.pinkcore.heros
 org.dolphinemu.dolphinemu
 org.citra.citra_emu

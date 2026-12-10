@@ -17,8 +17,8 @@ internal object LynxTelemetryReader {
                 // Tier 0: Direct RAM Tmpfs / Local Tmp File Read (<0.05ms, ZERO subprocesses, ZERO root IPC)
                 try {
                     val candidates = listOf(
-                        java.io.File("/data/local/tmp/lynxd_telemetry.json"),
-                        java.io.File("/dev/lynxd_telemetry.json")
+                        java.io.File("/dev/lynxd_telemetry.json"),
+                        java.io.File("/data/local/tmp/lynxd_telemetry.json")
                     )
                     for (f in candidates) {
                         if (f.exists() && f.canRead()) {
@@ -44,7 +44,7 @@ internal object LynxTelemetryReader {
 
                 // Tier 1: Reading RAM snapshot via root shell cat (Fallback only if sysfs unavailable)
                 if (LynxRepository.isRootAvailable()) {
-                    val catRes = Shell.cmd("cat /data/local/tmp/lynxd_telemetry.json 2>/dev/null || cat /dev/lynxd_telemetry.json 2>/dev/null").exec()
+                    val catRes = Shell.cmd("cat /dev/lynxd_telemetry.json 2>/dev/null || cat /data/local/tmp/lynxd_telemetry.json 2>/dev/null").exec()
                     if (catRes.isSuccess && catRes.out.isNotEmpty()) {
                         val raw = catRes.out.joinToString("\n").trim()
                         if (raw.startsWith("{")) {

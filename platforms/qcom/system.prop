@@ -19,6 +19,3 @@ ro.vendor.perf.scroll_opt=true
 # ── 2. Qualcomm Game Profiling Hints ──────────────────────────────────────────
 persist.vendor.qti.games.gt.prof=1
 sys.games.gt.prof=1
-
-# ── 3. Low-Latency Fast Network Sockets ───────────────────────────────────────
-net.ipv4.tcp_fastopen=3

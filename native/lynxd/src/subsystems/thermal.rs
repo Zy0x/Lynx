@@ -244,8 +244,9 @@ impl ThermalController {
         crate::subsystems::MemoryController::sync_swappiness_controls(
             tier.vm_profile_targets("balance").swappiness,
         );
-        if tier.is_low_end_ram && Path::new("/sys/kernel/mm/ksm/run").exists() {
-            Self::write_opt("/sys/kernel/mm/ksm/run", "1");
+        // Never enable KSM in daily/balance mode: ksmd background scanning drains battery & weak A53/A73 CPUs.
+        if Path::new("/sys/kernel/mm/ksm/run").exists() {
+            Self::write_opt("/sys/kernel/mm/ksm/run", "0");
         }
         let _ = crate::subsystems::cpuset::CpusetController::apply_preset("balanced");
     }
@@ -348,6 +349,19 @@ impl ThermalController {
                 || t.contains("pm8")
                 || t.contains("pm7")
                 || t.contains("pmic")
+                || t.contains("mtktswmt")
+                || t.contains("mtktsabb")
+                || t.contains("mtktspmic")
+                || t.contains("mtktsap")
+                || t.contains("mtktsbts")
+                || t.contains("mtktspa")
+                || t.contains("modem")
+                || t.contains("aoss")
+                || t.contains("wlan")
+                || t.contains("mdss")
+                || t.contains("disp")
+                || t.contains("dsi")
+                || t.contains("panel")
                 || t.contains("xo-therm")
                 || t.contains("msm-therm")
                 || t.contains("backlight")
@@ -536,8 +550,12 @@ impl ThermalController {
     }
 
     /// Un-isolates any thermal-isolated CPU cores, heals silicon trip floors, resets core cooling devices,
-    /// and restores physical Fmax.
+    /// and optionally restores physical hardware Fmax (`restore_fmax`).
     pub fn un_isolate_all_cpus() {
+        Self::un_isolate_all_cpus_opt(true);
+    }
+
+    pub fn un_isolate_all_cpus_opt(restore_fmax: bool) {
         // 1. Heal poisoned silicon zone trip floors (>= 90°C) first so step_wise drops cooling targets cleanly
         Self::heal_silicon_trip_points();
 
@@ -578,14 +596,16 @@ impl ThermalController {
                 Self::write_opt(&cpu_online, "1");
             }
 
-            // Restore full physical hardware Fmax dynamically (Zero-Hardcoding)
-            let max_info_path = format!("/sys/devices/system/cpu/cpu{}/cpufreq/cpuinfo_max_freq", i);
-            let scaling_max_path = format!("/sys/devices/system/cpu/cpu{}/cpufreq/scaling_max_freq", i);
-            if let Ok(info_max) = SysfsReader::read_trimmed(&max_info_path) {
-                if !info_max.is_empty() {
-                    let cur_scaling_max = SysfsReader::read_trimmed(&scaling_max_path).unwrap_or_default();
-                    if cur_scaling_max != info_max {
-                        Self::write_opt(&scaling_max_path, &info_max);
+            // Restore full physical hardware Fmax dynamically unless preserving a ceiling (e.g. Powersave 60%)
+            if restore_fmax {
+                let max_info_path = format!("/sys/devices/system/cpu/cpu{}/cpufreq/cpuinfo_max_freq", i);
+                let scaling_max_path = format!("/sys/devices/system/cpu/cpu{}/cpufreq/scaling_max_freq", i);
+                if let Ok(info_max) = SysfsReader::read_trimmed(&max_info_path) {
+                    if !info_max.is_empty() {
+                        let cur_scaling_max = SysfsReader::read_trimmed(&scaling_max_path).unwrap_or_default();
+                        if cur_scaling_max != info_max {
+                            Self::write_opt(&scaling_max_path, &info_max);
+                        }
                     }
                 }
             }
@@ -690,6 +710,10 @@ impl ThermalController {
 
     /// Unfreezes OEM thermal daemons with SIGCONT.
     pub fn unfreeze_oem_throttlers() {
+        Self::unfreeze_oem_throttlers_opt(true);
+    }
+
+    pub fn unfreeze_oem_throttlers_opt(restore_fmax: bool) {
         const TARGETS: &[&str] = &[
             "mi_thermald",
             "thermal-engine",
@@ -712,7 +736,7 @@ impl ThermalController {
         ];
         crate::hardware::ChargingRegulator::signal_processes(TARGETS, false);
         let _ = Command::new("cmd").args(&["thermalservice", "reset"]).output();
-        Self::un_isolate_all_cpus();
+        Self::un_isolate_all_cpus_opt(restore_fmax);
     }
 
     #[inline]
@@ -724,7 +748,7 @@ impl ThermalController {
                 || name_lower.contains("chg"))
     }
 
-    fn restore_thermal_protections(hyper_charging: bool) {
+    fn restore_thermal_protections(hyper_charging: bool, restore_fmax: bool) {
         if hyper_charging {
             // Keep charging throttlers (mi_thermald, joyose, ituxd, thermalloadalgod) paused
             // while Hyper Charge is actively plugged in, even when CPU profile switches to balance/powersave.
@@ -732,9 +756,9 @@ impl ThermalController {
                 &["thermal-engine", "thermal-engine-v2", "iomanager"],
                 false,
             );
-            Self::un_isolate_all_cpus();
+            Self::un_isolate_all_cpus_opt(restore_fmax);
         } else {
-            Self::unfreeze_oem_throttlers();
+            Self::unfreeze_oem_throttlers_opt(restore_fmax);
         }
 
         // Restore PPM (MTK dynamic index lookup)
@@ -790,7 +814,7 @@ impl ThermalController {
                 }
             }
         }
-        Self::un_isolate_all_cpus();
+        Self::un_isolate_all_cpus_opt(restore_fmax);
     }
 
     /// Applies thermal mode (conservative, balanced, stable, gaming, extreme, bypass).
@@ -799,7 +823,8 @@ impl ThermalController {
         match m.as_str() {
             "conservative" | "balanced" | "default" | "default_oem" | "restore" => {
                 let hyper_charging = crate::hardware::ChargingRegulator::is_hyper_charging_active();
-                Self::restore_thermal_protections(hyper_charging);
+                let restore_fmax = m != "conservative";
+                Self::restore_thermal_protections(hyper_charging, restore_fmax);
 
                 // Lower non-battery skin zones back from Extreme/Gaming elevated trips (75-85C)
                 let fallback_limit = if m == "conservative" {
@@ -817,7 +842,7 @@ impl ThermalController {
 
             "stable" | "thermal_stable" => {
                 let hyper_charging = crate::hardware::ChargingRegulator::is_hyper_charging_active();
-                Self::restore_thermal_protections(hyper_charging);
+                Self::restore_thermal_protections(hyper_charging, true);
 
                 // Calibrate non-battery zones to user's configured temperature limit (default 50°C)
                 let custom_limit = ConfigStore::get("thermal.custom_temp_limit_c")
@@ -903,20 +928,26 @@ impl ThermalController {
 
                 Self::write_opt("/sys/class/kgsl/kgsl-3d0/throttling", "0");
                 Self::write_opt("/sys/class/kgsl/kgsl-3d0/thermal_pwrlevel", "0");
+                Self::write_opt("/sys/module/msm_thermal/parameters/enabled", "0");
+                Self::write_opt("/sys/module/msm_thermal/core_control/enabled", "0");
 
                 // Elevate non-battery trip points to 85°C (85000)
                 Self::set_limit_raw(85000);
                 Self::neutralize_quiet_therm();
 
                 // Disable thermal zone modes on non-battery zones
-                // CRITICAL HARDWARE SAFETY GUARD: MediaTek vendor thermal zones (mtkts*) must NEVER
-                // have their mode set to "disabled", because MTK's kernel driver attempts unregistration
-                // which dereferences ERR_PTR(-13) inside mtk_thermal_zone_device_unregister_wrapper at strncpy.
+                // CRITICAL HARDWARE SAFETY GUARDS:
+                // 1. MediaTek vendor zones (mtkts*) panic on "disabled" due to unregister bug.
+                // 2. Qualcomm quiet-therm / skin-therm zones read -274°C if "disabled", tripping JEITA 500mA charge lock!
                 for id in 0..128 {
                     let tz_dir = format!("/sys/class/thermal/thermal_zone{}", id);
                     if let Some(t_type) = Self::read_trimmed(format!("{}/type", tz_dir)) {
                         let lower = t_type.to_lowercase();
-                        if !Self::is_battery_zone(&t_type) && !lower.starts_with("mtkts") {
+                        if !Self::is_battery_zone(&t_type)
+                            && !lower.starts_with("mtkts")
+                            && !lower.contains("quiet-therm")
+                            && !lower.contains("skin-therm")
+                        {
                             Self::write_opt(format!("{}/mode", tz_dir), "disabled");
                         }
                     }
