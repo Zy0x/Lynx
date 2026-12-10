@@ -21,6 +21,7 @@ static LAST_CFG_SIZE: AtomicU64 = AtomicU64::new(0);
 static CACHED_REFRESH_LOCK_HZ: AtomicU32 = AtomicU32::new(0);
 static WAS_HZ_LOCKED: AtomicBool = AtomicBool::new(false);
 static WAS_GAME_HZ_LOCKED: AtomicBool = AtomicBool::new(false);
+static STEADY_SOCIAL_HZ_LOCKED: AtomicBool = AtomicBool::new(false);
 static LAST_ANDROID_HZ_KEY: AtomicU64 = AtomicU64::new(0);
 static LAST_NVT_GAMING_STATE: AtomicU32 = AtomicU32::new(0); // 0=unset, 1=off, 2=on
 static NVT_WRITE_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
@@ -198,6 +199,7 @@ impl DisplayController {
     /// Restores the original baseline refresh rate (and releases any ephemeral session lock).
     pub fn restore_refresh_rate() -> String {
         let _ = fs::remove_file(SESSION_HZ_OVERRIDE_PATH);
+        STEADY_SOCIAL_HZ_LOCKED.store(false, Ordering::Relaxed);
         let orig_state_path = Path::new("/dev/lynx_orig_rr_state");
         let orig_path = Path::new("/dev/lynx_orig_min_rr");
         let lock_cfg = ConfigStore::get("display_touch.refresh_rate_lock")
@@ -332,7 +334,7 @@ impl DisplayController {
             Self::write_opt("/proc/sys/kernel/sched_wakeup_granularity_ns", &wakeup_gran_ns.to_string());
             Self::write_opt("/proc/sys/kernel/sched_migration_cost_ns", "1000000");
             // Keep NT36672C SPI at verified 15MHz (20MHz degrades flex signal integrity to fw_ver=0xFF)
-            if std::fs::read_to_string("/proc/nvt_spi_speed").ok().map(|s| s.trim().to_string()).as_deref() != Some("15000000") {
+            if !std::fs::read_to_string("/proc/nvt_spi_speed").map(|s| s.contains("15000000")).unwrap_or(false) {
                 Self::write_opt("/proc/nvt_spi_speed", "15000000");
             }
             let _ = Self::run_cmd("setprop", &["persist.sys.sf.disable_hwc_overlays", "0"]);
@@ -445,6 +447,18 @@ impl DisplayController {
         Self::should_lock_android_refresh_bounds(is_gaming_or_perf, active_game_marker) || is_social_feed
     }
 
+    pub(crate) fn should_skip_touch_hz_boost(lock_hz: u32, steady_social_locked: bool) -> bool {
+        lock_hz > 0 || steady_social_locked
+    }
+
+    pub(crate) fn select_social_feed_steady_hz(supported_rates: &[u32]) -> u32 {
+        if supported_rates.len() >= 3 {
+            supported_rates[supported_rates.len() / 2]
+        } else {
+            supported_rates.last().copied().unwrap_or(60)
+        }
+    }
+
     fn apply_hz_auto_state(
         target_hz: u32,
         sf_id: Option<i32>,
@@ -551,7 +565,10 @@ impl DisplayController {
             return;
         }
 
-        if Self::effective_refresh_lock_hz() > 0 {
+        if Self::should_skip_touch_hz_boost(
+            Self::effective_refresh_lock_hz(),
+            STEADY_SOCIAL_HZ_LOCKED.load(Ordering::Relaxed),
+        ) {
             return;
         }
 
@@ -624,6 +641,7 @@ impl DisplayController {
         if lock_cfg > 0 {
             // Explicit fixed rate active (persistent user lock OR ephemeral HUD/per-app game session)!
             WAS_HZ_LOCKED.store(true, Ordering::Relaxed);
+            STEADY_SOCIAL_HZ_LOCKED.store(false, Ordering::Relaxed);
             let locked_rate = lock_cfg;
 
             if CURRENT_DISPLAY_HZ.load(Ordering::Relaxed) != locked_rate {
@@ -636,6 +654,7 @@ impl DisplayController {
 
         // Transitioned from locked session (persistent or ephemeral game Hz) back to Auto (0)!
         if WAS_HZ_LOCKED.swap(false, Ordering::Relaxed) {
+            STEADY_SOCIAL_HZ_LOCKED.store(false, Ordering::Relaxed);
             let low_hz = modes.supported_rates.first().copied().unwrap_or(60);
             let high_hz = modes.supported_rates.last().copied().unwrap_or(low_hz);
             let _ = Self::run_cmd("cmd", &["display", "clear-user-preferred-display-mode", "0"]);
@@ -700,15 +719,9 @@ impl DisplayController {
             high_hz
         } else if is_media {
             if is_social_feed {
-                // Short-form social video feeds: hold peak high_hz while user is actively swiping/interacting,
-                // and step down cleanly to intermediate rate (e.g. 90Hz) or low_hz when hands-off idle to save battery!
-                if is_kinetic_active {
-                    high_hz
-                } else if modes.supported_rates.len() >= 3 {
-                    modes.supported_rates[modes.supported_rates.len() / 2]
-                } else {
-                    low_hz
-                }
+                // Short-form social video feeds (TikTok/Reels/Shorts): hold a steady intermediate rate
+                // (e.g. 90Hz on 60/90/120Hz panels) with zero touch ping-pong to eliminate mid-video VFP blinks.
+                Self::select_social_feed_steady_hz(&modes.supported_rates)
             } else {
                 // Long-form video streaming (YouTube, Netflix, VLC, MX Player):
                 // If actively touching / scrubbing timeline: High Tier (120Hz)
@@ -729,7 +742,9 @@ impl DisplayController {
 
         Self::sync_nvt_game_mode(is_game);
 
-        let need_steady_lock = is_game;
+        let social_steady_active = is_social_feed && active_profile != "powersave" && !is_game;
+        STEADY_SOCIAL_HZ_LOCKED.store(social_steady_active, Ordering::Relaxed);
+        let need_steady_lock = is_game || social_steady_active;
         let was_steady_locked = WAS_GAME_HZ_LOCKED.swap(need_steady_lock, Ordering::Relaxed);
         let entered_steady_lock = need_steady_lock && !was_steady_locked;
         let exited_steady_lock = !need_steady_lock && was_steady_locked;
@@ -916,5 +931,15 @@ mod tests {
         assert!(DisplayController::should_lock_steady_hz_bounds(false, true, false));
         assert!(DisplayController::should_lock_steady_hz_bounds(true, false, false));
         assert!(DisplayController::should_lock_steady_hz_bounds(false, false, true));
+    }
+
+    #[test]
+    fn social_feed_selects_steady_intermediate_hz_and_blocks_touch_pingpong() {
+        assert_eq!(DisplayController::select_social_feed_steady_hz(&[60, 90, 120]), 90);
+        assert_eq!(DisplayController::select_social_feed_steady_hz(&[60, 120]), 120);
+        assert_eq!(DisplayController::select_social_feed_steady_hz(&[60]), 60);
+        assert!(!DisplayController::should_skip_touch_hz_boost(0, false));
+        assert!(DisplayController::should_skip_touch_hz_boost(90, false));
+        assert!(DisplayController::should_skip_touch_hz_boost(0, true));
     }
 }

@@ -18,6 +18,14 @@
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
 
+### `7.0.0-RC606` (`versionCode: 1298`) — *2026-12-10*
+- **Daemon Native `lynxd`**: `aarch64-linux-android` release (`1,723,112 B`, `SHA256: 54271A1E6A43AE731CD1EB3A0BDBE21A64A9CFE8F6E5DF7D6BB08F355B6B24B2`)
+- **Commit Induk**: Branch `main` (`758cf1e1`, `Lynx 7.0.0-RC605 / Companion v3.4.209`)
+- **Ringkasan Perubahan**:
+  - **Anti-Ping-Pong 90Hz Stabil untuk TikTok & Social Feed (`native/lynxd/src/subsystems/display.rs`)**: Mengunci feed video pendek (`is_social_feed`: TikTok/Reels/Shorts) ke frekuensi menengah stabil (`select_social_feed_steady_hz` = `90 Hz` pada panel 60/90/120Hz) dengan flag `STEADY_SOCIAL_HZ_LOCKED` agar `on_hardware_touch()` tidak menembak ulang `SurfaceFlinger 1035` bolak-balik ke `120Hz` saat swipe video — mencegah kedipan VFP di tengah pemutaran video sambil tetap menjaga guard anti-drift 10 detik dan mengembalikan mode Auto `60–120Hz` secara bersih saat keluar aplikasi.
+  - **Higienitas Tulis `/proc/nvt_spi_speed` (`display.rs`)**: Mencocokkan string output asli kernel (`spi_hz=15000000 req=15000000`) via `.contains("15000000")` sehingga `lynxd` tidak lagi menulis ulang `/proc/nvt_spi_speed` secara berulang saat sudah berjalan di 15 MHz.
+- **Verifikasi**: `cargo build --release --target aarch64-linux-android` sukses (`0` error); unit test `subsystems::display::tests` lulus penuh on-device (`6 passed; 0 failed`); biner `lynxd` baru terpasang & berjalan live pada Infinix Note 11S (`192.168.1.3:5555`).
+
 ### `7.0.0-RC605` (`versionCode: 1297`) — *2026-12-10*
 - **APK Companion**: `LynxCompanion v3.4.209` (`versionCode: 20261655`, `app-release.apk` / `LynxKernelManager.apk` `10,809,475 B`, `SHA256: 22BCB3CDAF5E714C65207C3C9524227F81C787BFEEA7A4CC4E0BD16136B53689`)
 - **Commit Induk**: Branch `main` (`ad3b0c23`, dataset & pelabelan scene V5 dari `194e970d`)
