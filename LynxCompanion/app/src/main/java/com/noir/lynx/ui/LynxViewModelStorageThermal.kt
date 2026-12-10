@@ -129,6 +129,7 @@ fun LynxViewModel.refreshThermalCapabilities() {
         val zones = LynxRepository.readThermalZones()
         _uiState.update { current ->
             current.copy(
+                isThermalHydrated = true,
                 rootEnvironment = rootInfo,
                 thermalCapabilities = caps,
                 thermalZones = zones,

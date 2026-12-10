@@ -73,7 +73,9 @@ fun AudioSubscreen(
 
     if (targetTab == null) {
         LaunchedEffect(Unit) {
-            viewModel.refreshAudioSubsystem()
+            if (!uiState.isAudioHydrated) {
+                viewModel.refreshAudioSubsystem()
+            }
         }
     }
 

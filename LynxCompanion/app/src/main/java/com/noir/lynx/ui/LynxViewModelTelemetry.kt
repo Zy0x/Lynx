@@ -259,8 +259,15 @@ import kotlinx.coroutines.launch
                             )
                         } else core
                     }
+                    // Preserve live kernel-hydrated subsystem states so periodic config.json sync
+                    // cannot overwrite verified hardware truth with stale/fallback booleans.
+                    val preservedState = freshState.copy(
+                        activeProfile = finalProfile,
+                        network = if (current.isNetworkHydrated) current.state.network else freshState.network,
+                        audio = if (current.isAudioHydrated) current.state.audio else freshState.audio
+                    )
                     current.copy(
-                        state = freshState.copy(activeProfile = finalProfile),
+                        state = preservedState,
                         cpuComprehensiveProfile = if (current.isCpuModified) current.cpuComprehensiveProfile else mapModuleProfileToCpuProfile(finalProfile),
                         clusters = finalClusters,
                         cpuCores = syncedCores,

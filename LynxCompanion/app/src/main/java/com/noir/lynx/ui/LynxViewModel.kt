@@ -253,6 +253,7 @@ class LynxViewModel : ViewModel() {
                             launch { refreshNetworkEngineAll(runPing = false) }
                             launch { refreshAudioSubsystem() }
                             launch { refreshThermalCapabilities() }
+                            launch { refreshAdbConfig() }
                         }
                     }
                     viewModelScope.launch(Dispatchers.IO) {
@@ -295,6 +296,7 @@ class LynxViewModel : ViewModel() {
                                 clusterIdleInfo = clusterIdle,
                                 recoveryInfo = recoveryInfo,
                                 protectedTasks = protectedTasks,
+                                isCpuHydrated = true,
                                 isCpuMasterOverride = CpuPolicyManager.isMasterOverride,
                                 activeCpuControlProfile = CpuPolicyManager.activeProfile,
                             )
@@ -302,6 +304,10 @@ class LynxViewModel : ViewModel() {
 
                         delay(60L)
                         val graphicsCaps = LynxRepository.readGraphicsCapabilities()
+                        val graphicsHwui = LynxRepository.readGraphicsHwuiInfo()
+                        val displayCal = LynxRepository.readDisplayCalibration()
+                        LynxGpuSiliconRepository.refreshSiliconInfo()
+                        val gpuSiliconInfo = LynxGpuSiliconRepository.siliconState.value
                         val displayPipe = LynxRepository.readDisplayPipeline()
                         val refreshRate = LynxRepository.readDisplayRefreshRate()
                         val supportedRates = LynxRepository.readSupportedRefreshRates()
@@ -312,12 +318,16 @@ class LynxViewModel : ViewModel() {
                         _uiState.update {
                             it.copy(
                                 graphicsCapabilities = graphicsCaps,
+                                graphicsHwui = graphicsHwui,
+                                displayCalibration = displayCal,
+                                gpuSilicon = gpuSiliconInfo,
                                 displayPipeline = displayPipe,
                                 displayRefreshRate = refreshRate,
                                 supportedRefreshRates = supportedRates,
                                 forcedFpsUnlockerHz = forcedFps,
                                 perAppGraphicsRules = perAppGfxRules,
-                                savedLabSessions = savedSessions
+                                savedLabSessions = savedSessions,
+                                isGpuHydrated = true
                             )
                         }
 
@@ -335,6 +345,7 @@ class LynxViewModel : ViewModel() {
 
                         _uiState.update {
                             it.copy(
+                                isSystemHydrated = true,
                                 selinuxMode = selinux,
                                 isPrintkSilent = printkSilent,
                                 dirtyRatio = dirtyRatio,

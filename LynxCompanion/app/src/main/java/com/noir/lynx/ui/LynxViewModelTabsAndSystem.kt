@@ -15,6 +15,9 @@ fun LynxViewModel.selectGpuTab(tab: Int) = setSelectedGpuTab(tab)
 
 fun LynxViewModel.setSelectedThermalTab(tab: Int) {
     _uiState.update { it.copy(selectedThermalTab = tab) }
+    val snap = _uiState.value
+    if (tab == 0 && snap.isThermalHydrated && snap.thermalCapabilities != null) return
+    if (tab != 0 && snap.thermalZones.isNotEmpty()) return
     viewModelScope.launch(Dispatchers.IO) {
         if (tab == 0) {
             refreshThermalCapabilities()
@@ -34,7 +37,8 @@ fun LynxViewModel.selectProfileTab(tab: Int) = setSelectedProfileTab(tab)
 
     fun LynxViewModel.setSelectedMemoryTab(tab: Int) {
         _uiState.update { it.copy(selectedMemoryTab = tab) }
-        if (tab == 2) {
+        val snap = _uiState.value
+        if (tab == 2 && (!snap.isStorageHydrated || snap.ioDevices.isEmpty())) {
             refreshMountXStorageInfo()
             refreshIoDevices(forceRefresh = true)
         }
@@ -45,15 +49,12 @@ fun LynxViewModel.selectProfileTab(tab: Int) = setSelectedProfileTab(tab)
     fun LynxViewModel.setSelectedNetworkTab(tab: Int) {
         val clamped = tab.coerceIn(0, 2)
         _uiState.update { it.copy(selectedNetworkTab = clamped) }
-        viewModelScope.launch(Dispatchers.IO) {
-            when (clamped) {
-                0 -> refreshNetworkEngineAll(runPing = false)
-                1 -> refreshNetworkEngineAll(runPing = false)
-                else -> {
-                    refreshNetworkEngineAll(runPing = false)
-                    refreshAdbConfig()
-                }
-            }
+        val snap = _uiState.value
+        if (!snap.isNetworkHydrated) {
+            refreshNetworkEngineAll(runPing = false)
+        }
+        if (clamped == 2 && snap.adbStatus.isBlank()) {
+            refreshAdbConfig()
         }
     }
 

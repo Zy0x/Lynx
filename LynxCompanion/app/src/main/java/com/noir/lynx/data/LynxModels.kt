@@ -81,7 +81,7 @@ data class UclampConfig(
 )
 
 data class DisplayTouchConfig(
-    val touchboost: Boolean = true,
+    val touchboost: Boolean = false,
     val refreshRateLock: Int = 120,
     val surfaceFlingerOffsetNs: Int = 2000000,
     val skiaVulkanEnabled: Boolean = false,
@@ -89,22 +89,22 @@ data class DisplayTouchConfig(
 
 @Immutable
 data class NetworkConfig(
-    val wifiPingStabilizer: Boolean = true,
-    val tcpCongestion: String = "cubic",
-    val fqCodelEnabled: Boolean = true,
+    val wifiPingStabilizer: Boolean = false,
+    val tcpCongestion: String = "",
+    val fqCodelEnabled: Boolean = false,
     val wifiPowerSaveInGame: Boolean = false,
-    val tcpBuffers16m: Boolean = true,
-    val tcpFastOpen: Boolean = true,
-    val antiJitterScan: Boolean = true,
-    val mtkHardwareAggregation: Boolean = true,
+    val tcpBuffers16m: Boolean = false,
+    val tcpFastOpen: Boolean = false,
+    val antiJitterScan: Boolean = false,
+    val mtkHardwareAggregation: Boolean = false,
     val privateDnsMode: String = "off",
     val privateDnsSpecifier: String = "",
-    val wifiGameAutoTrigger: Boolean = true,
-    val activePreset: String = "balanced",
-    val qdisc: String = "fq_codel",
+    val wifiGameAutoTrigger: Boolean = false,
+    val activePreset: String = "custom",
+    val qdisc: String = "",
     val ipv6Disabled: Boolean = false,
     val cellularHotStandby: Boolean = false,
-    val tetherHardwareOffload: Boolean = true,
+    val tetherHardwareOffload: Boolean = false,
 )
 
 @Immutable
@@ -235,15 +235,15 @@ data class DevOptsState(
 )
 
 data class AudioConfig(
-    val lowLatencyMmap: Boolean = true,
-    val fastTrackEnabled: Boolean = true,
-    val btCrackleGuard: Boolean = true,
-    val deepBufferBypass: Boolean = true,
-    val directDacOffload: Boolean = true,
+    val lowLatencyMmap: Boolean = false,
+    val fastTrackEnabled: Boolean = false,
+    val btCrackleGuard: Boolean = false,
+    val deepBufferBypass: Boolean = false,
+    val directDacOffload: Boolean = false,
     val hiresResampler24Bit: Boolean = false,
     val codecIdlePopGuard: Boolean = false,
     val spatializerBoost: Boolean = false,
-    val activePreset: String = "custom",
+    val activePreset: String = "oem_default",
     // Tab 2: Bluetooth & Dev Audio
     val disableA2dpHwOffload: Boolean = false,
     val systemBtAudioHalEnabled: Boolean = false,

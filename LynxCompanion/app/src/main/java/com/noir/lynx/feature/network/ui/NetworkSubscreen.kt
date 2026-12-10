@@ -28,8 +28,12 @@ fun NetworkSubscreen(
 ) {
     if (targetTab == null) {
         LaunchedEffect(Unit) {
-            viewModel.refreshNetworkEngineAll(runPing = true)
-            viewModel.refreshAdbConfig()
+            if (!uiState.isNetworkHydrated) {
+                viewModel.refreshNetworkEngineAll(runPing = false)
+            }
+            if (uiState.adbStatus.isBlank()) {
+                viewModel.refreshAdbConfig()
+            }
         }
     }
 

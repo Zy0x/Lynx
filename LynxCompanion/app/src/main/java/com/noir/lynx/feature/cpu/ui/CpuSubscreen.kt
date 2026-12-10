@@ -41,17 +41,19 @@ fun CpuSubscreen(
     var pendingResetSection by remember { mutableStateOf<Pair<String, String>?>(null) }
     var activeSwitchInfo by remember { mutableStateOf<SwitchTweakInfo?>(null) }
 
-    // Auto refresh CPU data on screen launch
+    // Auto refresh CPU data on screen launch only when not yet hydrated
     LaunchedEffect(Unit) {
-        if (uiState.clusters.isEmpty()) {
-            viewModel.refreshClusters()
+        if (!uiState.isCpuHydrated) {
+            if (uiState.clusters.isEmpty()) {
+                viewModel.refreshClusters()
+            }
+            if (uiState.cpuCores.isEmpty()) {
+                viewModel.refreshCpuCores()
+            }
+            viewModel.refreshSchedulerInfo(context)
+            viewModel.loadCpuSetsInfo(context)
+            viewModel.loadCpuIdleInfo(context)
         }
-        if (uiState.cpuCores.isEmpty()) {
-            viewModel.refreshCpuCores()
-        }
-        viewModel.refreshSchedulerInfo(context)
-        viewModel.loadCpuSetsInfo(context)
-        viewModel.loadCpuIdleInfo(context)
     }
 
     Column(

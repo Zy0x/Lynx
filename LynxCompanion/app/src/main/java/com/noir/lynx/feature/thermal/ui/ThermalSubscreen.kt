@@ -64,8 +64,12 @@ fun ThermalSwipeableSubscreen(
     var activeRawEditorContent by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
-        viewModel.refreshThermalCapabilities()
-        viewModel.refreshThermalZones()
+        if (!uiState.isThermalHydrated || uiState.thermalCapabilities == null) {
+            viewModel.refreshThermalCapabilities()
+        }
+        if (uiState.thermalZones.isEmpty()) {
+            viewModel.refreshThermalZones()
+        }
     }
 
     val validZones = remember(uiState.thermalZones) {

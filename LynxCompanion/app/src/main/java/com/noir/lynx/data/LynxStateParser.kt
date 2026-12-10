@@ -82,33 +82,33 @@ internal object LynxStateParser {
         )
 
         private fun parseDisplayTouch(j: JSONObject?) = DisplayTouchConfig(
-            touchboost = j?.optBoolean("touchboost", true) ?: true,
+            touchboost = j?.optBoolean("touchboost", false) ?: false,
             refreshRateLock = j?.optInt("refresh_rate_lock", 0) ?: 0,
             surfaceFlingerOffsetNs = j?.optInt("surfaceflinger_offset_ns", 2000000) ?: 2000000,
             skiaVulkanEnabled = j?.optBoolean("skia_vulkan_enabled", false) ?: false,
         )
 
         private fun parseNetwork(j: JSONObject?) = NetworkConfig(
-            wifiPingStabilizer = j?.optBoolean("wifi_ping_stabilizer", true) ?: true,
-            tcpCongestion = j?.optString("tcp_congestion", "cubic") ?: "cubic",
-            fqCodelEnabled = j?.optBoolean("fq_codel_enabled", true) ?: true,
+            wifiPingStabilizer = j?.optBoolean("wifi_ping_stabilizer", false) ?: false,
+            tcpCongestion = j?.optString("tcp_congestion", "") ?: "",
+            fqCodelEnabled = j?.optBoolean("fq_codel_enabled", false) ?: false,
             wifiPowerSaveInGame = j?.optBoolean("wifi_power_save_in_game", false) ?: false,
-            tcpBuffers16m = j?.optBoolean("tcp_buffers_16m", true) ?: true,
-            tcpFastOpen = j?.optBoolean("tcp_fast_open", true) ?: true,
-            antiJitterScan = j?.optBoolean("anti_jitter_scan", true) ?: true,
-            mtkHardwareAggregation = j?.optBoolean("mtk_hw_aggregation", true) ?: true,
+            tcpBuffers16m = j?.optBoolean("tcp_buffers_16m", false) ?: false,
+            tcpFastOpen = j?.optBoolean("tcp_fast_open", false) ?: false,
+            antiJitterScan = j?.optBoolean("anti_jitter_scan", false) ?: false,
+            mtkHardwareAggregation = j?.optBoolean("mtk_hw_aggregation", false) ?: false,
             privateDnsMode = j?.optString("private_dns_mode", "off") ?: "off",
             privateDnsSpecifier = j?.optString("private_dns_specifier", "") ?: "",
-            wifiGameAutoTrigger = j?.optBoolean("wifi_game_auto_trigger", true) ?: true,
-            tetherHardwareOffload = j?.optBoolean("tether_hardware_offload", true) ?: true,
+            wifiGameAutoTrigger = j?.optBoolean("wifi_game_auto_trigger", false) ?: false,
+            tetherHardwareOffload = j?.optBoolean("tether_hardware_offload", false) ?: false,
         )
 
         private fun parseAudio(j: JSONObject?) = AudioConfig(
             lowLatencyMmap = j?.optBoolean("low_latency_mmap", false) ?: false,
-            fastTrackEnabled = j?.optBoolean("fast_track_enabled", true) ?: true,
-            btCrackleGuard = j?.optBoolean("bt_crackle_guard", true) ?: true,
-            deepBufferBypass = j?.optBoolean("deep_buffer_bypass", true) ?: true,
-            directDacOffload = j?.optBoolean("direct_dac_offload", true) ?: true,
+            fastTrackEnabled = j?.optBoolean("fast_track_enabled", false) ?: false,
+            btCrackleGuard = j?.optBoolean("bt_crackle_guard", false) ?: false,
+            deepBufferBypass = j?.optBoolean("deep_buffer_bypass", false) ?: false,
+            directDacOffload = j?.optBoolean("direct_dac_offload", false) ?: false,
         )
 
         private fun parseOemNeutralizer(j: JSONObject?) = OemNeutralizerConfig(

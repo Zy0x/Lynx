@@ -95,11 +95,13 @@ fun CpuSwipeableSubscreen(
     modifier: Modifier = Modifier
 ) {
     LaunchedEffect(Unit) {
-        viewModel.refreshClusters()
-        viewModel.refreshCpuCores()
-        viewModel.refreshSchedulerInfo()
-        viewModel.loadCpuSetsInfo()
-        viewModel.loadCpuIdleInfo()
+        if (!uiState.isCpuHydrated) {
+            if (uiState.clusters.isEmpty()) viewModel.refreshClusters()
+            if (uiState.cpuCores.isEmpty()) viewModel.refreshCpuCores()
+            viewModel.refreshSchedulerInfo()
+            viewModel.loadCpuSetsInfo()
+            viewModel.loadCpuIdleInfo()
+        }
     }
 
     val page0State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
@@ -151,15 +153,17 @@ fun GpuSwipeableSubscreen(
     val page2State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
 
     LaunchedEffect(Unit) {
-        viewModel.refreshGpuInfo()
-        viewModel.refreshGpuSilicon()
-        viewModel.refreshGraphicsHwui()
-        viewModel.refreshDisplayRefreshRate()
-        viewModel.refreshDisplayCalibration()
-        viewModel.refreshGraphicsCapabilities()
-        viewModel.refreshDisplayPipeline()
-        viewModel.loadPerAppGraphicsRules(context)
-        viewModel.refreshInstalledApps()
+        if (!uiState.isGpuHydrated) {
+            viewModel.refreshGpuInfo()
+            viewModel.refreshGpuSilicon()
+            viewModel.refreshGraphicsHwui()
+            viewModel.refreshDisplayRefreshRate()
+            viewModel.refreshDisplayCalibration()
+            viewModel.refreshGraphicsCapabilities()
+            viewModel.refreshDisplayPipeline()
+            viewModel.loadPerAppGraphicsRules(context)
+            viewModel.refreshInstalledApps()
+        }
     }
 
     LynxTabPager(
@@ -167,7 +171,7 @@ fun GpuSwipeableSubscreen(
         selectedPage = uiState.selectedGpuTab.coerceIn(0, 2),
         onPageSelected = { page ->
             viewModel.selectGpuTab(page)
-            if (page == 1) {
+            if (page == 1 && uiState.supportedRefreshRates.isEmpty()) {
                 viewModel.refreshDisplayRefreshRate()
             }
         },
@@ -344,7 +348,9 @@ fun NetworkSwipeableSubscreen(
 ) {
     LaunchedEffect(Unit) {
         if (!uiState.isNetworkHydrated) {
-            viewModel.refreshNetworkEngineAll(runPing = true)
+            viewModel.refreshNetworkEngineAll(runPing = false)
+        }
+        if (uiState.adbStatus.isBlank()) {
             viewModel.refreshAdbConfig()
         }
     }

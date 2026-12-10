@@ -63,22 +63,28 @@ fun LynxViewModel.setSelectedTuningCategory(category: String?) {
     if (category != null) {
         viewModelScope.launch(Dispatchers.IO) {
             when (category) {
-                "thermal" -> loadThermalSubsystemData()
+                "thermal" -> if (!_uiState.value.isThermalHydrated) loadThermalSubsystemData()
                 "charging" -> refreshChargingCapabilities(forceRefresh = false)
                 "memory" -> loadMemorySubsystemData(forceRefresh = !_uiState.value.isMemoryHydrated)
                 "network" -> {
-                    refreshNetworkEngineAll(runPing = true)
-                    refreshAdbConfig()
+                    if (!_uiState.value.isNetworkHydrated) {
+                        refreshNetworkEngineAll(runPing = false)
+                    }
+                    if (_uiState.value.adbStatus.isBlank()) {
+                        refreshAdbConfig()
+                    }
                 }
-                "audio" -> loadAudioSubsystemData()
+                "audio" -> if (!_uiState.value.isAudioHydrated) loadAudioSubsystemData()
                 "system" -> loadSystemSubsystemData()
                 "gpu" -> {
-                    refreshGpuInfo()
-                    refreshGraphicsHwui()
-                    refreshGraphicsCapabilities()
-                    refreshDisplayRefreshRate()
-                    refreshDisplayPipeline()
-                    refreshDisplayCalibration()
+                    if (!_uiState.value.isGpuHydrated) {
+                        refreshGpuInfo()
+                        refreshGraphicsHwui()
+                        refreshGraphicsCapabilities()
+                        refreshDisplayRefreshRate()
+                        refreshDisplayPipeline()
+                        refreshDisplayCalibration()
+                    }
                 }
             }
         }

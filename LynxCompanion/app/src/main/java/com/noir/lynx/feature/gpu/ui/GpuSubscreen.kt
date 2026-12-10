@@ -61,7 +61,9 @@ fun LazyListScope.tuningGpuCategoryItems(
         0 -> {
             item(key = "gpu_silicon_init") {
                 LaunchedEffect(Unit) {
-                    viewModel.refreshGpuSilicon()
+                    if (!uiState.isGpuHydrated) {
+                        viewModel.refreshGpuSilicon()
+                    }
                 }
             }
 
@@ -327,13 +329,15 @@ fun GpuSubscreen(
 ) {
     val context = LocalContext.current
 
-    // Auto refresh data on load
+    // Auto refresh data on load only if not yet hydrated
     LaunchedEffect(Unit) {
-        viewModel.refreshGpuInfo(); viewModel.refreshGpuSilicon(); viewModel.refreshGraphicsHwui()
-        viewModel.refreshDisplayRefreshRate(); viewModel.refreshDisplayCalibration()
-        viewModel.refreshGraphicsCapabilities(); viewModel.refreshDisplayPipeline()
-        viewModel.refreshSavedLabSessions(context)
-        viewModel.loadPerAppGraphicsRules(context); viewModel.refreshInstalledApps()
+        if (!uiState.isGpuHydrated) {
+            viewModel.refreshGpuInfo(); viewModel.refreshGpuSilicon(); viewModel.refreshGraphicsHwui()
+            viewModel.refreshDisplayRefreshRate(); viewModel.refreshDisplayCalibration()
+            viewModel.refreshGraphicsCapabilities(); viewModel.refreshDisplayPipeline()
+            viewModel.refreshSavedLabSessions(context)
+            viewModel.loadPerAppGraphicsRules(context); viewModel.refreshInstalledApps()
+        }
     }
 
     val lazyState = rememberLazyListState()
