@@ -31,10 +31,13 @@ internal fun HudTools(
     onToggleAutoSkip: (Boolean) -> Unit = { store.setAutoSkipEnabled(it) },
     onSetAutoSkipSpeed: (Long) -> Unit = { store.setAutoSkipSpeed(it) },
     onSetAutoSkipChoiceBottom: (Boolean) -> Unit = { store.setAutoSkipChoiceBottom(it) },
+    onSetAutoSkipChoiceRank: (Int) -> Unit = { store.setAutoSkipChoiceRank(it) },
+    onSetAutoPickupEnabled: (Boolean) -> Unit = { store.setAutoPickupEnabled(it) },
+    onSetAutoPickupCollectAll: (Boolean) -> Unit = { store.setAutoPickupCollectAll(it) },
     isSkipping: Boolean = false,
     isPaused: Boolean = false,
     isTappingLive: Boolean = false,
-    onSnapshotScene: () -> Unit = {},
+    onSnapshotScene: (GenshinSkipEngine.SceneCaptureCategory) -> Unit = {},
     sceneResult: GenshinSkipEngine.SceneSnapshotResult? = null,
     snapshot: HudSnapshot = HudSnapshot(),
     shieldStatus: HudShieldStatus = HudShieldStatus(),
@@ -107,7 +110,10 @@ internal fun HudTools(
                                 isTappingLive = isTappingLive,
                                 onEnabled = onToggleAutoSkip,
                                 onSpeed = onSetAutoSkipSpeed,
-                                onChoice = onSetAutoSkipChoiceBottom
+                                onChoice = onSetAutoSkipChoiceBottom,
+                                onChoiceRank = onSetAutoSkipChoiceRank,
+                                onAutoPickup = onSetAutoPickupEnabled,
+                                onAutoPickupCollectAll = onSetAutoPickupCollectAll
                             )
                         } else {
                             HudSceneDiagnostics(prefs.autoSkipEnabled, isPaused, isTappingLive, onSnapshotScene, sceneResult)

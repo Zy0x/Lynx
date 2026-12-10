@@ -36,6 +36,20 @@
       "scene_type": "OPEN_WORLD",
       "confidence": 0.95,
       "recommended_action": "suppress_0_tap (Siaga Hening)"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 0,
+      "speaker_gold_px": 0,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 156,
+      "dark_bg_frac": 0.363,
+      "is_bright_fullscreen_menu": true,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   },
   {
@@ -75,6 +89,20 @@
       "scene_type": "OPEN_WORLD",
       "confidence": 0.95,
       "recommended_action": "suppress_0_tap (Siaga Hening)"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 0,
+      "speaker_gold_px": 0,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 144,
+      "dark_bg_frac": 0.003,
+      "is_bright_fullscreen_menu": true,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   },
   {
@@ -111,9 +139,23 @@
       ]
     },
     "classification": {
-      "scene_type": "OPEN_WORLD",
-      "confidence": 0.95,
-      "recommended_action": "suppress_0_tap (Siaga Hening)"
+      "scene_type": "NPC_SERVICE_MENU",
+      "confidence": 0.98,
+      "recommended_action": "suppress_0_tap (NPC Menu)"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 2303,
+      "is_npc_service": true,
+      "dimmed_discs": 5,
+      "speaker_gold_px": 1154,
+      "speaker_gold_rows": 51,
+      "subtitle_white_rows": 216,
+      "dark_bg_frac": 0.005,
+      "is_bright_fullscreen_menu": true,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   },
   {
@@ -153,6 +195,20 @@
       "scene_type": "START_SCREEN",
       "confidence": 0.95,
       "recommended_action": "suppress_0_tap"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 3,
+      "speaker_gold_px": 0,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 58,
+      "dark_bg_frac": 0.712,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   },
   {
@@ -192,6 +248,20 @@
       "scene_type": "WHITE_LOADING",
       "confidence": 0.99,
       "recommended_action": "suppress_0_tap"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 0,
+      "speaker_gold_px": 0,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 216,
+      "dark_bg_frac": 0.0,
+      "is_bright_fullscreen_menu": true,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   },
   {
@@ -231,6 +301,20 @@
       "scene_type": "START_SCREEN",
       "confidence": 0.95,
       "recommended_action": "suppress_0_tap"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 3,
+      "speaker_gold_px": 0,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 25,
+      "dark_bg_frac": 0.502,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   },
   {
@@ -270,6 +354,20 @@
       "scene_type": "START_SCREEN",
       "confidence": 0.95,
       "recommended_action": "suppress_0_tap"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 3,
+      "speaker_gold_px": 0,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 25,
+      "dark_bg_frac": 0.416,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   },
   {
@@ -309,6 +407,20 @@
       "scene_type": "START_SCREEN",
       "confidence": 0.95,
       "recommended_action": "suppress_0_tap"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 3,
+      "speaker_gold_px": 0,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 25,
+      "dark_bg_frac": 0.484,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   },
   {
@@ -348,6 +460,20 @@
       "scene_type": "OPEN_WORLD",
       "confidence": 0.99,
       "recommended_action": "suppress_0_tap (HP Bar Active)"
+    },
+    "v5": {
+      "auto_cream": 208,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 6,
+      "speaker_gold_px": 0,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 68,
+      "dark_bg_frac": 0.898,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   },
   {
@@ -387,6 +513,20 @@
       "scene_type": "BLACK_INTERSTITIAL",
       "confidence": 0.99,
       "recommended_action": "tap_prompt_target"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 0,
+      "speaker_gold_px": 2331,
+      "speaker_gold_rows": 21,
+      "subtitle_white_rows": 0,
+      "dark_bg_frac": 0.988,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   },
   {
@@ -426,6 +566,20 @@
       "scene_type": "BLACK_INTERSTITIAL",
       "confidence": 0.99,
       "recommended_action": "tap_prompt_target"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 0,
+      "speaker_gold_px": 2331,
+      "speaker_gold_rows": 21,
+      "subtitle_white_rows": 0,
+      "dark_bg_frac": 0.988,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   },
   {
@@ -465,6 +619,20 @@
       "scene_type": "BLACK_INTERSTITIAL",
       "confidence": 0.99,
       "recommended_action": "tap_prompt_target"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 0,
+      "speaker_gold_px": 2331,
+      "speaker_gold_rows": 21,
+      "subtitle_white_rows": 0,
+      "dark_bg_frac": 0.988,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   },
   {
@@ -504,6 +672,20 @@
       "scene_type": "BLACK_INTERSTITIAL",
       "confidence": 0.99,
       "recommended_action": "tap_prompt_target"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 0,
+      "speaker_gold_px": 2331,
+      "speaker_gold_rows": 21,
+      "subtitle_white_rows": 0,
+      "dark_bg_frac": 0.988,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   },
   {
@@ -543,6 +725,20 @@
       "scene_type": "BLACK_INTERSTITIAL",
       "confidence": 0.99,
       "recommended_action": "tap_prompt_target"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 0,
+      "speaker_gold_px": 2331,
+      "speaker_gold_rows": 21,
+      "subtitle_white_rows": 0,
+      "dark_bg_frac": 0.988,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   },
   {
@@ -581,7 +777,21 @@
     "classification": {
       "scene_type": "STANDARD_DIALOGUE",
       "confidence": 0.99,
-      "recommended_action": "advance_and_choices (adjacent_discs)"
+      "recommended_action": "advance_and_choices (V5 bright header)"
+    },
+    "v5": {
+      "auto_cream": 1569,
+      "right_cream": 4078,
+      "is_npc_service": false,
+      "dimmed_discs": 6,
+      "speaker_gold_px": 2274,
+      "speaker_gold_rows": 32,
+      "subtitle_white_rows": 0,
+      "dark_bg_frac": 0.983,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   },
   {
@@ -618,9 +828,23 @@
       ]
     },
     "classification": {
-      "scene_type": "OPEN_WORLD",
-      "confidence": 0.95,
-      "recommended_action": "suppress_0_tap (Siaga Hening)"
+      "scene_type": "NPC_SERVICE_MENU",
+      "confidence": 0.98,
+      "recommended_action": "suppress_0_tap (NPC Menu)"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 2307,
+      "is_npc_service": true,
+      "dimmed_discs": 4,
+      "speaker_gold_px": 1198,
+      "speaker_gold_rows": 50,
+      "subtitle_white_rows": 216,
+      "dark_bg_frac": 0.005,
+      "is_bright_fullscreen_menu": true,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   },
   {
@@ -660,6 +884,20 @@
       "scene_type": "OPEN_WORLD",
       "confidence": 0.99,
       "recommended_action": "suppress_0_tap (HP Bar Active)"
+    },
+    "v5": {
+      "auto_cream": 208,
+      "right_cream": 6,
+      "is_npc_service": false,
+      "dimmed_discs": 5,
+      "speaker_gold_px": 0,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 66,
+      "dark_bg_frac": 0.782,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 1
     }
   },
   {
@@ -696,9 +934,23 @@
       ]
     },
     "classification": {
-      "scene_type": "STANDARD_DIALOGUE",
-      "confidence": 0.99,
-      "recommended_action": "advance_and_choices (adjacent_discs)"
+      "scene_type": "NPC_SERVICE_MENU",
+      "confidence": 0.98,
+      "recommended_action": "suppress_0_tap (NPC Menu)"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 4125,
+      "is_npc_service": true,
+      "dimmed_discs": 8,
+      "speaker_gold_px": 3920,
+      "speaker_gold_rows": 42,
+      "subtitle_white_rows": 0,
+      "dark_bg_frac": 0.834,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   },
   {
@@ -738,6 +990,20 @@
       "scene_type": "OPEN_WORLD",
       "confidence": 0.99,
       "recommended_action": "suppress_0_tap (HP Bar Active)"
+    },
+    "v5": {
+      "auto_cream": 488,
+      "right_cream": 1419,
+      "is_npc_service": false,
+      "dimmed_discs": 4,
+      "speaker_gold_px": 0,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 32,
+      "dark_bg_frac": 0.958,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   },
   {
@@ -777,6 +1043,20 @@
       "scene_type": "OPEN_WORLD",
       "confidence": 0.99,
       "recommended_action": "suppress_0_tap (HP Bar Active)"
+    },
+    "v5": {
+      "auto_cream": 384,
+      "right_cream": 1043,
+      "is_npc_service": false,
+      "dimmed_discs": 3,
+      "speaker_gold_px": 0,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 58,
+      "dark_bg_frac": 0.265,
+      "is_bright_fullscreen_menu": true,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   },
   {
@@ -816,6 +1096,20 @@
       "scene_type": "OPEN_WORLD",
       "confidence": 0.99,
       "recommended_action": "suppress_0_tap (HP Bar Active)"
+    },
+    "v5": {
+      "auto_cream": 281,
+      "right_cream": 1783,
+      "is_npc_service": true,
+      "dimmed_discs": 4,
+      "speaker_gold_px": 0,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 48,
+      "dark_bg_frac": 0.812,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   },
   {
@@ -855,6 +1149,20 @@
       "scene_type": "OPEN_WORLD",
       "confidence": 0.99,
       "recommended_action": "suppress_0_tap (HP Bar Active)"
+    },
+    "v5": {
+      "auto_cream": 401,
+      "right_cream": 4323,
+      "is_npc_service": false,
+      "dimmed_discs": 4,
+      "speaker_gold_px": 0,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 135,
+      "dark_bg_frac": 0.77,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   },
   {
@@ -894,6 +1202,20 @@
       "scene_type": "OPEN_WORLD",
       "confidence": 0.99,
       "recommended_action": "suppress_0_tap (HP Bar Active)"
+    },
+    "v5": {
+      "auto_cream": 405,
+      "right_cream": 745,
+      "is_npc_service": false,
+      "dimmed_discs": 5,
+      "speaker_gold_px": 0,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 49,
+      "dark_bg_frac": 0.308,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   },
   {
@@ -933,6 +1255,20 @@
       "scene_type": "OPEN_WORLD",
       "confidence": 0.99,
       "recommended_action": "suppress_0_tap (HP Bar Active)"
+    },
+    "v5": {
+      "auto_cream": 405,
+      "right_cream": 1089,
+      "is_npc_service": false,
+      "dimmed_discs": 4,
+      "speaker_gold_px": 285,
+      "speaker_gold_rows": 19,
+      "subtitle_white_rows": 75,
+      "dark_bg_frac": 0.008,
+      "is_bright_fullscreen_menu": true,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   },
   {
@@ -970,8 +1306,22 @@
     },
     "classification": {
       "scene_type": "STANDARD_DIALOGUE",
-      "confidence": 0.98,
-      "recommended_action": "advance_and_choices (dimmed_siblings_shielded)"
+      "confidence": 0.99,
+      "recommended_action": "advance_and_choices (V5 bright header)"
+    },
+    "v5": {
+      "auto_cream": 1568,
+      "right_cream": 1327,
+      "is_npc_service": false,
+      "dimmed_discs": 7,
+      "speaker_gold_px": 1748,
+      "speaker_gold_rows": 31,
+      "subtitle_white_rows": 20,
+      "dark_bg_frac": 0.889,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   },
   {
@@ -1011,6 +1361,20 @@
       "scene_type": "SPECIAL_NARRATION",
       "confidence": 0.98,
       "recommended_action": "tap_prompt_target (CG Cutscene)"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 1,
+      "speaker_gold_px": 2695,
+      "speaker_gold_rows": 21,
+      "subtitle_white_rows": 0,
+      "dark_bg_frac": 0.691,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   },
   {
@@ -1048,8 +1412,22 @@
     },
     "classification": {
       "scene_type": "STANDARD_DIALOGUE",
-      "confidence": 0.98,
-      "recommended_action": "advance_and_choices (dimmed_siblings_shielded)"
+      "confidence": 0.99,
+      "recommended_action": "advance_and_choices (V5 bright header)"
+    },
+    "v5": {
+      "auto_cream": 1566,
+      "right_cream": 1323,
+      "is_npc_service": false,
+      "dimmed_discs": 5,
+      "speaker_gold_px": 1212,
+      "speaker_gold_rows": 32,
+      "subtitle_white_rows": 53,
+      "dark_bg_frac": 0.572,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   },
   {
@@ -1087,8 +1465,22 @@
     },
     "classification": {
       "scene_type": "STANDARD_DIALOGUE",
-      "confidence": 0.98,
-      "recommended_action": "advance_and_choices (dimmed_siblings_shielded)"
+      "confidence": 0.99,
+      "recommended_action": "advance_and_choices (V5 bright header)"
+    },
+    "v5": {
+      "auto_cream": 1567,
+      "right_cream": 1329,
+      "is_npc_service": false,
+      "dimmed_discs": 6,
+      "speaker_gold_px": 0,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 97,
+      "dark_bg_frac": 0.577,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   },
   {
@@ -1126,8 +1518,22 @@
     },
     "classification": {
       "scene_type": "STANDARD_DIALOGUE",
-      "confidence": 0.98,
-      "recommended_action": "advance_and_choices (dimmed_siblings_shielded)"
+      "confidence": 0.99,
+      "recommended_action": "advance_and_choices (V5 bright header)"
+    },
+    "v5": {
+      "auto_cream": 1568,
+      "right_cream": 1321,
+      "is_npc_service": false,
+      "dimmed_discs": 5,
+      "speaker_gold_px": 1060,
+      "speaker_gold_rows": 31,
+      "subtitle_white_rows": 69,
+      "dark_bg_frac": 0.597,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   },
   {
@@ -1165,8 +1571,1632 @@
     },
     "classification": {
       "scene_type": "STANDARD_DIALOGUE",
+      "confidence": 0.99,
+      "recommended_action": "advance_and_choices (V5 bright header)"
+    },
+    "v5": {
+      "auto_cream": 1578,
+      "right_cream": 1330,
+      "is_npc_service": false,
+      "dimmed_discs": 6,
+      "speaker_gold_px": 1206,
+      "speaker_gold_rows": 31,
+      "subtitle_white_rows": 69,
+      "dark_bg_frac": 0.589,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
+    }
+  },
+  {
+    "filename": "scene_20261118_025335_full.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 3,
+      "aligned_pairs": 2,
+      "split_pairs": 1,
+      "single_anchored": false,
+      "peak_cream": 37,
+      "black_ratio": 0.006,
+      "white_ratio": 0.0
+    },
+    "bottom_scene": {
+      "has_hp_bar": false,
+      "hp_pixels": 0,
+      "max_hp_run": 0,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 0,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.005
+    },
+    "global": {
+      "mean_rgb": [
+        37.8,
+        42.2,
+        64.0
+      ]
+    },
+    "classification": {
+      "scene_type": "NPC_SERVICE_MENU",
       "confidence": 0.98,
-      "recommended_action": "advance_and_choices (dimmed_siblings_shielded)"
+      "recommended_action": "suppress_0_tap (NPC Menu)"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 4095,
+      "is_npc_service": true,
+      "dimmed_discs": 7,
+      "speaker_gold_px": 2344,
+      "speaker_gold_rows": 31,
+      "subtitle_white_rows": 58,
+      "dark_bg_frac": 0.925,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
+    }
+  },
+  {
+    "filename": "scene_20261129_115454_full.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 1,
+      "aligned_pairs": 0,
+      "split_pairs": 0,
+      "single_anchored": false,
+      "peak_cream": 38,
+      "black_ratio": 0.0,
+      "white_ratio": 0.0
+    },
+    "bottom_scene": {
+      "has_hp_bar": false,
+      "hp_pixels": 0,
+      "max_hp_run": 0,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 0,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.0
+    },
+    "global": {
+      "mean_rgb": [
+        121.2,
+        130.1,
+        122.6
+      ]
+    },
+    "classification": {
+      "scene_type": "STANDARD_DIALOGUE",
+      "confidence": 0.97,
+      "recommended_action": "advance_and_choices (V5 dimmed + speaker)"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 9,
+      "speaker_gold_px": 1045,
+      "speaker_gold_rows": 31,
+      "subtitle_white_rows": 65,
+      "dark_bg_frac": 0.477,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [
+        703
+      ],
+      "loot_ys": [],
+      "nonloot_prompts": 0
+    }
+  },
+  {
+    "filename": "scene_20261129_115857_full.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 4,
+      "aligned_pairs": 0,
+      "split_pairs": 0,
+      "single_anchored": false,
+      "peak_cream": 151,
+      "black_ratio": 0.0,
+      "white_ratio": 0.041
+    },
+    "bottom_scene": {
+      "has_hp_bar": false,
+      "hp_pixels": 0,
+      "max_hp_run": 0,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 0,
+      "prompt_rows": 0,
+      "has_diamond": true,
+      "diamond_pixels": 173,
+      "margin_black_ratio": 0.16
+    },
+    "global": {
+      "mean_rgb": [
+        169.3,
+        161.9,
+        149.8
+      ]
+    },
+    "classification": {
+      "scene_type": "STANDARD_DIALOGUE",
+      "confidence": 0.99,
+      "recommended_action": "advance_and_choices (V5 bright header)"
+    },
+    "v5": {
+      "auto_cream": 7380,
+      "right_cream": 11583,
+      "is_npc_service": false,
+      "dimmed_discs": 5,
+      "speaker_gold_px": 1484,
+      "speaker_gold_rows": 32,
+      "subtitle_white_rows": 39,
+      "dark_bg_frac": 0.37,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
+    }
+  },
+  {
+    "filename": "scene_20261129_214705_full.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 1,
+      "aligned_pairs": 0,
+      "split_pairs": 0,
+      "single_anchored": false,
+      "peak_cream": 38,
+      "black_ratio": 0.0,
+      "white_ratio": 0.0
+    },
+    "bottom_scene": {
+      "has_hp_bar": false,
+      "hp_pixels": 0,
+      "max_hp_run": 0,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 0,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.146
+    },
+    "global": {
+      "mean_rgb": [
+        37.5,
+        48.1,
+        64.0
+      ]
+    },
+    "classification": {
+      "scene_type": "STANDARD_DIALOGUE",
+      "confidence": 0.97,
+      "recommended_action": "advance_and_choices (V5 dimmed + speaker)"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 5,
+      "speaker_gold_px": 1930,
+      "speaker_gold_rows": 32,
+      "subtitle_white_rows": 105,
+      "dark_bg_frac": 0.853,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [
+        685
+      ],
+      "loot_ys": [],
+      "nonloot_prompts": 0
+    }
+  },
+  {
+    "filename": "scene_20261203_184943_full.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 0,
+      "aligned_pairs": 0,
+      "split_pairs": 0,
+      "single_anchored": false,
+      "peak_cream": 0,
+      "black_ratio": 0.0,
+      "white_ratio": 0.016
+    },
+    "bottom_scene": {
+      "has_hp_bar": false,
+      "hp_pixels": 0,
+      "max_hp_run": 0,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 0,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.0
+    },
+    "global": {
+      "mean_rgb": [
+        80.4,
+        95.4,
+        121.0
+      ]
+    },
+    "classification": {
+      "scene_type": "STANDARD_DIALOGUE",
+      "confidence": 0.97,
+      "recommended_action": "advance_and_choices (V5 dimmed + speaker)"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 5,
+      "speaker_gold_px": 1737,
+      "speaker_gold_rows": 31,
+      "subtitle_white_rows": 71,
+      "dark_bg_frac": 0.702,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [
+        610,
+        719
+      ],
+      "loot_ys": [],
+      "nonloot_prompts": 0
+    }
+  },
+  {
+    "filename": "scene_20261203_185951_full.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 5,
+      "aligned_pairs": 1,
+      "split_pairs": 0,
+      "single_anchored": false,
+      "peak_cream": 174,
+      "black_ratio": 0.0,
+      "white_ratio": 0.0
+    },
+    "bottom_scene": {
+      "has_hp_bar": false,
+      "hp_pixels": 0,
+      "max_hp_run": 0,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 0,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.0
+    },
+    "global": {
+      "mean_rgb": [
+        140.6,
+        163.7,
+        174.0
+      ]
+    },
+    "classification": {
+      "scene_type": "OPEN_WORLD",
+      "confidence": 0.95,
+      "recommended_action": "suppress_0_tap (Siaga Hening)"
+    },
+    "v5": {
+      "auto_cream": 2075,
+      "right_cream": 16984,
+      "is_npc_service": false,
+      "dimmed_discs": 3,
+      "speaker_gold_px": 0,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 216,
+      "dark_bg_frac": 0.006,
+      "is_bright_fullscreen_menu": true,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
+    }
+  },
+  {
+    "filename": "scene_20261203_230900_full.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 1,
+      "aligned_pairs": 0,
+      "split_pairs": 0,
+      "single_anchored": true,
+      "peak_cream": 36,
+      "black_ratio": 0.0,
+      "white_ratio": 0.0
+    },
+    "bottom_scene": {
+      "has_hp_bar": false,
+      "hp_pixels": 0,
+      "max_hp_run": 0,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 0,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.0
+    },
+    "global": {
+      "mean_rgb": [
+        95.7,
+        103.4,
+        115.8
+      ]
+    },
+    "classification": {
+      "scene_type": "OPEN_WORLD",
+      "confidence": 0.95,
+      "recommended_action": "suppress_0_tap (Siaga Hening)"
+    },
+    "v5": {
+      "auto_cream": 1902,
+      "right_cream": 743,
+      "is_npc_service": false,
+      "dimmed_discs": 5,
+      "speaker_gold_px": 18,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 216,
+      "dark_bg_frac": 0.659,
+      "is_bright_fullscreen_menu": true,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
+    }
+  },
+  {
+    "filename": "scene_20261209_163509_full.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 1,
+      "aligned_pairs": 0,
+      "split_pairs": 0,
+      "single_anchored": false,
+      "peak_cream": 38,
+      "black_ratio": 0.013,
+      "white_ratio": 0.0
+    },
+    "bottom_scene": {
+      "has_hp_bar": false,
+      "hp_pixels": 0,
+      "max_hp_run": 0,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 0,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.106
+    },
+    "global": {
+      "mean_rgb": [
+        56.4,
+        64.1,
+        96.6
+      ]
+    },
+    "classification": {
+      "scene_type": "STANDARD_DIALOGUE",
+      "confidence": 0.97,
+      "recommended_action": "advance_and_choices (V5 dimmed + speaker)"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 8,
+      "speaker_gold_px": 1742,
+      "speaker_gold_rows": 31,
+      "subtitle_white_rows": 62,
+      "dark_bg_frac": 0.805,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [
+        703
+      ],
+      "loot_ys": [],
+      "nonloot_prompts": 0
+    }
+  },
+  {
+    "filename": "scene_20261210_134000_full.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 0,
+      "aligned_pairs": 0,
+      "split_pairs": 0,
+      "single_anchored": false,
+      "peak_cream": 0,
+      "black_ratio": 0.0,
+      "white_ratio": 0.098
+    },
+    "bottom_scene": {
+      "has_hp_bar": true,
+      "hp_pixels": 3031,
+      "max_hp_run": 118,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 13,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.0
+    },
+    "global": {
+      "mean_rgb": [
+        67.5,
+        78.0,
+        81.0
+      ]
+    },
+    "classification": {
+      "scene_type": "OPEN_WORLD",
+      "confidence": 0.99,
+      "recommended_action": "suppress_0_tap (HP Bar Active)"
+    },
+    "v5": {
+      "auto_cream": 150,
+      "right_cream": 10,
+      "is_npc_service": false,
+      "dimmed_discs": 5,
+      "speaker_gold_px": 49,
+      "speaker_gold_rows": 4,
+      "subtitle_white_rows": 43,
+      "dark_bg_frac": 0.912,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [
+        538
+      ],
+      "nonloot_prompts": 0
+    }
+  },
+  {
+    "filename": "scene_20261210_134032_full.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 0,
+      "aligned_pairs": 0,
+      "split_pairs": 0,
+      "single_anchored": false,
+      "peak_cream": 0,
+      "black_ratio": 0.0,
+      "white_ratio": 0.095
+    },
+    "bottom_scene": {
+      "has_hp_bar": true,
+      "hp_pixels": 3042,
+      "max_hp_run": 118,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 12,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.0
+    },
+    "global": {
+      "mean_rgb": [
+        77.7,
+        82.7,
+        55.9
+      ]
+    },
+    "classification": {
+      "scene_type": "OPEN_WORLD",
+      "confidence": 0.99,
+      "recommended_action": "suppress_0_tap (HP Bar Active)"
+    },
+    "v5": {
+      "auto_cream": 150,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 4,
+      "speaker_gold_px": 714,
+      "speaker_gold_rows": 49,
+      "subtitle_white_rows": 47,
+      "dark_bg_frac": 0.826,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [
+        450,
+        540,
+        630
+      ],
+      "nonloot_prompts": 0
+    }
+  },
+  {
+    "filename": "scene_20261210_134044_full.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 0,
+      "aligned_pairs": 0,
+      "split_pairs": 0,
+      "single_anchored": false,
+      "peak_cream": 0,
+      "black_ratio": 0.0,
+      "white_ratio": 0.095
+    },
+    "bottom_scene": {
+      "has_hp_bar": true,
+      "hp_pixels": 3045,
+      "max_hp_run": 118,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 19,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.0
+    },
+    "global": {
+      "mean_rgb": [
+        73.9,
+        82.6,
+        44.4
+      ]
+    },
+    "classification": {
+      "scene_type": "OPEN_WORLD",
+      "confidence": 0.99,
+      "recommended_action": "suppress_0_tap (HP Bar Active)"
+    },
+    "v5": {
+      "auto_cream": 150,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 6,
+      "speaker_gold_px": 0,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 44,
+      "dark_bg_frac": 0.879,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [
+        540
+      ],
+      "nonloot_prompts": 0
+    }
+  },
+  {
+    "filename": "scene_20261210_134116_full.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 0,
+      "aligned_pairs": 0,
+      "split_pairs": 0,
+      "single_anchored": false,
+      "peak_cream": 0,
+      "black_ratio": 0.003,
+      "white_ratio": 0.095
+    },
+    "bottom_scene": {
+      "has_hp_bar": true,
+      "hp_pixels": 3036,
+      "max_hp_run": 118,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 14,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.0
+    },
+    "global": {
+      "mean_rgb": [
+        83.2,
+        83.8,
+        56.4
+      ]
+    },
+    "classification": {
+      "scene_type": "OPEN_WORLD",
+      "confidence": 0.99,
+      "recommended_action": "suppress_0_tap (HP Bar Active)"
+    },
+    "v5": {
+      "auto_cream": 150,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 4,
+      "speaker_gold_px": 0,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 43,
+      "dark_bg_frac": 0.873,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [
+        495,
+        585
+      ],
+      "nonloot_prompts": 0
+    }
+  },
+  {
+    "filename": "scene_20261210_134247_full.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 0,
+      "aligned_pairs": 0,
+      "split_pairs": 0,
+      "single_anchored": false,
+      "peak_cream": 0,
+      "black_ratio": 0.003,
+      "white_ratio": 0.095
+    },
+    "bottom_scene": {
+      "has_hp_bar": true,
+      "hp_pixels": 2987,
+      "max_hp_run": 118,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 6,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.002
+    },
+    "global": {
+      "mean_rgb": [
+        40.2,
+        42.9,
+        61.2
+      ]
+    },
+    "classification": {
+      "scene_type": "OPEN_WORLD",
+      "confidence": 0.99,
+      "recommended_action": "suppress_0_tap (HP Bar Active)"
+    },
+    "v5": {
+      "auto_cream": 150,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 5,
+      "speaker_gold_px": 0,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 97,
+      "dark_bg_frac": 0.9,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 1
+    }
+  },
+  {
+    "filename": "scene_20261210_134308_full.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 0,
+      "aligned_pairs": 0,
+      "split_pairs": 0,
+      "single_anchored": false,
+      "peak_cream": 0,
+      "black_ratio": 0.0,
+      "white_ratio": 0.095
+    },
+    "bottom_scene": {
+      "has_hp_bar": true,
+      "hp_pixels": 3005,
+      "max_hp_run": 118,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 5,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.0
+    },
+    "global": {
+      "mean_rgb": [
+        44.3,
+        46.4,
+        72.6
+      ]
+    },
+    "classification": {
+      "scene_type": "OPEN_WORLD",
+      "confidence": 0.99,
+      "recommended_action": "suppress_0_tap (HP Bar Active)"
+    },
+    "v5": {
+      "auto_cream": 150,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 4,
+      "speaker_gold_px": 0,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 55,
+      "dark_bg_frac": 0.906,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 2
+    }
+  },
+  {
+    "filename": "scene_20261210_134405_full.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 0,
+      "aligned_pairs": 0,
+      "split_pairs": 0,
+      "single_anchored": false,
+      "peak_cream": 0,
+      "black_ratio": 0.047,
+      "white_ratio": 0.095
+    },
+    "bottom_scene": {
+      "has_hp_bar": true,
+      "hp_pixels": 3042,
+      "max_hp_run": 118,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 0,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.0
+    },
+    "global": {
+      "mean_rgb": [
+        49.3,
+        66.4,
+        93.1
+      ]
+    },
+    "classification": {
+      "scene_type": "OPEN_WORLD",
+      "confidence": 0.99,
+      "recommended_action": "suppress_0_tap (HP Bar Active)"
+    },
+    "v5": {
+      "auto_cream": 150,
+      "right_cream": 21,
+      "is_npc_service": false,
+      "dimmed_discs": 6,
+      "speaker_gold_px": 0,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 55,
+      "dark_bg_frac": 0.569,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 1
+    }
+  },
+  {
+    "filename": "scene_20261210_134451_full.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 0,
+      "aligned_pairs": 0,
+      "split_pairs": 0,
+      "single_anchored": false,
+      "peak_cream": 0,
+      "black_ratio": 0.0,
+      "white_ratio": 0.095
+    },
+    "bottom_scene": {
+      "has_hp_bar": true,
+      "hp_pixels": 3033,
+      "max_hp_run": 118,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 0,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.0
+    },
+    "global": {
+      "mean_rgb": [
+        57.3,
+        82.4,
+        108.6
+      ]
+    },
+    "classification": {
+      "scene_type": "OPEN_WORLD",
+      "confidence": 0.99,
+      "recommended_action": "suppress_0_tap (HP Bar Active)"
+    },
+    "v5": {
+      "auto_cream": 150,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 7,
+      "speaker_gold_px": 0,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 53,
+      "dark_bg_frac": 0.791,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 1
+    }
+  },
+  {
+    "filename": "scene_20261210_134516_full.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 0,
+      "aligned_pairs": 0,
+      "split_pairs": 0,
+      "single_anchored": false,
+      "peak_cream": 0,
+      "black_ratio": 0.0,
+      "white_ratio": 0.095
+    },
+    "bottom_scene": {
+      "has_hp_bar": true,
+      "hp_pixels": 3032,
+      "max_hp_run": 118,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 0,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.0
+    },
+    "global": {
+      "mean_rgb": [
+        56.2,
+        82.7,
+        114.7
+      ]
+    },
+    "classification": {
+      "scene_type": "OPEN_WORLD",
+      "confidence": 0.99,
+      "recommended_action": "suppress_0_tap (HP Bar Active)"
+    },
+    "v5": {
+      "auto_cream": 150,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 6,
+      "speaker_gold_px": 0,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 59,
+      "dark_bg_frac": 0.879,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 1
+    }
+  },
+  {
+    "filename": "scene_remote_menu_achievement.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 0,
+      "aligned_pairs": 0,
+      "split_pairs": 0,
+      "single_anchored": false,
+      "peak_cream": 0,
+      "black_ratio": 0.0,
+      "white_ratio": 0.0
+    },
+    "bottom_scene": {
+      "has_hp_bar": false,
+      "hp_pixels": 0,
+      "max_hp_run": 0,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 0,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.0
+    },
+    "global": {
+      "mean_rgb": [
+        98.8,
+        103.3,
+        114.7
+      ]
+    },
+    "classification": {
+      "scene_type": "OPEN_WORLD",
+      "confidence": 0.95,
+      "recommended_action": "suppress_0_tap (Siaga Hening)"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 2,
+      "speaker_gold_px": 26,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 48,
+      "dark_bg_frac": 0.47,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
+    }
+  },
+  {
+    "filename": "scene_remote_menu_battlepass.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 0,
+      "aligned_pairs": 0,
+      "split_pairs": 0,
+      "single_anchored": false,
+      "peak_cream": 0,
+      "black_ratio": 0.0,
+      "white_ratio": 0.0
+    },
+    "bottom_scene": {
+      "has_hp_bar": false,
+      "hp_pixels": 0,
+      "max_hp_run": 0,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 0,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.0
+    },
+    "global": {
+      "mean_rgb": [
+        139.1,
+        152.3,
+        152.3
+      ]
+    },
+    "classification": {
+      "scene_type": "OPEN_WORLD",
+      "confidence": 0.95,
+      "recommended_action": "suppress_0_tap (Siaga Hening)"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 6,
+      "speaker_gold_px": 163,
+      "speaker_gold_rows": 4,
+      "subtitle_white_rows": 111,
+      "dark_bg_frac": 0.297,
+      "is_bright_fullscreen_menu": true,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
+    }
+  },
+  {
+    "filename": "scene_remote_menu_character.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 0,
+      "aligned_pairs": 0,
+      "split_pairs": 0,
+      "single_anchored": false,
+      "peak_cream": 0,
+      "black_ratio": 0.0,
+      "white_ratio": 0.006
+    },
+    "bottom_scene": {
+      "has_hp_bar": false,
+      "hp_pixels": 0,
+      "max_hp_run": 0,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 0,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.0
+    },
+    "global": {
+      "mean_rgb": [
+        49.0,
+        126.7,
+        122.6
+      ]
+    },
+    "classification": {
+      "scene_type": "OPEN_WORLD",
+      "confidence": 0.95,
+      "recommended_action": "suppress_0_tap (Siaga Hening)"
+    },
+    "v5": {
+      "auto_cream": 4,
+      "right_cream": 5,
+      "is_npc_service": false,
+      "dimmed_discs": 4,
+      "speaker_gold_px": 0,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 54,
+      "dark_bg_frac": 0.901,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
+    }
+  },
+  {
+    "filename": "scene_remote_menu_events.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 0,
+      "aligned_pairs": 0,
+      "split_pairs": 0,
+      "single_anchored": false,
+      "peak_cream": 0,
+      "black_ratio": 0.0,
+      "white_ratio": 0.0
+    },
+    "bottom_scene": {
+      "has_hp_bar": false,
+      "hp_pixels": 0,
+      "max_hp_run": 0,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 0,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.0
+    },
+    "global": {
+      "mean_rgb": [
+        64.9,
+        93.0,
+        103.7
+      ]
+    },
+    "classification": {
+      "scene_type": "OPEN_WORLD",
+      "confidence": 0.95,
+      "recommended_action": "suppress_0_tap (Siaga Hening)"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 4,
+      "speaker_gold_px": 5102,
+      "speaker_gold_rows": 151,
+      "subtitle_white_rows": 85,
+      "dark_bg_frac": 0.61,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
+    }
+  },
+  {
+    "filename": "scene_remote_menu_handbook.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 0,
+      "aligned_pairs": 0,
+      "split_pairs": 0,
+      "single_anchored": false,
+      "peak_cream": 34,
+      "black_ratio": 0.0,
+      "white_ratio": 0.0
+    },
+    "bottom_scene": {
+      "has_hp_bar": false,
+      "hp_pixels": 0,
+      "max_hp_run": 0,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 0,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.0
+    },
+    "global": {
+      "mean_rgb": [
+        157.4,
+        159.7,
+        162.0
+      ]
+    },
+    "classification": {
+      "scene_type": "OPEN_WORLD",
+      "confidence": 0.95,
+      "recommended_action": "suppress_0_tap (Siaga Hening)"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 1090,
+      "is_npc_service": false,
+      "dimmed_discs": 1,
+      "speaker_gold_px": 0,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 216,
+      "dark_bg_frac": 0.005,
+      "is_bright_fullscreen_menu": true,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
+    }
+  },
+  {
+    "filename": "scene_remote_menu_inventory.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 0,
+      "aligned_pairs": 0,
+      "split_pairs": 0,
+      "single_anchored": false,
+      "peak_cream": 0,
+      "black_ratio": 0.0,
+      "white_ratio": 0.0
+    },
+    "bottom_scene": {
+      "has_hp_bar": false,
+      "hp_pixels": 0,
+      "max_hp_run": 0,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 0,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.0
+    },
+    "global": {
+      "mean_rgb": [
+        135.9,
+        127.6,
+        129.1
+      ]
+    },
+    "classification": {
+      "scene_type": "OPEN_WORLD",
+      "confidence": 0.95,
+      "recommended_action": "suppress_0_tap (Siaga Hening)"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 2,
+      "speaker_gold_px": 1854,
+      "speaker_gold_rows": 32,
+      "subtitle_white_rows": 144,
+      "dark_bg_frac": 0.049,
+      "is_bright_fullscreen_menu": true,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
+    }
+  },
+  {
+    "filename": "scene_remote_menu_mail.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 0,
+      "aligned_pairs": 0,
+      "split_pairs": 0,
+      "single_anchored": false,
+      "peak_cream": 0,
+      "black_ratio": 0.0,
+      "white_ratio": 0.0
+    },
+    "bottom_scene": {
+      "has_hp_bar": false,
+      "hp_pixels": 0,
+      "max_hp_run": 0,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 0,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.0
+    },
+    "global": {
+      "mean_rgb": [
+        103.2,
+        112.2,
+        127.2
+      ]
+    },
+    "classification": {
+      "scene_type": "OPEN_WORLD",
+      "confidence": 0.95,
+      "recommended_action": "suppress_0_tap (Siaga Hening)"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 3,
+      "speaker_gold_px": 0,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 52,
+      "dark_bg_frac": 0.173,
+      "is_bright_fullscreen_menu": true,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
+    }
+  },
+  {
+    "filename": "scene_remote_menu_map.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 0,
+      "aligned_pairs": 0,
+      "split_pairs": 0,
+      "single_anchored": false,
+      "peak_cream": 1,
+      "black_ratio": 0.003,
+      "white_ratio": 0.032
+    },
+    "bottom_scene": {
+      "has_hp_bar": false,
+      "hp_pixels": 0,
+      "max_hp_run": 0,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 0,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.0
+    },
+    "global": {
+      "mean_rgb": [
+        46.8,
+        78.4,
+        87.7
+      ]
+    },
+    "classification": {
+      "scene_type": "OPEN_WORLD",
+      "confidence": 0.95,
+      "recommended_action": "suppress_0_tap (Siaga Hening)"
+    },
+    "v5": {
+      "auto_cream": 213,
+      "right_cream": 676,
+      "is_npc_service": false,
+      "dimmed_discs": 4,
+      "speaker_gold_px": 0,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 0,
+      "dark_bg_frac": 0.99,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
+    }
+  },
+  {
+    "filename": "scene_remote_menu_paimon.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 1,
+      "aligned_pairs": 0,
+      "split_pairs": 0,
+      "single_anchored": true,
+      "peak_cream": 36,
+      "black_ratio": 0.0,
+      "white_ratio": 0.0
+    },
+    "bottom_scene": {
+      "has_hp_bar": false,
+      "hp_pixels": 0,
+      "max_hp_run": 0,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 0,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.0
+    },
+    "global": {
+      "mean_rgb": [
+        101.8,
+        110.5,
+        123.8
+      ]
+    },
+    "classification": {
+      "scene_type": "OPEN_WORLD",
+      "confidence": 0.95,
+      "recommended_action": "suppress_0_tap (Siaga Hening)"
+    },
+    "v5": {
+      "auto_cream": 1902,
+      "right_cream": 743,
+      "is_npc_service": false,
+      "dimmed_discs": 5,
+      "speaker_gold_px": 808,
+      "speaker_gold_rows": 54,
+      "subtitle_white_rows": 216,
+      "dark_bg_frac": 0.259,
+      "is_bright_fullscreen_menu": true,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
+    }
+  },
+  {
+    "filename": "scene_remote_menu_quest.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 0,
+      "aligned_pairs": 0,
+      "split_pairs": 0,
+      "single_anchored": false,
+      "peak_cream": 0,
+      "black_ratio": 0.0,
+      "white_ratio": 0.0
+    },
+    "bottom_scene": {
+      "has_hp_bar": false,
+      "hp_pixels": 0,
+      "max_hp_run": 0,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 0,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.0
+    },
+    "global": {
+      "mean_rgb": [
+        92.6,
+        104.3,
+        123.2
+      ]
+    },
+    "classification": {
+      "scene_type": "OPEN_WORLD",
+      "confidence": 0.95,
+      "recommended_action": "suppress_0_tap (Siaga Hening)"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 1,
+      "speaker_gold_px": 2354,
+      "speaker_gold_rows": 23,
+      "subtitle_white_rows": 47,
+      "dark_bg_frac": 0.343,
+      "is_bright_fullscreen_menu": false,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
+    }
+  },
+  {
+    "filename": "scene_remote_menu_settings.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 0,
+      "aligned_pairs": 0,
+      "split_pairs": 0,
+      "single_anchored": false,
+      "peak_cream": 0,
+      "black_ratio": 0.0,
+      "white_ratio": 0.0
+    },
+    "bottom_scene": {
+      "has_hp_bar": false,
+      "hp_pixels": 0,
+      "max_hp_run": 0,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 0,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.0
+    },
+    "global": {
+      "mean_rgb": [
+        130.8,
+        135.2,
+        144.6
+      ]
+    },
+    "classification": {
+      "scene_type": "OPEN_WORLD",
+      "confidence": 0.95,
+      "recommended_action": "suppress_0_tap (Siaga Hening)"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 2,
+      "speaker_gold_px": 0,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 179,
+      "dark_bg_frac": 0.017,
+      "is_bright_fullscreen_menu": true,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
+    }
+  },
+  {
+    "filename": "scene_remote_menu_shop.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 0,
+      "aligned_pairs": 0,
+      "split_pairs": 0,
+      "single_anchored": false,
+      "peak_cream": 0,
+      "black_ratio": 0.0,
+      "white_ratio": 0.0
+    },
+    "bottom_scene": {
+      "has_hp_bar": false,
+      "hp_pixels": 0,
+      "max_hp_run": 0,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 0,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.0
+    },
+    "global": {
+      "mean_rgb": [
+        120.9,
+        127.7,
+        144.3
+      ]
+    },
+    "classification": {
+      "scene_type": "OPEN_WORLD",
+      "confidence": 0.95,
+      "recommended_action": "suppress_0_tap (Siaga Hening)"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 0,
+      "is_npc_service": false,
+      "dimmed_discs": 2,
+      "speaker_gold_px": 57,
+      "speaker_gold_rows": 0,
+      "subtitle_white_rows": 216,
+      "dark_bg_frac": 0.261,
+      "is_bright_fullscreen_menu": true,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
+    }
+  },
+  {
+    "filename": "scene_remote_menu_wish.png",
+    "resolution": {
+      "width": 2460,
+      "height": 1080
+    },
+    "header_2d": {
+      "disc_count": 0,
+      "aligned_pairs": 0,
+      "split_pairs": 0,
+      "single_anchored": false,
+      "peak_cream": 16,
+      "black_ratio": 0.0,
+      "white_ratio": 0.047
+    },
+    "bottom_scene": {
+      "has_hp_bar": false,
+      "hp_pixels": 0,
+      "max_hp_run": 0,
+      "has_prompt_text": false,
+      "prompt_gold_pixels": 1,
+      "prompt_rows": 0,
+      "has_diamond": false,
+      "diamond_pixels": 0,
+      "margin_black_ratio": 0.0
+    },
+    "global": {
+      "mean_rgb": [
+        161.1,
+        169.9,
+        170.8
+      ]
+    },
+    "classification": {
+      "scene_type": "OPEN_WORLD",
+      "confidence": 0.95,
+      "recommended_action": "suppress_0_tap (Siaga Hening)"
+    },
+    "v5": {
+      "auto_cream": 0,
+      "right_cream": 713,
+      "is_npc_service": false,
+      "dimmed_discs": 5,
+      "speaker_gold_px": 2183,
+      "speaker_gold_rows": 71,
+      "subtitle_white_rows": 216,
+      "dark_bg_frac": 0.209,
+      "is_bright_fullscreen_menu": true,
+      "choice_ys": [],
+      "loot_ys": [],
+      "nonloot_prompts": 0
     }
   }
 ]

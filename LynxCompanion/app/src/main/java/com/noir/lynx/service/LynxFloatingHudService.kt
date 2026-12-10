@@ -894,16 +894,16 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                     isTappingLive = isTappingLive,
                     onToggleAutoSkip = controller::toggleAutoSkip,
                     sceneResult = controller.lastSceneSnapshot.collectAsState().value,
-                    onSnapshotScene = {
+                    onSnapshotScene = { category ->
                         host.visibility = View.INVISIBLE
                         mainHandler.postDelayed({
-                            controller.triggerSceneSnapshot { dir ->
+                            controller.triggerSceneSnapshot(category) { dir ->
                                 host.visibility = View.VISIBLE
                                 android.widget.Toast.makeText(
                                     this@LynxFloatingHudService,
                                     com.noir.lynx.core.locale.localizeUiText(
                                         this@LynxFloatingHudService,
-                                        "📸 Snapshot diagnosa tersimpan di $dir"
+                                        "📸 Snapshot [${category.displayLabel}] tersimpan di $dir"
                                     ),
                                     android.widget.Toast.LENGTH_SHORT
                                 ).show()

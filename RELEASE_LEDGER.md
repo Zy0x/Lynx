@@ -18,6 +18,16 @@
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
 
+### `7.0.0-RC605` (`versionCode: 1297`) — *2026-12-10*
+- **APK Companion**: `LynxCompanion v3.4.209` (`versionCode: 20261655`, `app-release.apk` / `LynxKernelManager.apk` `10,809,475 B`, `SHA256: 22BCB3CDAF5E714C65207C3C9524227F81C787BFEEA7A4CC4E0BD16136B53689`)
+- **Commit Induk**: Branch `main` (`ad3b0c23`, dataset & pelabelan scene V5 dari `194e970d`)
+- **Ringkasan Perubahan**:
+  - **Visi AutoSkip V5 Terkalibrasi 60 Scene Nyata (`GenshinChoiceAndPickupVision.kt`, `GenshinSkipEngine.kt`, `GenshinBottomSceneVision.kt`, `tools/train_scene_classifier.py`)**: Pemisahan presisi Dialog vs Non-Dialog & Menu Fullscreen/Asimetris NPC (`SceneType.NPC_SERVICE_MENU`) dengan dukungan dialog redup (`dimmedDiscCount` + `speakerGold` / `subtitleWhiteRows` + kontras gelap) yang memblokir false-positive di seluruh menu Genshin (`map`, `inventory`, `character`, `handbook`, `events`, `battlepass`, `wish`, `quest`, `paimon`, `achievement`, `mail`, `shop`, `settings`, NPC/Craft/Patung) serta throttling adaptif `screencap` saat battle (`320 -> 750 -> 1400 -> 2200 ms`).
+  - **Pilihan Opsi Dialog Presisi Bertingkat `#1–#5` & `Bawah` (`selectChoiceByRank`, `GenshinSkipRunner.kt`, `HudPreferences.kt`)**: Mendukung hingga 5+ pilihan dialog secara deterministik dari atas ke bawah (atau opsi terbawah) dengan pengamanan clamping jumlah pilihan yang tampil.
+  - **Turunan Baru: Auto Pick-Up Loot Open-World (`evaluateOpenWorldPickups`, `resolvePickupTapTarget`)**: Mengambil drop item berwarna di Open-World secara otomatis (termasuk opsi `Collect All` via tap ruang aman di atas tumpukan drop murni), namun menolak ikon monokrom prompt NPC/Craft/Patung/Waypoint serta menghindari blind-tap saat tumpukan bercampur dengan NPC.
+  - **Pemilih Kategori SS Diagnostik Sidebar (`HudSceneDiagnostics.kt`, `HudTools.kt`)**: Penambahan selector 3 kategori (`Dialog`, `Non-Dialog`, `Pick-Up`) pada panel diagnostik & sidebar agar snapshot tersortir otomatis beserta label JSON `user_label`.
+- **Verifikasi**: `tools/train_scene_classifier.py --evaluate` lulus 60/60 (`100.0%` Dialog vs Non-Dialog & `100.0%` Pick-Up vs Non-Loot); parity `strings.xml` (`values`, `values-en`, `values-id`) 5.734 key sinkron (`0` selisih); `:app:testReleaseUnitTest :app:assembleRelease` lulus penuh (`39 suites`, `168 tests`, `0 skipped`, `0 failures`, `0 errors`); deployed ke `192.168.1.3:5555` (Infinix X698) & `192.168.1.13:5555` (Redmi Note 7 app-only).
+
 ### `7.0.0-RC604` (`versionCode: 1296`) — *2026-12-10*
 - **APK Companion**: `LynxCompanion v3.4.208` (`versionCode: 20261654`, `app-release.apk` / `LynxKernelManager.apk` `10,770,685 B`, `SHA256: 65384769E0591289130F8DD4FB6BAFC1F2EFAD9E55429F04549D1464D473C477`)
 - **Commit Induk**: Branch `main` (`0859bd81`, `Lynx 7.0.0-RC603` / `Companion v3.4.207`)

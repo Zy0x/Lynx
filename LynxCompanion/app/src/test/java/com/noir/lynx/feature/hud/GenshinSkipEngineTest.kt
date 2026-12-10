@@ -637,4 +637,260 @@ class GenshinSkipEngineTest {
         assertFalse(startMetrics.isConfirmedSpecialNarration)
         assertFalse(startMetrics.isConfirmedBlackInterstitial)
     }
+
+    @Test
+    fun classifySceneV5HandlesDimmedDialogueNpcMenuAndFullscreenRejection() {
+        val dummyHeader = GenshinSkipEngine.DialogueHeaderMetrics(
+            discCount = 3,
+            alignedPairCount = 1,
+            peakDiscCreamMatches = 820,
+            blackRatio = 0.05f,
+            whiteRatio = 0.02f,
+            splitPairCount = 1,
+            singleAnchoredConfirmed = true
+        )
+        val dummyBottom = GenshinSkipEngine.BottomSceneMetrics(
+            hasOpenWorldHpBar = false,
+            hpBarPixels = 0,
+            maxHpRun = 0,
+            hasPromptText = false,
+            promptGoldPixels = 100,
+            promptTextRows = 4,
+            promptTextEdges = 12,
+            hasCenteredDiamond = false,
+            diamondGoldPixels = 35,
+            diamondRows = 0,
+            marginBlackRatio = 0.1f
+        )
+
+        // 1. Asymmetric NPC service menu MUST classify as NPC_SERVICE_MENU (not skippable)
+        val npcOpacity = com.noir.lynx.feature.hud.autoskip.GenshinChoiceAndPickupVision.HeaderOpacityMetrics(
+            autoCreamPixels = 40,
+            rightCreamPixels = 1800,
+            dimmedDiscCount = 1,
+            isAsymmetricNpcServiceMenu = true
+        )
+        val anchorOk = com.noir.lynx.feature.hud.autoskip.GenshinChoiceAndPickupVision.BottomDialogueAnchorMetrics(
+            speakerGoldPixels = 950,
+            speakerGoldRows = 30,
+            subtitleWhiteRows = 12,
+            darkBgFraction = 0.72f,
+            isBrightFullscreenMenu = false,
+            isDimmedDialogueConfirmed = true
+        )
+        val npcClass = GenshinSkipEngine.classifySceneV5(2460, 1080, dummyHeader, npcOpacity, dummyBottom, anchorOk)
+        org.junit.Assert.assertEquals(GenshinSkipEngine.SceneType.NPC_SERVICE_MENU, npcClass.sceneType)
+        assertFalse(npcClass.sceneType.isSkippableDialogue)
+
+        // 2. Dimmed cutscene dialogue with >= 4 dimmed discs + bottom anchor -> STANDARD_DIALOGUE
+        val dimmedOpacity = com.noir.lynx.feature.hud.autoskip.GenshinChoiceAndPickupVision.HeaderOpacityMetrics(
+            autoCreamPixels = 120,
+            rightCreamPixels = 180,
+            dimmedDiscCount = 4,
+            isAsymmetricNpcServiceMenu = false
+        )
+        val dimmedHeader = dummyHeader.copy(
+            discCount = 0,
+            alignedPairCount = 0,
+            splitPairCount = 0,
+            singleAnchoredConfirmed = false
+        )
+        val dimmedClass = GenshinSkipEngine.classifySceneV5(2460, 1080, dimmedHeader, dimmedOpacity, dummyBottom, anchorOk)
+        org.junit.Assert.assertEquals(GenshinSkipEngine.SceneType.STANDARD_DIALOGUE, dimmedClass.sceneType)
+        assertTrue(dimmedClass.sceneType.isSkippableDialogue)
+
+        // 3. Bright fullscreen menu MUST be suppressed even if bright header buttons exist
+        val brightHeaderOpacity = com.noir.lynx.feature.hud.autoskip.GenshinChoiceAndPickupVision.HeaderOpacityMetrics(
+            autoCreamPixels = 1400,
+            rightCreamPixels = 2200,
+            dimmedDiscCount = 0,
+            isAsymmetricNpcServiceMenu = false
+        )
+        val menuAnchor = anchorOk.copy(isBrightFullscreenMenu = true, isDimmedDialogueConfirmed = false)
+        val menuClass = GenshinSkipEngine.classifySceneV5(2460, 1080, dummyHeader, brightHeaderOpacity, dummyBottom, menuAnchor)
+        org.junit.Assert.assertEquals(GenshinSkipEngine.SceneType.OPEN_WORLD, menuClass.sceneType)
+        assertFalse(menuClass.sceneType.isSkippableDialogue)
+
+        // 4. Open-world green HP bar MUST override all header/dialogue signals
+        val owClass = GenshinSkipEngine.classifySceneV5(
+            2460, 1080, dummyHeader, brightHeaderOpacity,
+            dummyBottom.copy(hasOpenWorldHpBar = true), anchorOk
+        )
+        org.junit.Assert.assertEquals(GenshinSkipEngine.SceneType.OPEN_WORLD, owClass.sceneType)
+    }
+
+    @Test
+    fun evaluateDialogueChoicesSupportsMultiOptionRankedSelection() {
+        val w = 2460
+        val h = 1080
+        val vision = com.noir.lynx.feature.hud.autoskip.GenshinChoiceAndPickupVision
+        val spec = vision.calculateMidSceneBand(w, h)
+        val bandH = (spec.yMax - spec.yMin) + 1
+        val midBytes = ByteArray(bandH * spec.strideBytes)
+        // Dark slate dialogue overlay background (luma < 90)
+        var i = 0
+        while (i <= midBytes.size - 4) {
+            midBytes[i] = 28.toByte(); midBytes[i + 1] = 32.toByte(); midBytes[i + 2] = 44.toByte(); midBytes[i + 3] = 255.toByte()
+            i += 4
+        }
+
+        fun paintChoicePill(centerY: Int) {
+            val ix1 = (w * 0.623f).toInt()
+            val ix2 = (w * 0.638f).toInt()
+            val tx1 = (w * 0.646f).toInt()
+            val tx2 = (w * 0.780f).toInt()
+            for (y in (centerY - 7)..(centerY + 7)) {
+                val rowOff = (y - spec.yMin) * spec.strideBytes
+                for (x in ix1 until ix2) {
+                    val idx = rowOff + x * 4
+                    midBytes[idx] = 235.toByte(); midBytes[idx + 1] = 232.toByte(); midBytes[idx + 2] = 225.toByte()
+                }
+                for (x in tx1 until tx2 step 3) {
+                    val idx = rowOff + x * 4
+                    midBytes[idx] = 240.toByte(); midBytes[idx + 1] = 240.toByte(); midBytes[idx + 2] = 240.toByte()
+                }
+            }
+        }
+
+        paintChoicePill(430)
+        paintChoicePill(540)
+        paintChoicePill(650)
+
+        val scan = vision.evaluateDialogueChoices(midBytes, spec, isBgra = false)
+        org.junit.Assert.assertEquals(3, scan.pills.size)
+        org.junit.Assert.assertEquals(1, scan.pills[0].rankIndex)
+        org.junit.Assert.assertEquals(2, scan.pills[1].rankIndex)
+        org.junit.Assert.assertEquals(3, scan.pills[2].rankIndex)
+
+        val tap1 = vision.selectChoiceByRank(scan.pills, choiceRank = 1)
+        val tap2 = vision.selectChoiceByRank(scan.pills, choiceRank = 2)
+        val tapClamped = vision.selectChoiceByRank(scan.pills, choiceRank = 5)
+        val tapBottom = vision.selectChoiceByRank(scan.pills, choiceRank = 0)
+        org.junit.Assert.assertNotNull(tap1)
+        org.junit.Assert.assertNotNull(tap2)
+        org.junit.Assert.assertNotNull(tapClamped)
+        org.junit.Assert.assertNotNull(tapBottom)
+        assertTrue(kotlin.math.abs(tap1!!.y - 430) <= 2)
+        assertTrue(kotlin.math.abs(tap2!!.y - 540) <= 2)
+        assertTrue(kotlin.math.abs(tapClamped!!.y - 650) <= 2)
+        assertTrue(kotlin.math.abs(tapBottom!!.y - 650) <= 2)
+    }
+
+    @Test
+    fun evaluateOpenWorldPickupsCollectsColorfulLootAndRejectsMonochromeNpcIcons() {
+        val w = 2460
+        val h = 1080
+        val vision = com.noir.lynx.feature.hud.autoskip.GenshinChoiceAndPickupVision
+        val spec = vision.calculateMidSceneBand(w, h)
+        val bandH = (spec.yMax - spec.yMin) + 1
+
+        fun makeOpenWorldBuffer(): ByteArray {
+            val buf = ByteArray(bandH * spec.strideBytes)
+            var idx = 0
+            while (idx <= buf.size - 4) {
+                buf[idx] = 85.toByte(); buf[idx + 1] = 105.toByte(); buf[idx + 2] = 95.toByte(); buf[idx + 3] = 255.toByte()
+                idx += 4
+            }
+            return buf
+        }
+
+        fun paintPill(buf: ByteArray, centerY: Int, isLootSprite: Boolean) {
+            val ix1 = (w * 0.598f).toInt()
+            val ix2 = (w * 0.619f).toInt()
+            val px1 = (w * 0.620f).toInt()
+            val px2 = (w * 0.740f).toInt()
+            // Slate-blue pill background above centerY (offset -28..-19)
+            for (y in (centerY - 30)..(centerY + 26)) {
+                val rowOff = (y - spec.yMin) * spec.strideBytes
+                for (x in px1 until px2) {
+                    val idx = rowOff + x * 4
+                    buf[idx] = 44.toByte(); buf[idx + 1] = 56.toByte(); buf[idx + 2] = 68.toByte()
+                }
+            }
+            // Crisp white item label rows inside pill centerY-10..centerY+10
+            for (y in (centerY - 10)..(centerY + 10)) {
+                val rowOff = (y - spec.yMin) * spec.strideBytes
+                for (x in px1 until px2 step 2) {
+                    val idx = rowOff + x * 4
+                    buf[idx] = 232.toByte(); buf[idx + 1] = 232.toByte(); buf[idx + 2] = 232.toByte()
+                }
+            }
+            // Left icon sprite box
+            for (y in (centerY - 16)..(centerY + 16)) {
+                val rowOff = (y - spec.yMin) * spec.strideBytes
+                for (x in ix1 until ix2) {
+                    val idx = rowOff + x * 4
+                    if (isLootSprite) {
+                        buf[idx] = 245.toByte(); buf[idx + 1] = 155.toByte(); buf[idx + 2] = 40.toByte()
+                    } else {
+                        buf[idx] = 238.toByte(); buf[idx + 1] = 238.toByte(); buf[idx + 2] = 238.toByte()
+                    }
+                }
+            }
+        }
+
+        // 1. Pure stacked loot drops (2 colorful sprites): Collect-All taps blank space above top pill
+        val pureLootBuf = makeOpenWorldBuffer()
+        paintPill(pureLootBuf, 470, isLootSprite = true)
+        paintPill(pureLootBuf, 570, isLootSprite = true)
+        val pureScan = vision.evaluateOpenWorldPickups(pureLootBuf, spec, isBgra = false)
+        org.junit.Assert.assertEquals(2, pureScan.lootPills.size)
+        org.junit.Assert.assertEquals(0, pureScan.nonLootCount)
+
+        val collectAllTap = vision.resolvePickupTapTarget(pureScan, collectAll = true, w, h)
+        val singleTap = vision.resolvePickupTapTarget(pureScan, collectAll = false, w, h)
+        org.junit.Assert.assertNotNull(collectAllTap)
+        org.junit.Assert.assertNotNull(singleTap)
+        assertTrue(collectAllTap!!.y < 470 - 40)
+        assertTrue(kotlin.math.abs(singleTap!!.y - 470) <= 4)
+
+        // 2. Monochrome NPC/Craft prompt MUST be rejected (nonLootCount == 1, lootPills empty)
+        val npcBuf = makeOpenWorldBuffer()
+        paintPill(npcBuf, 540, isLootSprite = false)
+        val npcScan = vision.evaluateOpenWorldPickups(npcBuf, spec, isBgra = false)
+        org.junit.Assert.assertEquals(0, npcScan.lootPills.size)
+        org.junit.Assert.assertEquals(1, npcScan.nonLootCount)
+        org.junit.Assert.assertNull(vision.resolvePickupTapTarget(npcScan, collectAll = true, w, h))
+
+        // 3. Mixed stack (loot + NPC prompt): collectAll falls back to safe direct loot row tap
+        val mixedBuf = makeOpenWorldBuffer()
+        paintPill(mixedBuf, 470, isLootSprite = true)
+        paintPill(mixedBuf, 570, isLootSprite = true)
+        paintPill(mixedBuf, 670, isLootSprite = false)
+        val mixedScan = vision.evaluateOpenWorldPickups(mixedBuf, spec, isBgra = false)
+        org.junit.Assert.assertEquals(2, mixedScan.lootPills.size)
+        org.junit.Assert.assertEquals(1, mixedScan.nonLootCount)
+        val safeMixedTap = vision.resolvePickupTapTarget(mixedScan, collectAll = true, w, h)
+        org.junit.Assert.assertNotNull(safeMixedTap)
+        assertTrue(kotlin.math.abs(safeMixedTap!!.y - 470) <= 4)
+    }
+
+    @Test
+    fun sceneCaptureCategoryAndTelemetrySerializeUserLabel() {
+        org.junit.Assert.assertEquals("dialog", GenshinSkipEngine.SceneCaptureCategory.DIALOG.folderName)
+        org.junit.Assert.assertEquals("non_dialog", GenshinSkipEngine.SceneCaptureCategory.NON_DIALOG.folderName)
+        org.junit.Assert.assertEquals("pickup", GenshinSkipEngine.SceneCaptureCategory.PICKUP.folderName)
+
+        val telemetry = GenshinSkipEngine.SceneTelemetry(
+            timestamp = 1796000000L,
+            gamePackage = "com.miHoYo.GenshinImpact",
+            width = 2460,
+            height = 1080,
+            safeWidth = 1920L,
+            pillarbox = 270L,
+            xMin = 300L,
+            xMax = 750L,
+            yRow = 50L,
+            sliceBytes = 1000L,
+            matchingPixels = 100,
+            thresholdRequired = 80,
+            dialogueDeclared = false,
+            mode = "PAUSED",
+            sceneType = GenshinSkipEngine.SceneType.NPC_SERVICE_MENU.name,
+            userLabel = GenshinSkipEngine.SceneCaptureCategory.NON_DIALOG.name
+        )
+        val json = telemetry.toJson()
+        assertTrue(json.contains("\"scene_type\": \"NPC_SERVICE_MENU\""))
+        assertTrue(json.contains("\"user_label\": \"NON_DIALOG\""))
+    }
 }

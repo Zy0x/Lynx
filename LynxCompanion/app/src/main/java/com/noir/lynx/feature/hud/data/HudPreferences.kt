@@ -40,6 +40,9 @@ data class HudPreferences(
     val autoSkipEnabled: Boolean = false,
     val autoSkipSpeedMs: Long = 200L,
     val autoSkipChoiceBottom: Boolean = false,
+    val autoSkipChoiceRank: Int = 1,
+    val autoPickupEnabled: Boolean = false,
+    val autoPickupCollectAll: Boolean = true,
     val autoSkipNarration: Boolean = true,
     val autoSkipHaptic: Boolean = true,
     val autoSkipManualTimeoutSec: Int = 60,
@@ -90,6 +93,15 @@ class HudPreferencesStore(context: Context) {
         val autoSkip = prefs.getBoolean("hud_autoskip_enabled", false)
         val autoSkipSpeed = prefs.getLong("hud_autoskip_speed_ms", 200L).coerceIn(45L, 600L)
         val autoSkipBottom = prefs.getBoolean("hud_autoskip_choice_bottom", false)
+        val autoSkipChoiceRank = if (prefs.contains("hud_autoskip_choice_rank")) {
+            prefs.getInt("hud_autoskip_choice_rank", 1).coerceIn(0, 5)
+        } else if (autoSkipBottom) {
+            0
+        } else {
+            1
+        }
+        val autoPickupEnabled = prefs.getBoolean("hud_autoskip_auto_pickup", false)
+        val autoPickupCollectAll = prefs.getBoolean("hud_autoskip_pickup_collect_all", true)
         val autoSkipNarration = prefs.getBoolean("hud_autoskip_narration", true)
         val autoSkipHaptic = prefs.getBoolean("hud_autoskip_haptic", true)
         val autoSkipManualTimeout = prefs.getInt("hud_autoskip_manual_timeout_sec", 60).coerceIn(15, 300)
@@ -116,7 +128,7 @@ class HudPreferencesStore(context: Context) {
         val timerPresets = parseTimerPresetsCsv(prefs.getString("hud_timer_presets_csv", null))
         return HudPreferences(
             pinned, selected, floating, engine, preset, wPct, hPct, dock, sizes,
-            autoSkip, autoSkipSpeed, autoSkipBottom,
+            autoSkip, autoSkipSpeed, autoSkipBottom, autoSkipChoiceRank, autoPickupEnabled, autoPickupCollectAll,
             autoSkipNarration, autoSkipHaptic, autoSkipManualTimeout, autoSkipCustomPackages,
             glowEnabled, glowColorIndex, floatingMaxWindows, floatingShowToolbar,
             touchEsports, touchSampling, netTurbo, netCellular, netTcp,
@@ -210,7 +222,26 @@ class HudPreferencesStore(context: Context) {
     }
 
     fun setAutoSkipChoiceBottom(bottom: Boolean) {
-        prefs.edit().putBoolean("hud_autoskip_choice_bottom", bottom).apply()
+        prefs.edit()
+            .putBoolean("hud_autoskip_choice_bottom", bottom)
+            .putInt("hud_autoskip_choice_rank", if (bottom) 0 else 1)
+            .apply()
+    }
+
+    fun setAutoSkipChoiceRank(rank: Int) {
+        val clamped = rank.coerceIn(0, 5)
+        prefs.edit()
+            .putInt("hud_autoskip_choice_rank", clamped)
+            .putBoolean("hud_autoskip_choice_bottom", clamped == 0)
+            .apply()
+    }
+
+    fun setAutoPickupEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("hud_autoskip_auto_pickup", enabled).apply()
+    }
+
+    fun setAutoPickupCollectAll(enabled: Boolean) {
+        prefs.edit().putBoolean("hud_autoskip_pickup_collect_all", enabled).apply()
     }
 
     fun setAutoSkipNarration(enabled: Boolean) {

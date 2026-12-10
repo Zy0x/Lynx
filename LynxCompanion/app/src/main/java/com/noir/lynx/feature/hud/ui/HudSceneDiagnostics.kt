@@ -1,7 +1,8 @@
 package com.noir.lynx.feature.hud.ui
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -22,9 +23,14 @@ import com.noir.lynx.feature.hud.autoskip.GenshinSkipEngine
 
 @Composable
 internal fun HudSceneDiagnostics(
-    enabled: Boolean, isPaused: Boolean, isTappingLive: Boolean,
-    onSnapshotScene: () -> Unit, sceneResult: GenshinSkipEngine.SceneSnapshotResult?
+    enabled: Boolean,
+    isPaused: Boolean,
+    isTappingLive: Boolean,
+    onSnapshotScene: (GenshinSkipEngine.SceneCaptureCategory) -> Unit,
+    sceneResult: GenshinSkipEngine.SceneSnapshotResult?
 ) {
+    var selectedCategory by rememberSaveable { mutableStateOf(GenshinSkipEngine.SceneCaptureCategory.NON_DIALOG) }
+
     HudExpandableSection(
         title = hudString(R.string.hud_tool_scene_title),
         detail = hudString(if (isPaused) R.string.hud_skip_paused else if (isTappingLive) R.string.hud_skip_running else R.string.hud_skip_standby),
@@ -33,9 +39,24 @@ internal fun HudSceneDiagnostics(
     ) {
         if (enabled) {
             Spacer(modifier = Modifier.height(6.dp))
+            val categories = listOf(
+                GenshinSkipEngine.SceneCaptureCategory.DIALOG to hudString(R.string.hud_tool_scene_cat_dialog),
+                GenshinSkipEngine.SceneCaptureCategory.NON_DIALOG to hudString(R.string.hud_tool_scene_cat_nondialog),
+                GenshinSkipEngine.SceneCaptureCategory.PICKUP to hudString(R.string.hud_tool_scene_cat_pickup)
+            )
+            HudAdaptiveGrid(categories.map { it.second }, maximum = 3) { i ->
+                val (cat, label) = categories[i]
+                HudChoice(
+                    label = label,
+                    selected = selectedCategory == cat,
+                    onClick = { selectedCategory = cat },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
             HudAction(
-                label = hudString(R.string.hud_tool_scene_capture),
-                onClick = onSnapshotScene,
+                label = "${hudString(R.string.hud_tool_scene_capture)} (${categories.first { it.first == selectedCategory }.second})",
+                onClick = { onSnapshotScene(selectedCategory) },
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -76,6 +97,7 @@ internal fun HudSceneDiagnostics(
                                     GenshinSkipEngine.SceneType.STANDARD_DIALOGUE.name -> hudString(R.string.hud_autoskip_scene_type_standard)
                                     GenshinSkipEngine.SceneType.BLACK_INTERSTITIAL.name -> hudString(R.string.hud_autoskip_scene_type_black)
                                     GenshinSkipEngine.SceneType.SPECIAL_NARRATION.name -> hudString(R.string.hud_autoskip_scene_type_special)
+                                    GenshinSkipEngine.SceneType.NPC_SERVICE_MENU.name -> hudString(R.string.hud_tool_scene_npc)
                                     GenshinSkipEngine.SceneType.WHITE_LOADING.name -> hudString(R.string.hud_autoskip_scene_type_loading)
                                     GenshinSkipEngine.SceneType.OPEN_WORLD.name,
                                     GenshinSkipEngine.SceneType.START_SCREEN.name -> hudString(R.string.hud_autoskip_scene_type_openworld)
@@ -109,8 +131,9 @@ internal fun HudSceneDiagnostics(
                             color = HudMuted,
                             fontSize = 10.sp
                         )
+                        val folderTag = sceneResult.telemetry.userLabel.takeIf { it.isNotBlank() }?.let { "[$it] " } ?: ""
                         Text(
-                            text = "${sceneResult.baseName}_full.png",
+                            text = "$folderTag${sceneResult.baseName}_full.png",
                             color = HudMuted.copy(alpha = 0.7f),
                             fontSize = 9.sp,
                             fontFamily = FontFamily.Monospace,

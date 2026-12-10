@@ -45,6 +45,7 @@ object GenshinSkipEngine {
         STANDARD_DIALOGUE,
         BLACK_INTERSTITIAL,
         SPECIAL_NARRATION,
+        NPC_SERVICE_MENU,
         WHITE_LOADING,
         OPEN_WORLD,
         START_SCREEN;
@@ -52,6 +53,18 @@ object GenshinSkipEngine {
         val isSkippableDialogue: Boolean
             get() = this == STANDARD_DIALOGUE || this == BLACK_INTERSTITIAL || this == SPECIAL_NARRATION
     }
+
+    enum class SceneCaptureCategory(val folderName: String, val displayLabel: String) {
+        DIALOG("dialog", "Dialog"),
+        NON_DIALOG("non_dialog", "Non-Dialog"),
+        PICKUP("pickup", "Pick-Up")
+    }
+
+    data class FrameVisionResult(
+        val classification: SceneClassification,
+        val choices: GenshinChoiceAndPickupVision.ChoiceScanResult = GenshinChoiceAndPickupVision.ChoiceScanResult(emptyList()),
+        val pickups: GenshinChoiceAndPickupVision.PickupScanResult = GenshinChoiceAndPickupVision.PickupScanResult(emptyList(), 0)
+    )
 
     data class SceneClassification(
         val sceneType: SceneType,
@@ -270,8 +283,131 @@ object GenshinSkipEngine {
         isBgra: Boolean = false
     ): DialogueHeaderMetrics = GenshinDialogueVision.evaluateDialogueHeaderBand(bandBytes, spec, isBgra)
 
+    fun calculateHeaderOpacityBand(frameWidth: Int, frameHeight: Int) =
+        GenshinChoiceAndPickupVision.calculateHeaderOpacityBand(frameWidth, frameHeight)
+
+    fun evaluateHeaderOpacity(
+        bandBytes: ByteArray,
+        spec: GenshinChoiceAndPickupVision.HeaderOpacityBandSpec,
+        isBgra: Boolean = false
+    ) = GenshinChoiceAndPickupVision.evaluateHeaderOpacity(bandBytes, spec, isBgra)
+
+    fun calculateMidSceneBand(frameWidth: Int, frameHeight: Int) =
+        GenshinChoiceAndPickupVision.calculateMidSceneBand(frameWidth, frameHeight)
+
     fun calculateBottomSceneBand(frameWidth: Int, frameHeight: Int): BottomSceneBandSpec =
         GenshinBottomSceneVision.calculateBottomSceneBand(frameWidth, frameHeight)
+
+    fun calculateExpandedBottomSceneBand(frameWidth: Int, frameHeight: Int): BottomSceneBandSpec =
+        GenshinBottomSceneVision.calculateExpandedBottomSceneBand(frameWidth, frameHeight)
+
+    fun evaluateBottomDialogueAnchor(
+        bandBytes: ByteArray,
+        spec: BottomSceneBandSpec,
+        isBgra: Boolean = false
+    ) = GenshinChoiceAndPickupVision.evaluateBottomDialogueAnchor(bandBytes, spec, isBgra)
+
+    /**
+     * Unified V5 multi-topology classifier calibrated across 60+ real Genshin captures:
+     * separates standard/dimmed dialogues, black interstitials, CG narrations, asymmetric
+     * NPC service menus, full-screen menus, open world, and loading/start screens.
+     */
+    fun classifySceneV5(
+        frameWidth: Int,
+        frameHeight: Int,
+        headerMetrics: DialogueHeaderMetrics,
+        headerOpacity: GenshinChoiceAndPickupVision.HeaderOpacityMetrics,
+        bottomMetrics: BottomSceneMetrics,
+        bottomAnchor: GenshinChoiceAndPickupVision.BottomDialogueAnchorMetrics
+    ): SceneClassification {
+        val w = max(frameWidth, frameHeight).coerceAtLeast(1280)
+        val h = min(frameWidth, frameHeight).coerceAtLeast(720)
+        val uiScaleH = min(h.toFloat(), w.toFloat() * 9f / 16f)
+        val s = uiScaleH / 1080f
+        val scaleSq = max(0.45f, s * s)
+
+        if (frameWidth < frameHeight) {
+            return SceneClassification(SceneType.OPEN_WORLD, 0.95f, 0, 0, 0f, 0f)
+        }
+        if (bottomMetrics.hasOpenWorldHpBar) {
+            return SceneClassification(
+                SceneType.OPEN_WORLD, 0.99f,
+                headerMetrics.peakDiscCreamMatches, bottomMetrics.promptGoldPixels,
+                headerMetrics.blackRatio, headerMetrics.whiteRatio
+            )
+        }
+        if (headerMetrics.whiteRatio > 0.95f) {
+            return SceneClassification(
+                SceneType.WHITE_LOADING, 0.99f,
+                headerMetrics.peakDiscCreamMatches, 0,
+                headerMetrics.blackRatio, headerMetrics.whiteRatio
+            )
+        }
+        if (headerMetrics.blackRatio >= 0.80f && bottomMetrics.isConfirmedBlackInterstitial) {
+            return SceneClassification(
+                SceneType.BLACK_INTERSTITIAL, 0.99f,
+                headerMetrics.peakDiscCreamMatches,
+                bottomMetrics.promptGoldPixels + bottomMetrics.diamondGoldPixels,
+                headerMetrics.blackRatio, headerMetrics.whiteRatio
+            )
+        }
+        if (bottomMetrics.isConfirmedSpecialNarration) {
+            return SceneClassification(
+                SceneType.SPECIAL_NARRATION, 0.98f,
+                headerMetrics.peakDiscCreamMatches,
+                bottomMetrics.promptGoldPixels + bottomMetrics.diamondGoldPixels,
+                headerMetrics.blackRatio, headerMetrics.whiteRatio
+            )
+        }
+        if (headerOpacity.isAsymmetricNpcServiceMenu) {
+            return SceneClassification(
+                SceneType.NPC_SERVICE_MENU, 0.98f,
+                headerMetrics.peakDiscCreamMatches, 0,
+                headerMetrics.blackRatio, headerMetrics.whiteRatio
+            )
+        }
+
+        val hasBrightHeaderButtons = headerOpacity.autoCreamPixels >= (1000f * scaleSq).toInt() &&
+            headerOpacity.rightCreamPixels >= (1000f * scaleSq).toInt()
+        val hasBrightCorroboratedDiscs = headerMetrics.alignedPairCount >= 1 ||
+            headerMetrics.splitPairCount >= 1 ||
+            (headerMetrics.discCount >= 3 &&
+                bottomAnchor.speakerGoldRows in (25f * s).toInt()..(38f * s).toInt() &&
+                bottomAnchor.speakerGoldPixels >= (800f * scaleSq).toInt())
+
+        if (!bottomAnchor.isBrightFullscreenMenu && hasBrightHeaderButtons && hasBrightCorroboratedDiscs) {
+            return SceneClassification(
+                SceneType.STANDARD_DIALOGUE, 0.99f,
+                headerMetrics.peakDiscCreamMatches, bottomMetrics.diamondGoldPixels,
+                headerMetrics.blackRatio, headerMetrics.whiteRatio
+            )
+        }
+
+        if (!bottomAnchor.isBrightFullscreenMenu &&
+            headerOpacity.dimmedDiscCount >= 4 &&
+            bottomAnchor.isDimmedDialogueConfirmed
+        ) {
+            return SceneClassification(
+                SceneType.STANDARD_DIALOGUE, 0.97f,
+                headerMetrics.peakDiscCreamMatches, bottomMetrics.diamondGoldPixels,
+                headerMetrics.blackRatio, headerMetrics.whiteRatio
+            )
+        }
+
+        if (headerMetrics.whiteRatio > 0.85f) {
+            return SceneClassification(
+                SceneType.WHITE_LOADING, 0.95f,
+                headerMetrics.peakDiscCreamMatches, 0,
+                headerMetrics.blackRatio, headerMetrics.whiteRatio
+            )
+        }
+
+        return SceneClassification(
+            SceneType.OPEN_WORLD, 0.95f,
+            headerMetrics.peakDiscCreamMatches, bottomMetrics.promptGoldPixels,
+            headerMetrics.blackRatio, headerMetrics.whiteRatio
+        )
+    }
 
     fun evaluateBottomSceneBand(
         bandBytes: ByteArray,
@@ -352,7 +488,8 @@ object GenshinSkipEngine {
         val sceneType: String = SceneType.UNKNOWN.name,
         val goldMatches: Int = 0,
         val blackRatio: Float = 0f,
-        val whiteRatio: Float = 0f
+        val whiteRatio: Float = 0f,
+        val userLabel: String = ""
     ) {
         fun toJson(): String {
             return """
@@ -380,7 +517,8 @@ object GenshinSkipEngine {
                     "scene_type": "$sceneType",
                     "gold_matches": $goldMatches,
                     "black_ratio": $blackRatio,
-                    "white_ratio": $whiteRatio
+                    "white_ratio": $whiteRatio,
+                    "user_label": "$userLabel"
                   },
                   "hud_state": {
                     "mode": "$mode"
@@ -405,7 +543,8 @@ object GenshinSkipEngine {
         packageName: String,
         mode: String,
         matchingPixels: Int,
-        sceneClassification: SceneClassification? = null
+        sceneClassification: SceneClassification? = null,
+        category: SceneCaptureCategory? = null
     ): SceneSnapshotResult? {
         val width = max(screenWidth, screenHeight).coerceAtLeast(1280)
         val height = min(screenWidth, screenHeight).coerceAtLeast(720)
@@ -419,8 +558,13 @@ object GenshinSkipEngine {
         val declared = sceneClassification?.sceneType?.isSkippableDialogue
             ?: (matchingPixels >= threshold)
 
-        val dir = File("/sdcard/Lynx/scenes").apply { if (!exists()) mkdirs() }
-        val targetDir = if (dir.canWrite()) dir else context.getExternalFilesDir("scenes") ?: dir
+        val baseRoot = File("/sdcard/Lynx/scenes")
+        val subDir = if (category != null) File(baseRoot, category.folderName) else baseRoot
+        val dir = subDir.apply { if (!exists()) mkdirs() }
+        val targetDir = if (dir.canWrite()) dir else {
+            val ext = context.getExternalFilesDir("scenes") ?: dir
+            if (category != null) File(ext, category.folderName).apply { if (!exists()) mkdirs() } else ext
+        }
         if (!targetDir.exists()) targetDir.mkdirs()
 
         val sdf = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
@@ -428,13 +572,14 @@ object GenshinSkipEngine {
         val fullFile = File(targetDir, "${baseName}_full.png")
         val jsonFile = File(targetDir, "${baseName}_telemetry.json")
 
-        Shell.cmd("screencap -p '${fullFile.absolutePath}'").exec()
+        Shell.cmd("mkdir -p '${targetDir.absolutePath}' && screencap -p '${fullFile.absolutePath}'").exec()
 
         val sceneTypeStr = sceneClassification?.sceneType?.name
             ?: if (declared) SceneType.STANDARD_DIALOGUE.name else SceneType.UNKNOWN.name
         val goldMatches = sceneClassification?.goldMatches ?: 0
         val blackRatio = sceneClassification?.blackRatio ?: 0f
         val whiteRatio = sceneClassification?.whiteRatio ?: 0f
+        val userLabelStr = category?.name ?: ""
 
         val telemetry = SceneTelemetry(
             timestamp = System.currentTimeMillis(),
@@ -454,7 +599,8 @@ object GenshinSkipEngine {
             sceneType = sceneTypeStr,
             goldMatches = goldMatches,
             blackRatio = blackRatio,
-            whiteRatio = whiteRatio
+            whiteRatio = whiteRatio,
+            userLabel = userLabelStr
         )
         val jsonContent = telemetry.toJson().replace("'", "'\\''")
         Shell.cmd("echo '$jsonContent' > '${jsonFile.absolutePath}' && chmod 666 '${fullFile.absolutePath}' '${jsonFile.absolutePath}'").exec()

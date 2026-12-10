@@ -93,6 +93,7 @@ class HudController(private val context: Context, private val scope: CoroutineSc
     val skipRunner = GenshinSkipRunner(context, scope)
     val autoSkipMode = skipRunner.currentMode
     val autoSkipExecuting = skipRunner.isTappingLive
+    val isPickingUp = skipRunner.isPickingUpLive
     val isSkipping = skipRunner.isSkipping
     val isPaused = skipRunner.isPaused
 
@@ -413,7 +414,10 @@ class HudController(private val context: Context, private val scope: CoroutineSc
 
     val lastSceneSnapshot = MutableStateFlow<GenshinSkipEngine.SceneSnapshotResult?>(null)
 
-    fun triggerSceneSnapshot(onSaved: ((String) -> Unit)? = null) {
+    fun triggerSceneSnapshot(
+        category: GenshinSkipEngine.SceneCaptureCategory? = GenshinSkipEngine.SceneCaptureCategory.NON_DIALOG,
+        onSaved: ((String) -> Unit)? = null
+    ) {
         scope.launch(Dispatchers.IO) {
             val pkg = currentPackage ?: skipContext?.pkg ?: "unknown"
             val mode = skipRunner.currentMode.value.name
@@ -427,7 +431,8 @@ class HudController(private val context: Context, private val scope: CoroutineSc
                 packageName = pkg,
                 mode = mode,
                 matchingPixels = if (isNarrationScene) scene.goldMatches else scene.dialogueMatches,
-                sceneClassification = scene
+                sceneClassification = scene,
+                category = category
             )
             withContext(Dispatchers.Main) {
                 lastSceneSnapshot.value = result
@@ -460,7 +465,10 @@ class HudController(private val context: Context, private val scope: CoroutineSc
             skipNarrationScreens = state.prefs.autoSkipNarration,
             hapticEnabled = state.prefs.autoSkipHaptic,
             manualTimeoutSec = state.prefs.autoSkipManualTimeoutSec,
-            customPackages = state.prefs.autoSkipCustomPackages
+            customPackages = state.prefs.autoSkipCustomPackages,
+            choiceRank = state.prefs.autoSkipChoiceRank,
+            autoPickupEnabled = state.prefs.autoPickupEnabled,
+            autoPickupCollectAll = state.prefs.autoPickupCollectAll
         )
     }
 

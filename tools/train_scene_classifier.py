@@ -434,9 +434,236 @@ def classify(feat):
     return "OPEN_WORLD", 0.95, "suppress_0_tap (Siaga Hening)"
 
 
+def classify_dialog_choice_and_extras(arr, feat):
+    h, w, _ = arr.shape
+    ui_h = min(float(h), float(w) * 9.0 / 16.0)
+    s = ui_h / 1080.0
+
+    # 1. Header Asymmetric NPC Service Menu Check + Dimmed Luminance Ring Discs
+    hy1 = max(0, min(h - 2, int(ui_h * 26.0 / 1080.0)))
+    hy2 = max(hy1 + 4, min(h, int(ui_h * 84.0 / 1080.0)))
+    a_sub = arr[hy1:hy2, int(w * 0.018):int(w * 0.080)].astype(int)
+    r_sub = arr[hy1:hy2, int(w * 0.095):int(w * 0.230)].astype(int)
+
+    def cream_cnt(b):
+        if b.size == 0:
+            return 0
+        return int((
+            (b[:, :, 0] >= 196) & (b[:, :, 0] <= 252) &
+            (b[:, :, 1] >= 190) & (b[:, :, 1] <= 248) &
+            (b[:, :, 2] >= 175) & (b[:, :, 2] <= 238) &
+            (b[:, :, 0] >= b[:, :, 1]) & (b[:, :, 1] >= b[:, :, 2]) &
+            ((b[:, :, 0] - b[:, :, 2]) >= 6) & ((b[:, :, 0] - b[:, :, 2]) <= 40)
+        ).sum())
+
+    auto_cream = cream_cnt(a_sub)
+    right_cream = cream_cnt(r_sub)
+    is_npc_service = (right_cream >= int(1500 * s * s)) and (auto_cream < int(300 * s * s))
+
+    diam = max(22.0, ui_h * 46.0 / 1080.0)
+    rad = diam * 0.5
+    hdr_h = min(h, max(hy2 + 2, int(ui_h * 100.0 / 1080.0)))
+    hdr_w = min(w, int(w * 0.26))
+    luma_hdr = (
+        0.299 * arr[0:hdr_h, 0:hdr_w, 0] +
+        0.587 * arr[0:hdr_h, 0:hdr_w, 1] +
+        0.114 * arr[0:hdr_h, 0:hdr_w, 2]
+    )
+    dim_xs = []
+    cy_lo = max(int(rad) + 1, int(ui_h * 44.0 / 1080.0))
+    cy_hi = min(hdr_h - int(rad) - 2, int(ui_h * 68.0 / 1080.0))
+    cx_lo = max(int(rad * 1.2) + 1, int(w * 0.022))
+    cx_hi = min(hdr_w - int(rad * 1.2) - 2, int(w * 0.220))
+    step_x = max(2, int(diam / 10.0))
+    step_y = max(2, int(diam / 12.0))
+    ring_pts = [(0.72, 0), (-0.72, 0), (0, 0.72), (0, -0.72), (0.52, 0.52), (-0.52, 0.52), (0.52, -0.52), (-0.52, -0.52)]
+    core_pts = [(0, 0), (0.25, 0), (-0.25, 0), (0, 0.25), (0, -0.25)]
+    out_pts = [(-1.18, -1.18), (1.18, -1.18), (-1.18, 1.18), (1.18, 1.18)]
+    for cx in range(cx_lo, cx_hi + 1, step_x):
+        best_sc = 0.0
+        for cy in range(cy_lo, cy_hi + 1, step_y):
+            r_vals = [luma_hdr[int(cy + dy * rad), int(cx + dx * rad)] for dx, dy in ring_pts]
+            c_vals = [luma_hdr[int(cy + dy * rad), int(cx + dx * rad)] for dx, dy in core_pts]
+            o_vals = [luma_hdr[int(cy + dy * rad), int(cx + dx * rad)] for dx, dy in out_pts]
+            rm, cm, om = sum(r_vals) / 8.0, sum(c_vals) / 5.0, sum(o_vals) / 4.0
+            r_std = float(np.std(r_vals))
+            if (rm - om) >= 10.0 and (rm - cm) >= 5.0 and r_std <= 26.0:
+                sc = (rm - om) + (rm - cm)
+                if sc > best_sc:
+                    best_sc = sc
+        if best_sc > 0.0 and (not dim_xs or (cx - dim_xs[-1]) >= int(diam * 0.9)):
+            dim_xs.append(cx)
+
+    # 2. Bottom Speaker Name + Dark Subtitle Band Corroboration (y=68%..94% H)
+    sy1, sy2 = int(h * 0.68), int(h * 0.88)
+    sx1, sx2 = int(w * 0.42), int(w * 0.58)
+    sp = arr[sy1:sy2, sx1:sx2].astype(int)
+    sr, sg, sb = sp[:, :, 0], sp[:, :, 1], sp[:, :, 2]
+    spk_mask = (sr >= 185) & (sg >= 145) & (sg <= 235) & (sb <= 115) & (sr >= sg) & ((sr - sb) >= 85)
+    spk_px = int(spk_mask.sum())
+    spk_rows = int((spk_mask.sum(axis=1) >= max(4, int(6 * s))).sum())
+
+    sub_y1, sub_y2 = int(h * 0.74), int(h * 0.94)
+    sub_x1, sub_x2 = int(w * 0.22), int(w * 0.78)
+    sub = arr[sub_y1:sub_y2, sub_x1:sub_x2].astype(int)
+    sub_mx = sub.max(axis=2)
+    sub_mn = sub.min(axis=2)
+    sub_white = (sub_mx >= 210) & ((sub_mx - sub_mn) <= 35)
+    sub_luma = 0.299 * sub[:, :, 0] + 0.587 * sub[:, :, 1] + 0.114 * sub[:, :, 2]
+    dark_bg_frac = float((sub_luma < 95).mean())
+    sub_white_rows = int((sub_white.sum(axis=1) >= max(12, int(20 * s))).sum())
+    is_bright_fullscreen_menu = (sub_white_rows >= int(150 * s)) or (dark_bg_frac < 0.30)
+
+    # 3. Classify using V5 rules
+    hdr = feat["header_2d"]
+    bot = feat["bottom_scene"]
+    if w < h:
+        scene, conf, act = "OPEN_WORLD", 0.95, "suppress_0_tap (portrait)"
+    elif bot["has_hp_bar"]:
+        scene, conf, act = "OPEN_WORLD", 0.99, "suppress_0_tap (HP Bar Active)"
+    elif hdr["white_ratio"] > 0.95:
+        scene, conf, act = "WHITE_LOADING", 0.99, "suppress_0_tap"
+    elif hdr["black_ratio"] >= 0.80 and bot["margin_black_ratio"] >= 0.80 and (bot["has_prompt_text"] or (bot["has_diamond"] and bot["prompt_gold_pixels"] >= 30)):
+        scene, conf, act = "BLACK_INTERSTITIAL", 0.99, "tap_prompt_target"
+    elif bot["has_prompt_text"] and bot["has_diamond"]:
+        scene, conf, act = "SPECIAL_NARRATION", 0.98, "tap_prompt_target (CG Cutscene)"
+    elif is_npc_service:
+        scene, conf, act = "NPC_SERVICE_MENU", 0.98, "suppress_0_tap (NPC Menu)"
+    elif (not is_bright_fullscreen_menu) and auto_cream >= int(1000 * s * s) and right_cream >= int(1000 * s * s) and (
+        hdr["aligned_pairs"] >= 1 or hdr["split_pairs"] >= 1 or (hdr["disc_count"] >= 3 and int(25 * s) <= spk_rows <= int(38 * s) and spk_px >= int(800 * s * s))
+    ):
+        scene, conf, act = "STANDARD_DIALOGUE", 0.99, "advance_and_choices (V5 bright header)"
+    elif (not is_bright_fullscreen_menu) and len(dim_xs) >= 4 and int(25 * s) <= spk_rows <= int(38 * s) and spk_px >= int(800 * s * s) and sub_white_rows >= int(15 * s) and dark_bg_frac >= 0.35:
+        scene, conf, act = "STANDARD_DIALOGUE", 0.97, "advance_and_choices (V5 dimmed + speaker)"
+    elif hdr["white_ratio"] > 0.85:
+        scene, conf, act = "WHITE_LOADING", 0.95, "suppress_0_tap"
+    else:
+        mean_rgb = feat["global"]["mean_rgb"]
+        if 25 <= mean_rgb[0] <= 45 and 55 <= mean_rgb[1] <= 95 and 95 <= mean_rgb[2] <= 170:
+            scene, conf, act = "START_SCREEN", 0.95, "suppress_0_tap"
+        else:
+            scene, conf, act = "OPEN_WORLD", 0.95, "suppress_0_tap (Siaga Hening)"
+
+    # 4. Right-Side Ranked Choice Pills (only when STANDARD_DIALOGUE)
+    choice_ys = []
+    if scene == "STANDARD_DIALOGUE":
+        ix1, ix2 = int(w * 0.622), int(w * 0.640)
+        tx1, tx2 = int(w * 0.644), int(w * 0.820)
+        cy_top, cy_bot = int(h * 0.20), int(h * 0.73)
+        ic_roi = arr[cy_top:cy_bot, ix1:ix2].astype(int)
+        ic_mx = ic_roi.max(axis=2); ic_mn = ic_roi.min(axis=2)
+        ic_w = (ic_mx >= 195) & ((ic_mx - ic_mn) <= 45)
+        bg_roi = arr[cy_top:cy_bot, int(w * 0.635):int(w * 0.800)]
+        bg_luma = 0.299 * bg_roi[:, :, 0] + 0.587 * bg_roi[:, :, 1] + 0.114 * bg_roi[:, :, 2]
+        row_ok = (ic_w.sum(axis=1) >= max(4, int(5 * s))) & ((bg_luma < 90).mean(axis=1) >= 0.48)
+        bands = []
+        in_b = False; sy = 0
+        for i, ok in enumerate(row_ok):
+            if ok and not in_b:
+                in_b = True; sy = i
+            elif not ok and in_b:
+                in_b = False
+                if i - sy >= int(9 * s):
+                    bands.append((cy_top + sy, cy_top + i))
+        if in_b and len(row_ok) - sy >= int(9 * s):
+            bands.append((cy_top + sy, cy_top + len(row_ok)))
+        merged = []
+        for a, b in bands:
+            if merged and a - merged[-1][1] <= int(14 * s):
+                merged[-1] = (merged[-1][0], b)
+            else:
+                merged.append((a, b))
+        for a, b in merged:
+            span = b - a
+            if not (int(9 * s) <= span <= int(24 * s)):
+                continue
+            cy = (a + b) // 2
+            tr = arr[max(0, cy - int(18 * s)):min(h, cy + int(18 * s)), tx1:tx2].astype(int)
+            tw = int(((tr.max(axis=2) >= 205) & ((tr.max(axis=2) - tr.min(axis=2)) <= 35)).sum())
+            ic_box = int(ic_w[(a - cy_top):(b - cy_top), :].sum())
+            if tw >= int(600 * s * s) and ic_box >= int(180 * s * s):
+                choice_ys.append(cy)
+
+    # 5. Open-World Auto Pick-Up Loot Detector (only when OPEN_WORLD with active HP bar)
+    loot_ys = []
+    nonloot_prompts = 0
+    if scene == "OPEN_WORLD" and bot["has_hp_bar"]:
+        px1, px2 = int(w * 0.620), int(w * 0.750)
+        ix1, ix2 = int(w * 0.596), int(w * 0.622)
+        py1, py2 = int(h * 0.26), int(h * 0.74)
+        sub_t = arr[py1:py2, px1:px2]
+        wt = (
+            (sub_t[:, :, 0] >= 210) & (sub_t[:, :, 1] >= 210) & (sub_t[:, :, 2] >= 210) &
+            (np.abs(sub_t[:, :, 0].astype(int) - sub_t[:, :, 2].astype(int)) <= 25)
+        )
+        row_wt = wt.sum(axis=1)
+        bands = []
+        in_b = False; sy = 0
+        for i, c in enumerate(row_wt):
+            if c >= max(8, int(12 * s)) and not in_b:
+                in_b = True; sy = i
+            elif c < max(8, int(12 * s)) and in_b:
+                in_b = False
+                if i - sy >= max(10, int(12 * s)):
+                    bands.append((py1 + sy, py1 + i))
+        if in_b and len(row_wt) - sy >= max(10, int(12 * s)):
+            bands.append((py1 + sy, py1 + len(row_wt)))
+        merged = []
+        for y1, y2 in bands:
+            if merged and y1 - merged[-1][1] <= int(14 * s):
+                merged[-1] = (merged[-1][0], y2)
+            else:
+                merged.append((y1, y2))
+        for y1, y2 in merged:
+            if (y2 - y1) > int(55 * s):
+                continue
+            cy = (y1 + y2) // 2
+            bg = arr[max(0, cy - int(28 * s)):max(1, cy - int(19 * s)), px1:px1 + int(110 * s)].mean(axis=(0, 1))
+            if not (22 <= bg[0] <= 78 and 28 <= bg[1] <= 88 and 32 <= bg[2] <= 95 and bg[2] >= bg[0] - 8):
+                continue
+            ic = arr[max(0, cy - int(24 * s)):min(h, cy + int(24 * s)), ix1:ix2].astype(int)
+            imx = ic.max(axis=2); imn = ic.min(axis=2); isat = imx - imn
+            b_tot = int((imx >= 180).sum())
+            mw = int(((imx >= 210) & (isat <= 18)).sum())
+            cpx = int(((imx >= 140) & (isat >= 35)).sum())
+            if b_tot < int(150 * s * s) and cpx < int(150 * s * s):
+                continue
+            mw_ratio = mw / max(1, b_tot)
+            if cpx >= int(140 * s * s) and mw_ratio < 0.45:
+                loot_ys.append(cy)
+            else:
+                nonloot_prompts += 1
+
+    return {
+        "scene_type": scene,
+        "confidence": conf,
+        "recommended_action": act,
+        "v5": {
+            "auto_cream": auto_cream,
+            "right_cream": right_cream,
+            "is_npc_service": is_npc_service,
+            "dimmed_discs": len(dim_xs),
+            "speaker_gold_px": spk_px,
+            "speaker_gold_rows": spk_rows,
+            "subtitle_white_rows": sub_white_rows,
+            "dark_bg_frac": round(dark_bg_frac, 3),
+            "is_bright_fullscreen_menu": is_bright_fullscreen_menu,
+            "choice_ys": choice_ys,
+            "loot_ys": loot_ys,
+            "nonloot_prompts": nonloot_prompts,
+        }
+    }
+
+
 def run_suite(extra_dirs=None, generate_md=True):
+    search_dirs = [
+        SCENES_DIR,
+        os.path.join(SCENES_DIR, "dialog"),
+        os.path.join(SCENES_DIR, "non_dialog"),
+        os.path.join(SCENES_DIR, "pickup"),
+    ] + (extra_dirs or [])
     seen = {}
-    for d in [SCENES_DIR] + (extra_dirs or []):
+    for d in search_dirs:
         if not os.path.isdir(d):
             continue
         for f in sorted(os.listdir(d)):
@@ -447,21 +674,58 @@ def run_suite(extra_dirs=None, generate_md=True):
         print(f"No PNG files found in {SCENES_DIR}")
         return
 
-    print(f"Running Lynx Vision AI V4 Classifier on {len(png_files)} scenes...\n")
+    labels_map = {}
+    labels_path = os.path.join(SCENES_DIR, "scene_labels.json")
+    if os.path.isfile(labels_path):
+        with open(labels_path, "r", encoding="utf-8") as lf:
+            for item in json.load(lf).get("scenes", []):
+                labels_map[item["filename"]] = item["category"]
+
+    print(f"Running Lynx Vision AI V5 Classifier on {len(png_files)} scenes...\n")
     results = []
     summary = {}
+    dialog_ok = dialog_tot = pickup_ok = pickup_tot = 0
 
     for p in png_files:
         feat = extract_features(p)
-        stype, conf, action = classify(feat)
-        feat["classification"] = {"scene_type": stype, "confidence": conf, "recommended_action": action}
+        arr = np.array(Image.open(p).convert("RGB"))
+        v5_res = classify_dialog_choice_and_extras(arr, feat)
+        stype = v5_res["scene_type"]
+        conf = v5_res["confidence"]
+        action = v5_res["recommended_action"]
+        feat["classification"] = {
+            "scene_type": stype,
+            "confidence": conf,
+            "recommended_action": action,
+        }
+        feat["v5"] = v5_res["v5"]
         results.append(feat)
         summary[stype] = summary.get(stype, 0) + 1
-        print(f"[{feat['filename']:44s}] -> {stype:20s} (conf: {conf:.2f}) | {action}")
+        gt = labels_map.get(feat["filename"])
+        if gt:
+            dialog_tot += 1
+            pred_dlg = stype in ("STANDARD_DIALOGUE", "BLACK_INTERSTITIAL", "SPECIAL_NARRATION")
+            if pred_dlg == (gt == "dialog"):
+                dialog_ok += 1
+            else:
+                print(f"  [DIALOG_MISMATCH] {feat['filename']} gt={gt} pred={stype}")
+            pickup_tot += 1
+            has_loot = len(v5_res["v5"]["loot_ys"]) > 0
+            if has_loot == (gt == "pickup"):
+                pickup_ok += 1
+            else:
+                print(f"  [PICKUP_MISMATCH] {feat['filename']} gt={gt} loot={v5_res['v5']['loot_ys']}")
+        ch_tag = f" | Choices={len(v5_res['v5']['choice_ys'])}{v5_res['v5']['choice_ys']}" if v5_res["v5"]["choice_ys"] else ""
+        pk_tag = f" | Loot={len(v5_res['v5']['loot_ys'])}{v5_res['v5']['loot_ys']}" if v5_res["v5"]["loot_ys"] else ""
+        print(f"[{feat['filename']:44s}] -> {stype:20s} (conf: {conf:.2f}){ch_tag}{pk_tag}")
 
     print("\n=== Scene Taxonomy Distribution ===")
     for k, v in summary.items():
         print(f"  {k:22s}: {v:2d} scenes ({v/len(png_files)*100:.1f}%)")
+    if dialog_tot:
+        print(f"\n=== V5 Ground-Truth Verification ===")
+        print(f"  Dialog vs Non-Dialog : {dialog_ok}/{dialog_tot} ({100.0*dialog_ok/dialog_tot:.1f}%)")
+        print(f"  Pick-Up vs Non-Loot  : {pickup_ok}/{pickup_tot} ({100.0*pickup_ok/pickup_tot:.1f}%)")
 
     with open(REPORT_JSON, "w", encoding="utf-8") as out:
         json.dump(results, out, indent=2)
@@ -469,20 +733,24 @@ def run_suite(extra_dirs=None, generate_md=True):
 
     if generate_md:
         md_lines = [
-            "# Lynx Vision AI — Scene Training & Calibration Report (V4 Multi-Topology Edition)",
-            f"> Evaluated **{len(png_files)} captured Genshin scenes** across standard dialogues, dimmed cutscene controls, special CG narrations, black interstitials, open world, menus, and start/loading screens.",
+            "# Lynx Vision AI — Scene Training & Calibration Report (V5 Multi-Topology + Choice + Pick-Up Edition)",
+            f"> Evaluated **{len(png_files)} captured Genshin scenes** across standard & dimmed dialogues, ranked multi-choice dialogs, CG narrations, black interstitials, open-world loot pick-ups, NPC prompts/menus, remote game menus, and start/loading screens.",
+            "",
+            f"- **Dialog vs Non-Dialog Accuracy:** `{dialog_ok}/{dialog_tot}` (`{100.0*dialog_ok/max(1,dialog_tot):.1f}%`)",
+            f"- **Auto Pick-Up vs Non-Loot Accuracy:** `{pickup_ok}/{pickup_tot}` (`{100.0*pickup_ok/max(1,pickup_tot):.1f}%`)",
             "",
             "## 1. Classification Summary",
             "| Scene Type | Count | Percentage | Autonomous Action | Vision Signature / Anti-False-Positive Shield |",
             "| :--- | :--- | :--- | :--- | :--- |"
         ]
         action_map = {
-            "STANDARD_DIALOGUE": ("⚡ Fast Cycling (SafeAdvance, Choices, Narration)", "2D Cream Discs (Adjacent + Split/Dimmed Siblings + Autoplay Strokes)"),
+            "STANDARD_DIALOGUE": ("⚡ Fast Cycling (SafeAdvance & Ranked Choices)", "Bright Header Cream + Dimmed Luma Rings + Bottom Speaker Gold/Subtitle Shield"),
             "BLACK_INTERSTITIAL": ("⚡ Prompt Confirmation Tap (Coords Narration)", "Black Header >= 80% + Margins >= 80% + Gold Prompt/Diamond"),
             "SPECIAL_NARRATION": ("⚡ Prompt Confirmation Tap (Coords Narration)", "Multi-Row Amber-Gold Prompt Text + Isolated Centered Diamond + No HP Bar"),
+            "NPC_SERVICE_MENU": ("🛡️ Siaga Hening (0-Tap Suppressed)", "Asymmetric Header (Dimmed Auto + Bright Right Icons) Rejects NPC Service Menus"),
             "WHITE_LOADING": ("🛡️ Siaga Hening (0-Tap Suppressed)", "White Ratio >= 85%"),
             "START_SCREEN": ("🛡️ Siaga Hening (0-Tap Suppressed)", "Celestia Sky Profile & Zero Dialogue Anchors"),
-            "OPEN_WORLD": ("🛡️ Siaga Hening (0-Tap Player Control)", "Active Green HP Bar Shield / Zero Disc Pairs")
+            "OPEN_WORLD": ("🛡️ Siaga Hening / Pick-Up Only", "Active Green HP Bar Shield / Fullscreen Menu Guard")
         }
         for k, v in summary.items():
             act, shield = action_map.get(k, ("0-Tap", "Default Shield"))
@@ -491,18 +759,19 @@ def run_suite(extra_dirs=None, generate_md=True):
         md_lines.extend([
             "",
             "## 2. Per-Scene Telemetry & Features",
-            "| Filename | Group | Predicted Scene | Discs (Adj/Split/Single) | Prompt Gold | Diamond | HP Bar |",
-            "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |"
+            "| Filename | GT Label | Predicted Scene | Discs (Adj/Split/Single/Dim) | Choices | Loot Pills | HP Bar |",
+            "| :--- | :--- | :--- | :--- | :---: | :---: | ---: |"
         ])
         for r in results:
             h2 = r["header_2d"]
             bs = r["bottom_scene"]
+            v5 = r["v5"]
             st = r["classification"]["scene_type"]
-            grp = "DIALOG" if st in ("STANDARD_DIALOGUE", "BLACK_INTERSTITIAL", "SPECIAL_NARRATION") else "NON_DIALOG"
-            disc_info = f"{h2['disc_count']} ({h2['aligned_pairs']}/{h2['split_pairs']}/{int(h2['single_anchored'])})"
+            gt = (labels_map.get(r["filename"]) or ("DIALOG" if st in ("STANDARD_DIALOGUE", "BLACK_INTERSTITIAL", "SPECIAL_NARRATION") else "NON_DIALOG")).upper()
+            disc_info = f"{h2['disc_count']} ({h2['aligned_pairs']}/{h2['split_pairs']}/{int(h2['single_anchored'])}/{v5['dimmed_discs']})"
             md_lines.append(
-                f"| `{r['filename']}` | **{grp}** | **`{st}`** | {disc_info} | "
-                f"{bs['prompt_gold_pixels']} ({bs['prompt_rows']}r) | {bs['diamond_pixels']} | {bs['hp_pixels']} |"
+                f"| `{r['filename']}` | **{gt}** | **`{st}`** | {disc_info} | "
+                f"{len(v5['choice_ys'])} | {len(v5['loot_ys'])} | {bs['hp_pixels']} |"
             )
 
         with open(REPORT_MD, "w", encoding="utf-8") as out_md:

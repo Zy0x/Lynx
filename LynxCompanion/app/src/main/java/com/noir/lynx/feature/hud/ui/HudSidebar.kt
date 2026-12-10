@@ -50,7 +50,7 @@ fun HudSidebar(
     isPaused: Boolean = false,
     isTappingLive: Boolean = false,
     onToggleAutoSkip: () -> Unit = {},
-    onSnapshotScene: () -> Unit = {},
+    onSnapshotScene: (com.noir.lynx.feature.hud.autoskip.GenshinSkipEngine.SceneCaptureCategory) -> Unit = {},
     sceneResult: com.noir.lynx.feature.hud.autoskip.GenshinSkipEngine.SceneSnapshotResult? = null
 ) {
     val prefs by preferences.changes.collectAsState(initial = preferences.read())
@@ -197,6 +197,9 @@ fun HudSidebar(
                                     onToggleAutoSkip = preferences::setAutoSkipEnabled,
                                     onSetAutoSkipSpeed = preferences::setAutoSkipSpeed,
                                     onSetAutoSkipChoiceBottom = preferences::setAutoSkipChoiceBottom,
+                                    onSetAutoSkipChoiceRank = preferences::setAutoSkipChoiceRank,
+                                    onSetAutoPickupEnabled = preferences::setAutoPickupEnabled,
+                                    onSetAutoPickupCollectAll = preferences::setAutoPickupCollectAll,
                                     isSkipping = isSkipping,
                                     isPaused = isPaused,
                                     isTappingLive = isTappingLive,

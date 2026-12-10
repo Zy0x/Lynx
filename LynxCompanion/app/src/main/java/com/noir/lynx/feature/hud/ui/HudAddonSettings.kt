@@ -1394,40 +1394,69 @@ private fun AutoSkipTuningCard(
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "Prioritas Pilihan Dialog",
+                    text = "Prioritas Peringkat Pilihan Dialog (1–5+ Opsi)",
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = colorScheme.onSurface
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf(false to "Pilihan Atas", true to "Pilihan Bawah").forEach { (bottom, label) ->
-                        val selected = prefs.autoSkipChoiceBottom == bottom
-                        Surface(
-                            onClick = { store.setAutoSkipChoiceBottom(bottom) },
-                            shape = CircleShape,
-                            color = if (selected) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(
-                                if (selected) 1.dp else 0.7.dp,
-                                if (selected) accent else colorScheme.outlineVariant.copy(alpha = 0.6f)
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
-                                Text(
-                                    text = label,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
-                                )
+                Text(
+                    text = "Vision menghitung jumlah opsi kanan secara tepat dari atas ke bawah. Jika dialog punya opsi lebih sedikit, otomatis memilih opsi paling mendekati.",
+                    fontSize = 11.sp,
+                    color = colorScheme.onSurfaceVariant,
+                    lineHeight = 14.5.sp
+                )
+                val rankRows = listOf(
+                    listOf(1 to "#1 Atas", 2 to "#2 Opsi", 3 to "#3 Opsi"),
+                    listOf(4 to "#4 Opsi", 5 to "#5 Opsi", 0 to "Bawah")
+                )
+                rankRows.forEach { pairRow ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        pairRow.forEach { (rk, label) ->
+                            val selected = prefs.autoSkipChoiceRank == rk
+                            Surface(
+                                onClick = { store.setAutoSkipChoiceRank(rk) },
+                                shape = CircleShape,
+                                color = if (selected) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(
+                                    if (selected) 1.dp else 0.7.dp,
+                                    if (selected) accent else colorScheme.outlineVariant.copy(alpha = 0.6f)
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
                 }
+            }
+
+            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f), thickness = 0.7.dp)
+
+            AddonSwitchRow(
+                title = "Auto Pick-Up Barang & Drop (Turunan)",
+                subtitle = "Ambil item/drop di Open World secara otomatis. Mengabaikan ikon NPC, Craft, & Patung.",
+                checked = prefs.autoPickupEnabled,
+                onCheckedChange = store::setAutoPickupEnabled
+            )
+            if (prefs.autoPickupEnabled) {
+                AddonSwitchRow(
+                    title = "Ambil Semua Sekaligus (≥2 Item)",
+                    subtitle = "Tap area Collect-All saat tumpukan barang murni terdeteksi (aman tanpa NPC).",
+                    checked = prefs.autoPickupCollectAll,
+                    onCheckedChange = store::setAutoPickupCollectAll
+                )
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

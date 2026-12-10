@@ -1,12 +1,11 @@
 {
-  "schema_version": 1,
-  "updated_at": "2026-12-10T13:36:17+08:00",
+  "schema_version": 2,
+  "updated_at": "2026-12-10T13:57:15+08:00",
   "counts": {
-    "total": 38,
+    "total": 60,
     "dialog": 17,
-    "non_dialog": 21,
-    "v4_correct": 29,
-    "v4_accuracy_pct": 76.3
+    "non_dialog": 39,
+    "pickup": 4
   },
   "scenes": [
     {
@@ -312,6 +311,182 @@
       "sub_type": "choice_dialogue",
       "v4_predicted": "OPEN_WORLD",
       "v4_match": false
+    },
+    {
+      "num": 39,
+      "filename": "scene_20261210_134247_full.png",
+      "category": "non_dialog",
+      "sub_type": "open_world_npc_or_craft",
+      "v4_predicted": "PENDING_EVAL",
+      "v4_match": null
+    },
+    {
+      "num": 40,
+      "filename": "scene_20261210_134308_full.png",
+      "category": "non_dialog",
+      "sub_type": "open_world_npc_or_craft",
+      "v4_predicted": "PENDING_EVAL",
+      "v4_match": null
+    },
+    {
+      "num": 41,
+      "filename": "scene_20261210_134405_full.png",
+      "category": "non_dialog",
+      "sub_type": "open_world_npc_or_craft",
+      "v4_predicted": "PENDING_EVAL",
+      "v4_match": null
+    },
+    {
+      "num": 42,
+      "filename": "scene_20261210_134451_full.png",
+      "category": "non_dialog",
+      "sub_type": "open_world_npc_or_craft",
+      "v4_predicted": "PENDING_EVAL",
+      "v4_match": null
+    },
+    {
+      "num": 43,
+      "filename": "scene_20261210_134516_full.png",
+      "category": "non_dialog",
+      "sub_type": "open_world_npc_or_craft",
+      "v4_predicted": "PENDING_EVAL",
+      "v4_match": null
+    },
+    {
+      "num": 44,
+      "filename": "scene_remote_menu_achievement.png",
+      "category": "non_dialog",
+      "sub_type": "menu_achievement",
+      "v4_predicted": "PENDING_EVAL",
+      "v4_match": null
+    },
+    {
+      "num": 45,
+      "filename": "scene_remote_menu_battlepass.png",
+      "category": "non_dialog",
+      "sub_type": "menu_battlepass",
+      "v4_predicted": "PENDING_EVAL",
+      "v4_match": null
+    },
+    {
+      "num": 46,
+      "filename": "scene_remote_menu_character.png",
+      "category": "non_dialog",
+      "sub_type": "menu_character",
+      "v4_predicted": "PENDING_EVAL",
+      "v4_match": null
+    },
+    {
+      "num": 47,
+      "filename": "scene_remote_menu_events.png",
+      "category": "non_dialog",
+      "sub_type": "menu_events",
+      "v4_predicted": "PENDING_EVAL",
+      "v4_match": null
+    },
+    {
+      "num": 48,
+      "filename": "scene_remote_menu_handbook.png",
+      "category": "non_dialog",
+      "sub_type": "menu_handbook",
+      "v4_predicted": "PENDING_EVAL",
+      "v4_match": null
+    },
+    {
+      "num": 49,
+      "filename": "scene_remote_menu_inventory.png",
+      "category": "non_dialog",
+      "sub_type": "menu_inventory",
+      "v4_predicted": "PENDING_EVAL",
+      "v4_match": null
+    },
+    {
+      "num": 50,
+      "filename": "scene_remote_menu_mail.png",
+      "category": "non_dialog",
+      "sub_type": "menu_mail",
+      "v4_predicted": "PENDING_EVAL",
+      "v4_match": null
+    },
+    {
+      "num": 51,
+      "filename": "scene_remote_menu_map.png",
+      "category": "non_dialog",
+      "sub_type": "menu_map",
+      "v4_predicted": "PENDING_EVAL",
+      "v4_match": null
+    },
+    {
+      "num": 52,
+      "filename": "scene_remote_menu_paimon.png",
+      "category": "non_dialog",
+      "sub_type": "menu_paimon",
+      "v4_predicted": "PENDING_EVAL",
+      "v4_match": null
+    },
+    {
+      "num": 53,
+      "filename": "scene_remote_menu_quest.png",
+      "category": "non_dialog",
+      "sub_type": "menu_quest",
+      "v4_predicted": "PENDING_EVAL",
+      "v4_match": null
+    },
+    {
+      "num": 54,
+      "filename": "scene_remote_menu_settings.png",
+      "category": "non_dialog",
+      "sub_type": "menu_settings",
+      "v4_predicted": "PENDING_EVAL",
+      "v4_match": null
+    },
+    {
+      "num": 55,
+      "filename": "scene_remote_menu_shop.png",
+      "category": "non_dialog",
+      "sub_type": "menu_shop",
+      "v4_predicted": "PENDING_EVAL",
+      "v4_match": null
+    },
+    {
+      "num": 56,
+      "filename": "scene_remote_menu_wish.png",
+      "category": "non_dialog",
+      "sub_type": "menu_wish",
+      "v4_predicted": "PENDING_EVAL",
+      "v4_match": null
+    },
+    {
+      "num": 57,
+      "filename": "scene_20261210_134000_full.png",
+      "category": "pickup",
+      "sub_type": "pickup_item",
+      "v4_predicted": "PENDING_EVAL",
+      "v4_match": null
+    },
+    {
+      "num": 58,
+      "filename": "scene_20261210_134032_full.png",
+      "category": "pickup",
+      "sub_type": "pickup_item",
+      "v4_predicted": "PENDING_EVAL",
+      "v4_match": null
+    },
+    {
+      "num": 59,
+      "filename": "scene_20261210_134044_full.png",
+      "category": "pickup",
+      "sub_type": "pickup_item",
+      "v4_predicted": "PENDING_EVAL",
+      "v4_match": null
+    },
+    {
+      "num": 60,
+      "filename": "scene_20261210_134116_full.png",
+      "category": "pickup",
+      "sub_type": "pickup_item",
+      "v4_predicted": "PENDING_EVAL",
+      "v4_match": null
     }
   ]
 }
