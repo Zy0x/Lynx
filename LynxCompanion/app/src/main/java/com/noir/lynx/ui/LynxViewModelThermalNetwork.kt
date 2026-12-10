@@ -201,7 +201,7 @@ private fun LynxViewModel.syncStateFromEngine(info: NetworkEngineInfo) {
             activePreset = info.activePreset.ifBlank { current.state.network.activePreset },
             wifiPingStabilizer = info.lowLatencyActive,
             antiJitterScan = info.scanGuardActive,
-            fqCodelEnabled = info.qdiscGuardActive,
+            fqCodelEnabled = info.rpsActive,
             tcpBuffers16m = info.tcpBuffersScaled,
             tcpFastOpen = info.tcpFastopenActive,
             mtkHardwareAggregation = if (info.supportsHwRadio) info.hwRadioActive else false,
@@ -256,7 +256,7 @@ fun LynxViewModel.setAntiJitterScan(enabled: Boolean) {
 }
 
 fun LynxViewModel.setFqCodelEnabled(enabled: Boolean) {
-    launchNetworkFeatureUpdate("qdisc_rps", "network.fq_codel_enabled", enabled) {
+    launchNetworkFeatureUpdate("rps_only", "network.fq_codel_enabled", enabled) {
         it.copy(fqCodelEnabled = enabled)
     }
 }
@@ -381,7 +381,7 @@ fun LynxViewModel.probeNetworkLatency() {
                 successMessage = if (tele.probeReachable) {
                     "Ping ${tele.gatewayIp.ifBlank { "1.1.1.1" }}: ${"%.1f".format(java.util.Locale.US, tele.gatewayPingMs)} ms (jitter ${"%.1f".format(java.util.Locale.US, tele.gatewayJitterMs)} ms)"
                 } else {
-                    "Host target tidak merespons ICMP saat uji latensi"
+                    "Target jaringan tidak merespons uji latensi"
                 }
             )
         }

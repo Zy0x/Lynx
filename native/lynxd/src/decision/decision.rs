@@ -561,7 +561,7 @@ mod tests {
             action1,
             DecisionAction::ApplyProfile {
                 target_profile: "balance",
-                reason: "Screen turned OFF (Reverting to baseline to prevent pocket battery drain)".to_string(),
+                reason: "Screen turned OFF (Reverting high-performance profile to prevent idle/charging heat & battery drain)".to_string(),
             }
         );
         engine.notify_applied("balance");

@@ -147,9 +147,8 @@ internal fun NetworkSpeedtestBottomSheet(
                                 fontSize = 11.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                 color = if (selected) primary else TextSecondary,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                maxLines = 2
                             )
                         }
                     }
@@ -308,12 +307,11 @@ internal fun NetworkSpeedtestBottomSheet(
                                     )
                                     Spacer(Modifier.width(6.dp))
                                     Text(
-                                        text = "Buka Izin Jaringan Aplikasi (Setelan)",
+                                        text = "Buka Izin Jaringan Aplikasi",
                                         color = SemanticWarn,
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        maxLines = 2
                                     )
                                 }
                             }

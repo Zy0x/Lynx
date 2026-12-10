@@ -204,6 +204,7 @@ impl SystemController {
         }
     }
 
+    #[allow(dead_code)]
     fn set_system_prop(key: &str, val: &str) -> bool {
         let bin = if Path::new("/system/bin/setprop").exists() {
             "/system/bin/setprop"

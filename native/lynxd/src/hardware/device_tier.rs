@@ -800,4 +800,22 @@ mod tests {
         assert_eq!(low_emmc.balance_daemon_idle_sleep_secs(), 5);
         assert_eq!(ufs_8g.balance_daemon_idle_sleep_secs(), 4);
     }
+
+    #[test]
+    fn storage_aware_min_free_and_dirty_byte_caps_scale_for_emmc_and_2g_devices() {
+        assert_eq!(DeviceTier::compute_min_free_kbytes_for_storage(2048, true), 8192);
+        assert_eq!(DeviceTier::compute_min_free_kbytes_for_storage(3000, true), 12288);
+        assert_eq!(DeviceTier::compute_min_free_kbytes_for_storage(3663, true), 16384);
+        assert_eq!(DeviceTier::compute_min_free_kbytes_for_storage(2048, false), 16384);
+
+        let emmc_2g = DeviceTier::classify(2048, Some(BlockDeviceType::Emmc), true, false);
+        assert_eq!(emmc_2g.dirty_bytes_caps("balance"), Some((8 * 1024 * 1024, 20 * 1024 * 1024)));
+
+        let emmc_4g = DeviceTier::classify(3663, Some(BlockDeviceType::Emmc), true, false);
+        assert_eq!(emmc_4g.dirty_bytes_caps("balance"), Some((12 * 1024 * 1024, 24 * 1024 * 1024)));
+        assert_eq!(emmc_4g.dirty_bytes_caps("powersave"), Some((8 * 1024 * 1024, 16 * 1024 * 1024)));
+
+        let ufs_8g = DeviceTier::classify(7812, Some(BlockDeviceType::Ufs), false, false);
+        assert_eq!(ufs_8g.dirty_bytes_caps("balance"), None);
+    }
 }

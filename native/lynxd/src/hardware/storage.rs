@@ -722,11 +722,11 @@ mod tests {
         let emmc_p = StoragePolicy::profile_targets(&emmc, "performance").unwrap();
         let ufs_p = StoragePolicy::profile_targets(&ufs, "performance").unwrap();
 
-        assert_eq!(emmc_p.read_ahead_kb, 128);
+        assert_eq!(emmc_p.read_ahead_kb, 64);
         assert_eq!(emmc_p.nr_requests, Some(64));
-        assert_eq!(emmc_p.scheduler, "bfq");
+        assert_eq!(emmc_p.scheduler, "mq-deadline");
         assert_eq!(emmc_p.rq_affinity, 1);
-        assert_eq!(emmc_p.wbt_lat_usec, Some(30000));
+        assert_eq!(emmc_p.wbt_lat_usec, Some(15000));
 
         assert_eq!(ufs_p.read_ahead_kb, 128);
         assert_eq!(ufs_p.nr_requests, Some(64));

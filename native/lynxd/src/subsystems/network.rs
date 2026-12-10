@@ -1,9 +1,11 @@
 use std::collections::HashMap;
 use std::fmt::Write as FmtWrite;
 use std::fs;
+use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU8, Ordering};
+use std::time::{Duration, Instant};
 
 use crate::hardware::capability::HardwareCapability;
 use crate::sysfs::{SysfsReader, SysfsWriter, WriteMode};
@@ -537,6 +539,7 @@ fn parse_ping_summary(stdout: &str) -> (bool, f32, f32, f32) {
 }
 
 impl NetworkController {
+    #[allow(dead_code)]
     fn write_opt(path: impl AsRef<Path>, val: impl AsRef<str>) {
         let p = path.as_ref();
         if p.exists() {
@@ -1726,7 +1729,7 @@ impl NetworkController {
                 "\"fastopen_nodes_present\":{},\"ram_tier_label\":{},\"effective_rmem_max_mb\":{:.1},",
                 "\"has_baseline\":{},\"active_preset\":{},",
                 "\"low_latency_active\":{},\"scan_guard_active\":{},\"qdisc_guard_active\":{},",
-                "\"tcp_buffers_scaled\":{},\"tcp_fastopen_active\":{},\"hw_radio_active\":{},",
+                "\"tcp_buffers_scaled\":{},\"tcp_fastopen_active\":{},\"hw_radio_active\":{},\"rps_active\":{},",
                 "\"ipv6_disabled\":{},\"mobile_standby_active\":{},\"tether_offload_enabled\":{},\"supports_tether_offload\":{},",
                 "\"interfaces\":[{}]",
                 "}}"
@@ -1765,6 +1768,7 @@ impl NetworkController {
             tcp_buffers_scaled,
             tcp_fastopen_active,
             hw_radio_active,
+            rps_flows > 0,
             ipv6_disabled,
             mobile_standby_active,
             tether_offload_enabled,
@@ -1843,6 +1847,14 @@ impl NetworkController {
                     "Background Scan Guard aktif"
                 } else {
                     "Background Scan Guard dipulihkan"
+                },
+            ),
+            "rps_only" | "rps_xps" => (
+                Self::apply_dynamic_rps_xps(enabled, false),
+                if enabled {
+                    "Pemerataan beban paket CPU (RPS/XPS) aktif"
+                } else {
+                    "RPS/XPS dikembalikan ke baseline"
                 },
             ),
             "qdisc_rps" | "fq_codel" | "fq_codel_enabled" => {
@@ -2054,15 +2066,44 @@ impl NetworkController {
         };
 
         let out = run_cmd_stdout("ping", &["-c", "3", "-i", "0.2", "-W", "1", &target]);
-        let (reachable, avg_ms, jitter_ms, loss_pct) = out
+        let (mut reachable, mut avg_ms, mut jitter_ms, mut loss_pct) = out
             .as_deref()
             .map(parse_ping_summary)
             .unwrap_or((false, 0.0, 0.0, 100.0));
+        let mut probe_method = "icmp";
+        let mut reported_target = target.clone();
+
+        if !reachable {
+            // Fallback for NAT environments (e.g. emulator 10.0.2.2) that drop ICMP echo while TCP/TLS works.
+            if let Ok(addr) = "1.1.1.1:853".parse::<SocketAddr>() {
+                let mut samples = Vec::new();
+                for _ in 0..2 {
+                    let t0 = Instant::now();
+                    if TcpStream::connect_timeout(&addr, Duration::from_millis(900)).is_ok() {
+                        samples.push(t0.elapsed().as_secs_f32() * 1000.0);
+                    }
+                }
+                if !samples.is_empty() {
+                    reachable = true;
+                    probe_method = "tcp";
+                    reported_target = "1.1.1.1 (TCP)".to_string();
+                    let sum: f32 = samples.iter().sum();
+                    avg_ms = sum / (samples.len() as f32);
+                    jitter_ms = if samples.len() > 1 {
+                        (samples[0] - samples[1]).abs()
+                    } else {
+                        0.0
+                    };
+                    loss_pct = if samples.len() == 2 { 0.0 } else { 50.0 };
+                }
+            }
+        }
 
         format!(
-            "{{\"reachable\":{},\"target\":{},\"iface\":{},\"transport\":{},\"avg_ms\":{:.2},\"jitter_ms\":{:.2},\"loss_pct\":{:.0}}}",
+            "{{\"reachable\":{},\"probe_method\":{},\"target\":{},\"iface\":{},\"transport\":{},\"avg_ms\":{:.2},\"jitter_ms\":{:.2},\"loss_pct\":{:.0}}}",
             reachable,
-            json_str(&target),
+            json_str(probe_method),
+            json_str(&reported_target),
             json_str(&route.iface),
             json_str(&route.kind),
             avg_ms,

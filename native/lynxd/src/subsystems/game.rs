@@ -261,7 +261,8 @@ impl GameController {
             Self::write_opt(MtkHardware::LYNX_GPU_MAX_KHZ, peak_khz.to_string());
 
             let tier_gpu = crate::hardware::DeviceTier::cached_live();
-            let is_extreme_prof = ConfigStore::active_profile_name() == "extreme";
+            let is_extreme_prof = ConfigStore::get("active_profile")
+                .is_some_and(|p| p == "extreme");
             let target_floor_mhz = if is_extreme_prof {
                 peak_mhz
             } else {

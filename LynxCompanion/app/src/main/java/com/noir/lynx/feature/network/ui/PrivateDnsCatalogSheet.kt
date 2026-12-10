@@ -1,9 +1,8 @@
 package com.noir.lynx.feature.network.ui
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -70,6 +69,7 @@ internal val PRIVATE_DNS_CATALOG: List<DnsResolverSpec> = listOf(
 internal fun findDnsCatalogEntry(hostname: String): DnsResolverSpec? =
     PRIVATE_DNS_CATALOG.firstOrNull { it.hostname.equals(hostname.trim(), ignoreCase = true) }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PrivateDnsCatalogBottomSheet(
     uiState: LynxUiState,
@@ -143,12 +143,11 @@ internal fun PrivateDnsCatalogBottomSheet(
                         Icon(Icons.Default.Speed, contentDescription = null, tint = primary, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(5.dp))
                         Text(
-                            text = if (uiState.isTestingDns) "Menguji..." else "Uji Latensi",
+                            text = if (uiState.isTestingDns) "Menguji..." else "Uji Semua",
                             color = TextPrimary,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false
+                            maxLines = 1
                         )
                     }
                 }
@@ -172,12 +171,11 @@ internal fun PrivateDnsCatalogBottomSheet(
                         Icon(Icons.Default.Bolt, contentDescription = null, tint = primary, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(5.dp))
                         Text(
-                            text = if (uiState.isTestingDns) "Memilih..." else "Uji & Pilih Tercepat",
+                            text = if (uiState.isTestingDns) "Memilih..." else "Pilih Tercepat",
                             color = primary,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false
+                            maxLines = 1
                         )
                     }
                 }
@@ -190,33 +188,31 @@ internal fun PrivateDnsCatalogBottomSheet(
                 placeholder = "Cari nama DNS, AdBlock, Quad9, Mullvad..."
             )
 
-            // Horizontal category chips
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            // Wrapping category chips (all 6 categories visible cleanly without horizontal clipping)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 categoryChips.forEach { (catId, label) ->
                     val selected = selectedCategory == catId
                     Surface(
                         onClick = { selectedCategory = catId },
-                        shape = RoundedCornerShape(9.dp),
-                        color = if (selected) primary.copy(alpha = 0.12f) else BgSurfaceLowest,
+                        shape = CircleShape,
+                        color = if (selected) primary.copy(alpha = 0.14f) else BgSurfaceLowest,
                         border = BorderStroke(
-                            if (selected) 1.dp else 0.8.dp,
+                            if (selected) 1.dp else 0.7.dp,
                             if (selected) primary.copy(alpha = 0.50f) else BorderSubtle
                         ),
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        modifier = Modifier.heightIn(min = 40.dp)
                     ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)) {
                             Text(
                                 text = label,
-                                fontSize = 11.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                 color = if (selected) primary else TextSecondary,
-                                maxLines = 1,
-                                softWrap = false
+                                maxLines = 1
                             )
                         }
                     }
@@ -259,14 +255,13 @@ internal fun PrivateDnsCatalogBottomSheet(
                                         Text(
                                             text = entry.name,
                                             color = if (isSelected) primary else TextPrimary,
-                                            fontSize = 12.sp,
+                                            fontSize = 12.5.sp,
                                             fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
+                                            maxLines = 2,
                                             modifier = Modifier.weight(1f, fill = false)
                                         )
                                         if (selectedCategory == "all") {
-                                            NetworkNeutralBadge(entry.categoryLabel.uppercase())
+                                            NetworkNeutralBadge(entry.categoryLabel)
                                         }
                                     }
                                     Text(
@@ -274,15 +269,14 @@ internal fun PrivateDnsCatalogBottomSheet(
                                         color = if (isSelected) primary.copy(alpha = 0.90f) else TextSecondary,
                                         fontSize = 11.sp,
                                         fontFamily = FontFamily.Monospace,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        maxLines = 2
                                     )
                                     Text(
                                         text = entry.description,
                                         color = TextSecondary,
                                         fontSize = 11.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        lineHeight = 15.sp,
+                                        maxLines = 2
                                     )
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -97,26 +97,6 @@ impl MaintenanceController {
         r1 || r2 || r3
     }
 
-    fn find_db_files(root: &Path, max_depth: usize, current_depth: usize, acc: &mut Vec<PathBuf>) {
-        if current_depth > max_depth {
-            return;
-        }
-        if let Ok(entries) = fs::read_dir(root) {
-            for entry in entries.flatten() {
-                let path = entry.path();
-                if path.is_dir() {
-                    Self::find_db_files(&path, max_depth, current_depth + 1, acc);
-                } else if path.is_file() {
-                    if let Some(ext) = path.extension() {
-                        if ext == "db" {
-                            acc.push(path);
-                        }
-                    }
-                }
-            }
-        }
-    }
-
     /// Live SQLite VACUUM/REINDEX on open /data/system or /data/data DBs is unsafe under active WAL handles;
     /// keep disabled as a safe no-op to prevent DB corruption and eMMC write stalls.
     pub fn vacuum_sqlite_databases() -> usize {

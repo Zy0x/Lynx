@@ -386,11 +386,11 @@ fun TuningTabContent(
 
                                 item(key = "hub_card_network") {
                                     val netTele = uiState.wifiTelemetry
-                                    val netDetail1 = when (state.network.activePreset) {
-                                        "gaming" -> "Gaming LL"
-                                        "throughput" -> "Throughput"
-                                        "oem" -> "Standar OEM"
-                                        else -> if (state.network.wifiPingStabilizer) "Low-Latency" else "Standard"
+                                    val netDetail1 = when (state.network.activePreset.lowercase()) {
+                                        "gaming" -> "Mode Gaming"
+                                        "throughput" -> "Unduh Cepat"
+                                        "oem" -> "Standar"
+                                        else -> if (state.network.wifiPingStabilizer) "Anti-Delay" else "Kustom"
                                     }
                                     val netDetail2 = when {
                                         !uiState.isNetworkHydrated -> "Memeriksa..."

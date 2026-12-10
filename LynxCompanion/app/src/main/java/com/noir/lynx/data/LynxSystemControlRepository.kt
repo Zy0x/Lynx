@@ -168,6 +168,7 @@ object LynxSystemControlRepository {
                         tcpBuffersScaled = obj.optBoolean("tcp_buffers_scaled", false),
                         tcpFastopenActive = obj.optBoolean("tcp_fastopen_active", false),
                         hwRadioActive = obj.optBoolean("hw_radio_active", false),
+                        rpsActive = obj.optBoolean("rps_active", false),
                         ipv6Disabled = obj.optBoolean("ipv6_disabled", false),
                         mobileStandbyActive = obj.optBoolean("mobile_standby_active", false),
                         tetherOffloadEnabled = obj.optBoolean("tether_offload_enabled", true),
@@ -304,9 +305,11 @@ object LynxSystemControlRepository {
             var activeMtu = 1500
             val bin = resolveNetworkBinary()
             var reachable = false
+            var hasPingResult = false
+            var probeMethod = "icmp"
             var pingMs = 0f
             var jitterMs = 0f
-            var lossPct = 100f
+            var lossPct = 0f
 
             if (includePing && bin != null) {
                 val probeOut = Shell.cmd("'$bin' network probe 2>/dev/null").exec().out.joinToString("\n").trim()
@@ -314,7 +317,9 @@ object LynxSystemControlRepository {
                 if (idx >= 0) {
                     runCatching {
                         val p = JSONObject(probeOut.substring(idx))
+                        hasPingResult = true
                         reachable = p.optBoolean("reachable", false)
+                        probeMethod = p.optString("probe_method", "icmp")
                         pingMs = p.optDouble("avg_ms", 0.0).toFloat()
                         jitterMs = p.optDouble("jitter_ms", 0.0).toFloat()
                         lossPct = p.optDouble("loss_pct", 100.0).toFloat()
@@ -408,6 +413,8 @@ object LynxSystemControlRepository {
                 gatewayJitterMs = jitterMs,
                 gatewayLossPct = lossPct,
                 probeReachable = reachable,
+                hasPingResult = hasPingResult,
+                probeMethod = probeMethod,
                 activeMtu = activeMtu
             )
         } catch (_: Exception) {

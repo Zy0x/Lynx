@@ -131,6 +131,8 @@ data class WifiTelemetryInfo(
     val gatewayJitterMs: Float = 0f,
     val gatewayLossPct: Float = 0f,
     val probeReachable: Boolean = false,
+    val hasPingResult: Boolean = false,
+    val probeMethod: String = "icmp",
     val activeMtu: Int = 1500,
 )
 
@@ -193,6 +195,7 @@ data class NetworkEngineInfo(
     val tcpBuffersScaled: Boolean = false,
     val tcpFastopenActive: Boolean = false,
     val hwRadioActive: Boolean = false,
+    val rpsActive: Boolean = false,
     val ipv6Disabled: Boolean = false,
     val mobileStandbyActive: Boolean = false,
     val tetherOffloadEnabled: Boolean = true,

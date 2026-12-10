@@ -59,7 +59,11 @@ impl ConfigLock {
                             path: path.to_path_buf(),
                         })
                     }
-                    Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+                    Err(error)
+                        if matches!(
+                            error.kind(),
+                            std::io::ErrorKind::AlreadyExists | std::io::ErrorKind::PermissionDenied
+                        ) => {}
                     Err(_) => return Err("config_lock_unavailable".into()),
                 }
                 sleep(Duration::from_millis(5));

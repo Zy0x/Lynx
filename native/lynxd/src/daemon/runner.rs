@@ -2134,18 +2134,22 @@ mod tests {
         let already_moved_cg = "4:cpuset:/background\n2:cpu:/background\n";
         let top_cg = "4:cpuset:/top-app\n2:cpu:/top-app\n";
 
-        // Rogue Shopee background process at NI=-19 in root cpu:/
+        // Rogue background bloat process at NI=-19 in root cpu:/ gets quarantined; Shopee stays exempt
         assert_eq!(
-            DaemonRunner::evaluate_bg_quarantine(975, rogue_cg, -19, "com.shopee.id\0", None, true),
+            DaemonRunner::evaluate_bg_quarantine(975, rogue_cg, -19, "com.rogue.bloat\0", None, true),
             (Some(10), true, true)
         );
         assert_eq!(
-            DaemonRunner::evaluate_bg_quarantine(975, rogue_cg, -19, "com.shopee.id\0", None, false),
+            DaemonRunner::evaluate_bg_quarantine(975, rogue_cg, -19, "com.rogue.bloat\0", None, false),
             (Some(5), true, true)
         );
         // Already in cpu:/background and nice=10 -> no redundant cgroup or renice churn
         assert_eq!(
-            DaemonRunner::evaluate_bg_quarantine(975, already_moved_cg, 10, "com.shopee.id\0", None, false),
+            DaemonRunner::evaluate_bg_quarantine(975, already_moved_cg, 10, "com.rogue.bloat\0", None, false),
+            (None, false, false)
+        );
+        assert_eq!(
+            DaemonRunner::evaluate_bg_quarantine(975, rogue_cg, -19, "com.shopee.id\0", None, true),
             (None, false, false)
         );
         // Foreground game or audio/perceptible or home/launcher must NEVER be touched
