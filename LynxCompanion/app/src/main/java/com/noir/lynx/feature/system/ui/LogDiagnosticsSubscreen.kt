@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -81,15 +82,23 @@ fun LogDiagnosticsSubscreen(
     }
 
     LaunchedEffect(Unit) {
-        viewModel.selectDiagnosticTab(diagState.selectedTab)
+        val alreadyLoaded = when (diagState.selectedTab) {
+            LogCategoryTab.KERNEL_PANIC -> diagState.kernelPanic.fullLog.isNotEmpty()
+            LogCategoryTab.ANDROID_CRASH -> diagState.androidCrashes.incidents.isNotEmpty()
+            LogCategoryTab.LYNX_DAEMON -> diagState.lynxDaemon.logs.isNotEmpty()
+            LogCategoryTab.LIVE_DMESG -> uiState.dmesgState.logs.isNotEmpty()
+        }
+        if (!alreadyLoaded) {
+            viewModel.selectDiagnosticTab(diagState.selectedTab)
+        }
     }
 
     Scaffold(
         containerColor = BgDeepOled,
         topBar = {
             LynxSubscreenTopBar(
-                title = "Pusat Log & Forensik Sistem",
-                subtitle = "Deteksi Crash, Last Kmsg, Dropbox & Daemon",
+                title = "Pusat Log & Forensik",
+                subtitle = "Panic, Crash, Daemon & Dmesg",
                 onBack = onBack,
                 backContentDescription = "Kembali",
                 categoryIcon = Icons.Default.Terminal,
@@ -317,7 +326,7 @@ private fun KernelPanicTabContent(
         item(key = "panic_status_card") {
             if (panic.isAbnormalReboot) {
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = SemanticDanger.copy(alpha = 0.10f),
                     border = BorderStroke(0.8.dp, SemanticDanger.copy(alpha = 0.5f)),
                     modifier = Modifier
@@ -377,8 +386,8 @@ private fun KernelPanicTabContent(
                 }
             } else {
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = BgCard,
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                     border = BorderStroke(0.8.dp, SemanticSafe.copy(alpha = 0.4f)),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -423,8 +432,8 @@ private fun KernelPanicTabContent(
 
         item(key = "panic_metadata_card") {
             Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = BgCard,
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(0.8.dp, BorderSubtle),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -583,8 +592,8 @@ private fun AndroidCrashTabContent(
     ) {
         item(key = "crash_header_card") {
             Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = BgCard,
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(0.8.dp, if (crashState.incidents.isEmpty()) SemanticSafe.copy(alpha = 0.4f) else BorderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -698,8 +707,8 @@ private fun AndroidCrashTabContent(
         } else if (crashState.incidents.isEmpty()) {
             item(key = "crash_clean_card") {
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = BgCard,
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                     border = BorderStroke(0.8.dp, BorderSubtle),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -721,7 +730,7 @@ private fun AndroidCrashTabContent(
 
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = BgCard,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                     border = BorderStroke(0.8.dp, BorderSubtle),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -793,15 +802,15 @@ private fun LynxDaemonTabContent(
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val filters = remember {
-        listOf("ALL" to "Semua", "ERRORS" to "Error & Warn", "PROFILE" to "Profil Switch", "CHARGING" to "Charging")
+        listOf("ALL" to "Semua", "ERRORS" to "Error", "PROFILE" to "Profil", "CHARGING" to "Charging")
     }
 
     @Composable
     fun DaemonHeaderAndFilters() {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = BgCard,
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(0.8.dp, BorderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -828,63 +837,60 @@ private fun LynxDaemonTabContent(
                         }
                     }
 
-                    val daemonRunning = nativeStatus?.daemonRunning == true
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = if (daemonRunning) SemanticSafe.copy(alpha = 0.14f) else BgElevated,
-                        border = BorderStroke(0.8.dp, if (daemonRunning) SemanticSafe.copy(alpha = 0.45f) else BorderSubtle)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(
-                            if (daemonRunning) "AKTIF" else "STANDBY",
-                            color = if (daemonRunning) SemanticSafe else TextSecondary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
+                        val daemonRunning = nativeStatus?.daemonRunning == true
+                        Surface(
+                            shape = CircleShape,
+                            color = if (daemonRunning) SemanticSafe.copy(alpha = 0.14f) else BgSurfaceLowest,
+                            border = BorderStroke(0.8.dp, if (daemonRunning) SemanticSafe.copy(alpha = 0.45f) else BorderSubtle)
+                        ) {
+                            Text(
+                                if (daemonRunning) "AKTIF" else "STANDBY",
+                                color = if (daemonRunning) SemanticSafe else TextSecondary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                        IconButton(onClick = onCopy, modifier = Modifier.size(44.dp)) {
+                            Icon(Icons.Default.ContentCopy, localizedUiText("Salin Log"), tint = primary, modifier = Modifier.size(18.dp))
+                        }
+                        IconButton(onClick = onRefresh, modifier = Modifier.size(44.dp)) {
+                            Icon(Icons.Default.Refresh, localizedUiText("Segarkan"), tint = primary, modifier = Modifier.size(20.dp))
+                        }
                     }
                 }
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 6.dp)
-                ) {
-                    items(filters) { (key, label) ->
-                        val isSel = daemonState.filter == key
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isSel) primary.copy(alpha = 0.12f) else BgElevated,
-                            border = BorderStroke(0.8.dp, if (isSel) primary else BorderSubtle),
-                            modifier = Modifier
-                                .heightIn(min = 44.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { onFilterChange(key) }
-                        ) {
-                            Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
-                                Text(
-                                    label,
-                                    color = if (isSel) primary else TextSecondary,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
-                                )
-                            }
+                filters.forEach { (key, label) ->
+                    val isSel = daemonState.filter == key
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isSel) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f) else BgSurfaceLowest,
+                        border = BorderStroke(0.8.dp, if (isSel) primary else BorderSubtle),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 44.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onFilterChange(key) }
+                    ) {
+                        Box(modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                label,
+                                color = if (isSel) primary else TextSecondary,
+                                fontSize = 11.5.sp,
+                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                    }
-                }
-
-                Row {
-                    IconButton(onClick = onCopy, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Default.ContentCopy, localizedUiText("Salin Log"), tint = primary, modifier = Modifier.size(18.dp))
-                    }
-                    IconButton(onClick = onRefresh, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Default.Refresh, localizedUiText("Segarkan"), tint = primary, modifier = Modifier.size(20.dp))
                     }
                 }
             }
@@ -1002,11 +1008,11 @@ private fun LiveDmesgTabContent(
     var searchFilter by remember { mutableStateOf(dmesgState.filter) }
     val presets = remember {
         listOf(
-            "cpu" to "⚡ CPU",
-            "kgsl|gpu|mali" to "🎮 GPU",
-            "thermal|temp" to "🌡️ Suhu",
-            "battery|charger" to "🔋 Baterai",
-            "panic|warn|error" to "⚠️ Warning"
+            Triple("cpu", "CPU", Icons.Default.Memory),
+            Triple("kgsl|gpu|mali", "GPU", Icons.Default.VideogameAsset),
+            Triple("thermal|temp", "Suhu", Icons.Default.Thermostat),
+            Triple("battery|charger", "Baterai", Icons.Default.BatteryChargingFull),
+            Triple("panic|warn|error", "Warning", Icons.Default.Warning)
         )
     }
     val visibleLogs = remember(dmesgState.logs) { dmesgState.logs.takeLast(250) }
@@ -1041,11 +1047,11 @@ private fun LiveDmesgTabContent(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                items(presets) { (query, label) ->
+                items(presets) { (query, label, icon) ->
                     val isSel = searchFilter == query
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = if (isSel) primary.copy(alpha = 0.12f) else BgElevated,
+                        color = if (isSel) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f) else BgSurfaceLowest,
                         border = BorderStroke(0.8.dp, if (isSel) primary else BorderSubtle),
                         modifier = Modifier
                             .heightIn(min = 44.dp)
@@ -1056,7 +1062,17 @@ private fun LiveDmesgTabContent(
                                 onLoadLogs(next)
                             }
                     ) {
-                        Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = if (isSel) primary else TextSecondary,
+                                modifier = Modifier.size(14.dp)
+                            )
                             Text(
                                 label,
                                 color = if (isSel) primary else TextSecondary,

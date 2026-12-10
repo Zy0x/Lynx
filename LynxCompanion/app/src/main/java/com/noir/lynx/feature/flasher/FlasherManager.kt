@@ -3,6 +3,7 @@ package com.noir.lynx.feature.flasher
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
+import com.noir.lynx.data.LynxSystemControlRepository
 import com.topjohnwu.superuser.Shell
 import java.io.File
 import java.io.FileInputStream
@@ -590,11 +591,11 @@ object FlasherManager {
         onLog("Target Partisi : ${target.title} (${target.id})")
 
         // 1. Validasi Keamanan
-        onLog("🛡️ Memverifikasi integritas dan batasan ukuran...")
+        onLog("[CHECK] Memverifikasi integritas dan batasan ukuran...")
         val validation = validateTargetFile(imagePath, target)
         if (!validation.isValid) {
             val err = validation.errors.joinToString("\n• ")
-            onLog("❌ DIBATALKAN DEMI KEAMANAN:\n• $err")
+            onLog("[ERROR] DIBATALKAN DEMI KEAMANAN:\n• $err")
             return@withContext Pair(false, "Validasi gagal: $err")
         }
 
@@ -603,35 +604,35 @@ object FlasherManager {
 
         // 2. Auto Pre-Flash Backup
         if (autoBackup) {
-            onLog("📦 Menjalankan Auto Pre-Flash Backup untuk pemulihan...")
+            onLog("[BACKUP] Menjalankan Auto Pre-Flash Backup untuk pemulihan...")
             val (ok, msg) = createPartitionBackup(target)
             if (ok) {
-                onLog("✅ $msg")
+                onLog("[OK] $msg")
             } else {
-                onLog("⚠️ Peringatan: Auto-backup gagal ($msg). Melanjutkan penulisan...")
+                onLog("[WARN] Peringatan: Auto-backup gagal ($msg). Melanjutkan penulisan...")
             }
         }
 
         // 3. Eksekusi Penulisan dd ke Blok Fisik
-        onLog("⚡ Menuliskan citra ke partisi fisik via kernel I/O...")
+        onLog("[WRITE] Menuliskan citra ke partisi fisik via kernel I/O...")
         val ddCmd = Shell.cmd("dd if='${file.absolutePath}' of='$targetNode' bs=4096 conv=fsync 2>&1").exec()
         val ddOut = ddCmd.out.joinToString("\n")
         onLog(ddOut)
 
         // 4. Sinkronisasi Mutlak Dirty Buffer
-        onLog("🔄 Melakukan sinkronisasi memori NAND flash (sync)...")
+        onLog("[SYNC] Melakukan sinkronisasi memori NAND flash (sync)...")
         Shell.cmd("sync && sync").exec()
 
         val duration = System.currentTimeMillis() - startTime
         if (ddCmd.isSuccess) {
             onLog("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
-            onLog("✅ FLASHING BERHASIL! (${duration}ms)")
+            onLog("[OK] FLASHING BERHASIL! (${duration}ms)")
             onLog("Partisi ${target.title} telah diperbarui dengan aman.")
             onLog("Silakan reboot perangkat untuk memuat kernel/partisi baru.")
             onLog("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
             Pair(true, "Flashing partisi ${target.title} berhasil!")
         } else {
-            onLog("❌ ERROR: Penulisan ke partisi gagal: $ddOut")
+            onLog("[ERROR] Penulisan ke partisi gagal: $ddOut")
             Pair(false, "Penulisan partisi gagal: $ddOut")
         }
     }
@@ -670,13 +671,19 @@ object FlasherManager {
         onLog("Paket ZIP : ${file.name} (${"%.2f".format(file.length() / (1024f * 1024f))} MB)")
 
         if (autoBackup) {
-            onLog("📦 Menjalankan Auto Pre-Flash Backup partisi boot aktif...")
+            onLog("[BACKUP] Menjalankan Auto Pre-Flash Backup partisi boot aktif...")
             val (ok, msg) = createPartitionBackup(PartitionTarget.BOOT)
-            if (ok) onLog("✅ $msg") else onLog("⚠️ Peringatan: Auto backup gagal ($msg).")
+            if (ok) onLog("[OK] $msg") else onLog("[WARN] Peringatan: Auto backup gagal ($msg).")
         }
 
-        onLog("⚡ Mengekstrak paket dan menjalankan AnyKernel3 installer...")
-        val res = Shell.cmd("'/data/local/tmp/lynxd' flasher flash '${file.absolutePath}' 2>&1").exec()
+        val lynxdBin = LynxSystemControlRepository.resolveNetworkBinary()
+        if (lynxdBin == null) {
+            onLog("[ERROR] Biner native lynxd tidak ditemukan pada perangkat.")
+            return@withContext Pair(false, "Biner lynxd tidak ditemukan.")
+        }
+
+        onLog("[EXEC] Mengekstrak paket dan menjalankan AnyKernel3 installer ($lynxdBin)...")
+        val res = Shell.cmd("'$lynxdBin' flasher flash '${file.absolutePath}' 2>&1").exec()
         val out = res.out.joinToString("\n")
         onLog(out)
         Shell.cmd("sync && sync").exec()
@@ -685,12 +692,12 @@ object FlasherManager {
         val isSuccess = res.isSuccess && !out.contains("[ERROR]") && !out.contains("Error:")
         if (isSuccess) {
             onLog("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
-            onLog("✅ FLASHING KERNEL BERHASIL! (${duration}ms)")
+            onLog("[OK] FLASHING KERNEL BERHASIL! (${duration}ms)")
             onLog("Silakan reboot perangkat untuk menerapkan perubahan.")
             onLog("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
             Pair(true, "Flashing AnyKernel3 selesai.")
         } else {
-            onLog("❌ Flashing kernel gagal atau mengalami error.")
+            onLog("[ERROR] Flashing kernel gagal atau mengalami error.")
             Pair(false, "Flashing gagal.")
         }
     }

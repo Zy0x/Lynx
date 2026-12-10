@@ -1,6 +1,7 @@
 package com.noir.lynx.feature.system.data
 
 import android.content.Context
+import com.noir.lynx.data.LynxSystemControlRepository
 import com.noir.lynx.feature.system.model.AndroidCrashIncident
 import com.noir.lynx.feature.system.model.AndroidCrashState
 import com.noir.lynx.feature.system.model.KernelPanicDetails
@@ -209,24 +210,36 @@ object LogDiagnosticsRepository {
         incidents.take(30)
     }
 
+    internal fun candidateDaemonLogPaths(): List<String> = listOf(
+        "/data/adb/lynx/lynxd.log",
+        "/data/local/tmp/lynxd.log",
+        "/data/adb/modules/Lynx/logs/lynxd.log",
+        "/storage/emulated/0/Lynx/Lynx.log"
+    )
+
+    internal fun filterDaemonLogLines(lines: List<String>, filter: String): List<String> =
+        when (filter.uppercase(Locale.ROOT)) {
+            "ERRORS" -> lines.filter { it.contains("error", ignoreCase = true) || it.contains("fail", ignoreCase = true) || it.contains("warn", ignoreCase = true) }
+            "PROFILE" -> lines.filter { it.contains("profile", ignoreCase = true) || it.contains("peralihan", ignoreCase = true) || it.contains("boost", ignoreCase = true) }
+            "CHARGING" -> lines.filter { it.contains("charg", ignoreCase = true) || it.contains("pengisian", ignoreCase = true) || it.contains("battery", ignoreCase = true) }
+            else -> lines
+        }
+
     suspend fun readLynxDaemonLogs(filter: String = "ALL"): List<String> = withContext(Dispatchers.IO) {
         try {
-            val logFile = "/data/adb/modules/Lynx/logs/lynxd.log"
-            val fallback = "/storage/emulated/0/Lynx/Lynx.log"
-            val target = if (Shell.cmd("[ -f '$logFile' ]").exec().isSuccess) logFile else fallback
+            val candidates = candidateDaemonLogPaths()
+            val target = candidates.firstOrNull { path ->
+                Shell.cmd("[ -s '$path' ]").exec().isSuccess
+            } ?: candidates.firstOrNull { path ->
+                Shell.cmd("[ -f '$path' ]").exec().isSuccess
+            } ?: candidates.last()
 
-            val baseCmd = "tail -n 400 '$target' 2>/dev/null"
-            val lines = Shell.cmd(baseCmd).exec().out
+            val lines = Shell.cmd("tail -n 400 '$target' 2>/dev/null").exec().out
             if (lines.isEmpty()) {
                 return@withContext listOf("[Log daemon lynxd masih kosong atau file belum dibuat]")
             }
 
-            when (filter.uppercase(Locale.ROOT)) {
-                "ERRORS" -> lines.filter { it.contains("error", ignoreCase = true) || it.contains("fail", ignoreCase = true) || it.contains("warn", ignoreCase = true) }
-                "PROFILE" -> lines.filter { it.contains("profile", ignoreCase = true) || it.contains("peralihan", ignoreCase = true) || it.contains("boost", ignoreCase = true) }
-                "CHARGING" -> lines.filter { it.contains("charg", ignoreCase = true) || it.contains("pengisian", ignoreCase = true) || it.contains("battery", ignoreCase = true) }
-                else -> lines
-            }
+            filterDaemonLogLines(lines, filter)
         } catch (e: Exception) {
             listOf("[Gagal membaca log daemon: ${e.message}]")
         }
@@ -244,9 +257,17 @@ object LogDiagnosticsRepository {
             val bootReason = Shell.cmd("getprop sys.boot.reason; getprop sys.boot.reason.last; getprop ro.boot.bootreason; uptime").exec().out.joinToString("\n")
             val lastKmsg = Shell.cmd("dumpsys dropbox --print SYSTEM_LAST_KMSG 2>/dev/null || cat /sys/fs/pstore/console-ramoops-0 2>/dev/null").exec().out.joinToString("\n")
             val dropboxCrashes = Shell.cmd("dumpsys dropbox 2>/dev/null | tail -n 60").exec().out.joinToString("\n")
-            val daemonLog = Shell.cmd("tail -n 500 /data/adb/modules/Lynx/logs/lynxd.log 2>/dev/null || cat /storage/emulated/0/Lynx/Lynx.log 2>/dev/null").exec().out.joinToString("\n")
+            val daemonLogTarget = candidateDaemonLogPaths().firstOrNull { path ->
+                Shell.cmd("[ -s '$path' ]").exec().isSuccess
+            } ?: candidateDaemonLogPaths().last()
+            val daemonLog = Shell.cmd("tail -n 500 '$daemonLogTarget' 2>/dev/null").exec().out.joinToString("\n")
             val dmesgSnapshot = Shell.cmd("dmesg 2>/dev/null | tail -n 500").exec().out.joinToString("\n")
-            val hardwareSpec = Shell.cmd("/data/adb/modules/Lynx/system/bin/lynxd status --json 2>/dev/null || getprop").exec().out.joinToString("\n")
+            val lynxdBin = LynxSystemControlRepository.resolveNetworkBinary()
+            val hardwareSpec = if (lynxdBin != null) {
+                Shell.cmd("'$lynxdBin' status --json 2>/dev/null || getprop").exec().out.joinToString("\n")
+            } else {
+                Shell.cmd("getprop").exec().out.joinToString("\n")
+            }
 
             ZipOutputStream(FileOutputStream(zipFile)).use { zos ->
                 fun addEntry(name: String, content: String) {

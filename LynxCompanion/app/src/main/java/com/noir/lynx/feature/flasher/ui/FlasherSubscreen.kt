@@ -320,7 +320,7 @@ fun FlasherSubscreen(
                             Text("Target : ${v.targetPartition.title} (${v.targetNodePath})", fontSize = 11.5.sp, color = primary)
                             Text("Ukuran : ${"%.2f".format(v.fileSizeMb)} MB / Partisi ${"%.1f".format(v.targetPartitionSizeMb)} MB", fontSize = 11.5.sp, color = TextSecondary)
                             if (autoBackupEnabled) {
-                                Text("🛡️ Auto Pre-Flash Backup: AKTIF", fontSize = 11.sp, color = SemanticSafe, fontWeight = FontWeight.Bold)
+                                Text("Auto Pre-Flash Backup: AKTIF", fontSize = 11.sp, color = SemanticSafe, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -709,8 +709,8 @@ private fun ActiveKernelSlotHeroCard(
 ) {
     val primary = MaterialTheme.colorScheme.primary
     Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = BgCard,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(0.8.dp, BorderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -774,30 +774,24 @@ private fun ActiveKernelSlotHeroCard(
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Surface(
+                shape = CircleShape,
+                color = BgSurfaceLowest,
+                border = BorderStroke(0.8.dp, BorderSubtle)
             ) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = BgElevated,
-                    border = BorderStroke(0.8.dp, BorderSubtle)
-                ) {
-                    Text(
-                        text = if (activeSlot.isNotBlank()) "SLOT ${activeSlot.replace("_", "").uppercase()} (AKTIF)" else "NON-A/B",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextSecondary,
-                        maxLines = 1,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
+                Text(
+                    text = if (activeSlot.isNotBlank()) "SLOT ${activeSlot.replace("_", "").uppercase()} (AKTIF)" else "NON-A/B",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextSecondary,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
             }
 
             Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = BgElevated,
+                shape = RoundedCornerShape(12.dp),
+                color = BgSurfaceLowest,
                 border = BorderStroke(0.8.dp, BorderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -829,7 +823,26 @@ private fun ActiveKernelSlotHeroCard(
                     Text("Memindai tabel partisi kernel...", color = TextSecondary, fontSize = 12.sp)
                 }
             } else if (partitions.isEmpty()) {
-                Text("Tidak ada partisi boot yang terdeteksi.", color = TextSecondary, fontSize = 11.5.sp)
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = BgSurfaceLowest,
+                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Default.Info, null, tint = TextSecondary, modifier = Modifier.size(16.dp).padding(top = 1.dp))
+                        Text(
+                            "Tidak ada blok partisi fisik A/B yang diekspos kernel (umum pada perangkat virtual/emulator atau tanpa node /dev/block/by-name).",
+                            color = TextSecondary,
+                            fontSize = 11.5.sp,
+                            lineHeight = 16.sp
+                        )
+                    }
+                }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     partitions.forEach { part ->
@@ -926,8 +939,8 @@ private fun UniversalFlasherStudioCard(
     val clipboard = LocalClipboardManager.current
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = BgCard,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(0.8.dp, BorderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -964,7 +977,7 @@ private fun UniversalFlasherStudioCard(
                 lineHeight = 16.sp
             )
 
-            Button(
+            FilledTonalButton(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     onPickFile()
@@ -973,15 +986,14 @@ private fun UniversalFlasherStudioCard(
                     .fillMaxWidth()
                     .heightIn(min = 50.dp),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = primary.copy(alpha = 0.12f),
-                    contentColor = primary
-                ),
-                border = BorderStroke(0.8.dp, primary.copy(alpha = 0.45f))
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
             ) {
-                Icon(Icons.Default.FolderOpen, null, tint = primary, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.FolderOpen, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Pilih Berkas Kernel (.ZIP / .IMG)", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = primary)
+                Text("Pilih Berkas Kernel (.ZIP / .IMG)", fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
 
             if (discoveredFiles.isNotEmpty() && selectedFile == null) {
@@ -1102,7 +1114,7 @@ private fun UniversalFlasherStudioCard(
                                         val isSel = selectedTargetPartition == part
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
-                                            color = if (isSel) primary.copy(alpha = 0.12f) else BgCard,
+                                            color = if (isSel) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else BgSurfaceLowest,
                                             border = BorderStroke(0.8.dp, if (isSel) primary else BorderSubtle),
                                             modifier = Modifier
                                                 .weight(1f)
@@ -1300,8 +1312,8 @@ private fun BootBackupVaultCard(
     val haptic = LocalHapticFeedback.current
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = BgCard,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(0.8.dp, BorderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1564,8 +1576,8 @@ private fun FlasherSafetyToolsCard(
     }
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = BgCard,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(0.8.dp, BorderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {

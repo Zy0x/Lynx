@@ -466,11 +466,11 @@ data class VoltageTableInfo(
 )
 
 data class BatteryHealthStats(
-    val isSupported: Boolean = true,
-    val healthPct: Int = 100,
+    val isSupported: Boolean = false,
+    val healthPct: Int = 0,
     val cycleCount: Int = -1,
-    val designedCapacityMah: Int = 4500,
-    val actualCapacityMah: Int = 4500,
+    val designedCapacityMah: Int = 0,
+    val actualCapacityMah: Int = 0,
     val activeDrainRateMh: Float = 0f,
     val idleDrainRateMh: Float = 0f,
     val uptimeSec: Long = 0L,

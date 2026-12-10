@@ -18,6 +18,14 @@
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
 
+### `LynxCompanion v3.4.210` (`7.0.0-RC607` — Companion UI/Tools Release) — *2026-12-10*
+- **APK Companion**: `LynxCompanion v3.4.210` (`versionCode: 20261656`, `app-release.apk` / `LynxKernelManager.apk` `10,820,672 B`, `SHA256: F142B56E024593BEC89E427B652801F587EE612131DFFEA167BF44AC71D6C142`)
+- **Commit Induk**: Branch `main` (`8df1a9c7`, `Lynx 7.0.0-RC607 (lynxd)`)
+- **Ringkasan Perubahan**:
+  - **Perbaikan Backend Tools, Flasher, Wakelock & Log (`FlasherManager.kt`, `LogDiagnosticsRepository.kt`, `LynxWakelockRepository.kt`, `LynxBatteryDiagnosticsRepository.kt`, `LynxGpuModels.kt`)**: Menghapus path hardcoded `/data/local/tmp/lynxd` & `/data/adb/modules/Lynx/system/bin/lynxd` dengan resolver dinamis `LynxSystemControlRepository.resolveNetworkBinary()`; memperluas jalur log daemon (`candidateDaemonLogPaths`) ke `/data/adb/lynx/lynxd.log`; menggabungkan entri wakelock duplikat (`aggregateWakelocks`, e.g. `eventpoll`); serta menghapus fallback kapasitas baterai palsu (`BatteryHealthStats` default `0` / tidak terukur saat register `charge_full` tidak diekspos kernel).
+  - **Perombakan Hub Pusat Alat & 5 Subhalaman (`ToolsCategory.kt`, `ToolsTabContent.kt`, `BatteryLabSubscreen.kt`, `BenchmarkLabSubscreen.kt`, `FlasherSubscreen.kt`, `LogDiagnosticsSubscreen.kt`, `MediaCodecSubscreen.kt`)**: Menyingkat judul & subjudul kartu Hub serta TopBar (`Pusat Log & Forensik`, `Video & Codec VPU`) agar bebas pemotongan `...`; memperbaiki kontradiksi `Standby` vs `CHARGING` pada `IntelligentChargingPipelineCard`; memisahkan tab `Profiler & BLAST` vs `Suite & Riwayat` pada `BenchmarkLabSubscreen` dan mengganti fallback paket statis `com.HoYoverse.hkrpgoversea` menjadi pemilih aplikasi target; merapikan filter chip `Lynx Daemon` agar 4 filter tampil penuh tanpa terpotong (`Cha`) serta mengganti seluruh emoji UI/log dengan ikon vektor MD3 dan permukaan `surfaceContainerLow` / `BgSurfaceLowest`.
+- **Verifikasi**: `:app:testReleaseUnitTest` lulus penuh (`40 suites`, `172 tests`, termasuk 4 test baru di `ToolsRepositoryPolicyTest.kt`, `0 failures`, `0 errors`, `0 skipped`); `:app:assembleRelease` sukses (`10,820,672 B`); verifikasi visual menyeluruh pada `emulator-5554` (`1080×2460`) untuk Tools Hub + seluruh 5 subhalaman (`/sdcard/Debug` tetap bersih `total 0`).
+
 ### `7.0.0-RC607` (`versionCode: 1299`) — *2026-12-10*
 - **Daemon Native `lynxd`**: `aarch64-linux-android` release (`1,730,400 B`, `SHA256: 9F6F88A9FCFA262B4AA8B8F0C7FEDDBF084A6DE788FAA665CC3C9E430053FA33`)
 - **Commit Induk**: Branch `main` (`c9357f1c`, `Lynx 7.0.0-RC606 (lynxd)`)

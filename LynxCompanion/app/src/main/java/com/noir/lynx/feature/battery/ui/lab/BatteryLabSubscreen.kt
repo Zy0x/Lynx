@@ -227,8 +227,8 @@ private fun LiveChargingSessionCard(
     )
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = BgCard,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(0.8.dp, if (isRunning) SemanticSafe.copy(alpha = 0.5f) else BorderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -301,12 +301,12 @@ private fun LiveChargingSessionCard(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = if (isCharging) SemanticSafe.copy(alpha = 0.12f) else BgElevated,
+                    shape = CircleShape,
+                    color = if (isCharging) SemanticSafe.copy(alpha = 0.14f) else BgSurfaceLowest,
                     border = BorderStroke(0.8.dp, if (isCharging) SemanticSafe.copy(alpha = 0.4f) else BorderSubtle)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -533,15 +533,29 @@ private fun BatteryTrueCapacityAuditCard(
     val health = uiState.batteryHealthStats
     val details = uiState.batteryDetails
 
-    val designMah = health.designedCapacityMah.coerceAtLeast(1000)
-    val actualMah = health.actualCapacityMah.coerceAtLeast(1000)
-    val healthPct = if (designMah > 0) ((actualMah.toFloat() / designMah.toFloat()) * 100f).toInt() else 100
-    val isDegraded = healthPct < 80
-    val statusColor = if (isDegraded) SemanticWarn else SemanticSafe
+    val hasDesign = health.designedCapacityMah > 0
+    val hasMeasuredActual = health.actualCapacityMah > 0
+    val designMah = health.designedCapacityMah
+    val actualMah = health.actualCapacityMah
+    val healthPct = if (hasDesign && hasMeasuredActual) {
+        ((actualMah.toFloat() / designMah.toFloat()) * 100f).toInt().coerceIn(1, 100)
+    } else 0
+    val isPartial = !hasMeasuredActual || !hasDesign
+    val isDegraded = !isPartial && healthPct < 80
+    val statusColor = when {
+        isPartial -> primary
+        isDegraded -> SemanticWarn
+        else -> SemanticSafe
+    }
+    val badgeLabel = when {
+        isPartial -> "PARSIAL"
+        isDegraded -> "ADAPTIF"
+        else -> "PRIMA"
+    }
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = BgCard,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(0.8.dp, if (isDegraded) SemanticWarn.copy(alpha = 0.4f) else BorderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -598,16 +612,16 @@ private fun BatteryTrueCapacityAuditCard(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = CircleShape,
                     color = statusColor.copy(alpha = 0.14f),
                     border = BorderStroke(0.8.dp, statusColor.copy(alpha = 0.4f))
                 ) {
                     Text(
-                        text = if (isDegraded) "ADAPTIF" else "PRIMA",
+                        text = badgeLabel,
                         color = statusColor,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
             }
@@ -634,9 +648,12 @@ private fun BatteryTrueCapacityAuditCard(
                                     .background(statusColor)
                             )
                             Text(
-                                text = if (healthPct >= 90) "Kondisi Baterai Sangat Prima"
-                                else if (healthPct >= 80) "Kondisi Baterai Sehat Normal"
-                                else "Kapasitas Sel Beroperasi Adaptif",
+                                text = when {
+                                    isPartial -> "Pembacaan Fuel Gauge Terbatas"
+                                    healthPct >= 90 -> "Kondisi Baterai Sangat Prima"
+                                    healthPct >= 80 -> "Kondisi Baterai Sehat Normal"
+                                    else -> "Kapasitas Sel Beroperasi Adaptif"
+                                },
                                 color = statusColor,
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Bold
@@ -644,14 +661,18 @@ private fun BatteryTrueCapacityAuditCard(
                         }
                         Spacer(Modifier.height(3.dp))
                         Text(
-                            text = "Integritas $healthPct% • Proteksi Suhu & Arus Aktif",
+                            text = if (isPartial) {
+                                "Kernel hanya mengekspor sebagian node fuel gauge"
+                            } else {
+                                "Integritas $healthPct% • Proteksi Suhu & Arus Aktif"
+                            },
                             color = TextSecondary,
                             fontSize = 11.5.sp
                         )
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = CircleShape,
                         color = BgElevated,
                         border = BorderStroke(0.8.dp, BorderSubtle)
                     ) {
@@ -672,21 +693,26 @@ private fun BatteryTrueCapacityAuditCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = BgElevated,
+                    color = BgSurfaceLowest,
                     border = BorderStroke(0.8.dp, BorderSubtle),
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(Modifier.padding(12.dp)) {
                         Text("Kapasitas Desain", color = TextTertiary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                         Spacer(Modifier.height(4.dp))
-                        Text("$designMah mAh", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Text("Standar pabrik", color = TextSecondary, fontSize = 11.sp)
+                        Text(
+                            if (hasDesign) "$designMah mAh" else "Tidak terbaca",
+                            color = TextPrimary,
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text("Standar pabrik / OEM", color = TextSecondary, fontSize = 11.sp)
                     }
                 }
 
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = BgElevated,
+                    color = BgSurfaceLowest,
                     border = BorderStroke(0.8.dp, if (isDegraded) SemanticWarn.copy(alpha = 0.35f) else BorderSubtle),
                     modifier = Modifier.weight(1f)
                 ) {
@@ -694,12 +720,16 @@ private fun BatteryTrueCapacityAuditCard(
                         Text("Kapasitas Aktual", color = TextTertiary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "$actualMah mAh",
-                            color = statusColor,
-                            fontSize = 16.sp,
+                            text = if (hasMeasuredActual) "$actualMah mAh" else "Tidak diekspos",
+                            color = if (hasMeasuredActual) statusColor else TextSecondary,
+                            fontSize = 15.5.sp,
                             fontWeight = FontWeight.Bold
                         )
-                        Text("Sensor fuel gauge", color = TextSecondary, fontSize = 11.sp)
+                        Text(
+                            if (hasMeasuredActual) "Sensor fuel gauge" else "Node charge_full terkunci",
+                            color = TextSecondary,
+                            fontSize = 11.sp
+                        )
                     }
                 }
             }
@@ -710,11 +740,16 @@ private fun BatteryTrueCapacityAuditCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text("Rasio Integritas Sel Nyata", color = TextSecondary, fontSize = 11.5.sp)
-                    Text("$healthPct%", color = statusColor, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (isPartial) "N/A" else "$healthPct%",
+                        color = statusColor,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
                 Spacer(Modifier.height(6.dp))
                 LinearProgressIndicator(
-                    progress = { (healthPct / 100f).coerceIn(0f, 1f) },
+                    progress = { if (isPartial) 0f else (healthPct / 100f).coerceIn(0f, 1f) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(8.dp)
@@ -736,16 +771,16 @@ private fun BatteryTrueCapacityAuditCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = if (isDegraded) Icons.Default.Info else Icons.Default.Verified,
+                        imageVector = if (isDegraded || isPartial) Icons.Default.Info else Icons.Default.Verified,
                         contentDescription = null,
                         tint = statusColor,
                         modifier = Modifier.size(16.dp).padding(top = 2.dp)
                     )
                     Text(
-                        text = if (isDegraded) {
-                            "Kapasitas terbaca $actualMah mAh (~$healthPct%). Modulasi arus cerdas aktif melindungi baterai dari panas berlebih."
-                        } else {
-                            "Fuel gauge terkalibrasi akurat ($actualMah / $designMah mAh, ~$healthPct%). Proteksi sel aktif menjaga kondisi aman."
+                        text = when {
+                            isPartial -> "Kernel tidak mengekspos register charge_full secara langsung. Metrik voltase, arus mA, dan suhu sel tetap dipantau akurat."
+                            isDegraded -> "Kapasitas terbaca $actualMah mAh (~$healthPct%). Modulasi arus cerdas aktif melindungi baterai dari panas berlebih."
+                            else -> "Fuel gauge terkalibrasi akurat ($actualMah / $designMah mAh, ~$healthPct%). Proteksi sel aktif menjaga kondisi aman."
                         },
                         color = TextSecondary,
                         fontSize = 11.5.sp,
@@ -769,8 +804,8 @@ private fun BatteryDeepSleepStandbyCard(
     val wlInfo = uiState.wakelockBlockerInfo
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = BgCard,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(0.8.dp, BorderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -827,7 +862,7 @@ private fun BatteryDeepSleepStandbyCard(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = CircleShape,
                     color = SemanticSafe.copy(alpha = 0.14f),
                     border = BorderStroke(0.8.dp, SemanticSafe.copy(alpha = 0.4f))
                 ) {
@@ -836,7 +871,7 @@ private fun BatteryDeepSleepStandbyCard(
                         color = SemanticSafe,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
             }
@@ -983,8 +1018,8 @@ private fun IntelligentChargingPipelineCard(
     val isCharging = details?.isCharging == true || (details?.currentMa ?: 0) > 0
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = BgCard,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(0.8.dp, BorderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1054,7 +1089,7 @@ private fun IntelligentChargingPipelineCard(
                         )
                         if (isCharging) {
                             Surface(
-                                shape = RoundedCornerShape(6.dp),
+                                shape = CircleShape,
                                 color = SemanticSafe.copy(alpha = 0.16f),
                                 border = BorderStroke(0.6.dp, SemanticSafe.copy(alpha = 0.4f))
                             ) {
@@ -1063,21 +1098,34 @@ private fun IntelligentChargingPipelineCard(
                                     color = SemanticSafe,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                 )
                             }
                         }
                     }
                     Spacer(Modifier.height(4.dp))
+                    val liveStageTitle = when {
+                        sessionState.isRunning -> sessionState.activeStageName
+                        isCharging && curLevel >= 100 -> "Pemutusan Otomatis (AutoCut)"
+                        isCharging && curLevel >= 92 -> "Penjenuhan Halus (CV Tapering)"
+                        isCharging && curLevel >= 85 -> "Regulasi Adaptif (Balanced CC)"
+                        isCharging -> "Arus Puncak Cepat (Rapid CC)"
+                        else -> sessionState.activeStageName
+                    }
+                    val liveStageDetail = when {
+                        sessionState.isRunning -> sessionState.activeStageDetail
+                        isCharging -> "Pengisi daya terhubung pada kapasitas $curLevel%. Tahap regulasi menjaga sel tetap stabil dan aman."
+                        else -> sessionState.activeStageDetail
+                    }
                     Text(
-                        text = sessionState.activeStageName,
+                        text = liveStageTitle,
                         color = TextPrimary,
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.height(3.dp))
                     Text(
-                        text = sessionState.activeStageDetail,
+                        text = liveStageDetail,
                         color = TextSecondary,
                         fontSize = 11.5.sp,
                         lineHeight = 16.sp
@@ -1208,8 +1256,8 @@ private fun ChargingMilestonesCard(
 ) {
     val primary = MaterialTheme.colorScheme.primary
     Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = BgCard,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(0.8.dp, BorderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1296,8 +1344,8 @@ private fun SavedSessionsHistoryCard(
     val haptic = LocalHapticFeedback.current
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = BgCard,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(0.8.dp, BorderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1619,12 +1667,11 @@ private fun SavedSessionItemRow(
 private fun ChargingExportReportCard(
     onExport: () -> Unit
 ) {
-    val primary = MaterialTheme.colorScheme.primary
     val haptic = LocalHapticFeedback.current
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = BgCard,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(0.8.dp, BorderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1655,15 +1702,15 @@ private fun ChargingExportReportCard(
                 )
             }
 
-            Button(
+            FilledTonalButton(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onExport()
                 },
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 ),
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
@@ -1715,7 +1762,7 @@ private fun NonRedundantTuningLinkCard(
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        "Atur Bypass Charging, batas arus mA & AutoCut ↗",
+                        "Atur Bypass Charging, batas arus mA & AutoCut",
                         color = TextSecondary,
                         fontSize = 11.5.sp
                     )
@@ -1971,7 +2018,7 @@ private fun MetricMiniTile(
 ) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = BgElevated,
+        color = BgSurfaceLowest,
         border = BorderStroke(0.8.dp, BorderSubtle),
         modifier = modifier
     ) {

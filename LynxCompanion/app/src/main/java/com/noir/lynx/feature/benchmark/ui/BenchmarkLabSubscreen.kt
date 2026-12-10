@@ -34,6 +34,8 @@ import com.noir.lynx.core.locale.localizeUiText
 import com.noir.lynx.core.locale.localizedUiText
 import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.designsystem.controls.LynxConfirmDialog
+import com.noir.lynx.designsystem.controls.LynxSegmentedTabRow
+import com.noir.lynx.designsystem.controls.LynxTabItem
 import com.noir.lynx.designsystem.theme.*
 import com.noir.lynx.feature.benchmark.BenchmarkSessionManager
 import com.noir.lynx.feature.benchmark.SavedBenchmarkSession
@@ -65,83 +67,103 @@ fun BenchmarkLabSubscreen(
     val snackbarHostState = LocalLynxSnackbar.current
     val scope = rememberCoroutineScope()
     val savedSessions by BenchmarkSessionManager.savedSessions.collectAsState()
+    var selectedTab by remember { mutableIntStateOf(0) }
     var selectedDuration by remember { mutableStateOf(60) }
     var inspectedSession by remember { mutableStateOf<SavedBenchmarkSession?>(null) }
     var showClearAllConfirm by remember { mutableStateOf(false) }
     var sessionToDelete by remember { mutableStateOf<SavedBenchmarkSession?>(null) }
     var showResetStockConfirm by remember { mutableStateOf(false) }
+    var showPurgeConfirm by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        BenchmarkSessionManager.loadSessions(context)
-        viewModel.refreshSavedLabSessions(context)
+        if (savedSessions.isEmpty()) BenchmarkSessionManager.loadSessions(context)
+        if (uiState.savedLabSessions.isEmpty()) viewModel.refreshSavedLabSessions(context)
     }
+
+    val totalSessionsCount = savedSessions.size + uiState.savedLabSessions.size
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // ── 1. Live Hardware Profiler & Benchmark Studio Hero Card ─────────
-        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            LiveBenchmarkStudioHeroCard(
-                uiState = uiState,
-                selectedDuration = selectedDuration,
-                onSelectDuration = { selectedDuration = it },
-                onStartBenchmark = { viewModel.startBenchmark(selectedDuration) },
-                onCancelBenchmark = { viewModel.cancelBenchmark() },
-                onDetectTarget = { viewModel.openBenchmarkDialog() },
-                onOpenOverlay = onOpenOverlay
-            )
-        }
-
-        // ── 2. Analisis Frame SurfaceFlinger (BLAST Frame Recorder) ───────
-        GpuSectionHeader(
-            title = "Analisis Frame SurfaceFlinger",
-            subtitle = "Perekam frame BLAST, kalkulasi jank 1% low & log sesi",
-            accentColor = MaterialTheme.colorScheme.primary,
-            badge = "BLAST RECORDER"
+        LynxSegmentedTabRow(
+            tabs = listOf(
+                LynxTabItem("Profiler & BLAST", Icons.Default.Speed),
+                LynxTabItem(
+                    label = "Suite & Riwayat",
+                    icon = Icons.Default.Build,
+                    badge = if (totalSessionsCount > 0) "$totalSessionsCount" else null
+                )
+            ),
+            selectedIndex = selectedTab,
+            onSelect = { selectedTab = it }
         )
 
-        LabRecordCard(
-            isRecording = uiState.isLabRecording,
-            onStartRecording = { viewModel.startLabRecording(it) },
-            onStopRecording = { viewModel.stopLabRecording(context) }
-        )
-
-        uiState.lastLabReport?.let { report ->
-            SessionSummaryCard(
-                report = report,
-                onExportCsv = { viewModel.exportLabReport(context, report) }
-            )
-            DropAnalysisCard(report = report)
-        }
-
-        SessionHistoryList(
-            sessions = uiState.savedLabSessions,
-            onSelectSession = { session ->
-                viewModel.selectLabReport(session)
+        if (selectedTab == 0) {
+            // ── 1. Live Hardware Profiler & Benchmark Studio Hero Card ─────
+            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                LiveBenchmarkStudioHeroCard(
+                    uiState = uiState,
+                    selectedDuration = selectedDuration,
+                    onSelectDuration = { selectedDuration = it },
+                    onStartBenchmark = { viewModel.startBenchmark(selectedDuration) },
+                    onCancelBenchmark = { viewModel.cancelBenchmark() },
+                    onDetectTarget = { viewModel.openBenchmarkDialog() },
+                    onOpenOverlay = onOpenOverlay
+                )
             }
-        )
 
-        // ── 3. Storage & System Optimization Bento Suite ────────────────────
-        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            SystemOptimizationSuiteCard(
-                uiState = uiState,
-                onRunFstrim = { viewModel.runQuickMaintenance("fstrim") },
-                onRunDropCaches = { viewModel.runQuickMaintenance("drop_caches") },
-                onExportDiagnostic = { viewModel.exportDiagnosticZip(context) },
-                onRequestResetStock = { showResetStockConfirm = true }
+            // ── 2. Analisis Frame SurfaceFlinger (BLAST Frame Recorder) ───
+            GpuSectionHeader(
+                title = "Perekam Frame SurfaceFlinger",
+                subtitle = "Perekam frame BLAST, kalkulasi 1% low & analisis drop",
+                accentColor = MaterialTheme.colorScheme.primary,
+                badge = if (uiState.isLabRecording) "REC" else "BLAST"
             )
-        }
 
-        // ── 4. Persistent Benchmark History Log Card ────────────────────────
-        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            SavedBenchmarkHistoryCard(
-                savedSessions = savedSessions,
-                onInspect = { inspectedSession = it },
-                onDelete = { sessionToDelete = it },
-                onClearAll = { showClearAllConfirm = true }
+            LabRecordCard(
+                isRecording = uiState.isLabRecording,
+                onStartRecording = { viewModel.startLabRecording(it) },
+                onStopRecording = { viewModel.stopLabRecording(context) }
+            )
+
+            uiState.lastLabReport?.let { report ->
+                SessionSummaryCard(
+                    report = report,
+                    onExportCsv = { viewModel.exportLabReport(context, report) }
+                )
+                DropAnalysisCard(report = report)
+            }
+        } else {
+            // ── 3. Storage & System Optimization Bento Suite ────────────────
+            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                SystemOptimizationSuiteCard(
+                    uiState = uiState,
+                    onRunFstrim = { viewModel.runQuickMaintenance("fstrim") },
+                    onRunDropCaches = { showPurgeConfirm = true },
+                    onExportDiagnostic = { viewModel.exportDiagnosticZip(context) },
+                    onRequestResetStock = { showResetStockConfirm = true }
+                )
+            }
+
+            // ── 4. Persistent Benchmark & BLAST History Log ───────────────
+            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                SavedBenchmarkHistoryCard(
+                    savedSessions = savedSessions,
+                    onInspect = { inspectedSession = it },
+                    onDelete = { sessionToDelete = it },
+                    onClearAll = { showClearAllConfirm = true }
+                )
+            }
+
+            SessionHistoryList(
+                sessions = uiState.savedLabSessions,
+                onSelectSession = { session ->
+                    viewModel.selectLabReport(session)
+                    selectedTab = 0
+                }
             )
         }
 
@@ -198,6 +220,21 @@ fun BenchmarkLabSubscreen(
         )
     }
 
+    if (showPurgeConfirm) {
+        LynxConfirmDialog(
+            title = "Bersihkan Memori & Cache?",
+            message = "Akan menjalankan pemadatan ZRAM, drop_caches level 3, dan pembersihan log crash sementara.",
+            confirmLabel = "Jalankan Purge",
+            isDestructive = true,
+            icon = Icons.Default.CleaningServices,
+            onConfirm = {
+                viewModel.runQuickMaintenance("drop_caches")
+                showPurgeConfirm = false
+            },
+            onDismiss = { showPurgeConfirm = false }
+        )
+    }
+
     if (showResetStockConfirm) {
         LynxConfirmDialog(
             title = "Reset Kernel ke Bawaan?",
@@ -232,8 +269,9 @@ private fun LiveBenchmarkStudioHeroCard(
     val haptic = LocalHapticFeedback.current
     val isRunning = uiState.isBenchmarking
     val result = uiState.benchmarkResult
-    val targetApp = uiState.benchmarkTargetAppName.ifBlank { "Game Target" }
-    val targetPkg = uiState.benchmarkTargetPackage.ifBlank { "com.HoYoverse.hkrpgoversea" }
+    val hasTargetPkg = uiState.benchmarkTargetPackage.isNotBlank()
+    val targetApp = uiState.benchmarkTargetAppName.ifBlank { "Pilih Aplikasi Target" }
+    val targetPkg = if (hasTargetPkg) uiState.benchmarkTargetPackage else "Ketuk untuk memilih paket game atau aplikasi"
 
     val infiniteTransition = rememberInfiniteTransition(label = "pulse_bench")
     val dotAlpha by infiniteTransition.animateFloat(
@@ -247,8 +285,8 @@ private fun LiveBenchmarkStudioHeroCard(
     )
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = BgCard,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(0.8.dp, if (isRunning) SemanticWarn.copy(alpha = 0.5f) else BorderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -321,8 +359,8 @@ private fun LiveBenchmarkStudioHeroCard(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = BgElevated,
+                    shape = CircleShape,
+                    color = BgSurfaceLowest,
                     border = BorderStroke(0.8.dp, BorderSubtle)
                 ) {
                     Text(
@@ -330,7 +368,7 @@ private fun LiveBenchmarkStudioHeroCard(
                         color = TextSecondary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
             }
@@ -338,7 +376,7 @@ private fun LiveBenchmarkStudioHeroCard(
             Surface(
                 onClick = onDetectTarget,
                 shape = RoundedCornerShape(14.dp),
-                color = BgElevated,
+                color = BgSurfaceLowest,
                 border = BorderStroke(0.8.dp, BorderSubtle),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -356,12 +394,25 @@ private fun LiveBenchmarkStudioHeroCard(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.weight(1f).padding(end = 8.dp)
                     ) {
-                        AppIconImage(
-                            packageName = targetPkg,
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                        )
+                        if (hasTargetPkg) {
+                            AppIconImage(
+                                packageName = targetPkg,
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(BgElevated)
+                                    .border(BorderStroke(0.8.dp, BorderSubtle), RoundedCornerShape(10.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.Gamepad, null, tint = primary, modifier = Modifier.size(20.dp))
+                            }
+                        }
                         Column {
                             Text(
                                 text = targetApp,
@@ -644,8 +695,8 @@ private fun SystemOptimizationSuiteCard(
     val haptic = LocalHapticFeedback.current
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = BgCard,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(0.8.dp, BorderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -711,7 +762,7 @@ private fun SystemOptimizationSuiteCard(
 
                 OptimizationActionTile(
                     title = "Ekspor Laporan Diagnostik (.ZIP)",
-                    subtitle = "Kompilasi dmesg, logcat & sysfs ke /sdcard/Lynx/",
+                    subtitle = "Kompilasi dmesg, logcat & sysfs ke /sdcard/Lynx/Diagnostics/",
                     icon = Icons.Default.FolderZip,
                     accent = primary,
                     buttonText = if (uiState.diagnosticHubState.isExportingZip) "Mengekspor..." else "Ekspor",
@@ -752,8 +803,8 @@ private fun SavedBenchmarkHistoryCard(
     val haptic = LocalHapticFeedback.current
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = BgCard,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(0.8.dp, BorderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1253,7 +1304,7 @@ private fun OptimizationActionTile(
 ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = BgElevated,
+        color = BgSurfaceLowest,
         border = BorderStroke(0.8.dp, BorderSubtle),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1291,9 +1342,9 @@ private fun OptimizationActionTile(
             Surface(
                 onClick = onClick,
                 enabled = !isLoading,
-                shape = RoundedCornerShape(10.dp),
-                color = accent.copy(alpha = 0.12f),
-                border = BorderStroke(0.8.dp, accent.copy(alpha = 0.45f)),
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                border = BorderStroke(0.8.dp, accent.copy(alpha = 0.25f)),
                 modifier = Modifier.defaultMinSize(minWidth = 88.dp, minHeight = 48.dp)
             ) {
                 Box(
@@ -1301,11 +1352,15 @@ private fun OptimizationActionTile(
                     contentAlignment = Alignment.Center
                 ) {
                     if (isLoading) {
-                        CircularProgressIndicator(color = accent, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                        CircularProgressIndicator(
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(16.dp)
+                        )
                     } else {
                         Text(
                             text = buttonText,
-                            color = accent,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )

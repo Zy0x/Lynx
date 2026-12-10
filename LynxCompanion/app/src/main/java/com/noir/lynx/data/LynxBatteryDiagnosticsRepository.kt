@@ -151,7 +151,7 @@ object LynxBatteryDiagnosticsRepository {
 
             val healthPct = if (designMah > 0 && actualMah > 0) {
                 ((actualMah.toFloat() / designMah.toFloat()) * 100f).toInt().coerceIn(1, 100)
-            } else 100
+            } else 0
 
             val isCharging = Shell.cmd("cat /sys/class/power_supply/battery/status 2>/dev/null").exec().out.firstOrNull()?.contains("Charging", ignoreCase = true) == true
             val rawCur = Shell.cmd("cat /sys/class/power_supply/battery/current_now 2>/dev/null").exec().out.firstOrNull()?.toIntOrNull() ?: 0
@@ -159,12 +159,12 @@ object LynxBatteryDiagnosticsRepository {
 
             val activeDrain = if (!isCharging && curMa > 0 && actualMah > 0) {
                 ((curMa.toFloat() / actualMah.toFloat()) * 100f).coerceIn(1f, 40f)
-            } else 12.5f
+            } else 0f
 
-            val idleDrain = (activeDrain * 0.08f).coerceIn(0.4f, 3.5f)
+            val idleDrain = if (activeDrain > 0f) (activeDrain * 0.08f).coerceIn(0.4f, 3.5f) else 0f
 
             BatteryHealthStats(
-                isSupported = true,
+                isSupported = designMah > 0 || actualMah > 0,
                 healthPct = healthPct,
                 cycleCount = cycle,
                 designedCapacityMah = designMah,

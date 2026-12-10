@@ -6,6 +6,28 @@ import kotlinx.coroutines.withContext
 
 /** Wake-source telemetry, wakelock blocking, and device-idle controls. */
 object LynxWakelockRepository {
+    internal fun aggregateWakelocks(items: List<WakelockItem>, limit: Int = 10): List<WakelockItem> {
+        if (items.isEmpty()) return emptyList()
+        val merged = linkedMapOf<String, WakelockItem>()
+        for (item in items) {
+            val cleanName = item.name.trim()
+            if (cleanName.isBlank()) continue
+            val key = cleanName.lowercase()
+            val prev = merged[key]
+            merged[key] = if (prev == null) {
+                item.copy(name = cleanName)
+            } else {
+                prev.copy(
+                    activeCount = prev.activeCount + item.activeCount,
+                    preventSuspendMs = prev.preventSuspendMs + item.preventSuspendMs
+                )
+            }
+        }
+        return merged.values
+            .sortedWith(compareByDescending<WakelockItem> { it.activeCount }.thenByDescending { it.preventSuspendMs })
+            .take(limit)
+    }
+
     suspend fun readTopWakelocks(): List<WakelockItem> = withContext(Dispatchers.IO) {
         try {
             if (LynxRepository.isModuleInstalled()) {
@@ -21,7 +43,8 @@ object LynxWakelockRepository {
                             )
                         } else null
                     }
-                    if (nativeItems.isNotEmpty()) return@withContext nativeItems
+                    val aggregatedNative = aggregateWakelocks(nativeItems)
+                    if (aggregatedNative.isNotEmpty()) return@withContext aggregatedNative
                 }
             }
             val script = """
@@ -33,10 +56,10 @@ object LynxWakelockRepository {
                     if [ -n "${'$'}n" ] && [ "${'$'}c" -gt 0 ] 2>/dev/null; then
                         echo "${'$'}n|${'$'}c|${'$'}{t:-0}"
                     fi
-                done | sort -t'|' -k2 -nr | head -n 10
+                done | sort -t'|' -k2 -nr | head -n 40
             """.trimIndent()
             val r = Shell.cmd(script).exec()
-            val items = r.out.mapNotNull { line ->
+            val items = aggregateWakelocks(r.out.mapNotNull { line ->
                 val p = line.split("|")
                 if (p.size >= 3) {
                     val name = p[0].trim()
@@ -44,13 +67,13 @@ object LynxWakelockRepository {
                     val ms = p[2].trim().toLongOrNull() ?: 0L
                     WakelockItem(name = name, activeCount = count, preventSuspendMs = ms)
                 } else null
-            }
+            })
             if (items.isNotEmpty()) items else {
                 val fallback = Shell.cmd("dumpsys power 2>/dev/null | grep -A 8 'Wake Locks:'").exec().out
                     .map { it.trim() }
                     .filter { it.isNotBlank() && !it.startsWith("Wake Locks:") }
                     .map { WakelockItem(name = it, activeCount = 1, preventSuspendMs = 0) }
-                fallback
+                aggregateWakelocks(fallback)
             }
         } catch (e: Exception) {
             emptyList()

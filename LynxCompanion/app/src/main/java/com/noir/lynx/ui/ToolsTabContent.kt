@@ -125,9 +125,11 @@ fun ToolsTabContent(
     val context = LocalContext.current
 
     LaunchedEffect(Unit) {
-        viewModel.loadCustomRules()
-        viewModel.refreshThermalZones()
-        viewModel.refreshWakelocks()
+        if (uiState.customRulesScript.isEmpty()) viewModel.loadCustomRules()
+        if (uiState.thermalZones.isEmpty()) viewModel.refreshThermalZones()
+        if (uiState.wakelocks.isEmpty() && uiState.topWakelocks.isEmpty()) {
+            viewModel.refreshWakelocks()
+        }
         if (uiState.capabilityReport == null) {
             viewModel.scanKernelCapabilities()
         }
@@ -203,25 +205,32 @@ fun ToolsTabContent(
                         val health = uiState.batteryHealthStats
 
                         // 1. Lab Baterai & Daya (Charging & Capacity Lab)
-                        val chargeBadge = if (details?.isCharging == true) {
-                            "${details.currentMa} mA"
-                        } else {
-                            "${details?.level ?: 0}%"
+                        val chargeBadge = when {
+                            details?.isCharging == true -> "${details.currentMa} mA"
+                            details != null && details.level > 0 -> "${details.level}%"
+                            else -> "LAB"
+                        }
+                        val capacityDetail = when {
+                            health.actualCapacityMah > 0 && health.healthPct > 0 ->
+                                "${health.actualCapacityMah} mAh (${health.healthPct}%)"
+                            health.designedCapacityMah > 0 ->
+                                "Desain ${health.designedCapacityMah} mAh"
+                            else -> "Audit Fuel Gauge"
                         }
                         ToolCategoryCard(
                             category = ToolsCategory.BATTERY_LAB,
                             badgeText = chargeBadge,
-                            detailText1 = "Bench Pengisian Sesi",
-                            detailText2 = "${health.actualCapacityMah} mAh Fisik (${health.healthPct}%)",
+                            detailText1 = "Bench Sesi",
+                            detailText2 = capacityDetail,
                             onClick = { onSelectedCategoryChange(ToolsCategory.BATTERY_LAB.id) }
                         )
 
                         // 2. Lab Benchmark & Frame Recorder
                         ToolCategoryCard(
                             category = ToolsCategory.BENCHMARK,
-                            badgeText = if (uiState.isLabRecording) "REC" else "LAB",
-                            detailText1 = "FPS Profiler & Frame BLAST",
-                            detailText2 = "${uiState.savedLabSessions.size} Rekaman • Storage I/O",
+                            badgeText = if (uiState.isLabRecording) "REC" else "${uiState.savedLabSessions.size} SESI",
+                            detailText1 = "FPS & Frame BLAST",
+                            detailText2 = "${uiState.savedLabSessions.size} Rekaman • I/O",
                             onClick = { onSelectedCategoryChange(ToolsCategory.BENCHMARK.id) }
                         )
 
@@ -230,26 +239,31 @@ fun ToolsTabContent(
                             category = ToolsCategory.FLASHER,
                             badgeText = "${uiState.backups.size} BACKUP",
                             detailText1 = "AnyKernel3 Flasher",
-                            detailText2 = "Boot Backup & Restore",
+                            detailText2 = "Backup & Restore",
                             onClick = { onSelectedCategoryChange(ToolsCategory.FLASHER.id) }
                         )
 
                         // 4. Pusat Log & Forensik Sistem
-                        val panicBadge = if (uiState.diagnosticHubState.kernelPanic.isAbnormalReboot) "PANIC" else "LOGS"
+                        val crashCount = uiState.diagnosticHubState.androidCrashes.incidents.size
+                        val panicBadge = when {
+                            uiState.diagnosticHubState.kernelPanic.isAbnormalReboot -> "PANIC"
+                            crashCount > 0 -> "$crashCount CRASH"
+                            else -> "NORMAL"
+                        }
                         ToolCategoryCard(
                             category = ToolsCategory.LOG_CENTER,
                             badgeText = panicBadge,
-                            detailText1 = "Kernel Panic & Last Kmsg",
-                            detailText2 = "Dropbox ANR & Log Daemon",
+                            detailText1 = "Panic & Last Kmsg",
+                            detailText2 = "Dropbox & Daemon",
                             onClick = { onSelectedCategoryChange(ToolsCategory.LOG_CENTER.id) }
                         )
 
                         // 5. Akselerasi Video & Codec
                         ToolCategoryCard(
                             category = ToolsCategory.MEDIA_CODEC,
-                            badgeText = "CODEC",
-                            detailText1 = "Hardware VPU Engine",
-                            detailText2 = "Switch OMX vs Codec2",
+                            badgeText = "VPU",
+                            detailText1 = "Hardware Engine",
+                            detailText2 = "OMX vs Codec2",
                             onClick = { onSelectedCategoryChange(ToolsCategory.MEDIA_CODEC.id) }
                         )
                     }
