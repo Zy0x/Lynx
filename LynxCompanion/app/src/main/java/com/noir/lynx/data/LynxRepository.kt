@@ -543,6 +543,8 @@ object LynxRepository {
                             val tmpUpdateCmd = if (syncTmpBin) {
                                 """
                                 if ! cmp -s '${tmpAppFile.absolutePath}' /data/local/tmp/lynxd 2>/dev/null; then
+                                    pkill -9 -f "[l]ynxd daemon" 2>/dev/null
+                                    pkill -9 lynxd 2>/dev/null
                                     cp -f '${tmpAppFile.absolutePath}' /data/local/tmp/lynxd.tmp 2>/dev/null && \
                                         chmod 755 /data/local/tmp/lynxd.tmp 2>/dev/null && \
                                         chcon u:object_r:system_file:s0 /data/local/tmp/lynxd.tmp 2>/dev/null
@@ -619,6 +621,7 @@ object LynxRepository {
     suspend fun setGpuPowerPolicy(policy: String): Boolean = LynxGpuControlRepository.setGpuPowerPolicy(policy)
     suspend fun setSurfaceFlingerLatchUnsignaled(enabled: Boolean): Boolean = LynxGpuControlRepository.setSurfaceFlingerLatchUnsignaled(enabled)
     suspend fun setSurfaceFlingerDisableBackpressure(enabled: Boolean): Boolean = LynxGpuControlRepository.setSurfaceFlingerDisableBackpressure(enabled)
+    suspend fun setGlBackpressure(enabled: Boolean): Boolean = LynxGraphicsEngineRepository.setGlBackpressure(enabled)
     suspend fun setTextureCacheSize(mb: Int): Boolean = LynxGpuControlRepository.setTextureCacheSize(mb)
     suspend fun setAsyncShaderPipeline(enabled: Boolean): Boolean = LynxGpuControlRepository.setAsyncShaderPipeline(enabled)
     suspend fun setPureHwVsync(enabled: Boolean): Boolean = LynxGpuControlRepository.setPureHwVsync(enabled)

@@ -485,6 +485,27 @@ fun LynxViewModel.setSurfaceFlingerLatch(enabled: Boolean) {
     }
 }
 
+fun LynxViewModel.setGlBackpressure(enabled: Boolean) {
+    recordStateMutation(com.noir.lynx.profiles.ProfileDomain.GRAPHICS)
+    _uiState.update { it.copy(graphicsHwui = it.graphicsHwui.copy(glBackpressureEnabled = enabled)) }
+    viewModelScope.launch {
+        val ok = LynxRepository.setGlBackpressure(enabled)
+        if (ok) {
+            _uiState.update {
+                it.copy(
+                    successMessage = if (enabled) {
+                        "GL Backpressure diaktifkan (tersimpan dengan baseline rollback)"
+                    } else {
+                        "GL Backpressure dinonaktifkan"
+                    }
+                )
+            }
+        } else {
+            _uiState.update { it.copy(errorMessage = "Gagal memperbarui debug.sf.enable_gl_backpressure") }
+        }
+    }
+}
+
 fun LynxViewModel.setForceMsaa(enabled: Boolean) {
     recordStateMutation()
     _uiState.update { it.copy(graphicsHwui = it.graphicsHwui.copy(force4xMsaa = enabled)) }

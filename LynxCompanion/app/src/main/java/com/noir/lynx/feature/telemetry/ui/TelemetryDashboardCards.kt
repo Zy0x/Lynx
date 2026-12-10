@@ -108,10 +108,12 @@ private fun formatClockGhz(freqKhz: Long): String {
     return String.format(Locale.US, "%.2f", freqKhz / 1_000_000.0)
 }
 
-@Composable
-private fun clusterAccentFor(clusterIdx: Int, totalClusters: Int): Color {
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val primary = MaterialTheme.colorScheme.primary
+private fun clusterAccentFor(
+    clusterIdx: Int,
+    totalClusters: Int,
+    isDark: Boolean,
+    primary: Color
+): Color {
     val green = if (isDark) Color(0xFF34D399) else Color(0xFF059669)
     val amber = if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
     val violet = if (isDark) Color(0xFFA78BFA) else Color(0xFF7C3AED)
@@ -173,11 +175,12 @@ private fun clusterMetaFor(clusterIdx: Int, totalClusters: Int, rawRole: String)
     return shortCode to finalTitle
 }
 
-@Composable
 private fun buildHardwareTelemetrySnapshot(
     tel: TelemetryData,
     clusters: List<CpuClusterInfo>,
-    cpuCores: List<CpuCoreInfo>
+    cpuCores: List<CpuCoreInfo>,
+    isDark: Boolean,
+    primaryColor: Color
 ): Pair<List<ResolvedClusterTelemetry>, List<ResolvedCoreTelemetry>> {
     val totalCores = maxOf(tel.cpu.size, cpuCores.size, if (clusters.isNotEmpty()) 8 else 0).coerceAtLeast(1)
 
@@ -225,7 +228,7 @@ private fun buildHardwareTelemetrySnapshot(
             shortCode = shortCode,
             displayTitle = title,
             cpusLabel = cpusBadge,
-            accent = clusterAccentFor(idx, totalClusters),
+            accent = clusterAccentFor(idx, totalClusters, isDark, primaryColor),
             peakKhz = peakKhz,
             peakMhz = (peakKhz / 1000L).toInt(),
             curMinMhz = minMhz,
@@ -273,7 +276,11 @@ fun TelemetryGaugesCard(
 ) {
     val tel = telemetry ?: TelemetryData()
     var selectedMode by rememberSaveable { mutableStateOf(TelemetryViewMode.RINGKAS) }
-    val (clusterSummaries, coreItems) = buildHardwareTelemetrySnapshot(tel, clusters, cpuCores)
+    val isDarkSurface = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val primaryAccent = MaterialTheme.colorScheme.primary
+    val (clusterSummaries, coreItems) = remember(tel.cpu, clusters, cpuCores, isDarkSurface, primaryAccent) {
+        buildHardwareTelemetrySnapshot(tel, clusters, cpuCores, isDarkSurface, primaryAccent)
+    }
     val effectiveGpuLoad = (if (gpuLoad > 0) gpuLoad else tel.gpuBusy).coerceIn(0, 100)
     val peakCpuKhz = (coreItems.maxOfOrNull { it.freqKhz } ?: tel.cpu.maxOrNull() ?: 0L)
     val onlineCount = coreItems.count { it.isOnline }

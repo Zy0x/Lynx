@@ -87,6 +87,7 @@ fun ChargingHeroDisplayCard(
     accentColor: Color = MaterialTheme.colorScheme.primary,
     onSelectChargingMode: ((String) -> Unit)? = null,
     onOpenBatterySettings: (() -> Unit)? = null,
+    isScrollingProvider: () -> Boolean = { false },
     modifier: Modifier = Modifier
 ) {
     val primaryAccent = if (accentColor != Color.Unspecified) accentColor else MaterialTheme.colorScheme.primary
@@ -164,6 +165,8 @@ fun ChargingHeroDisplayCard(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    val isScrollingProviderState = rememberUpdatedState(isScrollingProvider)
+
     LaunchedEffect(lifecycleOwner) {
         val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
         val currentNodes = listOf(
@@ -218,6 +221,10 @@ fun ChargingHeroDisplayCard(
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             withContext(Dispatchers.IO) {
                 while (isActive) {
+            if (isScrollingProviderState.value()) {
+                delay(250L)
+                continue
+            }
             var sampledCurrentUa = liveHardwareCurrentUa
             var sampledCurrentMa = liveHardwareCurrentMa
             var sampledVoltageMv = liveHardwareVoltageMv

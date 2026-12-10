@@ -236,6 +236,9 @@ data class GraphicsHwuiInfo(
     val isHwuiSkipEmptyDamageSupported: Boolean = false,
     val isGameDriverSupported: Boolean = false,
     val installedDriverPackages: List<String> = emptyList(),
+    val glBackpressureEnabled: Boolean = true,
+    val isGlesClientFallback: Boolean = false,
+    val glesFallbackReason: String = "",
 ) {
     fun isBackendSupported(backend: String): Boolean = when (backend.lowercase()) {
         "auto", "skiagl" -> true

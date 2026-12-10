@@ -176,10 +176,26 @@ impl DaemonRunner {
         let mut last_bg_reclaim_at: u64 = 0;
         let mut last_bg_sanitize_ts = 0u64;
         let mut last_boot_relief_ts = 0u64;
-        let mut last_maintenance_ts = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs();
+        let mut last_maintenance_ts = {
+            let saved = crate::subsystems::MaintenanceController::load_last_idle_maint_ts();
+            if saved > 0 {
+                saved
+            } else {
+                SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_secs()
+            }
+        };
+        if let Some((avail_mb, total_mb, free_pct)) = crate::subsystems::MaintenanceController::data_storage_free_pct() {
+            if free_pct < 10 {
+                Logger::info(format!(
+                    "[STORAGE-GUARD] WARNING: /data free space critically low ({}% | {} / {} MB) — F2FS/eMMC GC overhead may cause lag.",
+                    free_pct, avail_mb, total_mb
+                ));
+            }
+        }
+        let mut last_state_capture_ts = 0u64;
         let mut last_state = DeviceState::capture();
 
         while DaemonLifecycle::is_running() {
@@ -320,6 +336,9 @@ impl DaemonRunner {
                             }
                             Self::shield_systemui();
                             Self::shield_launcher();
+                            if crate::subsystems::DisplayController::current_active_hz_fast() < 90 {
+                                crate::subsystems::GameController::prioritize_surfaceflinger(-10);
+                            }
                             crate::subsystems::NetworkController::on_screen_state_changed(true, &prof_for_screen);
                         });
                     }
@@ -335,7 +354,8 @@ impl DaemonRunner {
             };
 
             // App transition tracking + Transient App-Launch Burst for daily apps
-            if daemon_state.update_app(fg_app.clone(), now) {
+            let app_switched = daemon_state.update_app(fg_app.clone(), now);
+            if app_switched {
                 last_detect_instant = std::time::Instant::now();
                 let detect_ns = last_detect_instant.duration_since(monotonic_boot).as_nanos();
                 if let Some(ref app) = fg_app {
@@ -364,9 +384,22 @@ impl DaemonRunner {
                 }
             }
 
-            // Health snapshot: skip expensive 64-zone thermal/sysfs crawls while Screen OFF & unplugged
-            if current_screen != ScreenState::Off || ChargingRegulator::is_hardware_plugged() {
+            // Health snapshot: skip expensive 64-zone thermal/sysfs crawls while Screen OFF & unplugged,
+            // and throttle stationary idle `balance`/`powersave` snapshots to every 12s to slash daemon CPU overhead.
+            let plugged_now = ChargingRegulator::is_hardware_plugged();
+            let cur_prof_idle = matches!(decision_engine.current_profile(), "balance" | "powersave");
+            let stationary_idle = current_screen == ScreenState::On
+                && !plugged_now
+                && !app_switched
+                && cur_prof_idle
+                && last_state.derived.workload_level == crate::state::device_state::WorkloadLevel::Idle
+                && !crate::daemon::TouchDetector::is_touch_recent(3000)
+                && !crate::daemon::TouchDetector::is_finger_down();
+            if (current_screen != ScreenState::Off || plugged_now)
+                && (!stationary_idle || now.saturating_sub(last_state_capture_ts) >= 12)
+            {
                 last_state = DeviceState::capture();
+                last_state_capture_ts = now;
             }
             let state = last_state.clone();
 
@@ -819,17 +852,29 @@ impl DaemonRunner {
                 Self::shield_companion_app();
                 if !game_boost_active {
                     Self::shield_systemui();
+                    if crate::subsystems::DisplayController::current_active_hz_fast() < 90 {
+                        crate::subsystems::GameController::prioritize_surfaceflinger(-10);
+                    }
                 }
                 Self::shield_launcher();
                 Self::shield_sysbta();
             }
 
-            // Native Daily Maintenance Scheduler (replaces legacy crond & core/cron/root)
-            if current_screen == ScreenState::Off && now.saturating_sub(last_maintenance_ts) >= 86400 {
-                Logger::info(ui("[DAEMON] Menjalankan pemeliharaan penyimpanan dan memori terjadwal 24 jam...", "[DAEMON] Executing scheduled 24h storage and memory maintenance..."));
-                let _ = crate::subsystems::MaintenanceController::run(false);
-                let _ = crate::subsystems::MemoryController::clean_memory();
+            // Native Idle Charging Maintenance Scheduler (max 1x/24h strictly when Screen OFF + Charging + Cool <39C)
+            if crate::subsystems::MaintenanceController::can_run_idle_charging_maintenance(
+                current_screen == ScreenState::Off,
+                ChargingRegulator::is_hardware_plugged(),
+                temp_c,
+                now.saturating_sub(last_maintenance_ts),
+            ) {
                 last_maintenance_ts = now;
+                Logger::info(ui(
+                    "[DAEMON] Memulai pemeliharaan idle-charging 24 jam (Screen OFF + Charging + Suhu Aman)...",
+                    "[DAEMON] Running scheduled 24h idle-charging maintenance (Screen OFF + Charging + Cool)...",
+                ));
+                std::thread::spawn(move || {
+                    let _ = crate::subsystems::MaintenanceController::run_idle_charging_maintenance(now);
+                });
             }
 
             let (mod_name, mod_desc) = match current_mod {
@@ -1614,6 +1659,10 @@ impl DaemonRunner {
             "miui.home",
             "webview",
             "com.google.android.gms.persistent",
+            "com.google.android.gsf",
+            "com.android.phone",
+            "com.android.telecom",
+            "com.android.bluetooth",
             "com.whatsapp",
             "org.telegram",
             "org.thoughtcrime.securesms",
@@ -1623,9 +1672,9 @@ impl DaemonRunner {
         EXEMPT_TOKENS.iter().any(|tok| trimmed.contains(tok))
     }
 
-    /// Evaluates whether a background cached process (`oom_score_adj >= 700` inside `cpuset:/background`)
-    /// should have its nice value normalized, moved out of root `2:cpu:/` into `/dev/cpuctl/background`,
-    /// or have its I/O priority lowered to `IOPRIO_CLASS_BE | 7`.
+    /// Evaluates whether a background process inside `cpuset:/background` should have its nice value
+    /// normalized, moved out of root `2:cpu:/` into `/dev/cpuctl/background`, or I/O lowered to BE/7.
+    /// High-RAM UFS targets `oom_adj >= 700` (cached); Low-RAM/eMMC also covers `oom_adj >= 500` services.
     pub(crate) fn evaluate_bg_quarantine(
         oom_adj: i32,
         cgroup_content: &str,
@@ -1634,7 +1683,28 @@ impl DaemonRunner {
         active_fg_pkg: Option<&str>,
         boot_window: bool,
     ) -> (Option<i32>, bool, bool) {
-        if oom_adj < 700 {
+        Self::evaluate_bg_quarantine_for_tier(
+            oom_adj,
+            cgroup_content,
+            nice,
+            cmdline,
+            active_fg_pkg,
+            boot_window,
+            false,
+        )
+    }
+
+    pub(crate) fn evaluate_bg_quarantine_for_tier(
+        oom_adj: i32,
+        cgroup_content: &str,
+        nice: i32,
+        cmdline: &str,
+        active_fg_pkg: Option<&str>,
+        boot_window: bool,
+        is_low_end_or_emmc: bool,
+    ) -> (Option<i32>, bool, bool) {
+        let min_oom = if is_low_end_or_emmc { 500 } else { 700 };
+        if oom_adj < min_oom {
             return (None, false, false);
         }
         let mut in_bg_cpuset = false;
@@ -1701,6 +1771,10 @@ impl DaemonRunner {
         let cpuctl_bg_procs = std::path::Path::new("/dev/cpuctl/background/cgroup.procs");
         let cpuctl_bg_exists = cpuctl_bg_procs.exists();
 
+        let tier = crate::hardware::DeviceTier::cached_live();
+        let low_tier = tier.is_low_end_ram || tier.is_emmc_primary;
+        let min_oom = if low_tier { 500 } else { 700 };
+
         let Ok(entries) = std::fs::read_dir("/proc") else {
             return (0, 0);
         };
@@ -1722,7 +1796,7 @@ impl DaemonRunner {
             let Ok(oom_adj) = oom_raw.trim().parse::<i32>() else {
                 continue;
             };
-            if oom_adj < 700 {
+            if oom_adj < min_oom {
                 continue;
             }
 
@@ -1737,13 +1811,14 @@ impl DaemonRunner {
             };
             let nice = Self::parse_proc_stat_nice(&stat_raw).unwrap_or(0);
 
-            let (nice_target, move_cpuctl, demote_io) = Self::evaluate_bg_quarantine(
+            let (nice_target, move_cpuctl, demote_io) = Self::evaluate_bg_quarantine_for_tier(
                 oom_adj,
                 &cgroup_raw,
                 nice,
                 &cmdline_raw,
                 active_fg_pkg,
                 boot_window,
+                low_tier,
             );
             if nice_target.is_none() && !move_cpuctl && !demote_io {
                 continue;
@@ -2349,6 +2424,24 @@ mod tests {
         );
         assert_eq!(
             DaemonRunner::evaluate_bg_quarantine(900, rogue_cg, -10, "com.example.chat\0", Some("com.example.chat"), true),
+            (None, false, false)
+        );
+        // Low-RAM/eMMC quarantines background services at oom_adj >= 500 (e.g., TeraBox NI=-4),
+        // while leaving High-RAM UFS untouched and protecting telephony/GSF.
+        assert_eq!(
+            DaemonRunner::evaluate_bg_quarantine_for_tier(500, rogue_cg, -4, "com.dubox.drive\0", None, false, true),
+            (Some(5), true, true)
+        );
+        assert_eq!(
+            DaemonRunner::evaluate_bg_quarantine_for_tier(500, rogue_cg, -4, "com.dubox.drive\0", None, false, false),
+            (None, false, false)
+        );
+        assert_eq!(
+            DaemonRunner::evaluate_bg_quarantine_for_tier(500, rogue_cg, -4, "com.google.android.gsf\0", None, false, true),
+            (None, false, false)
+        );
+        assert_eq!(
+            DaemonRunner::evaluate_bg_quarantine_for_tier(500, rogue_cg, -4, "com.android.phone\0", None, false, true),
             (None, false, false)
         );
     }

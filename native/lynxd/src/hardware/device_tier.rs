@@ -565,7 +565,7 @@ impl DeviceTier {
             if is_little || is_single_cluster {
                 ("1000", "4000")
             } else {
-                ("1500", "3000")
+                ("1000", "8000")
             }
         } else {
             ("1000", "3000")
@@ -771,9 +771,9 @@ mod tests {
         let low_emmc = DeviceTier::classify(3663, Some(BlockDeviceType::Emmc), false, false);
         let ufs_8g = DeviceTier::classify(7812, Some(BlockDeviceType::Ufs), false, false);
 
-        // Low-RAM/eMMC keeps fast 1ms Little ramp & 4ms hold while lifting Big cluster responsiveness
+        // Low-RAM/eMMC keeps fast 1ms Little ramp & 4ms hold while holding Big cluster 8ms to eliminate 60Hz sawtooth
         assert_eq!(low_emmc.balance_schedutil_rates(true, false), ("1000", "4000"));
-        assert_eq!(low_emmc.balance_schedutil_rates(false, false), ("1500", "3000"));
+        assert_eq!(low_emmc.balance_schedutil_rates(false, false), ("1000", "8000"));
         assert_eq!(low_emmc.balance_schedutil_rates(true, true), ("1000", "4000"));
 
         // High-RAM UFS uses symmetric 1ms instant ramp-up and 3ms hold across Little & Big clusters

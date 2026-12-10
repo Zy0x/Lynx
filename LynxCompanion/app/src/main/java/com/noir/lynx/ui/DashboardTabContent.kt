@@ -132,7 +132,15 @@ fun DashboardTabContent(
 ) {
     val state = uiState.state
     val context = LocalContext.current
-                LazyColumn(
+    val onOpenBattery = remember(onNavigateToTuningCategory) { { onNavigateToTuningCategory("charging") } }
+    val onOpenGpu = remember(onNavigateToTuningCategory) { { onNavigateToTuningCategory("gpu") } }
+    val onOpenCpu = remember(onNavigateToTuningCategory) { { onNavigateToTuningCategory("cpu") } }
+    val onOpenMemory = remember(onNavigateToTuningCategory) { { onNavigateToTuningCategory("memory") } }
+    val onOpenThermal = remember(onNavigateToTuningCategory) { { onNavigateToTuningCategory("thermal") } }
+    val isDashboardScrollingProvider = remember(dashboardLazyState) {
+        { dashboardLazyState.isScrollInProgress }
+    }
+    LazyColumn(
                     state = dashboardLazyState,
                     flingBehavior = dashboardFling,
                     modifier = Modifier
@@ -179,7 +187,8 @@ fun DashboardTabContent(
                             chargingConfig = state.charging,
                             accentColor = currentAccent,
                             onSelectChargingMode = onSelectCharging,
-                            onOpenBatterySettings = { onNavigateToTuningCategory("charging") }
+                            onOpenBatterySettings = onOpenBattery,
+                            isScrollingProvider = isDashboardScrollingProvider
                         )
                     }
                     item(key = "telemetry_gauges") {
@@ -195,8 +204,8 @@ fun DashboardTabContent(
                             gpuArchLabel = archLabel,
                             clusters = uiState.clusters,
                             cpuCores = uiState.cpuCores,
-                            onOpenGpu = { onNavigateToTuningCategory("gpu") },
-                            onOpenCpu = { onNavigateToTuningCategory("cpu") }
+                            onOpenGpu = onOpenGpu,
+                            onOpenCpu = onOpenCpu
                         )
                     }
 
@@ -213,7 +222,7 @@ fun DashboardTabContent(
                             onStopFlushZram = onStopFlushZram,
                             isFlushingZram = uiState.isFlushingZram,
                             zramFlushProgress = uiState.zramFlushProgress,
-                            onOpenMemory = { onNavigateToTuningCategory("memory") }
+                            onOpenMemory = onOpenMemory
                         )
                     }
 
@@ -222,7 +231,7 @@ fun DashboardTabContent(
                         TelemetryThermalCard(
                             thermalZones = uiState.thermalZones,
                             fallbackBatteryTempC = uiState.batteryDetails?.tempC,
-                            onOpenThermal = { onNavigateToTuningCategory("thermal") }
+                            onOpenThermal = onOpenThermal
                         )
                     }
 

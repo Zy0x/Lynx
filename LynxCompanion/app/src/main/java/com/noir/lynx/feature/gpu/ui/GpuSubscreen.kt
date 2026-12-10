@@ -195,6 +195,7 @@ fun LazyListScope.tuningGpuCategoryItems(
                         onSetRenderer = { backend -> viewModel.setHwuiRenderer(backend) },
                         onSetLatch = { latch -> viewModel.setSurfaceFlingerLatch(latch) },
                         onSetDisableBackpressure = { viewModel.setSurfaceFlingerDisableBackpressure(it) },
+                        onSetGlBackpressure = { viewModel.setGlBackpressure(it) },
                         onSetMsaa = { msaa -> viewModel.setForceMsaa(msaa) },
                         onSetOemShield = { shield -> viewModel.setOemThrottlerShield(shield) },
                         onRefreshShaderCache = { viewModel.refreshGraphicsHwui() },

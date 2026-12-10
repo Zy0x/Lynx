@@ -249,6 +249,7 @@ impl DevOptsController {
             "prop.persist.logd.size",
             "prop.persist.sys.sf.disable_blurs",
             "prop.persist.bluetooth.disableabsvol",
+            "prop.debug.sf.enable_gl_backpressure",
         ]
     }
 
@@ -784,6 +785,23 @@ impl DevOptsController {
                     .to_string(),
                 )
             }
+            "gl_backpressure" => {
+                let enable = matches!(val.to_ascii_lowercase().as_str(), "1" | "true" | "on");
+                let raw = if enable { "1" } else { "0" };
+                let success = Self::run_shell_ok(&format!(
+                    "setprop debug.sf.enable_gl_backpressure {} 2>/dev/null",
+                    raw
+                ));
+                (
+                    success,
+                    if enable {
+                        "SurfaceFlinger GL Backpressure diaktifkan (aman untuk komposisi frame)."
+                    } else {
+                        "SurfaceFlinger GL Backpressure dinonaktifkan."
+                    }
+                    .to_string(),
+                )
+            }
             _ => (false, format!("Opsi pengembang tidak dikenal: {}", key)),
         };
 
@@ -792,6 +810,41 @@ impl DevOptsController {
             ok,
             Self::json_escape(&msg)
         )
+    }
+
+    pub(crate) fn detect_gles_client_fallback(sf_dump: &str, color_saturation: &str) -> (bool, String) {
+        let mut client_layers = 0usize;
+        let mut device_layers = 0usize;
+        for line in sf_dump.lines() {
+            let t = line.trim();
+            if t.contains("CLIENT") && !t.contains("Composition") {
+                client_layers += 1;
+            }
+            if t.contains("DEVICE") && !t.contains("Composition") {
+                device_layers += 1;
+            }
+        }
+        let sat_raw = color_saturation.trim();
+        let sat_non_unit = sat_raw
+            .parse::<f32>()
+            .map(|v| (v - 1.0).abs() > 0.01)
+            .unwrap_or(false);
+        let full_client = client_layers >= 2 && device_layers == 0;
+        if full_client || sat_non_unit {
+            let reason = if sat_non_unit && full_client {
+                format!(
+                    "100% CLIENT GLES ({} layer, color_saturation={} != 1.0 / Managed ColorMode)",
+                    client_layers, sat_raw
+                )
+            } else if sat_non_unit {
+                format!("color_saturation={} != 1.0 memicu SurfaceFlinger GLES/Managed ColorMode", sat_raw)
+            } else {
+                format!("100% CLIENT GLES composition ({} CLIENT / 0 DEVICE layer)", client_layers)
+            };
+            (true, reason)
+        } else {
+            (false, String::new())
+        }
     }
 
     pub fn status_json() -> String {
@@ -806,7 +859,10 @@ impl DevOptsController {
              echo \"V=$(settings get global verifier_verify_adb_installs 2>/dev/null)\"; \
              echo \"P1=$(settings get global settings_enable_monitor_phantom_procs 2>/dev/null)\"; \
              echo \"P2=$(device_config get activity_manager max_phantom_processes 2>/dev/null)\"; \
-             echo \"L=$(getprop persist.logd.size 2>/dev/null)\"",
+             echo \"L=$(getprop persist.logd.size 2>/dev/null)\"; \
+             echo \"SAT=$(getprop persist.sys.sf.color_saturation 2>/dev/null)\"; \
+             echo \"GLBP=$(getprop debug.sf.enable_gl_backpressure 2>/dev/null)\"; \
+             dumpsys SurfaceFlinger 2>/dev/null | grep -E 'CLIENT|DEVICE' | head -n 40 | sed 's/^/SF=/'",
         );
 
         let mut w = 1.0f32;
@@ -819,6 +875,9 @@ impl DevOptsController {
         let mut phantom_mon = "";
         let mut phantom_max = "";
         let mut logd_size = "262144".to_string();
+        let mut color_sat = String::new();
+        let mut gl_backpressure = true;
+        let mut sf_lines = String::new();
 
         for line in out.lines() {
             let trimmed = line.trim();
@@ -843,6 +902,16 @@ impl DevOptsController {
                 if v.trim() == "false" || v.trim() == "0" { phantom_mon = "off"; }
             } else if let Some(v) = trimmed.strip_prefix("P2=") {
                 if v.trim().parse::<u64>().unwrap_or(32) >= 2_000_000_000 { phantom_max = "inf"; }
+            } else if let Some(v) = trimmed.strip_prefix("SAT=") {
+                color_sat = v.trim().to_string();
+            } else if let Some(v) = trimmed.strip_prefix("GLBP=") {
+                let vt = v.trim();
+                if vt == "0" || vt.eq_ignore_ascii_case("false") {
+                    gl_backpressure = false;
+                }
+            } else if let Some(v) = trimmed.strip_prefix("SF=") {
+                sf_lines.push_str(v);
+                sf_lines.push('\n');
             } else if let Some(v) = trimmed.strip_prefix("L=") {
                 let vt = v.trim();
                 if !vt.is_empty() {
@@ -873,6 +942,8 @@ impl DevOptsController {
                 Err(_) => (false, 0, 0),
             };
 
+        let (gles_client_fallback, gles_fallback_reason) =
+            Self::detect_gles_client_fallback(&sf_lines, &color_sat);
         let driver_pkgs_json: Vec<String> = caps.driver_packages.iter().map(|p| Self::json_escape(p)).collect();
 
         format!(
@@ -898,6 +969,9 @@ impl DevOptsController {
                 "\"logd_size\":{},",
                 "\"stay_awake\":{},",
                 "\"adb_verifier_disabled\":{},",
+                "\"gl_backpressure\":{},",
+                "\"gles_client_fallback\":{},",
+                "\"gles_fallback_reason\":{},",
                 "\"baseline_captured\":{},",
                 "\"baseline_keys_count\":{},",
                 "\"baseline_timestamp\":{}",
@@ -923,6 +997,9 @@ impl DevOptsController {
             Self::json_escape(&logd_size),
             stay_awake,
             adb_verifier_disabled,
+            gl_backpressure,
+            gles_client_fallback,
+            Self::json_escape(&gles_fallback_reason),
             baseline_captured,
             baseline_keys_count,
             baseline_timestamp
@@ -1035,5 +1112,19 @@ mod tests {
         assert_eq!(super::format_animation_scale(1.0), "1.0");
         assert_eq!(super::format_animation_scale(1.374), "1.37");
         assert_eq!(super::format_animation_scale(12.5), "10.0");
+    }
+
+    #[test]
+    fn gles_client_fallback_detector_flags_full_client_or_non_unit_saturation() {
+        let all_client = "  CLIENT | layer A\n  CLIENT | layer B\n";
+        let (flag1, reason1) = DevOptsController::detect_gles_client_fallback(all_client, "1.0");
+        assert!(flag1 && reason1.contains("100% CLIENT GLES"));
+
+        let mixed = "  CLIENT | wallpaper\n  DEVICE | app\n";
+        let (flag2, _) = DevOptsController::detect_gles_client_fallback(mixed, "1.0");
+        assert!(!flag2);
+
+        let (flag3, reason3) = DevOptsController::detect_gles_client_fallback(mixed, "1.1");
+        assert!(flag3 && reason3.contains("color_saturation=1.1"));
     }
 }

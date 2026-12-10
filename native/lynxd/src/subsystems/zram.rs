@@ -367,6 +367,36 @@ impl ZramController {
         .to_string())
     }
 
+    /// Picks fastest low-latency ZRAM compressor (`lz4` first on low-end/refaulting CPUs).
+    pub fn preferred_zram_algo(supported_algos: &[String], is_low_end_or_emmc: bool) -> Option<&'static str> {
+        let candidates: &[&str] = if is_low_end_or_emmc {
+            &["lz4", "lz4hc", "lzo-rle", "lzo", "zstd"]
+        } else {
+            &["lz4", "zstd", "lz4hc", "lzo-rle", "lzo"]
+        };
+        candidates
+            .iter()
+            .copied()
+            .find(|cand| supported_algos.iter().any(|s| s == cand))
+    }
+
+    /// Always locks `page-cluster=0` & `zram0` RA=0; on <=4.5GB RAM devices using heavy `zstd`/`deflate`,
+    /// switches safely to `lz4` when sufficient MemAvailable headroom exists.
+    pub fn ensure_low_end_zram_tuned() {
+        Self::disable_swap_readahead();
+        let mem = HardwareCapability::resolve_memory();
+        let tier = crate::hardware::DeviceTier::detect_live();
+        if !tier.is_low_end_ram || !mem.zram_available {
+            return;
+        }
+        let active_low = mem.zram_active_algo.trim().to_ascii_lowercase();
+        if (active_low == "zstd" || active_low == "deflate")
+            && Self::preferred_zram_algo(&mem.zram_supported_algos, true) == Some("lz4")
+        {
+            let _ = Self::set_zram(None, Some("lz4"));
+        }
+    }
+
     /// Forces single-page swap read-in and disables zram0 block read-ahead waste.
     pub fn disable_swap_readahead() {
         for p in &[
@@ -419,5 +449,19 @@ impl ZramController {
         } else {
             false
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ZramController;
+
+    #[test]
+    fn preferred_zram_algo_prioritizes_lz4_for_low_end_refault_cpus() {
+        let algos: Vec<String> = ["lzo", "lzo-rle", "lz4", "zstd"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(ZramController::preferred_zram_algo(&algos, true), Some("lz4"));
+        assert_eq!(ZramController::preferred_zram_algo(&algos, false), Some("lz4"));
+        let no_lz4: Vec<String> = ["lzo-rle", "zstd"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(ZramController::preferred_zram_algo(&no_lz4, true), Some("lzo-rle"));
     }
 }

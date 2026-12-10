@@ -22,6 +22,29 @@ class LynxAutomationNotificationHelper(private val context: Context) {
     companion object {
         const val NOTIF_CHANNEL_ID = "lynx_app_automation_channel"
         const val NOTIF_ID = 8802
+        const val STANDBY_UPDATE_MIN_INTERVAL_MS = 60_000L
+
+        internal fun shouldEmitNotificationUpdate(
+            titleText: String,
+            statusText: String,
+            profile: String,
+            lastTitle: String,
+            lastStatus: String,
+            lastProfile: String,
+            isStandbyTelemetryTick: Boolean,
+            nowElapsedMs: Long,
+            lastUpdateElapsedMs: Long,
+        ): Boolean {
+            if (titleText == lastTitle && statusText == lastStatus && profile == lastProfile) {
+                return false
+            }
+            if (isStandbyTelemetryTick && lastUpdateElapsedMs > 0L &&
+                nowElapsedMs - lastUpdateElapsedMs < STANDBY_UPDATE_MIN_INTERVAL_MS
+            ) {
+                return false
+            }
+            return true
+        }
     }
 
     private val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -29,6 +52,7 @@ class LynxAutomationNotificationHelper(private val context: Context) {
     private var lastNotifTitle = ""
     private var lastNotifStatus = ""
     private var lastNotifProfile = ""
+    @Volatile private var lastNotifElapsedMs = 0L
 
     @Volatile var cachedBatteryPct = 0
     @Volatile var cachedBatteryTemp = 0f
@@ -86,13 +110,31 @@ class LynxAutomationNotificationHelper(private val context: Context) {
         }
     }
 
-    fun updateNotification(titleText: String, statusText: String, profile: String) {
-        if (titleText == lastNotifTitle && statusText == lastNotifStatus && profile == lastNotifProfile) {
+    fun updateNotification(
+        titleText: String,
+        statusText: String,
+        profile: String,
+        isStandbyTelemetryTick: Boolean = false,
+    ) {
+        val nowMs = android.os.SystemClock.elapsedRealtime()
+        if (!shouldEmitNotificationUpdate(
+                titleText = titleText,
+                statusText = statusText,
+                profile = profile,
+                lastTitle = lastNotifTitle,
+                lastStatus = lastNotifStatus,
+                lastProfile = lastNotifProfile,
+                isStandbyTelemetryTick = isStandbyTelemetryTick,
+                nowElapsedMs = nowMs,
+                lastUpdateElapsedMs = lastNotifElapsedMs,
+            )
+        ) {
             return
         }
         lastNotifTitle = titleText
         lastNotifStatus = statusText
         lastNotifProfile = profile
+        lastNotifElapsedMs = nowMs
         notificationManager.notify(NOTIF_ID, buildNotification(titleText, statusText, profile))
     }
 

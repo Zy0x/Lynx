@@ -10,6 +10,8 @@ static TOUCH_ACTIVE: AtomicBool = AtomicBool::new(false);
 static IS_FINGER_DOWN: AtomicBool = AtomicBool::new(false);
 static SCREEN_SUSPENDED: AtomicBool = AtomicBool::new(false);
 static WAKE_HINT: AtomicBool = AtomicBool::new(false);
+static LAST_CALLBACK_MS: AtomicU64 = AtomicU64::new(0);
+const TOUCH_CALLBACK_DEBOUNCE_MS: u64 = 60;
 
 // Ring buffer of last 16 touch event timestamps (in ms) for rapid gesture / velocity detection
 const TOUCH_HISTORY_LEN: usize = 16;
@@ -187,10 +189,14 @@ impl TouchDetector {
                                                     let head = TOUCH_HISTORY_HEAD.fetch_add(1, Ordering::Relaxed) % TOUCH_HISTORY_LEN;
                                                     TOUCH_HISTORY[head].store(now_ms, Ordering::Relaxed);
 
-                                                    // Immediate non-blocking hardware touch boost notification
-                                                    crate::subsystems::ClusterController::on_hardware_touch();
-                                                    crate::subsystems::GpuController::on_hardware_touch();
-                                                    crate::subsystems::DisplayController::on_hardware_touch();
+                                                    // Immediate non-blocking hardware touch boost notification (debounced >= 60ms to slash interrupt churn)
+                                                    let last_cb = LAST_CALLBACK_MS.load(Ordering::Relaxed);
+                                                    if now_ms.saturating_sub(last_cb) >= TOUCH_CALLBACK_DEBOUNCE_MS {
+                                                        LAST_CALLBACK_MS.store(now_ms, Ordering::Relaxed);
+                                                        crate::subsystems::ClusterController::on_hardware_touch();
+                                                        crate::subsystems::GpuController::on_hardware_touch();
+                                                        crate::subsystems::DisplayController::on_hardware_touch();
+                                                    }
                                                 }
                                             }
                                         }

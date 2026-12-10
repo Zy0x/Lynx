@@ -235,6 +235,33 @@ impl SystemController {
         fp
     }
 
+    pub(crate) fn kernel_supports_uclamp() -> bool {
+        Path::new("/dev/cpuctl/top-app/cpu.uclamp.min").exists()
+            || Path::new("/sys/fs/cgroup/top-app/cpu.uclamp.min").exists()
+            || Path::new("/proc/sys/kernel/sched_util_clamp_min").exists()
+    }
+
+    pub(crate) fn resolve_hwui_hint_manager_prop(
+        supports_hint: bool,
+        has_uclamp: bool,
+        user_override: Option<&str>,
+    ) -> Option<&'static str> {
+        if !supports_hint {
+            return None;
+        }
+        match user_override.map(str::trim) {
+            Some("1") => Some("true"),
+            Some("0") => None,
+            _ => {
+                if has_uclamp {
+                    Some("true")
+                } else {
+                    Some("false")
+                }
+            }
+        }
+    }
+
     /// Probes Android ELF libraries at runtime (with persistent size+mtime cache to avoid
     /// multi-MB ELF reads on every cold boot) and applies lossless OpenGL ES / HWUI optimizations
     /// (EGL multi-file shader blobcache + HWUI ADPF hint manager + skip empty damage).
@@ -312,14 +339,14 @@ impl SystemController {
                 applied += 2;
             }
         }
-        if supports_hint {
-            let user_opt_out = std::fs::read_to_string("/data/adb/lynx/user_hwui_hint_mgr")
-                .map(|s| s.trim() == "0")
-                .unwrap_or(false);
-            if !user_opt_out {
-                prop_cmds.push("setprop debug.hwui.use_hint_manager true".to_string());
-                applied += 1;
-            }
+        let user_hint_ov = std::fs::read_to_string("/data/adb/lynx/user_hwui_hint_mgr").ok();
+        if let Some(hint_val) = Self::resolve_hwui_hint_manager_prop(
+            supports_hint,
+            Self::kernel_supports_uclamp(),
+            user_hint_ov.as_deref(),
+        ) {
+            prop_cmds.push(format!("setprop debug.hwui.use_hint_manager {}", hint_val));
+            applied += 1;
         }
         if supports_skip_dmg {
             prop_cmds.push("setprop debug.hwui.skip_empty_damage true".to_string());
@@ -578,6 +605,15 @@ mod tests {
         assert!(SystemController::binary_contains_bytes(&p, b"debug.egl.blobcache.multifile"));
         assert!(!SystemController::binary_contains_bytes(&p, b"ro.hwui.nonexistent_prop"));
         let _ = std::fs::remove_file(&p);
+    }
+
+    #[test]
+    fn hwui_hint_manager_requires_uclamp_unless_explicitly_overridden() {
+        assert_eq!(SystemController::resolve_hwui_hint_manager_prop(true, true, None), Some("true"));
+        assert_eq!(SystemController::resolve_hwui_hint_manager_prop(true, false, None), Some("false"));
+        assert_eq!(SystemController::resolve_hwui_hint_manager_prop(true, false, Some("1")), Some("true"));
+        assert_eq!(SystemController::resolve_hwui_hint_manager_prop(true, true, Some("0")), None);
+        assert_eq!(SystemController::resolve_hwui_hint_manager_prop(false, true, None), None);
     }
 }
 

@@ -15,6 +15,8 @@ import com.noir.lynx.data.LynxRepository
 import com.noir.lynx.receiver.LynxProfileReceiver
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 
 /**
  * LynxAppAutomationService — Per-App Profile Automation Daemon.
@@ -100,12 +102,17 @@ class LynxAppAutomationService : Service() {
     private var graphicsRulesCache: List<com.noir.lynx.data.PerAppGraphicsRule> = emptyList()
 
     private var isScreenOn = true
+    private val screenOnFlow = MutableStateFlow(true)
+    private val isLowRamTier by lazy {
+        com.noir.lynx.feature.hud.overlay.HudMemoryPolicy.isLowRamDevice()
+    }
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> {
                     isScreenOn = false
+                    screenOnFlow.value = false
                     cooldownJob?.cancel()
                     cooldownJob = null
                     if (activeCustomPkg != null) {
@@ -116,6 +123,19 @@ class LynxAppAutomationService : Service() {
                         val base = if (baselineProfile.isBlank() || baselineProfile == "dormant") "balance" else baselineProfile
                         serviceScope.launch(Dispatchers.IO) {
                             LynxRepository.setProfile(base, caller = "watcher")
+                        }
+                    } else if (isLowRamTier && LynxFloatingHudService.isHudProcessAlive(this@LynxAppAutomationService)) {
+                        val userPinned = runCatching {
+                            getSharedPreferences("lynx_hud_prefs", Context.MODE_PRIVATE).getBoolean("hud_user_enabled", false)
+                        }.getOrDefault(false)
+                        if (!userPinned) {
+                            runCatching {
+                                val hudIntent = Intent(this@LynxAppAutomationService, LynxFloatingHudService::class.java).apply {
+                                    action = LynxFloatingHudService.ACTION_STOP
+                                    putExtra(LynxFloatingHudService.EXTRA_AUTO_TEMP_STOP, true)
+                                }
+                                startService(hudIntent)
+                            }
                         }
                     }
                     serviceScope.launch(Dispatchers.IO) {
@@ -132,6 +152,7 @@ class LynxAppAutomationService : Service() {
                 Intent.ACTION_SCREEN_ON,
                 Intent.ACTION_USER_PRESENT -> {
                     isScreenOn = true
+                    screenOnFlow.value = true
                     serviceScope.launch(Dispatchers.IO) {
                         val base = if (baselineProfile.isBlank() || baselineProfile == "dormant") "balance" else baselineProfile
                         val nativeAlive = isNativeDaemonHandlingProfiles()
@@ -568,10 +589,11 @@ class LynxAppAutomationService : Service() {
 
             while (isActive) {
                 if (!isScreenOn) {
-                    delay(15000L)
+                    screenOnFlow.first { it }
                     continue
                 }
 
+                val nativeAlive = runCatching { isNativeDaemonHandlingProfiles() }.getOrDefault(false)
                 try {
                     val appInfo = foregroundDetector.queryTopResumedPackage()
                     if (appInfo != null && appInfo.packageName.isNotBlank()) {
@@ -581,15 +603,21 @@ class LynxAppAutomationService : Service() {
                     Log.w(TAG, "Watcher cycle error: ${e.message}")
                 }
 
-                // 1200ms lightweight polling via pure procfs/UsageStats (<0.1ms, zero shell fork)
-                delay(1200L)
+                // Yield Kotlin watcher cadence (3500ms) when native lynxd already owns profile automation outside games
+                val pollDelayMs = if (nativeAlive && activeCustomPkg == null) 3500L else 1200L
+                delay(pollDelayMs)
             }
         }
 
-        // Live Telemetry Ticker & Memory Shield Check (Every 10 seconds)
+        // Live Telemetry Ticker & Memory Shield Check (60s standby / 30s active custom session, zero wake when Screen OFF)
         serviceScope.launch {
             while (isActive) {
-                delay(10000L)
+                if (!isScreenOn) {
+                    screenOnFlow.first { it }
+                    continue
+                }
+                val intervalMs = if (activeCustomPkg != null) 30_000L else 60_000L
+                delay(intervalMs)
                 if (!isScreenOn) continue
                 try {
                     if (!isNativeDaemonHandlingProfiles()) {
@@ -610,23 +638,27 @@ class LynxAppAutomationService : Service() {
                         notificationHelper.updateNotification(
                             notificationHelper.formatModeTitle(activeProfile),
                             "$appName$hzInfo • Kembali ke $baseName$tele",
-                            activeProfile
+                            activeProfile,
+                            isStandbyTelemetryTick = false,
                         )
                     } else {
                         notificationHelper.updateNotification(
                             notificationHelper.formatModeTitle(baselineProfile),
                             notificationHelper.getStandbySubtitle(baselineProfile, pct, tempC),
-                            baselineProfile
+                            baselineProfile,
+                            isStandbyTelemetryTick = true,
                         )
                     }
                 } catch (_: Exception) {}
             }
         }
 
-        // Lightweight 60-second charging bypass integrity watchdog (Standalone fallback only)
+        // Lightweight 60s-300s charging bypass integrity watchdog (yields 300s when native lynxd handles charging)
         serviceScope.launch {
             while (isActive) {
-                delay(60000L)
+                val nativeAlive = runCatching { isNativeDaemonHandlingProfiles() }.getOrDefault(false)
+                delay(if (nativeAlive) 300_000L else 60_000L)
+                if (!isScreenOn) continue
                 try {
                     if (!isNativeDaemonHandlingProfiles()) {
                         val state = LynxRepository.readState().charging

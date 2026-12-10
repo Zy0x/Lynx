@@ -377,6 +377,14 @@ impl ClusterController {
     /// Sub-millisecond physical touch boost notification called from touchscreen interrupt thread.
     /// Adapts dynamically to the active profile so daily Balance/Powersave taps stay ultra-frugal
     /// while Performance/Extreme profiles unleash full Big-cluster floor & uclamp responsiveness.
+    pub(crate) fn resolve_balance_stune_touch_targets(is_rapid_or_moving: bool) -> (u32, u32) {
+        if is_rapid_or_moving {
+            (20, 10)
+        } else {
+            (10, 0)
+        }
+    }
+
     pub fn on_hardware_touch() {
         let prof_tier = ACTIVE_PROFILE_TIER.load(Ordering::Relaxed);
         if prof_tier == 0 {
@@ -400,12 +408,21 @@ impl ClusterController {
 
         if prof_tier == 1 {
             // Balance (Daily Mode): Crisp, energy-frugal touch response supporting BOTH EAS schedtune
-            // and modern UCLAMP kernels (scoped strictly to top-app cgroup, lifts RenderThread onto Big cores).
+            // (tap: top-app=10 / swipe: top-app=20 + fg=10) and modern UCLAMP kernels (28% UFS / 20% Low-RAM/eMMC).
             let tier = DeviceTier::cached_live();
             let uclamp_touch = if tier.is_low_end_ram || tier.is_emmc_primary { 20 } else { 28 };
+            let is_swipe = crate::daemon::TouchDetector::is_rapid_touch(180, 2)
+                || crate::daemon::TouchDetector::is_touch_moving(160);
+            let (stune_top, stune_fg) = Self::resolve_balance_stune_touch_targets(is_swipe);
             let cur_stune = SysfsReader::read_int::<u32>("/dev/stune/top-app/schedtune.boost").unwrap_or(0);
-            if cur_stune < 15 {
-                let _ = SysfsWriter::write("/dev/stune/top-app/schedtune.boost", "15", WriteMode::Direct);
+            if cur_stune < stune_top {
+                let _ = SysfsWriter::write("/dev/stune/top-app/schedtune.boost", stune_top.to_string(), WriteMode::Direct);
+            }
+            if stune_fg > 0 {
+                let cur_fg = SysfsReader::read_int::<u32>("/dev/stune/foreground/schedtune.boost").unwrap_or(0);
+                if cur_fg < stune_fg {
+                    let _ = SysfsWriter::write("/dev/stune/foreground/schedtune.boost", stune_fg.to_string(), WriteMode::Direct);
+                }
             }
             for uclamp_p in [
                 "/dev/cpuctl/top-app/cpu.uclamp.min",

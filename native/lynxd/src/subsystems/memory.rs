@@ -113,14 +113,140 @@ impl MemoryController {
         false
     }
 
-    /// Enables Linux MGLRU across both upstream boolean (`y`) and bitmask (`7`) kernels.
+    /// Enables Linux MGLRU across bitmask (`7` -> full 0x0007) and boolean (`y`) kernels.
     pub fn enable_mglru() {
         let p = Path::new("/sys/kernel/mm/lru_gen/enabled");
         if p.exists()
-            && SysfsWriter::write(p, "y", WriteMode::ForcePermission).is_err()
+            && SysfsWriter::write(p, "7", WriteMode::ForcePermission).is_err()
         {
-            let _ = SysfsWriter::write(p, "7", WriteMode::ForcePermission);
+            let _ = SysfsWriter::write(p, "y", WriteMode::ForcePermission);
         }
+    }
+
+    pub fn detect_android_sdk() -> u32 {
+        static CACHED_SDK: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+        *CACHED_SDK.get_or_init(|| {
+            Command::new("getprop")
+                .arg("ro.build.version.sdk")
+                .output()
+                .ok()
+                .and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse::<u32>().ok())
+                .unwrap_or(30)
+        })
+    }
+
+    /// Freezer-aware, SDK-aware & RAM-proportional cached process cap across Android 10-15 & all OEMs.
+    pub fn cached_process_cap_for_tier_sdk(
+        total_ram_mb: u64,
+        has_freezer: bool,
+        sdk_version: u32,
+    ) -> &'static str {
+        if total_ram_mb <= 4500 && sdk_version >= 34 {
+            if total_ram_mb <= 3500 || !has_freezer {
+                "14"
+            } else {
+                "16"
+            }
+        } else {
+            Self::cached_process_cap_for_tier(total_ram_mb, has_freezer)
+        }
+    }
+
+    pub(crate) fn early_boot_art_resetprops(
+        total_ram_mb: u64,
+        is_emmc: bool,
+        bg_dex_cpus: &str,
+        bg_dex_threads: usize,
+    ) -> Vec<(&'static str, String)> {
+        if total_ram_mb == 0 || (total_ram_mb > 4500 && !is_emmc) {
+            return Vec::new();
+        }
+        let mut props: Vec<(&'static str, String)> = Vec::new();
+        if total_ram_mb <= 4500 {
+            props.push(("dalvik.vm.heapgrowthlimit", "192m".to_string()));
+            props.push(("dalvik.vm.heapsize", "512m".to_string()));
+            props.push(("dalvik.vm.heapstartsize", "8m".to_string()));
+            props.push(("dalvik.vm.heapmaxfree", "16m".to_string()));
+            props.push(("dalvik.vm.dex2oat-Xmx", "256m".to_string()));
+        } else {
+            props.push(("dalvik.vm.dex2oat-Xmx", "384m".to_string()));
+        }
+        let odex_vdex_limit = if total_ram_mb <= 4500 {
+            "16777216"
+        } else {
+            "33554432"
+        };
+        props.push(("dalvik.vm.madvise.odexfile.size", odex_vdex_limit.to_string()));
+        props.push(("dalvik.vm.madvise.vdexfile.size", odex_vdex_limit.to_string()));
+        props.push(("dalvik.vm.madvise.artfile.size", "33554432".to_string()));
+        props.push((
+            "dalvik.vm.background-dex2oat-threads",
+            bg_dex_threads.clamp(2, 4).to_string(),
+        ));
+        let clean_cpus: String = bg_dex_cpus
+            .chars()
+            .filter(|c| c.is_ascii_digit() || *c == ',' || *c == '-')
+            .collect();
+        if !clean_cpus.is_empty() {
+            props.push(("dalvik.vm.background-dex2oat-cpu-set", clean_cpus));
+        }
+        props
+    }
+
+    /// Runs before Zygote starts (invoked from `post-fs-data.sh`) so ART madvise prefetch limits,
+    /// heapgrowthlimit, and background-dex2oat CPU/RAM caps take effect for Zygote & system_server.
+    pub fn apply_early_boot_art_props() -> String {
+        let cap = HardwareCapability::resolve();
+        let tier = crate::hardware::DeviceTier::detect(&cap);
+        let mut little_cpus: Vec<usize> = Vec::new();
+        for p in &cap.cpu.policies {
+            let role_l = p.role.to_ascii_lowercase();
+            if role_l.contains("little") || role_l.contains("efisiensi") || role_l.contains("silver") {
+                for tok in p.related_cpus.split_whitespace() {
+                    if let Ok(id) = tok.parse::<usize>() {
+                        little_cpus.push(id);
+                    }
+                }
+            }
+        }
+        little_cpus.sort_unstable();
+        little_cpus.dedup();
+        if little_cpus.is_empty() {
+            let max_l = if cap.cpu.total_cores >= 8 { 1 } else { 0 };
+            little_cpus.extend(0..=max_l);
+        }
+        let dex_count = 2.min(little_cpus.len()).max(1);
+        let bg_dex_cpus = little_cpus[..dex_count]
+            .iter()
+            .map(|c| c.to_string())
+            .collect::<Vec<_>>()
+            .join(",");
+        let props = Self::early_boot_art_resetprops(
+            cap.memory.total_ram_mb,
+            tier.is_emmc_primary,
+            &bg_dex_cpus,
+            dex_count.max(2),
+        );
+        if props.is_empty() {
+            return "Early-boot ART resetprop skipped (High-RAM UFS tier).".to_string();
+        }
+        let script = props
+            .iter()
+            .map(|(k, v)| format!("resetprop {} {} 2>/dev/null || true", k, v))
+            .collect::<Vec<_>>()
+            .join("; ");
+        let wrapped = format!(
+            "PATH=\"/data/adb/ksu/bin:/data/adb/ap/bin:/data/adb/magisk:/system/bin:$PATH\"; {}",
+            script
+        );
+        let _ = Command::new("/system/bin/sh").args(["-c", &wrapped]).status();
+        format!(
+            "Early-boot ART resetprop applied ({} props, cpus={}, RAM={}MB, eMMC={}).",
+            props.len(),
+            bg_dex_cpus,
+            cap.memory.total_ram_mb,
+            tier.is_emmc_primary
+        )
     }
 
     /// Freezer-aware & RAM-proportional cached process cap across Android 10-15 & all OEMs.
@@ -176,7 +302,8 @@ impl MemoryController {
     pub fn sync_cached_process_cap() {
         let mem = HardwareCapability::resolve_memory();
         let has_freezer = Self::detect_cgroup_freezer();
-        let mc = Self::cached_process_cap_for_tier(mem.total_ram_mb, has_freezer);
+        let sdk = Self::detect_android_sdk();
+        let mc = Self::cached_process_cap_for_tier_sdk(mem.total_ram_mb, has_freezer, sdk);
         let cur_constants = Command::new("/system/bin/settings")
             .args(["get", "global", "activity_manager_constants"])
             .output()
@@ -197,15 +324,21 @@ impl MemoryController {
     pub fn apply_ram() -> String {
         let mem = HardwareCapability::resolve_memory();
 
+        let tier = crate::hardware::DeviceTier::detect_live();
         if mem.mglru_supported {
             Self::enable_mglru();
-            Self::write_opt("/sys/kernel/mm/lru_gen/min_ttl_ms", "1000");
+            Self::write_opt(
+                "/sys/kernel/mm/lru_gen/min_ttl_ms",
+                Self::mglru_min_ttl_ms_for_tier(
+                    tier.vm_profile_targets("balance").swappiness,
+                    tier.is_low_end_ram,
+                ),
+            );
         }
 
         // Dynamic Hardware-Aware Storage & RAM Proportional Dirty Ratios:
         // On eMMC (Half-Duplex), large dirty accumulation triggers massive writeback bursts that starve reads.
         // We enforce frequent, small asynchronous writebacks (5% bg / 10% ratio) and keep dentry/inode caches in RAM (vfs=50).
-        let tier = crate::hardware::DeviceTier::detect_live();
         let vm = tier.vm_profile_targets("balance");
         let dirty_bg = vm.dirty_background_ratio.to_string();
         let dirty_ratio = vm.dirty_ratio.to_string();
@@ -224,7 +357,7 @@ impl MemoryController {
         Self::write_opt("/proc/sys/vm/overcommit_ratio", "80");
         Self::write_opt("/proc/sys/kernel/sched_schedstats", "0");
         Self::write_opt("/proc/sys/vm/compact_unevictable_allowed", "0");
-        super::zram::ZramController::disable_swap_readahead();
+        super::zram::ZramController::ensure_low_end_zram_tuned();
         Self::write_opt("/proc/sys/vm/watermark_boost_factor", "0");
         let max_maps = if mem.total_ram_mb <= 4500 { "524288" } else { "1048576" };
         Self::write_opt("/proc/sys/vm/max_map_count", max_maps);
@@ -245,7 +378,11 @@ impl MemoryController {
         // Strictly guards <= 4.5GB RAM devices from lag & OOM stuttering,
         // while unleashing true seamless multitasking & recent app retention on 6GB-16GB+ devices.
         let has_freezer = Self::detect_cgroup_freezer();
-        let bg_limit = Self::cached_process_cap_for_tier(mem.total_ram_mb, has_freezer);
+        let bg_limit = Self::cached_process_cap_for_tier_sdk(
+            mem.total_ram_mb,
+            has_freezer,
+            Self::detect_android_sdk(),
+        );
         let phantom = if mem.total_ram_mb <= 4500 {
             "32"
         } else {
@@ -261,7 +398,7 @@ impl MemoryController {
         Self::write_opt("/proc/sys/vm/vfs_cache_pressure", vm.vfs_cache_pressure.to_string());
         Self::sync_swappiness_controls(vm.swappiness);
         if std::path::Path::new("/sys/kernel/mm/lru_gen/min_ttl_ms").exists() {
-            let ttl_ms = if vm.swappiness <= 20 { "500" } else { "0" };
+            let ttl_ms = Self::mglru_min_ttl_ms_for_tier(vm.swappiness, tier.is_low_end_ram);
             Self::write_opt("/sys/kernel/mm/lru_gen/min_ttl_ms", ttl_ms);
         }
 
@@ -797,7 +934,15 @@ impl MemoryController {
         if vm_swappiness <= 20 { "500" } else { "250" }
     }
 
-    fn apply_vm_targets(vm: &crate::hardware::VmProfileTargets, stat_interval: &str) {
+    pub fn mglru_min_ttl_ms_for_tier(vm_swappiness: u32, is_low_end_ram: bool) -> &'static str {
+        if is_low_end_ram {
+            "1000"
+        } else {
+            Self::mglru_min_ttl_ms(vm_swappiness)
+        }
+    }
+
+    fn apply_vm_targets(vm: &crate::hardware::VmProfileTargets, stat_interval: &str, is_low_end_ram: bool) {
         let dr = vm.dirty_ratio.to_string();
         let dbr = vm.dirty_background_ratio.to_string();
         Self::write_opt("/proc/sys/vm/dirty_ratio", &dr);
@@ -807,7 +952,10 @@ impl MemoryController {
         Self::write_opt("/proc/sys/vm/vfs_cache_pressure", vm.vfs_cache_pressure.to_string());
         Self::sync_swappiness_controls(vm.swappiness);
         if std::path::Path::new("/sys/kernel/mm/lru_gen/min_ttl_ms").exists() {
-            Self::write_opt("/sys/kernel/mm/lru_gen/min_ttl_ms", Self::mglru_min_ttl_ms(vm.swappiness));
+            Self::write_opt(
+                "/sys/kernel/mm/lru_gen/min_ttl_ms",
+                Self::mglru_min_ttl_ms_for_tier(vm.swappiness, is_low_end_ram),
+            );
         }
         Self::write_opt("/proc/sys/vm/dirty_expire_centisecs", vm.dirty_expire_cs.to_string());
         Self::write_opt("/proc/sys/vm/dirty_writeback_centisecs", vm.dirty_writeback_cs.to_string());
@@ -824,13 +972,13 @@ impl MemoryController {
         match preset.to_lowercase().as_str() {
             "gaming" | "game" => {
                 let vm = tier.vm_profile_targets("performance");
-                Self::apply_vm_targets(&vm, "1");
+                Self::apply_vm_targets(&vm, "1", tier.is_low_end_ram);
                 Self::write_opt("/proc/sys/vm/watermark_boost_factor", "0");
                 Ok(ui("Preset VM diterapkan: Gaming (buffer dirty adaptif, writeback terukur, pelindung VFS).", "VM preset applied: Gaming (Adaptive dirty buffers, measured writeback, VFS shield).").to_string())
             }
             "balanced" | "balance" => {
                 let vm = tier.vm_profile_targets("balance");
-                Self::apply_vm_targets(&vm, "1");
+                Self::apply_vm_targets(&vm, "1", tier.is_low_end_ram);
                 Self::write_opt("/proc/sys/vm/watermark_boost_factor", "0");
                 Self::write_opt("/proc/sys/vm/compaction_proactiveness", "20");
                 Ok(ui(
@@ -841,7 +989,7 @@ impl MemoryController {
             }
             "battery" | "powersave" => {
                 let vm = tier.vm_profile_targets("powersave");
-                Self::apply_vm_targets(&vm, "5");
+                Self::apply_vm_targets(&vm, "5", tier.is_low_end_ram);
                 Ok(ui("Preset VM diterapkan: Battery (writeback tertunda, interval flush lebih renggang).", "VM preset applied: Battery (Delayed writeback, relaxed flush intervals).").to_string())
             }
             other => Err(if is_english() {
@@ -1070,6 +1218,26 @@ mod tests {
         assert_eq!(MemoryController::mglru_min_ttl_ms(20), "500");
         assert_eq!(MemoryController::mglru_min_ttl_ms(60), "250");
         assert_eq!(MemoryController::mglru_min_ttl_ms(100), "250");
+        assert_eq!(MemoryController::mglru_min_ttl_ms_for_tier(70, true), "1000");
+        assert_eq!(MemoryController::mglru_min_ttl_ms_for_tier(40, false), "250");
+    }
+
+    #[test]
+    fn early_boot_art_props_and_sdk_cap_gate_low_ram_without_touching_flagship() {
+        assert!(MemoryController::early_boot_art_resetprops(7812, false, "0,1", 2).is_empty());
+        let rn7 = MemoryController::early_boot_art_resetprops(3663, true, "0,1", 2);
+        assert!(rn7.iter().any(|(k, v)| *k == "dalvik.vm.heapgrowthlimit" && v == "192m"));
+        assert!(rn7.iter().any(|(k, v)| *k == "dalvik.vm.madvise.odexfile.size" && v == "16777216"));
+        assert!(rn7.iter().any(|(k, v)| *k == "dalvik.vm.madvise.vdexfile.size" && v == "16777216"));
+        assert!(rn7.iter().any(|(k, v)| *k == "dalvik.vm.madvise.artfile.size" && v == "33554432"));
+        assert!(rn7.iter().any(|(k, v)| *k == "dalvik.vm.background-dex2oat-cpu-set" && v == "0,1"));
+        assert!(rn7.iter().any(|(k, v)| *k == "dalvik.vm.dex2oat-Xmx" && v == "256m"));
+
+        assert_eq!(MemoryController::cached_process_cap_for_tier_sdk(3663, true, 35), "16");
+        assert_eq!(MemoryController::cached_process_cap_for_tier_sdk(3400, true, 35), "14");
+        assert_eq!(MemoryController::cached_process_cap_for_tier_sdk(3663, false, 34), "14");
+        assert_eq!(MemoryController::cached_process_cap_for_tier_sdk(3663, true, 33), "24");
+        assert_eq!(MemoryController::cached_process_cap_for_tier_sdk(7812, true, 35), "64");
     }
 
     #[test]

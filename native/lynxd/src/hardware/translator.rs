@@ -1373,7 +1373,7 @@ impl HardwareTranslator {
                 "Memory",
                 "Linux Multi-Gen LRU (MGLRU)",
                 "/sys/kernel/mm/lru_gen/enabled",
-                "y",
+                "7",
                 false,
             );
         }
@@ -1398,7 +1398,10 @@ impl HardwareTranslator {
             let ttl_ms = if is_perf_or_ext {
                 "500"
             } else {
-                crate::subsystems::MemoryController::mglru_min_ttl_ms(vm_targets.swappiness)
+                crate::subsystems::MemoryController::mglru_min_ttl_ms_for_tier(
+                    vm_targets.swappiness,
+                    tier.is_low_end_ram,
+                )
             };
             Self::push_op(&mut ops, "Memory", "MGLRU min_ttl_ms working-set shield", "/sys/kernel/mm/lru_gen/min_ttl_ms", ttl_ms, false);
         }
@@ -1455,8 +1458,8 @@ impl HardwareTranslator {
 
         let stune_fg = Path::new("/dev/stune/foreground");
         if stune_fg.is_dir() {
-            // In Balance/Powersave, pack foreground services onto efficiency cores instead of waking idle Big cores
-            let fg_idle = if is_perf_or_ext { "1" } else { "0" };
+            // Keep foreground prefer_idle enabled in balance as well so SystemUI/SurfaceFlinger stay responsive on EAS kernels.
+            let fg_idle = if is_powersave { "0" } else { "1" };
             Self::push_op(&mut ops, "Scheduler", "Schedtune foreground boost", stune_fg.join("schedtune.boost"), fg_boost, false);
             Self::push_op(&mut ops, "Scheduler", "Schedtune foreground prefer_idle", stune_fg.join("schedtune.prefer_idle"), fg_idle, false);
         }
@@ -1773,6 +1776,55 @@ impl HardwareTranslator {
                             false,
                         );
                     }
+                }
+
+                // Cap eMMC 5.1 half-duplex DMA burst size to keep 4K foreground I/O latency low
+                if !dev.name.starts_with("dm-") {
+                    if let Some(max_sec) = params.max_sectors_kb {
+                        let hw_max = SysfsReader::read_int::<u32>(q_dir.join("max_hw_sectors_kb"))
+                            .unwrap_or(max_sec)
+                            .max(64);
+                        let target_sec = max_sec.min(hw_max);
+                        let ms_path = q_dir.join("max_sectors_kb");
+                        if ms_path.exists() {
+                            Self::push_op(
+                                &mut ops,
+                                "Storage",
+                                format!("Block {} ({}): max_sectors_kb clamp", dev.name, effective_type.as_str()),
+                                ms_path,
+                                target_sec.to_string(),
+                                false,
+                            );
+                        }
+                    }
+                }
+            }
+        }
+
+        // C2. Block Cgroup Foreground vs Background Weight (10:1 I/O Prioritization)
+        for blk_root in ["/dev/blkio", "/sys/fs/cgroup/blkio"] {
+            let root = Path::new(blk_root);
+            if !root.is_dir() {
+                continue;
+            }
+            for fg_leaf in [
+                root.join("blkio.weight"),
+                root.join("blkio.bfq.weight"),
+                root.join("foreground/blkio.weight"),
+                root.join("foreground/blkio.bfq.weight"),
+                root.join("top-app/blkio.weight"),
+                root.join("top-app/blkio.bfq.weight"),
+            ] {
+                if fg_leaf.exists() {
+                    Self::push_op(&mut ops, "Storage", "Block cgroup foreground weight (1000)", fg_leaf, "1000", false);
+                }
+            }
+            for bg_leaf in [
+                root.join("background/blkio.weight"),
+                root.join("background/blkio.bfq.weight"),
+            ] {
+                if bg_leaf.exists() {
+                    Self::push_op(&mut ops, "Storage", "Block cgroup background weight clamp (100)", bg_leaf, "100", false);
                 }
             }
         }

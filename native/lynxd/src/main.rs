@@ -1500,6 +1500,9 @@ fn main() {
                 "apply" => {
                     println!("{}", MemoryController::apply_ram());
                 }
+                "early-boot" => {
+                    println!("{}", MemoryController::apply_early_boot_art_props());
+                }
                 "zram-info" | "info" => {
                     println!("{}", MemoryController::zram_info_json());
                 }

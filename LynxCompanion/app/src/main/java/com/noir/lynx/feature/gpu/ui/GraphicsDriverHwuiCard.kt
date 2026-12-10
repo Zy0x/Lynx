@@ -40,6 +40,7 @@ fun GraphicsDriverHwuiCard(
     onSetMsaa: (Boolean) -> Unit,
     onSetOemShield: (Boolean) -> Unit,
     onSetDisableBackpressure: (Boolean) -> Unit = {},
+    onSetGlBackpressure: (Boolean) -> Unit = {},
     onRefreshShaderCache: () -> Unit = {},
     onSetTextureCacheSize: ((Int) -> Unit)? = null,
     onSetAsyncShaderPipeline: ((Boolean) -> Unit)? = null,
@@ -218,6 +219,44 @@ fun GraphicsDriverHwuiCard(
 
         HorizontalDivider(color = BorderGlass, modifier = Modifier.padding(bottom = 8.dp))
 
+        if (graphics.isGlesClientFallback) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = SemanticWarn.copy(alpha = 0.12f),
+                border = BorderStroke(0.8.dp, SemanticWarn.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.WarningAmber,
+                        contentDescription = null,
+                        tint = SemanticWarn,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Terdeteksi Fallback Komposisi GLES 100% (CLIENT)",
+                            color = SemanticWarn,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = graphics.glesFallbackReason.ifBlank {
+                                "Seluruh layer dirender GPU via GLES (umumnya akibat color_saturation != 1.0 atau Managed ColorMode)."
+                            },
+                            color = TextSecondary,
+                            fontSize = 11.sp,
+                            lineHeight = 14.5.sp
+                        )
+                    }
+                }
+            }
+        }
+
         // ── 3. SURFACEFLINGER SWAPCHAIN BUFFERING ──
         if (graphics.isSfLatchSupported) {
             LynxSwitch(
@@ -228,6 +267,14 @@ fun GraphicsDriverHwuiCard(
             )
             HorizontalDivider(color = BorderGlass.copy(alpha = 0.6f), modifier = Modifier.padding(vertical = 8.dp))
         }
+
+        LynxSwitch(
+            label = "GL Backpressure SurfaceFlinger",
+            subLabel = "Menahan sinkronisasi GLES (tersimpan dengan baseline rollback OEM aman)",
+            checked = graphics.glBackpressureEnabled,
+            onCheckedChange = { onSetGlBackpressure(it) }
+        )
+        HorizontalDivider(color = BorderGlass.copy(alpha = 0.6f), modifier = Modifier.padding(vertical = 8.dp))
 
         if (graphics.isSfDisableBackpressureSupported) {
             LynxSwitch(

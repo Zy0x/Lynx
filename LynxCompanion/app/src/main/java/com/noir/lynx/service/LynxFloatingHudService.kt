@@ -41,6 +41,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
     private var view: View? = null
     private var composeView: ComposeView? = null
     private var isDrawerDragging = false
+    private var stoppedForAutoExit = false
     private var params: WindowManager.LayoutParams? = null
     private var autoSkipWindow: HudAutoSkipWindow? = null
     private var dragStartY = 0
@@ -439,13 +440,15 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            if (!intent.getBooleanExtra(EXTRA_AUTO_TEMP_STOP, false)) {
+            stoppedForAutoExit = intent.getBooleanExtra(EXTRA_AUTO_TEMP_STOP, false)
+            if (!stoppedForAutoExit) {
                 stopHudByUser()
             } else {
                 stopSelf()
             }
             return START_NOT_STICKY
         }
+        stoppedForAutoExit = false
         val prefs = getSharedPreferences("lynx_hud_prefs", MODE_PRIVATE)
         if (intent?.hasExtra(EXTRA_MODE) == true) {
             val targetMode = intent.getIntExtra(EXTRA_MODE, 0).coerceIn(0, 1)
@@ -949,6 +952,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
     }
 
     private fun stopHudByUser() {
+        stoppedForAutoExit = true
         runCatching {
             getSharedPreferences("lynx_hud_prefs", MODE_PRIVATE)
                 .edit()
@@ -1002,5 +1006,14 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         }
         if (registry.currentState.isAtLeast(Lifecycle.State.CREATED)) registry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         super.onDestroy()
+        val userPinned = runCatching {
+            getSharedPreferences("lynx_hud_prefs", MODE_PRIVATE).getBoolean("hud_user_enabled", false)
+        }.getOrDefault(false)
+        val totalRamMb = HudMemoryPolicy.readDeviceTotalRamMb()
+        if (HudMemoryPolicy.shouldTerminateHudProcessOnStop(totalRamMb, stoppedForAutoExit, userPinned)) {
+            Handler(Looper.getMainLooper()).postDelayed({
+                android.os.Process.killProcess(android.os.Process.myPid())
+            }, 150L)
+        }
     }
 }

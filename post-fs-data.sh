@@ -15,6 +15,8 @@ MODPATH=${0%/*}
 if [ -x "$MODPATH/system/bin/lynxd" ]; then
     PATH="/data/adb/ksu/bin:/data/adb/ap/bin:/data/adb/magisk:/system/bin:$PATH" \
         "$MODPATH/system/bin/lynxd" zygote-guard reconcile --early >/dev/null 2>&1
+    PATH="/data/adb/ksu/bin:/data/adb/ap/bin:/data/adb/magisk:/system/bin:$PATH" \
+        "$MODPATH/system/bin/lynxd" memory early-boot >/dev/null 2>&1
 fi
 
 # Note: Qualcomm thermal-engine.conf overlay is staged by customize.sh via KSU/Magisk/APatch

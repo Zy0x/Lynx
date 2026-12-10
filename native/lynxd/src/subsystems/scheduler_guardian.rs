@@ -19,6 +19,7 @@ impl SchedulerGuardian {
     pub const STUNE_TOP_IDLE: &'static str = "/dev/stune/top-app/schedtune.prefer_idle";
     pub const STUNE_TOP_HIGH_CAP: &'static str = "/dev/stune/top-app/schedtune.prefer_high_cap";
     pub const STUNE_FG_BOOST: &'static str = "/dev/stune/foreground/schedtune.boost";
+    pub const STUNE_FG_IDLE: &'static str = "/dev/stune/foreground/schedtune.prefer_idle";
 
     pub const PERFMGR_TA_BOOST: &'static str = MtkHardware::PERFMGR_TA_BOOST;
     pub const PERFMGR_FG_BOOST: &'static str = MtkHardware::PERFMGR_FG_BOOST;
@@ -217,8 +218,18 @@ impl SchedulerGuardian {
             }
         }
 
-        // 1. Check & Protect Schedtune Top-App Boost & High-Cap
-        if Path::new(Self::STUNE_TOP_BOOST).exists() {
+        // 1. Check & Protect Schedtune Top-App Boost & UI prefer_idle
+        // In balance (!is_locked_mode), ClusterController owns smart touch boost (10 tap / 20 swipe),
+        // so SchedulerGuardian only preserves top-app & foreground prefer_idle without fighting touch boost.
+        if !is_locked_mode {
+            for idle_node in [Self::STUNE_TOP_IDLE, Self::STUNE_FG_IDLE] {
+                if Path::new(idle_node).exists()
+                    && SysfsReader::read_int::<i64>(idle_node).unwrap_or(0) == 0
+                {
+                    let _ = SysfsWriter::write(Path::new(idle_node), "1", WriteMode::ForcePermission);
+                }
+            }
+        } else if Path::new(Self::STUNE_TOP_BOOST).exists() {
             if let Ok(cur_val) = SysfsReader::read_int::<i64>(Self::STUNE_TOP_BOOST) {
                 // If wiped out below safe threshold (e.g. 1 or 0 by OomAdjuster on app switch / notifications)
                 if cur_val < threshold {

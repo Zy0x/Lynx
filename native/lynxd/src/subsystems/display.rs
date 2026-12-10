@@ -557,13 +557,31 @@ impl DisplayController {
         let _ = Self::run_cmd("sh", &["-c", &cmd]);
     }
 
+    pub fn has_multi_hz() -> bool {
+        static HAS_MULTI_HZ: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *HAS_MULTI_HZ.get_or_init(|| Self::get_display_modes().supported_rates.len() > 1)
+    }
+
+    pub fn current_active_hz_fast() -> u32 {
+        let cur = CURRENT_DISPLAY_HZ.load(Ordering::Relaxed);
+        if cur > 0 {
+            cur
+        } else {
+            Self::get_display_modes()
+                .supported_rates
+                .last()
+                .copied()
+                .unwrap_or(60)
+        }
+    }
+
     /// Immediate sub-1ms hardware touch boost notification triggered by TouchDetector thread.
     /// Elevates SurfaceFlinger HWC mode to high_hz ceiling with zero latency on touch contact when in Auto mode.
     pub fn on_hardware_touch() {
-        let modes = Self::get_display_modes();
-        if modes.supported_rates.len() <= 1 {
+        if !Self::has_multi_hz() {
             return;
         }
+        let modes = Self::get_display_modes();
 
         if Self::should_skip_touch_hz_boost(
             Self::effective_refresh_lock_hz(),
@@ -630,13 +648,10 @@ impl DisplayController {
     /// Immediately restores high refresh rate on physical screen wake so post-deep-sleep gestures
     /// and Recents transitions never start stuck at 60Hz.
     pub fn on_screen_wake(active_profile: &str) {
-        if active_profile == "powersave" || active_profile == "dormant" {
+        if active_profile == "powersave" || active_profile == "dormant" || !Self::has_multi_hz() {
             return;
         }
         let modes = Self::get_display_modes();
-        if modes.supported_rates.len() <= 1 {
-            return;
-        }
         STEADY_SOCIAL_HZ_LOCKED.store(false, Ordering::Relaxed);
         let high_hz = modes.supported_rates.last().copied().unwrap_or(60);
         let lock_cfg = Self::effective_refresh_lock_hz();
@@ -666,15 +681,11 @@ impl DisplayController {
         is_screen_on: bool,
         is_multitask: bool,
     ) {
-        if !is_screen_on {
+        if !is_screen_on || !Self::has_multi_hz() {
             return;
         }
 
         let modes = Self::get_display_modes();
-        if modes.supported_rates.len() <= 1 {
-            // Panel has single physical rate (e.g. 60Hz only on RN7). Safe no-op!
-            return;
-        }
 
         // Check ephemeral session lock (/dev/lynx_session_hz_override) OR persistent config.json lock
         let lock_cfg = Self::effective_refresh_lock_hz();

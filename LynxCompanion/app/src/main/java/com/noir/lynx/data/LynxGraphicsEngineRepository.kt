@@ -66,6 +66,14 @@ internal object LynxGraphicsEngineRepository {
                 echo "egl_mf_lim:${'$'}(getprop debug.egl.blobcache.multifile_limit 2>/dev/null | tr -d ' \n')"
                 echo "hwui_hint:${'$'}(getprop debug.hwui.use_hint_manager 2>/dev/null | tr -d ' \n')"
                 echo "hwui_skip:${'$'}(getprop debug.hwui.skip_empty_damage 2>/dev/null | tr -d ' \n')"
+                uclamp_ok=0
+                if [ -e /dev/cpuctl/top-app/cpu.uclamp.min ] || [ -e /sys/fs/cgroup/top-app/cpu.uclamp.min ] || [ -e /proc/sys/kernel/sched_util_clamp_min ]; then
+                    uclamp_ok=1
+                fi
+                echo "uclamp_ok:${'$'}uclamp_ok"
+                echo "gl_bp:${'$'}(getprop debug.sf.enable_gl_backpressure 2>/dev/null | tr -d ' \n')"
+                echo "sf_sat:${'$'}(getprop persist.sys.sf.color_saturation 2>/dev/null | tr -d ' \n')"
+                dumpsys SurfaceFlinger 2>/dev/null | grep -E 'CLIENT|DEVICE' | head -n 40 | sed 's/^/sf_layer:/'
             """.trimIndent()
             val caps = com.noir.lynx.hardware.GraphicsPipelineProbe.detect()
             val res = Shell.cmd(script).exec()
@@ -80,6 +88,10 @@ internal object LynxGraphicsEngineRepository {
             var eglMfRaw = ""; var eglMfRoRaw = ""; var eglMfLimitBytes = 0L
             var hwuiHintOn = false
             var hwuiSkipDmgOn = true
+            var kernelSupportsUclamp = false
+            var glBackpressureOn = true
+            var colorSatRaw = ""
+            val sfLayerLines = mutableListOf<String>()
 
             for (line in res.out) {
                 val t = line.trim()
@@ -130,6 +142,15 @@ internal object LynxGraphicsEngineRepository {
                         val v = t.removePrefix("hwui_skip:")
                         hwuiSkipDmgOn = v.isEmpty() || (v != "false" && v != "0")
                     }
+                    t.startsWith("uclamp_ok:") -> {
+                        kernelSupportsUclamp = t.removePrefix("uclamp_ok:") == "1"
+                    }
+                    t.startsWith("gl_bp:") -> {
+                        val v = t.removePrefix("gl_bp:")
+                        glBackpressureOn = v.isEmpty() || (v != "0" && !v.equals("false", ignoreCase = true))
+                    }
+                    t.startsWith("sf_sat:") -> colorSatRaw = t.removePrefix("sf_sat:")
+                    t.startsWith("sf_layer:") -> sfLayerLines.add(t.removePrefix("sf_layer:"))
                 }
             }
 
@@ -177,6 +198,7 @@ internal object LynxGraphicsEngineRepository {
             }
             val adaptiveLimitMb = (computeAdaptiveEglBlobCacheLimitBytes(readTotalRamMb()) / (1024L * 1024L)).toInt()
             val resolvedEglLimitMb = if (eglMfLimitBytes > 0L) (eglMfLimitBytes / (1024L * 1024L)).toInt().coerceAtLeast(1) else adaptiveLimitMb
+            val (glesFallback, glesReason) = detectGlesClientFallback(sfLayerLines, colorSatRaw)
 
             GraphicsHwuiInfo(
                 updatableGameDriver = driver,
@@ -209,11 +231,14 @@ internal object LynxGraphicsEngineRepository {
                 eglMultifileCacheLimitMb = resolvedEglLimitMb,
                 isEglMultifileCacheSupported = caps.isEglMultifileCacheSupported,
                 hwuiHintManagerEnabled = hwuiHintOn,
-                isHwuiHintManagerSupported = caps.isHwuiHintManagerSupported,
+                isHwuiHintManagerSupported = caps.isHwuiHintManagerSupported && kernelSupportsUclamp,
                 hwuiSkipEmptyDamageEnabled = hwuiSkipDmgOn,
                 isHwuiSkipEmptyDamageSupported = caps.isHwuiSkipEmptyDamageSupported,
                 isGameDriverSupported = caps.isGameDriverSupported,
-                installedDriverPackages = caps.installedDriverPackages
+                installedDriverPackages = caps.installedDriverPackages,
+                glBackpressureEnabled = glBackpressureOn,
+                isGlesClientFallback = glesFallback,
+                glesFallbackReason = glesReason
             )
         } catch (e: Exception) {
             Log.e("LynxGraphicsEngine", "readGraphicsHwuiInfo failed", e)
@@ -1300,6 +1325,42 @@ LYNX_UNLOCK_EOF
             """.trimIndent()
             Shell.cmd(script).exec().isSuccess
         } catch (_: Exception) { false }
+    }
+
+    internal fun detectGlesClientFallback(sfLines: List<String>, colorSaturationRaw: String): Pair<Boolean, String> {
+        var clientLayers = 0
+        var deviceLayers = 0
+        for (line in sfLines) {
+            val t = line.trim()
+            if (t.contains("CLIENT") && !t.contains("Composition")) clientLayers++
+            if (t.contains("DEVICE") && !t.contains("Composition")) deviceLayers++
+        }
+        val satTrim = colorSaturationRaw.trim()
+        val satNonUnit = satTrim.toFloatOrNull()?.let { kotlin.math.abs(it - 1.0f) > 0.01f } ?: false
+        val fullClient = clientLayers >= 2 && deviceLayers == 0
+        if (!fullClient && !satNonUnit) return false to ""
+        val reason = when {
+            fullClient && satNonUnit -> "100% CLIENT GLES ($clientLayers layer) + color_saturation=$satTrim (Managed ColorMode)"
+            satNonUnit -> "color_saturation=$satTrim memicu fallback komposisi GLES / Managed ColorMode"
+            else -> "100% CLIENT GLES composition ($clientLayers CLIENT / 0 DEVICE layer)"
+        }
+        return true to reason
+    }
+
+    suspend fun setGlBackpressure(enabled: Boolean): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val lynxd = LynxRepository.getLynxdPath()
+            val arg = if (enabled) "1" else "0"
+            if (File(lynxd).exists()) {
+                val res = Shell.cmd("'$lynxd' devopts set gl_backpressure $arg").exec()
+                if (res.isSuccess && res.out.joinToString("\n").contains("\"ok\":true")) {
+                    return@withContext true
+                }
+            }
+            Shell.cmd("setprop debug.sf.enable_gl_backpressure $arg").exec().isSuccess
+        } catch (_: Exception) {
+            false
+        }
     }
 
     suspend fun setHwuiSkipEmptyDamage(enabled: Boolean): Boolean = withContext(Dispatchers.IO) {

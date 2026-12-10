@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.SdStorage
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Usb
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -432,7 +433,53 @@ private fun StorageBlockGroupBottomSheet(
 @Composable
 private fun CategoryVolumesSection(activeGroup: BlockGroupDescriptor) {
     val primary = MaterialTheme.colorScheme.primary
+    val dataStats = remember(activeGroup.id) {
+        if (activeGroup.id == "internal") {
+            runCatching {
+                val st = android.os.StatFs("/data")
+                val total = st.totalBytes
+                val avail = st.availableBytes
+                if (total > 0L) Triple(avail, total, ((avail * 100L) / total).toInt().coerceIn(0, 100)) else null
+            }.getOrNull()
+        } else null
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (dataStats != null && dataStats.third < 10) {
+            val availGb = dataStats.first / (1024.0 * 1024.0 * 1024.0)
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = SemanticWarn.copy(alpha = 0.12f),
+                border = BorderStroke(0.8.dp, SemanticWarn.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.WarningAmber,
+                        contentDescription = null,
+                        tint = SemanticWarn,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Ruang Kosong /data Kritis (<10%): Tersisa ${"%.2f".format(java.util.Locale.US, availGb)} GB (${dataStats.third}%)",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = SemanticWarn
+                        )
+                        Text(
+                            text = "Penyimpanan eMMC/F2FS di bawah 10% memicu garbage-collection agresif dan lag I/O saat buka app. Sisakan minimal 10% ruang kosong.",
+                            fontSize = 11.sp,
+                            lineHeight = 14.5.sp,
+                            color = TextSecondary
+                        )
+                    }
+                }
+            }
+        }
         StorageSectionHeader(
             title = "Partisi & Titik Mount",
             subtitle = "Volume dan filesystem aktif dalam kategori ini",

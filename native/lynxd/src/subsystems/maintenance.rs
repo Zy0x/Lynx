@@ -9,6 +9,75 @@ pub struct MaintenanceController;
 
 impl MaintenanceController {
     const BOOT_GRACE_SECS: f64 = 1800.0;
+    const IDLE_MAINT_TS_PATH: &'static str = "/data/adb/lynx/last_idle_maint_ts";
+
+    /// Parses Toybox/BusyBox `df -k /data` output -> `(avail_mb, total_mb, free_pct)`.
+    pub(crate) fn parse_df_k_free_pct(raw: &str) -> Option<(u64, u64, u32)> {
+        let mut tokens: Vec<&str> = Vec::new();
+        for line in raw.lines().skip(1) {
+            tokens.extend(line.split_whitespace());
+        }
+        let pct_idx = tokens.iter().position(|t| t.ends_with('%'))?;
+        if pct_idx < 3 {
+            return None;
+        }
+        let total_kb = tokens[pct_idx - 3].parse::<u64>().ok()?;
+        let avail_kb = tokens[pct_idx - 1].parse::<u64>().ok()?;
+        if total_kb == 0 {
+            return None;
+        }
+        let free_pct = ((avail_kb.saturating_mul(100)) / total_kb).min(100) as u32;
+        Some((avail_kb / 1024, total_kb / 1024, free_pct))
+    }
+
+    pub fn data_storage_free_pct() -> Option<(u64, u64, u32)> {
+        let out = Command::new("df").args(["-k", "/data"]).output().ok()?;
+        let raw = String::from_utf8_lossy(&out.stdout);
+        Self::parse_df_k_free_pct(&raw)
+    }
+
+    pub(crate) fn can_run_idle_charging_maintenance(
+        screen_off: bool,
+        is_charging: bool,
+        temp_c: f32,
+        elapsed_secs: u64,
+    ) -> bool {
+        screen_off && is_charging && temp_c > 0.0 && temp_c < 39.0 && elapsed_secs >= 86_400
+    }
+
+    pub fn load_last_idle_maint_ts() -> u64 {
+        fs::read_to_string(Self::IDLE_MAINT_TS_PATH)
+            .ok()
+            .and_then(|s| s.trim().parse::<u64>().ok())
+            .unwrap_or(0)
+    }
+
+    pub fn save_last_idle_maint_ts(ts: u64) {
+        let _ = fs::create_dir_all("/data/adb/lynx");
+        let _ = fs::write(Self::IDLE_MAINT_TS_PATH, ts.to_string());
+    }
+
+    /// Bounded maintenance safe ONLY while Screen OFF + Charging + Cool (<39C), max 1x/24h:
+    /// runs fstrim /data, ZRAM + VM compaction, and bounded 8s F2FS urgent GC.
+    pub fn run_idle_charging_maintenance(now_secs: u64) -> String {
+        if Self::is_device_busy() {
+            return "{\"status\":\"skipped\",\"reason\":\"busy\"}".to_string();
+        }
+        let trim_reports = Self::trim_flash_storage();
+        let ram_compacted = Self::compact_memory();
+        let f2fs_defragged = if !Self::is_device_busy() {
+            Self::defrag_f2fs_segments()
+        } else {
+            false
+        };
+        Self::save_last_idle_maint_ts(now_secs);
+        format!(
+            "{{\"status\":\"success\",\"trim_reports\":[{}],\"ram_compacted\":{},\"f2fs_defragged\":{}}}",
+            trim_reports.iter().map(|s| format!("\"{}\"", s)).collect::<Vec<_>>().join(","),
+            ram_compacted,
+            f2fs_defragged
+        )
+    }
 
     /// Parses `/proc/uptime` to detect whether the system is still in the cold-boot window.
     pub(crate) fn parse_uptime_secs(raw: &str) -> Option<f64> {
@@ -217,5 +286,20 @@ mod tests {
         assert_eq!(MaintenanceController::parse_uptime_secs("362.45 1840.12"), Some(362.45));
         assert_eq!(MaintenanceController::parse_uptime_secs("2400.00 8000.00"), Some(2400.0));
         assert_eq!(MaintenanceController::parse_uptime_secs(""), None);
+    }
+
+    #[test]
+    fn parses_df_free_pct_and_enforces_strict_idle_charging_maint_gate() {
+        let sample = "Filesystem      1K-blocks     Used Available Use% Mounted on\n/dev/block/dm-5  51200000 47104000   4096000  92% /data\n";
+        assert_eq!(MaintenanceController::parse_df_k_free_pct(sample), Some((4000, 50000, 8)));
+
+        let wrapped = "Filesystem      1K-blocks     Used Available Use% Mounted on\n/dev/block/platform/soc/c0c4000.sdhci/by-name/userdata\n                 51200000 40960000  10240000  80% /data\n";
+        assert_eq!(MaintenanceController::parse_df_k_free_pct(wrapped), Some((10000, 50000, 20)));
+
+        assert!(MaintenanceController::can_run_idle_charging_maintenance(true, true, 35.0, 86_400));
+        assert!(!MaintenanceController::can_run_idle_charging_maintenance(false, true, 35.0, 86_400));
+        assert!(!MaintenanceController::can_run_idle_charging_maintenance(true, false, 35.0, 86_400));
+        assert!(!MaintenanceController::can_run_idle_charging_maintenance(true, true, 39.5, 86_400));
+        assert!(!MaintenanceController::can_run_idle_charging_maintenance(true, true, 34.0, 3600));
     }
 }

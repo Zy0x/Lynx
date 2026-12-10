@@ -31,6 +31,7 @@ pub struct StorageTuneParams {
     pub bfq_low_latency: Option<u32>,
     pub bfq_timeout_sync_ms: Option<u32>,
     pub wbt_lat_usec: Option<u32>,
+    pub max_sectors_kb: Option<u32>,
 }
 
 /// A conservative policy, shared by every profile and the explicit I/O commands.
@@ -199,6 +200,7 @@ impl StoragePolicy {
                     bfq_low_latency: None,
                     bfq_timeout_sync_ms: None,
                     wbt_lat_usec: Some(2000),
+                    max_sectors_kb: None,
                 })
             }
             BlockDeviceType::Emmc => {
@@ -224,6 +226,7 @@ impl StoragePolicy {
                     bfq_low_latency: Some(low_lat),
                     bfq_timeout_sync_ms: Some(to_sync),
                     wbt_lat_usec: Some(wbt),
+                    max_sectors_kb: Some(128),
                 })
             }
             BlockDeviceType::Sd => {
@@ -252,6 +255,7 @@ impl StoragePolicy {
                     bfq_low_latency: None,
                     bfq_timeout_sync_ms: None,
                     wbt_lat_usec: None,
+                    max_sectors_kb: None,
                 })
             }
             _ => None,
