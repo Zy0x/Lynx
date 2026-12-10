@@ -2,6 +2,7 @@ package com.noir.lynx.feature.audio.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -12,9 +13,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.data.LynxUiState
@@ -31,10 +33,10 @@ import kotlin.math.roundToInt
 
 /**
  * AudioTabRow — 4-segment Material Design 3 TabRow delegating to LynxSegmentedTabRow.
- * 0: Pipeline (Monitor, 1-Tap Presets, AAudio MMAP, Deep Buffer, DAC Offload, Resampler, Spatial, Hardware Gain)
- * 1: Bluetooth (A2DP Offload, Absolute Volume, LDAC Bitrate, SBC HD, aptX Adaptive, HFP HD Voice, LE Audio, AVRCP, USB)
- * 2: GSI & HAL (Treble/PHH Detection, System BT Audio HAL, SoundFX Bypass, CAF Policy, SoC HAL Fixes, Scanner, Reload)
- * 3: Haptic (Universal Haptic & Vibrator Strength, LRA Telemetry, Live Pulse Tester, Boot Persistence)
+ * 0: Pipeline
+ * 1: Bluetooth
+ * 2: GSI & HAL
+ * 3: Haptic
  */
 @Composable
 fun AudioTabRow(
@@ -59,7 +61,6 @@ fun AudioTabRow(
 
 /**
  * Subscreen: Sound & Audio Hardware Subsystem
- * Supports both swipeable LynxTabPager (targetTab = 0..2) and standalone mode (targetTab = null).
  */
 @Composable
 fun AudioSubscreen(
@@ -121,240 +122,231 @@ private fun AudioPipelineGamingTab(
     val audioTelem = uiState.audioTelemetry
     val soundCtrl = uiState.soundControl
     val isMmap = state.audio.lowLatencyMmap
-    val primary = MaterialTheme.colorScheme.primary
+    val colorScheme = MaterialTheme.colorScheme
+    val primary = colorScheme.primary
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // ── 1. Audio Subsystem & Output Monitor Card ─────
+        // ── 1. Monitor Subsistem & Output Audio ─────
         LynxCard(
-            title = "Audio Subsystem & Output Monitor",
+            title = "Monitor Output Audio",
             subtitle = "${audioTelem.codecDriverLabel} • ${audioTelem.serverStatus}",
             icon = Icons.AutoMirrored.Filled.VolumeUp,
-            accentColor = primary
+            accentColor = primary,
+            action = {
+                AudioStatusPill(
+                    text = if (isMmap) "MMAP Direct" else "Mixer Standar",
+                    accentColor = if (isMmap) primary else null
+                )
+            }
         ) {
-            Row(
-                Modifier.fillMaxWidth().padding(bottom = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        audioTelem.activeDevice,
-                        color = TextPrimary,
+                        text = audioTelem.activeDevice,
+                        color = colorScheme.onSurface,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        if (state.audio.deepBufferBypass) "Pipeline: Real-Time Direct Stream"
-                        else "Pipeline: Buffered AudioFlinger Stream",
-                        color = TextSecondary,
-                        fontSize = 11.sp
+                        text = if (state.audio.deepBufferBypass) {
+                            "Aliran langsung waktu-nyata tanpa antrean buffer panjang"
+                        } else {
+                            "Aliran AudioFlinger standar dengan buffering seimbang"
+                        },
+                        color = colorScheme.onSurfaceVariant,
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp
                     )
                 }
 
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = if (isMmap) primary.copy(alpha = 0.12f) else BgElevated,
-                    border = BorderStroke(0.8.dp, if (isMmap) primary.copy(alpha = 0.35f) else BorderSubtle)
-                ) {
-                    Text(
-                        if (isMmap) "● MMAP EXCLUSIVE" else "○ MIXER STANDARD",
-                        color = if (isMmap) primary else TextSecondary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-            }
-
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = BgElevated,
-                border = BorderStroke(0.8.dp, BorderSubtle),
-                modifier = Modifier.fillMaxWidth()
-            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(10.dp),
-                    horizontalArrangement = Arrangement.SpaceAround
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Audio HAL", color = TextSecondary, fontSize = 11.sp)
-                        Text(
-                            audioTelem.socVendor.uppercase() + " Audio",
-                            color = TextPrimary,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Latency Path", color = TextSecondary, fontSize = 11.sp)
-                        Text(
-                            if (isMmap) "MMAP Direct" else "Standard Mixer",
-                            color = if (isMmap) SemanticSafe else TextSecondary,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("PCM Sampling", color = TextSecondary, fontSize = 11.sp)
-                        Text(
-                            "${audioTelem.sampleRate} • ${audioTelem.bitDepthLabel.replace(" PCM", "")}",
-                            color = primary,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                    AudioTelemetryTile(
+                        label = "Audio HAL",
+                        value = "${audioTelem.socVendor.uppercase()} Audio",
+                        valueColor = colorScheme.onSurface,
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                    )
+                    AudioTelemetryTile(
+                        label = "Jalur Audio",
+                        value = if (isMmap) "MMAP Direct" else "Mixer Standar",
+                        valueColor = if (isMmap) SemanticSafe else colorScheme.onSurface,
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                    )
+                    AudioTelemetryTile(
+                        label = "Sampling PCM",
+                        value = "${audioTelem.sampleRate} • ${audioTelem.bitDepthLabel.replace(" PCM", "")}",
+                        valueColor = primary,
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                    )
                 }
             }
         }
 
-        // ── 2. Quick Audio Profile (1-Tap Preset) Card ──────────
+        // ── 2. Profil Audio Cepat ──────────
         val activePreset = state.audio.activePreset
+        val presets = listOf(
+            Triple("oem_default", "OEM Standar", "Setelan seimbang bawaan pabrik dengan efisiensi daya penuh."),
+            Triple("gaming_mmap", "Low-Latency", "Aktifkan jalur MMAP Direct & lewati deep-buffer untuk tekan delay game."),
+            Triple("hires_dac", "Hi-Res & DAC", "Offload DAC 32 KB presisi tinggi dengan penjaga sinkronisasi A2DP.")
+        )
+        val activePresetDesc = presets.firstOrNull { it.first == activePreset }?.third
+            ?: if (activePreset == "full_studio") {
+                "Profil Full Studio aktif — seluruh akselerasi low-latency, DAC & Bluetooth dihidupkan."
+            } else {
+                "Kombinasi kustom aktif — pilih salah satu profil di atas untuk penyetelan cepat."
+            }
+
         LynxCard(
-            title = "Quick Audio Profile (1-Tap Preset)",
-            subtitle = "Pilih kombinasi konfigurasi pipeline audio instan",
+            title = "Profil Audio Cepat",
+            subtitle = "Pilih kombinasi konfigurasi jalur audio dalam satu ketukan",
             icon = Icons.Default.AutoAwesome,
             accentColor = primary
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                val presets = listOf(
-                    Triple("oem_default", "OEM Default", "Standar Pabrik"),
-                    Triple("gaming_mmap", "Low-Latency", "MMAP + No Buffer"),
-                    Triple("hires_dac", "Hi-Res & DAC", "32KB + A2DP Guard")
-                )
-                presets.forEach { (key, title, desc) ->
-                    val isSelected = activePreset == key
-                    Surface(
-                        onClick = { viewModel.applyAudioPreset(key) },
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (isSelected) primary.copy(alpha = 0.12f) else BgElevated,
-                        border = BorderStroke(
-                            width = if (isSelected) 1.dp else 0.8.dp,
-                            color = if (isSelected) primary.copy(alpha = 0.50f) else BorderSubtle
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 52.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    presets.forEach { (key, title, _) ->
+                        val isSelected = activePreset == key
+                        Surface(
+                            onClick = { viewModel.applyAudioPreset(key) },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSelected) primary.copy(alpha = 0.14f) else BgSurfaceLowest,
+                            border = BorderStroke(
+                                width = if (isSelected) 1.dp else 0.7.dp,
+                                color = if (isSelected) primary.copy(alpha = 0.50f) else colorScheme.outlineVariant.copy(alpha = 0.7f)
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .heightIn(min = 48.dp)
                         ) {
-                            Text(
-                                title,
-                                color = if (isSelected) primary else TextPrimary,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                desc,
-                                color = TextSecondary,
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)
+                            ) {
+                                Text(
+                                    text = title,
+                                    color = if (isSelected) primary else colorScheme.onSurface,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2
+                                )
+                            }
                         }
                     }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = BgSurfaceLowest,
+                    border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = activePresetDesc,
+                        color = colorScheme.onSurfaceVariant,
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                    )
                 }
             }
         }
 
-        // ── 3. Low-Latency Gaming Audio (MMAP) Card ─────────────
+        // ── 3. Audio Gaming Latensi Rendah (MMAP) ─────────────
         LynxCard(
-            title = "Low-Latency Gaming Audio (MMAP)",
+            title = "Audio Gaming Latensi Rendah (MMAP)",
             subtitle = "Jalur memori audio langsung tanpa antrean mixer",
             icon = Icons.Default.Speed,
             accentColor = primary
         ) {
-            LynxSwitch(
-                label = "AAudio MMAP Direct DMA",
-                subLabel = "Kirim audio langsung ke chip suara tanpa antrean mixer untuk menekan delay game.",
-                checked = state.audio.lowLatencyMmap,
-                onCheckedChange = { viewModel.setAudioMmap(it) },
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LynxSwitch(
+                    label = "AAudio MMAP Direct DMA",
+                    subLabel = "Kirim audio langsung ke chip suara tanpa antrean mixer untuk menekan delay game.",
+                    checked = state.audio.lowLatencyMmap,
+                    onCheckedChange = { viewModel.setAudioMmap(it) },
+                )
 
-            HorizontalDivider(
-                color = BorderGlass.copy(alpha = 0.6f),
-                modifier = Modifier.padding(vertical = 10.dp)
-            )
+                HorizontalDivider(color = BorderGlass.copy(alpha = 0.55f), thickness = 0.7.dp)
 
-            LynxSwitch(
-                label = "Deep Buffer Media Bypass",
-                subLabel = "Matikan antrean buffer besar agar suara game dan video diputar secara real-time.",
-                checked = state.audio.deepBufferBypass,
-                onCheckedChange = { viewModel.setAudioDeepBufferBypass(it) },
-            )
+                LynxSwitch(
+                    label = "Lewati Deep Buffer Media",
+                    subLabel = "Matikan antrean buffer besar agar suara game dan video diputar secara waktu-nyata.",
+                    checked = state.audio.deepBufferBypass,
+                    onCheckedChange = { viewModel.setAudioDeepBufferBypass(it) },
+                )
+            }
         }
 
-        // ── 4. Hi-Res DAC, Resampler & Spatial Card ─────────────
+        // ── 4. Hi-Res DAC, Resampler & Spasial ─────────────
         LynxCard(
-            title = "Hi-Res DAC, Resampler & Spatial",
-            subtitle = "Engine: ${audioTelem.detectedAudioEffectsLabel}",
+            title = "Hi-Res DAC, Resampler & Spasial",
+            subtitle = "Rantai Efek: ${audioTelem.detectedAudioEffectsLabel}",
             icon = Icons.Default.GraphicEq,
             accentColor = primary
         ) {
-            LynxSwitch(
-                label = "Direct DAC 32KB Offload Buffer",
-                subLabel = "Perkecil buffer offload DAC (32 KB) agar detail musik lebih presisi dan bebas jitter.",
-                checked = state.audio.directDacOffload,
-                onCheckedChange = { viewModel.setAudioDirectDacOffload(it) },
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LynxSwitch(
+                    label = "Buffer Offload DAC Langsung 32 KB",
+                    subLabel = "Perkecil ukuran buffer offload DAC (32 KB) agar detail musik lebih presisi dan minim jitter.",
+                    checked = state.audio.directDacOffload,
+                    onCheckedChange = { viewModel.setAudioDirectDacOffload(it) },
+                )
 
-            HorizontalDivider(
-                color = BorderGlass.copy(alpha = 0.6f),
-                modifier = Modifier.padding(vertical = 10.dp)
-            )
+                HorizontalDivider(color = BorderGlass.copy(alpha = 0.55f), thickness = 0.7.dp)
 
-            LynxSwitch(
-                label = "Hi-Res 24-Bit PCM & Sinc Resampler",
-                subLabel = "Aktifkan resampler AudioFlinger kualitas tertinggi & offload PCM 24-bit ke DAC.",
-                checked = state.audio.hiresResampler24Bit,
-                onCheckedChange = { viewModel.setAudioHiresResampler24Bit(it) },
-            )
+                LynxSwitch(
+                    label = "PCM 24-Bit & Sinc Resampler Hi-Res",
+                    subLabel = "Aktifkan kualitas resampler AudioFlinger tertinggi & offload PCM 24-bit ke DAC.",
+                    checked = state.audio.hiresResampler24Bit,
+                    onCheckedChange = { viewModel.setAudioHiresResampler24Bit(it) },
+                )
 
-            HorizontalDivider(
-                color = BorderGlass.copy(alpha = 0.6f),
-                modifier = Modifier.padding(vertical = 10.dp)
-            )
+                HorizontalDivider(color = BorderGlass.copy(alpha = 0.55f), thickness = 0.7.dp)
 
-            LynxSwitch(
-                label = "ASoC Codec Pop/Click Idle Guard",
-                subLabel = "Cegah codec ALSA/ASoC tidur terlalu cepat saat jeda agar bebas bunyi 'pop/klik'.",
-                checked = state.audio.codecIdlePopGuard,
-                onCheckedChange = { viewModel.setAudioCodecIdlePopGuard(it) },
-            )
+                LynxSwitch(
+                    label = "Penjaga Anti-Klik / Pop Codec",
+                    subLabel = if (audioTelem.hasAsocPmdownNode) {
+                        "Tahan codec ALSA/ASoC agar tidak tidur mendadak saat jeda sehingga bebas bunyi 'pop/klik'."
+                    } else {
+                        "Perpanjang batas standby AudioFlinger (node ALSA ASoC pmdown tidak diekspos kernel)."
+                    },
+                    checked = state.audio.codecIdlePopGuard,
+                    onCheckedChange = { viewModel.setAudioCodecIdlePopGuard(it) },
+                )
 
-            HorizontalDivider(
-                color = BorderGlass.copy(alpha = 0.6f),
-                modifier = Modifier.padding(vertical = 10.dp)
-            )
+                HorizontalDivider(color = BorderGlass.copy(alpha = 0.55f), thickness = 0.7.dp)
 
-            LynxSwitch(
-                label = "Spatial Audio & Surround Engine",
-                subLabel = "Aktifkan Spatializer Android & alokasi uClamp efek 3D untuk separasi arah suara.",
-                checked = state.audio.spatializerBoost,
-                onCheckedChange = { viewModel.setAudioSpatializerBoost(it) },
-            )
+                LynxSwitch(
+                    label = "Mesin Audio Spasial & Surround",
+                    subLabel = "Aktifkan Spatializer Android & alokasi uClamp efek 3D untuk separasi arah suara.",
+                    checked = state.audio.spatializerBoost,
+                    onCheckedChange = { viewModel.setAudioSpatializerBoost(it) },
+                )
 
-            HorizontalDivider(
-                color = BorderGlass.copy(alpha = 0.6f),
-                modifier = Modifier.padding(vertical = 10.dp)
-            )
+                HorizontalDivider(color = BorderGlass.copy(alpha = 0.55f), thickness = 0.7.dp)
 
-            LynxSwitch(
-                label = "Fine Media Volume Steps (30-Step)",
-                subLabel = "Gandakan kehalusan tombol volume media dari 15 menjadi 30 langkah.",
-                checked = state.audio.fineVolumeSteps30,
-                onCheckedChange = { viewModel.setAudioFineVolumeSteps30(it) },
-            )
+                LynxSwitch(
+                    label = "Langkah Volume Media Halus (30 Tahap)",
+                    subLabel = "Gandakan presisi tombol volume dari 15 ke 30 tahap (efek penuh setelah muat ulang audio/reboot).",
+                    checked = state.audio.fineVolumeSteps30,
+                    onCheckedChange = { viewModel.setAudioFineVolumeSteps30(it) },
+                )
+            }
         }
 
-        // ── 5. Hardware Sound Gain (DAC Amplifier) Card ─────────
+        // ── 5. Penguatan Hardware Sound Gain (DAC Amp) ─────────
         var showResetGainConfirm by remember { mutableStateOf(false) }
         var resetGainEpoch by remember { mutableIntStateOf(0) }
 
@@ -375,22 +367,28 @@ private fun AudioPipelineGamingTab(
         }
 
         LynxCard(
-            title = "Hardware Sound Gain (DAC Amp)",
-            subtitle = "Penguat sinyal register chip codec (dB Gain)",
+            title = "Penguatan Suara Hardware (DAC Amp)",
+            subtitle = "Pengatur gain register chip codec audio (dB)",
             icon = Icons.Default.Tune,
-            accentColor = primary
+            accentColor = primary,
+            action = {
+                AudioStatusPill(
+                    text = if (soundCtrl.isSupported) "Sound Control Aktif" else "Dikelola Codec",
+                    accentColor = if (soundCtrl.isSupported) SemanticSafe else null
+                )
+            }
         ) {
             if (soundCtrl.isSupported) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "Kernel Sound Control Aktif",
+                        text = "Register kernel sound_control terbaca",
                         color = SemanticSafe,
                         fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f).padding(end = 8.dp)
                     )
                     TextButton(
@@ -408,7 +406,7 @@ private fun AudioPipelineGamingTab(
 
                 key(resetGainEpoch) {
                     LynxSlider(
-                        label = "Headphone Gain (L/R)",
+                        label = "Gain Headphone (Kiri/Kanan)",
                         value = hpGain,
                         onValueChange = { hpGain = it },
                         onValueChangeFinished = {
@@ -428,7 +426,7 @@ private fun AudioPipelineGamingTab(
                     )
 
                     LynxSlider(
-                        label = "Speaker Gain",
+                        label = "Gain Speaker",
                         value = spkGain,
                         onValueChange = { spkGain = it },
                         onValueChangeFinished = {
@@ -448,7 +446,7 @@ private fun AudioPipelineGamingTab(
                     )
 
                     LynxSlider(
-                        label = "Microphone Gain",
+                        label = "Gain Mikrofon",
                         value = micGain,
                         onValueChange = { micGain = it },
                         onValueChangeFinished = {
@@ -471,8 +469,8 @@ private fun AudioPipelineGamingTab(
                 Spacer(Modifier.height(4.dp))
 
                 LynxSwitch(
-                    label = "High-Performance Class-AB DAC Mode",
-                    subLabel = "Mode daya penuh (Class-AB) pada amplifier DAC untuk menekan distorsi di volume tinggi.",
+                    label = "Mode DAC Performa Tinggi (Class-AB)",
+                    subLabel = "Aktifkan daya penuh Class-AB pada amplifier DAC untuk menekan distorsi di volume tinggi.",
                     checked = soundCtrl.highPerfMode,
                     onCheckedChange = { hp ->
                         viewModel.setSoundGain(hpGain.roundToInt(), hpGain.roundToInt(), spkGain.roundToInt(), micGain.roundToInt(), hp)
@@ -480,44 +478,27 @@ private fun AudioPipelineGamingTab(
                 )
             } else {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = BgElevated,
-                    border = BorderStroke(0.8.dp, BorderGlass),
+                    shape = RoundedCornerShape(12.dp),
+                    color = BgSurfaceLowest,
+                    border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(
-                                "ALSA / ASoC Codec (${audioTelem.codecDriverLabel})",
-                                color = TextPrimary,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                "Modul kernel sound_control tidak tersedia; penguatan sinyal diatur otomatis oleh driver codec.",
-                                color = TextSecondary,
-                                fontSize = 11.sp,
-                                lineHeight = 15.sp
-                            )
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = BgElevated,
-                            border = BorderStroke(0.8.dp, BorderSubtle)
-                        ) {
-                            Text(
-                                "CODEC MANAGED",
-                                color = TextSecondary,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                            )
-                        }
+                        Text(
+                            text = "ALSA / ASoC Codec (${audioTelem.codecDriverLabel})",
+                            color = colorScheme.onSurface,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp
+                        )
+                        Text(
+                            text = "Kernel perangkat tidak mengekspos node register sound_control; penguatan level audio diatur langsung oleh driver codec OEM.",
+                            color = colorScheme.onSurfaceVariant,
+                            fontSize = 11.5.sp,
+                            lineHeight = 16.sp
+                        )
                     }
                 }
             }
@@ -532,7 +513,8 @@ private fun AudioBluetoothDevTab(
 ) {
     val audio = uiState.state.audio
     val context = androidx.compose.ui.platform.LocalContext.current
-    val primary = MaterialTheme.colorScheme.primary
+    val colorScheme = MaterialTheme.colorScheme
+    val primary = colorScheme.primary
     val hasBluetoothHw = remember(context) {
         try {
             context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_BLUETOOTH) ||
@@ -543,247 +525,232 @@ private fun AudioBluetoothDevTab(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // ── 1. Bluetooth A2DP & Volume Card ─────────────────────
+        // ── 1. Bluetooth A2DP & Sinkronisasi Volume ─────────────────────
         LynxCard(
             title = "Bluetooth A2DP & Volume",
-            subtitle = "Jalur offload DSP & sinkronisasi volume TWS",
+            subtitle = "Jalur offload DSP & sinkronisasi kontrol suara TWS",
             icon = Icons.Default.BluetoothAudio,
             accentColor = primary,
             action = {
-                val isHostStack = audio.disableA2dpHwOffload
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = BgElevated,
-                    border = BorderStroke(0.8.dp, BorderSubtle)
-                ) {
-                    Text(
-                        text = if (isHostStack) "HOST STACK" else "HW OFFLOAD",
-                        color = TextSecondary,
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                    )
-                }
+                AudioStatusPill(
+                    text = if (audio.disableA2dpHwOffload) "Host Stack" else "HW Offload",
+                    accentColor = if (audio.disableA2dpHwOffload) primary else null
+                )
             }
         ) {
-            LynxSwitch(
-                label = "Disable Bluetooth A2DP Hardware Offload",
-                subLabel = "Pindahkan proses audio Bluetooth dari DSP vendor ke host Android; solusi TWS bisu/putus di GSI.",
-                checked = audio.disableA2dpHwOffload,
-                onCheckedChange = { viewModel.setAudioA2dpHwOffloadDisabled(it) }
-            )
-
-            HorizontalDivider(
-                color = BorderGlass.copy(alpha = 0.6f),
-                modifier = Modifier.padding(vertical = 10.dp)
-            )
-
-            LynxSwitch(
-                label = "Bluetooth A2DP Crackle & Drift Guard",
-                subLabel = "Jaga sinkronisasi sinyal A2DP & naikkan prioritas proses Bluetooth agar suara TWS stabil.",
-                checked = audio.btCrackleGuard,
-                onCheckedChange = { viewModel.setAudioBtCrackleGuard(it) }
-            )
-
-            HorizontalDivider(
-                color = BorderGlass.copy(alpha = 0.6f),
-                modifier = Modifier.padding(vertical = 10.dp)
-            )
-
-            if (hasBluetoothHw) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 LynxSwitch(
-                    label = "Disable Bluetooth Absolute Volume",
-                    subLabel = "Pisahkan volume ponsel dan volume internal TWS agar kenaikan suara lebih halus.",
-                    checked = audio.disableAbsoluteVolume,
-                    onCheckedChange = { viewModel.setAudioDisableAbsoluteVolume(it) }
+                    label = "Nonaktifkan A2DP Hardware Offload",
+                    subLabel = "Pindahkan pemrosesan audio Bluetooth dari DSP vendor ke host Android; ampuh mengatasi TWS bisu/putus di GSI.",
+                    checked = audio.disableA2dpHwOffload,
+                    onCheckedChange = { viewModel.setAudioA2dpHwOffloadDisabled(it) }
                 )
-            } else {
-                Text(
-                    text = "Bluetooth Absolute Volume tidak tersedia — hardware Bluetooth tidak terdeteksi pada perangkat ini.",
-                    color = SemanticWarn,
-                    fontSize = 11.sp
+
+                HorizontalDivider(color = BorderGlass.copy(alpha = 0.55f), thickness = 0.7.dp)
+
+                LynxSwitch(
+                    label = "Penjaga Stabilitas A2DP (Anti-Patah)",
+                    subLabel = "Jaga sinkronisasi paket A2DP & naikkan prioritas proses Bluetooth agar audio TWS tidak patah-patah.",
+                    checked = audio.btCrackleGuard,
+                    onCheckedChange = { viewModel.setAudioBtCrackleGuard(it) }
                 )
-            }
-        }
 
-        // ── 2. Codec Bluetooth, LDAC & AVRCP Card ───────────────
-        LynxCard(
-            title = "Codec Bluetooth, LDAC & AVRCP",
-            subtitle = "Bitrate LDAC/SBC HD, aptX, LE Audio & protokol media",
-            icon = Icons.Default.GraphicEq,
-            accentColor = primary
-        ) {
-            Text(
-                text = "LDAC Playback Quality & Bitrate Mode",
-                color = TextPrimary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = "Atur target bitrate codec Sony LDAC antara kestabilan sinyal atau detail Hi-Res.",
-                color = TextSecondary,
-                fontSize = 11.sp,
-                lineHeight = 15.sp,
-                modifier = Modifier.padding(top = 2.dp, bottom = 8.dp)
-            )
+                HorizontalDivider(color = BorderGlass.copy(alpha = 0.55f), thickness = 0.7.dp)
 
-            val ldacOptions = listOf(
-                Triple("adaptive", "Adaptive", "Best Effort"),
-                Triple("balanced", "660 kbps", "Balanced"),
-                Triple("hires_990", "990 kbps", "Hi-Res Audio")
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ldacOptions.forEach { (key, title, sub) ->
-                    val selected = audio.ldacQualityMode == key
+                if (hasBluetoothHw) {
+                    LynxSwitch(
+                        label = "Nonaktifkan Absolute Volume Bluetooth",
+                        subLabel = "Pisahkan kendali volume ponsel dan volume internal TWS agar kenaikan suara lebih halus.",
+                        checked = audio.disableAbsoluteVolume,
+                        onCheckedChange = { viewModel.setAudioDisableAbsoluteVolume(it) }
+                    )
+                } else {
                     Surface(
-                        onClick = { viewModel.setAudioLdacQualityMode(key) },
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (selected) primary.copy(alpha = 0.12f) else BgElevated,
-                        border = BorderStroke(
-                            width = if (selected) 1.dp else 0.8.dp,
-                            color = if (selected) primary.copy(alpha = 0.50f) else BorderSubtle
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 50.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        color = BgSurfaceLowest,
+                        border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                text = title,
-                                color = if (selected) primary else TextPrimary,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = sub,
-                                color = TextSecondary,
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        Text(
+                            text = "Opsi Absolute Volume disembunyikan karena hardware Bluetooth tidak terdeteksi pada perangkat ini.",
+                            color = colorScheme.onSurfaceVariant,
+                            fontSize = 11.5.sp,
+                            lineHeight = 16.sp,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                        )
                     }
                 }
             }
+        }
 
-            HorizontalDivider(
-                color = BorderGlass.copy(alpha = 0.6f),
-                modifier = Modifier.padding(vertical = 10.dp)
-            )
+        // ── 2. Codec Bluetooth, LDAC & AVRCP ───────────────
+        LynxCard(
+            title = "Codec Bluetooth, LDAC & AVRCP",
+            subtitle = "Kualitas bitrate LDAC/SBC HD, aptX, LE Audio & versi AVRCP",
+            icon = Icons.Default.GraphicEq,
+            accentColor = primary
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Kualitas & Bitrate Codec Sony LDAC",
+                        color = colorScheme.onSurface,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Atur target bitrate LDAC antara kestabilan koneksi atau detail audio Hi-Res.",
+                        color = colorScheme.onSurfaceVariant,
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp
+                    )
+                }
 
-            LynxSwitch(
-                label = "SBC Dual-Channel HD Audio (SBC XQ)",
-                subLabel = "Naikkan bandwidth codec SBC ke Dual-Channel HD (~452–551 kbps) untuk TWS non-LDAC.",
-                checked = audio.sbcDualChannelHd,
-                onCheckedChange = { viewModel.setAudioSbcDualChannelHd(it) }
-            )
-
-            HorizontalDivider(
-                color = BorderGlass.copy(alpha = 0.6f),
-                modifier = Modifier.padding(vertical = 10.dp)
-            )
-
-            LynxSwitch(
-                label = "Qualcomm aptX Adaptive R2.2 & TWS+",
-                subLabel = "Aktifkan ekstensi aptX Adaptive R2.2 & dual-stream TWS+ untuk menekan delay suara.",
-                checked = audio.aptxAdaptiveLowLatency,
-                onCheckedChange = { viewModel.setAudioAptxAdaptiveLowLatency(it) }
-            )
-
-            HorizontalDivider(
-                color = BorderGlass.copy(alpha = 0.6f),
-                modifier = Modifier.padding(vertical = 10.dp)
-            )
-
-            LynxSwitch(
-                label = "Bluetooth HFP HD Voice & NREC Bypass",
-                subLabel = "Aktifkan suara 32 kHz & matikan NREC vendor agar audio game tidak mendem saat mic aktif.",
-                checked = audio.btHfpHdVoiceNrecBypass,
-                onCheckedChange = { viewModel.setAudioBtHfpHdVoiceNrecBypass(it) }
-            )
-
-            HorizontalDivider(
-                color = BorderGlass.copy(alpha = 0.6f),
-                modifier = Modifier.padding(vertical = 10.dp)
-            )
-
-            LynxSwitch(
-                label = "Bluetooth LE Audio (LC3 Unicast BAP)",
-                subLabel = "Kontrol profil LE Audio LC3; matikan bila TWS mengalami putus-sambung di GSI.",
-                checked = audio.leAudioLc3Enabled,
-                onCheckedChange = { viewModel.setAudioLeAudioLc3(it) }
-            )
-
-            HorizontalDivider(
-                color = BorderGlass.copy(alpha = 0.6f),
-                modifier = Modifier.padding(vertical = 10.dp)
-            )
-
-            Text(
-                text = "Bluetooth AVRCP Protocol Version",
-                color = TextPrimary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = "Pilih versi protokol kontrol media AVRCP untuk kompatibilitas tombol TWS & head-unit.",
-                color = TextSecondary,
-                fontSize = 11.sp,
-                lineHeight = 15.sp,
-                modifier = Modifier.padding(top = 2.dp, bottom = 8.dp)
-            )
-
-            val avrcpOptions = listOf(
-                "default" to "Default",
-                "avrcp14" to "AVRCP 1.4",
-                "avrcp15" to "AVRCP 1.5",
-                "avrcp16" to "AVRCP 1.6"
-            )
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                avrcpOptions.chunked(2).forEach { rowOptions ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        rowOptions.forEach { (key, label) ->
-                            val selected = audio.avrcpVersion == key
-                            Surface(
-                                onClick = { viewModel.setAudioAvrcpVersion(key) },
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (selected) primary.copy(alpha = 0.12f) else BgElevated,
-                                border = BorderStroke(
-                                    width = if (selected) 1.dp else 0.8.dp,
-                                    color = if (selected) primary.copy(alpha = 0.50f) else BorderSubtle
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
+                val ldacOptions = listOf(
+                    Triple("adaptive", "Adaptif", "Otomatis"),
+                    Triple("balanced", "660 kbps", "Seimbang"),
+                    Triple("hires_990", "990 kbps", "Hi-Res")
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ldacOptions.forEach { (key, title, sub) ->
+                        val selected = audio.ldacQualityMode == key
+                        Surface(
+                            onClick = { viewModel.setAudioLdacQualityMode(key) },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (selected) primary.copy(alpha = 0.14f) else BgSurfaceLowest,
+                            border = BorderStroke(
+                                width = if (selected) 1.dp else 0.7.dp,
+                                color = if (selected) primary.copy(alpha = 0.50f) else colorScheme.outlineVariant.copy(alpha = 0.7f)
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .heightIn(min = 52.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
                             ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+                                Text(
+                                    text = title,
+                                    color = if (selected) primary else colorScheme.onSurface,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = sub,
+                                    color = if (selected) primary.copy(alpha = 0.85f) else colorScheme.onSurfaceVariant,
+                                    fontSize = 11.sp,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = BorderGlass.copy(alpha = 0.55f), thickness = 0.7.dp)
+
+                LynxSwitch(
+                    label = "SBC Dual-Channel HD (SBC XQ)",
+                    subLabel = "Naikkan bandwidth codec SBC ke Dual-Channel HD (~452–551 kbps) untuk TWS non-LDAC.",
+                    checked = audio.sbcDualChannelHd,
+                    onCheckedChange = { viewModel.setAudioSbcDualChannelHd(it) }
+                )
+
+                HorizontalDivider(color = BorderGlass.copy(alpha = 0.55f), thickness = 0.7.dp)
+
+                LynxSwitch(
+                    label = "Qualcomm aptX Adaptive R2.2 & TWS+",
+                    subLabel = "Aktifkan ekstensi aptX Adaptive R2.2 & dual-stream TWS+ untuk menekan delay suara.",
+                    checked = audio.aptxAdaptiveLowLatency,
+                    onCheckedChange = { viewModel.setAudioAptxAdaptiveLowLatency(it) }
+                )
+
+                HorizontalDivider(color = BorderGlass.copy(alpha = 0.55f), thickness = 0.7.dp)
+
+                LynxSwitch(
+                    label = "Suara Panggilan HD & Bypass NREC HFP",
+                    subLabel = "Aktifkan wideband 32 kHz & matikan reduksi noise paksa agar suara game tidak mendem saat mic aktif.",
+                    checked = audio.btHfpHdVoiceNrecBypass,
+                    onCheckedChange = { viewModel.setAudioBtHfpHdVoiceNrecBypass(it) }
+                )
+
+                HorizontalDivider(color = BorderGlass.copy(alpha = 0.55f), thickness = 0.7.dp)
+
+                LynxSwitch(
+                    label = "Bluetooth LE Audio (LC3 Unicast)",
+                    subLabel = "Kontrol profil LE Audio LC3; matikan bila TWS sering putus-sambung pada ROM GSI.",
+                    checked = audio.leAudioLc3Enabled,
+                    onCheckedChange = { viewModel.setAudioLeAudioLc3(it) }
+                )
+
+                HorizontalDivider(color = BorderGlass.copy(alpha = 0.55f), thickness = 0.7.dp)
+
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Versi Protokol Kontrol Media AVRCP",
+                        color = colorScheme.onSurface,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Pilih versi AVRCP untuk kompatibilitas tombol TWS & sistem head-unit kendaraan.",
+                        color = colorScheme.onSurfaceVariant,
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp
+                    )
+                }
+
+                val avrcpOptions = listOf(
+                    "default" to "Default",
+                    "avrcp14" to "AVRCP 1.4",
+                    "avrcp15" to "AVRCP 1.5",
+                    "avrcp16" to "AVRCP 1.6"
+                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    avrcpOptions.chunked(2).forEach { rowOptions ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            rowOptions.forEach { (key, label) ->
+                                val selected = audio.avrcpVersion == key
+                                Surface(
+                                    onClick = { viewModel.setAudioAvrcpVersion(key) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (selected) primary.copy(alpha = 0.14f) else BgSurfaceLowest,
+                                    border = BorderStroke(
+                                        width = if (selected) 1.dp else 0.7.dp,
+                                        color = if (selected) primary.copy(alpha = 0.50f) else colorScheme.outlineVariant.copy(alpha = 0.7f)
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
                                 ) {
-                                    Text(
-                                        text = label,
-                                        color = if (selected) primary else TextPrimary,
-                                        fontSize = 11.5.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            color = if (selected) primary else colorScheme.onSurface,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -792,16 +759,16 @@ private fun AudioBluetoothDevTab(
             }
         }
 
-        // ── 3. USB Audio DAC & Developer Routing ────────────────
+        // ── 3. USB Audio DAC & Routing ────────────────
         LynxCard(
-            title = "USB Audio DAC & Routing",
-            subtitle = "Kontrol pengalihan jalur audio port USB Type-C",
+            title = "USB Audio DAC & Rute Port",
+            subtitle = "Kontrol pengalihan suara otomatis melalui port USB Type-C",
             icon = Icons.Default.Usb,
             accentColor = primary
         ) {
             LynxSwitch(
-                label = "Disable USB Audio Automatic Routing",
-                subLabel = "Cegah pengalihan suara otomatis ke port USB-C saat memasang cooler, hub, atau dock.",
+                label = "Cegah Pengalihan Audio USB Otomatis",
+                subLabel = "Pertahankan suara di speaker/Bluetooth saat memasang cooler, hub, atau dock USB-C tanpa DAC.",
                 checked = audio.disableUsbAudioRouting,
                 onCheckedChange = { viewModel.setAudioDisableUsbRouting(it) }
             )
@@ -817,199 +784,181 @@ private fun AudioGsiHalFixTab(
     val audio = uiState.state.audio
     val telem = uiState.audioTelemetry
     val showPhhControls = telem.isPhhGsiDetected || audio.forceShowGsiControls
-    val primary = MaterialTheme.colorScheme.primary
+    val colorScheme = MaterialTheme.colorScheme
+    val primary = colorScheme.primary
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // ── 1. Deteksi Treble GSI & Audio HAL Card ──────────────
+        // ── 1. Deteksi Treble GSI & Audio HAL ──────────────
         LynxCard(
             title = "Deteksi Treble GSI & Audio HAL",
-            subtitle = "Status lingkungan ROM, Audio HAL & hook PHH",
+            subtitle = "Status lingkungan ROM, layanan HAL Audio & hook PHH",
             icon = Icons.Default.Build,
             accentColor = primary,
             action = {
-                val badgeText = if (telem.isPhhGsiDetected) "PHH GSI" else "TREBLE HAL"
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = BgElevated,
-                    border = BorderStroke(0.8.dp, BorderSubtle)
-                ) {
-                    Text(
-                        text = badgeText,
-                        color = TextSecondary,
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                    )
-                }
+                AudioStatusPill(
+                    text = if (telem.isPhhGsiDetected) "PHH GSI" else "Treble HAL",
+                    accentColor = if (telem.isPhhGsiDetected) primary else null
+                )
             }
         ) {
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = BgElevated,
-                border = BorderStroke(0.8.dp, BorderGlass),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = BgSurfaceLowest,
+                    border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = telem.romTypeLabel,
-                        color = TextPrimary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    val halMeta = buildString {
-                        append("Audio HAL: ${telem.audioHalServiceLabel}")
-                        if (telem.btAudioHalServiceLabel.isNotBlank()) {
-                            append(" • BT HAL: ${telem.btAudioHalServiceLabel}")
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = telem.romTypeLabel,
+                            color = colorScheme.onSurface,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = 17.sp,
+                            maxLines = 2
+                        )
+                        val halMeta = buildString {
+                            append("Audio HAL: ${telem.audioHalServiceLabel}")
+                            if (telem.btAudioHalServiceLabel.isNotBlank()) {
+                                append(" • BT HAL: ${telem.btAudioHalServiceLabel}")
+                            }
+                            append(" • SoC: ${telem.socVendor.uppercase()}")
                         }
-                        append(" • SoC: ${telem.socVendor.uppercase()}")
+                        Text(
+                            text = halMeta,
+                            color = colorScheme.onSurfaceVariant,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                            lineHeight = 15.sp
+                        )
+                        Text(
+                            text = if (telem.hasPhhPropHandler) {
+                                "Handler phh-prop-handler.sh aktif — kebijakan GSI langsung memicu hook native PHH."
+                            } else {
+                                "ROM memakai Audio HAL Treble standar; penyesuaian properti universal tetap tersedia."
+                            },
+                            color = colorScheme.onSurfaceVariant,
+                            fontSize = 11.5.sp,
+                            lineHeight = 16.sp
+                        )
                     }
-                    Text(
-                        text = halMeta,
-                        color = TextSecondary,
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace
-                    )
-                    Text(
-                        text = if (telem.hasPhhPropHandler) {
-                            "Handler phh-prop-handler.sh aktif — kebijakan GSI langsung memicu hook native PHH."
-                        } else {
-                            "ROM memakai Audio HAL Treble standar; perbaikan properti universal tetap tersedia."
-                        },
-                        color = TextSecondary,
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp
+                }
+
+                if (!telem.isPhhGsiDetected) {
+                    LynxSwitch(
+                        label = "Paksa Tampilkan Kontrol Kompatibilitas GSI",
+                        subLabel = "Aktifkan panel workaround PHH Treble GSI secara manual pada ROM non-GSI.",
+                        checked = audio.forceShowGsiControls,
+                        onCheckedChange = { viewModel.setForceShowGsiControls(it) }
                     )
                 }
-            }
-
-            if (!telem.isPhhGsiDetected) {
-                Spacer(Modifier.height(8.dp))
-                LynxSwitch(
-                    label = "Compatibility Override (Kontrol PHH GSI)",
-                    subLabel = "Tampilkan opsi kompatibilitas PHH Treble GSI secara manual pada ROM non-GSI.",
-                    checked = audio.forceShowGsiControls,
-                    onCheckedChange = { viewModel.setForceShowGsiControls(it) }
-                )
             }
         }
 
-        // ── 2. PHH Treble & GSI Audio Workarounds Card ──────────
+        // ── 2. Perbaikan Audio PHH Treble & GSI ──────────
         if (showPhhControls) {
             LynxCard(
-                title = "PHH Treble & GSI Workarounds",
-                subtitle = "Perbaikan Bluetooth bisu, efek DSP & telepon GSI",
+                title = "Perbaikan PHH Treble & GSI",
+                subtitle = "Mengatasi TWS bisu, efek DSP rusak & rute telepon GSI",
                 icon = Icons.Default.Healing,
                 accentColor = primary
             ) {
-                LynxSwitch(
-                    label = "System Bluetooth Audio HAL (GSI A2DP)",
-                    subLabel = "Gunakan System BT Audio HAL & nonaktifkan A2DP offload untuk mengatasi TWS bisu di GSI.",
-                    checked = audio.systemBtAudioHalEnabled,
-                    onCheckedChange = { viewModel.setAudioSystemBtAudioHal(it) }
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LynxSwitch(
+                        label = "System Bluetooth Audio HAL (GSI A2DP)",
+                        subLabel = "Gunakan System BT Audio HAL & matikan A2DP offload untuk mengatasi TWS bisu di GSI.",
+                        checked = audio.systemBtAudioHalEnabled,
+                        onCheckedChange = { viewModel.setAudioSystemBtAudioHal(it) }
+                    )
 
-                HorizontalDivider(
-                    color = BorderGlass.copy(alpha = 0.6f),
-                    modifier = Modifier.padding(vertical = 10.dp)
-                )
+                    HorizontalDivider(color = BorderGlass.copy(alpha = 0.55f), thickness = 0.7.dp)
 
-                LynxSwitch(
-                    label = "Disable SoundFX & Audio Effects",
-                    subLabel = "Abaikan efek DSP vendor untuk mengatasi suara pecah, sember, atau pemutar musik crash.",
-                    checked = audio.phhDisableAudioEffects,
-                    onCheckedChange = { viewModel.setAudioPhhDisableEffects(it) }
-                )
+                    LynxSwitch(
+                        label = "Nonaktifkan SoundFX & Efek Audio",
+                        subLabel = "Abaikan efek DSP vendor untuk mencegah suara pecah, sember, atau pemutar musik force-close.",
+                        checked = audio.phhDisableAudioEffects,
+                        onCheckedChange = { viewModel.setAudioPhhDisableEffects(it) }
+                    )
 
-                HorizontalDivider(
-                    color = BorderGlass.copy(alpha = 0.6f),
-                    modifier = Modifier.padding(vertical = 10.dp)
-                )
+                    HorizontalDivider(color = BorderGlass.copy(alpha = 0.55f), thickness = 0.7.dp)
 
-                LynxSwitch(
-                    label = "Alternate CAF / Vendor Audio Policy",
-                    subLabel = "Gunakan kebijakan audio CAF alternatif untuk memperbaiki rute speaker dan headset.",
-                    checked = audio.phhCafAudioPolicy,
-                    onCheckedChange = { viewModel.setAudioPhhCafPolicy(it) }
-                )
+                    LynxSwitch(
+                        label = "Kebijakan Audio Alternatif (CAF)",
+                        subLabel = "Gunakan kebijakan audio CAF alternatif untuk memperbaiki rute speaker dan headset.",
+                        checked = audio.phhCafAudioPolicy,
+                        onCheckedChange = { viewModel.setAudioPhhCafPolicy(it) }
+                    )
 
-                HorizontalDivider(
-                    color = BorderGlass.copy(alpha = 0.6f),
-                    modifier = Modifier.padding(vertical = 10.dp)
-                )
+                    HorizontalDivider(color = BorderGlass.copy(alpha = 0.55f), thickness = 0.7.dp)
 
-                LynxSwitch(
-                    label = "In-Call Voice & Fluence Route Fix",
-                    subLabel = "Matikan rute voice_call_in bermasalah saat suara panggilan atau mikrofon hilang.",
-                    checked = audio.phhDisableVoiceCallIn,
-                    onCheckedChange = { viewModel.setAudioPhhVoiceCallRouteFix(it) }
-                )
+                    LynxSwitch(
+                        label = "Perbaikan Rute Suara & Mic Panggilan",
+                        subLabel = "Matikan rute voice_call_in bermasalah saat suara panggilan telepon atau mic hilang.",
+                        checked = audio.phhDisableVoiceCallIn,
+                        onCheckedChange = { viewModel.setAudioPhhVoiceCallRouteFix(it) }
+                    )
 
-                HorizontalDivider(
-                    color = BorderGlass.copy(alpha = 0.6f),
-                    modifier = Modifier.padding(vertical = 10.dp)
-                )
+                    HorizontalDivider(color = BorderGlass.copy(alpha = 0.55f), thickness = 0.7.dp)
 
-                LynxSwitch(
-                    label = "Incoming Call Binder Thread Fix",
-                    subLabel = "Izinkan binder thread pada panggilan masuk agar telepon tidak membeku atau bisu.",
-                    checked = audio.phhAllowIncomingCallBinder,
-                    onCheckedChange = { viewModel.setAudioPhhIncomingCallBinder(it) }
-                )
+                    LynxSwitch(
+                        label = "Binder Thread Panggilan Masuk",
+                        subLabel = "Izinkan binder thread saat panggilan masuk agar telepon tidak membeku atau bisu.",
+                        checked = audio.phhAllowIncomingCallBinder,
+                        onCheckedChange = { viewModel.setAudioPhhIncomingCallBinder(it) }
+                    )
+                }
             }
         }
 
-        // ── 3. Dynamic SoC Vendor Audio HAL Compatibility Card ──
-        LynxCard(
-            title = "Kompatibilitas HAL Vendor (${telem.socVendor.uppercase()})",
-            subtitle = "Penyesuaian pustaka efek & penguat audio chipset",
-            icon = Icons.Default.Memory,
-            accentColor = primary
-        ) {
-            if (telem.socVendor == "qcom" || telem.hasVolumeListenerLib || showPhhControls) {
-                LynxSwitch(
-                    label = "Disable Qualcomm Volume Listener",
-                    subLabel = "Putus efek libvolumelistener Qualcomm untuk mencegah lonjakan volume atau distorsi.",
-                    checked = audio.phhDisableVolumeListener,
-                    onCheckedChange = { viewModel.setAudioPhhDisableVolumeListener(it) }
-                )
-
-                HorizontalDivider(
-                    color = BorderGlass.copy(alpha = 0.6f),
-                    modifier = Modifier.padding(vertical = 10.dp)
-                )
-
-                LynxSwitch(
-                    label = "Qualcomm Fluence Dual-Mic Bypass",
-                    subLabel = "Matikan pemrosesan dual-mic Fluence bila suara rekaman atau telepon terdengar robotik.",
-                    checked = audio.qcomFluenceBypass,
-                    onCheckedChange = { viewModel.setAudioQcomFluenceBypass(it) }
-                )
-            }
-
-            if ((telem.socVendor == "qcom" || telem.hasVolumeListenerLib || showPhhControls) &&
-                (telem.socVendor == "mtk" || telem.hasBesLoudnessSupport)
+        // ── 3. Kompatibilitas HAL Vendor (hanya muncul bila ada kontrol vendor relevan) ──
+        val showQcomVendorControls = telem.socVendor == "qcom" || telem.hasVolumeListenerLib || showPhhControls
+        val showMtkVendorControls = telem.socVendor == "mtk" || telem.hasBesLoudnessSupport
+        if (showQcomVendorControls || showMtkVendorControls) {
+            LynxCard(
+                title = "Kompatibilitas HAL Vendor (${telem.socVendor.uppercase()})",
+                subtitle = "Penyesuaian pustaka efek & penguat audio khusus chipset",
+                icon = Icons.Default.Memory,
+                accentColor = primary
             ) {
-                HorizontalDivider(
-                    color = BorderGlass.copy(alpha = 0.6f),
-                    modifier = Modifier.padding(vertical = 10.dp)
-                )
-            }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (showQcomVendorControls) {
+                        LynxSwitch(
+                            label = "Matikan Qualcomm Volume Listener",
+                            subLabel = "Putus efek libvolumelistener Qualcomm untuk mencegah lonjakan volume atau distorsi.",
+                            checked = audio.phhDisableVolumeListener,
+                            onCheckedChange = { viewModel.setAudioPhhDisableVolumeListener(it) }
+                        )
 
-            if (telem.socVendor == "mtk" || telem.hasBesLoudnessSupport) {
-                LynxSwitch(
-                    label = "MediaTek BesLoudness Audio Enhancer",
-                    subLabel = "Atur penguat speaker BesLoudness MediaTek; matikan jika suara terdengar tertekan.",
-                    checked = audio.vendorBesLoudnessEnabled,
-                    onCheckedChange = { viewModel.setAudioVendorBesLoudness(it) }
-                )
+                        HorizontalDivider(color = BorderGlass.copy(alpha = 0.55f), thickness = 0.7.dp)
+
+                        LynxSwitch(
+                            label = "Bypass Dual-Mic Qualcomm Fluence",
+                            subLabel = "Matikan pemrosesan Fluence bila suara rekaman atau panggilan terdengar robotik.",
+                            checked = audio.qcomFluenceBypass,
+                            onCheckedChange = { viewModel.setAudioQcomFluenceBypass(it) }
+                        )
+                    }
+
+                    if (showQcomVendorControls && showMtkVendorControls) {
+                        HorizontalDivider(color = BorderGlass.copy(alpha = 0.55f), thickness = 0.7.dp)
+                    }
+
+                    if (showMtkVendorControls) {
+                        LynxSwitch(
+                            label = "Penguat Speaker MediaTek BesLoudness",
+                            subLabel = "Atur BesLoudness MediaTek; matikan jika karakter suara speaker terasa terkompres.",
+                            checked = audio.vendorBesLoudnessEnabled,
+                            onCheckedChange = { viewModel.setAudioVendorBesLoudness(it) }
+                        )
+                    }
+                }
             }
         }
 
-        // ── 4. Dynamic Audio & Bluetooth HAL Property Scanner ───
+        // ── 4. Scanner Properti Audio & Bluetooth HAL ───
         if (telem.discoveredVendorAudioProps.isNotEmpty()) {
             var showScanner by rememberSaveable { mutableStateOf(false) }
             LynxCard(
@@ -1018,68 +967,69 @@ private fun AudioGsiHalFixTab(
                 icon = Icons.Default.Search,
                 accentColor = primary
             ) {
-                Surface(
-                    onClick = { showScanner = !showScanner },
-                    shape = RoundedCornerShape(10.dp),
-                    color = BgElevated,
-                    border = BorderStroke(0.8.dp, BorderSubtle),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                ) {
-                    Row(
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(
+                        onClick = { showScanner = !showScanner },
+                        shape = RoundedCornerShape(12.dp),
+                        color = BgSurfaceLowest,
+                        border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                            .heightIn(min = 48.dp)
                     ) {
-                        Text(
-                            text = if (showScanner) "Sembunyikan Daftar Properti HAL" else "Lihat Properti Audio & Bluetooth HAL",
-                            color = TextPrimary,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Icon(
-                            imageVector = if (showScanner) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                            contentDescription = null,
-                            tint = primary
-                        )
-                    }
-                }
-
-                if (showScanner) {
-                    Spacer(Modifier.height(8.dp))
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = BgDeepOled,
-                        border = BorderStroke(0.8.dp, BorderSubtle),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            telem.discoveredVendorAudioProps.forEach { (k, v) ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = k,
-                                        color = TextSecondary,
-                                        fontSize = 11.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        modifier = Modifier.weight(1f).padding(end = 8.dp)
-                                    )
-                                    Text(
-                                        text = v.ifBlank { "(empty)" },
-                                        color = primary,
-                                        fontSize = 11.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                            Text(
+                                text = if (showScanner) "Sembunyikan Daftar Properti HAL" else "Lihat Properti Audio & Bluetooth HAL",
+                                color = colorScheme.onSurface,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Icon(
+                                imageVector = if (showScanner) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                contentDescription = null,
+                                tint = primary
+                            )
+                        }
+                    }
+
+                    if (showScanner) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = BgSurfaceLowest,
+                            border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                telem.discoveredVendorAudioProps.forEach { (k, v) ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = k,
+                                            color = colorScheme.onSurfaceVariant,
+                                            fontSize = 11.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                        )
+                                        Text(
+                                            text = v.ifBlank { "(kosong)" },
+                                            color = primary,
+                                            fontSize = 11.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1088,15 +1038,15 @@ private fun AudioGsiHalFixTab(
             }
         }
 
-        // ── 5. Reload AudioServer & Pemulihan OEM Card ──────────
+        // ── 5. Muat Ulang Layanan & Pemulihan OEM ──────────
         var showReloadAudioConfirm by remember { mutableStateOf(false) }
         var showRestoreOemAudioConfirm by remember { mutableStateOf(false) }
 
         if (showReloadAudioConfirm) {
             LynxConfirmDialog(
-                title = "Reload AudioServer & Bluetooth HAL?",
+                title = "Muat Ulang AudioServer & Bluetooth HAL?",
                 message = "Layanan audioserver dan HAL Bluetooth akan dimuat ulang agar perubahan properti langsung aktif. Pemutaran media atau panggilan suara dapat terjeda beberapa detik.",
-                confirmLabel = "Reload Layanan",
+                confirmLabel = "Muat Ulang",
                 icon = Icons.Default.Refresh,
                 onConfirm = {
                     showReloadAudioConfirm = false
@@ -1110,7 +1060,7 @@ private fun AudioGsiHalFixTab(
             LynxConfirmDialog(
                 title = "Kembalikan Audio ke Standar OEM?",
                 message = "Seluruh penyesuaian pipeline audio, Bluetooth A2DP/codec, dan perbaikan GSI HAL dari Lynx akan dihapus dan dikembalikan ke setelan awal pabrik.",
-                confirmLabel = "Restore OEM Baseline",
+                confirmLabel = "Pulihkan OEM",
                 icon = Icons.Default.Restore,
                 isDestructive = true,
                 onConfirm = {
@@ -1122,25 +1072,89 @@ private fun AudioGsiHalFixTab(
         }
 
         LynxCard(
-            title = "Reload AudioServer & Pemulihan OEM",
-            subtitle = "Muat ulang layanan audio atau reset ke standar pabrik",
+            title = "Layanan Audio & Pemulihan OEM",
+            subtitle = "Terapkan properti aktif tanpa reboot atau reset ke standar pabrik",
             icon = Icons.Default.Refresh,
             accentColor = primary
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 LynxActionButton(
-                    text = "Reload AudioServer & Bluetooth HAL (Tanpa Reboot)",
+                    text = "Muat Ulang AudioServer & BT HAL",
                     icon = Icons.Default.Refresh,
                     accentColor = primary,
                     onClick = { showReloadAudioConfirm = true }
                 )
                 LynxActionButton(
-                    text = "Restore OEM Audio Baseline (Reset Standar Pabrik)",
+                    text = "Kembalikan Setelan Audio OEM",
                     icon = Icons.Default.Restore,
                     accentColor = SemanticDanger,
                     onClick = { showRestoreOemAudioConfirm = true }
                 )
             }
         }
+    }
+}
+
+@Composable
+internal fun AudioTelemetryTile(
+    label: String,
+    value: String,
+    valueColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = BgSurfaceLowest,
+        border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f))
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = label,
+                color = colorScheme.onSurfaceVariant,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1
+            )
+            Text(
+                text = value,
+                color = valueColor,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2
+            )
+        }
+    }
+}
+
+@Composable
+internal fun AudioStatusPill(
+    text: String,
+    accentColor: Color? = null,
+    modifier: Modifier = Modifier
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val fg = accentColor ?: TextSecondary
+    val bg = accentColor?.copy(alpha = 0.14f) ?: BgSurfaceLowest
+    val border = accentColor?.copy(alpha = 0.42f) ?: colorScheme.outlineVariant.copy(alpha = 0.75f)
+    Surface(
+        shape = CircleShape,
+        color = bg,
+        border = BorderStroke(0.7.dp, border),
+        modifier = modifier
+    ) {
+        Text(
+            text = text,
+            color = fg,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+        )
     }
 }

@@ -587,6 +587,7 @@ object LynxSystemControlRepository {
                 [ -n "$(getprop persist.vendor.qcom.bluetooth.aptxadaptiver2_2_support 2>/dev/null)" ] && APTX_SUP=1
                 LE_SUP=$(getprop ro.bluetooth.leaudio_offload.supported 2>/dev/null)
                 [ -z "${'$'}LE_SUP" ] && LE_SUP=$(getprop bluetooth.profile.bap.unicast.client.enabled 2>/dev/null)
+                BAP_UNICAST=$(getprop bluetooth.profile.bap.unicast.client.enabled 2>/dev/null)
                 SFX_CHAIN="Standard AOSP AudioFX"
                 if [ -n "$(getprop ro.vendor.dolby.dax.version 2>/dev/null)" ] || ls /vendor/lib*/soundfx/libswdap.so /vendor/lib*/soundfx/libhwdap.so >/dev/null 2>&1; then
                     SFX_CHAIN="Dolby Atmos DAX + AOSP FX"
@@ -654,6 +655,7 @@ object LynxSystemControlRepository {
                 echo "SBC_HD=${'$'}SBC_HD"
                 echo "APTX_LL=${'$'}APTX_LL"
                 echo "LE_LC3=${'$'}LE_LC3"
+                echo "BAP_UNICAST=${'$'}BAP_UNICAST"
                 echo "HFP_HD=${'$'}HFP_HD"
                 echo "AVRCP_VER=${'$'}AVRCP_VER"
                 echo "USB_DIS=${'$'}USB_DIS"
@@ -745,7 +747,7 @@ object LynxSystemControlRepository {
             val hasPhhHandler = map["PHH_HANDLER"] == "1"
             val isTreble = map["TREBLE"].orEmpty().equals("true", ignoreCase = true)
             val dispId = map["DISP_ID"].orEmpty().trim()
-            val cleanBuildTag = dispId.split(Regex("\\s+")).firstOrNull().orEmpty().take(28)
+            val cleanBuildTag = dispId.split(Regex("\\s+")).firstOrNull().orEmpty()
             val romTypeLabel = when {
                 isPhhGsi -> "PHH Project Treble GSI"
                 isTreble -> "Custom / OEM Treble ROM"
@@ -774,7 +776,11 @@ object LynxSystemControlRepository {
             }
             val sbcHdLive = map["SBC_HD"] == "1" || map["SBC_HD"].equals("true", ignoreCase = true)
             val aptxLlLive = map["APTX_LL"] == "1"
-            val leLc3Live = map["LE_LC3"] == "1" || hasLeAudio
+            val leLc3Live = when (map["LE_LC3"]?.trim()) {
+                "1" -> true
+                "0" -> false
+                else -> map["BAP_UNICAST"].orEmpty().equals("true", ignoreCase = true)
+            }
             val hfpHdLive = map["HFP_HD"] == "1"
             val avrcpVerLive = when (map["AVRCP_VER"].orEmpty().lowercase()) {
                 "avrcp14" -> "avrcp14"

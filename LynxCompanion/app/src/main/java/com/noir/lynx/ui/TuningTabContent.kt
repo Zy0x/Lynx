@@ -415,7 +415,15 @@ fun TuningTabContent(
                                 }
 
                                 item(key = "hub_card_audio") {
+                                    val audioBadge = when {
+                                        !uiState.isAudioHydrated -> "Memindai..."
+                                        state.audio.lowLatencyMmap -> "MMAP Direct"
+                                        state.audio.activePreset == "hires_dac" -> "Hi-Res DAC"
+                                        state.audio.activePreset == "full_studio" -> "Full Studio"
+                                        else -> "Mixer Standar"
+                                    }
                                     val audioDetail2 = when {
+                                        !uiState.isAudioHydrated -> "Memeriksa HAL"
                                         uiState.soundControl.isSupported && uiState.hapticControl.isSupported ->
                                             "Gain • Haptic ${uiState.hapticControl.strengthPct}%"
                                         uiState.hapticControl.isSupported ->
@@ -426,7 +434,7 @@ fun TuningTabContent(
                                     }
                                     SubsystemCategoryCard(
                                         category = TuningCategory.AUDIO,
-                                        badgeText = if (state.audio.lowLatencyMmap) "MMAP DMA" else "Standard",
+                                        badgeText = audioBadge,
                                         detailText1 = uiState.audioTelemetry.activeDevice,
                                         detailText2 = audioDetail2,
                                         onClick = {

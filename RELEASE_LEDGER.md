@@ -18,6 +18,15 @@
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
 
+### `7.0.0-RC603` (`versionCode: 1295`) — *2026-12-10*
+- **APK Companion**: `LynxCompanion v3.4.207` (`versionCode: 20261653`, `app-release.apk` / `LynxKernelManager.apk` `10,752,106 B`, `SHA256: 8EBD635B088E010E176633B0F1D1C84B434C7983A0C9EB2305F8516E0448CEB1`)
+- **Commit Induk**: Branch `main` (`b7f70a9a`, `Lynx 7.0.0-RC602` / `Companion v3.4.206`)
+- **Ringkasan Perubahan**:
+  - **Akurasi Telemetri Audio & LE Audio (`LynxSystemControlRepository.kt`)**: Menghapus pemotongan `.take(28)` pada `cleanBuildTag` agar nama build perangkat tampil penuh; memisahkan pembacaan `persist.lynx.audio.le_audio_lc3` dan fallback `bluetooth.profile.bap.unicast.client.enabled` dari properti statis `ro.bluetooth.leaudio_offload.supported`.
+  - **Perombakan UI MD3 `AudioSubscreen.kt` (Tab Pipeline, Bluetooth, & GSI & HAL)**: Menyeragamkan kartu, badge `CircleShape` (`AudioStatusPill`), dan ubin telemetri MD3 dalam bahasa Indonesia tanpa teks terpotong, menyertakan status node ASoC PMDown secara jujur, serta menyembunyikan kartu `Kompatibilitas HAL Vendor` ketika tidak relevan pada perangkat non-QCOM/non-MTK.
+  - **Perombakan `AudioHapticTab.kt` & Kartu Hub (`TuningTabContent.kt`)**: Grid chip preset haptic seimbang, panel status non-sysfs `Vibrator Dikelola Android AIDL HAL` dengan tombol **Uji Getar Sistem** + **Pindai Ulang Driver**, serta penyelarasan badge status kartu `Audio & Haptic` pada Pusat Tuning.
+- **Verifikasi**: `:app:assembleRelease :app:testReleaseUnitTest` lulus penuh (`39 suites`, `162 tests`, `0 skipped`, `0 failures`, `0 errors`); seluruh 7 skenario tampilan Audio & Haptic terverifikasi bersih di `emulator-5554`.
+
 ### `7.0.0-RC602` (`versionCode: 1294`) — *2026-12-10*
 - **APK Companion**: `LynxCompanion v3.4.206` (`versionCode: 20261652`, `app-release.apk` / `LynxKernelManager.apk` `10,750,721 B`, `SHA256: D75275945CCB7EBA9EC1688E1C4323551FF0BDF6A19848976DD48A6A49BE9493`)
 - **Commit Induk**: Branch `main` (`bb4b4a59`, `Lynx 7.0.0-RC601` / `Companion v3.4.205`)
