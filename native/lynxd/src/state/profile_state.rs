@@ -395,9 +395,9 @@ impl ProfileStateManager {
         }
     }
 
-    /// Best-effort update of "active_profile" inside /data/adb/modules/Lynx/config.json
+    /// Best-effort update of "active_profile" inside active Lynx config.json
     fn sync_config_json(profile_name: &str) {
-        let cfg_path = PathBuf::from("/data/adb/modules/Lynx/config.json");
+        let cfg_path = crate::state::ConfigStore::resolve_config_path();
         if !cfg_path.exists() {
             return;
         }

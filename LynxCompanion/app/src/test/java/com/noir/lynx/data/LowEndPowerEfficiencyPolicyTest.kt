@@ -82,4 +82,15 @@ class LowEndPowerEfficiencyPolicyTest {
             )
         )
     }
+
+    @Test
+    fun standaloneDaemonRestartDetectsStaleExeDeletedOrOlderRev() {
+        val target = "/data/local/tmp/lynxd"
+        assertTrue(LynxRepository.shouldRestartRunningDaemon("/data/local/tmp/lynxd (deleted)", "lynxd v0.5.0 (7.0.0-RC608 rev=1300)", target, 1300, moduleInstalled = false))
+        assertTrue(LynxRepository.shouldRestartRunningDaemon("/data/local/tmp/lynxd", "", target, 1300, moduleInstalled = false))
+        assertTrue(LynxRepository.shouldRestartRunningDaemon("/data/local/tmp/lynxd", "lynxd v0.5.0 (7.0.0-RC607 rev=1299)", target, 1300, moduleInstalled = false))
+        assertTrue(LynxRepository.shouldRestartRunningDaemon("/data/adb/lynx/lynxd", "lynxd v0.5.0 (7.0.0-RC608 rev=1300)", target, 1300, moduleInstalled = false))
+        assertFalse(LynxRepository.shouldRestartRunningDaemon("/data/local/tmp/lynxd", "lynxd v0.5.0 (7.0.0-RC608 rev=1300)", target, 1300, moduleInstalled = false))
+        assertFalse(LynxRepository.shouldRestartRunningDaemon("/data/adb/modules/Lynx/system/bin/lynxd", "lynxd v0.5.0 (7.0.0-RC609 rev=1301)", "/data/adb/modules/Lynx/system/bin/lynxd", 1300, moduleInstalled = true))
+    }
 }

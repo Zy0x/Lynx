@@ -44,10 +44,65 @@ pub struct DaemonRunner;
 
 
 impl DaemonRunner {
+    pub(crate) fn format_running_version_string() -> String {
+        const MODULE_PROP: &str = include_str!("../../../../module.prop");
+        let mod_ver = MODULE_PROP
+            .lines()
+            .find_map(|l| l.strip_prefix("version="))
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+            .unwrap_or("7.0.0");
+        let mod_rev = MODULE_PROP
+            .lines()
+            .find_map(|l| l.strip_prefix("versionCode="))
+            .map(str::trim)
+            .filter(|r| !r.is_empty() && r.chars().all(|c| c.is_ascii_digit()))
+            .unwrap_or("0");
+        format!("lynxd v{} ({} rev={})", env!("CARGO_PKG_VERSION"), mod_ver, mod_rev)
+    }
+
+    fn publish_running_version_marker() -> bool {
+        let ver = Self::format_running_version_string();
+        let ver_line = format!("{}\n", ver);
+        let marker = std::path::Path::new("/dev/lynxd_running_ver");
+        let exe_meta = std::fs::metadata("/proc/self/exe")
+            .map(|m| format!("{}|{}", ver.trim(), m.len()))
+            .unwrap_or_else(|_| ver.trim().to_string());
+        let meta_marker = std::path::Path::new("/dev/lynxd_running_meta");
+        let changed = std::fs::read_to_string(meta_marker)
+            .map(|prev| prev.trim() != exe_meta)
+            .unwrap_or(true);
+        if std::fs::write(marker, &ver_line).is_ok() {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let _ = std::fs::set_permissions(marker, std::fs::Permissions::from_mode(0o644));
+            }
+        }
+        let _ = std::fs::write(meta_marker, format!("{}\n", exe_meta));
+        changed
+    }
+
+    fn ensure_android_path() {
+        let current = std::env::var("PATH").unwrap_or_default();
+        let required = "/data/adb/ksu/bin:/data/adb/ap/bin:/data/adb/magisk:/system/bin:/system/xbin:/vendor/bin";
+        if !current.split(':').any(|p| p == "/system/bin") {
+            let merged = if current.is_empty() {
+                required.to_string()
+            } else {
+                format!("{}:{}", required, current)
+            };
+            std::env::set_var("PATH", merged);
+        }
+    }
+
     /// Runs the autonomous Phase 4C daemon loop with Foreground App Awareness,
     /// Hysteresis Cooldown, and Deterministic Profile Switching.
     pub fn run() -> Result<(), String> {
+        Self::ensure_android_path();
         let pid = DaemonLifecycle::acquire_lock()?;
+        let _ = std::fs::create_dir_all("/data/adb/lynx");
+        let version_upgraded = Self::publish_running_version_marker();
         let boot_cap = crate::hardware::capability::HardwareCapability::resolve();
         let boot_topo = crate::subsystems::game::TopologyMasks::from_policies(&boot_cap.cpu.policies, boot_cap.cpu.total_cores);
         crate::subsystems::GameController::pin_self_to_little(boot_topo.little_mask);
@@ -89,6 +144,27 @@ impl DaemonRunner {
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
             .as_secs();
+        let boot_marker_path = std::path::Path::new("/dev/lynx_boot_applied");
+        if (!boot_marker_path.exists() || version_upgraded) && !initial_profile.eq_ignore_ascii_case("dormant") {
+            let _ = crate::subsystems::MemoryController::apply_early_boot_art_props();
+            let _ = crate::subsystems::SystemController::apply();
+            let _ = crate::subsystems::NetworkController::apply_balance();
+            ChargingRegulator::apply_from_config();
+            let _ = crate::subsystems::TouchPrecisionController::apply_boot();
+            crate::subsystems::AdbController::apply_from_config();
+            let _ = crate::subsystems::MemoryController::apply_ram();
+            if std::fs::write(boot_marker_path, format!("{}|{}\n", now_boot_ts, initial_profile)).is_ok() {
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    let _ = std::fs::set_permissions(boot_marker_path, std::fs::Permissions::from_mode(0o644));
+                }
+            }
+            Logger::info(ui(
+                "[DAEMON] Bootstrap standalone non-modul selesai (seluruh subsistem diinisialisasi/disinkronkan tanpa modul).",
+                "[DAEMON] Standalone non-module bootstrap completed (all subsystems initialized/synced without module).",
+            ));
+        }
         let recently_applied = ProfileStateManager::load_active()
             .ok()
             .flatten()

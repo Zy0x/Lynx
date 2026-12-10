@@ -181,6 +181,12 @@ impl ProfileExecutor {
                 {
                     SysfsWriter::write(&op.path, "7", mode)
                 }
+                Err(_)
+                    if op.target_value == "7"
+                        && op.path.to_str() == Some("/sys/kernel/mm/lru_gen/enabled") =>
+                {
+                    SysfsWriter::write(&op.path, "y", mode)
+                }
                 Err(e) => Err(e),
             };
             match write_res {

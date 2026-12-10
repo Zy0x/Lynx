@@ -52,6 +52,12 @@ pub struct ConfigStore;
 
 impl ConfigStore {
     pub fn resolve_config_path() -> PathBuf {
+        Self::resolve_config_path_with(
+            Path::new("/data/adb/modules/Lynx/module.prop").exists(),
+        )
+    }
+
+    pub(crate) fn resolve_config_path_with(module_installed: bool) -> PathBuf {
         let candidates = [
             "/data/adb/modules/Lynx/config.json",
             "/data/adb/lynx/config.json",
@@ -64,7 +70,11 @@ impl ConfigStore {
                 return p.to_path_buf();
             }
         }
-        PathBuf::from("/data/adb/modules/Lynx/config.json")
+        if module_installed {
+            PathBuf::from("/data/adb/modules/Lynx/config.json")
+        } else {
+            PathBuf::from("/data/adb/lynx/config.json")
+        }
     }
 
     fn lock_path() -> PathBuf {
@@ -754,5 +764,18 @@ mod tests {
         assert_eq!(ConfigStore::get_from_str(&content, "charging.temp_cutoff_c").as_deref(), Some("45"));
         assert_eq!(ConfigStore::get_from_str(&content, "charging.limit_current_ma").as_deref(), Some("2000"));
         assert_eq!(ConfigStore::get_from_str(&content, "display_touch.refresh_rate_lock").as_deref(), Some("0"));
+    }
+
+    #[test]
+    fn resolve_config_path_respects_standalone_non_module_mode() {
+        let mod_path = ConfigStore::resolve_config_path_with(true);
+        let standalone_path = ConfigStore::resolve_config_path_with(false);
+        assert!(standalone_path.ends_with("config.json"));
+        if !std::path::Path::new("/data/adb/modules/Lynx/config.json").exists()
+            && !std::path::Path::new("/data/adb/lynx/config.json").exists()
+        {
+            assert_eq!(mod_path, std::path::PathBuf::from("/data/adb/modules/Lynx/config.json"));
+            assert_eq!(standalone_path, std::path::PathBuf::from("/data/adb/lynx/config.json"));
+        }
     }
 }

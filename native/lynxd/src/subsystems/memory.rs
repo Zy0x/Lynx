@@ -95,13 +95,15 @@ impl MemoryController {
         if Path::new("/sys/fs/cgroup/uid_0/cgroup.freeze").exists() {
             return true;
         }
-        if let Ok(out) = Command::new("getprop").arg("ro.product.freezer").output() {
+        let getprop_bin = if Path::new("/system/bin/getprop").exists() { "/system/bin/getprop" } else { "getprop" };
+        if let Ok(out) = Command::new(getprop_bin).arg("ro.product.freezer").output() {
             let s = String::from_utf8_lossy(&out.stdout).trim().to_ascii_lowercase();
             if s == "true" || s == "1" {
                 return true;
             }
         }
-        if let Ok(out) = Command::new("device_config")
+        let devcfg_bin = if Path::new("/system/bin/device_config").exists() { "/system/bin/device_config" } else { "device_config" };
+        if let Ok(out) = Command::new(devcfg_bin)
             .args(["get", "activity_manager_native_boot", "use_freezer"])
             .output()
         {
@@ -126,7 +128,8 @@ impl MemoryController {
     pub fn detect_android_sdk() -> u32 {
         static CACHED_SDK: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
         *CACHED_SDK.get_or_init(|| {
-            Command::new("getprop")
+            let getprop_bin = if Path::new("/system/bin/getprop").exists() { "/system/bin/getprop" } else { "getprop" };
+            Command::new(getprop_bin)
                 .arg("ro.build.version.sdk")
                 .output()
                 .ok()
@@ -304,20 +307,37 @@ impl MemoryController {
         let has_freezer = Self::detect_cgroup_freezer();
         let sdk = Self::detect_android_sdk();
         let mc = Self::cached_process_cap_for_tier_sdk(mem.total_ram_mb, has_freezer, sdk);
-        let cur_constants = Command::new("/system/bin/settings")
+        let settings_bin = if Path::new("/system/bin/settings").exists() { "/system/bin/settings" } else { "settings" };
+        let cur_constants = Command::new(settings_bin)
             .args(["get", "global", "activity_manager_constants"])
             .output()
             .ok()
             .and_then(|o| if o.status.success() { Some(String::from_utf8_lossy(&o.stdout).into_owned()) } else { None })
             .unwrap_or_default();
         let merged = Self::merge_activity_manager_constants(&cur_constants, mc);
+        let merged_clean = merged.replace('\'', "");
+        let cmd_bin = if Path::new("/system/bin/cmd").exists() { "/system/bin/cmd" } else { "cmd" };
         let cmd = format!(
-            "command -v device_config >/dev/null 2>&1 && [ \"$(device_config get activity_manager max_cached_processes 2>/dev/null)\" != \"{mc}\" ] && device_config put activity_manager max_cached_processes {mc} 2>/dev/null; \
-             command -v settings >/dev/null 2>&1 && settings put global activity_manager_constants '{merged}' 2>/dev/null || true",
+            "PATH=\"/system/bin:/system/xbin:/vendor/bin:$PATH\"; \
+             DC_CUR=$({cmd_bin} device_config get activity_manager max_cached_processes 2>/dev/null || device_config get activity_manager max_cached_processes 2>/dev/null); \
+             if [ \"$DC_CUR\" != \"{mc}\" ]; then \
+               {cmd_bin} device_config put activity_manager max_cached_processes {mc} 2>&1 || device_config put activity_manager max_cached_processes {mc} 2>&1; \
+             fi; \
+             {cmd_bin} settings put global activity_manager_constants '{merged}' 2>&1 || settings put global activity_manager_constants '{merged}' 2>&1 || true",
+            cmd_bin = cmd_bin,
             mc = mc,
-            merged = merged.replace('\'', ""),
+            merged = merged_clean,
         );
-        let _ = Command::new("/system/bin/sh").args(["-c", &cmd]).status();
+        if let Ok(out) = Command::new("/system/bin/sh").args(["-c", &cmd]).output() {
+            let msg = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+            if !msg.is_empty() || !err.is_empty() {
+                crate::utils::Logger::warn(format!(
+                    "[MEM] sync_cached_process_cap(mc={}) output: {} {}",
+                    mc, msg, err
+                ));
+            }
+        }
     }
 
     /// Applies universal MGLRU and RAM-proportional VM parameters.
@@ -416,6 +436,7 @@ impl MemoryController {
 
         let batch_props = format!(
             concat!(
+                "PATH=\"/data/adb/ksu/bin:/data/adb/ap/bin:/data/adb/magisk:/system/bin:/vendor/bin:$PATH\"; ",
                 "setprop persist.sys.fw.bg_apps_limit {bg} 2>/dev/null; ",
                 "CHANGED=0; ",
                 "sync_lmkd() {{ ",

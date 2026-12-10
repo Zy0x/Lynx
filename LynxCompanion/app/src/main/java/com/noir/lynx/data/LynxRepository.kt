@@ -443,6 +443,23 @@ object LynxRepository {
         return diskRev < bundledRev
     }
 
+    internal fun shouldRestartRunningDaemon(
+        runningExe: String?,
+        runningVer: String?,
+        targetPath: String,
+        bundledRev: Int,
+        moduleInstalled: Boolean,
+    ): Boolean {
+        val exe = runningExe?.trim().orEmpty()
+        if (exe.contains("(deleted)", ignoreCase = true)) return true
+        if (!moduleInstalled) {
+            if (exe.isNotEmpty() && exe != targetPath) return true
+            val runningRev = parseLynxdRev(runningVer.orEmpty())
+            if (runningRev < bundledRev) return true
+        }
+        return false
+    }
+
     suspend fun ensureDaemonRunning(): Boolean = withContext(Dispatchers.IO) {
         if (!isRootAvailable()) return@withContext false
         try {
@@ -504,7 +521,8 @@ object LynxRepository {
                     val bundledRev = com.noir.lynx.BuildConfig.BUNDLED_LYNXD_REV
 
                     val syncModuleBin = shouldAllowBundledLynxdSync(modExists, diskRev, pendingUpdateRev, bundledRev)
-                    val syncTmpBin = shouldAllowBundledLynxdSync(tmpExists, tmpRev, pendingUpdateRev, bundledRev) &&
+                    val syncTmpBin = (shouldAllowBundledLynxdSync(tmpExists, tmpRev, pendingUpdateRev, bundledRev) ||
+                        (!modExists && tmpRev == bundledRev && pendingUpdateRev <= bundledRev)) &&
                         (!modExists || diskRev <= bundledRev)
 
                     if (!syncModuleBin && modExists) {
@@ -562,14 +580,40 @@ object LynxRepository {
                 }
             }
             val targetPath = getLynxdPath()
+            val bundledRev = com.noir.lynx.BuildConfig.BUNDLED_LYNXD_REV
+            val moduleInstalled = Shell.cmd("[ -f '$MODULE_DIR/module.prop' ]").exec().isSuccess
+            val procProbe = Shell.cmd("""
+                RPID=${'$'}(pgrep -f "[l]ynxd daemon run" 2>/dev/null | head -n 1)
+                if [ -n "${'$'}RPID" ]; then
+                    echo "RPID=${'$'}RPID"
+                    echo "REXE=${'$'}(readlink /proc/${'$'}RPID/exe 2>/dev/null || true)"
+                    echo "RVER=${'$'}(cat /dev/lynxd_running_ver 2>/dev/null || true)"
+                fi
+            """.trimIndent()).exec().out
+            val rpid = procProbe.firstOrNull { it.startsWith("RPID=") }?.substringAfter("RPID=")?.trim().orEmpty()
+            val rexe = procProbe.firstOrNull { it.startsWith("REXE=") }?.substringAfter("REXE=")?.trim().orEmpty()
+            val rver = procProbe.firstOrNull { it.startsWith("RVER=") }?.substringAfter("RVER=")?.trim().orEmpty()
+            if (rpid.isNotEmpty() && shouldRestartRunningDaemon(rexe, rver, targetPath, bundledRev, moduleInstalled)) {
+                Log.i(TAG, "Restarting stale lynxd PID=$rpid (exe=$rexe, ver=$rver -> target=$targetPath rev=$bundledRev)")
+                Shell.cmd("""
+                    pkill -9 -f "[l]ynxd daemon" 2>/dev/null
+                    pkill -9 lynxd 2>/dev/null
+                    sleep 0.2
+                """.trimIndent()).exec()
+            }
             // Ensure daemon background runner is active (use [l] regex to avoid self-matching + setsid for session detach)
             Shell.cmd("""
                 if [ -x '$targetPath' ]; then
                     if ! pgrep -f "[l]ynxd daemon run" >/dev/null 2>&1; then
+                        mkdir -p /data/adb/lynx 2>/dev/null
+                        LOGF="/data/adb/lynx/lynxd.log"
+                        if [ -f "${'$'}LOGF" ] && [ ${'$'}(wc -c < "${'$'}LOGF" 2>/dev/null || echo 0) -gt 1048576 ]; then
+                            mv -f "${'$'}LOGF" "${'$'}LOGF.1" 2>/dev/null || true
+                        fi
                         if command -v setsid >/dev/null 2>&1; then
-                            setsid '$targetPath' daemon run </dev/null >/dev/null 2>&1 &
+                            PATH="/data/adb/ksu/bin:/data/adb/ap/bin:/data/adb/magisk:/system/bin:/system/xbin:/vendor/bin:${'$'}PATH" setsid '$targetPath' daemon run </dev/null >> "${'$'}LOGF" 2>&1 &
                         else
-                            nohup '$targetPath' daemon run </dev/null >/dev/null 2>&1 &
+                            PATH="/data/adb/ksu/bin:/data/adb/ap/bin:/data/adb/magisk:/system/bin:/system/xbin:/vendor/bin:${'$'}PATH" nohup '$targetPath' daemon run </dev/null >> "${'$'}LOGF" 2>&1 &
                         fi
                     fi
                 fi

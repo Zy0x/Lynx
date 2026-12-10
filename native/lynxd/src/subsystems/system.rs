@@ -329,32 +329,53 @@ impl SystemController {
             });
 
         let mut prop_cmds: Vec<String> = Vec::new();
+        let setprop_bin = if Path::new("/system/bin/setprop").exists() {
+            "/system/bin/setprop"
+        } else {
+            "setprop"
+        };
         if supports_multifile {
             let user_opt_out = std::fs::read_to_string("/data/adb/lynx/user_egl_multifile")
                 .map(|s| s.trim() == "0")
                 .unwrap_or(false);
             if !user_opt_out {
-                prop_cmds.push("setprop debug.egl.blobcache.multifile true".to_string());
-                prop_cmds.push(format!("setprop debug.egl.blobcache.multifile_limit {}", limit_bytes));
+                prop_cmds.push(format!("{setprop_bin} debug.egl.blobcache.multifile true"));
+                prop_cmds.push(format!("{setprop_bin} debug.egl.blobcache.multifile_limit {}", limit_bytes));
                 applied += 2;
             }
         }
+        let getprop_bin = if Path::new("/system/bin/getprop").exists() {
+            "/system/bin/getprop"
+        } else {
+            "getprop"
+        };
+        let has_uclamp = Self::kernel_supports_uclamp();
+        let cur_hint_active = if !has_uclamp && !supports_hint {
+            Command::new(getprop_bin)
+                .arg("debug.hwui.use_hint_manager")
+                .output()
+                .ok()
+                .map(|o| String::from_utf8_lossy(&o.stdout).trim().eq_ignore_ascii_case("true"))
+                .unwrap_or(false)
+        } else {
+            false
+        };
         let user_hint_ov = std::fs::read_to_string("/data/adb/lynx/user_hwui_hint_mgr").ok();
         if let Some(hint_val) = Self::resolve_hwui_hint_manager_prop(
-            supports_hint,
-            Self::kernel_supports_uclamp(),
+            supports_hint || cur_hint_active,
+            has_uclamp,
             user_hint_ov.as_deref(),
         ) {
-            prop_cmds.push(format!("setprop debug.hwui.use_hint_manager {}", hint_val));
+            prop_cmds.push(format!("{setprop_bin} debug.hwui.use_hint_manager {}", hint_val));
             applied += 1;
         }
         if supports_skip_dmg {
-            prop_cmds.push("setprop debug.hwui.skip_empty_damage true".to_string());
+            prop_cmds.push(format!("{setprop_bin} debug.hwui.skip_empty_damage true"));
             applied += 1;
         }
         // Apply AAudio MMAP crackle workaround ONLY on legacy MediaTek Helio MT676x/MT677x/MT678x chips
         // unless user explicitly requested MMAP via audio settings (never hardcode globally onto Dimensity).
-        let board_plat = Command::new("getprop")
+        let board_plat = Command::new(getprop_bin)
             .arg("ro.board.platform")
             .output()
             .ok()
@@ -367,13 +388,17 @@ impl SystemController {
             .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "true" | "1"))
             .unwrap_or(false);
         if is_legacy_mtk_helio && !user_wants_mmap {
-            prop_cmds.push("setprop aaudio.mmap_policy 1".to_string());
-            prop_cmds.push("setprop aaudio.mmap_exclusive_policy 1".to_string());
+            prop_cmds.push(format!("{setprop_bin} aaudio.mmap_policy 1"));
+            prop_cmds.push(format!("{setprop_bin} aaudio.mmap_exclusive_policy 1"));
             applied += 2;
         }
         if !prop_cmds.is_empty() {
+            let wrapped = format!(
+                "PATH=\"/data/adb/ksu/bin:/data/adb/ap/bin:/data/adb/magisk:/system/bin:/vendor/bin:$PATH\"; {}",
+                prop_cmds.join("; ")
+            );
             let _ = Command::new("/system/bin/sh")
-                .args(["-c", &prop_cmds.join("; ")])
+                .args(["-c", &wrapped])
                 .status();
         }
 
