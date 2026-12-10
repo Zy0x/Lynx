@@ -40,11 +40,14 @@ impl GameController {
     }
 
     /// Computes MGLRU/tier-aware game-session swappiness (`50` on classic <=4GB, `30` on MGLRU <=4GB,
-    /// `5` on 8GB+ MGLRU, `10` on classic 8GB+) so active game anon allocations remain resident
-    /// without starving clean file cache on classic LRU kernels.
+    /// `45` on classic 6GB+ with active MountX SD + ZRAM to keep game .blk file cache warm in RAM,
+    /// `5` on 8GB+ MGLRU, `10` on standard classic 6GB+) while kernel `sol_game_pid` shields active
+    /// game anon allocations.
     pub(crate) fn compute_game_swappiness(tier: &crate::hardware::DeviceTier) -> u32 {
         if tier.is_low_end_ram {
             if tier.has_mglru { 30 } else { 50 }
+        } else if tier.has_mountx_sd && !tier.has_mglru && tier.has_zram {
+            45
         } else if tier.has_mglru {
             5
         } else {
@@ -261,8 +264,9 @@ impl GameController {
             Self::write_opt(MtkHardware::LYNX_GPU_MAX_KHZ, peak_khz.to_string());
 
             let tier_gpu = crate::hardware::DeviceTier::cached_live();
-            let is_extreme_prof = ConfigStore::get("active_profile")
-                .is_some_and(|p| p == "extreme");
+            let is_extreme_prof = Self::read_trimmed("/data/adb/lynx/active_profile")
+                .or_else(|| ConfigStore::get("active_profile"))
+                .is_some_and(|p| p.eq_ignore_ascii_case("extreme"));
             let target_floor_mhz = if is_extreme_prof {
                 peak_mhz
             } else {
@@ -2987,6 +2991,11 @@ mod tests {
         let mut classic_8g = mglru_8g.clone();
         classic_8g.has_mglru = false;
         assert_eq!(GameController::compute_game_swappiness(&classic_8g), 10);
+
+        let mut classic_8g_mountx_sd = classic_8g.clone();
+        classic_8g_mountx_sd.has_mountx_sd = true;
+        classic_8g_mountx_sd.has_zram = true;
+        assert_eq!(GameController::compute_game_swappiness(&classic_8g_mountx_sd), 45);
 
         let mut low_4g = crate::hardware::DeviceTier::classify(4096, None, true, false);
         low_4g.is_low_end_ram = true;
