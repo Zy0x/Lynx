@@ -6,11 +6,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -28,15 +30,21 @@ import com.noir.lynx.designsystem.controls.*
 import com.noir.lynx.designsystem.theme.*
 import kotlinx.coroutines.launch
 
+private data class DmesgFilterPreset(
+    val label: String,
+    val keyword: String,
+    val icon: ImageVector
+)
+
 private val DMESG_FILTER_PRESETS = listOf(
-    "Semua" to "",
-    "⚠️ Error & Panic" to "error",
-    "⚡ CPU & Sched" to "cpu",
-    "🎮 GPU & Driver" to "gpu",
-    "🔥 Suhu & Termal" to "thermal",
-    "🔋 Daya & Baterai" to "battery",
-    "📶 Jaringan (WLAN)" to "wlan",
-    "💾 Memori & ZRAM" to "zram"
+    DmesgFilterPreset("Semua", "", Icons.AutoMirrored.Filled.List),
+    DmesgFilterPreset("Error & Panic", "error", Icons.Default.ErrorOutline),
+    DmesgFilterPreset("CPU & Sched", "cpu", Icons.Default.Speed),
+    DmesgFilterPreset("GPU & Driver", "gpu", Icons.Default.SportsEsports),
+    DmesgFilterPreset("Suhu & Termal", "thermal", Icons.Default.Thermostat),
+    DmesgFilterPreset("Daya & Baterai", "battery", Icons.Default.BatteryChargingFull),
+    DmesgFilterPreset("Jaringan (WLAN)", "wlan", Icons.Default.Wifi),
+    DmesgFilterPreset("Memori & ZRAM", "zram", Icons.Default.Memory)
 )
 
 @Composable
@@ -49,13 +57,12 @@ fun DmesgViewerCard(
     val clipboardManager = LocalClipboardManager.current
     val snackbarHostState = LocalLynxSnackbar.current
     val coroutineScope = rememberCoroutineScope()
-    var searchFilter by remember { mutableStateOf("") }
-    var activeFilterChip by remember { mutableStateOf("Semua") }
-
-    LaunchedEffect(Unit) {
-        if (dmesgState.logs.isEmpty()) {
-            onLoadLogs("")
-        }
+    var searchFilter by remember { mutableStateOf(dmesgState.filter) }
+    var activeFilterChip by remember {
+        mutableStateOf(
+            DMESG_FILTER_PRESETS.firstOrNull { it.keyword.equals(dmesgState.filter, ignoreCase = true) }?.label
+                ?: if (dmesgState.filter.isBlank()) "Semua" else "Kustom"
+        )
     }
 
     val totalLogs = dmesgState.logs.size
@@ -90,8 +97,8 @@ fun DmesgViewerCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = BgElevated,
+                    shape = RoundedCornerShape(12.dp),
+                    color = BgSurfaceLowest,
                     border = BorderStroke(0.6.dp, BorderSubtle),
                     modifier = Modifier.weight(1f)
                 ) {
@@ -105,8 +112,8 @@ fun DmesgViewerCard(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (errorCount > 0) SemanticDanger.copy(alpha = 0.12f) else BgElevated,
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (errorCount > 0) SemanticDanger.copy(alpha = 0.12f) else BgSurfaceLowest,
                     border = BorderStroke(0.6.dp, if (errorCount > 0) SemanticDanger.copy(alpha = 0.35f) else BorderSubtle),
                     modifier = Modifier.weight(1f)
                 ) {
@@ -131,8 +138,8 @@ fun DmesgViewerCard(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (warnCount > 0) SemanticWarn.copy(alpha = 0.12f) else BgElevated,
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (warnCount > 0) SemanticWarn.copy(alpha = 0.12f) else BgSurfaceLowest,
                     border = BorderStroke(0.6.dp, if (warnCount > 0) SemanticWarn.copy(alpha = 0.35f) else BorderSubtle),
                     modifier = Modifier.weight(1f)
                 ) {
@@ -173,33 +180,41 @@ fun DmesgViewerCard(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            chunk.forEach { (label, filterKeyword) ->
-                                val isSelected = activeFilterChip == label
+                            chunk.forEach { preset ->
+                                val isSelected = activeFilterChip == preset.label
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
-                                    color = if (isSelected) primary.copy(alpha = 0.12f) else BgElevated,
+                                    color = if (isSelected) primary.copy(alpha = 0.14f) else BgSurfaceLowest,
                                     border = BorderStroke(
-                                        0.8.dp,
+                                        if (isSelected) 1.dp else 0.8.dp,
                                         if (isSelected) primary.copy(alpha = 0.50f) else BorderSubtle
                                     ),
                                     modifier = Modifier
                                         .weight(1f)
                                         .heightIn(min = 44.dp),
                                     onClick = {
-                                        activeFilterChip = label
-                                        searchFilter = filterKeyword
-                                        onLoadLogs(filterKeyword)
+                                        activeFilterChip = preset.label
+                                        searchFilter = preset.keyword
+                                        onLoadLogs(preset.keyword)
                                     }
                                 ) {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .heightIn(min = 44.dp)
-                                            .padding(vertical = 8.dp, horizontal = 6.dp)
+                                            .padding(vertical = 8.dp, horizontal = 8.dp)
                                     ) {
+                                        Icon(
+                                            imageVector = preset.icon,
+                                            contentDescription = null,
+                                            tint = if (isSelected) primary else TextSecondary,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(Modifier.width(5.dp))
                                         Text(
-                                            text = label,
+                                            text = preset.label,
                                             color = if (isSelected) primary else TextSecondary,
                                             fontSize = 11.sp,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,

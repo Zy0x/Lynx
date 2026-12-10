@@ -93,13 +93,47 @@ internal object LynxDevOptsRepository {
         )
     }
 
+    internal fun formatScaleTwoDecimals(scale: Float): String {
+        val clamped = scale.coerceIn(0f, 10f)
+        val roundedHundredths = kotlin.math.round(clamped * 100.0).toInt()
+        val whole = roundedHundredths / 100
+        val frac = roundedHundredths % 100
+        return when {
+            frac == 0 -> "$whole.0"
+            frac % 10 == 0 -> "$whole.${frac / 10}"
+            else -> "$whole.${frac.toString().padStart(2, '0')}"
+        }
+    }
+
     suspend fun setOption(key: String, value: String): Pair<Boolean, String> = withContext(Dispatchers.IO) {
         val safeKey = key.replace(Regex("[^a-zA-Z0-9_.-]"), "")
         val safeVal = value.replace(Regex("[^a-zA-Z0-9_.-]"), "")
         val bin = LynxSystemControlRepository.resolveNetworkBinary()
-            ?: return@withContext (false to "Biner engine lynxd tidak ditemukan.")
-        val out = Shell.cmd("'$bin' devopts set '$safeKey' '$safeVal' 2>&1").exec().out.joinToString("\n")
-        parseActionJson(out, "Parameter $safeKey diperbarui.")
+        if (bin != null) {
+            val out = Shell.cmd("'$bin' devopts set '$safeKey' '$safeVal' 2>&1").exec().out.joinToString("\n")
+            return@withContext parseActionJson(out, "Parameter $safeKey diperbarui.")
+        }
+        // Fallback direct settings put when lynxd binary is unavailable
+        val scaleFloat = safeVal.replace(',', '.').toFloatOrNull()
+        when (safeKey) {
+            "window_animation_scale", "transition_animation_scale", "animator_duration_scale" -> {
+                if (scaleFloat == null) return@withContext (false to "Nilai skala animasi tidak valid.")
+                val formatted = formatScaleTwoDecimals(scaleFloat)
+                val ok = Shell.cmd("settings put global $safeKey $formatted 2>/dev/null && echo ok").exec().out.firstOrNull()?.trim() == "ok"
+                ok to if (ok) "$safeKey diatur ke ${formatted}x." else "Gagal mengatur $safeKey."
+            }
+            "all_animation_scales" -> {
+                if (scaleFloat == null) return@withContext (false to "Nilai skala animasi tidak valid.")
+                val formatted = formatScaleTwoDecimals(scaleFloat)
+                val ok = Shell.cmd(
+                    "settings put global window_animation_scale $formatted 2>/dev/null; " +
+                        "settings put global transition_animation_scale $formatted 2>/dev/null; " +
+                        "settings put global animator_duration_scale $formatted 2>/dev/null; echo ok"
+                ).exec().out.firstOrNull()?.trim() == "ok"
+                ok to if (ok) "Semua skala animasi diatur ke ${formatted}x." else "Gagal mengatur skala animasi."
+            }
+            else -> false to "Biner engine lynxd tidak ditemukan."
+        }
     }
 
     suspend fun restoreBaseline(): Pair<Boolean, String> = withContext(Dispatchers.IO) {

@@ -70,6 +70,66 @@ impl TunableScanner {
         EXCLUDED_SUBSTRS.iter().any(|pat| lower.contains(pat))
     }
 
+    fn is_numeric_integer_node(base: &str) -> bool {
+        let b = base.to_ascii_lowercase();
+        matches!(
+            b.as_str(),
+            "sched_pelt_multiplier"
+                | "sched_rr_timeslice_ms"
+                | "sched_rt_period_us"
+                | "sched_rt_runtime_us"
+                | "sched_util_clamp_min"
+                | "sched_util_clamp_max"
+                | "sched_util_clamp_min_rt_default"
+                | "sched_nr_migrate"
+                | "min_cpus"
+                | "max_cpus"
+                | "panic"
+                | "swappiness"
+                | "dirty_ratio"
+                | "dirty_background_ratio"
+                | "vfs_cache_pressure"
+                | "watermark_scale_factor"
+                | "compaction_proactiveness"
+                | "overcommit_memory"
+                | "overcommit_ratio"
+                | "page-cluster"
+                | "extra_free_kbytes"
+                | "min_free_kbytes"
+                | "read_ahead_kb"
+                | "nr_requests"
+                | "polling_interval"
+                | "threads-max"
+                | "pid_max"
+                | "file-max"
+                | "stat_interval"
+        ) || b.ends_with("_ms")
+            || b.ends_with("_us")
+            || b.ends_with("_usec")
+            || b.ends_with("_ns")
+            || b.ends_with("_kb")
+            || b.ends_with("_kbytes")
+            || b.ends_with("_mb")
+            || b.ends_with("_bytes")
+            || b.ends_with("_min")
+            || b.ends_with("_max")
+            || b.ends_with("_limit")
+            || b.ends_with("_thresh")
+            || b.ends_with("_ratio")
+            || b.ends_with("_pct")
+            || b.ends_with("_time")
+            || b.ends_with("_timeout")
+            || b.ends_with("_interval")
+            || b.ends_with("_delay")
+            || b.ends_with("_count")
+            || b.ends_with("_cpus")
+            || b.ends_with("_streams")
+            || b.ends_with("_size")
+            || b.ends_with("_multiplier")
+            || b.ends_with("_level")
+            || b.ends_with("_amp")
+    }
+
     fn ensure_writable(path: &Path) -> bool {
         if !path.is_file() {
             return false;
@@ -192,7 +252,9 @@ impl TunableScanner {
                 options_json = format!("[{}]", opts.join(","));
                 val_line = active;
             }
-        } else if matches!(val_line.as_str(), "0" | "1" | "Y" | "N" | "y" | "n" | "enabled" | "disabled") {
+        } else if !Self::is_numeric_integer_node(&base)
+            && matches!(val_line.as_str(), "0" | "1" | "Y" | "N" | "y" | "n" | "enabled" | "disabled")
+        {
             typ = "bool";
         } else if val_line.chars().all(|c| c.is_ascii_digit() || c == '-') {
             typ = "int";

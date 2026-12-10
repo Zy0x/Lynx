@@ -32,6 +32,17 @@ static CACHED_CAPS: OnceLock<DevOptsCapabilities> = OnceLock::new();
 
 pub struct DevOptsController;
 
+fn format_animation_scale(scale: f32) -> String {
+    let rounded = (scale.clamp(0.0, 10.0) * 100.0).round() / 100.0;
+    let formatted = format!("{:.2}", rounded);
+    let trimmed = formatted.trim_end_matches('0').trim_end_matches('.');
+    if trimmed.contains('.') {
+        trimmed.to_string()
+    } else {
+        format!("{}.0", trimmed)
+    }
+}
+
 impl DevOptsController {
     fn run_stdout(bin: &str, args: &[&str]) -> Option<String> {
         let direct = format!("/system/bin/{}", bin);
@@ -620,13 +631,9 @@ impl DevOptsController {
 
         let (ok, msg) = match norm_key.as_str() {
             "window_animation_scale" | "transition_animation_scale" | "animator_duration_scale" => {
-                let parsed = val.parse::<f32>().ok().map(|f| f.clamp(0.0, 2.0));
+                let parsed = val.parse::<f32>().ok().map(|f| f.clamp(0.0, 10.0));
                 if let Some(scale) = parsed {
-                    let s_val = format!("{:.2}", scale)
-                        .trim_end_matches('0')
-                        .trim_end_matches('.')
-                        .to_string();
-                    let final_s = if s_val.contains('.') { s_val } else { format!("{}.0", s_val) };
+                    let final_s = format_animation_scale(scale);
                     let success = Self::run_shell_ok(&format!(
                         "settings put global {} {} 2>/dev/null",
                         norm_key, final_s
@@ -637,16 +644,16 @@ impl DevOptsController {
                 }
             }
             "all_animation_scales" => {
-                let parsed = val.parse::<f32>().ok().map(|f| f.clamp(0.0, 2.0));
+                let parsed = val.parse::<f32>().ok().map(|f| f.clamp(0.0, 10.0));
                 if let Some(scale) = parsed {
-                    let s_val = if (scale - 0.25).abs() < 0.02 { "0.25".to_string() } else { format!("{}", scale) };
+                    let final_s = format_animation_scale(scale);
                     let success = Self::run_shell_ok(&format!(
                         "settings put global window_animation_scale {s} 2>/dev/null; \
                          settings put global transition_animation_scale {s} 2>/dev/null; \
                          settings put global animator_duration_scale {s} 2>/dev/null",
-                        s = s_val
+                        s = final_s
                     ));
-                    (success, format!("Semua skala animasi diatur ke {}x.", s_val))
+                    (success, format!("Semua skala animasi diatur ke {}x.", final_s))
                 } else {
                     (false, "Nilai skala animasi tidak valid.".to_string())
                 }
@@ -1017,5 +1024,16 @@ mod tests {
         );
         let cmd = DevOptsController::build_restore_command(&entries);
         assert!(cmd.contains("device_config delete activity_manager_native_boot use_freezer"));
+    }
+
+    #[test]
+    fn animation_scale_formatter_preserves_two_decimals_cleanly() {
+        assert_eq!(super::format_animation_scale(0.0), "0.0");
+        assert_eq!(super::format_animation_scale(0.25), "0.25");
+        assert_eq!(super::format_animation_scale(0.35), "0.35");
+        assert_eq!(super::format_animation_scale(0.5), "0.5");
+        assert_eq!(super::format_animation_scale(1.0), "1.0");
+        assert_eq!(super::format_animation_scale(1.374), "1.37");
+        assert_eq!(super::format_animation_scale(12.5), "10.0");
     }
 }

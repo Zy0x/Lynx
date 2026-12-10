@@ -60,6 +60,22 @@ fun LynxViewModel.selectProfileTab(tab: Int) = setSelectedProfileTab(tab)
 
 fun LynxViewModel.selectNetworkTab(tab: Int) = setSelectedNetworkTab(tab)
 
+fun LynxViewModel.setSelectedSystemTab(tab: Int) {
+    val clamped = tab.coerceIn(0, 3)
+    _uiState.update { it.copy(selectedSystemTab = clamped) }
+    val snap = _uiState.value
+    when (clamped) {
+        0 -> if (snap.systemFramework.androidVersion.isBlank()) refreshSystemFrameworkSummary(force = false)
+        2 -> {
+            if (snap.kernelSummary.kernelRelease.isBlank()) refreshKernelSummary()
+            if (snap.dmesgState.logs.isEmpty() && !snap.dmesgState.isLoading) loadDmesgLog("")
+        }
+        3 -> if (!snap.devOptsState.isLoaded && !snap.isDevOptsLoading) refreshDevOptsStatus()
+    }
+}
+
+fun LynxViewModel.selectSystemTab(tab: Int) = setSelectedSystemTab(tab)
+
 
     fun LynxViewModel.setSelectedCpuTab(tab: Int) {
         _uiState.update { it.copy(selectedCpuTab = tab) }
@@ -123,14 +139,19 @@ fun LynxViewModel.selectCpuTab(tab: Int) = setSelectedCpuTab(tab)
         }
     }
 
-    fun LynxViewModel.refreshSystemFrameworkSummary() {
+    fun LynxViewModel.refreshSystemFrameworkSummary(force: Boolean = true) {
+        val cur = _uiState.value
+        if (!force && cur.systemFramework.androidVersion.isNotBlank()) return
         viewModelScope.launch(Dispatchers.IO) {
-            _uiState.update { it.copy(systemFramework = it.systemFramework.copy(isLoading = true)) }
+            if (cur.systemFramework.androidVersion.isBlank() || force) {
+                _uiState.update { it.copy(systemFramework = it.systemFramework.copy(isLoading = true)) }
+            }
             val summary = LynxRepository.readSystemFrameworkSummary()
-            val devOpts = com.noir.lynx.data.LynxDevOptsRepository.readStatus()
+            val devOpts = if (!force && cur.devOptsState.isLoaded) cur.devOptsState else com.noir.lynx.data.LynxDevOptsRepository.readStatus()
             val navbar = LynxRepository.readQemuMainkeys()
             _uiState.update {
                 it.copy(
+                    isSystemHydrated = true,
                     systemFramework = summary,
                     devOptsState = devOpts,
                     animationScale = devOpts.animatorDurationScale,

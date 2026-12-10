@@ -182,6 +182,42 @@ internal object LynxDeepTunableMetadata {
                 min = 0f; max = 20000f; step = 500f; unit = "µs"
                 rec = "Gaming: 500-1000 µs"
             }
+            base == "sched_pelt_multiplier" -> {
+                name = "PELT Multiplier Beban CPU"
+                category = "CPU & Penjadwal"
+                desc = "Pengali laju peluruhan (decay) estimasi beban task PELT kernel (1 = 32ms default, 2 = 16ms responsif, 4 = 8ms cepat)."
+                type = TunableType.CHOICE
+                options = listOf(
+                    TunableOption("1", "1 - Standar (32ms)"),
+                    TunableOption("2", "2 - Responsif (16ms)"),
+                    TunableOption("4", "4 - Instan (8ms)")
+                )
+                rec = "1 (Standar) atau 2 (Gaming responsif)"
+            }
+            base == "sched_rr_timeslice_ms" -> {
+                name = "Round-Robin Timeslice (ms)"
+                category = "CPU & Penjadwal"
+                desc = "Jatah waktu CPU maksimum per giliran untuk thread real-time SCHED_RR."
+                type = TunableType.SLIDER
+                min = 1f; max = 200f; step = 5f; unit = "ms"
+                rec = "Default: 100 ms"
+            }
+            base == "sched_rt_runtime_us" -> {
+                name = "Real-Time Runtime Budget (µs)"
+                category = "CPU & Penjadwal"
+                desc = "Batas waktu CPU untuk tugas real-time dalam satu periode (-1 = tanpa batas)."
+                type = TunableType.INT
+                unit = "µs"
+                rec = "Default: 950000 µs (95% dari periode 1 detik)"
+            }
+            base == "sched_rt_period_us" -> {
+                name = "Real-Time Period Window (µs)"
+                category = "CPU & Penjadwal"
+                desc = "Jendela periode penjadwalan bandwidth tugas real-time kernel."
+                type = TunableType.INT
+                unit = "µs"
+                rec = "Default: 1000000 µs (1 detik)"
+            }
             base == "sched_energy_aware" -> {
                 name = "Energy Aware Scheduling (EAS)"
                 category = "CPU & Scheduler"
@@ -765,15 +801,18 @@ internal object LynxDeepTunableMetadata {
             // Dynamic Universal Heuristic Fallbacks for Kernel, System, OEM & Vendor Nodes
             else -> {
                 val v = tunable.value.trim()
+                val isKnownInt = LynxDeepTunableRepository.isKnownNumericIntegerNode(base)
                 if (options.isNotEmpty() && options.size > 1) {
-                    if (type != TunableType.BOOL) {
+                    if (type != TunableType.BOOL || isKnownInt) {
                         type = TunableType.CHOICE
                     }
                 } else if (v.startsWith("[") && v.contains("]")) {
                     type = TunableType.CHOICE
-                } else if (v == "0" || v == "1" || v.equals("enabled", true) || v.equals("disabled", true) ||
-                    v.equals("y", true) || v.equals("n", true) || v.equals("true", true) || v.equals("false", true) ||
-                    v.equals("on", true) || v.equals("off", true)) {
+                } else if (!isKnownInt &&
+                    (v == "0" || v == "1" || v.equals("enabled", true) || v.equals("disabled", true) ||
+                        v.equals("y", true) || v.equals("n", true) || v.equals("true", true) || v.equals("false", true) ||
+                        v.equals("on", true) || v.equals("off", true))
+                ) {
                     type = TunableType.BOOL
                     if (desc.isBlank()) desc = "Pengaturan sakelar status kernel (1=Aktif, 0=Nonaktif)."
                 } else if (v.matches(Regex("^-?\\d+$"))) {

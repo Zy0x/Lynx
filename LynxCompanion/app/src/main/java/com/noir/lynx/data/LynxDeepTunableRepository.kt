@@ -237,13 +237,81 @@ object LynxDeepTunableRepository {
         return true
     }
 
+    fun isKnownNumericIntegerNode(baseName: String): Boolean {
+        val b = baseName.trim().lowercase()
+        if (b in setOf(
+                "sched_pelt_multiplier",
+                "sched_rr_timeslice_ms",
+                "sched_rt_period_us",
+                "sched_rt_runtime_us",
+                "sched_util_clamp_min",
+                "sched_util_clamp_max",
+                "sched_util_clamp_min_rt_default",
+                "sched_nr_migrate",
+                "min_cpus",
+                "max_cpus",
+                "panic",
+                "swappiness",
+                "dirty_ratio",
+                "dirty_background_ratio",
+                "vfs_cache_pressure",
+                "watermark_scale_factor",
+                "compaction_proactiveness",
+                "overcommit_memory",
+                "overcommit_ratio",
+                "page-cluster",
+                "extra_free_kbytes",
+                "min_free_kbytes",
+                "read_ahead_kb",
+                "nr_requests",
+                "polling_interval",
+                "threads-max",
+                "pid_max",
+                "file-max",
+                "stat_interval",
+                "perf_cpu_time_max_percent"
+            )
+        ) return true
+        return b.endsWith("_ms") ||
+            b.endsWith("_us") ||
+            b.endsWith("_usec") ||
+            b.endsWith("_ns") ||
+            b.endsWith("_kb") ||
+            b.endsWith("_kbytes") ||
+            b.endsWith("_mb") ||
+            b.endsWith("_bytes") ||
+            b.endsWith("_min") ||
+            b.endsWith("_max") ||
+            b.endsWith("_limit") ||
+            b.endsWith("_thresh") ||
+            b.endsWith("_ratio") ||
+            b.endsWith("_pct") ||
+            b.endsWith("_percent") ||
+            b.endsWith("_time") ||
+            b.endsWith("_timeout") ||
+            b.endsWith("_interval") ||
+            b.endsWith("_delay") ||
+            b.endsWith("_count") ||
+            b.endsWith("_cpus") ||
+            b.endsWith("_streams") ||
+            b.endsWith("_size") ||
+            b.endsWith("_multiplier") ||
+            b.endsWith("_level") ||
+            b.endsWith("_amp")
+    }
+
     suspend fun scanDeepTunables(): List<DeepTunable> = withContext(Dispatchers.IO) {
         try {
-            val cmd = when {
-                LynxRepository.isModuleInstalled() -> "'$LYNXD_PATH' inspect scan 2>/dev/null"
-                else -> buildStandaloneDeepScanScript()
+            val bin = LynxSystemControlRepository.resolveNetworkBinary()
+            val cmd = if (bin != null) {
+                "'$bin' inspect scan 2>/dev/null"
+            } else {
+                buildStandaloneDeepScanScript()
             }
-            val result = Shell.cmd(cmd).exec()
+            var result = Shell.cmd(cmd).exec()
+            if (bin != null && (!result.isSuccess || result.out.isEmpty())) {
+                result = Shell.cmd(buildStandaloneDeepScanScript()).exec()
+            }
             val list = mutableListOf<DeepTunable>()
             if (result.isSuccess && result.out.isNotEmpty()) {
                 val raw = result.out.joinToString("\n").trim()
@@ -269,11 +337,16 @@ object LynxDeepTunableRepository {
     suspend fun inspectNode(path: String): DeepTunable? = withContext(Dispatchers.IO) {
         try {
             val safePath = path.trim().replace("\"", "")
-            val cmd = when {
-                LynxRepository.isModuleInstalled() -> "'$LYNXD_PATH' inspect node \"$safePath\" 2>/dev/null"
-                else -> buildStandaloneInspectScript(safePath)
+            val bin = LynxSystemControlRepository.resolveNetworkBinary()
+            val cmd = if (bin != null) {
+                "'$bin' inspect node \"$safePath\" 2>/dev/null"
+            } else {
+                buildStandaloneInspectScript(safePath)
             }
-            val result = Shell.cmd(cmd).exec()
+            var result = Shell.cmd(cmd).exec()
+            if (bin != null && (!result.isSuccess || result.out.isEmpty())) {
+                result = Shell.cmd(buildStandaloneInspectScript(safePath)).exec()
+            }
             if (!result.isSuccess || result.out.isEmpty()) return@withContext null
             val raw = result.out.joinToString("\n").trim()
             val parsed = parseSingleDeepTunableJson(raw) ?: return@withContext null
@@ -295,8 +368,9 @@ object LynxDeepTunableRepository {
             }
 
             // Native Rust Declarative Tunable Store Fast-Path (lynxd v0.5.0+)
-            if (LynxRepository.isModuleInstalled()) {
-                val res = Shell.cmd("if [ -x '$LYNXD_PATH' ]; then '$LYNXD_PATH' tunable set \"$safePath\" \"$safeVal\" && echo ok; fi").exec()
+            val bin = LynxSystemControlRepository.resolveNetworkBinary()
+            if (bin != null) {
+                val res = Shell.cmd("if [ -x '$bin' ]; then '$bin' tunable set \"$safePath\" \"$safeVal\" && echo ok; fi").exec()
                 if (res.isSuccess && res.out.any { it.contains("ok") || it.contains("Successfully") }) {
                     return@withContext true
                 }
@@ -582,8 +656,7 @@ object LynxDeepTunableRepository {
                         ;;
                 esac
 
-                val=${'$'}(echo "${'$'}val" | tr -d '\r
-"' | sed 's/^[[:space:]]*//;s/[[:space:]]*${'$'}//')
+                val=${'$'}(printf '%s' "${'$'}val" | sed 's/"//g; s/^[[:space:]]*//; s/[[:space:]]*${'$'}//')
                 [ -z "${'$'}val" ] && continue
 
                 # Normalize status strings into boolean values

@@ -18,6 +18,15 @@
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
 
+### `7.0.0-RC604` (`versionCode: 1296`) — *2026-12-10*
+- **APK Companion**: `LynxCompanion v3.4.208` (`versionCode: 20261654`, `app-release.apk` / `LynxKernelManager.apk` `10,770,685 B`, `SHA256: 65384769E0591289130F8DD4FB6BAFC1F2EFAD9E55429F04549D1464D473C477`)
+- **Commit Induk**: Branch `main` (`0859bd81`, `Lynx 7.0.0-RC603` / `Companion v3.4.207`)
+- **Ringkasan Perubahan**:
+  - **Editor Skala Animasi 2 Desimal via Ikon Pensil (`SystemDevOptsTab.kt`, `LynxDevOptsRepository.kt`, `native/lynxd/src/subsystems/devopts.rs`)**: Menggantikan 18 tombol grid skala animasi terpisah dengan kapsul nilai + ikon pensil (`0.00–10.00x`, presisi 2 desimal), lengkap dengan modal input angka langsung, tombol mikro `-0.05/+0.05`, slider halus, serta 8 preset desimal cepat yang konsisten di UI dan `lynxd`.
+  - **Akurasi Deep Sysfs & Uji Path Manual (`LynxDeepTunableRepository.kt`, `LynxDeepTunableMetadata.kt`, `scanner.rs`, `DeepTunableItemCard.kt`)**: Mengutamakan biner native `lynxd`/`liblynxhud.so` untuk pemindaian sysfs, mencegah klasifikasi boolean keliru pada node integer (`sched_rt_*`, `sched_rr_timeslice_ms`, `sched_pelt_multiplier`), menampilkan kartu hasil `Uji Path` (`manualInspectResult`) dengan tombol tutup, serta merapikan partisi 100% filter kategori node.
+  - **Perombakan MD3 Tab Sistem, Kernel & Kartu Hub (`SystemSubscreen.kt`, `CustomScriptManagerCard.kt`, `DmesgViewerCard.kt`, `TuningTabContent.kt`)**: Menghilangkan duplikasi kontrol Opsi Dev dari Tab Sistem via pintasan terarah dan hydration guard anti-flash, menghapus pemotongan `.take(12)` pada Uptime kernel, mengganti chip emoji dmesg dengan ikon vektor MD3, menambah dialog konfirmasi sebelum menjalankan skrip root, serta menyempurnakan badge kartu Hub agar judul tidak terpotong.
+- **Verifikasi**: `cargo check --tests --offline` lulus; `:app:assembleRelease :app:testReleaseUnitTest` lulus penuh (`39 suites`, `164 tests`, `0 skipped`, `0 failures`, `0 errors`); seluruh 12 skenario visual & interaksi Subsystem/Opsi Dev terverifikasi langsung pada `emulator-5554`.
+
 ### `7.0.0-RC603` (`versionCode: 1295`) — *2026-12-10*
 - **APK Companion**: `LynxCompanion v3.4.207` (`versionCode: 20261653`, `app-release.apk` / `LynxKernelManager.apk` `10,752,106 B`, `SHA256: 8EBD635B088E010E176633B0F1D1C84B434C7983A0C9EB2305F8516E0448CEB1`)
 - **Commit Induk**: Branch `main` (`b7f70a9a`, `Lynx 7.0.0-RC602` / `Companion v3.4.206`)

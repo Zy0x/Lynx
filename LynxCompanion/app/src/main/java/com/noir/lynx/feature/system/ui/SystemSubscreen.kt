@@ -112,14 +112,10 @@ fun SystemGsiTabContent(
 ) {
     var showPermissiveWarningDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        viewModel.refreshSystemFrameworkSummary()
-    }
-
     // 1. Hero Status Framework & Keamanan OS
     SystemFrameworkHeroCard(
         uiState = uiState,
-        onRefresh = { viewModel.refreshSystemFrameworkSummary() }
+        onRefresh = { viewModel.refreshSystemFrameworkSummary(force = true) }
     )
 
     // 2. Keamanan & Penegakan Kernel (SELinux & Printk)
@@ -130,23 +126,16 @@ fun SystemGsiTabContent(
         onShowWarningDialog = { showPermissiveWarningDialog = true }
     )
 
-    // 3. Penyetelan Kelancaran UI & Framework Android (Animasi, Blurs, Phantom Procs)
-    AndroidFrameworkUiCard(
-        uiState = uiState,
-        onSetAnimationScale = { viewModel.setAnimationScale(it) },
-        onSetDisableWindowBlurs = { viewModel.setDisableWindowBlurs(it) },
-        onSetDisablePhantomProcesses = { viewModel.setDisablePhantomProcesses(it) }
-    )
-
-    // 4. Kompatibilitas Android GSI & Treble (QEMU Mainkeys, Speed-Profile Dexopt)
+    // 3. Kompatibilitas Android GSI & Treble (QEMU Mainkeys, Speed-Profile Dexopt, Pintasan Opsi Dev)
     GsiTrebleFrameworkCard(
         uiState = uiState,
         onSetForceShowNavbar = { viewModel.setForceShowNavbar(it) },
         onRunDexopt = { viewModel.runArtSpeedProfileDexopt() },
-        onClearDexoptOutput = { viewModel.clearDexoptOutput() }
+        onClearDexoptOutput = { viewModel.clearDexoptOutput() },
+        onOpenDevOptsTab = { viewModel.selectSystemTab(3) }
     )
 
-    // 5. Diagnostik Daya & Doze Subsystem (Uji Doze Deep Sleep)
+    // 4. Diagnostik Daya & Doze Subsystem (Uji Doze Deep Sleep)
     DozePowerDiagnosticCard(
         onTriggerDoze = { viewModel.triggerDozeDeepSleep() },
         onUnforceDoze = { viewModel.restoreDozeTimer() }
@@ -179,13 +168,6 @@ fun SystemFrameworkHeroCard(
     onRefresh: () -> Unit
 ) {
     val fw = uiState.systemFramework
-
-    LaunchedEffect(Unit) {
-        if (fw.androidVersion.isBlank()) {
-            onRefresh()
-        }
-    }
-
     val isEnforcing = uiState.selinuxMode.equals("Enforcing", ignoreCase = true)
     val isTreble = fw.frameworkType.contains("Treble", ignoreCase = true) || fw.frameworkType.contains("GSI", ignoreCase = true)
     val isDmVerityEnforcing = fw.partitionProtection.contains("Aktif", ignoreCase = true) || fw.partitionProtection.contains("Enforcing", ignoreCase = true)
@@ -193,16 +175,8 @@ fun SystemFrameworkHeroCard(
 
     Surface(
         shape = RoundedCornerShape(22.dp),
-        color = BgHeroSurface,
-        border = BorderStroke(
-            0.8.dp,
-            Brush.verticalGradient(
-                listOf(
-                    primaryAccent.copy(alpha = 0.45f),
-                    BorderSubtle
-                )
-            )
-        ),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(0.8.dp, BorderSubtle),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -216,17 +190,20 @@ fun SystemFrameworkHeroCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Surface(shape = CircleShape, color = primaryAccent.copy(alpha = 0.22f), modifier = Modifier.size(10.dp)) {}
                         Surface(shape = CircleShape, color = primaryAccent, modifier = Modifier.size(5.dp)) {}
                     }
                     Text(
-                        text = "Framework Android & Keamanan OS",
-                        color = TextSecondary.copy(alpha = 0.85f),
+                        text = "Framework Android & OS",
+                        color = TextSecondary,
                         fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -236,16 +213,16 @@ fun SystemFrameworkHeroCard(
                 ) {
                     val seColor = if (isEnforcing) SemanticSafe else SemanticWarn
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
+                        shape = CircleShape,
                         color = seColor.copy(alpha = 0.12f),
                         border = BorderStroke(0.6.dp, seColor.copy(alpha = 0.35f))
                     ) {
                         Text(
-                            text = if (isEnforcing) "SELinux: Enforcing" else "SELinux: Permissive",
+                            text = if (isEnforcing) "SELinux Enforcing" else "SELinux Permissive",
                             color = seColor,
-                            fontSize = 11.sp,
+                            fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                         )
                     }
 
@@ -314,15 +291,15 @@ fun SystemFrameworkHeroCard(
                 ) {
                     // Tile 1: Tipe Framework
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = BgElevated,
+                        shape = RoundedCornerShape(12.dp),
+                        color = BgSurfaceLowest,
                         border = BorderStroke(0.6.dp, BorderSubtle),
                         modifier = Modifier.weight(1f)
                     ) {
                         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Icon(Icons.Default.Layers, null, tint = primaryAccent, modifier = Modifier.size(13.dp))
-                                Text("FRAMEWORK", color = TextTertiary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("FRAMEWORK", color = TextTertiary, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                             }
                             Spacer(Modifier.height(3.dp))
                             Text(
@@ -338,8 +315,8 @@ fun SystemFrameworkHeroCard(
 
                     // Tile 2: Partisi dm-verity
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = BgElevated,
+                        shape = RoundedCornerShape(12.dp),
+                        color = BgSurfaceLowest,
                         border = BorderStroke(0.6.dp, BorderSubtle),
                         modifier = Modifier.weight(1f)
                     ) {
@@ -347,7 +324,7 @@ fun SystemFrameworkHeroCard(
                             val dmColor = if (isDmVerityEnforcing) SemanticSafe else SemanticWarn
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Icon(Icons.Default.VerifiedUser, null, tint = dmColor, modifier = Modifier.size(13.dp))
-                                Text("DM-VERITY", color = TextTertiary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("DM-VERITY", color = TextTertiary, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                             }
                             Spacer(Modifier.height(3.dp))
                             Text(
@@ -368,8 +345,8 @@ fun SystemFrameworkHeroCard(
                 ) {
                     // Tile 3: Status Akses SELinux
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = BgElevated,
+                        shape = RoundedCornerShape(12.dp),
+                        color = BgSurfaceLowest,
                         border = BorderStroke(0.6.dp, BorderSubtle),
                         modifier = Modifier.weight(1f)
                     ) {
@@ -377,7 +354,7 @@ fun SystemFrameworkHeroCard(
                             val seTileColor = if (isEnforcing) SemanticSafe else SemanticWarn
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Icon(Icons.Default.Security, null, tint = seTileColor, modifier = Modifier.size(13.dp))
-                                Text("SELINUX", color = TextTertiary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("SELINUX", color = TextTertiary, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                             }
                             Spacer(Modifier.height(3.dp))
                             Text(
@@ -393,15 +370,15 @@ fun SystemFrameworkHeroCard(
 
                     // Tile 4: Status Kesiapan Kernel & Sistem
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = BgElevated,
+                        shape = RoundedCornerShape(12.dp),
+                        color = BgSurfaceLowest,
                         border = BorderStroke(0.6.dp, BorderSubtle),
                         modifier = Modifier.weight(1f)
                     ) {
                         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Icon(Icons.Default.CheckCircle, null, tint = primaryAccent, modifier = Modifier.size(13.dp))
-                                Text("STATUS OS", color = TextTertiary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("STATUS OS", color = TextTertiary, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                             }
                             Spacer(Modifier.height(3.dp))
                             Text(
@@ -421,15 +398,15 @@ fun SystemFrameworkHeroCard(
 
             // Bottom System Integrity Banner
             Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = BgElevated,
+                shape = RoundedCornerShape(10.dp),
+                color = BgSurfaceLowest,
                 border = BorderStroke(0.6.dp, BorderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -440,7 +417,7 @@ fun SystemFrameworkHeroCard(
                         modifier = Modifier.size(15.dp)
                     )
                     Text(
-                        text = "Framework dan partisi sistem siap untuk tuning animasi UI, penjadwalan proses, dan diagnostik daya.",
+                        text = "Framework dan partisi sistem siap untuk kontrol SELinux, peredam log printk, dan kompatibilitas GSI.",
                         color = TextSecondary,
                         fontSize = 11.sp,
                         lineHeight = 15.sp,
@@ -505,137 +482,20 @@ fun KernelSecurityCard(
 }
 
 /**
- * 3. Penyetelan Kelancaran UI & Framework Android (Animasi, Blurs, Phantom Procs)
- */
-@Composable
-fun AndroidFrameworkUiCard(
-    uiState: LynxUiState,
-    onSetAnimationScale: (Float) -> Unit,
-    onSetDisableWindowBlurs: (Boolean) -> Unit,
-    onSetDisablePhantomProcesses: (Boolean) -> Unit
-) {
-    val haptic = LocalHapticFeedback.current
-    val primary = MaterialTheme.colorScheme.primary
-
-    LynxCard(
-        title = "Penyetelan Framework & Kelancaran UI",
-        subtitle = "Optimasi durasi animasi, rendering SurfaceFlinger, dan manajemen proses Android.",
-        icon = Icons.Default.Speed,
-        accentColor = primary
-    ) {
-        // Skala Animasi Sistem 1-Ketukan
-        Text(
-            text = "Skala Animasi Sistem (Window, Transition, Animator)",
-            color = TextPrimary,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = "Mengatur durasi ketiga parameter animasi sistem secara instan dan harmonis.",
-            color = TextSecondary,
-            fontSize = 11.sp,
-            lineHeight = 15.sp
-        )
-
-        Spacer(Modifier.height(10.dp))
-
-        val animPresets = listOf(
-            1.0f to "1.0x (Normal)",
-            0.5f to "0.5x (Cepat)",
-            0.25f to "0.25x (Kilat)",
-            0.0f to "Mati (Instan)"
-        )
-
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            animPresets.chunked(2).forEach { rowPresets ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    rowPresets.forEach { (scale, label) ->
-                        val isSelected = kotlin.math.abs(uiState.animationScale - scale) < 0.05f
-                        Surface(
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onSetAnimationScale(scale)
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) primary.copy(alpha = 0.14f) else BgElevated,
-                            border = BorderStroke(
-                                if (isSelected) 1.dp else 0.8.dp,
-                                if (isSelected) primary.copy(alpha = 0.50f) else BorderSubtle
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)
-                            ) {
-                                Text(
-                                    text = label,
-                                    color = if (isSelected) primary else TextSecondary,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        HorizontalDivider(
-            color = BorderGlass.copy(alpha = 0.5f),
-            thickness = 0.6.dp,
-            modifier = Modifier.padding(vertical = 10.dp)
-        )
-
-        // Nonaktifkan Window Blurs Sistem via LynxSwitch
-        LynxSwitch(
-            label = "Nonaktifkan Window Blurs Sistem",
-            subLabel = "Mematikan efek blur Gaussian pada notification shade dan app switcher di Android 12+. Sangat efektif menghilangkan micro-stutter pada GPU.",
-            checked = uiState.disableWindowBlurs,
-            onCheckedChange = onSetDisableWindowBlurs
-        )
-
-        HorizontalDivider(
-            color = BorderGlass.copy(alpha = 0.5f),
-            thickness = 0.6.dp,
-            modifier = Modifier.padding(vertical = 10.dp)
-        )
-
-        // Matikan Pembunuh Proses Phantom via LynxSwitch
-        LynxSwitch(
-            label = "Matikan Pembunuh Proses Phantom",
-            subLabel = "Menaikkan limit proses phantom menjadi tak terbatas (2.147.483.647). Mencegah Termux, daemon Lynx, dan server lokal dibunuh paksa oleh Android 12+.",
-            checked = uiState.disablePhantomProcesses,
-            onCheckedChange = onSetDisablePhantomProcesses
-        )
-    }
-}
-
-/**
- * 4. Kompatibilitas Android GSI & Treble (QEMU Mainkeys, Speed-Profile Dexopt)
+ * 3. Kompatibilitas Android GSI & Treble (QEMU Mainkeys, Speed-Profile Dexopt, & Pintasan Opsi Dev)
  */
 @Composable
 fun GsiTrebleFrameworkCard(
     uiState: LynxUiState,
     onSetForceShowNavbar: (Boolean) -> Unit,
     onRunDexopt: () -> Unit,
-    onClearDexoptOutput: () -> Unit
+    onClearDexoptOutput: () -> Unit,
+    onOpenDevOptsTab: () -> Unit = {}
 ) {
     val primary = MaterialTheme.colorScheme.primary
     LynxCard(
         title = "Framework GSI & Kompatibilitas Treble",
-        subtitle = "Penyetelan bilah navigasi dan optimasi kompilasi Ahead-Of-Time (AOT).",
+        subtitle = "Penyetelan bilah navigasi, kompilasi ART Ahead-Of-Time (AOT) & pintasan Opsi Dev.",
         icon = Icons.Default.Layers,
         accentColor = primary
     ) {
@@ -677,7 +537,7 @@ fun GsiTrebleFrameworkCard(
             colors = ButtonDefaults.buttonColors(
                 containerColor = primary.copy(alpha = 0.14f),
                 contentColor = primary,
-                disabledContainerColor = BgElevated,
+                disabledContainerColor = BgSurfaceLowest,
                 disabledContentColor = TextTertiary
             ),
             border = BorderStroke(0.8.dp, if (!uiState.isDexoptRunning) primary.copy(alpha = 0.35f) else BorderSubtle),
@@ -726,6 +586,63 @@ fun GsiTrebleFrameworkCard(
                         fontFamily = FontFamily.Monospace,
                         fontSize = 11.sp,
                         lineHeight = 15.sp
+                    )
+                }
+            }
+        }
+
+        HorizontalDivider(
+            color = BorderGlass.copy(alpha = 0.5f),
+            thickness = 0.6.dp,
+            modifier = Modifier.padding(vertical = 10.dp)
+        )
+
+        // Single-Source-of-Truth Pintasan ke Tab Opsi Dev (Animasi Desimal, Blur & Phantom Guard)
+        Surface(
+            onClick = onOpenDevOptsTab,
+            shape = RoundedCornerShape(12.dp),
+            color = BgSurfaceLowest,
+            border = BorderStroke(0.6.dp, BorderSubtle),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                    Text(
+                        text = "Animasi UI, Blur & Phantom Process",
+                        color = TextPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Kontrol presisi 2 desimal (via ikon pensil) & baseline OEM terpusat di Tab Opsi Dev.",
+                        color = TextSecondary,
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Opsi Dev",
+                        color = primary,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        tint = primary,
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }
@@ -813,7 +730,7 @@ fun DozePowerDiagnosticCard(
                     }
                 },
                 shape = RoundedCornerShape(10.dp),
-                color = BgElevated,
+                color = BgSurfaceLowest,
                 border = BorderStroke(0.8.dp, BorderSubtle),
                 modifier = Modifier
                     .weight(1f)
@@ -872,6 +789,29 @@ fun DozePowerDiagnosticCard(
     }
 }
 
+private fun com.noir.lynx.data.DeepTunable.matchesPrimarySysfsGroup(group: String): Boolean {
+    val c = category.lowercase()
+    return when (group) {
+        "CPU / Penjadwal" -> c.contains("cpu") || c.contains("ppm") || c.contains("penjadwal") || c.contains("scheduler") || c.contains("interconnect") || c.contains("bus")
+        "RAM / VM" -> c.contains("ram") || c.contains("memory") || c.contains("memori") || c.contains("vm")
+        "GPU & Grafis" -> c.contains("gpu") || c.contains("grafis") || c.contains("graphics")
+        "Storage / I/O" -> c.contains("storage") || c.contains("i/o") || c.contains("penyimpanan") || c.contains("block")
+        "Jaringan & Daya" -> c.contains("net") || c.contains("jaringan") || c.contains("tcp") || c.contains("ping") || c.contains("power") || c.contains("thermal") || c.contains("daya") || c.contains("baterai")
+        else -> false
+    }
+}
+
+private fun com.noir.lynx.data.DeepTunable.matchesDeepCategoryFilter(filter: String): Boolean = when (filter) {
+    "Semua" -> true
+    "CPU / Penjadwal", "RAM / VM", "GPU & Grafis", "Storage / I/O", "Jaringan & Daya" -> matchesPrimarySysfsGroup(filter)
+    "Sistem & Lain" -> !matchesPrimarySysfsGroup("CPU / Penjadwal") &&
+        !matchesPrimarySysfsGroup("RAM / VM") &&
+        !matchesPrimarySysfsGroup("GPU & Grafis") &&
+        !matchesPrimarySysfsGroup("Storage / I/O") &&
+        !matchesPrimarySysfsGroup("Jaringan & Daya")
+    else -> category.equals(filter, ignoreCase = true)
+}
+
 /**
  * TAB 1: DEEP SYSFS TUNABLES
  * Mesin pemindai adaptif universal untuk seluruh parameter kernel, OEM, vendor, dan sysfs
@@ -897,16 +837,8 @@ fun DeepSysfsTabContent(
     // 1. Scanner Hero Bento Card
     Surface(
         shape = RoundedCornerShape(22.dp),
-        color = BgHeroSurface,
-        border = BorderStroke(
-            0.8.dp,
-            Brush.verticalGradient(
-                listOf(
-                    primaryAccent.copy(alpha = 0.5f),
-                    BorderSubtle
-                )
-            )
-        ),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(0.8.dp, BorderSubtle),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -919,8 +851,8 @@ fun DeepSysfsTabContent(
             ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = primaryAccent.copy(alpha = 0.15f),
-                    border = BorderStroke(0.8.dp, primaryAccent.copy(alpha = 0.35f)),
+                    color = primaryAccent.copy(alpha = 0.14f),
+                    border = BorderStroke(0.8.dp, primaryAccent.copy(alpha = 0.30f)),
                     modifier = Modifier.size(42.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -944,7 +876,7 @@ fun DeepSysfsTabContent(
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "Menampung seluruh parameter kernel & vendor yang tidak ada di halaman tuning khusus.",
+                        text = "Menampung parameter kernel & vendor lanjutan yang tidak ada di halaman tuning khusus.",
                         color = TextSecondary,
                         fontSize = 11.5.sp,
                         lineHeight = 15.sp
@@ -966,7 +898,7 @@ fun DeepSysfsTabContent(
                     // Tile 1: Total Node
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = BgElevated,
+                        color = BgSurfaceLowest,
                         border = BorderStroke(0.6.dp, BorderSubtle),
                         modifier = Modifier.weight(1f)
                     ) {
@@ -977,7 +909,7 @@ fun DeepSysfsTabContent(
                             Text(
                                 text = "TOTAL NODE",
                                 color = TextTertiary,
-                                fontSize = 11.sp,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.4.sp,
                                 maxLines = 1
@@ -995,7 +927,7 @@ fun DeepSysfsTabContent(
                     // Tile 2: Dapat Diubah (R/W)
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = BgElevated,
+                        color = BgSurfaceLowest,
                         border = BorderStroke(0.6.dp, BorderSubtle),
                         modifier = Modifier.weight(1f)
                     ) {
@@ -1006,7 +938,7 @@ fun DeepSysfsTabContent(
                             Text(
                                 text = "DAPAT DIUBAH",
                                 color = TextTertiary,
-                                fontSize = 11.sp,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.4.sp,
                                 maxLines = 1
@@ -1029,7 +961,7 @@ fun DeepSysfsTabContent(
                     // Tile 3: Terproteksi (R/O)
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = BgElevated,
+                        color = BgSurfaceLowest,
                         border = BorderStroke(0.6.dp, BorderSubtle),
                         modifier = Modifier.weight(1f)
                     ) {
@@ -1038,9 +970,9 @@ fun DeepSysfsTabContent(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = "READ-ONLY",
+                                text = "HANYA BACA",
                                 color = TextTertiary,
-                                fontSize = 11.sp,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.4.sp,
                                 maxLines = 1
@@ -1058,7 +990,7 @@ fun DeepSysfsTabContent(
                     // Tile 4: Filter Aktif
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = BgElevated,
+                        color = BgSurfaceLowest,
                         border = BorderStroke(0.6.dp, BorderSubtle),
                         modifier = Modifier.weight(1f)
                     ) {
@@ -1069,16 +1001,16 @@ fun DeepSysfsTabContent(
                             Text(
                                 text = "KATEGORI",
                                 color = TextTertiary,
-                                fontSize = 11.sp,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.4.sp,
                                 maxLines = 1
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                text = if (activeCategoryFilter == "Semua") "Semua" else activeCategoryFilter.substringBefore(" "),
+                                text = if (activeCategoryFilter == "Semua") "Semua" else activeCategoryFilter,
                                 color = primaryAccent,
-                                fontSize = 14.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -1100,11 +1032,12 @@ fun DeepSysfsTabContent(
                     enabled = !uiState.isDeepScanning,
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = primaryAccent,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        disabledContainerColor = primaryAccent.copy(alpha = 0.3f),
+                        containerColor = primaryAccent.copy(alpha = 0.16f),
+                        contentColor = primaryAccent,
+                        disabledContainerColor = BgSurfaceLowest,
                         disabledContentColor = TextTertiary
                     ),
+                    border = BorderStroke(0.8.dp, if (!uiState.isDeepScanning) primaryAccent.copy(alpha = 0.42f) else BorderSubtle),
                     modifier = Modifier
                         .weight(1.5f)
                         .heightIn(min = 48.dp),
@@ -1112,18 +1045,18 @@ fun DeepSysfsTabContent(
                 ) {
                     if (uiState.isDeepScanning) {
                         CircularProgressIndicator(
-                            color = LocalContentColor.current,
+                            color = primaryAccent,
                             strokeWidth = 2.dp,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("Memindai...", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                        Text("Memindai...", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     } else {
                         Icon(Icons.Default.Refresh, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = if (uiState.deepTunables.isEmpty()) "Pindai Sysfs" else "Pindai Ulang",
-                            fontSize = 12.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -1132,9 +1065,9 @@ fun DeepSysfsTabContent(
                 OutlinedButton(
                     onClick = { showManualNodeDialog = true },
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, BorderSubtle),
+                    border = BorderStroke(0.8.dp, BorderSubtle),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = BgElevated,
+                        containerColor = BgSurfaceLowest,
                         contentColor = TextPrimary
                     ),
                     modifier = Modifier
@@ -1150,28 +1083,67 @@ fun DeepSysfsTabContent(
         }
     }
 
+    // Rendered Manual Node Inspection Result Card
+    uiState.manualInspectResult?.let { manualNode ->
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = primaryAccent.copy(alpha = 0.08f),
+            border = BorderStroke(0.8.dp, primaryAccent.copy(alpha = 0.35f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 2.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Default.Terminal, null, tint = primaryAccent, modifier = Modifier.size(16.dp))
+                    Text(
+                        text = "Hasil Pemeriksaan Path Manual",
+                        color = primaryAccent,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                IconButton(
+                    onClick = { viewModel.clearManualInspectResult() },
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup Hasil"),
+                        tint = TextSecondary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+        DeepTunableItemCard(
+            tunable = manualNode,
+            onApply = { path, value -> viewModel.applyDeepTunable(path, value) }
+        )
+    }
+
     if (uiState.deepTunables.isNotEmpty()) {
-        // Dynamic Category Counts
-        val categoryCounts = remember(uiState.deepTunables) {
-            mapOf(
-                "Semua" to uiState.deepTunables.size,
-                "CPU / PPM" to uiState.deepTunables.count { it.category.contains("CPU", true) || it.category.contains("PPM", true) || it.category.contains("Penjadwal", true) || it.category.contains("Scheduler", true) },
-                "RAM / VM" to uiState.deepTunables.count { it.category.contains("RAM", true) || it.category.contains("Memory", true) || it.category.contains("VM", true) },
-                "GPU & Grafis" to uiState.deepTunables.count { it.category.contains("GPU", true) || it.category.contains("Grafis", true) },
-                "Penyimpanan" to uiState.deepTunables.count { it.category.contains("Storage", true) || it.category.contains("I/O", true) || it.category.contains("Penyimpanan", true) || it.category.contains("Block", true) },
-                "Sistem & Daya" to uiState.deepTunables.count { it.category.contains("Power", true) || it.category.contains("Thermal", true) || it.category.contains("Daya", true) || it.category.contains("General", true) || it.category.contains("System", true) }
+        // Dynamic Category Counts (100% partition: Semua == sum of the 5 specific groups)
+        val categories = remember(uiState.deepTunables) {
+            listOf(
+                Triple("Semua", Icons.Default.Tune, uiState.deepTunables.size),
+                Triple("CPU / Penjadwal", Icons.Default.Memory, uiState.deepTunables.count { it.matchesDeepCategoryFilter("CPU / Penjadwal") }),
+                Triple("RAM / VM", Icons.Default.Storage, uiState.deepTunables.count { it.matchesDeepCategoryFilter("RAM / VM") }),
+                Triple("Storage / I/O", Icons.Default.SdStorage, uiState.deepTunables.count { it.matchesDeepCategoryFilter("Storage / I/O") }),
+                Triple("Jaringan & Daya", Icons.Default.Wifi, uiState.deepTunables.count { it.matchesDeepCategoryFilter("Jaringan & Daya") }),
+                Triple("Sistem & Lain", Icons.Default.Bolt, uiState.deepTunables.count { it.matchesDeepCategoryFilter("Sistem & Lain") })
             )
         }
-
-        // 2. Filter Kategori Grid 2x3 Seimbang
-        val categories = listOf(
-            Triple("Semua", Icons.Default.Tune, categoryCounts["Semua"] ?: 0),
-            Triple("CPU / PPM", Icons.Default.Memory, categoryCounts["CPU / PPM"] ?: 0),
-            Triple("RAM / VM", Icons.Default.Storage, categoryCounts["RAM / VM"] ?: 0),
-            Triple("GPU & Grafis", Icons.Default.VideogameAsset, categoryCounts["GPU & Grafis"] ?: 0),
-            Triple("Penyimpanan", Icons.Default.SdStorage, categoryCounts["Penyimpanan"] ?: 0),
-            Triple("Sistem & Daya", Icons.Default.Bolt, categoryCounts["Sistem & Daya"] ?: 0)
-        )
 
         Column(
             modifier = Modifier
@@ -1192,7 +1164,7 @@ fun DeepSysfsTabContent(
                                 maxVisibleItems = 25
                             },
                             shape = RoundedCornerShape(10.dp),
-                            color = if (isSel) primaryAccent.copy(alpha = 0.14f) else BgCard,
+                            color = if (isSel) primaryAccent.copy(alpha = 0.14f) else BgSurfaceLowest,
                             border = BorderStroke(if (isSel) 1.dp else 0.8.dp, if (isSel) primaryAccent.copy(alpha = 0.50f) else BorderSubtle),
                             modifier = Modifier
                                 .weight(1f)
@@ -1226,7 +1198,22 @@ fun DeepSysfsTabContent(
             }
         }
 
-        // 3. Kolom Pencarian Cerdas & Info Counter
+        // 3. Daftar Kartu Sysfs yang Difilter (Shared filter helper)
+        val displayedTunables = remember(uiState.deepTunables, deepSearchQuery, activeCategoryFilter) {
+            uiState.deepTunables.filter { tunable ->
+                val matchesCat = tunable.matchesDeepCategoryFilter(activeCategoryFilter)
+                val matchesSearch = deepSearchQuery.isBlank() ||
+                    tunable.name.contains(deepSearchQuery, ignoreCase = true) ||
+                    tunable.rawName.contains(deepSearchQuery, ignoreCase = true) ||
+                    tunable.desc.contains(deepSearchQuery, ignoreCase = true) ||
+                    tunable.path.contains(deepSearchQuery, ignoreCase = true) ||
+                    tunable.help.contains(deepSearchQuery, ignoreCase = true)
+
+                matchesCat && matchesSearch
+            }
+        }
+
+        // 4. Kolom Pencarian Cerdas & Info Counter
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1241,7 +1228,6 @@ fun DeepSysfsTabContent(
                 placeholder = "Cari nama parameter, path, atau deskripsi..."
             )
 
-            // Sub-counter row & Quick Reset Chip
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1249,30 +1235,8 @@ fun DeepSysfsTabContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val countDisplay = remember(uiState.deepTunables, deepSearchQuery, activeCategoryFilter) {
-                    uiState.deepTunables.count { tunable ->
-                        val matchesCat = when (activeCategoryFilter) {
-                            "Semua" -> true
-                            "CPU / PPM" -> tunable.category.contains("CPU", true) || tunable.category.contains("PPM", true) || tunable.category.contains("Penjadwal", true) || tunable.category.contains("Scheduler", true)
-                            "RAM / VM" -> tunable.category.contains("RAM", true) || tunable.category.contains("Memory", true) || tunable.category.contains("VM", true)
-                            "GPU & Grafis" -> tunable.category.contains("GPU", true) || tunable.category.contains("Grafis", true)
-                            "Penyimpanan" -> tunable.category.contains("Storage", true) || tunable.category.contains("I/O", true) || tunable.category.contains("Penyimpanan", true) || tunable.category.contains("Block", true)
-                            "Sistem & Daya" -> tunable.category.contains("Power", true) || tunable.category.contains("Thermal", true) || tunable.category.contains("Daya", true) || tunable.category.contains("General", true) || tunable.category.contains("System", true)
-                            else -> tunable.category.equals(activeCategoryFilter, ignoreCase = true)
-                        }
-                        val matchesSearch = deepSearchQuery.isBlank() ||
-                                tunable.name.contains(deepSearchQuery, ignoreCase = true) ||
-                                tunable.rawName.contains(deepSearchQuery, ignoreCase = true) ||
-                                tunable.desc.contains(deepSearchQuery, ignoreCase = true) ||
-                                tunable.path.contains(deepSearchQuery, ignoreCase = true) ||
-                                tunable.help.contains(deepSearchQuery, ignoreCase = true)
-
-                        matchesCat && matchesSearch
-                    }
-                }
-
                 Text(
-                    text = "Menampilkan $countDisplay dari ${uiState.deepTunables.size} parameter",
+                    text = "Menampilkan ${displayedTunables.size} dari ${uiState.deepTunables.size} parameter",
                     color = TextTertiary,
                     fontSize = 11.sp,
                     modifier = Modifier.weight(1f).padding(end = 8.dp)
@@ -1306,33 +1270,10 @@ fun DeepSysfsTabContent(
             }
         }
 
-        // 4. Daftar Kartu Sysfs yang Difilter
-        val displayedTunables = remember(uiState.deepTunables, deepSearchQuery, activeCategoryFilter) {
-            uiState.deepTunables.filter { tunable ->
-                val matchesCat = when (activeCategoryFilter) {
-                    "Semua" -> true
-                    "CPU / PPM" -> tunable.category.contains("CPU", true) || tunable.category.contains("PPM", true) || tunable.category.contains("Penjadwal", true) || tunable.category.contains("Scheduler", true)
-                    "RAM / VM" -> tunable.category.contains("RAM", true) || tunable.category.contains("Memory", true) || tunable.category.contains("VM", true)
-                    "GPU & Grafis" -> tunable.category.contains("GPU", true) || tunable.category.contains("Grafis", true)
-                    "Penyimpanan" -> tunable.category.contains("Storage", true) || tunable.category.contains("I/O", true) || tunable.category.contains("Penyimpanan", true) || tunable.category.contains("Block", true)
-                    "Sistem & Daya" -> tunable.category.contains("Power", true) || tunable.category.contains("Thermal", true) || tunable.category.contains("Daya", true) || tunable.category.contains("General", true) || tunable.category.contains("System", true)
-                    else -> tunable.category.equals(activeCategoryFilter, ignoreCase = true)
-                }
-                val matchesSearch = deepSearchQuery.isBlank() ||
-                        tunable.name.contains(deepSearchQuery, ignoreCase = true) ||
-                        tunable.rawName.contains(deepSearchQuery, ignoreCase = true) ||
-                        tunable.desc.contains(deepSearchQuery, ignoreCase = true) ||
-                        tunable.path.contains(deepSearchQuery, ignoreCase = true) ||
-                        tunable.help.contains(deepSearchQuery, ignoreCase = true)
-
-                matchesCat && matchesSearch
-            }
-        }
-
         if (displayedTunables.isEmpty()) {
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = BgCard,
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(0.8.dp, BorderSubtle),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1385,7 +1326,7 @@ fun DeepSysfsTabContent(
                 Surface(
                     onClick = { maxVisibleItems += 30 },
                     shape = RoundedCornerShape(14.dp),
-                    color = BgCard,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                     border = BorderStroke(0.8.dp, BorderSubtle),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1414,7 +1355,7 @@ fun DeepSysfsTabContent(
         // Empty State saat belum memindai
         Surface(
             shape = RoundedCornerShape(18.dp),
-            color = BgCard,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
             border = BorderStroke(0.8.dp, BorderSubtle),
             modifier = Modifier
                 .fillMaxWidth()
@@ -1456,7 +1397,7 @@ fun DeepSysfsTabContent(
     if (showManualNodeDialog) {
         val quickPresets = listOf(
             "/proc/sys/vm/swappiness",
-            "/proc/sys/kernel/sched_latency_ns",
+            "/proc/sys/kernel/sched_rt_runtime_us",
             "/sys/block/mmcblk0/queue/read_ahead_kb",
             "/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor"
         )
@@ -1479,7 +1420,7 @@ fun DeepSysfsTabContent(
                         .imePadding()
                 ) {
                     Text(
-                        text = "Ketik path node kernel lengkap untuk diperiksa dan diubah secara langsung oleh Lynx Engine:",
+                        text = "Ketik path node kernel lengkap untuk diperiksa dan diubah langsung oleh Lynx Engine:",
                         color = TextSecondary,
                         fontSize = 11.5.sp,
                         lineHeight = 15.sp,
@@ -1500,8 +1441,8 @@ fun DeepSysfsTabContent(
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = primaryAccent,
                             unfocusedBorderColor = BorderSubtle,
-                            focusedContainerColor = BgDeepOled,
-                            unfocusedContainerColor = BgDeepOled
+                            focusedContainerColor = BgSurfaceLowest,
+                            unfocusedContainerColor = BgSurfaceLowest
                         )
                     )
 
@@ -1519,7 +1460,7 @@ fun DeepSysfsTabContent(
                         Surface(
                             onClick = { manualNodePath = preset },
                             shape = RoundedCornerShape(8.dp),
-                            color = BgElevated,
+                            color = BgSurfaceLowest,
                             border = BorderStroke(0.6.dp, BorderSubtle),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1550,7 +1491,7 @@ fun DeepSysfsTabContent(
                             showManualNodeDialog = false
                         }
                     },
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = primaryAccent, contentColor = MaterialTheme.colorScheme.onPrimary),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
@@ -1628,24 +1569,10 @@ fun KernelIdentityHeroCard(
     val summary = uiState.kernelSummary
     val primaryAccent = MaterialTheme.colorScheme.primary
 
-    LaunchedEffect(Unit) {
-        if (summary.kernelRelease.isBlank()) {
-            onRefresh()
-        }
-    }
-
     Surface(
         shape = RoundedCornerShape(22.dp),
-        color = BgHeroSurface,
-        border = BorderStroke(
-            0.8.dp,
-            Brush.verticalGradient(
-                listOf(
-                    primaryAccent.copy(alpha = 0.5f),
-                    BorderSubtle
-                )
-            )
-        ),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(0.8.dp, BorderSubtle),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -1664,8 +1591,8 @@ fun KernelIdentityHeroCard(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = primaryAccent.copy(alpha = 0.15f),
-                        border = BorderStroke(0.8.dp, primaryAccent.copy(alpha = 0.35f)),
+                        color = primaryAccent.copy(alpha = 0.14f),
+                        border = BorderStroke(0.8.dp, primaryAccent.copy(alpha = 0.30f)),
                         modifier = Modifier.size(42.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -1740,7 +1667,7 @@ fun KernelIdentityHeroCard(
                     // Tile 1: Versi Kernel
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = BgElevated,
+                        color = BgSurfaceLowest,
                         border = BorderStroke(0.6.dp, BorderSubtle),
                         modifier = Modifier.weight(1f)
                     ) {
@@ -1751,7 +1678,7 @@ fun KernelIdentityHeroCard(
                             Text(
                                 text = "VERSI KERNEL",
                                 color = TextTertiary,
-                                fontSize = 11.sp,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.4.sp,
                                 maxLines = 1
@@ -1760,7 +1687,7 @@ fun KernelIdentityHeroCard(
                             Text(
                                 text = kernelVerShort,
                                 color = primaryAccent,
-                                fontSize = 14.5.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -1771,7 +1698,7 @@ fun KernelIdentityHeroCard(
                     // Tile 2: Status Crash
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = BgElevated,
+                        color = BgSurfaceLowest,
                         border = BorderStroke(0.6.dp, BorderSubtle),
                         modifier = Modifier.weight(1f)
                     ) {
@@ -1782,7 +1709,7 @@ fun KernelIdentityHeroCard(
                             Text(
                                 text = "STATUS CRASH",
                                 color = TextTertiary,
-                                fontSize = 11.sp,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.4.sp,
                                 maxLines = 1
@@ -1791,7 +1718,7 @@ fun KernelIdentityHeroCard(
                             Text(
                                 text = if (summary.hasPanicLog) "PANIC" else "STABIL",
                                 color = if (summary.hasPanicLog) SemanticDanger else SemanticSafe,
-                                fontSize = 14.5.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
                         }
@@ -1802,10 +1729,10 @@ fun KernelIdentityHeroCard(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Tile 3: Uptime
+                    // Tile 3: Uptime (full text without arbitrary truncation)
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = BgElevated,
+                        color = BgSurfaceLowest,
                         border = BorderStroke(0.6.dp, BorderSubtle),
                         modifier = Modifier.weight(1f)
                     ) {
@@ -1816,16 +1743,16 @@ fun KernelIdentityHeroCard(
                             Text(
                                 text = "UPTIME",
                                 color = TextTertiary,
-                                fontSize = 11.sp,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.4.sp,
                                 maxLines = 1
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                text = summary.uptimeFormatted.ifBlank { "Aktif" }.take(12),
+                                text = summary.uptimeFormatted.ifBlank { "Aktif" },
                                 color = TextPrimary,
-                                fontSize = 13.5.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -1836,7 +1763,7 @@ fun KernelIdentityHeroCard(
                     // Tile 4: Kompilator
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = BgElevated,
+                        color = BgSurfaceLowest,
                         border = BorderStroke(0.6.dp, BorderSubtle),
                         modifier = Modifier.weight(1f)
                     ) {
@@ -1847,7 +1774,7 @@ fun KernelIdentityHeroCard(
                             Text(
                                 text = "KOMPILATOR",
                                 color = TextTertiary,
-                                fontSize = 11.sp,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.4.sp,
                                 maxLines = 1
@@ -1856,7 +1783,7 @@ fun KernelIdentityHeroCard(
                             Text(
                                 text = compilerShort,
                                 color = TextPrimary,
-                                fontSize = 13.5.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -1871,7 +1798,7 @@ fun KernelIdentityHeroCard(
             // Crash & Panic Status Bar
             val panicColor = if (summary.hasPanicLog) SemanticDanger else SemanticSafe
             Surface(
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = panicColor.copy(alpha = 0.10f),
                 border = BorderStroke(
                     0.6.dp,
@@ -1882,7 +1809,7 @@ fun KernelIdentityHeroCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -1927,20 +1854,28 @@ fun KernelIdentityHeroCard(
                         ) {
                             chunk.forEach { badge ->
                                 Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (badge.isSupported) BgElevated else BgSurfaceLowest,
+                                    shape = CircleShape,
+                                    color = BgSurfaceLowest,
                                     border = BorderStroke(
                                         0.6.dp,
                                         if (badge.isSupported) primaryAccent.copy(alpha = 0.30f) else BorderSubtle
                                     ),
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier.padding(vertical = 7.dp, horizontal = 6.dp)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center,
+                                        modifier = Modifier.padding(vertical = 7.dp, horizontal = 8.dp)
                                     ) {
+                                        Icon(
+                                            imageVector = if (badge.isSupported) Icons.Default.Check else Icons.Default.Close,
+                                            contentDescription = null,
+                                            tint = if (badge.isSupported) primaryAccent else TextTertiary,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
                                         Text(
-                                            text = (if (badge.isSupported) "✓ " else "✗ ") + badge.label,
+                                            text = badge.label,
                                             color = if (badge.isSupported) primaryAccent else TextTertiary,
                                             fontSize = 11.sp,
                                             fontWeight = if (badge.isSupported) FontWeight.SemiBold else FontWeight.Normal,
@@ -2120,9 +2055,9 @@ fun KernelQuickMaintenanceCard(
                 ) {
                     for (tool in row) {
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = BgElevated,
-                            border = BorderStroke(0.7.dp, tool.accent.copy(alpha = 0.35f)),
+                            shape = RoundedCornerShape(14.dp),
+                            color = BgSurfaceLowest,
+                            border = BorderStroke(0.7.dp, tool.accent.copy(alpha = 0.32f)),
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
@@ -2196,16 +2131,19 @@ fun SystemSwipeableSubscreen(
     subscreenFling: FlingBehavior,
     modifier: Modifier = Modifier
 ) {
-    var selectedSystemTab by rememberSaveable { mutableIntStateOf(0) }
     val page0State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val page1State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val page2State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val page3State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
 
+    LaunchedEffect(Unit) {
+        viewModel.selectSystemTab(uiState.selectedSystemTab)
+    }
+
     LynxTabPager(
         pageCount = 4,
-        selectedPage = selectedSystemTab.coerceIn(0, 3),
-        onPageSelected = { selectedSystemTab = it },
+        selectedPage = uiState.selectedSystemTab.coerceIn(0, 3),
+        onPageSelected = { viewModel.selectSystemTab(it) },
         tabRow = { curPage, onSelect ->
             SystemTabRow(
                 selectedTab = curPage,

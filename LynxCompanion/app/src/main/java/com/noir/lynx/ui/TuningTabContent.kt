@@ -445,11 +445,22 @@ fun TuningTabContent(
                                 }
 
                                 item(key = "hub_card_system") {
+                                    val systemBadge = when {
+                                        !uiState.isSystemHydrated -> "Memindai..."
+                                        uiState.deepTunables.isNotEmpty() -> "${uiState.deepTunables.size} Sysfs"
+                                        else -> uiState.selinuxMode.ifBlank { "Enforcing" }
+                                    }
+                                    val systemDetail1 = if (uiState.isPrintkSilent) "Printk Silent" else "Log Kernel Aktif"
+                                    val systemDetail2 = when {
+                                        uiState.customScripts.isNotEmpty() -> "${uiState.customScripts.size} Skrip"
+                                        uiState.devOptsState.baselineCaptured -> "Baseline OEM"
+                                        else -> "GSI & Opsi Dev"
+                                    }
                                     SubsystemCategoryCard(
                                         category = TuningCategory.SYSTEM,
-                                        badgeText = "${uiState.deepTunables.size} Tunables",
-                                        detailText1 = "SELinux ${uiState.selinuxMode}",
-                                        detailText2 = "Kernel Safety",
+                                        badgeText = systemBadge,
+                                        detailText1 = systemDetail1,
+                                        detailText2 = systemDetail2,
                                         onClick = { onSelectedCategoryChange("system") },
                                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)
                                     )

@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -58,6 +59,7 @@ fun CustomScriptManagerCard(
     var formName by remember { mutableStateOf("") }
     var formScript by remember { mutableStateOf("") }
     var formRunOnBoot by remember { mutableStateOf(false) }
+    var scriptToExecute by remember { mutableStateOf<CustomScriptItem?>(null) }
 
     // Dialog Tambah Skrip
     if (showAddDialog) {
@@ -406,54 +408,57 @@ fun CustomScriptManagerCard(
         )
     }
 
+    // Modal Konfirmasi Eksekusi Skrip Root
+    scriptToExecute?.let { target ->
+        LynxConfirmDialog(
+            title = "Jalankan Skrip Root?",
+            message = "Skrip '${target.name}' akan dieksekusi dengan akses root (su):\n\n${target.script.take(180)}${if (target.script.length > 180) "..." else ""}",
+            confirmLabel = "Jalankan Sekarang",
+            icon = Icons.Default.PlayArrow,
+            accentColor = primary,
+            onConfirm = {
+                scriptToExecute = null
+                onExecute(target)
+            },
+            onDismiss = { scriptToExecute = null }
+        )
+    }
+
     // Card Utama
     LynxCard(
         title = "Pengelola Skrip Shell & Boot",
+        subtitle = "Pustaka skrip kernel & otomatisasi saat boot (${scripts.size} skrip)",
         icon = Icons.Default.Terminal,
-        accentColor = primary
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        accentColor = primary,
+        action = {
+            Surface(
+                onClick = {
+                    formName = ""
+                    formScript = ""
+                    formRunOnBoot = false
+                    showAddDialog = true
+                },
+                shape = CircleShape,
+                color = primary.copy(alpha = 0.14f),
+                border = BorderStroke(0.8.dp, primary.copy(alpha = 0.35f)),
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Pustaka Skrip Kernel & Otomatisasi (${scripts.size})",
-                        color = TextSecondary,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-                Button(
-                    onClick = {
-                        formName = ""
-                        formScript = ""
-                        formRunOnBoot = false
-                        showAddDialog = true
-                    },
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = primary.copy(alpha = 0.14f),
-                        contentColor = primary
-                    ),
-                    border = BorderStroke(0.8.dp, primary.copy(alpha = 0.35f)),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
-                    Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Tambah Skrip", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    Icon(Icons.Default.Add, null, tint = primary, modifier = Modifier.size(16.dp))
+                    Text("Tambah", color = primary, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                 }
             }
-
+        }
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             if (scripts.isEmpty()) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = BgElevated,
+                    shape = RoundedCornerShape(12.dp),
+                    color = BgSurfaceLowest,
                     border = BorderStroke(0.6.dp, BorderSubtle),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -476,9 +481,9 @@ fun CustomScriptManagerCard(
 
             scripts.forEach { item ->
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = BgElevated,
-                    border = BorderStroke(1.dp, BorderSubtle),
+                    shape = RoundedCornerShape(14.dp),
+                    color = BgSurfaceLowest,
+                    border = BorderStroke(0.8.dp, BorderSubtle),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 8.dp)
@@ -489,30 +494,32 @@ fun CustomScriptManagerCard(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
                                 Text(
                                     text = localizedUiText(item.name),
                                     color = TextPrimary,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp
+                                    fontSize = 13.sp,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                                Spacer(Modifier.height(2.dp))
+                                Spacer(Modifier.height(4.dp))
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     if (item.runOnBoot) {
                                         Surface(
-                                            shape = RoundedCornerShape(6.dp),
-                                            color = BgSurfaceLowest,
-                                            border = BorderStroke(0.6.dp, BorderSubtle)
+                                            shape = CircleShape,
+                                            color = primary.copy(alpha = 0.12f),
+                                            border = BorderStroke(0.6.dp, primary.copy(alpha = 0.30f))
                                         ) {
                                             Text(
-                                                text = "Auto Run Boot",
-                                                color = TextSecondary,
-                                                fontSize = 11.sp,
+                                                text = "Auto Boot",
+                                                color = primary,
+                                                fontSize = 10.5.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                             )
                                         }
                                     }
@@ -526,12 +533,11 @@ fun CustomScriptManagerCard(
 
                             // Action buttons: Run, Edit, Delete (minimum touch targets >= 48dp)
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                // Execute Button
                                 IconButton(
-                                    onClick = { onExecute(item) },
+                                    onClick = { scriptToExecute = item },
                                     modifier = Modifier.size(48.dp)
                                 ) {
                                     Icon(
@@ -577,9 +583,9 @@ fun CustomScriptManagerCard(
 
                         // Preview Script Snippet
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = BgSurfaceLowest,
-                            border = BorderStroke(0.6.dp, BorderGlass),
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(0.6.dp, BorderSubtle),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 6.dp)

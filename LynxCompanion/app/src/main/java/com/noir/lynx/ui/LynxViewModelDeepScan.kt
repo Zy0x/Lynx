@@ -67,3 +67,7 @@ import kotlinx.coroutines.flow.update
             }
         }
     }
+
+    fun LynxViewModel.clearManualInspectResult() {
+        _uiState.update { it.copy(manualInspectResult = null) }
+    }

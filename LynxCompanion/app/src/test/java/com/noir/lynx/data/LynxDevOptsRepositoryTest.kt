@@ -76,4 +76,46 @@ class LynxDevOptsRepositoryTest {
         assertFalse(errPayload.first)
         assertEquals("Kernel tidak mendukung cgroup freezer", errPayload.second)
     }
+
+    @Test
+    fun formatScaleTwoDecimalsHandlesArbitraryTwoDecimalPrecision() {
+        assertEquals("0.0", LynxDevOptsRepository.formatScaleTwoDecimals(0.0f))
+        assertEquals("0.15", LynxDevOptsRepository.formatScaleTwoDecimals(0.15f))
+        assertEquals("0.25", LynxDevOptsRepository.formatScaleTwoDecimals(0.25f))
+        assertEquals("0.35", LynxDevOptsRepository.formatScaleTwoDecimals(0.35f))
+        assertEquals("0.5", LynxDevOptsRepository.formatScaleTwoDecimals(0.50f))
+        assertEquals("1.37", LynxDevOptsRepository.formatScaleTwoDecimals(1.374f))
+        assertEquals("10.0", LynxDevOptsRepository.formatScaleTwoDecimals(15.0f))
+    }
+
+    @Test
+    fun numericIntegerNodesDoNotMisclassifyAsBoolEvenAtZeroOrOne() {
+        assertTrue(LynxDeepTunableRepository.isKnownNumericIntegerNode("sched_rt_period_us"))
+        assertTrue(LynxDeepTunableRepository.isKnownNumericIntegerNode("sched_rt_runtime_us"))
+        assertTrue(LynxDeepTunableRepository.isKnownNumericIntegerNode("sched_rr_timeslice_ms"))
+        assertTrue(LynxDeepTunableRepository.isKnownNumericIntegerNode("sched_pelt_multiplier"))
+        assertFalse(LynxDeepTunableRepository.isKnownNumericIntegerNode("power_efficient"))
+
+        val fakeBoolFromFallback = DeepTunable(
+            path = "/sys/block/sda/queue/polling_interval_us",
+            name = "polling_interval_us",
+            rawName = "polling_interval_us",
+            value = "1",
+            type = TunableType.BOOL
+        )
+        val resolved = LynxDeepTunableMetadata.resolveFriendlyMetadata(fakeBoolFromFallback)
+        assertTrue(resolved.type != TunableType.BOOL)
+
+        val rtRuntime = LynxDeepTunableMetadata.resolveFriendlyMetadata(
+            DeepTunable(
+                path = "/proc/sys/kernel/sched_rt_runtime_us",
+                name = "sched_rt_runtime_us",
+                rawName = "sched_rt_runtime_us",
+                value = "950000",
+                type = TunableType.INT
+            )
+        )
+        assertEquals(TunableType.INT, rtRuntime.type)
+        assertEquals("µs", rtRuntime.unit)
+    }
 }

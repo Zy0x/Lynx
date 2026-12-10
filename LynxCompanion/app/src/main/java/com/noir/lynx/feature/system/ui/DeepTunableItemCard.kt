@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -85,60 +86,55 @@ fun DeepTunableItemCard(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 5.dp)
             .animateContentSize(),
-        shape = RoundedCornerShape(16.dp),
-        color = BgCard,
-        border = BorderStroke(0.8.dp, BorderGlass)
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(0.8.dp, BorderSubtle)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             // ── 1. HEADER: Nama Ramah + Kategori + Status Izin ──
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = localizedUiText(tunable.name),
-                        color = TextPrimary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = localizedUiText(tunable.name),
+                    color = TextPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                )
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    // Category Badge (calm neutral metadata badge)
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = BgElevated,
+                        shape = CircleShape,
+                        color = BgSurfaceLowest,
                         border = BorderStroke(0.6.dp, BorderSubtle)
                     ) {
                         Text(
                             text = localizedUiText(tunable.category),
                             color = TextSecondary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp)
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
 
-                    // Writable Lock Status Indicator (R/W safe vs neutral read-only lock)
                     val lockBadgeColor = if (tunable.writable) SemanticSafe else TextTertiary
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = if (tunable.writable) SemanticSafe.copy(alpha = 0.12f) else BgElevated,
+                        shape = CircleShape,
+                        color = if (tunable.writable) SemanticSafe.copy(alpha = 0.12f) else BgSurfaceLowest,
                         border = BorderStroke(0.6.dp, if (tunable.writable) SemanticSafe.copy(alpha = 0.30f) else BorderSubtle)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(3.dp),
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         ) {
                             Icon(
                                 imageVector = if (tunable.writable) Icons.Default.LockOpen else Icons.Default.Lock,
@@ -147,9 +143,9 @@ fun DeepTunableItemCard(
                                 modifier = Modifier.size(11.dp)
                             )
                             Text(
-                                text = if (tunable.writable) "R/W" else "KUNCI",
+                                text = if (tunable.writable) "R/W" else "Kunci",
                                 color = lockBadgeColor,
-                                fontSize = 11.sp,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -293,8 +289,8 @@ fun DeepTunableItemCard(
                                 Box(modifier = Modifier.fillMaxWidth()) {
                                     Surface(
                                         onClick = { isChoiceDropdownExpanded = true },
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = BgDeepOled,
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = BgSurfaceLowest,
                                         border = BorderStroke(1.dp, if (isChoiceDropdownExpanded) primary else BorderSubtle),
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -610,8 +606,8 @@ fun DeepTunableItemCard(
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedBorderColor = primary,
                                     unfocusedBorderColor = BorderSubtle,
-                                    focusedContainerColor = BgDeepOled,
-                                    unfocusedContainerColor = BgDeepOled
+                                    focusedContainerColor = BgSurfaceLowest,
+                                    unfocusedContainerColor = BgSurfaceLowest
                                 )
                             )
 
@@ -724,8 +720,8 @@ fun DeepTunableItemCard(
 
                     // Copyable Path Box
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = BgDeepOled,
+                        shape = RoundedCornerShape(10.dp),
+                        color = BgSurfaceLowest,
                         border = BorderStroke(0.6.dp, BorderSubtle),
                         modifier = Modifier
                             .fillMaxWidth()
