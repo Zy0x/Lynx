@@ -75,7 +75,10 @@ class LynxAppAutomationService : Service() {
 
     private fun restoreOrStopAutoHud() {
         autoHudAttemptedPkg = null
-        if (autoStartedHud) {
+        val userPinned = runCatching {
+            getSharedPreferences("lynx_hud_prefs", Context.MODE_PRIVATE).getBoolean("hud_user_enabled", false)
+        }.getOrDefault(false)
+        if (autoStartedHud || (!userPinned && LynxFloatingHudService.isHudProcessAlive(this@LynxAppAutomationService))) {
             try {
                 val hudIntent = Intent(this@LynxAppAutomationService, LynxFloatingHudService::class.java).apply {
                     action = LynxFloatingHudService.ACTION_STOP
@@ -124,7 +127,7 @@ class LynxAppAutomationService : Service() {
                         serviceScope.launch(Dispatchers.IO) {
                             LynxRepository.setProfile(base, caller = "watcher")
                         }
-                    } else if (isLowRamTier && LynxFloatingHudService.isHudProcessAlive(this@LynxAppAutomationService)) {
+                    } else if (LynxFloatingHudService.isHudProcessAlive(this@LynxAppAutomationService)) {
                         val userPinned = runCatching {
                             getSharedPreferences("lynx_hud_prefs", Context.MODE_PRIVATE).getBoolean("hud_user_enabled", false)
                         }.getOrDefault(false)

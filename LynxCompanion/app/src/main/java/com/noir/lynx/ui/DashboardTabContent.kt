@@ -192,11 +192,12 @@ fun DashboardTabContent(
                         )
                     }
                     item(key = "telemetry_gauges") {
-                        val archLabel = when (uiState.gpuInfo.platform) {
-                            "adreno" -> "Adreno"
-                            "mali_ged", "mali_kbase" -> "Mali"
-                            else -> if (uiState.gpuInfo.platform.isNotBlank()) uiState.gpuInfo.platform.uppercase() else ""
-                        }
+                        val archLabel = formatDashboardGpuLabel(
+                            gpuModel = uiState.graphicsCapabilities.gpuModel,
+                            groundTruthGpu = uiState.graphicsCapabilities.groundTruthGpu,
+                            isSpoofed = uiState.graphicsCapabilities.isSpoofed,
+                            platform = uiState.gpuInfo.platform
+                        )
                         TelemetryGaugesCard(
                             telemetry = uiState.telemetry,
                             cpuLoad = uiState.totalCpuLoadPercent,
@@ -377,5 +378,57 @@ private fun SmartCrashAlertCard(
                 )
             }
         }
+    }
+}
+
+private val ADRENO_COMPACT_REGEX = Regex("(?i)Adreno\\s*(\\d{3,4})(?:v\\d+)?")
+private val WHITESPACE_REGEX = Regex("\\s+")
+
+private fun normalizeDashboardGpuName(raw: String): String {
+    val stripped = raw
+        .replace("(TM)", "", ignoreCase = true)
+        .replace("(R)", "", ignoreCase = true)
+        .replace("™", "")
+        .replace("®", "")
+        .replace(WHITESPACE_REGEX, " ")
+        .trim()
+        .removePrefix("Qualcomm ")
+        .removePrefix("ARM ")
+        .trim()
+    val noSuffix = if (stripped.endsWith(" GPU", ignoreCase = true)) {
+        stripped.dropLast(4).trim()
+    } else {
+        stripped
+    }
+    return ADRENO_COMPACT_REGEX.replace(noSuffix) { "Adreno ${it.groupValues[1]}" }
+        .replace(WHITESPACE_REGEX, " ")
+        .trim()
+}
+
+private fun isSpecificGpuName(name: String): Boolean {
+    val norm = name.trim().lowercase()
+    return norm.isNotEmpty() &&
+        norm != "generic gpu" &&
+        norm != "unknown" &&
+        norm != "arm mali gpu" &&
+        norm != "qualcomm adreno gpu"
+}
+
+internal fun formatDashboardGpuLabel(
+    gpuModel: String,
+    groundTruthGpu: String,
+    isSpoofed: Boolean,
+    platform: String
+): String {
+    if (!isSpoofed && isSpecificGpuName(gpuModel)) {
+        return normalizeDashboardGpuName(gpuModel)
+    }
+    if (isSpecificGpuName(groundTruthGpu)) {
+        return normalizeDashboardGpuName(groundTruthGpu)
+    }
+    return when (platform) {
+        "adreno" -> "Adreno"
+        "mali_ged", "mali_kbase" -> "Mali"
+        else -> if (platform.isNotBlank()) platform.uppercase() else ""
     }
 }

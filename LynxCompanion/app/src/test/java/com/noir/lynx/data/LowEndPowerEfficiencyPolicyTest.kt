@@ -2,6 +2,8 @@ package com.noir.lynx.data
 
 import com.noir.lynx.feature.hud.overlay.HudMemoryPolicy
 import com.noir.lynx.service.LynxAutomationNotificationHelper
+import com.noir.lynx.ui.formatDashboardGpuLabel
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,7 +16,36 @@ class LowEndPowerEfficiencyPolicyTest {
         assertTrue(HudMemoryPolicy.shouldTerminateHudProcessOnStop(3663L, isAutoTempStop = true, userManuallyPinned = true))
         assertTrue(HudMemoryPolicy.shouldTerminateHudProcessOnStop(4096L, isAutoTempStop = false, userManuallyPinned = false))
         assertFalse(HudMemoryPolicy.shouldTerminateHudProcessOnStop(4096L, isAutoTempStop = false, userManuallyPinned = true))
-        assertFalse(HudMemoryPolicy.shouldTerminateHudProcessOnStop(7812L, isAutoTempStop = true, userManuallyPinned = false))
+        assertTrue(HudMemoryPolicy.shouldTerminateHudProcessOnStop(7812L, isAutoTempStop = true, userManuallyPinned = false))
+        assertFalse(HudMemoryPolicy.shouldTerminateHudProcessOnStop(7812L, isAutoTempStop = false, userManuallyPinned = true))
+    }
+
+    @Test
+    fun dashboardGpuLabelResolvesFullModelAndHandlesSpoofing() {
+        assertEquals(
+            "Adreno 512",
+            formatDashboardGpuLabel("Adreno (TM) 512", "Qualcomm Adreno Adreno512v2", false, "adreno")
+        )
+        assertEquals(
+            "Mali-G57 MC2",
+            formatDashboardGpuLabel("Mali-G57 MC2", "ARM Mali (r38p1)", false, "mali_ged")
+        )
+        assertEquals(
+            "Adreno 740",
+            formatDashboardGpuLabel("Qualcomm Adreno (TM) 740", "Qualcomm Adreno 740", false, "adreno")
+        )
+        assertEquals(
+            "Mali (r38p1)",
+            formatDashboardGpuLabel("Adreno (TM) 740", "ARM Mali (r38p1)", true, "mali_ged")
+        )
+        assertEquals(
+            "Adreno 512",
+            formatDashboardGpuLabel("Generic GPU", "Qualcomm Adreno512v2", false, "adreno")
+        )
+        assertEquals(
+            "Adreno",
+            formatDashboardGpuLabel("", "Generic GPU", false, "adreno")
+        )
     }
 
     @Test

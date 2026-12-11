@@ -733,7 +733,7 @@ private fun TelemetryPureLoadPill(
                 )
             }
             if (rightText.isNotBlank()) {
-                Spacer(modifier = Modifier.width(4.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = rightText,
                     fontSize = 9.5.sp,
@@ -742,7 +742,8 @@ private fun TelemetryPureLoadPill(
                     style = tnumStyle,
                     maxLines = 1,
                     softWrap = false,
-                    overflow = TextOverflow.Clip
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
             }
         }

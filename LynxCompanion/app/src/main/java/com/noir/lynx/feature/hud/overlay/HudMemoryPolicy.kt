@@ -24,7 +24,10 @@ internal object HudMemoryPolicy {
         isAutoTempStop: Boolean,
         userManuallyPinned: Boolean,
     ): Boolean {
-        if (totalRamMb !in 1L..LOW_RAM_THRESHOLD_MB) return false
-        return isAutoTempStop || !userManuallyPinned
+        if (isAutoTempStop && !userManuallyPinned) return true
+        if (totalRamMb in 1L..LOW_RAM_THRESHOLD_MB) {
+            return isAutoTempStop || !userManuallyPinned
+        }
+        return !userManuallyPinned
     }
 }

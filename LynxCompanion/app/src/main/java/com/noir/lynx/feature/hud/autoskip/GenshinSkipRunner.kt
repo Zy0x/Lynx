@@ -278,17 +278,17 @@ class GenshinSkipRunner(
             executingState.value = false
             pickingUpState.value = false
         }
+        val inSupportedGame = GenshinSkipEngine.isGameSupported(pkg, customPackages)
         val keepPausedLoop = AutoPickupPowerPolicy.shouldKeepLoopAliveInPaused(
             isEnabled = enabled,
             autoPickupEnabled = autoPickupEnabled,
             pauseWithOverlay = autoPickupPauseWithOverlay
-        )
-        if (!enabled) {
+        ) && inSupportedGame
+        if (!enabled || (pkg.isNotBlank() && !inSupportedGame)) {
             if (modeState.value != SkipMode.PAUSED) {
                 setMode(SkipMode.PAUSED)
-            } else {
-                cancelTapLoop()
             }
+            cancelTapLoop()
         } else if (keepPausedLoop && modeState.value == SkipMode.PAUSED && tapJob?.isActive != true) {
             launchTapLoop()
         } else if (!keepPausedLoop && modeState.value == SkipMode.PAUSED && tapJob?.isActive == true) {
@@ -414,11 +414,13 @@ class GenshinSkipRunner(
     }
 
     fun setMode(mode: SkipMode) {
+        val inSupportedGame = currentForegroundPackage.isBlank() ||
+            GenshinSkipEngine.isGameSupported(currentForegroundPackage, customPackages)
         val keepPausedLoop = AutoPickupPowerPolicy.shouldKeepLoopAliveInPaused(
             isEnabled = isEnabled,
             autoPickupEnabled = autoPickupEnabled,
             pauseWithOverlay = autoPickupPauseWithOverlay
-        )
+        ) && inSupportedGame
         if (modeState.value == mode && (tapJob?.isActive == true || (mode == SkipMode.PAUSED && !keepPausedLoop))) return
         modeState.value = mode
         when (mode) {
