@@ -1465,7 +1465,7 @@ impl DaemonRunner {
     ///   or `SwapFree < 55%`) so healthy Linux page-cache (`~150–260MB` free on 8GB) never
     ///   triggers spurious mid-combat `am kill-all` Binder IPC storms.
     /// - `hard_evict`: reserves selective native eviction strictly for critical exhaustion
-    ///   (`MemAvailable < 20%` or `SwapFree < 30%`).
+    ///   (`MemAvailable < 14%` or `< 512MB`, or `SwapFree < 30%`).
     pub fn should_guard_game_memory(
         mem_total_kb: u64,
         mem_free_kb: u64,
@@ -1478,11 +1478,12 @@ impl DaemonRunner {
             && swap_total_kb > 0
             && mem_free_kb.saturating_mul(100) < mem_total_kb.saturating_mul(3)
             && swap_free_kb.saturating_mul(100) < swap_total_kb.saturating_mul(70);
-        let avail_soft_low = mem_total_kb > 0 && mem_avail_kb.saturating_mul(100) < mem_total_kb.saturating_mul(25);
+        let avail_soft_low = mem_total_kb > 0 && mem_avail_kb.saturating_mul(100) < mem_total_kb.saturating_mul(22);
         let swap_soft_low = swap_total_kb > 0 && swap_free_kb.saturating_mul(100) < swap_total_kb.saturating_mul(55);
         let soft_trim = free_critical_low || free_with_swap_pressure || avail_soft_low || swap_soft_low;
 
-        let avail_critical = mem_total_kb > 0 && mem_avail_kb.saturating_mul(100) < mem_total_kb.saturating_mul(20);
+        let avail_critical = (mem_total_kb > 0 && mem_avail_kb.saturating_mul(100) < mem_total_kb.saturating_mul(14))
+            || mem_avail_kb < 512 * 1024;
         let swap_critical = swap_total_kb > 0 && swap_free_kb.saturating_mul(100) < swap_total_kb.saturating_mul(30);
         let hard_evict = avail_critical || swap_critical;
 
@@ -1536,7 +1537,7 @@ impl DaemonRunner {
         mem_avail_pct: u64,
         base_ram_soft: bool,
     ) -> bool {
-        base_ram_soft || (has_mountx_sd && mem_avail_pct < 28)
+        base_ram_soft || (has_mountx_sd && mem_avail_pct < 25)
     }
 
     fn maybe_refresh_ufs_hotcache_on_game_exit(last_refresh_at: &mut u64, now: u64) {
@@ -2590,9 +2591,16 @@ mod tests {
             (false, false)
         );
 
-        // Critical exhaustion (< 20% MemAvailable or < 30% SwapFree): escalates to hard eviction.
+        // Warm Genshin/MountX steady state (7196 MB total, 1318 MB avail = 18.3%, 3115 MB/3940 MB free swap):
+        // must soft-trim cleanly WITHOUT spamming CRITICAL ram_hard=true evictions.
         assert_eq!(
-            DaemonRunner::should_guard_game_memory(8_003_720, 48_000, 1_520_000, 4_384_368, 2_000_000),
+            DaemonRunner::should_guard_game_memory(7_196_480, 202_000, 1_318_000, 3_940_388, 3_115_000),
+            (true, false)
+        );
+
+        // Critical exhaustion (< 14% MemAvailable, < 512MB avail, or < 30% SwapFree): escalates to hard eviction.
+        assert_eq!(
+            DaemonRunner::should_guard_game_memory(8_003_720, 48_000, 1_000_000, 4_384_368, 2_000_000),
             (true, true)
         );
     }
@@ -2684,8 +2692,8 @@ mod tests {
 
     #[test]
     fn test_mountx_game_soft_pressure_and_reclaim_thresholds() {
-        assert!(DaemonRunner::evaluate_mountx_game_soft_pressure(true, 27, false));
-        assert!(!DaemonRunner::evaluate_mountx_game_soft_pressure(true, 28, false));
+        assert!(DaemonRunner::evaluate_mountx_game_soft_pressure(true, 24, false));
+        assert!(!DaemonRunner::evaluate_mountx_game_soft_pressure(true, 25, false));
         assert!(!DaemonRunner::evaluate_mountx_game_soft_pressure(false, 27, false));
         assert!(DaemonRunner::evaluate_mountx_game_soft_pressure(false, 35, true));
 
