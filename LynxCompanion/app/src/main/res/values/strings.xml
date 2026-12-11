@@ -2395,6 +2395,10 @@
     <string name="hud_autoskip_pickup_title">Auto Pick-Up Barang</string>
     <string name="hud_autoskip_pickup_collect_all">Ambil semua sekaligus (≥2 barang)</string>
     <string name="hud_autoskip_pickup_safe_hint">Hanya aktif di Open World · Abaikan NPC &amp; Craft</string>
+    <string name="hud_autoskip_pickup_touch_yield">Tunda saat sentuh layar</string>
+    <string name="hud_autoskip_pickup_touch_yield_hint">Cegah konflik joystick &amp; hemat GPU saat battle</string>
+    <string name="hud_autoskip_pickup_pause_sync">Ikuti status Jeda (||)</string>
+    <string name="hud_autoskip_pickup_pause_sync_hint">0% beban saat Jeda · aktif di mode Auto</string>
     <string name="hud_skip_paused">Dijeda</string>
     <string name="hud_skip_running">Melewati dialog</string>
     <string name="hud_skip_standby">Siaga</string>

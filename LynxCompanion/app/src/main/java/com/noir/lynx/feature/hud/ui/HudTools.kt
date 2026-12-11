@@ -34,6 +34,8 @@ internal fun HudTools(
     onSetAutoSkipChoiceRank: (Int) -> Unit = { store.setAutoSkipChoiceRank(it) },
     onSetAutoPickupEnabled: (Boolean) -> Unit = { store.setAutoPickupEnabled(it) },
     onSetAutoPickupCollectAll: (Boolean) -> Unit = { store.setAutoPickupCollectAll(it) },
+    onSetAutoPickupTouchYield: (Boolean) -> Unit = { store.setAutoPickupTouchYield(it) },
+    onSetAutoPickupPauseWithOverlay: (Boolean) -> Unit = { store.setAutoPickupPauseWithOverlay(it) },
     isSkipping: Boolean = false,
     isPaused: Boolean = false,
     isTappingLive: Boolean = false,
@@ -118,7 +120,9 @@ internal fun HudTools(
                                 onChoice = onSetAutoSkipChoiceBottom,
                                 onChoiceRank = onSetAutoSkipChoiceRank,
                                 onAutoPickup = onSetAutoPickupEnabled,
-                                onAutoPickupCollectAll = onSetAutoPickupCollectAll
+                                onAutoPickupCollectAll = onSetAutoPickupCollectAll,
+                                onAutoPickupTouchYield = onSetAutoPickupTouchYield,
+                                onAutoPickupPauseWithOverlay = onSetAutoPickupPauseWithOverlay
                             )
                         } else {
                             HudSceneDiagnostics(prefs.autoSkipEnabled, isPaused, isTappingLive, onSnapshotScene, sceneResult)

@@ -203,6 +203,8 @@ fun HudSidebar(
                                     onSetAutoSkipChoiceRank = preferences::setAutoSkipChoiceRank,
                                     onSetAutoPickupEnabled = preferences::setAutoPickupEnabled,
                                     onSetAutoPickupCollectAll = preferences::setAutoPickupCollectAll,
+                                    onSetAutoPickupTouchYield = preferences::setAutoPickupTouchYield,
+                                    onSetAutoPickupPauseWithOverlay = preferences::setAutoPickupPauseWithOverlay,
                                     isSkipping = isSkipping,
                                     isPaused = isPaused,
                                     isTappingLive = isTappingLive,

@@ -472,7 +472,9 @@ class HudController(private val context: Context, private val scope: CoroutineSc
             customPackages = state.prefs.autoSkipCustomPackages,
             choiceRank = state.prefs.autoSkipChoiceRank,
             autoPickupEnabled = state.prefs.autoPickupEnabled,
-            autoPickupCollectAll = state.prefs.autoPickupCollectAll
+            autoPickupCollectAll = state.prefs.autoPickupCollectAll,
+            autoPickupTouchYield = state.prefs.autoPickupTouchYield,
+            autoPickupPauseWithOverlay = state.prefs.autoPickupPauseWithOverlay
         )
     }
 

@@ -1000,4 +1000,109 @@ class GenshinSkipEngineTest {
         assertEquals(com.noir.lynx.feature.hud.autoskip.GenshinSkipRunner.SkipMode.AUTO, currentMode)
         assertEquals(newGen, generation.get())
     }
+
+    @Test
+    fun inputEventTouchParserHandles64Bit32BitAndMtTrackingFallback() {
+        fun encodeEvent(buf: ByteArray, index: Int, is64Bit: Boolean, type: Int, code: Int, value: Int) {
+            val evSize = com.noir.lynx.feature.hud.autoskip.InputEventTouchParser.eventSizeBytes(is64Bit)
+            val off = index * evSize + (if (is64Bit) 16 else 8)
+            buf[off] = (type and 0xFF).toByte()
+            buf[off + 1] = ((type ushr 8) and 0xFF).toByte()
+            buf[off + 2] = (code and 0xFF).toByte()
+            buf[off + 3] = ((code ushr 8) and 0xFF).toByte()
+            buf[off + 4] = (value and 0xFF).toByte()
+            buf[off + 5] = ((value ushr 8) and 0xFF).toByte()
+            buf[off + 6] = ((value ushr 16) and 0xFF).toByte()
+            buf[off + 7] = ((value ushr 24) and 0xFF).toByte()
+        }
+
+        // 1. 64-bit BTN_TOUCH down then up
+        val state64 = com.noir.lynx.feature.hud.autoskip.InputEventTouchParser.TouchState()
+        val bufDown64 = ByteArray(24)
+        encodeEvent(
+            bufDown64, 0, is64Bit = true,
+            type = com.noir.lynx.feature.hud.autoskip.InputEventTouchParser.EV_KEY,
+            code = com.noir.lynx.feature.hud.autoskip.InputEventTouchParser.BTN_TOUCH,
+            value = 1
+        )
+        val outDown = com.noir.lynx.feature.hud.autoskip.InputEventTouchParser.parseBatch(bufDown64, 24, true, state64, 1000L)
+        assertTrue(outDown.fingerDown)
+        assertFalse(outDown.sawLift)
+
+        val bufUp64 = ByteArray(24)
+        encodeEvent(
+            bufUp64, 0, is64Bit = true,
+            type = com.noir.lynx.feature.hud.autoskip.InputEventTouchParser.EV_KEY,
+            code = com.noir.lynx.feature.hud.autoskip.InputEventTouchParser.BTN_TOUCH,
+            value = 0
+        )
+        val outUp = com.noir.lynx.feature.hud.autoskip.InputEventTouchParser.parseBatch(bufUp64, 24, true, state64, 1500L)
+        assertFalse(outUp.fingerDown)
+        assertTrue(outUp.sawLift)
+        assertEquals(1500L, state64.lastFingerUpUptimeMs)
+
+        // 2. 32-bit ABS_MT_TRACKING_ID multi-touch fallback (two fingers down, lift one stays down, lift second triggers lift)
+        val state32 = com.noir.lynx.feature.hud.autoskip.InputEventTouchParser.TouchState()
+        val bufMtDown = ByteArray(32)
+        encodeEvent(
+            bufMtDown, 0, is64Bit = false,
+            type = com.noir.lynx.feature.hud.autoskip.InputEventTouchParser.EV_ABS,
+            code = com.noir.lynx.feature.hud.autoskip.InputEventTouchParser.ABS_MT_TRACKING_ID,
+            value = 10
+        )
+        encodeEvent(
+            bufMtDown, 1, is64Bit = false,
+            type = com.noir.lynx.feature.hud.autoskip.InputEventTouchParser.EV_ABS,
+            code = com.noir.lynx.feature.hud.autoskip.InputEventTouchParser.ABS_MT_TRACKING_ID,
+            value = 11
+        )
+        val outMtDown = com.noir.lynx.feature.hud.autoskip.InputEventTouchParser.parseBatch(bufMtDown, 32, false, state32, 2000L)
+        assertTrue(outMtDown.fingerDown)
+        assertEquals(2, state32.activeSlots)
+
+        val bufMtLiftOne = ByteArray(16)
+        encodeEvent(
+            bufMtLiftOne, 0, is64Bit = false,
+            type = com.noir.lynx.feature.hud.autoskip.InputEventTouchParser.EV_ABS,
+            code = com.noir.lynx.feature.hud.autoskip.InputEventTouchParser.ABS_MT_TRACKING_ID,
+            value = -1
+        )
+        val outLift1 = com.noir.lynx.feature.hud.autoskip.InputEventTouchParser.parseBatch(bufMtLiftOne, 16, false, state32, 2200L)
+        assertTrue(outLift1.fingerDown)
+        assertFalse(outLift1.sawLift)
+
+        val outLift2 = com.noir.lynx.feature.hud.autoskip.InputEventTouchParser.parseBatch(bufMtLiftOne, 16, false, state32, 2400L)
+        assertFalse(outLift2.fingerDown)
+        assertTrue(outLift2.sawLift)
+        assertEquals(2400L, state32.lastFingerUpUptimeMs)
+    }
+
+    @Test
+    fun autoPickupPowerPolicyGatingYieldAndCadenceAreConsistent() {
+        val policy = com.noir.lynx.feature.hud.autoskip.AutoPickupPowerPolicy
+        val paused = com.noir.lynx.feature.hud.autoskip.GenshinSkipRunner.SkipMode.PAUSED
+        val auto = com.noir.lynx.feature.hud.autoskip.GenshinSkipRunner.SkipMode.AUTO
+
+        // Pause-Sync keeps PAUSED at 0% background work by default
+        assertFalse(policy.shouldKeepLoopAliveInPaused(isEnabled = true, autoPickupEnabled = true, pauseWithOverlay = true))
+        assertTrue(policy.shouldKeepLoopAliveInPaused(isEnabled = true, autoPickupEnabled = true, pauseWithOverlay = false))
+        assertFalse(policy.shouldKeepLoopAliveInPaused(isEnabled = true, autoPickupEnabled = false, pauseWithOverlay = false))
+
+        // Touch-Yield suppresses pickup probes & taps whenever player touches joystick or attacks
+        assertTrue(policy.shouldSkipPickupScan(autoPickupEnabled = true, touchYieldEnabled = true, isTouchingOrRecent = true))
+        assertFalse(policy.shouldSkipPickupScan(autoPickupEnabled = true, touchYieldEnabled = true, isTouchingOrRecent = false))
+        assertFalse(policy.shouldSkipPickupScan(autoPickupEnabled = true, touchYieldEnabled = false, isTouchingOrRecent = true))
+
+        // Standby cadence relaxes during touch/battle and backs off cleanly when stationary with no loot
+        assertEquals(1800L, policy.computeStandbyDelayMs(paused, true, true, true, 0))
+        assertEquals(700L, policy.computeStandbyDelayMs(paused, true, true, false, 1))
+        assertEquals(3000L, policy.computeStandbyDelayMs(paused, true, true, false, 15))
+        assertEquals(1400L, policy.computeStandbyDelayMs(auto, true, true, true, 1))
+        assertEquals(2000L, policy.computeStandbyDelayMs(auto, true, true, true, 5))
+        assertEquals(650L, policy.computeStandbyDelayMs(auto, true, true, false, 1))
+        assertEquals(2600L, policy.computeStandbyDelayMs(auto, true, true, false, 15))
+
+        assertEquals(480L, policy.computePostPickupCooldownMs(collectAllTapped = true))
+        assertEquals(220L, policy.computePostPickupCooldownMs(collectAllTapped = false))
+    }
 }

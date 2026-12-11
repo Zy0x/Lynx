@@ -43,6 +43,8 @@ data class HudPreferences(
     val autoSkipChoiceRank: Int = 1,
     val autoPickupEnabled: Boolean = false,
     val autoPickupCollectAll: Boolean = true,
+    val autoPickupTouchYield: Boolean = true,
+    val autoPickupPauseWithOverlay: Boolean = true,
     val autoSkipNarration: Boolean = true,
     val autoSkipHaptic: Boolean = true,
     val autoSkipManualTimeoutSec: Int = 60,
@@ -102,6 +104,8 @@ class HudPreferencesStore(context: Context) {
         }
         val autoPickupEnabled = prefs.getBoolean("hud_autoskip_auto_pickup", false)
         val autoPickupCollectAll = prefs.getBoolean("hud_autoskip_pickup_collect_all", true)
+        val autoPickupTouchYield = prefs.getBoolean("hud_autoskip_pickup_touch_yield", true)
+        val autoPickupPauseWithOverlay = prefs.getBoolean("hud_autoskip_pickup_pause_with_overlay", true)
         val autoSkipNarration = prefs.getBoolean("hud_autoskip_narration", true)
         val autoSkipHaptic = prefs.getBoolean("hud_autoskip_haptic", true)
         val autoSkipManualTimeout = prefs.getInt("hud_autoskip_manual_timeout_sec", 60).coerceIn(15, 300)
@@ -129,6 +133,7 @@ class HudPreferencesStore(context: Context) {
         return HudPreferences(
             pinned, selected, floating, engine, preset, wPct, hPct, dock, sizes,
             autoSkip, autoSkipSpeed, autoSkipBottom, autoSkipChoiceRank, autoPickupEnabled, autoPickupCollectAll,
+            autoPickupTouchYield, autoPickupPauseWithOverlay,
             autoSkipNarration, autoSkipHaptic, autoSkipManualTimeout, autoSkipCustomPackages,
             glowEnabled, glowColorIndex, floatingMaxWindows, floatingShowToolbar,
             touchEsports, touchSampling, netTurbo, netCellular, netTcp,
@@ -242,6 +247,14 @@ class HudPreferencesStore(context: Context) {
 
     fun setAutoPickupCollectAll(enabled: Boolean) {
         prefs.edit().putBoolean("hud_autoskip_pickup_collect_all", enabled).apply()
+    }
+
+    fun setAutoPickupTouchYield(enabled: Boolean) {
+        prefs.edit().putBoolean("hud_autoskip_pickup_touch_yield", enabled).apply()
+    }
+
+    fun setAutoPickupPauseWithOverlay(enabled: Boolean) {
+        prefs.edit().putBoolean("hud_autoskip_pickup_pause_with_overlay", enabled).apply()
     }
 
     fun setAutoSkipNarration(enabled: Boolean) {

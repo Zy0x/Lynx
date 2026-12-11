@@ -10,14 +10,73 @@ import android.os.VibratorManager
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.io.BufferedInputStream
+import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.CoroutineContext
 import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Ultra-low overhead, lag-free Dialogue Auto-Skip Runner.
+ * Pure power/anti-conflict cadence policy for Auto-Pickup and Auto-Skip.
+ */
+internal object AutoPickupPowerPolicy {
+    fun shouldKeepLoopAliveInPaused(
+        isEnabled: Boolean,
+        autoPickupEnabled: Boolean,
+        pauseWithOverlay: Boolean
+    ): Boolean = isEnabled && autoPickupEnabled && !pauseWithOverlay
+
+    fun shouldSkipPickupScan(
+        autoPickupEnabled: Boolean,
+        touchYieldEnabled: Boolean,
+        isTouchingOrRecent: Boolean
+    ): Boolean = autoPickupEnabled && touchYieldEnabled && isTouchingOrRecent
+
+    fun computeStandbyDelayMs(
+        mode: GenshinSkipRunner.SkipMode,
+        autoPickupEnabled: Boolean,
+        touchYieldEnabled: Boolean,
+        isTouchingOrRecent: Boolean,
+        consecutiveInactiveCount: Int
+    ): Long {
+        if (mode == GenshinSkipRunner.SkipMode.PAUSED) {
+            return if (touchYieldEnabled && isTouchingOrRecent) {
+                1800L
+            } else {
+                when {
+                    consecutiveInactiveCount <= 2 -> 700L
+                    consecutiveInactiveCount <= 6 -> 1300L
+                    consecutiveInactiveCount <= 12 -> 2200L
+                    else -> 3000L
+                }
+            }
+        }
+        return if (touchYieldEnabled && isTouchingOrRecent) {
+            if (consecutiveInactiveCount <= 3) 1400L else 2000L
+        } else if (autoPickupEnabled) {
+            when {
+                consecutiveInactiveCount <= 2 -> 650L
+                consecutiveInactiveCount <= 6 -> 1200L
+                consecutiveInactiveCount <= 12 -> 2000L
+                else -> 2600L
+            }
+        } else {
+            when {
+                consecutiveInactiveCount <= 2 -> 350L
+                consecutiveInactiveCount <= 6 -> 800L
+                consecutiveInactiveCount <= 12 -> 1500L
+                else -> 2400L
+            }
+        }
+    }
+
+    fun computePostPickupCooldownMs(collectAllTapped: Boolean): Long =
+        if (collectAllTapped) 480L else 220L
+}
+
+/**
+ * Ultra-low overhead, lag-free Dialogue Auto-Skip & Auto-Pickup Runner.
  * Supports 3 discrete operational modes:
  * - [SkipMode.PAUSED]: Zero taps, 100% player control for combat & navigation.
  * - [SkipMode.AUTO]: Scene-Aware Auto-Skip using 2D structural dialogue disc-pair recognition.
@@ -45,6 +104,8 @@ class GenshinSkipRunner(
         private const val TOUCH_CLICK_COOLDOWN_MS = 120L
         private const val TOUCH_RELEASE_COOLDOWN_MS = 320L
         private const val OVERLAY_TOUCH_FAILSAFE_MS = 4500L
+        private const val PICKUP_TOUCH_QUIET_MS = 220L
+        private const val PICKUP_PRE_TAP_QUIET_MS = 160L
     }
 
     private val modeState = MutableStateFlow(SkipMode.PAUSED)
@@ -84,6 +145,12 @@ class GenshinSkipRunner(
     var autoPickupCollectAll: Boolean = true
 
     @Volatile
+    var autoPickupTouchYield: Boolean = true
+
+    @Volatile
+    var autoPickupPauseWithOverlay: Boolean = true
+
+    @Volatile
     var screenWidth: Int = 2460
 
     @Volatile
@@ -115,6 +182,8 @@ class GenshinSkipRunner(
 
     private val overlayRects = ConcurrentHashMap<String, GenshinSkipEngine.OverlayRect>()
     private val tapPipe = RootTapPipeClient(scope)
+    private val frameProbe = RootFrameProbeClient(scope)
+    private val touchWatcher = RootTouchWatcher(scope)
 
     // Reusable zero-GC vision scratch buffers (released immediately on full idle/stop)
     private val reusableHeaderBuf = ByteArray(16)
@@ -136,19 +205,29 @@ class GenshinSkipRunner(
     private val tapJobGeneration = AtomicLong(0L)
     private val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
 
+    private fun syncTouchWatcherState() {
+        val activeLoop = tapJob?.isActive == true
+        val needTouchWatcher = activeLoop && isEnabled && autoPickupEnabled && autoPickupTouchYield &&
+            (modeState.value != SkipMode.PAUSED || !autoPickupPauseWithOverlay)
+        if (needTouchWatcher) touchWatcher.start() else touchWatcher.stop()
+    }
+
     private fun launchTapLoop() {
         val gen = tapJobGeneration.incrementAndGet()
         tapJob?.cancel()
         tapJob = scope.launch(Dispatchers.IO) { runTapLoop(gen) }
+        syncTouchWatcherState()
     }
 
     private fun cancelTapLoop() {
         tapJobGeneration.incrementAndGet()
         pickingUpState.value = false
         executingState.value = false
+        touchWatcher.stop()
         tapJob?.cancel()
         tapJob = null
         tapPipe.closeAsync()
+        frameProbe.closeAsync()
         releaseVisionBuffers()
     }
 
@@ -174,7 +253,9 @@ class GenshinSkipRunner(
         customPackages: Set<String> = emptySet(),
         choiceRank: Int = if (targetChoiceBottom) 0 else 1,
         autoPickupEnabled: Boolean = false,
-        autoPickupCollectAll: Boolean = true
+        autoPickupCollectAll: Boolean = true,
+        autoPickupTouchYield: Boolean = true,
+        autoPickupPauseWithOverlay: Boolean = true
     ) {
         this.currentForegroundPackage = pkg
         this.isHudOpen = isHudOpen
@@ -186,6 +267,8 @@ class GenshinSkipRunner(
         this.choiceRank = choiceRank.coerceIn(0, 5)
         this.autoPickupEnabled = autoPickupEnabled
         this.autoPickupCollectAll = autoPickupCollectAll
+        this.autoPickupTouchYield = autoPickupTouchYield
+        this.autoPickupPauseWithOverlay = autoPickupPauseWithOverlay
         this.skipNarrationScreens = skipNarrationScreens
         this.hapticEnabled = hapticEnabled
         this.manualTimeoutSec = manualTimeoutSec.coerceIn(15, 300)
@@ -195,16 +278,23 @@ class GenshinSkipRunner(
             executingState.value = false
             pickingUpState.value = false
         }
+        val keepPausedLoop = AutoPickupPowerPolicy.shouldKeepLoopAliveInPaused(
+            isEnabled = enabled,
+            autoPickupEnabled = autoPickupEnabled,
+            pauseWithOverlay = autoPickupPauseWithOverlay
+        )
         if (!enabled) {
             if (modeState.value != SkipMode.PAUSED) {
                 setMode(SkipMode.PAUSED)
             } else {
                 cancelTapLoop()
             }
-        } else if (autoPickupEnabled && modeState.value == SkipMode.PAUSED && tapJob?.isActive != true) {
+        } else if (keepPausedLoop && modeState.value == SkipMode.PAUSED && tapJob?.isActive != true) {
             launchTapLoop()
-        } else if (!autoPickupEnabled && modeState.value == SkipMode.PAUSED && tapJob?.isActive == true) {
+        } else if (!keepPausedLoop && modeState.value == SkipMode.PAUSED && tapJob?.isActive == true) {
             cancelTapLoop()
+        } else {
+            syncTouchWatcherState()
         }
     }
 
@@ -250,7 +340,7 @@ class GenshinSkipRunner(
 
     /** Returns true when an overlay ACTION_CANCEL closely coincides with an injected synthetic tap. */
     fun shouldRecoverCancelledTap(windowMs: Long = 280L): Boolean {
-        if (modeState.value == SkipMode.PAUSED && !autoPickupEnabled) return false
+        if (modeState.value == SkipMode.PAUSED && (!autoPickupEnabled || autoPickupPauseWithOverlay)) return false
         val now = SystemClock.uptimeMillis()
         return tapPipe.tapInFlight ||
             (now - tapPipe.lastTapEndedMs) in 0L..windowMs ||
@@ -279,7 +369,12 @@ class GenshinSkipRunner(
     }
 
     private fun shouldSuppressTappingNow(): Boolean {
-        val hasActiveWork = modeState.value != SkipMode.PAUSED || autoPickupEnabled
+        val keepInPaused = AutoPickupPowerPolicy.shouldKeepLoopAliveInPaused(
+            isEnabled = isEnabled,
+            autoPickupEnabled = autoPickupEnabled,
+            pauseWithOverlay = autoPickupPauseWithOverlay
+        )
+        val hasActiveWork = modeState.value != SkipMode.PAUSED || keepInPaused
         return shouldSuppressAutomationBase() || !hasActiveWork
     }
 
@@ -319,7 +414,12 @@ class GenshinSkipRunner(
     }
 
     fun setMode(mode: SkipMode) {
-        if (modeState.value == mode && (tapJob?.isActive == true || (mode == SkipMode.PAUSED && !autoPickupEnabled))) return
+        val keepPausedLoop = AutoPickupPowerPolicy.shouldKeepLoopAliveInPaused(
+            isEnabled = isEnabled,
+            autoPickupEnabled = autoPickupEnabled,
+            pauseWithOverlay = autoPickupPauseWithOverlay
+        )
+        if (modeState.value == mode && (tapJob?.isActive == true || (mode == SkipMode.PAUSED && !keepPausedLoop))) return
         modeState.value = mode
         when (mode) {
             SkipMode.PAUSED -> {
@@ -327,10 +427,12 @@ class GenshinSkipRunner(
                 pausedState.value = true
                 executingState.value = false
                 pickingUpState.value = false
-                if (!isEnabled || !autoPickupEnabled) {
+                if (!keepPausedLoop) {
                     cancelTapLoop()
                 } else if (tapJob?.isActive != true) {
                     launchTapLoop()
+                } else {
+                    syncTouchWatcherState()
                 }
                 triggerHaptic(25L)
             }
@@ -340,6 +442,8 @@ class GenshinSkipRunner(
                 executingState.value = false
                 if (tapJob?.isActive != true) {
                     launchTapLoop()
+                } else {
+                    syncTouchWatcherState()
                 }
                 triggerHaptic(30L)
             }
@@ -349,6 +453,8 @@ class GenshinSkipRunner(
                 executingState.value = true
                 if (tapJob?.isActive != true) {
                     launchTapLoop()
+                } else {
+                    syncTouchWatcherState()
                 }
                 triggerHaptic(45L)
             }
@@ -367,10 +473,16 @@ class GenshinSkipRunner(
         } catch (_: Throwable) {}
     }
 
-    private suspend fun readExactBytesRange(stream: BufferedInputStream, target: ByteArray, offset: Int, length: Int): Int {
+    private fun readExactStreamRange(
+        stream: InputStream,
+        target: ByteArray,
+        offset: Int,
+        length: Int,
+        callerCtx: CoroutineContext
+    ): Int {
         var total = 0
         while (total < length) {
-            currentCoroutineContext().ensureActive()
+            if (!callerCtx.isActive) throw CancellationException()
             val r = stream.read(target, offset + total, length - total)
             if (r <= 0) break
             total += r
@@ -378,13 +490,18 @@ class GenshinSkipRunner(
         return total
     }
 
-    private suspend fun readExactBytes(stream: BufferedInputStream, target: ByteArray): Int =
-        readExactBytesRange(stream, target, 0, target.size)
+    private fun readExactStream(stream: InputStream, target: ByteArray, callerCtx: CoroutineContext): Int =
+        readExactStreamRange(stream, target, 0, target.size, callerCtx)
 
-    private suspend fun skipExactBytes(stream: BufferedInputStream, bytesToSkip: Long, scratch: ByteArray): Boolean {
+    private fun skipExactStreamBytes(
+        stream: InputStream,
+        bytesToSkip: Long,
+        scratch: ByteArray,
+        callerCtx: CoroutineContext
+    ): Boolean {
         var skipped = 0L
         while (skipped < bytesToSkip) {
-            currentCoroutineContext().ensureActive()
+            if (!callerCtx.isActive) throw CancellationException()
             val toRead = minOf(scratch.size.toLong(), bytesToSkip - skipped).toInt()
             val r = stream.read(scratch, 0, toRead)
             if (r <= 0) return false
@@ -394,161 +511,163 @@ class GenshinSkipRunner(
     }
 
     suspend fun probeFrame(includeMidScan: Boolean = true): GenshinSkipEngine.FrameVisionResult = withContext(Dispatchers.IO) {
+        val callerCtx = currentCoroutineContext()
         val prevPriority = runCatching {
             android.os.Process.getThreadPriority(android.os.Process.myTid())
         }.getOrNull()
         runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND) }
-        var proc: Process? = null
         try {
-            val suBin = com.noir.lynx.data.LynxRepository.getSuBinary()
-            proc = ProcessBuilder(suBin, "-c", "exec nice -n 10 screencap").start()
-            val stream = BufferedInputStream(proc.inputStream, 65536)
-
-            val headerBuf = reusableHeaderBuf
-            if (readExactBytes(stream, headerBuf) < 16) {
-                return@withContext GenshinSkipEngine.FrameVisionResult(
-                    GenshinSkipEngine.SceneClassification(GenshinSkipEngine.SceneType.UNKNOWN, 0f, 0, 0, 0f, 0f)
-                )
-            }
-
-            val parsedHeader = GenshinSkipEngine.parseScreencapHeader(headerBuf)
-            val frameW = parsedHeader?.width ?: max(screenWidth, screenHeight).coerceAtLeast(1280)
-            val frameH = parsedHeader?.height ?: min(screenWidth, screenHeight).coerceAtLeast(720)
-            val isBgra = parsedHeader?.isBgra == true
-
-            if (frameW < frameH) {
-                return@withContext GenshinSkipEngine.FrameVisionResult(
-                    GenshinSkipEngine.SceneClassification(GenshinSkipEngine.SceneType.OPEN_WORLD, 0.95f, 0, 0, 0f, 0f)
-                )
-            }
-
-            // 1. Read upper header band (y = 0..100*s) once for both legacy disc geometry and V5 opacity/NPC checks
-            val hdrOpacitySpec = GenshinSkipEngine.calculateHeaderOpacityBand(frameW, frameH)
-            val hdrFullBuf = reusableHeaderFullBuf?.takeIf { it.size == hdrOpacitySpec.bandBytes }
-                ?: ByteArray(hdrOpacitySpec.bandBytes).also { reusableHeaderFullBuf = it }
-            if (readExactBytes(stream, hdrFullBuf) < hdrFullBuf.size) {
-                return@withContext GenshinSkipEngine.FrameVisionResult(
-                    GenshinSkipEngine.SceneClassification(GenshinSkipEngine.SceneType.UNKNOWN, 0f, 0, 0, 0f, 0f)
-                )
-            }
-
-            val bandSpec = GenshinSkipEngine.calculateDialogueHeaderBand(frameW, frameH)
-            val topBuf = reusableTopBandBuf?.takeIf { it.size == bandSpec.bandBytes }
-                ?: ByteArray(bandSpec.bandBytes).also { reusableTopBandBuf = it }
-            val topSrcOffset = (bandSpec.bandStartByte - hdrOpacitySpec.bandStartByte).toInt().coerceAtLeast(0)
-            val topCopyLen = min(topBuf.size, hdrFullBuf.size - topSrcOffset)
-            if (topCopyLen > 0) {
-                System.arraycopy(hdrFullBuf, topSrcOffset, topBuf, 0, topCopyLen)
-            }
-
-            val bandMetrics = GenshinSkipEngine.evaluateDialogueHeaderBand(topBuf, bandSpec, isBgra = isBgra)
-            val headerOpacity = GenshinSkipEngine.evaluateHeaderOpacity(hdrFullBuf, hdrOpacitySpec, isBgra = isBgra)
-
-            if (!bandMetrics.isConfirmedDialogue && bandMetrics.whiteRatio > 0.95f) {
-                return@withContext GenshinSkipEngine.FrameVisionResult(
-                    GenshinSkipEngine.SceneClassification(
-                        GenshinSkipEngine.SceneType.WHITE_LOADING,
-                        0.99f,
-                        bandMetrics.peakDiscCreamMatches,
-                        0,
-                        bandMetrics.blackRatio,
-                        bandMetrics.whiteRatio
+            val result = frameProbe.captureFrame { stream ->
+                val headerBuf = reusableHeaderBuf
+                if (readExactStream(stream, headerBuf, callerCtx) < 16) {
+                    return@captureFrame GenshinSkipEngine.FrameVisionResult(
+                        GenshinSkipEngine.SceneClassification(GenshinSkipEngine.SceneType.UNKNOWN, 0f, 0, 0, 0f, 0f)
                     )
-                )
-            }
+                }
 
-            // Early fast-exit NPC service menu detection before reading mid/bottom frame slices
-            if (headerOpacity.isAsymmetricNpcServiceMenu) {
-                return@withContext GenshinSkipEngine.FrameVisionResult(
-                    GenshinSkipEngine.SceneClassification(
-                        GenshinSkipEngine.SceneType.NPC_SERVICE_MENU,
-                        0.98f,
-                        bandMetrics.peakDiscCreamMatches,
-                        0,
-                        bandMetrics.blackRatio,
-                        bandMetrics.whiteRatio
+                val parsedHeader = GenshinSkipEngine.parseScreencapHeader(headerBuf)
+                val frameW = parsedHeader?.width ?: max(screenWidth, screenHeight).coerceAtLeast(1280)
+                val frameH = parsedHeader?.height ?: min(screenWidth, screenHeight).coerceAtLeast(720)
+                val isBgra = parsedHeader?.isBgra == true
+
+                if (frameW < frameH) {
+                    return@captureFrame GenshinSkipEngine.FrameVisionResult(
+                        GenshinSkipEngine.SceneClassification(GenshinSkipEngine.SceneType.OPEN_WORLD, 0.95f, 0, 0, 0f, 0f)
                     )
+                }
+
+                // 1. Read upper header band (y = 0..100*s) once for both legacy disc geometry and V5 opacity/NPC checks
+                val hdrOpacitySpec = GenshinSkipEngine.calculateHeaderOpacityBand(frameW, frameH)
+                val hdrFullBuf = reusableHeaderFullBuf?.takeIf { it.size == hdrOpacitySpec.bandBytes }
+                    ?: ByteArray(hdrOpacitySpec.bandBytes).also { reusableHeaderFullBuf = it }
+                if (readExactStream(stream, hdrFullBuf, callerCtx) < hdrFullBuf.size) {
+                    return@captureFrame GenshinSkipEngine.FrameVisionResult(
+                        GenshinSkipEngine.SceneClassification(GenshinSkipEngine.SceneType.UNKNOWN, 0f, 0, 0, 0f, 0f)
+                    )
+                }
+
+                val bandSpec = GenshinSkipEngine.calculateDialogueHeaderBand(frameW, frameH)
+                val topBuf = reusableTopBandBuf?.takeIf { it.size == bandSpec.bandBytes }
+                    ?: ByteArray(bandSpec.bandBytes).also { reusableTopBandBuf = it }
+                val topSrcOffset = (bandSpec.bandStartByte - hdrOpacitySpec.bandStartByte).toInt().coerceAtLeast(0)
+                val topCopyLen = min(topBuf.size, hdrFullBuf.size - topSrcOffset)
+                if (topCopyLen > 0) {
+                    System.arraycopy(hdrFullBuf, topSrcOffset, topBuf, 0, topCopyLen)
+                }
+
+                val bandMetrics = GenshinSkipEngine.evaluateDialogueHeaderBand(topBuf, bandSpec, isBgra = isBgra)
+                val headerOpacity = GenshinSkipEngine.evaluateHeaderOpacity(hdrFullBuf, hdrOpacitySpec, isBgra = isBgra)
+
+                if (!bandMetrics.isConfirmedDialogue && bandMetrics.whiteRatio > 0.95f) {
+                    return@captureFrame GenshinSkipEngine.FrameVisionResult(
+                        GenshinSkipEngine.SceneClassification(
+                            GenshinSkipEngine.SceneType.WHITE_LOADING,
+                            0.99f,
+                            bandMetrics.peakDiscCreamMatches,
+                            0,
+                            bandMetrics.blackRatio,
+                            bandMetrics.whiteRatio
+                        )
+                    )
+                }
+
+                // Early fast-exit NPC service menu detection before reading mid/bottom frame slices
+                if (headerOpacity.isAsymmetricNpcServiceMenu) {
+                    return@captureFrame GenshinSkipEngine.FrameVisionResult(
+                        GenshinSkipEngine.SceneClassification(
+                            GenshinSkipEngine.SceneType.NPC_SERVICE_MENU,
+                            0.98f,
+                            bandMetrics.peakDiscCreamMatches,
+                            0,
+                            bandMetrics.blackRatio,
+                            bandMetrics.whiteRatio
+                        )
+                    )
+                }
+
+                // Determine whether mid-band pixels are needed (dialogue choice scan OR stationary open-world pickup scan)
+                val skipBuf = reusableSkipBuf ?: ByteArray(65536).also { reusableSkipBuf = it }
+                val uiScaleH = min(frameH.toFloat(), frameW.toFloat() * 9f / 16f)
+                val scaleSq = max(0.45f, (uiScaleH / 1080f) * (uiScaleH / 1080f))
+                val headerLooksDialogue = headerOpacity.dimmedDiscCount >= 4 ||
+                    (headerOpacity.autoCreamPixels >= (700f * scaleSq).toInt() &&
+                        (bandMetrics.isConfirmedDialogue || bandMetrics.discCount >= 3))
+
+                val midSpec = GenshinSkipEngine.calculateMidSceneBand(frameW, frameH)
+                val bottomSpec = GenshinSkipEngine.calculateExpandedBottomSceneBand(frameW, frameH)
+
+                val needMidBytes = headerLooksDialogue || (includeMidScan && autoPickupEnabled)
+                var midBuf: ByteArray? = null
+                var streamBytePos = hdrOpacitySpec.bandEndByte
+                if (needMidBytes) {
+                    val skipToMid = (midSpec.bandStartByte - streamBytePos).coerceAtLeast(0L)
+                    if (!skipExactStreamBytes(stream, skipToMid, skipBuf, callerCtx)) {
+                        return@captureFrame GenshinSkipEngine.FrameVisionResult(
+                            GenshinSkipEngine.SceneClassification(GenshinSkipEngine.SceneType.OPEN_WORLD, 0.90f, 0, 0, 0f, 0f)
+                        )
+                    }
+                    val allocatedMid = reusableMidBandBuf?.takeIf { it.size == midSpec.bandBytes }
+                        ?: ByteArray(midSpec.bandBytes).also { reusableMidBandBuf = it }
+                    if (readExactStream(stream, allocatedMid, callerCtx) < allocatedMid.size) {
+                        return@captureFrame GenshinSkipEngine.FrameVisionResult(
+                            GenshinSkipEngine.SceneClassification(GenshinSkipEngine.SceneType.OPEN_WORLD, 0.90f, 0, 0, 0f, 0f)
+                        )
+                    }
+                    midBuf = allocatedMid
+                    streamBytePos = midSpec.bandEndByte
+                }
+
+                // 3. Expanded bottom band (68%..97.2% H): reuses overlapping rows (68%..74%) from midBuf so stream never underflows
+                val bottomBuf = reusableBottomBandBuf?.takeIf { it.size == bottomSpec.bandBytes }
+                    ?: ByteArray(bottomSpec.bandBytes).also { reusableBottomBandBuf = it }
+                val bottomOk = GenshinSkipEngine.assembleBottomBandFromStream(
+                    currentStreamBytePos = streamBytePos,
+                    midBuf = midBuf,
+                    midSpec = midSpec,
+                    bottomSpec = bottomSpec,
+                    bottomBuf = bottomBuf,
+                    skipBytes = { bytes -> skipExactStreamBytes(stream, bytes, skipBuf, callerCtx) },
+                    readInto = { target, offset, len -> readExactStreamRange(stream, target, offset, len, callerCtx) }
                 )
-            }
-
-            // Determine whether mid-band pixels are needed (dialogue choice scan OR open-world pickup scan)
-            val skipBuf = reusableSkipBuf ?: ByteArray(65536).also { reusableSkipBuf = it }
-            val uiScaleH = min(frameH.toFloat(), frameW.toFloat() * 9f / 16f)
-            val scaleSq = max(0.45f, (uiScaleH / 1080f) * (uiScaleH / 1080f))
-            val headerLooksDialogue = headerOpacity.dimmedDiscCount >= 4 ||
-                (headerOpacity.autoCreamPixels >= (700f * scaleSq).toInt() &&
-                    (bandMetrics.isConfirmedDialogue || bandMetrics.discCount >= 3))
-
-            val midSpec = GenshinSkipEngine.calculateMidSceneBand(frameW, frameH)
-            val bottomSpec = GenshinSkipEngine.calculateExpandedBottomSceneBand(frameW, frameH)
-
-            val needMidBytes = includeMidScan && (autoPickupEnabled || headerLooksDialogue)
-            var midBuf: ByteArray? = null
-            var streamBytePos = hdrOpacitySpec.bandEndByte
-            if (needMidBytes) {
-                val skipToMid = (midSpec.bandStartByte - streamBytePos).coerceAtLeast(0L)
-                if (!skipExactBytes(stream, skipToMid, skipBuf)) {
-                    return@withContext GenshinSkipEngine.FrameVisionResult(
+                if (!bottomOk) {
+                    return@captureFrame GenshinSkipEngine.FrameVisionResult(
                         GenshinSkipEngine.SceneClassification(GenshinSkipEngine.SceneType.OPEN_WORLD, 0.90f, 0, 0, 0f, 0f)
                     )
                 }
-                val allocatedMid = reusableMidBandBuf?.takeIf { it.size == midSpec.bandBytes }
-                    ?: ByteArray(midSpec.bandBytes).also { reusableMidBandBuf = it }
-                if (readExactBytes(stream, allocatedMid) < allocatedMid.size) {
-                    return@withContext GenshinSkipEngine.FrameVisionResult(
-                        GenshinSkipEngine.SceneClassification(GenshinSkipEngine.SceneType.OPEN_WORLD, 0.90f, 0, 0, 0f, 0f)
-                    )
-                }
-                midBuf = allocatedMid
-                streamBytePos = midSpec.bandEndByte
-            }
 
-            // 3. Expanded bottom band (68%..97.2% H): reuses overlapping rows (68%..74%) from midBuf so stream never underflows
-            val bottomBuf = reusableBottomBandBuf?.takeIf { it.size == bottomSpec.bandBytes }
-                ?: ByteArray(bottomSpec.bandBytes).also { reusableBottomBandBuf = it }
-            val bottomOk = GenshinSkipEngine.assembleBottomBandFromStream(
-                currentStreamBytePos = streamBytePos,
-                midBuf = midBuf,
-                midSpec = midSpec,
-                bottomSpec = bottomSpec,
-                bottomBuf = bottomBuf,
-                skipBytes = { bytes -> skipExactBytes(stream, bytes, skipBuf) },
-                readInto = { target, offset, len -> readExactBytesRange(stream, target, offset, len) }
-            )
-            if (!bottomOk) {
-                return@withContext GenshinSkipEngine.FrameVisionResult(
-                    GenshinSkipEngine.SceneClassification(GenshinSkipEngine.SceneType.OPEN_WORLD, 0.90f, 0, 0, 0f, 0f)
+                val bottomMetrics = GenshinSkipEngine.evaluateBottomSceneBand(bottomBuf, bottomSpec, isBgra = isBgra)
+                val bottomAnchor = GenshinSkipEngine.evaluateBottomDialogueAnchor(bottomBuf, bottomSpec, isBgra = isBgra)
+                val classification = GenshinSkipEngine.classifySceneV5(
+                    frameWidth = frameW,
+                    frameHeight = frameH,
+                    headerMetrics = bandMetrics,
+                    headerOpacity = headerOpacity,
+                    bottomMetrics = bottomMetrics,
+                    bottomAnchor = bottomAnchor
                 )
-            }
 
-            val bottomMetrics = GenshinSkipEngine.evaluateBottomSceneBand(bottomBuf, bottomSpec, isBgra = isBgra)
-            val bottomAnchor = GenshinSkipEngine.evaluateBottomDialogueAnchor(bottomBuf, bottomSpec, isBgra = isBgra)
-            val classification = GenshinSkipEngine.classifySceneV5(
-                frameWidth = frameW,
-                frameHeight = frameH,
-                headerMetrics = bandMetrics,
-                headerOpacity = headerOpacity,
-                bottomMetrics = bottomMetrics,
-                bottomAnchor = bottomAnchor
+                val choices = if (classification.sceneType == GenshinSkipEngine.SceneType.STANDARD_DIALOGUE && midBuf != null) {
+                    GenshinChoiceAndPickupVision.evaluateDialogueChoices(midBuf, midSpec, isBgra = isBgra)
+                } else {
+                    GenshinChoiceAndPickupVision.ChoiceScanResult(emptyList())
+                }
+
+                val pickups = if (includeMidScan &&
+                    classification.sceneType == GenshinSkipEngine.SceneType.OPEN_WORLD &&
+                    bottomMetrics.hasOpenWorldHpBar &&
+                    autoPickupEnabled &&
+                    midBuf != null
+                ) {
+                    GenshinChoiceAndPickupVision.evaluateOpenWorldPickups(midBuf, midSpec, isBgra = isBgra)
+                } else {
+                    GenshinChoiceAndPickupVision.PickupScanResult(emptyList(), 0)
+                }
+
+                GenshinSkipEngine.FrameVisionResult(classification, choices, pickups)
+            }
+            return@withContext result ?: GenshinSkipEngine.FrameVisionResult(
+                GenshinSkipEngine.SceneClassification(GenshinSkipEngine.SceneType.UNKNOWN, 0f, 0, 0, 0f, 0f)
             )
-
-            val choices = if (classification.sceneType == GenshinSkipEngine.SceneType.STANDARD_DIALOGUE && midBuf != null) {
-                GenshinChoiceAndPickupVision.evaluateDialogueChoices(midBuf, midSpec, isBgra = isBgra)
-            } else {
-                GenshinChoiceAndPickupVision.ChoiceScanResult(emptyList())
-            }
-
-            val pickups = if (classification.sceneType == GenshinSkipEngine.SceneType.OPEN_WORLD &&
-                bottomMetrics.hasOpenWorldHpBar &&
-                autoPickupEnabled &&
-                midBuf != null
-            ) {
-                GenshinChoiceAndPickupVision.evaluateOpenWorldPickups(midBuf, midSpec, isBgra = isBgra)
-            } else {
-                GenshinChoiceAndPickupVision.PickupScanResult(emptyList(), 0)
-            }
-
-            return@withContext GenshinSkipEngine.FrameVisionResult(classification, choices, pickups)
         } catch (ce: CancellationException) {
             throw ce
         } catch (_: Throwable) {
@@ -556,7 +675,6 @@ class GenshinSkipRunner(
                 GenshinSkipEngine.SceneClassification(GenshinSkipEngine.SceneType.UNKNOWN, 0f, 0, 0, 0f, 0f)
             )
         } finally {
-            runCatching { proc?.destroy() }
             if (prevPriority != null) {
                 runCatching { android.os.Process.setThreadPriority(prevPriority) }
             }
@@ -576,20 +694,34 @@ class GenshinSkipRunner(
     }
 
     /**
-     * Waits up to [durationMs] while aborting promptly if an overlay touch, HUD open,
-     * or PAUSED state transition interrupts tapping.
+     * Waits up to [durationMs] while aborting promptly on overlay touch/HUD open, and optionally
+     * waking right after a physical finger lift + quiet settle so Auto-Pickup never fights the joystick.
      */
-    private suspend fun awaitWithTouchShield(durationMs: Long, sliceMs: Long = 25L): Boolean {
+    private suspend fun awaitStandbyWait(
+        durationMs: Long,
+        wakeOnTouchLift: Boolean = false,
+        sliceMs: Long = 100L
+    ): Boolean {
         var remaining = durationMs.coerceAtLeast(0L)
         val step = sliceMs.coerceAtLeast(25L)
+        val startLiftGen = touchWatcher.touchLiftGeneration.value
         while (remaining > 0L && currentCoroutineContext().isActive) {
             if (shouldSuppressTappingNow()) return false
+            if (wakeOnTouchLift &&
+                touchWatcher.touchLiftGeneration.value != startLiftGen &&
+                touchWatcher.isQuietAfterTouch(PICKUP_TOUCH_QUIET_MS)
+            ) {
+                return !shouldSuppressTappingNow() && currentCoroutineContext().isActive
+            }
             val slice = min(step, remaining)
             delay(slice)
             remaining -= slice
         }
         return !shouldSuppressTappingNow() && currentCoroutineContext().isActive
     }
+
+    private suspend fun awaitWithTouchShield(durationMs: Long, sliceMs: Long = 25L): Boolean =
+        awaitStandbyWait(durationMs = durationMs, wakeOnTouchLift = false, sliceMs = sliceMs)
 
     private suspend fun runTapLoop(myGeneration: Long) {
         val maxContinuousManualMs = (manualTimeoutSec.coerceIn(15, 300) * 1000L)
@@ -602,7 +734,8 @@ class GenshinSkipRunner(
         val tapBin = if (Build.VERSION.SDK_INT >= 29) "cmd input tap" else "input tap"
 
         try {
-            while ((modeState.value != SkipMode.PAUSED || (isEnabled && autoPickupEnabled)) &&
+            while ((modeState.value != SkipMode.PAUSED ||
+                    AutoPickupPowerPolicy.shouldKeepLoopAliveInPaused(isEnabled, autoPickupEnabled, autoPickupPauseWithOverlay)) &&
                 currentCoroutineContext().isActive
             ) {
                 if (shouldSuppressTappingNow()) {
@@ -624,10 +757,35 @@ class GenshinSkipRunner(
                 val effSpeed = speedMs.coerceAtLeast(45L)
                 val estCycleMs = max(effSpeed, EST_TAP_EXEC_MS + MIN_INTER_TAP_GAP_MS)
                 var directPickupTap: GenshinSkipEngine.TapTarget? = null
+                var collectAllTapped = false
 
-                if (current == SkipMode.AUTO || (current == SkipMode.PAUSED && autoPickupEnabled)) {
+                if (current == SkipMode.AUTO ||
+                    (current == SkipMode.PAUSED &&
+                        AutoPickupPowerPolicy.shouldKeepLoopAliveInPaused(isEnabled, autoPickupEnabled, autoPickupPauseWithOverlay))
+                ) {
                     if (burstCountRemaining <= 0) {
-                        val frame = probeFrame(includeMidScan = true)
+                        val isTouchingOrRecent = autoPickupTouchYield && !touchWatcher.isQuietAfterTouch(PICKUP_TOUCH_QUIET_MS)
+                        val skipPickupScan = AutoPickupPowerPolicy.shouldSkipPickupScan(
+                            autoPickupEnabled = autoPickupEnabled,
+                            touchYieldEnabled = autoPickupTouchYield,
+                            isTouchingOrRecent = isTouchingOrRecent
+                        )
+                        // In PAUSED pickup-only mode, if the player is actively touching/moving, yield 100% (0 screencap/GPU readback!)
+                        if (current == SkipMode.PAUSED && skipPickupScan) {
+                            executingState.value = false
+                            pickingUpState.value = false
+                            val yieldWait = AutoPickupPowerPolicy.computeStandbyDelayMs(
+                                mode = current,
+                                autoPickupEnabled = autoPickupEnabled,
+                                touchYieldEnabled = autoPickupTouchYield,
+                                isTouchingOrRecent = true,
+                                consecutiveInactiveCount = consecutiveInactiveCount
+                            )
+                            awaitStandbyWait(yieldWait, wakeOnTouchLift = true, sliceMs = 80L)
+                            continue
+                        }
+
+                        val frame = probeFrame(includeMidScan = !skipPickupScan)
                         if (shouldSuppressTappingNow()) {
                             executingState.value = false
                             pickingUpState.value = false
@@ -637,6 +795,7 @@ class GenshinSkipRunner(
                         activeSceneType = scene.sceneType
 
                         if (autoPickupEnabled &&
+                            !skipPickupScan &&
                             scene.sceneType == GenshinSkipEngine.SceneType.OPEN_WORLD &&
                             frame.pickups.hasLoot
                         ) {
@@ -646,9 +805,21 @@ class GenshinSkipRunner(
                                 frameWidth = screenWidth,
                                 frameHeight = screenHeight
                             )
+                            collectAllTapped = directPickupTap != null &&
+                                autoPickupCollectAll &&
+                                frame.pickups.lootPills.size >= 2 &&
+                                frame.pickups.nonLootCount == 0
                         }
 
                         if (directPickupTap != null) {
+                            // Double-check physical finger didn't touch joystick during screencap capture
+                            if (autoPickupTouchYield && !touchWatcher.isQuietAfterTouch(PICKUP_PRE_TAP_QUIET_MS)) {
+                                directPickupTap = null
+                                pickingUpState.value = false
+                                executingState.value = false
+                                awaitStandbyWait(350L, wakeOnTouchLift = true, sliceMs = 80L)
+                                continue
+                            }
                             executingState.value = false
                             pickingUpState.value = true
                             consecutiveInactiveCount = 0
@@ -658,12 +829,14 @@ class GenshinSkipRunner(
                             executingState.value = false
                             pickingUpState.value = false
                             consecutiveInactiveCount++
-                            val pickupIdleDelay = when {
-                                consecutiveInactiveCount <= 3 -> 480L
-                                consecutiveInactiveCount <= 10 -> 800L
-                                else -> 1150L
-                            }
-                            awaitWithTouchShield(pickupIdleDelay, sliceMs = 100L)
+                            val pickupIdleDelay = AutoPickupPowerPolicy.computeStandbyDelayMs(
+                                mode = SkipMode.PAUSED,
+                                autoPickupEnabled = autoPickupEnabled,
+                                touchYieldEnabled = autoPickupTouchYield,
+                                isTouchingOrRecent = autoPickupTouchYield && !touchWatcher.isQuietAfterTouch(PICKUP_TOUCH_QUIET_MS),
+                                consecutiveInactiveCount = consecutiveInactiveCount
+                            )
+                            awaitStandbyWait(pickupIdleDelay, wakeOnTouchLift = autoPickupTouchYield, sliceMs = 100L)
                             continue
                         } else {
                             pickingUpState.value = false
@@ -704,21 +877,18 @@ class GenshinSkipRunner(
                                     consecutiveInactiveCount += if (
                                         scene.sceneType == GenshinSkipEngine.SceneType.OPEN_WORLD && scene.confidence >= 0.99f
                                     ) 2 else 1
-                                    val standbyDelay = if (autoPickupEnabled) {
-                                        when {
-                                            consecutiveInactiveCount <= 2 -> 420L
-                                            consecutiveInactiveCount <= 8 -> 750L
-                                            else -> 1050L
-                                        }
-                                    } else {
-                                        when {
-                                            consecutiveInactiveCount <= 2 -> 320L
-                                            consecutiveInactiveCount <= 6 -> 750L
-                                            consecutiveInactiveCount <= 12 -> 1400L
-                                            else -> 2200L
-                                        }
-                                    }
-                                    awaitWithTouchShield(standbyDelay, sliceMs = 100L)
+                                    val standbyDelay = AutoPickupPowerPolicy.computeStandbyDelayMs(
+                                        mode = SkipMode.AUTO,
+                                        autoPickupEnabled = autoPickupEnabled,
+                                        touchYieldEnabled = autoPickupTouchYield,
+                                        isTouchingOrRecent = autoPickupTouchYield && !touchWatcher.isQuietAfterTouch(PICKUP_TOUCH_QUIET_MS),
+                                        consecutiveInactiveCount = consecutiveInactiveCount
+                                    )
+                                    awaitStandbyWait(
+                                        durationMs = standbyDelay,
+                                        wakeOnTouchLift = autoPickupEnabled && autoPickupTouchYield,
+                                        sliceMs = 100L
+                                    )
                                     continue
                                 }
                             }
@@ -744,7 +914,7 @@ class GenshinSkipRunner(
                 val rawTarget = if (directPickupTap != null) {
                     directPickupTap
                 } else if (detectedChoiceTarget != null) {
-                    detectedChoiceTarget!!
+                    detectedChoiceTarget
                 } else if (
                     activeSceneType == GenshinSkipEngine.SceneType.BLACK_INTERSTITIAL ||
                     activeSceneType == GenshinSkipEngine.SceneType.SPECIAL_NARRATION
@@ -780,7 +950,8 @@ class GenshinSkipRunner(
                 cycleIndex++
 
                 if (directPickupTap != null) {
-                    awaitWithTouchShield(max(150L - elapsedMs, MIN_INTER_TAP_GAP_MS))
+                    val postPickupCooldown = AutoPickupPowerPolicy.computePostPickupCooldownMs(collectAllTapped)
+                    awaitWithTouchShield(max(postPickupCooldown - elapsedMs, MIN_INTER_TAP_GAP_MS))
                 } else {
                     val breatherMs = max(effSpeed - elapsedMs, MIN_INTER_TAP_GAP_MS)
                     awaitWithTouchShield(breatherMs)
@@ -790,7 +961,9 @@ class GenshinSkipRunner(
             if (tapJobGeneration.get() == myGeneration) {
                 executingState.value = false
                 pickingUpState.value = false
+                touchWatcher.stop()
                 tapPipe.closeAsync()
+                frameProbe.closeAsync()
                 releaseVisionBuffers()
                 if (modeState.value != SkipMode.PAUSED && !currentCoroutineContext().isActive) {
                     modeState.value = SkipMode.PAUSED
@@ -800,7 +973,9 @@ class GenshinSkipRunner(
             }
         }
 
-        if (tapJobGeneration.get() == myGeneration && modeState.value != SkipMode.PAUSED && !autoPickupEnabled) {
+        if (tapJobGeneration.get() == myGeneration && modeState.value != SkipMode.PAUSED &&
+            !AutoPickupPowerPolicy.shouldKeepLoopAliveInPaused(isEnabled, autoPickupEnabled, autoPickupPauseWithOverlay)
+        ) {
             setMode(SkipMode.PAUSED)
         }
     }

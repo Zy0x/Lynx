@@ -30,7 +30,9 @@ internal fun HudAutomationControls(
     onChoice: (Boolean) -> Unit,
     onChoiceRank: (Int) -> Unit = {},
     onAutoPickup: (Boolean) -> Unit = {},
-    onAutoPickupCollectAll: (Boolean) -> Unit = {}
+    onAutoPickupCollectAll: (Boolean) -> Unit = {},
+    onAutoPickupTouchYield: (Boolean) -> Unit = {},
+    onAutoPickupPauseWithOverlay: (Boolean) -> Unit = {}
 ) {
     val autoSkipInfo = hudString(R.string.hud_autoskip_desc)
     HudSection(hudString(R.string.hud_autoskip_short), info = autoSkipInfo) {
@@ -80,6 +82,22 @@ internal fun HudAutomationControls(
                     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(hudString(R.string.hud_autoskip_pickup_collect_all), fontSize = 11.sp, color = Color(0xFFE2E8F0), modifier = Modifier.weight(1f))
                         Switch(prefs.autoPickupCollectAll, onAutoPickupCollectAll, enabled = !busy,
+                            colors = SwitchDefaults.colors(checkedTrackColor = HudCyan, checkedThumbColor = Color.White))
+                    }
+                    Row(Modifier.fillMaxWidth().heightIn(min = 46.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(hudString(R.string.hud_autoskip_pickup_touch_yield), fontSize = 11.sp, color = Color(0xFFE2E8F0))
+                            Text(hudString(R.string.hud_autoskip_pickup_touch_yield_hint), fontSize = 10.sp, color = HudMuted)
+                        }
+                        Switch(prefs.autoPickupTouchYield, onAutoPickupTouchYield, enabled = !busy,
+                            colors = SwitchDefaults.colors(checkedTrackColor = HudCyan, checkedThumbColor = Color.White))
+                    }
+                    Row(Modifier.fillMaxWidth().heightIn(min = 46.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(hudString(R.string.hud_autoskip_pickup_pause_sync), fontSize = 11.sp, color = Color(0xFFE2E8F0))
+                            Text(hudString(R.string.hud_autoskip_pickup_pause_sync_hint), fontSize = 10.sp, color = HudMuted)
+                        }
+                        Switch(prefs.autoPickupPauseWithOverlay, onAutoPickupPauseWithOverlay, enabled = !busy,
                             colors = SwitchDefaults.colors(checkedTrackColor = HudCyan, checkedThumbColor = Color.White))
                     }
                 }
