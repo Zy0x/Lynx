@@ -34,6 +34,22 @@ fi
 echo "$$" > "$LOCKDIR/pid" 2>/dev/null
 trap 'rm -rf "$LOCKDIR" 2>/dev/null' EXIT INT TERM
 
+SCRIPT_PATH="$0"
+
+count_mountx_pkgs() {
+  awk '
+    $5 ~ /^\/mnt\/runtime\/full\/emulated\/0\/Android\/data\/[^\/]+$/ {
+      for (i = 1; i <= NF; i++) {
+        if ($i == "-") {
+          if ($(i + 2) ~ /^\/dev\/block\/mmcblk/) c++;
+          break;
+        }
+      }
+    }
+    END { print c + 0 }
+  ' /proc/1/mountinfo 2>/dev/null
+}
+
 if [ "$MODE" = "boot" ]; then
   echo "[$(date '+%H:%M:%S')] Starting Lynx Universal Hybrid UFS Hot-Cache service..." > "$LOG" 2>/dev/null
   t=0
@@ -42,14 +58,31 @@ if [ "$MODE" = "boot" ]; then
     t=$((t + 2))
   done
 
-  # Wait briefly after boot for MountX to establish MicroSD Android/data bind mounts
+  # Wait for first MountX MicroSD Android/data mount (up to 90s)
   t=0
   while [ $t -lt 90 ]; do
-    if awk '$5 ~ /^\/mnt\/runtime\/full\/emulated\/0\/Android\/data\/[^\/]+$/ { for(i=1;i<=NF;i++) if($i=="-" && $(i+2) ~ /^\/dev\/block\/mmcblk/) { found=1; exit } } END { exit(found ? 0 : 1) }' /proc/1/mountinfo 2>/dev/null; then
+    if [ "$(count_mountx_pkgs)" -gt 0 ]; then
       break
     fi
     sleep 2
     t=$((t + 2))
+  done
+
+  # Wait until MountX package count stabilizes (3 consecutive checks = 9s, max 45s)
+  # so early mounts (e.g. Spotify) never cut off slower games (Genshin / Star Rail).
+  prev_cnt=$(count_mountx_pkgs)
+  stable=0
+  waited=0
+  while [ $waited -lt 45 ] && [ $stable -lt 3 ]; do
+    sleep 3
+    waited=$((waited + 3))
+    cur_cnt=$(count_mountx_pkgs)
+    if [ "$cur_cnt" -gt 0 ] && [ "$cur_cnt" = "$prev_cnt" ]; then
+      stable=$((stable + 1))
+    else
+      stable=0
+      prev_cnt="$cur_cnt"
+    fi
   done
   sleep 2
 else
@@ -76,28 +109,63 @@ if [ -z "$PKGS" ]; then
   exit 0
 fi
 
-is_mounted_in_init() {
-  target="$1"
-  awk -v t="$target" '$5 == t { f=1; exit } END { exit(f ? 0 : 1) }' /proc/1/mountinfo 2>/dev/null
+is_mounted_in_proc() {
+  pid="$1"
+  target="$2"
+  awk -v t="$target" '$5 == t { f=1; exit } END { exit(f ? 0 : 1) }' "/proc/$pid/mountinfo" 2>/dev/null
 }
 
 bind_mount_dir() {
   src="$1"
   dst="$2"
   label="$3"
+  rel_tag="$4"
   [ -d "$dst" ] || return 1
-  if is_mounted_in_init "$dst"; then
+  if is_mounted_in_proc 1 "$dst"; then
     return 0
   fi
   su -mm -c "mount -o bind '$src' '$dst'" 2>>"$LOG" \
     || mount -o bind "$src" "$dst" 2>>"$LOG"
-  if is_mounted_in_init "$dst"; then
-    log_msg "MOUNTED $label: $4 -> UFS"
+  if is_mounted_in_proc 1 "$dst"; then
+    log_msg "MOUNTED $label: $rel_tag -> UFS"
     return 0
   else
-    log_msg "WARN: bind-mount failed for $label ($4)"
+    log_msg "WARN: bind-mount failed for $label ($rel_tag)"
     return 1
   fi
+}
+
+propagate_zygote_bind() {
+  src="$1"
+  dst="$2"
+  label="$3"
+  rel_tag="$4"
+  saved_ifs="$IFS"
+  IFS=' 	
+'
+  bb_bin=""
+  for cand in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox; do
+    if [ -x "$cand" ]; then
+      bb_bin="$cand"
+      break
+    fi
+  done
+  command -v nsenter >/dev/null 2>&1 || [ -n "$bb_bin" ] || { IFS="$saved_ifs"; return 0; }
+  for zpid in $(pidof zygote64 zygote 2>/dev/null | tr ' ' '\n'); do
+    [ -r "/proc/$zpid/mountinfo" ] || continue
+    if is_mounted_in_proc "$zpid" "$dst"; then
+      continue
+    fi
+    if [ -n "$bb_bin" ]; then
+      "$bb_bin" nsenter -m -t "$zpid" /system/bin/sh -c "[ -d '$dst' ] && /system/bin/mount -o bind '$src' '$dst'" 2>>"$LOG"
+    else
+      nsenter --mount="/proc/$zpid/ns/mnt" /system/bin/mount -o bind "$src" "$dst" 2>>"$LOG"
+    fi
+    if is_mounted_in_proc "$zpid" "$dst"; then
+      log_msg "PROPAGATED zygote($zpid) $label: $rel_tag -> UFS"
+    fi
+  done
+  IFS="$saved_ifs"
 }
 
 check_data_free_floor() {
@@ -234,8 +302,22 @@ for PKG in $PKGS; do
     fi
 
     [ -d "$DST" ] || continue
-    bind_mount_dir "$DST" "$FULL_BASE/$rel" "shared" "$PKG/$rel"
-    bind_mount_dir "$DST" "$DEF_BASE/$rel" "default" "$PKG/$rel"
+    for view_spec in \
+      "shared:/mnt/runtime/full/emulated/0" \
+      "default:/mnt/runtime/default/emulated/0" \
+      "read:/mnt/runtime/read/emulated/0" \
+      "write:/mnt/runtime/write/emulated/0" \
+      "user0:/mnt/user/0/emulated/0" \
+      "storage:/storage/emulated/0" \
+      "writable:/mnt/androidwritable/0/emulated/0" \
+      "installer:/mnt/installer/0/emulated/0" \
+      "passthrough:/mnt/pass_through/0/emulated/0"; do
+      v_label=${view_spec%%:*}
+      v_root=${view_spec#*:}
+      v_target="$v_root/Android/data/$PKG/files/$rel"
+      bind_mount_dir "$DST" "$v_target" "$v_label" "$PKG/$rel"
+      propagate_zygote_bind "$DST" "$v_target" "$v_label" "$PKG/$rel"
+    done
   done
   IFS="$OLD_IFS"
 done
@@ -245,4 +327,13 @@ if [ -d "$HOT_ROOT" ]; then
   [ -n "$footprint" ] && log_msg "Hybrid UFS Hot-Cache ready (total UFS footprint: $footprint)."
 else
   log_msg "Hybrid UFS Hot-Cache ready."
+fi
+
+# Delayed second safety pass after --boot in case MountX mounts slow MicroSD packages late
+if [ "$MODE" = "boot" ] && [ -f "$SCRIPT_PATH" ]; then
+  (
+    trap - EXIT INT TERM
+    sleep 45
+    sh "$SCRIPT_PATH" --refresh >/dev/null 2>&1
+  ) &
 fi
