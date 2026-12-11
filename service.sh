@@ -32,6 +32,11 @@ fi
         sh "$MODPATH/core/audio_policy_guard.sh" --late >/dev/null 2>&1 || true
     fi
 
+    # Universal Dynamic Hybrid UFS Hot-Cache for MountX / MicroSD games (auto-discovery, zero-hardcode)
+    if [ -f "$MODPATH/core/ufs_hotcache.sh" ]; then
+        sh "$MODPATH/core/ufs_hotcache.sh" --boot >/dev/null 2>&1 &
+    fi
+
     # Prioritize GSI system Bluetooth Audio HAL (sysbta) threads to prevent A2DP frame drops under UI load
     for sysbta_pid in $(pidof android.hardware.bluetooth.audio-service-system 2>/dev/null); do
         for tid_path in /proc/"$sysbta_pid"/task/*; do

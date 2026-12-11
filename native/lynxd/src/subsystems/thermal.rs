@@ -1150,7 +1150,7 @@ mod tests {
         let ufs8g_mglru = DeviceTier::classify_with_vm_caps(7812, Some(BlockDeviceType::Ufs), false, false, true, true);
         let no_zram = rn7_classic.with_zram(false);
 
-        assert_eq!(ThermalController::cold_boot_swappiness_target(&ufs8g_classic), 80);
+        assert_eq!(ThermalController::cold_boot_swappiness_target(&ufs8g_classic), 60);
         assert_eq!(ThermalController::cold_boot_swappiness_target(&rn7_classic), 100);
         assert_eq!(ThermalController::cold_boot_swappiness_target(&ufs8g_mglru), 40);
         assert_eq!(ThermalController::cold_boot_swappiness_target(&no_zram), 10);

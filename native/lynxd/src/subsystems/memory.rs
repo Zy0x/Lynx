@@ -586,6 +586,7 @@ impl MemoryController {
             || cmdline_lower.contains("lawnchair")
             || cmdline_lower.contains("com.teslacoilsw.launcher");
         let is_push_or_messaging = cmdline_lower.contains("com.google.android.gms")
+            || cmdline_lower.contains("mountx")
             || cmdline_lower.contains("com.whatsapp")
             || cmdline_lower.contains("org.telegram")
             || cmdline_lower.contains("org.thoughtcrime.securesms")
@@ -724,6 +725,22 @@ impl MemoryController {
         protected_pkg: Option<&str>,
         min_rss_mb: u64,
     ) -> (usize, u64) {
+        Self::evict_heavy_bg_hogs_for_game_capped(protected_pkg, 500, min_rss_mb, usize::MAX)
+    }
+
+    /// Surgical bounded last-resort eviction under critical game RAM/PSI pressure:
+    /// enforces `oom_score_adj >= min_oom_adj.max(700)` so active services (`adj < 700`) stay untouched,
+    /// shields critical UI/messaging/MountX/active game, and kills at most `max_kills` bloated hogs.
+    pub fn evict_heavy_bg_hogs_for_game_capped(
+        protected_pkg: Option<&str>,
+        min_oom_adj: i32,
+        min_rss_mb: u64,
+        max_kills: usize,
+    ) -> (usize, u64) {
+        if max_kills == 0 {
+            return (0, 0);
+        }
+        let min_adj = min_oom_adj.max(700);
         let min_rss_kb = min_rss_mb.saturating_mul(1024);
         let protected = protected_pkg.unwrap_or("").trim().to_lowercase();
         let mut evicted = 0usize;
@@ -751,7 +768,7 @@ impl MemoryController {
             let Ok(score) = adj_str.trim().parse::<i32>() else {
                 continue;
             };
-            if score < 500 {
+            if score < min_adj {
                 continue;
             }
             let Ok(cmd) = std::fs::read_to_string(path.join("cmdline")) else {
@@ -767,9 +784,9 @@ impl MemoryController {
             }
             victims.push((score, rss_kb, pid));
         }
-        // Evict highest oom_score_adj (999 -> 900) and largest RSS processes first (LMKD order).
+        // Evict highest oom_score_adj (999 -> 700) and largest RSS processes first (LMKD order).
         victims.sort_unstable_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
-        for (_, rss_kb, pid) in victims {
+        for (_, rss_kb, pid) in victims.into_iter().take(max_kills) {
             unsafe {
                 if kill(pid, 9) == 0 {
                     evicted += 1;
@@ -1348,5 +1365,17 @@ mod tests {
             let complete: u32 = p.psi_complete_stall_ms.parse().unwrap();
             assert!(partial > 0 && partial < complete && complete < 1000, "invalid PSI window for {ram_mb}MB: {partial}/{complete}");
         }
+    }
+
+    #[test]
+    fn game_evict_protection_shields_mountx_messaging_and_active_game() {
+        assert!(MemoryController::is_protected_from_game_evict("app.mountx", "com.hoyoverse.hkrpgoversea"));
+        assert!(MemoryController::is_protected_from_game_evict("com.whatsapp", "com.hoyoverse.hkrpgoversea"));
+        assert!(MemoryController::is_protected_from_game_evict("com.google.android.gms", "com.hoyoverse.hkrpgoversea"));
+        assert!(MemoryController::is_protected_from_game_evict("com.android.systemui", "com.hoyoverse.hkrpgoversea"));
+        assert!(MemoryController::is_protected_from_game_evict("com.noir.lynx", "com.hoyoverse.hkrpgoversea"));
+        assert!(MemoryController::is_protected_from_game_evict("com.hoyoverse.hkrpgoversea", "com.hoyoverse.hkrpgoversea"));
+        assert!(!MemoryController::is_protected_from_game_evict("com.instagram.android", "com.hoyoverse.hkrpgoversea"));
+        assert!(!MemoryController::is_protected_from_game_evict("com.facebook.katana", "com.hoyoverse.hkrpgoversea"));
     }
 }

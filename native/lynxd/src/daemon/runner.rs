@@ -249,7 +249,9 @@ impl DaemonRunner {
         let mut game_boost_recheck_at: Option<u64> = None;
         let mut game_notif_quarantine_at: Option<u64> = None;
         let mut game_mem_guard_at: Option<u64> = None;
+        let mut game_proactive_reclaim_at: Option<u64> = None;
         let mut last_bg_reclaim_at: u64 = 0;
+        let mut last_hotcache_refresh_at: u64 = 0;
         let mut last_bg_sanitize_ts = 0u64;
         let mut last_boot_relief_ts = 0u64;
         let mut last_maintenance_ts = {
@@ -503,6 +505,9 @@ impl DaemonRunner {
                         game_boost_recheck_at = None;
                         game_notif_quarantine_at = None;
                         game_mem_guard_at = None;
+                        game_proactive_reclaim_at = None;
+                        last_bg_reclaim_at = 0;
+                        Self::maybe_refresh_ufs_hotcache_on_game_exit(&mut last_hotcache_refresh_at, now);
                     }
                     if let Some(prof) = get_profile_by_name(target_profile) {
                         let plan = ExecutionPlan::build(&prof);
@@ -600,9 +605,11 @@ impl DaemonRunner {
                     game_boost_pid = active_pid;
                     Self::relax_systemui_for_game();
                     Self::throttle_noisy_helpers_for_game(game_boost_pkg.as_deref(), true);
+                    Self::sanitize_background_priorities_ex(false, game_boost_pkg.as_deref(), true);
                     game_boost_recheck_at = Some(now + 6);
                     game_notif_quarantine_at = Some(now + 3);
                     game_mem_guard_at = Some(now + 10);
+                    game_proactive_reclaim_at = Some(now + 3);
                 } else {
                     if game_boost_pid.is_none() {
                         if let Some(ref pkg) = game_boost_pkg {
@@ -623,11 +630,41 @@ impl DaemonRunner {
                         }
                         // Keep periodic thread quarantine, SystemUI priority yield, & child promotion sweeps lightweight
                         Self::relax_systemui_for_game();
+                        Self::sanitize_background_priorities_ex(false, game_boost_pkg.as_deref(), true);
                         game_boost_recheck_at = Some(now + 10);
                     }
                     if game_notif_quarantine_at.map(|ts| now >= ts).unwrap_or(false) {
                         Self::throttle_noisy_helpers_for_game(game_boost_pkg.as_deref(), true);
                         game_notif_quarantine_at = Some(now + 3);
+                    }
+                }
+                if game_proactive_reclaim_at.map(|ts| now >= ts).unwrap_or(false) {
+                    game_proactive_reclaim_at = None;
+                    if let Ok(meminfo) = std::fs::read_to_string("/proc/meminfo") {
+                        let (mem_total_kb, _, mem_avail_kb, _, swap_free_kb) = Self::parse_meminfo_kb(&meminfo);
+                        let total_ram_mb = mem_total_kb / 1024;
+                        let mem_avail_pct = if mem_total_kb > 0 {
+                            mem_avail_kb.saturating_mul(100) / mem_total_kb
+                        } else {
+                            100
+                        };
+                        let tier = crate::hardware::DeviceTier::cached_live();
+                        if swap_free_kb > 512 * 1024 && (mem_avail_pct < 35 || tier.has_mountx_sd) {
+                            let reclaim_rss_mb = Self::proactive_game_reclaim_rss_threshold(total_ram_mb);
+                            let (reclaimed_bg, reclaimed_mb) =
+                                crate::subsystems::MemoryController::reclaim_heavy_bg_anon_for_game(
+                                    game_boost_pkg.as_deref(),
+                                    700,
+                                    reclaim_rss_mb,
+                                );
+                            if reclaimed_bg > 0 {
+                                last_bg_reclaim_at = now;
+                                Logger::info(format!(
+                                    "[GAME-PROACTIVE-ZRAM] Cushioned heavy game launch (MemAvail={}%, MountX={}): offloaded {} bloated BG apps (~{}MB) to ZRAM.",
+                                    mem_avail_pct, tier.has_mountx_sd, reclaimed_bg, reclaimed_mb
+                                ));
+                            }
+                        }
                     }
                 }
                 if game_mem_guard_at.map(|ts| now >= ts).unwrap_or(false) {
@@ -649,7 +686,7 @@ impl DaemonRunner {
                             swap_free_kb,
                         ) = Self::parse_meminfo_kb(&meminfo);
                         let total_ram_mb = mem_total_kb / 1024;
-                        let (ram_soft, ram_hard) = Self::evaluate_game_ram_tier_pressure(
+                        let (mut ram_soft, ram_hard) = Self::evaluate_game_ram_tier_pressure(
                             total_ram_mb,
                             mem_total_kb,
                             mem_free_kb,
@@ -676,6 +713,12 @@ impl DaemonRunner {
                         } else {
                             100
                         };
+                        let tier = crate::hardware::DeviceTier::cached_live();
+                        ram_soft = Self::evaluate_mountx_game_soft_pressure(
+                            tier.has_mountx_sd,
+                            mem_avail_pct,
+                            ram_soft,
+                        );
                         tight_mem = mem_avail_pct < 22;
                         let (cpu_soft, cpu_hard) = Self::should_guard_game_cpu_pressure(
                             cpu_psi,
@@ -693,11 +736,7 @@ impl DaemonRunner {
                         let is_pressure = is_critical || ram_soft || cpu_soft || mem_psi_soft;
                         if is_pressure {
                             triggered = true;
-                            let reclaim_rss_mb = if total_ram_mb > 0 && total_ram_mb <= 6500 {
-                                192
-                            } else {
-                                256
-                            };
+                            let reclaim_rss_mb = Self::game_guard_reclaim_rss_threshold(total_ram_mb);
                             let (reclaimed_bg, reclaimed_mb) =
                                 if swap_free_kb > 512 * 1024 && now.saturating_sub(last_bg_reclaim_at) >= 45 {
                                     let res = crate::subsystems::MemoryController::reclaim_heavy_bg_anon_for_game(
@@ -712,15 +751,25 @@ impl DaemonRunner {
                                 } else {
                                     (0, 0)
                                 };
-                            // Never SIGKILL adj < 900 (keeps previous app, active services, launcher & messaging intact),
-                            // and never run dangerous Binder `am kill-all` under pressure.
+                            // Evict idle cached processes (adj >= 900) first without risking active services.
                             let min_adj = 900;
                             let evicted = crate::subsystems::MemoryController::evict_cached_processes_with_min_adj(
                                 game_boost_pkg.as_deref(),
                                 min_adj,
                             );
-                            let (heavy_evicted, heavy_freed_mb) = (0usize, 0u64);
-                            let total_evicted = evicted;
+                            // Surgical last-resort protection ONLY under critical stall when ZRAM offload & adj>=900 yielded 0:
+                            // trim at most 2 bloated (>=256MB), adj>=700 non-protected hogs.
+                            let (heavy_evicted, heavy_freed_mb) = if is_critical && reclaimed_bg == 0 && evicted == 0 {
+                                crate::subsystems::MemoryController::evict_heavy_bg_hogs_for_game_capped(
+                                    game_boost_pkg.as_deref(),
+                                    700,
+                                    256,
+                                    2,
+                                )
+                            } else {
+                                (0usize, 0u64)
+                            };
+                            let total_evicted = evicted + heavy_evicted;
                             let did_am = false;
                             evicted_any = reclaimed_bg > 0 || total_evicted > 0 || did_am;
                             if evicted_any {
@@ -769,7 +818,9 @@ impl DaemonRunner {
                 game_boost_recheck_at = None;
                 game_notif_quarantine_at = None;
                 game_mem_guard_at = None;
+                game_proactive_reclaim_at = None;
                 last_bg_reclaim_at = 0;
+                Self::maybe_refresh_ufs_hotcache_on_game_exit(&mut last_hotcache_refresh_at, now);
             }
 
             // Maintain or cleanly restore the universal 60s cold-boot Big-Core thermal burst window
@@ -1457,6 +1508,55 @@ impl DaemonRunner {
         (mem_total_kb, mem_free_kb, mem_avail_kb, swap_total_kb, swap_free_kb)
     }
 
+    pub(crate) fn proactive_game_reclaim_rss_threshold(total_ram_mb: u64) -> u64 {
+        if total_ram_mb > 0 && total_ram_mb <= 4500 {
+            128
+        } else if total_ram_mb > 0 && total_ram_mb <= 8500 {
+            150
+        } else {
+            256
+        }
+    }
+
+    pub(crate) fn game_guard_reclaim_rss_threshold(total_ram_mb: u64) -> u64 {
+        if total_ram_mb > 0 && total_ram_mb <= 4500 {
+            128
+        } else if total_ram_mb > 0 && total_ram_mb <= 8500 {
+            160
+        } else {
+            256
+        }
+    }
+
+    pub(crate) fn evaluate_mountx_game_soft_pressure(
+        has_mountx_sd: bool,
+        mem_avail_pct: u64,
+        base_ram_soft: bool,
+    ) -> bool {
+        base_ram_soft || (has_mountx_sd && mem_avail_pct < 28)
+    }
+
+    fn maybe_refresh_ufs_hotcache_on_game_exit(last_refresh_at: &mut u64, now: u64) {
+        if now.saturating_sub(*last_refresh_at) < 1800 {
+            return;
+        }
+        let tier = crate::hardware::DeviceTier::cached_live();
+        if !tier.has_mountx_sd {
+            return;
+        }
+        let script = std::path::Path::new("/data/adb/modules/Lynx/core/ufs_hotcache.sh");
+        if !script.exists() {
+            return;
+        }
+        *last_refresh_at = now;
+        let _ = std::process::Command::new("/system/bin/sh")
+            .args([script.to_str().unwrap_or_default(), "--refresh"])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn();
+    }
+
     pub(crate) fn evaluate_game_ram_tier_pressure(
         total_ram_mb: u64,
         mem_total_kb: u64,
@@ -1779,12 +1879,38 @@ impl DaemonRunner {
         boot_window: bool,
         is_low_end_or_emmc: bool,
     ) -> (Option<i32>, bool, bool) {
-        let min_oom = if is_low_end_or_emmc { 500 } else { 700 };
+        Self::evaluate_bg_quarantine_ex(
+            oom_adj,
+            cgroup_content,
+            nice,
+            cmdline,
+            active_fg_pkg,
+            boot_window,
+            is_low_end_or_emmc,
+            false,
+        )
+    }
+
+    /// Evaluates background process quarantine across both AOSP `cpuset:/background` and GSI ROMs
+    /// that keep cached (`oom >= 700`) or game-background (`in_game && oom >= 500`) apps in `cpuset:/foreground`.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn evaluate_bg_quarantine_ex(
+        oom_adj: i32,
+        cgroup_content: &str,
+        nice: i32,
+        cmdline: &str,
+        active_fg_pkg: Option<&str>,
+        boot_window: bool,
+        is_low_end_or_emmc: bool,
+        in_game: bool,
+    ) -> (Option<i32>, bool, bool) {
+        let min_oom = if is_low_end_or_emmc || in_game { 500 } else { 700 };
         if oom_adj < min_oom {
             return (None, false, false);
         }
         let mut in_bg_cpuset = false;
         let mut in_root_cpu_cg = false;
+        let mut in_bg_cpu_cg = false;
         for line in cgroup_content.lines() {
             let mut parts = line.splitn(3, ':');
             let _id = parts.next();
@@ -1793,11 +1919,17 @@ impl DaemonRunner {
             if subs.split(',').any(|s| s == "cpuset") && path.contains("/background") {
                 in_bg_cpuset = true;
             }
-            if subs.split(',').any(|s| s == "cpu") && path == "/" {
-                in_root_cpu_cg = true;
+            if subs.split(',').any(|s| s == "cpu") {
+                if path == "/" {
+                    in_root_cpu_cg = true;
+                }
+                if path.contains("/background") {
+                    in_bg_cpu_cg = true;
+                }
             }
         }
-        if !in_bg_cpuset {
+        let bg_eligible = in_bg_cpuset || oom_adj >= 700 || (in_game && oom_adj >= 500);
+        if !bg_eligible {
             return (None, false, false);
         }
         let lower_cmd = cmdline.replace('\0', " ").to_ascii_lowercase();
@@ -1805,14 +1937,15 @@ impl DaemonRunner {
             return (None, false, false);
         }
 
-        let target_nice = if boot_window { 10 } else { 5 };
-        let nice_override = if nice < 0 || (boot_window && nice < 5) {
+        let target_nice = if boot_window || in_game { 10 } else { 5 };
+        let nice_override = if nice < 0 || ((boot_window || in_game) && nice < 5) {
             Some(target_nice)
         } else {
             None
         };
-        let needs_ioprio = boot_window || nice < 0;
-        (nice_override, in_root_cpu_cg, needs_ioprio)
+        let move_cpuctl = if in_game { !in_bg_cpu_cg } else { in_root_cpu_cg };
+        let needs_ioprio = boot_window || nice < 0 || (in_game && nice < 5);
+        (nice_override, move_cpuctl, needs_ioprio)
     }
 
     #[inline]
@@ -1841,6 +1974,14 @@ impl DaemonRunner {
         boot_window: bool,
         active_fg_pkg: Option<&str>,
     ) -> (usize, usize) {
+        Self::sanitize_background_priorities_ex(boot_window, active_fg_pkg, false)
+    }
+
+    pub fn sanitize_background_priorities_ex(
+        boot_window: bool,
+        active_fg_pkg: Option<&str>,
+        in_game: bool,
+    ) -> (usize, usize) {
         #[cfg_attr(not(unix), allow(unused_mut))]
         let mut reniced_count = 0usize;
         let mut cgroup_moved_count = 0usize;
@@ -1849,7 +1990,7 @@ impl DaemonRunner {
 
         let tier = crate::hardware::DeviceTier::cached_live();
         let low_tier = tier.is_low_end_ram || tier.is_emmc_primary;
-        let min_oom = if low_tier { 500 } else { 700 };
+        let min_oom = if low_tier || in_game { 500 } else { 700 };
 
         let Ok(entries) = std::fs::read_dir("/proc") else {
             return (0, 0);
@@ -1887,7 +2028,7 @@ impl DaemonRunner {
             };
             let nice = Self::parse_proc_stat_nice(&stat_raw).unwrap_or(0);
 
-            let (nice_target, move_cpuctl, demote_io) = Self::evaluate_bg_quarantine_for_tier(
+            let (nice_target, move_cpuctl, demote_io) = Self::evaluate_bg_quarantine_ex(
                 oom_adj,
                 &cgroup_raw,
                 nice,
@@ -1895,6 +2036,7 @@ impl DaemonRunner {
                 active_fg_pkg,
                 boot_window,
                 low_tier,
+                in_game,
             );
             if nice_target.is_none() && !move_cpuctl && !demote_io {
                 continue;
@@ -1924,7 +2066,7 @@ impl DaemonRunner {
                             .ok()
                             .and_then(|s| Self::parse_proc_stat_nice(&s))
                             .unwrap_or(0);
-                        if t_nice < 0 || (boot_window && t_nice < 5) {
+                        if t_nice < 0 || ((boot_window || in_game) && t_nice < 5) {
                             #[cfg(unix)]
                             unsafe {
                                 if setpriority(0, tid, target_prio) == 0 && tid != pid {
@@ -2520,6 +2662,37 @@ mod tests {
             DaemonRunner::evaluate_bg_quarantine_for_tier(500, rogue_cg, -4, "com.android.phone\0", None, false, true),
             (None, false, false)
         );
+        // GSI cached apps kept in cpuset:/foreground + root cpu:/ must still be quarantined
+        let gsi_fg_cg = "3:cpuset:/foreground\n2:cpu:/\n1:blkio:/\n";
+        assert_eq!(
+            DaemonRunner::evaluate_bg_quarantine_ex(700, gsi_fg_cg, 0, "com.facebook.katana\0", None, false, false, false),
+            (None, true, false)
+        );
+        // Active gameplay escalates background apps (oom >= 500) even in cpuset:/foreground
+        assert_eq!(
+            DaemonRunner::evaluate_bg_quarantine_ex(500, gsi_fg_cg, -20, "com.instagram.android\0", None, false, false, true),
+            (Some(10), true, true)
+        );
+        assert_eq!(
+            DaemonRunner::evaluate_bg_quarantine_ex(900, already_moved_cg, 10, "com.instagram.android\0", None, false, false, true),
+            (None, false, false)
+        );
+    }
+
+    #[test]
+    fn test_mountx_game_soft_pressure_and_reclaim_thresholds() {
+        assert!(DaemonRunner::evaluate_mountx_game_soft_pressure(true, 27, false));
+        assert!(!DaemonRunner::evaluate_mountx_game_soft_pressure(true, 28, false));
+        assert!(!DaemonRunner::evaluate_mountx_game_soft_pressure(false, 27, false));
+        assert!(DaemonRunner::evaluate_mountx_game_soft_pressure(false, 35, true));
+
+        assert_eq!(DaemonRunner::proactive_game_reclaim_rss_threshold(3663), 128);
+        assert_eq!(DaemonRunner::proactive_game_reclaim_rss_threshold(7027), 150);
+        assert_eq!(DaemonRunner::proactive_game_reclaim_rss_threshold(12000), 256);
+
+        assert_eq!(DaemonRunner::game_guard_reclaim_rss_threshold(3663), 128);
+        assert_eq!(DaemonRunner::game_guard_reclaim_rss_threshold(7027), 160);
+        assert_eq!(DaemonRunner::game_guard_reclaim_rss_threshold(12000), 256);
     }
 
     #[test]

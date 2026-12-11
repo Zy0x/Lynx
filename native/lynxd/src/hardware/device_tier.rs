@@ -330,7 +330,7 @@ impl DeviceTier {
                     // On MGLRU kernels with ZRAM, keep swappiness=5 during calm play so file cache stays dominant
                     // while Sol's MGLRU thrash escape hatch opens cold background swap only when needed.
                     if !self.has_mglru && self.has_zram {
-                        45
+                        55
                     } else if self.has_mglru && self.has_zram {
                         5
                     } else {
@@ -342,7 +342,7 @@ impl DeviceTier {
                     8
                 },
                 vfs_cache_pressure: if self.has_mountx_sd {
-                    if self.has_mglru { 40 } else { 30 }
+                    if self.has_mglru { 40 } else { 20 }
                 } else {
                     100
                 },
@@ -365,7 +365,7 @@ impl DeviceTier {
                     }
                 } else if self.has_mountx_sd {
                     if !self.has_mglru && self.has_zram {
-                        45
+                        55
                     } else if self.has_mglru && self.has_zram {
                         5
                     } else {
@@ -377,9 +377,9 @@ impl DeviceTier {
                     10
                 },
                 // Keep F2FS .blk inode/dentry trees resident in RAM during open-world streaming
-                // (40 on MGLRU 4.14; 30 on classic LRU 4.19 to preserve ION/DMA headroom alongside file cache).
+                // (40 on MGLRU 4.14; 20 on classic LRU 4.19 to preserve ION/DMA headroom alongside file cache).
                 vfs_cache_pressure: if self.has_mountx_sd {
-                    if self.has_mglru { 40 } else { 30 }
+                    if self.has_mglru { 40 } else { 20 }
                 } else if self.is_emmc_primary {
                     40
                 } else {
@@ -721,8 +721,11 @@ mod tests {
         let ufs8g_sd_classic_ext = ufs8g_sd_classic.vm_profile_targets("extreme");
         assert_eq!(ufs8g_sd_classic_ext.watermark_scale_factor, 65);
         assert_eq!(ufs8g_sd_classic_ext.extra_free_kbytes, 24576);
-        assert_eq!(ufs8g_sd_classic_ext.swappiness, 45);
-        assert_eq!(ufs8g_sd_classic_ext.vfs_cache_pressure, 30);
+        assert_eq!(ufs8g_sd_classic_ext.swappiness, 55);
+        assert_eq!(ufs8g_sd_classic_ext.vfs_cache_pressure, 20);
+        let ufs8g_sd_classic_perf = ufs8g_sd_classic.vm_profile_targets("performance");
+        assert_eq!(ufs8g_sd_classic_perf.swappiness, 55);
+        assert_eq!(ufs8g_sd_classic_perf.vfs_cache_pressure, 20);
 
         // Mainline/GKI kernel lacking extra_free_kbytes automatically compensates via wsf (bounded <= 85)
         let gki_ext = gki_no_efk.vm_profile_targets("extreme");
