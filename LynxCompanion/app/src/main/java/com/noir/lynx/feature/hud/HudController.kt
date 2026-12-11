@@ -410,6 +410,10 @@ class HudController(private val context: Context, private val scope: CoroutineSc
     }
 
     fun toggleAutoSkip() { gaming.magic.stop(); skipRunner.toggle() }
+    fun setAutoSkipMode(mode: GenshinSkipRunner.SkipMode) {
+        if (mode != GenshinSkipRunner.SkipMode.PAUSED) gaming.magic.stop()
+        skipRunner.setMode(mode)
+    }
     fun stopAutoSkip() { skipRunner.stop() }
 
     val lastSceneSnapshot = MutableStateFlow<GenshinSkipEngine.SceneSnapshotResult?>(null)

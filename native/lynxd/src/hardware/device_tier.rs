@@ -216,9 +216,9 @@ impl DeviceTier {
         // - MGLRU kernels (4.14 / 4.19 with lru_gen): empirically verified sweet spot wsf=95 + efk=32768
         //   wakes kswapd in time while keeping WMARK_HIGH below steady-state gaming MemFree (180-290MB),
         //   whereas wsf=135/efk=49152 pushed WMARK_HIGH (~355MB) into perpetual reclaim<->refault loops.
-        // - Classic LRU kernels without MGLRU: wsf=75 + efk=24576 + swappiness=70 +
-        //   vfs_cache_pressure=10 keeps hot MicroSD AssetBundles page-cache resident while offloading
-        //   cold anon into ZRAM and relying on extfrag_threshold=350 + post-ZRAM compaction for order-4+.
+        // - Classic LRU kernels without MGLRU: wsf=75 + efk=24576 + swappiness=45 +
+        //   vfs_cache_pressure=10 keeps hot MicroSD AssetBundles page-cache resident while preventing
+        //   4-8s ZRAM bounce & refault spikes, relying on extfrag_threshold=350 + post-ZRAM compaction for order-4+.
         if self.has_mountx_sd && matches!(profile, "extreme" | "performance" | "gaming" | "game") {
             return if self.has_mglru { (95, 32768) } else { (75, 24576) };
         }
@@ -326,11 +326,11 @@ impl DeviceTier {
                     }
                 } else if self.has_mountx_sd {
                     // On classic LRU kernels without MGLRU, swappiness=45 balances cold anon ZRAM offload
-                    // without causing ION order=4/8 allocation pressure or allocstall spikes.
+                    // without causing ION order=4/8 allocation pressure, allocstall spikes, or 4-8s ZRAM refault bounces.
                     // On MGLRU kernels with ZRAM, keep swappiness=5 during calm play so file cache stays dominant
                     // while Sol's MGLRU thrash escape hatch opens cold background swap only when needed.
                     if !self.has_mglru && self.has_zram {
-                        70
+                        45
                     } else if self.has_mglru && self.has_zram {
                         5
                     } else {
@@ -365,7 +365,7 @@ impl DeviceTier {
                     }
                 } else if self.has_mountx_sd {
                     if !self.has_mglru && self.has_zram {
-                        70
+                        45
                     } else if self.has_mglru && self.has_zram {
                         5
                     } else {
@@ -721,10 +721,10 @@ mod tests {
         let ufs8g_sd_classic_ext = ufs8g_sd_classic.vm_profile_targets("extreme");
         assert_eq!(ufs8g_sd_classic_ext.watermark_scale_factor, 75);
         assert_eq!(ufs8g_sd_classic_ext.extra_free_kbytes, 24576);
-        assert_eq!(ufs8g_sd_classic_ext.swappiness, 70);
+        assert_eq!(ufs8g_sd_classic_ext.swappiness, 45);
         assert_eq!(ufs8g_sd_classic_ext.vfs_cache_pressure, 10);
         let ufs8g_sd_classic_perf = ufs8g_sd_classic.vm_profile_targets("performance");
-        assert_eq!(ufs8g_sd_classic_perf.swappiness, 70);
+        assert_eq!(ufs8g_sd_classic_perf.swappiness, 45);
         assert_eq!(ufs8g_sd_classic_perf.vfs_cache_pressure, 10);
 
         // Mainline/GKI kernel lacking extra_free_kbytes automatically compensates via wsf (bounded <= 85)

@@ -19,6 +19,7 @@ static LAST_GAME_HZ_VERIFY_MS: AtomicU64 = AtomicU64::new(0);
 static LAST_CFG_MTIME_MS: AtomicU64 = AtomicU64::new(0);
 static LAST_CFG_SIZE: AtomicU64 = AtomicU64::new(0);
 static CACHED_REFRESH_LOCK_HZ: AtomicU32 = AtomicU32::new(0);
+static ACTIVE_APP_RULE_HZ: AtomicU32 = AtomicU32::new(0);
 static WAS_HZ_LOCKED: AtomicBool = AtomicBool::new(false);
 static WAS_GAME_HZ_LOCKED: AtomicBool = AtomicBool::new(false);
 static STEADY_SOCIAL_HZ_LOCKED: AtomicBool = AtomicBool::new(false);
@@ -394,6 +395,25 @@ impl DisplayController {
         });
     }
 
+    /// Returns the active per-app `targetRefreshRate` rule resolved from `app_rules.json`/`app_rules.tsv` (0 = unset).
+    pub fn active_app_rule_hz() -> u32 {
+        ACTIVE_APP_RULE_HZ.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn resolve_app_rule_hz(requested: Option<u32>, supported_rates: &[u32]) -> Option<u32> {
+        let req = requested.filter(|&hz| (30..=240).contains(&hz))?;
+        if supported_rates.is_empty() {
+            return Some(req);
+        }
+        if supported_rates.contains(&req) {
+            return Some(req);
+        }
+        supported_rates
+            .iter()
+            .copied()
+            .min_by_key(|&hz| hz.abs_diff(req))
+    }
+
     /// Reads ephemeral session override (/dev/lynx_session_hz_override) first, then persistent config.json
     /// using fast `stat` mtime/size invalidation so UI changes are visible immediately with zero 1.5s rollback glitch.
     pub fn effective_refresh_lock_hz() -> u32 {
@@ -758,6 +778,12 @@ impl DisplayController {
         let tier = crate::hardware::DeviceTier::cached_live();
         let (kinetic_window_ms, dwell_ms) = tier.balance_display_idle_windows_ms(effective_multitask, is_social_feed);
 
+        let app_rule_hz = Self::resolve_app_rule_hz(
+            fg_app.and_then(|a| a.target_refresh_rate),
+            &modes.supported_rates,
+        );
+        ACTIVE_APP_RULE_HZ.store(app_rule_hz.unwrap_or(0), Ordering::Relaxed);
+
         let is_kinetic_active = TouchDetector::is_touch_recent(kinetic_window_ms)
             || TouchDetector::is_touch_moving(kinetic_window_ms)
             || TouchDetector::is_rapid_touch(150, 2);
@@ -765,8 +791,11 @@ impl DisplayController {
         let target_hz = if active_profile == "powersave" {
             // Powersave: Lock to Low Tier (60Hz) for maximum battery conservation
             low_hz
+        } else if let Some(rule_hz) = app_rule_hz {
+            // Per-App explicit targetRefreshRate rule (e.g. Genshin 60Hz, MLBB 120Hz) takes priority over generic high_hz
+            rule_hz
         } else if is_game {
-            // Gaming: Lock to High Tier continuously to eliminate panel switching flicker
+            // Gaming without explicit Hz rule: Lock to High Tier continuously to eliminate panel switching flicker
             high_hz
         } else if effective_multitask && is_kinetic_active {
             // Multitasking (Split-Screen / Freeform / PiP) or active Recents/Launcher browsing:
@@ -797,9 +826,11 @@ impl DisplayController {
 
         Self::sync_nvt_game_mode(is_game);
 
-        let social_steady_active = is_social_feed && active_profile != "powersave" && !is_game;
+        let social_steady_active = app_rule_hz.is_none() && is_social_feed && active_profile != "powersave" && !is_game;
         STEADY_SOCIAL_HZ_LOCKED.store(social_steady_active, Ordering::Relaxed);
-        let need_steady_lock = is_game || social_steady_active;
+        let has_app_rule_lock = app_rule_hz.is_some() && active_profile != "powersave";
+        let lock_gaming_bounds = is_game || has_app_rule_lock;
+        let need_steady_lock = lock_gaming_bounds || social_steady_active;
         let was_steady_locked = WAS_GAME_HZ_LOCKED.swap(need_steady_lock, Ordering::Relaxed);
         let entered_steady_lock = need_steady_lock && !was_steady_locked;
         let exited_steady_lock = !need_steady_lock && was_steady_locked;
@@ -807,11 +838,11 @@ impl DisplayController {
         let current_hz = CURRENT_DISPLAY_HZ.load(Ordering::Relaxed);
         if target_hz != current_hz {
             let last_change = LAST_HZ_CHANGE_MS.load(Ordering::Relaxed);
-            // Instant Ramp-Up (0 ms) when target > current.
+            // Instant apply on per-app Hz rule OR Instant Ramp-Up (0 ms) when target > current.
             // Tier-aware dwell time when stepping down to prevent visual flapping.
-            if target_hz > current_hz || now_ms.saturating_sub(last_change) >= dwell_ms {
+            if has_app_rule_lock || target_hz > current_hz || now_ms.saturating_sub(last_change) >= dwell_ms {
                 let sf_id = modes.sf_modes.iter().find(|(h, _)| *h == target_hz).map(|(_, id)| *id);
-                Self::apply_hz_auto_state(target_hz, sf_id, is_game, is_social_feed);
+                Self::apply_hz_auto_state(target_hz, sf_id, lock_gaming_bounds, is_social_feed);
                 CURRENT_DISPLAY_HZ.store(target_hz, Ordering::Relaxed);
                 LAST_HZ_CHANGE_MS.store(now_ms, Ordering::Relaxed);
                 LAST_GAME_HZ_VERIFY_MS.store(now_ms, Ordering::Relaxed);
@@ -825,18 +856,18 @@ impl DisplayController {
             }
         } else if entered_steady_lock || exited_steady_lock {
             let sf_id = modes.sf_modes.iter().find(|(h, _)| *h == target_hz).map(|(_, id)| *id);
-            Self::apply_hz_auto_state(target_hz, sf_id, is_game, is_social_feed);
+            Self::apply_hz_auto_state(target_hz, sf_id, lock_gaming_bounds, is_social_feed);
             LAST_GAME_HZ_VERIFY_MS.store(now_ms, Ordering::Relaxed);
-        } else if need_steady_lock && target_hz >= 90 {
-            // Anti-drift guard: every 10s during gaming or social-feed playback, verify SurfaceFlinger's
-            // real activeMode was not silently downgraded to 60Hz by Android DisplayModeDirector.
+        } else if need_steady_lock && (target_hz >= 90 || has_app_rule_lock) {
+            // Anti-drift guard: every 10s during gaming, per-app Hz lock, or social-feed playback,
+            // verify SurfaceFlinger's real activeMode was not drifted by Android DisplayModeDirector.
             let last_verify = LAST_GAME_HZ_VERIFY_MS.load(Ordering::Relaxed);
             if now_ms.saturating_sub(last_verify) >= 10_000 {
                 LAST_GAME_HZ_VERIFY_MS.store(now_ms, Ordering::Relaxed);
                 if let Some(live_hz) = Self::probe_live_active_hz() {
-                    if live_hz + 5 < target_hz {
+                    if live_hz + 5 < target_hz || (has_app_rule_lock && live_hz > target_hz + 5) {
                         let sf_id = modes.sf_modes.iter().find(|(h, _)| *h == target_hz).map(|(_, id)| *id);
-                        Self::apply_hz_auto_state(target_hz, sf_id, is_game, is_social_feed);
+                        Self::apply_hz_auto_state(target_hz, sf_id, lock_gaming_bounds, is_social_feed);
                         LAST_HZ_CHANGE_MS.store(now_ms, Ordering::Relaxed);
                         Logger::info(format!(
                             "[DISPLAY] Anti-drift healed activeMode: {} Hz -> {} Hz (App: {:?})",
@@ -986,6 +1017,16 @@ mod tests {
         assert!(DisplayController::should_lock_steady_hz_bounds(false, true, false));
         assert!(DisplayController::should_lock_steady_hz_bounds(true, false, false));
         assert!(DisplayController::should_lock_steady_hz_bounds(false, false, true));
+    }
+
+    #[test]
+    fn resolves_per_app_refresh_rate_to_supported_panel_mode() {
+        assert_eq!(DisplayController::resolve_app_rule_hz(Some(60), &[60, 90, 120]), Some(60));
+        assert_eq!(DisplayController::resolve_app_rule_hz(Some(120), &[60, 90, 120]), Some(120));
+        assert_eq!(DisplayController::resolve_app_rule_hz(Some(85), &[60, 120]), Some(60));
+        assert_eq!(DisplayController::resolve_app_rule_hz(Some(100), &[60, 120]), Some(120));
+        assert_eq!(DisplayController::resolve_app_rule_hz(None, &[60, 90, 120]), None);
+        assert_eq!(DisplayController::resolve_app_rule_hz(Some(0), &[60, 90, 120]), None);
     }
 
     #[test]

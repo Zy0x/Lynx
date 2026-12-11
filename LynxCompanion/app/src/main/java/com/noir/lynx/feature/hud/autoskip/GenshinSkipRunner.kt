@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.BufferedInputStream
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.max
 import kotlin.math.min
 
@@ -132,7 +133,24 @@ class GenshinSkipRunner(
     }
 
     private var tapJob: Job? = null
+    private val tapJobGeneration = AtomicLong(0L)
     private val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+
+    private fun launchTapLoop() {
+        val gen = tapJobGeneration.incrementAndGet()
+        tapJob?.cancel()
+        tapJob = scope.launch(Dispatchers.IO) { runTapLoop(gen) }
+    }
+
+    private fun cancelTapLoop() {
+        tapJobGeneration.incrementAndGet()
+        pickingUpState.value = false
+        executingState.value = false
+        tapJob?.cancel()
+        tapJob = null
+        tapPipe.closeAsync()
+        releaseVisionBuffers()
+    }
 
     private val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val vibratorManager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
@@ -181,20 +199,12 @@ class GenshinSkipRunner(
             if (modeState.value != SkipMode.PAUSED) {
                 setMode(SkipMode.PAUSED)
             } else {
-                pickingUpState.value = false
-                tapJob?.cancel()
-                tapJob = null
-                tapPipe.closeAsync()
-                releaseVisionBuffers()
+                cancelTapLoop()
             }
         } else if (autoPickupEnabled && modeState.value == SkipMode.PAUSED && tapJob?.isActive != true) {
-            tapJob = scope.launch(Dispatchers.IO) { runTapLoop() }
+            launchTapLoop()
         } else if (!autoPickupEnabled && modeState.value == SkipMode.PAUSED && tapJob?.isActive == true) {
-            pickingUpState.value = false
-            tapJob?.cancel()
-            tapJob = null
-            tapPipe.closeAsync()
-            releaseVisionBuffers()
+            cancelTapLoop()
         }
     }
 
@@ -240,7 +250,7 @@ class GenshinSkipRunner(
 
     /** Returns true when an overlay ACTION_CANCEL closely coincides with an injected synthetic tap. */
     fun shouldRecoverCancelledTap(windowMs: Long = 280L): Boolean {
-        if (modeState.value == SkipMode.PAUSED) return false
+        if (modeState.value == SkipMode.PAUSED && !autoPickupEnabled) return false
         val now = SystemClock.uptimeMillis()
         return tapPipe.tapInFlight ||
             (now - tapPipe.lastTapEndedMs) in 0L..windowMs ||
@@ -309,7 +319,7 @@ class GenshinSkipRunner(
     }
 
     fun setMode(mode: SkipMode) {
-        if (modeState.value == mode && (tapJob?.isActive == true || mode == SkipMode.PAUSED)) return
+        if (modeState.value == mode && (tapJob?.isActive == true || (mode == SkipMode.PAUSED && !autoPickupEnabled))) return
         modeState.value = mode
         when (mode) {
             SkipMode.PAUSED -> {
@@ -318,12 +328,9 @@ class GenshinSkipRunner(
                 executingState.value = false
                 pickingUpState.value = false
                 if (!isEnabled || !autoPickupEnabled) {
-                    tapJob?.cancel()
-                    tapJob = null
-                    tapPipe.closeAsync()
-                    releaseVisionBuffers()
+                    cancelTapLoop()
                 } else if (tapJob?.isActive != true) {
-                    tapJob = scope.launch(Dispatchers.IO) { runTapLoop() }
+                    launchTapLoop()
                 }
                 triggerHaptic(25L)
             }
@@ -331,16 +338,18 @@ class GenshinSkipRunner(
                 activeState.value = true
                 pausedState.value = false
                 executingState.value = false
-                tapJob?.cancel()
-                tapJob = scope.launch(Dispatchers.IO) { runTapLoop() }
+                if (tapJob?.isActive != true) {
+                    launchTapLoop()
+                }
                 triggerHaptic(30L)
             }
             SkipMode.MANUAL -> {
                 activeState.value = true
                 pausedState.value = false
                 executingState.value = true
-                tapJob?.cancel()
-                tapJob = scope.launch(Dispatchers.IO) { runTapLoop() }
+                if (tapJob?.isActive != true) {
+                    launchTapLoop()
+                }
                 triggerHaptic(45L)
             }
         }
@@ -358,16 +367,19 @@ class GenshinSkipRunner(
         } catch (_: Throwable) {}
     }
 
-    private suspend fun readExactBytes(stream: BufferedInputStream, target: ByteArray): Int {
+    private suspend fun readExactBytesRange(stream: BufferedInputStream, target: ByteArray, offset: Int, length: Int): Int {
         var total = 0
-        while (total < target.size) {
+        while (total < length) {
             currentCoroutineContext().ensureActive()
-            val r = stream.read(target, total, target.size - total)
+            val r = stream.read(target, offset + total, length - total)
             if (r <= 0) break
             total += r
         }
         return total
     }
+
+    private suspend fun readExactBytes(stream: BufferedInputStream, target: ByteArray): Int =
+        readExactBytesRange(stream, target, 0, target.size)
 
     private suspend fun skipExactBytes(stream: BufferedInputStream, bytesToSkip: Long, scratch: ByteArray): Boolean {
         var skipped = 0L
@@ -472,8 +484,9 @@ class GenshinSkipRunner(
 
             val needMidBytes = includeMidScan && (autoPickupEnabled || headerLooksDialogue)
             var midBuf: ByteArray? = null
+            var streamBytePos = hdrOpacitySpec.bandEndByte
             if (needMidBytes) {
-                val skipToMid = (midSpec.bandStartByte - hdrOpacitySpec.bandEndByte).coerceAtLeast(0L)
+                val skipToMid = (midSpec.bandStartByte - streamBytePos).coerceAtLeast(0L)
                 if (!skipExactBytes(stream, skipToMid, skipBuf)) {
                     return@withContext GenshinSkipEngine.FrameVisionResult(
                         GenshinSkipEngine.SceneClassification(GenshinSkipEngine.SceneType.OPEN_WORLD, 0.90f, 0, 0, 0f, 0f)
@@ -487,25 +500,22 @@ class GenshinSkipRunner(
                     )
                 }
                 midBuf = allocatedMid
-                val skipToBottom = (bottomSpec.bandStartByte - midSpec.bandEndByte).coerceAtLeast(0L)
-                if (!skipExactBytes(stream, skipToBottom, skipBuf)) {
-                    return@withContext GenshinSkipEngine.FrameVisionResult(
-                        GenshinSkipEngine.SceneClassification(GenshinSkipEngine.SceneType.OPEN_WORLD, 0.90f, 0, 0, 0f, 0f)
-                    )
-                }
-            } else {
-                val skipToBottom = (bottomSpec.bandStartByte - hdrOpacitySpec.bandEndByte).coerceAtLeast(0L)
-                if (!skipExactBytes(stream, skipToBottom, skipBuf)) {
-                    return@withContext GenshinSkipEngine.FrameVisionResult(
-                        GenshinSkipEngine.SceneClassification(GenshinSkipEngine.SceneType.OPEN_WORLD, 0.90f, 0, 0, 0f, 0f)
-                    )
-                }
+                streamBytePos = midSpec.bandEndByte
             }
 
-            // 3. Expanded bottom band (68%..97.2% H) covering speaker gold, subtitle white, HP bar, and narration diamond
+            // 3. Expanded bottom band (68%..97.2% H): reuses overlapping rows (68%..74%) from midBuf so stream never underflows
             val bottomBuf = reusableBottomBandBuf?.takeIf { it.size == bottomSpec.bandBytes }
                 ?: ByteArray(bottomSpec.bandBytes).also { reusableBottomBandBuf = it }
-            if (readExactBytes(stream, bottomBuf) < bottomBuf.size) {
+            val bottomOk = GenshinSkipEngine.assembleBottomBandFromStream(
+                currentStreamBytePos = streamBytePos,
+                midBuf = midBuf,
+                midSpec = midSpec,
+                bottomSpec = bottomSpec,
+                bottomBuf = bottomBuf,
+                skipBytes = { bytes -> skipExactBytes(stream, bytes, skipBuf) },
+                readInto = { target, offset, len -> readExactBytesRange(stream, target, offset, len) }
+            )
+            if (!bottomOk) {
                 return@withContext GenshinSkipEngine.FrameVisionResult(
                     GenshinSkipEngine.SceneClassification(GenshinSkipEngine.SceneType.OPEN_WORLD, 0.90f, 0, 0, 0f, 0f)
                 )
@@ -581,7 +591,7 @@ class GenshinSkipRunner(
         return !shouldSuppressTappingNow() && currentCoroutineContext().isActive
     }
 
-    private suspend fun runTapLoop() {
+    private suspend fun runTapLoop(myGeneration: Long) {
         val maxContinuousManualMs = (manualTimeoutSec.coerceIn(15, 300) * 1000L)
         val manualStartTime = System.currentTimeMillis()
         var cycleIndex = 0
@@ -777,18 +787,20 @@ class GenshinSkipRunner(
                 }
             }
         } finally {
-            executingState.value = false
-            pickingUpState.value = false
-            tapPipe.closeAsync()
-            releaseVisionBuffers()
-            if (modeState.value != SkipMode.PAUSED && !currentCoroutineContext().isActive) {
-                modeState.value = SkipMode.PAUSED
-                activeState.value = false
-                pausedState.value = true
+            if (tapJobGeneration.get() == myGeneration) {
+                executingState.value = false
+                pickingUpState.value = false
+                tapPipe.closeAsync()
+                releaseVisionBuffers()
+                if (modeState.value != SkipMode.PAUSED && !currentCoroutineContext().isActive) {
+                    modeState.value = SkipMode.PAUSED
+                    activeState.value = false
+                    pausedState.value = true
+                }
             }
         }
 
-        if (modeState.value != SkipMode.PAUSED && !autoPickupEnabled) {
+        if (tapJobGeneration.get() == myGeneration && modeState.value != SkipMode.PAUSED && !autoPickupEnabled) {
             setMode(SkipMode.PAUSED)
         }
     }

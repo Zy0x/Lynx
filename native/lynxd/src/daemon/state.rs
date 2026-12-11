@@ -116,6 +116,7 @@ mod tests {
             category: AppCategory::Game,
             confidence: Confidence::High,
             target_profile: None,
+            target_refresh_rate: None,
         };
 
         let changed = state.update_app(Some(app1.clone()), 200);
@@ -127,6 +128,7 @@ mod tests {
             category: AppCategory::Media,
             confidence: Confidence::High,
             target_profile: None,
+            target_refresh_rate: None,
         };
 
         let changed2 = state.update_app(Some(app2), 250);

@@ -846,6 +846,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
             val isSkipping by controller.isSkipping.collectAsState()
             val isPaused by controller.isPaused.collectAsState()
             val isTappingLive by controller.autoSkipExecuting.collectAsState()
+            val autoSkipMode by controller.autoSkipMode.collectAsState()
 
             if (mode == 0) {
                 HudSidebar(
@@ -895,6 +896,8 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                     isSkipping = isSkipping,
                     isPaused = isPaused,
                     isTappingLive = isTappingLive,
+                    autoSkipMode = autoSkipMode,
+                    onSetAutoSkipMode = controller::setAutoSkipMode,
                     onToggleAutoSkip = controller::toggleAutoSkip,
                     sceneResult = controller.lastSceneSnapshot.collectAsState().value,
                     onSnapshotScene = { category ->

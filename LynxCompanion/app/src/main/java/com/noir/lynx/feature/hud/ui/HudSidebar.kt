@@ -49,6 +49,9 @@ fun HudSidebar(
     isSkipping: Boolean = false,
     isPaused: Boolean = false,
     isTappingLive: Boolean = false,
+    autoSkipMode: com.noir.lynx.feature.hud.autoskip.GenshinSkipRunner.SkipMode =
+        com.noir.lynx.feature.hud.autoskip.GenshinSkipRunner.SkipMode.PAUSED,
+    onSetAutoSkipMode: (com.noir.lynx.feature.hud.autoskip.GenshinSkipRunner.SkipMode) -> Unit = {},
     onToggleAutoSkip: () -> Unit = {},
     onSnapshotScene: (com.noir.lynx.feature.hud.autoskip.GenshinSkipEngine.SceneCaptureCategory) -> Unit = {},
     sceneResult: com.noir.lynx.feature.hud.autoskip.GenshinSkipEngine.SceneSnapshotResult? = null
@@ -203,6 +206,8 @@ fun HudSidebar(
                                     isSkipping = isSkipping,
                                     isPaused = isPaused,
                                     isTappingLive = isTappingLive,
+                                    autoSkipMode = autoSkipMode,
+                                    onSetAutoSkipMode = onSetAutoSkipMode,
                                     onSnapshotScene = onSnapshotScene,
                                     sceneResult = sceneResult,
                                     snapshot = snapshot,

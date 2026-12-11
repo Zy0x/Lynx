@@ -366,6 +366,7 @@ mod tests {
             category: AppCategory::Game,
             confidence: Confidence::High,
             target_profile: None,
+            target_refresh_rate: None,
         };
 
         // 1. Enter game at t=100
@@ -388,6 +389,7 @@ mod tests {
             category: AppCategory::Normal,
             confidence: Confidence::Low,
             target_profile: None,
+            target_refresh_rate: None,
         };
         let action3 = engine.evaluate(Some(&wa_app), ScreenState::On, &telemetry, 102);
         match action3 {
@@ -423,6 +425,7 @@ mod tests {
             category: AppCategory::Game,
             confidence: Confidence::High,
             target_profile: Some("extreme".to_string()),
+            target_refresh_rate: None,
         };
 
         let action = engine.evaluate(Some(&extreme_game), ScreenState::On, &telemetry, 100);
@@ -473,6 +476,7 @@ mod tests {
             category: AppCategory::Game,
             confidence: Confidence::High,
             target_profile: None,
+            target_refresh_rate: None,
         };
 
         let action = engine.evaluate(Some(&game_app), ScreenState::On, &telemetry, 100);
@@ -497,6 +501,7 @@ mod tests {
             category: AppCategory::Game,
             confidence: Confidence::High,
             target_profile: None,
+            target_refresh_rate: None,
         };
 
         // 1. Enter game at normal temp: ApplyProfile performance
@@ -543,6 +548,7 @@ mod tests {
             category: AppCategory::Media,
             confidence: Confidence::High,
             target_profile: None,
+            target_refresh_rate: None,
         };
 
         // When user opens Twitter while in performance baseline, it must MAINTAIN current performance!
@@ -572,6 +578,7 @@ mod tests {
             category: AppCategory::Media,
             confidence: Confidence::High,
             target_profile: None,
+            target_refresh_rate: None,
         };
         let action2 = engine.evaluate(Some(&twitter_app), ScreenState::On, &telemetry, 101);
         match action2 {
@@ -592,12 +599,14 @@ mod tests {
             category: AppCategory::Game,
             confidence: Confidence::High,
             target_profile: Some("performance".to_string()),
+            target_refresh_rate: None,
         };
         let chrome_app = ForegroundApp {
             package: "com.android.chrome".to_string(),
             category: AppCategory::Normal,
             confidence: Confidence::High,
             target_profile: None,
+            target_refresh_rate: None,
         };
 
         // Enter Shopee -> transitions to performance while keeping baseline_profile = balance
@@ -640,12 +649,14 @@ mod tests {
             category: AppCategory::Game,
             confidence: Confidence::High,
             target_profile: Some("performance".to_string()),
+            target_refresh_rate: None,
         };
         let launcher_app = ForegroundApp {
             package: "com.miui.home".to_string(),
             category: AppCategory::Normal,
             confidence: Confidence::High,
             target_profile: None,
+            target_refresh_rate: None,
         };
 
         // 1. User opens Shopee -> switches to configured performance rule
@@ -702,12 +713,14 @@ mod tests {
             category: AppCategory::Game,
             confidence: Confidence::High,
             target_profile: Some("performance".to_string()),
+            target_refresh_rate: None,
         };
         let chrome_app = ForegroundApp {
             package: "com.android.chrome".to_string(),
             category: AppCategory::Normal,
             confidence: Confidence::High,
             target_profile: None,
+            target_refresh_rate: None,
         };
 
         // Case A: Extreme override inside Shopee holds extreme, then reverts to balance on exit
@@ -747,6 +760,7 @@ mod tests {
             category: AppCategory::Normal,
             confidence: Confidence::High,
             target_profile: None,
+            target_refresh_rate: None,
         };
         let exit_ps = engine.evaluate(Some(&launcher_app), ScreenState::On, &telemetry, 111);
         assert!(matches!(
@@ -769,12 +783,14 @@ mod tests {
             category: AppCategory::Game,
             confidence: Confidence::High,
             target_profile: Some("extreme".to_string()),
+            target_refresh_rate: None,
         };
         let statusbar = ForegroundApp {
             package: "com.android.systemui".to_string(),
             category: AppCategory::System,
             confidence: Confidence::High,
             target_profile: None,
+            target_refresh_rate: None,
         };
 
         // Enter Genshin -> extreme

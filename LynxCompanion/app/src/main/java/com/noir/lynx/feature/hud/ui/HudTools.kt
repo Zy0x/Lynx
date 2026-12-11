@@ -37,6 +37,9 @@ internal fun HudTools(
     isSkipping: Boolean = false,
     isPaused: Boolean = false,
     isTappingLive: Boolean = false,
+    autoSkipMode: com.noir.lynx.feature.hud.autoskip.GenshinSkipRunner.SkipMode =
+        com.noir.lynx.feature.hud.autoskip.GenshinSkipRunner.SkipMode.PAUSED,
+    onSetAutoSkipMode: (com.noir.lynx.feature.hud.autoskip.GenshinSkipRunner.SkipMode) -> Unit = {},
     onSnapshotScene: (GenshinSkipEngine.SceneCaptureCategory) -> Unit = {},
     sceneResult: GenshinSkipEngine.SceneSnapshotResult? = null,
     snapshot: HudSnapshot = HudSnapshot(),
@@ -108,6 +111,8 @@ internal fun HudTools(
                                 isSkipping = isSkipping,
                                 isPaused = isPaused,
                                 isTappingLive = isTappingLive,
+                                autoSkipMode = autoSkipMode,
+                                onSetAutoSkipMode = onSetAutoSkipMode,
                                 onEnabled = onToggleAutoSkip,
                                 onSpeed = onSetAutoSkipSpeed,
                                 onChoice = onSetAutoSkipChoiceBottom,

@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.R
 import com.noir.lynx.core.locale.LynxText as Text
+import com.noir.lynx.feature.hud.autoskip.GenshinSkipRunner
 import com.noir.lynx.feature.hud.data.HudPreferences
 
 /** Controls the existing guarded runner without changing its timing or foreground rules. */
@@ -22,6 +23,8 @@ internal fun HudAutomationControls(
     isSkipping: Boolean,
     isPaused: Boolean,
     isTappingLive: Boolean = false,
+    autoSkipMode: GenshinSkipRunner.SkipMode = GenshinSkipRunner.SkipMode.PAUSED,
+    onSetAutoSkipMode: (GenshinSkipRunner.SkipMode) -> Unit = {},
     onEnabled: (Boolean) -> Unit,
     onSpeed: (Long) -> Unit,
     onChoice: (Boolean) -> Unit,
@@ -46,6 +49,25 @@ internal fun HudAutomationControls(
                     colors = SwitchDefaults.colors(checkedTrackColor = HudBlueBadge, checkedThumbColor = Color.White))
             }
             if (prefs.autoSkipEnabled) {
+                val modes = listOf(
+                    GenshinSkipRunner.SkipMode.PAUSED,
+                    GenshinSkipRunner.SkipMode.AUTO,
+                    GenshinSkipRunner.SkipMode.MANUAL
+                )
+                val modeLabels = listOf(
+                    hudString(R.string.hud_autoskip_pill_paused),
+                    "Auto",
+                    "Manual"
+                )
+                HudAdaptiveGrid(modeLabels, maximum = 3) { i ->
+                    HudChoice(
+                        label = modeLabels[i],
+                        selected = autoSkipMode == modes[i],
+                        onClick = { onSetAutoSkipMode(modes[i]) },
+                        modifier = Modifier.weight(1f),
+                        enabled = !busy
+                    )
+                }
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(hudString(R.string.hud_autoskip_pickup_title), fontSize = 12.sp, color = Color.White)

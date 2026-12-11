@@ -35,11 +35,12 @@ pub struct ForegroundApp {
     pub category: AppCategory,
     pub confidence: Confidence,
     pub target_profile: Option<String>,
+    pub target_refresh_rate: Option<u32>,
 }
 
 pub struct RulesEngine {
     custom_games: Vec<String>,
-    app_rules: Vec<(String, String)>, // (packageName lowercase, targetProfile lowercase)
+    app_rules: Vec<(String, String, Option<u32>)>, // (packageName lowercase, targetProfile lowercase, optional targetRefreshRate Hz)
 }
 
 impl RulesEngine {
@@ -142,17 +143,19 @@ impl RulesEngine {
                     .unwrap_or_else(|| "performance".to_string())
                     .trim()
                     .to_lowercase();
+                let target_hz = extract_json_i32(block, "targetRefreshRate")
+                    .and_then(|v| if (30..=240).contains(&v) { Some(v as u32) } else { None });
                 let enabled = extract_json_bool(block, "enabled").unwrap_or(true);
 
                 if enabled {
                     if !self.custom_games.contains(&pkg_lower) {
                         self.custom_games.push(pkg_lower.clone());
                     }
-                    self.app_rules.retain(|(p, _)| p != &pkg_lower);
-                    self.app_rules.push((pkg_lower, profile));
+                    self.app_rules.retain(|(p, _, _)| p != &pkg_lower);
+                    self.app_rules.push((pkg_lower, profile, target_hz));
                 } else {
                     self.custom_games.retain(|p| p != &pkg_lower);
-                    self.app_rules.retain(|(p, _)| p != &pkg_lower);
+                    self.app_rules.retain(|(p, _, _)| p != &pkg_lower);
                 }
             }
         }
@@ -189,8 +192,20 @@ impl RulesEngine {
                         if parts.len() >= 2 {
                             let prof = parts[1].trim().to_lowercase();
                             if !prof.is_empty() {
-                                self.app_rules.retain(|(p, _)| p != &pkg);
-                                self.app_rules.push((pkg, prof));
+                                let prev_hz = self
+                                    .app_rules
+                                    .iter()
+                                    .find(|(p, _, _)| p == &pkg)
+                                    .and_then(|(_, _, hz)| *hz);
+                                let next_hz = match parts.get(2).map(|s| s.trim()) {
+                                    Some(col) if !col.is_empty() => col
+                                        .parse::<i32>()
+                                        .ok()
+                                        .and_then(|v| if (30..=240).contains(&v) { Some(v as u32) } else { None }),
+                                    _ => prev_hz,
+                                };
+                                self.app_rules.retain(|(p, _, _)| p != &pkg);
+                                self.app_rules.push((pkg, prof, next_hz));
                             }
                         }
                     }
@@ -220,17 +235,17 @@ impl RulesEngine {
     pub fn categorize(&self, package: &str) -> ForegroundApp {
         let pkg_lower = package.to_lowercase();
         // 1. Exact match takes absolute priority
-        let exact_rule = self.app_rules.iter().find(|(p, _)| p == &pkg_lower);
+        let exact_rule = self.app_rules.iter().find(|(p, _, _)| p == &pkg_lower);
         // 2. Substring match finds the longest matching pattern (most specific match)
         let substring_rule = self
             .app_rules
             .iter()
-            .filter(|(p, _)| pkg_lower.contains(p.as_str()))
-            .max_by_key(|(p, _)| p.len());
+            .filter(|(p, _, _)| pkg_lower.contains(p.as_str()))
+            .max_by_key(|(p, _, _)| p.len());
 
-        let custom_target_profile = exact_rule
-            .or(substring_rule)
-            .map(|(_, prof)| prof.clone());
+        let matched_rule = exact_rule.or(substring_rule);
+        let custom_target_profile = matched_rule.map(|(_, prof, _)| prof.clone());
+        let custom_target_hz = matched_rule.and_then(|(_, _, hz)| *hz);
 
         // ── Tier 1: Exact Benchmark Signatures ──────────────────────────────
         const BENCHMARKS: &[&str] = &[
@@ -254,7 +269,7 @@ impl RulesEngine {
             // Otherwise, default to "extreme" so generic substring rules (like legacy "antutu|performance")
             // never downgrade a recognized benchmark!
             let target = exact_rule
-                .map(|(_, prof)| prof.clone())
+                .map(|(_, prof, _)| prof.clone())
                 .or(custom_target_profile)
                 .unwrap_or_else(|| "extreme".to_string());
             let final_target = if target == "performance" && exact_rule.is_none() {
@@ -267,6 +282,7 @@ impl RulesEngine {
                 category: AppCategory::Benchmark,
                 confidence: Confidence::High,
                 target_profile: Some(final_target),
+                target_refresh_rate: custom_target_hz,
             };
         }
 
@@ -298,6 +314,7 @@ impl RulesEngine {
                 category: AppCategory::Game,
                 confidence: Confidence::High,
                 target_profile: custom_target_profile,
+                target_refresh_rate: custom_target_hz,
             };
         }
 
@@ -340,6 +357,7 @@ impl RulesEngine {
                 category: AppCategory::Media,
                 confidence: Confidence::High,
                 target_profile: custom_target_profile,
+                target_refresh_rate: custom_target_hz,
             };
         }
 
@@ -353,6 +371,7 @@ impl RulesEngine {
                     category: AppCategory::Game,
                     confidence: Confidence::High,
                     target_profile: target,
+                    target_refresh_rate: custom_target_hz,
                 };
             }
         }
@@ -369,6 +388,7 @@ impl RulesEngine {
                 category: AppCategory::System,
                 confidence: Confidence::High,
                 target_profile: custom_target_profile,
+                target_refresh_rate: custom_target_hz,
             };
         }
 
@@ -379,6 +399,7 @@ impl RulesEngine {
                 category: AppCategory::Benchmark,
                 confidence: Confidence::Medium,
                 target_profile: custom_target_profile.or_else(|| Some("extreme".to_string())),
+                target_refresh_rate: custom_target_hz,
             };
         }
 
@@ -397,6 +418,7 @@ impl RulesEngine {
                 category: AppCategory::Game,
                 confidence: Confidence::Medium,
                 target_profile: custom_target_profile,
+                target_refresh_rate: custom_target_hz,
             };
         }
 
@@ -411,6 +433,7 @@ impl RulesEngine {
                 category: AppCategory::Media,
                 confidence: Confidence::Medium,
                 target_profile: custom_target_profile,
+                target_refresh_rate: custom_target_hz,
             };
         }
 
@@ -420,6 +443,7 @@ impl RulesEngine {
             category: AppCategory::Normal,
             confidence: Confidence::Low,
             target_profile: custom_target_profile,
+            target_refresh_rate: custom_target_hz,
         }
     }
 
@@ -653,6 +677,22 @@ fn extract_json_bool(block: &str, key: &str) -> Option<bool> {
     }
 }
 
+fn extract_json_i32(block: &str, key: &str) -> Option<i32> {
+    let key_pattern = format!("\"{}\"", key);
+    let key_pos = block.find(&key_pattern)?;
+    let rem = &block[key_pos + key_pattern.len()..];
+    let colon_pos = rem.find(':')?;
+    let val_rem = rem[colon_pos + 1..].trim_start();
+    let end = val_rem
+        .find(|c: char| !c.is_ascii_digit() && c != '-')
+        .unwrap_or(val_rem.len());
+    if end == 0 {
+        None
+    } else {
+        val_rem[..end].parse::<i32>().ok()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -738,8 +778,8 @@ mod tests {
     #[test]
     fn test_benchmark_exact_match_over_substring_rule() {
         let mut engine = RulesEngine::new();
-        engine.app_rules.push(("antutu".to_string(), "performance".to_string()));
-        engine.app_rules.push(("com.antutu.abenchmark".to_string(), "extreme".to_string()));
+        engine.app_rules.push(("antutu".to_string(), "performance".to_string(), None));
+        engine.app_rules.push(("com.antutu.abenchmark".to_string(), "extreme".to_string(), None));
 
         let app = engine.categorize("com.antutu.ABenchMark");
         assert_eq!(app.category, AppCategory::Benchmark);
@@ -749,7 +789,7 @@ mod tests {
     #[test]
     fn test_benchmark_generic_substring_never_downgrades_to_performance() {
         let mut engine = RulesEngine::new();
-        engine.app_rules.push(("antutu".to_string(), "performance".to_string()));
+        engine.app_rules.push(("antutu".to_string(), "performance".to_string(), None));
 
         let app = engine.categorize("com.antutu.ABenchMark");
         assert_eq!(app.category, AppCategory::Benchmark);
@@ -803,9 +843,48 @@ mod tests {
         assert!(!RulesEngine::is_excluded_from_auto_discovery("com.a3.topgirl.gplay"));
 
         let mut engine = RulesEngine::new();
-        engine.app_rules.push(("com.indie.customapp".to_string(), "balance".to_string()));
+        engine.app_rules.push(("com.indie.customapp".to_string(), "balance".to_string(), None));
         let app = engine.categorize("com.indie.customapp");
         assert_eq!(app.category, AppCategory::Normal);
         assert_eq!(app.target_profile, Some("balance".to_string()));
+        assert_eq!(app.target_refresh_rate, None);
+    }
+
+    #[test]
+    fn test_per_app_refresh_rate_parsed_from_json_and_tsv() {
+        let mut engine = RulesEngine::new();
+        let temp_dir = std::env::temp_dir();
+        let json_path = temp_dir.join("test_app_rules_hz.json");
+        let tsv_path = temp_dir.join("test_app_rules_hz.tsv");
+
+        std::fs::write(
+            &json_path,
+            "[{\"packageName\":\"com.miHoYo.GenshinImpact\",\"targetProfile\":\"extreme\",\"targetRefreshRate\":60,\"enabled\":true},{\"packageName\":\"com.mobile.legends\",\"targetProfile\":\"extreme\",\"targetRefreshRate\":120,\"enabled\":true},{\"packageName\":\"com.lemon.lvoverseas\",\"targetProfile\":\"performance\",\"targetRefreshRate\":-1,\"enabled\":true}]",
+        )
+        .unwrap();
+        engine.load_app_rules_json(&json_path);
+
+        let g_json = engine.categorize("com.miHoYo.GenshinImpact");
+        assert_eq!(g_json.target_profile, Some("extreme".to_string()));
+        assert_eq!(g_json.target_refresh_rate, Some(60));
+        let ml_json = engine.categorize("com.mobile.legends");
+        assert_eq!(ml_json.target_refresh_rate, Some(120));
+        let cc_json = engine.categorize("com.lemon.lvoverseas");
+        assert_eq!(cc_json.target_refresh_rate, None);
+
+        std::fs::write(
+            &tsv_path,
+            "com.HoYoverse.hkrpgoversea|extreme|60|0|HSR\ncom.mobile.legends|extreme|90|0|MLBB\n",
+        )
+        .unwrap();
+        engine.load_tsv_file(&tsv_path);
+
+        let hsr = engine.categorize("com.HoYoverse.hkrpgoversea");
+        assert_eq!(hsr.target_refresh_rate, Some(60));
+        let ml_tsv = engine.categorize("com.mobile.legends");
+        assert_eq!(ml_tsv.target_refresh_rate, Some(90));
+
+        let _ = std::fs::remove_file(&json_path);
+        let _ = std::fs::remove_file(&tsv_path);
     }
 }

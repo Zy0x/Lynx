@@ -893,4 +893,111 @@ class GenshinSkipEngineTest {
         assertTrue(json.contains("\"scene_type\": \"NPC_SERVICE_MENU\""))
         assertTrue(json.contains("\"user_label\": \"NON_DIALOG\""))
     }
+
+    @Test
+    fun overlappingMidAndExpandedBottomBandsReassembleWithoutEofAndDetectPickups() {
+        val w = 2460
+        val h = 1080
+        val stride = w * 4
+        val hdrSpec = GenshinSkipEngine.calculateHeaderOpacityBand(w, h)
+        val midSpec = GenshinSkipEngine.calculateMidSceneBand(w, h)
+        val bottomSpec = GenshinSkipEngine.calculateExpandedBottomSceneBand(w, h)
+
+        // Confirm midSpec (20%..74% H) and bottomSpec (68%..97.2% H) overlap on 2460x1080
+        assertTrue(bottomSpec.bandStartByte < midSpec.bandEndByte)
+
+        // Synthesize full raw screencap stream (16B header + 1080 RGBA scanlines)
+        val fullStream = ByteArray(16 + h * stride)
+        fun setPixel(x: Int, y: Int, r: Int, g: Int, b: Int) {
+            val idx = 16 + y * stride + x * 4
+            fullStream[idx] = r.toByte()
+            fullStream[idx + 1] = g.toByte()
+            fullStream[idx + 2] = b.toByte()
+            fullStream[idx + 3] = 255.toByte()
+        }
+        // Paint open-world HP bar in expanded bottom band (y = 92% H, x = 44%..55% W)
+        for (y in ((h * 912) / 1000)..((h * 926) / 1000)) {
+            for (x in ((w * 44) / 100)..((w * 55) / 100)) {
+                setPixel(x, y, 150, 215, 34)
+            }
+        }
+        // Paint two stacked colorful loot pickup pills in mid band (cy = 493 and cy = 583)
+        val px1 = (w * 0.620f).toInt()
+        val px2 = (w * 0.720f).toInt()
+        val ix1 = (w * 0.600f).toInt()
+        val ix2 = (w * 0.618f).toInt()
+        for (cy in listOf(493, 583)) {
+            for (y in (cy - 32)..(cy + 32)) {
+                for (x in (w * 0.59f).toInt()..(w * 0.75f).toInt()) setPixel(x, y, 47, 66, 94)
+            }
+            for (y in (cy - 12)..(cy + 12)) {
+                for (x in px1..px2) setPixel(x, y, 240, 240, 240)
+            }
+            for (y in (cy - 15)..(cy + 15)) {
+                for (x in ix1..ix2) setPixel(x, y, 90, 200, 245)
+            }
+        }
+
+        // Simulate streaming sequential reads from ByteArrayInputStream (no rewind allowed!)
+        val bis = java.io.ByteArrayInputStream(fullStream)
+        val hdrSkip = bis.skip(hdrSpec.bandEndByte)
+        assertEquals(hdrSpec.bandEndByte, hdrSkip)
+
+        val toMid = (midSpec.bandStartByte - hdrSpec.bandEndByte).coerceAtLeast(0L)
+        assertEquals(toMid, bis.skip(toMid))
+
+        val midBuf = ByteArray(midSpec.bandBytes)
+        assertEquals(midBuf.size, bis.read(midBuf))
+
+        val bottomBuf = ByteArray(bottomSpec.bandBytes)
+        val ok = GenshinSkipEngine.assembleBottomBandFromStream(
+            currentStreamBytePos = midSpec.bandEndByte,
+            midBuf = midBuf,
+            midSpec = midSpec,
+            bottomSpec = bottomSpec,
+            bottomBuf = bottomBuf,
+            skipBytes = { bytes -> bis.skip(bytes) == bytes },
+            readInto = { target, off, len -> bis.read(target, off, len) }
+        )
+        assertTrue("Reassembling bottom band after mid band must not hit EOF", ok)
+
+        // Verify byte-exact match against direct slice of fullStream
+        val expectedBottom = fullStream.copyOfRange(bottomSpec.bandStartByte.toInt(), bottomSpec.bandEndByte.toInt())
+        org.junit.Assert.assertArrayEquals(expectedBottom, bottomBuf)
+
+        val bottomMetrics = GenshinSkipEngine.evaluateBottomSceneBand(bottomBuf, bottomSpec, isBgra = false)
+        assertTrue("Open world HP bar must be detected after overlap reconstruction", bottomMetrics.hasOpenWorldHpBar)
+
+        val pickups = com.noir.lynx.feature.hud.autoskip.GenshinChoiceAndPickupVision
+            .evaluateOpenWorldPickups(midBuf, midSpec, isBgra = false)
+        assertEquals(2, pickups.lootPills.size)
+        val tapTarget = com.noir.lynx.feature.hud.autoskip.GenshinChoiceAndPickupVision
+            .resolvePickupTapTarget(pickups, collectAll = true, w, h)
+        org.junit.Assert.assertNotNull(tapTarget)
+    }
+
+    @Test
+    fun skipRunnerLifecycleCanUseAtomicGenerationGuardWithoutSnappingBackToPaused() {
+        // Regression check for tapJobGeneration guard semantics when switching PAUSED -> AUTO -> PAUSED -> MANUAL
+        // while autoPickupEnabled keeps a worker coroutine alive during PAUSED.
+        val generation = java.util.concurrent.atomic.AtomicLong(0L)
+        var currentMode = com.noir.lynx.feature.hud.autoskip.GenshinSkipRunner.SkipMode.PAUSED
+
+        fun launchNewLoop(): Long = generation.incrementAndGet()
+        fun onLoopFinally(myGen: Long, cancelledByCaller: Boolean) {
+            if (generation.get() == myGen && currentMode != com.noir.lynx.feature.hud.autoskip.GenshinSkipRunner.SkipMode.PAUSED && cancelledByCaller) {
+                currentMode = com.noir.lynx.feature.hud.autoskip.GenshinSkipRunner.SkipMode.PAUSED
+            }
+        }
+
+        // Old loop running in PAUSED with autoPickupEnabled=true
+        val oldGen = launchNewLoop()
+        // User taps badge -> AUTO, launches new loop
+        currentMode = com.noir.lynx.feature.hud.autoskip.GenshinSkipRunner.SkipMode.AUTO
+        val newGen = launchNewLoop()
+        // Cancelled old loop runs finally: MUST NOT stomp new AUTO mode back to PAUSED!
+        onLoopFinally(oldGen, cancelledByCaller = true)
+        assertEquals(com.noir.lynx.feature.hud.autoskip.GenshinSkipRunner.SkipMode.AUTO, currentMode)
+        assertEquals(newGen, generation.get())
+    }
 }

@@ -190,7 +190,26 @@ impl GameController {
                 let _ = fs::write("/dev/lynx_orig_min_rr", &orig_min);
             }
         }
-        if let Ok(output) = Command::new("settings").args(&["get", "system", "peak_refresh_rate"]).output() {
+        let explicit_hz = {
+            let s = crate::subsystems::DisplayController::effective_refresh_lock_hz();
+            if s > 0 { s } else { crate::subsystems::DisplayController::active_app_rule_hz() }
+        };
+        if explicit_hz > 0 {
+            let hz_str = format!("{}.0", explicit_hz);
+            let target_str = explicit_hz.to_string();
+            let cmd = format!(
+                "settings put system min_refresh_rate {hz} 2>/dev/null; \
+                 settings put system peak_refresh_rate {hz} 2>/dev/null; \
+                 settings put system user_refresh_rate {t} 2>/dev/null; \
+                 settings put secure user_refresh_rate {t} 2>/dev/null; \
+                 settings put global min_refresh_rate {hz} 2>/dev/null; \
+                 settings put global peak_refresh_rate {hz} 2>/dev/null; \
+                 settings put global user_refresh_rate {t} 2>/dev/null",
+                hz = hz_str,
+                t = target_str,
+            );
+            let _ = Command::new("sh").args(&["-c", &cmd]).output();
+        } else if let Ok(output) = Command::new("settings").args(&["get", "system", "peak_refresh_rate"]).output() {
             let peak = String::from_utf8_lossy(&output.stdout).trim().to_string();
             if !peak.is_empty() && peak != "null" {
                 let target_int = peak

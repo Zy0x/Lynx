@@ -301,6 +301,47 @@ object GenshinSkipEngine {
     fun calculateExpandedBottomSceneBand(frameWidth: Int, frameHeight: Int): BottomSceneBandSpec =
         GenshinBottomSceneVision.calculateExpandedBottomSceneBand(frameWidth, frameHeight)
 
+    /**
+     * Reads [bottomSpec] into [bottomBuf] starting right after [hdrEndByte] (or [midSpec].bandEndByte
+     * when [midBuf] was already read). Copies any overlapping scanlines (`y = 68%..74% H`) directly
+     * out of [midBuf] before reading only the remaining tail bytes from the `screencap` stream,
+     * preventing stream-offset underflow / premature EOF when `autoPickupEnabled` or choice scan is active.
+     */
+    internal inline fun assembleBottomBandFromStream(
+        currentStreamBytePos: Long,
+        midBuf: ByteArray?,
+        midSpec: GenshinChoiceAndPickupVision.MidSceneBandSpec,
+        bottomSpec: BottomSceneBandSpec,
+        bottomBuf: ByteArray,
+        skipBytes: (Long) -> Boolean,
+        readInto: (target: ByteArray, offset: Int, length: Int) -> Int
+    ): Boolean {
+        if (bottomBuf.size < bottomSpec.bandBytes || bottomSpec.bandBytes <= 0) return false
+        if (midBuf != null &&
+            midBuf.size >= midSpec.bandBytes &&
+            bottomSpec.bandStartByte < midSpec.bandEndByte &&
+            midSpec.bandStartByte < bottomSpec.bandEndByte
+        ) {
+            val overlapStart = max(bottomSpec.bandStartByte, midSpec.bandStartByte)
+            val overlapEnd = min(bottomSpec.bandEndByte, midSpec.bandEndByte)
+            val overlapLen = (overlapEnd - overlapStart).toInt().coerceAtLeast(0)
+            val midSrcOffset = (overlapStart - midSpec.bandStartByte).toInt()
+            val bottomDstOffset = (overlapStart - bottomSpec.bandStartByte).toInt()
+            if (overlapLen > 0) {
+                System.arraycopy(midBuf, midSrcOffset, bottomBuf, bottomDstOffset, overlapLen)
+            }
+            val filledEnd = bottomDstOffset + overlapLen
+            val tailLen = bottomSpec.bandBytes - filledEnd
+            if (tailLen <= 0) return true
+            val gapAfterMid = (bottomSpec.bandStartByte + filledEnd.toLong() - currentStreamBytePos).coerceAtLeast(0L)
+            if (gapAfterMid > 0L && !skipBytes(gapAfterMid)) return false
+            return readInto(bottomBuf, filledEnd, tailLen) == tailLen
+        }
+        val gap = (bottomSpec.bandStartByte - currentStreamBytePos).coerceAtLeast(0L)
+        if (gap > 0L && !skipBytes(gap)) return false
+        return readInto(bottomBuf, 0, bottomSpec.bandBytes) == bottomSpec.bandBytes
+    }
+
     fun evaluateBottomDialogueAnchor(
         bandBytes: ByteArray,
         spec: BottomSceneBandSpec,
