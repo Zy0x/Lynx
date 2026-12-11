@@ -109,8 +109,9 @@ internal fun BoxScope.LynxBottomNavigationDock(
         val navItems = listOf(
             Triple("Dashboard", Icons.Default.Speed, 0),
             Triple("Tuning", Icons.Default.Tune, 1),
-            Triple("Tools", Icons.Default.Build, 2),
-            Triple("Settings", Icons.Default.Settings, 3),
+            Triple("Device Info", Icons.Default.Smartphone, 2),
+            Triple("Tools", Icons.Default.Build, 3),
+            Triple("Settings", Icons.Default.Settings, 4),
         )
 
         Box(
@@ -140,7 +141,7 @@ internal fun BoxScope.LynxBottomNavigationDock(
                             )
                         ),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     navItems.forEach { (label, icon, index) ->
                         val isSelected = currentTab == index
@@ -166,7 +167,7 @@ internal fun BoxScope.LynxBottomNavigationDock(
                             label = "nav_scale_$index"
                         )
                         val horizontalPadding by animateDpAsState(
-                            targetValue = if (isSelected) 16.dp else 12.dp,
+                            targetValue = if (isSelected) 14.dp else 10.dp,
                             animationSpec = spring(dampingRatio = 0.76f, stiffness = Spring.StiffnessMediumLow),
                             label = "nav_pad_$index"
                         )

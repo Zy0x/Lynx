@@ -53,7 +53,7 @@ fun LynxViewModel.switchTab(tabIndex: Int) {
     } else {
         stopCpuMonitorStream()
     }
-    if (tabIndex == 2 || tabIndex == 3) {
+    if (tabIndex == 3 || tabIndex == 4) {
         refreshBackups()
     }
 }

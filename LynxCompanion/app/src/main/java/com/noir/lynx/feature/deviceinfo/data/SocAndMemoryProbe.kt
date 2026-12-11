@@ -1,0 +1,732 @@
+package com.noir.lynx.feature.deviceinfo.data
+
+import android.app.ActivityManager
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Environment
+import android.os.StatFs
+import com.noir.lynx.feature.deviceinfo.model.*
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+object SocAndMemoryProbe {
+
+    fun loadIdentity(context: Context): IdentityInfo {
+        val dtbRaw = DeviceInfoShell.readFileDirectOrRoot("/sys/firmware/devicetree/base/compatible")
+            .ifBlank { DeviceInfoShell.readFileDirectOrRoot("/proc/device-tree/compatible") }
+        val dtbClean = dtbRaw.split(Regex("\\s+")).firstOrNull { it.isNotBlank() }.orEmpty()
+        val soc0Machine = DeviceInfoShell.readFileDirectOrRoot("/sys/devices/soc0/machine")
+        val soc0Id = DeviceInfoShell.readFileDirectOrRoot("/sys/devices/soc0/soc_id")
+
+        val isMtkHw = dtbRaw.contains("mediatek", true) ||
+            DeviceInfoShell.execSingle("[ -d /proc/ppm ] || [ -d /proc/ged ] || [ -d /proc/gpufreq ] && echo 1") == "1"
+        val isQcomHw = dtbRaw.contains("qcom", true) ||
+            DeviceInfoShell.execSingle("[ -d /sys/class/kgsl ] || [ -d /sys/devices/soc0 ] && echo 1") == "1"
+
+        val propManuf = DeviceInfoShell.getProp("ro.soc.manufacturer")
+        val propModel = DeviceInfoShell.getProp("ro.soc.model")
+        val propPlat = DeviceInfoShell.getProp("ro.board.platform")
+        val reported = listOf(propManuf, propModel, propPlat).filter { it.isNotBlank() }.distinct().joinToString(" · ")
+            .ifBlank { Build.HARDWARE.orEmpty() }
+
+        val spoofedMtkAsQcom = isMtkHw && (propManuf.contains("qualcomm", true) || propPlat.lowercase(Locale.US).matches(Regex("^(sm|sdm|msm|kona|taro|kalama|pineapple).*")))
+        val spoofedQcomAsMtk = isQcomHw && (propManuf.contains("mediatek", true) || propPlat.lowercase(Locale.US).startsWith("mt"))
+        val isSpoofed = spoofedMtkAsQcom || spoofedQcomAsMtk
+
+        val groundTruth = when {
+            dtbClean.isNotBlank() -> dtbClean
+            soc0Machine.isNotBlank() -> "$soc0Machine (soc_id=$soc0Id)"
+            isMtkHw -> "MediaTek Kernel Hardware"
+            isQcomHw -> "Qualcomm Kernel Hardware"
+            else -> Build.HARDWARE.orEmpty()
+        }
+        val gtPath = when {
+            dtbClean.isNotBlank() -> "/sys/firmware/devicetree/base/compatible"
+            soc0Machine.isNotBlank() -> "/sys/devices/soc0/machine"
+            else -> "Build.HARDWARE"
+        }
+
+        val firstApiRaw = DeviceInfoShell.getProp("ro.product.first_api_level")
+        val firstApi = if (firstApiRaw.isNotBlank()) "API $firstApiRaw (${apiToAndroidVersion(firstApiRaw.toIntOrNull() ?: 0)})" else "—"
+
+        val rootEnv = detectRootEnvironment()
+        val selinux = DeviceInfoShell.execSingle("getenforce 2>/dev/null").ifBlank { "—" }
+
+        val marketingSoc = when {
+            isSpoofed -> "$groundTruth (Dikunci Anti-Spoof)"
+            propModel.isNotBlank() && propManuf.isNotBlank() -> "$propManuf $propModel"
+            dtbClean.isNotBlank() -> dtbClean
+            else -> reported
+        }
+
+        return IdentityInfo(
+            manufacturer = Build.MANUFACTURER.orEmpty(),
+            brand = Build.BRAND.orEmpty(),
+            model = Build.MODEL.orEmpty(),
+            deviceCodename = Build.DEVICE.orEmpty(),
+            product = Build.PRODUCT.orEmpty(),
+            board = Build.BOARD.orEmpty(),
+            hardware = Build.HARDWARE.orEmpty(),
+            socMarketing = marketingSoc,
+            socGroundTruth = groundTruth,
+            socGroundTruthPath = gtPath,
+            socReportedProp = if (isSpoofed) "$reported (TERDETEKSI PALSU)" else "$reported (Konsisten)",
+            isSpoofed = isSpoofed,
+            firstApiLevel = firstApi,
+            buildFingerprint = Build.FINGERPRINT.orEmpty(),
+            rootEnvironment = rootEnv,
+            selinuxMode = selinux
+        )
+    }
+
+    fun loadSystem(context: Context): SystemDetailInfo {
+        val pm = context.packageManager
+        val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm 'UTC'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        val buildDate = if (Build.TIME > 0) sdf.format(Date(Build.TIME)) else "—"
+        val activeSlot = DeviceInfoShell.getProp("ro.boot.slot_suffix").ifBlank { "Non-A/B" }
+        val dynPart = if (DeviceInfoShell.getProp("ro.boot.dynamic_partitions").equals("true", true)) "Aktif (Dynamic)" else "Legacy"
+        val trebleEnabled = DeviceInfoShell.getProp("ro.treble.enabled").equals("true", true)
+        val vndkVer = DeviceInfoShell.getProp("ro.vndk.version").ifBlank { "—" }
+        val trebleStr = if (trebleEnabled) "Aktif · VNDK $vndkVer" else "Tidak aktif"
+        val crypto = DeviceInfoShell.getProp("ro.crypto.state").ifBlank { "—" }
+        val cryptoType = DeviceInfoShell.getProp("ro.crypto.type").ifBlank { "" }
+        val encryption = if (cryptoType.isNotBlank()) "$crypto ($cryptoType)" else crypto
+
+        val kernelFull = DeviceInfoShell.readFileDirectOrRoot("/proc/version")
+            .ifBlank { System.getProperty("os.version").orEmpty() }
+        val cmdline = DeviceInfoShell.readFileDirectOrRoot("/proc/cmdline")
+        val selinux = DeviceInfoShell.execSingle("getenforce 2>/dev/null").ifBlank { "—" }
+        val vbState = DeviceInfoShell.getProp("ro.boot.verifiedbootstate").ifBlank { "—" }
+        val rootEnv = detectRootEnvironment()
+
+        val busyboxPath = DeviceInfoShell.execSingle("which busybox 2>/dev/null || ls /data/adb/ksu/bin/busybox /data/adb/magisk/busybox /data/adb/ap/bin/busybox 2>/dev/null | head -n 1")
+        val busyboxVer = if (busyboxPath.isNotBlank()) {
+            val v = DeviceInfoShell.execSingle("'$busyboxPath' | head -n 1")
+            if (v.isNotBlank()) "$v ($busyboxPath)" else busyboxPath
+        } else "Tidak terpasang"
+
+        val gmsVer = try {
+            pm.getPackageInfo("com.google.android.gms", 0).versionName.orEmpty()
+        } catch (_: Throwable) { "Tidak terpasang" }
+
+        val webviewVer = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                android.webkit.WebView.getCurrentWebViewPackage()?.let { "${it.versionName} (${it.packageName})" } ?: "—"
+            } else "—"
+        } catch (_: Throwable) { "—" }
+
+        val sslVer = try {
+            val sslCtx = javax.net.ssl.SSLContext.getDefault()
+            "${sslCtx.provider.name} ${sslCtx.provider.version} (${sslCtx.protocol})"
+        } catch (_: Throwable) { "—" }
+
+        val javaVm = "${System.getProperty("java.vm.name").orEmpty()} ${System.getProperty("java.vm.version").orEmpty()}".trim()
+
+        // System Features
+        val features = try {
+            pm.systemAvailableFeatures
+                .filter { !it.name.isNullOrBlank() }
+                .sortedBy { it.name }
+                .map { f ->
+                    DetailSheetItem(
+                        label = f.name,
+                        value = if (f.version > 0) "Version ${f.version}" else "Didukung",
+                        mono = true
+                    )
+                }
+        } catch (_: Throwable) { emptyList() }
+
+        // getprop
+        val propLines = DeviceInfoShell.execLines("getprop 2>/dev/null")
+        val props = propLines.mapNotNull { line ->
+            val m = Regex("^\\[([^\\]]+)\\]: \\[(.*)\\]$").find(line.trim()) ?: return@mapNotNull null
+            val k = m.groupValues[1]
+            val v = m.groupValues[2]
+            val group = k.substringBefore('.', "sys").uppercase(Locale.US)
+            DetailSheetItem(label = k, value = v, tag = group, mono = true)
+        }.sortedBy { it.label }
+
+        // Installed Apps Summary
+        val apps = try {
+            @Suppress("DEPRECATION")
+            val pkgs = pm.getInstalledPackages(PackageManager.GET_PERMISSIONS)
+            val userCount = pkgs.count { (it.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) == 0 }
+            val sysCount = pkgs.size - userCount
+            val list = pkgs.sortedBy { it.applicationInfo.loadLabel(pm).toString().lowercase(Locale.US) }
+                .map { pkg ->
+                    val isSys = (pkg.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                    val label = pkg.applicationInfo.loadLabel(pm).toString()
+                    val targetSdk = pkg.applicationInfo.targetSdkVersion
+                    val minSdk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) pkg.applicationInfo.minSdkVersion else 0
+                    val perms = pkg.requestedPermissions?.size ?: 0
+                    DetailSheetItem(
+                        label = label,
+                        value = "${pkg.packageName} · v${pkg.versionName ?: "?"} · targetSDK $targetSdk · minSDK $minSdk · $perms izin",
+                        tag = if (isSys) "System" else "User"
+                    )
+                }
+            Pair("${pkgs.size} aplikasi ($userCount User · $sysCount System)", list)
+        } catch (_: Throwable) {
+            Pair("Tidak tersedia", emptyList())
+        }
+
+        val langTz = "${Locale.getDefault().toLanguageTag()} · ${TimeZone.getDefault().id}"
+
+        return SystemDetailInfo(
+            androidVersion = "Android ${Build.VERSION.RELEASE}",
+            apiLevel = "API ${Build.VERSION.SDK_INT}",
+            securityPatch = Build.VERSION.SECURITY_PATCH.orEmpty(),
+            buildId = Build.ID.orEmpty(),
+            buildType = Build.TYPE.orEmpty(),
+            buildTags = Build.TAGS.orEmpty(),
+            buildIncremental = Build.VERSION.INCREMENTAL.orEmpty(),
+            buildDate = buildDate,
+            buildHost = Build.HOST.orEmpty(),
+            baseband = Build.getRadioVersion().orEmpty().ifBlank { DeviceInfoShell.getProp("gsm.version.baseband") },
+            bootloader = Build.BOOTLOADER.orEmpty(),
+            activeSlot = activeSlot,
+            dynamicPartitions = dynPart,
+            trebleVndk = trebleStr,
+            encryptionState = encryption,
+            languageTimezone = langTz,
+            kernelVersionFull = kernelFull,
+            kernelCmdline = cmdline,
+            selinuxMode = selinux,
+            verifiedBootState = vbState,
+            rootEnvironment = rootEnv,
+            busyboxInfo = busyboxVer,
+            javaVm = javaVm,
+            gmsVersion = gmsVer,
+            webviewVersion = webviewVer,
+            sslVersion = sslVer,
+            gsfId = DeviceInfoShell.getProp("ro.serialno").ifBlank { "—" },
+            systemFeatures = features,
+            systemProperties = props,
+            installedAppsSummary = apps.first,
+            installedAppsList = apps.second
+        )
+    }
+
+    fun loadSocGpu(context: Context): SocGpuDetailInfo {
+        val cpuinfo = DeviceInfoShell.readLinesDirectOrRoot("/proc/cpuinfo")
+        var featuresLine = ""
+        val coreParts = mutableMapOf<Int, Pair<String, String>>() // cpuId -> (implementer, part)
+        var currentCpu = -1
+        var curImpl = ""
+        var curPart = ""
+        for (line in cpuinfo) {
+            val parts = line.split(":", limit = 2)
+            if (parts.size != 2) continue
+            val k = parts[0].trim().lowercase(Locale.US)
+            val v = parts[1].trim()
+            when (k) {
+                "processor" -> {
+                    if (currentCpu >= 0 && curPart.isNotEmpty()) coreParts[currentCpu] = curImpl to curPart
+                    currentCpu = v.toIntOrNull() ?: -1
+                    curImpl = ""
+                    curPart = ""
+                }
+                "cpu implementer" -> curImpl = v.lowercase(Locale.US)
+                "cpu part" -> curPart = v.lowercase(Locale.US)
+                "features" -> if (featuresLine.isBlank()) featuresLine = v
+            }
+        }
+        if (currentCpu >= 0 && curPart.isNotEmpty()) coreParts[currentCpu] = curImpl to curPart
+
+        val isaList = featuresLine.split(Regex("\\s+")).filter { it.isNotBlank() }.distinct()
+        val totalCores = Runtime.getRuntime().availableProcessors()
+
+        // Parse MediaTek CPU OPP voltages if present (/proc/cpufreq/MT_CPU_DVFS_*/cpufreq_oppidx)
+        val mtkOppByFirstCpu = parseMtkCpuOppVoltages()
+        val cciSteps = parseMtkCciOpp()
+
+        // Read cpufreq policy clusters
+        val policyDirs = DeviceInfoShell.execLines("ls -d /sys/devices/system/cpu/cpufreq/policy* 2>/dev/null")
+            .sortedBy { it.substringAfter("policy").toIntOrNull() ?: 99 }
+
+        val clusters = policyDirs.mapIndexed { idx, dir ->
+            val policyId = dir.substringAfterLast('/')
+            val firstCpu = policyId.removePrefix("policy").toIntOrNull() ?: 0
+            val affected = DeviceInfoShell.readFileDirectOrRoot("$dir/related_cpus")
+                .ifBlank { DeviceInfoShell.readFileDirectOrRoot("$dir/affected_cpus") }
+                .ifBlank { firstCpu.toString() }
+            val cpuIds = affected.split(Regex("\\s+")).mapNotNull { it.toIntOrNull() }
+            val gov = DeviceInfoShell.readFileDirectOrRoot("$dir/scaling_governor").ifBlank { "—" }
+            val availFreqs = DeviceInfoShell.readFileDirectOrRoot("$dir/scaling_available_frequencies")
+                .split(Regex("\\s+")).mapNotNull { it.toLongOrNull() }.sortedDescending()
+
+            // Time in state
+            val tisLines = DeviceInfoShell.readLinesDirectOrRoot("$dir/stats/time_in_state")
+            val tisMap = mutableMapOf<Long, Long>()
+            var totalTicks = 0L
+            for (l in tisLines) {
+                val seg = l.trim().split(Regex("\\s+"))
+                if (seg.size >= 2) {
+                    val f = seg[0].toLongOrNull() ?: continue
+                    val t = seg[1].toLongOrNull() ?: continue
+                    tisMap[f] = t
+                    totalTicks += t
+                }
+            }
+
+            // Voltage map: MTK first, then debugfs opp fallback
+            var voltMap = mtkOppByFirstCpu[firstCpu].orEmpty()
+            var voltSrc = if (voltMap.isNotEmpty()) "/proc/cpufreq/MT_CPU_DVFS_*/cpufreq_oppidx" else ""
+            if (voltMap.isEmpty()) {
+                voltMap = parseDebugfsCpuOpp(firstCpu)
+                if (voltMap.isNotEmpty()) voltSrc = "/sys/kernel/debug/opp/cpu$firstCpu"
+            }
+            if (voltSrc.isBlank()) voltSrc = "Voltase tidak diekspos kernel"
+
+            val steps = (if (availFreqs.isNotEmpty()) availFreqs else tisMap.keys.sortedDescending()).map { khz ->
+                val mhz = (khz / 1000L).toInt()
+                val mvStr = voltMap[khz] ?: "—"
+                val ticks = tisMap[khz] ?: 0L
+                val secs = ticks / 100L
+                val pct = if (totalTicks > 0L) String.format(Locale.US, "%.1f%%", (ticks * 100.0) / totalTicks) else "—"
+                CpuOppStep(
+                    freqMhz = mhz,
+                    voltageMv = mvStr,
+                    timeInStateFormatted = DeviceInfoShell.formatDurationSeconds(secs),
+                    percent = pct
+                )
+            }
+
+            val implPart = coreParts[firstCpu]
+            val archName = if (implPart != null) decodeCpuPart(implPart.first, implPart.second) else "ARMv8 Core"
+            val coreCount = cpuIds.size.coerceAtLeast(1)
+            val roleLabel = when {
+                policyDirs.size == 1 -> "Cluster 0"
+                idx == 0 -> "Cluster 0 · Little"
+                idx == policyDirs.lastIndex && policyDirs.size >= 3 -> "Cluster $idx · Prime"
+                else -> "Cluster $idx · Big"
+            }
+            val cpuRange = if (cpuIds.size > 1) "CPU ${cpuIds.first()}–${cpuIds.last()}" else "CPU $firstCpu"
+            val cacheSummary = readCpuCacheSummary(firstCpu)
+
+            CpuClusterDetail(
+                policyId = policyId,
+                name = "$roleLabel ($cpuRange)",
+                coreArchitecture = "${coreCount}× $archName",
+                affectedCpus = affected,
+                governor = gov,
+                minMhz = steps.minOfOrNull { it.freqMhz } ?: 0,
+                maxMhz = steps.maxOfOrNull { it.freqMhz } ?: 0,
+                voltageSource = voltSrc,
+                cacheSummary = cacheSummary,
+                steps = steps
+            )
+        }
+
+        // GPU OPP & Voltages (MTK gpufreq / gpufreqv2, then Qualcomm KGSL)
+        val (gpuPlatform, gpuNode, gpuOpps) = parseGpuOppSteps()
+
+        // OpenGL & Vulkan
+        val openGl = GpuGraphicsProbe.probeOpenGl()
+        val vulkan = GpuGraphicsProbe.probeVulkan(context)
+
+        // PMIC & Regulators
+        val regulators = readRegulators()
+        val pmicSummary = detectPmicSummary()
+
+        val dtb = DeviceInfoShell.readFileDirectOrRoot("/sys/firmware/devicetree/base/compatible")
+            .split(Regex("\\s+")).firstOrNull { it.isNotBlank() }.orEmpty()
+        val socName = DeviceInfoShell.getProp("ro.soc.model").ifBlank { dtb.ifBlank { Build.HARDWARE.orEmpty() } }
+        val socVendor = DeviceInfoShell.getProp("ro.soc.manufacturer").ifBlank {
+            when {
+                dtb.contains("mediatek", true) -> "MediaTek"
+                dtb.contains("qcom", true) -> "Qualcomm"
+                else -> Build.BOARD.orEmpty()
+            }
+        }
+
+        return SocGpuDetailInfo(
+            socName = socName,
+            socVendor = socVendor,
+            boardPlatform = DeviceInfoShell.getProp("ro.board.platform").ifBlank { Build.BOARD.orEmpty() },
+            supportedAbis = Build.SUPPORTED_ABIS.toList(),
+            cpuCoresTotal = totalCores,
+            isaExtensions = isaList,
+            clusters = clusters,
+            cciSteps = cciSteps,
+            gpuPlatform = gpuPlatform,
+            gpuDriverNode = gpuNode,
+            gpuOppSteps = gpuOpps,
+            openGl = openGl,
+            vulkan = vulkan,
+            pmicSummary = pmicSummary,
+            regulators = regulators
+        )
+    }
+
+    fun loadMemory(context: Context): MemoryDetailInfo {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val mi = ActivityManager.MemoryInfo()
+        am?.getMemoryInfo(mi)
+
+        val memLines = DeviceInfoShell.readLinesDirectOrRoot("/proc/meminfo")
+        val memMap = linkedMapOf<String, Long>()
+        for (line in memLines) {
+            val parts = line.split(":", limit = 2)
+            if (parts.size == 2) {
+                val kb = parts[1].trim().substringBefore(' ').toLongOrNull() ?: continue
+                memMap[parts[0].trim()] = kb * 1024L
+            }
+        }
+        val memRows = memMap.entries.take(45).map { (k, v) ->
+            DetailSheetItem(label = k, value = DeviceInfoShell.formatBytes(v), mono = true)
+        }
+
+        val totalRam = memMap["MemTotal"] ?: mi.totalMem
+        val availRam = memMap["MemAvailable"] ?: mi.availMem
+        val totalRamStr = DeviceInfoShell.formatBytes(totalRam)
+        val availRamStr = DeviceInfoShell.formatBytes(availRam)
+
+        // DRAM probe
+        val dramCandidates = listOf(
+            "/proc/AllHWList/draminfo",
+            "/proc/ddr_info",
+            "/proc/devinfo/ddr_type",
+            "/proc/device-tree/memory/ddr_device_type",
+            "/proc/device-tree/dram/dram_type"
+        )
+        var dramInfo = ""
+        var dramNode = ""
+        for (p in dramCandidates) {
+            val txt = DeviceInfoShell.readFileDirectOrRoot(p)
+            if (txt.isNotBlank()) {
+                dramInfo = txt.replace("\n", " · ")
+                dramNode = p
+                break
+            }
+        }
+        if (dramInfo.isBlank()) {
+            dramInfo = "Tidak diekspos kernel"
+            dramNode = "—"
+        }
+
+        // ZRAM
+        val zramDisk = DeviceInfoShell.readFileDirectOrRoot("/sys/block/zram0/disksize").toLongOrNull() ?: 0L
+        val zramAlgoRaw = DeviceInfoShell.readFileDirectOrRoot("/sys/block/zram0/comp_algorithm")
+        val zramAlgo = Regex("\\[([^\\]]+)\\]").find(zramAlgoRaw)?.groupValues?.get(1) ?: zramAlgoRaw.ifBlank { "—" }
+        val mmStat = DeviceInfoShell.readFileDirectOrRoot("/sys/block/zram0/mm_stat").split(Regex("\\s+")).mapNotNull { it.toLongOrNull() }
+        val zramRatio = if (mmStat.size >= 3 && mmStat[1] > 0L) {
+            val ratio = mmStat[0].toDouble() / mmStat[1].toDouble()
+            String.format(Locale.US, "%.2f× (%s → %s)", ratio, DeviceInfoShell.formatBytes(mmStat[0]), DeviceInfoShell.formatBytes(mmStat[1]))
+        } else "—"
+        val swappiness = DeviceInfoShell.readFileDirectOrRoot("/proc/sys/vm/swappiness").ifBlank { "—" }
+
+        // Internal Storage
+        val statFs = StatFs(Environment.getDataDirectory().path)
+        val totalSt = statFs.totalBytes
+        val freeSt = statFs.availableBytes
+        val usedSt = (totalSt - freeSt).coerceAtLeast(0L)
+
+        // Flash UFS / eMMC Hardware
+        val sdaVendor = DeviceInfoShell.readFileDirectOrRoot("/sys/block/sda/device/vendor")
+        val sdaModel = DeviceInfoShell.readFileDirectOrRoot("/sys/block/sda/device/model")
+        val mmcName = DeviceInfoShell.readFileDirectOrRoot("/sys/block/mmcblk0/device/name")
+        val mmcManfid = DeviceInfoShell.readFileDirectOrRoot("/sys/block/mmcblk0/device/manfid")
+        val bootDevType = DeviceInfoShell.readFileDirectOrRoot("/proc/bootdevice/type")
+
+        val isUfs = sdaModel.isNotBlank() || bootDevType == "1"
+        val flashInterface = when {
+            isUfs -> "UFS"
+            mmcName.isNotBlank() || bootDevType == "0" -> "eMMC"
+            else -> "Flash Internal"
+        }
+        val flashVendorModel = when {
+            sdaModel.isNotBlank() -> listOf(sdaVendor, sdaModel).filter { it.isNotBlank() }.joinToString(" ")
+            mmcName.isNotBlank() -> "$mmcName (manfid=$mmcManfid)"
+            else -> "Tidak diekspos kernel"
+        }
+
+        val blockDev = if (isUfs) "sda" else "mmcblk0"
+        val schedRaw = DeviceInfoShell.readFileDirectOrRoot("/sys/block/$blockDev/queue/scheduler")
+        val ioSched = Regex("\\[([^\\]]+)\\]").find(schedRaw)?.groupValues?.get(1) ?: schedRaw.ifBlank { "—" }
+        val readAhead = DeviceInfoShell.readFileDirectOrRoot("/sys/block/$blockDev/queue/read_ahead_kb")
+            .let { if (it.isNotBlank()) "$it KB" else "—" }
+
+        // Storage Health (UFS health_descriptor or eMMC life_time / pre_eol_info)
+        val lifeRaw = DeviceInfoShell.readFileDirectOrRoot("/sys/block/mmcblk0/device/life_time")
+        val eolRaw = DeviceInfoShell.readFileDirectOrRoot("/sys/block/mmcblk0/device/pre_eol_info")
+        val ufsLifeA = DeviceInfoShell.execSingle("cat /sys/devices/platform/*/health_descriptor/life_time_estimation_a /sys/bus/platform/devices/*/health_descriptor/life_time_estimation_a 2>/dev/null | head -n 1")
+        val ufsLifeB = DeviceInfoShell.execSingle("cat /sys/devices/platform/*/health_descriptor/life_time_estimation_b /sys/bus/platform/devices/*/health_descriptor/life_time_estimation_b 2>/dev/null | head -n 1")
+        val ufsEol = DeviceInfoShell.execSingle("cat /sys/devices/platform/*/health_descriptor/eol_info /sys/bus/platform/devices/*/health_descriptor/eol_info 2>/dev/null | head -n 1")
+
+        val lifeParts = lifeRaw.split(Regex("\\s+")).filter { it.isNotBlank() }
+        val lifeA = decodeLifeBucket(ufsLifeA.ifBlank { lifeParts.getOrNull(0).orEmpty() })
+        val lifeB = decodeLifeBucket(ufsLifeB.ifBlank { lifeParts.getOrNull(1).orEmpty() })
+        val preEol = decodePreEol(ufsEol.ifBlank { eolRaw })
+
+        val scsiInfo = DeviceInfoShell.readLinesDirectOrRoot("/proc/scsi/scsi")
+            .filter { it.contains("Vendor:", true) || it.contains("Model:", true) }
+            .joinToString(" · ")
+            .ifBlank { "—" }
+
+        val sdCard = detectExternalSdCard()
+
+        return MemoryDetailInfo(
+            totalRamReadable = totalRamStr,
+            usableRamReadable = DeviceInfoShell.formatBytes(mi.totalMem),
+            availableRamReadable = availRamStr,
+            dramTypeInfo = dramInfo,
+            dramProbeNode = dramNode,
+            zramDisksize = if (zramDisk > 0) DeviceInfoShell.formatBytes(zramDisk) else "Nonaktif",
+            zramAlgorithm = zramAlgo,
+            zramCompressionRatio = zramRatio,
+            swappiness = swappiness,
+            meminfoRows = memRows,
+            storageTotalReadable = DeviceInfoShell.formatBytes(totalSt),
+            storageUsedReadable = DeviceInfoShell.formatBytes(usedSt),
+            storageFreeReadable = DeviceInfoShell.formatBytes(freeSt),
+            flashInterface = flashInterface,
+            flashVendorModel = flashVendorModel,
+            flashId = mmcManfid.ifBlank { sdaVendor.ifBlank { "—" } },
+            scsiInfo = scsiInfo,
+            ioScheduler = ioSched,
+            readAheadKb = readAhead,
+            storageLifeA = lifeA,
+            storageLifeB = lifeB,
+            storagePreEol = preEol,
+            externalSdCard = sdCard
+        )
+    }
+
+    // ── Helper Parsers ──
+
+    private fun detectRootEnvironment(): String {
+        val ksu = DeviceInfoShell.execSingle("[ -d /data/adb/ksu ] && echo 1") == "1"
+        val ap = DeviceInfoShell.execSingle("[ -d /data/adb/ap ] && echo 1") == "1"
+        val magisk = DeviceInfoShell.execSingle("magisk -v 2>/dev/null")
+        val lynxVer = DeviceInfoShell.execSingle("grep '^version=' /data/adb/modules/Lynx/module.prop 2>/dev/null | cut -d= -f2")
+        val mgr = when {
+            ksu -> "KernelSU"
+            ap -> "APatch"
+            magisk.isNotBlank() -> "Magisk ($magisk)"
+            else -> "Root / Standalone"
+        }
+        return if (lynxVer.isNotBlank()) "$mgr · Lynx $lynxVer" else mgr
+    }
+
+    private fun parseMtkCpuOppVoltages(): Map<Int, Map<Long, String>> {
+        val result = mutableMapOf<Int, Map<Long, String>>()
+        val files = DeviceInfoShell.execLines("ls /proc/cpufreq/MT_CPU_DVFS_*/cpufreq_oppidx 2>/dev/null")
+        val headerRegex = Regex("\\[MT_CPU_DVFS_[^/]+/(\\d+)\\]")
+        val rowRegex = Regex("^\\s*\\d+\\s+\\((\\d+),\\s*(\\d+)\\)")
+        for (path in files) {
+            if (path.contains("CCI", true)) continue
+            val lines = DeviceInfoShell.readLinesDirectOrRoot(path)
+            var cpuId = -1
+            val map = mutableMapOf<Long, String>()
+            for (l in lines) {
+                headerRegex.find(l)?.let { cpuId = it.groupValues[1].toIntOrNull() ?: -1 }
+                rowRegex.find(l)?.let { m ->
+                    val khz = m.groupValues[1].toLongOrNull() ?: return@let
+                    val voltRaw = m.groupValues[2].toDoubleOrNull() ?: return@let
+                    val mv = if (voltRaw > 10000) voltRaw / 100.0 else voltRaw
+                    map[khz] = String.format(Locale.US, "%.2f mV", mv)
+                }
+            }
+            if (cpuId >= 0 && map.isNotEmpty()) result[cpuId] = map
+        }
+        return result
+    }
+
+    private fun parseMtkCciOpp(): List<CpuOppStep> {
+        val lines = DeviceInfoShell.readLinesDirectOrRoot("/proc/cpufreq/MT_CPU_DVFS_CCI/cpufreq_oppidx")
+        val rowRegex = Regex("^\\s*\\d+\\s+\\((\\d+),\\s*(\\d+)\\)")
+        return lines.mapNotNull { l ->
+            val m = rowRegex.find(l) ?: return@mapNotNull null
+            val khz = m.groupValues[1].toLongOrNull() ?: return@mapNotNull null
+            val voltRaw = m.groupValues[2].toDoubleOrNull() ?: return@mapNotNull null
+            val mv = if (voltRaw > 10000) voltRaw / 100.0 else voltRaw
+            CpuOppStep(
+                freqMhz = (khz / 1000L).toInt(),
+                voltageMv = String.format(Locale.US, "%.2f mV", mv),
+                timeInStateFormatted = "CCI Interconnect",
+                percent = "—"
+            )
+        }
+    }
+
+    private fun parseDebugfsCpuOpp(firstCpu: Int): Map<Long, String> {
+        val out = DeviceInfoShell.execLines(
+            "for d in /sys/kernel/debug/opp/cpu$firstCpu/opp:*; do [ -f \"\$d/rate_hz\" ] && echo \"\$(cat \$d/rate_hz) \$(cat \$d/supply-0/u_volt_target 2>/dev/null || cat \$d/u_volt 2>/dev/null)\"; done 2>/dev/null"
+        )
+        val map = mutableMapOf<Long, String>()
+        for (l in out) {
+            val parts = l.trim().split(Regex("\\s+"))
+            if (parts.size >= 2) {
+                val hz = parts[0].toLongOrNull() ?: continue
+                val uv = parts[1].toDoubleOrNull() ?: continue
+                map[hz / 1000L] = String.format(Locale.US, "%.1f mV", uv / 1000.0)
+            }
+        }
+        return map
+    }
+
+    private fun parseGpuOppSteps(): Triple<String, String, List<GpuOppStep>> {
+        // 1. MediaTek gpufreq_opp_dump (v1 or v2)
+        val mtkDump = DeviceInfoShell.readLinesDirectOrRoot("/proc/gpufreq/gpufreq_opp_dump")
+            .ifEmpty { DeviceInfoShell.readLinesDirectOrRoot("/proc/gpufreqv2/gpufreq_opp_dump") }
+        if (mtkDump.isNotEmpty()) {
+            val node = if (File("/proc/gpufreq/gpufreq_opp_dump").exists() ||
+                DeviceInfoShell.execSingle("[ -f /proc/gpufreq/gpufreq_opp_dump ] && echo 1") == "1"
+            ) "/proc/gpufreq/gpufreq_opp_dump" else "/proc/gpufreqv2/gpufreq_opp_dump"
+
+            val steps = mtkDump.mapNotNull { line ->
+                val idx = Regex("\\[(\\d+)\\]").find(line)?.groupValues?.get(1)?.toIntOrNull() ?: return@mapNotNull null
+                val freq = Regex("freq\\s*=\\s*(\\d+)").find(line)?.groupValues?.get(1)?.toLongOrNull() ?: return@mapNotNull null
+                val vgpu = Regex("(?:vgpu|volt)\\s*=\\s*(\\d+)").find(line)?.groupValues?.get(1)?.toDoubleOrNull()
+                val vsram = Regex("vsram\\s*=\\s*(\\d+)").find(line)?.groupValues?.get(1)?.toDoubleOrNull()
+                val power = Regex("(?:gpu_power|power)\\s*=\\s*(\\d+)").find(line)?.groupValues?.get(1)
+                val mvStr = vgpu?.let {
+                    val mv = if (it > 10000) it / 100.0 else it
+                    String.format(Locale.US, "%.2f mV", mv)
+                } ?: "—"
+                val extra = buildList {
+                    vsram?.let {
+                        val sMv = if (it > 10000) it / 100.0 else it
+                        add(String.format(Locale.US, "VSRAM %.2f mV", sMv))
+                    }
+                    if (!power.isNullOrBlank()) add("$power mW")
+                }.joinToString(" · ")
+                GpuOppStep(oppIndex = idx, freqMhz = (freq / 1000L).toInt(), voltageMv = mvStr, extraInfo = extra)
+            }
+            if (steps.isNotEmpty()) return Triple("MediaTek Mali / GED", node, steps)
+        }
+
+        // 2. Qualcomm Adreno KGSL
+        val kgslFreqs = DeviceInfoShell.readFileDirectOrRoot("/sys/class/kgsl/kgsl-3d0/gpu_available_frequencies")
+            .split(Regex("\\s+")).mapNotNull { it.toLongOrNull() }.sortedDescending()
+        if (kgslFreqs.isNotEmpty()) {
+            val steps = kgslFreqs.mapIndexed { i, hz ->
+                GpuOppStep(
+                    oppIndex = i,
+                    freqMhz = (hz / 1_000_000L).toInt(),
+                    voltageMv = "PwrLevel $i (Voltase DTB)",
+                    extraInfo = "Adreno KGSL"
+                )
+            }
+            return Triple("Qualcomm Adreno KGSL", "/sys/class/kgsl/kgsl-3d0/gpu_available_frequencies", steps)
+        }
+
+        return Triple("Generic GPU", "—", emptyList())
+    }
+
+    private fun readCpuCacheSummary(cpuId: Int): String {
+        val lines = DeviceInfoShell.execLines(
+            "for d in /sys/devices/system/cpu/cpu$cpuId/cache/index*; do [ -f \"\$d/level\" ] && echo \"L\$(cat \$d/level) \$(cat \$d/type 2>/dev/null) \$(cat \$d/size 2>/dev/null)\"; done 2>/dev/null"
+        )
+        return lines.filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "Tidak diekspos kernel" }
+    }
+
+    private fun readRegulators(): List<DetailSheetItem> {
+        val lines = DeviceInfoShell.execLines(
+            "for d in /sys/class/regulator/regulator.*; do [ -f \"\$d/name\" ] && echo \"\$(cat \$d/name 2>/dev/null)|\$(cat \$d/state 2>/dev/null)|\$(cat \$d/microvolts 2>/dev/null)\"; done 2>/dev/null | head -n 80"
+        )
+        return lines.mapNotNull { l ->
+            val p = l.split("|")
+            if (p.size < 3 || p[0].isBlank()) return@mapNotNull null
+            val uv = p[2].toLongOrNull()
+            val voltStr = if (uv != null && uv > 0) String.format(Locale.US, "%.1f mV (%d µV)", uv / 1000.0, uv) else "—"
+            DetailSheetItem(label = p[0], value = "State: ${p[1].ifBlank { "—" }} · $voltStr", tag = p[1].uppercase(Locale.US), mono = true)
+        }
+    }
+
+    private fun detectPmicSummary(): String {
+        val i2c = DeviceInfoShell.execLines("for f in /sys/bus/i2c/devices/*/name; do cat \"\$f\" 2>/dev/null; done 2>/dev/null")
+            .filter { it.contains("pmic", true) || it.contains("mt63", true) || it.contains("pm8", true) || it.contains("pm6", true) || it.contains("rt51", true) }
+            .distinct()
+        val rtc = DeviceInfoShell.readFileDirectOrRoot("/sys/class/rtc/rtc0/name")
+        val combined = (i2c + listOfNotNull(rtc.takeIf { it.isNotBlank() })).distinct()
+        return combined.joinToString(" · ").ifBlank { "Terintegrasi SoC" }
+    }
+
+    private fun decodeLifeBucket(hex: String): String {
+        val v = hex.trim().removePrefix("0x").removePrefix("0X").toIntOrNull(16) ?: return "Tidak diekspos"
+        return when (v) {
+            0x01 -> "0x01 (0–10% terpakai)"
+            0x02 -> "0x02 (10–20% terpakai)"
+            0x03 -> "0x03 (20–30% terpakai)"
+            0x04 -> "0x04 (30–40% terpakai)"
+            0x05 -> "0x05 (40–50% terpakai)"
+            0x06 -> "0x06 (50–60% terpakai)"
+            0x07 -> "0x07 (60–70% terpakai)"
+            0x08 -> "0x08 (70–80% terpakai)"
+            0x09 -> "0x09 (80–90% terpakai)"
+            0x0A -> "0x0A (90–100% terpakai)"
+            0x0B -> "0x0B (Melebihi estimasi umur)"
+            else -> "0x${v.toString(16).uppercase(Locale.US)}"
+        }
+    }
+
+    private fun decodePreEol(hex: String): String {
+        val v = hex.trim().removePrefix("0x").removePrefix("0X").toIntOrNull(16) ?: return "Tidak diekspos"
+        return when (v) {
+            0x01 -> "0x01 (Normal)"
+            0x02 -> "0x02 (Warning — 80% reserved blocks)"
+            0x03 -> "0x03 (Urgent / Critical)"
+            else -> "0x${v.toString(16).uppercase(Locale.US)}"
+        }
+    }
+
+    private fun detectExternalSdCard(): String {
+        val mounts = DeviceInfoShell.readLinesDirectOrRoot("/proc/mounts")
+        val sd = mounts.firstOrNull { it.contains("/mnt/media_rw/") || it.contains("/storage/") && !it.contains("emulated") && !it.contains("self") }
+        return if (sd != null) {
+            val parts = sd.split(Regex("\\s+"))
+            "${parts.getOrNull(1).orEmpty()} (${parts.getOrNull(2).orEmpty()})"
+        } else "Tidak terpasang"
+    }
+
+    private fun decodeCpuPart(impl: String, part: String): String {
+        return when ("$impl:$part") {
+            "0x41:0xd03" -> "ARM Cortex-A53"
+            "0x41:0xd05" -> "ARM Cortex-A55"
+            "0x41:0xd07" -> "ARM Cortex-A57"
+            "0x41:0xd08" -> "ARM Cortex-A72"
+            "0x41:0xd09" -> "ARM Cortex-A73"
+            "0x41:0xd0a" -> "ARM Cortex-A75"
+            "0x41:0xd0b" -> "ARM Cortex-A76"
+            "0x41:0xd0d" -> "ARM Cortex-A77"
+            "0x41:0xd41" -> "ARM Cortex-A78"
+            "0x41:0xd44" -> "ARM Cortex-X1"
+            "0x41:0xd46" -> "ARM Cortex-A510"
+            "0x41:0xd47" -> "ARM Cortex-A710"
+            "0x41:0xd48" -> "ARM Cortex-X2"
+            "0x41:0xd4d" -> "ARM Cortex-A715"
+            "0x41:0xd4e" -> "ARM Cortex-X3"
+            "0x41:0xd80" -> "ARM Cortex-A520"
+            "0x41:0xd81" -> "ARM Cortex-A720"
+            "0x41:0xd82" -> "ARM Cortex-X4"
+            "0x51:0x800" -> "Qualcomm Kryo 260/280 Gold"
+            "0x51:0x801" -> "Qualcomm Kryo 260/280 Silver"
+            "0x51:0x802" -> "Qualcomm Kryo 385 Gold"
+            "0x51:0x803" -> "Qualcomm Kryo 385 Silver"
+            "0x51:0x804" -> "Qualcomm Kryo 485 Gold"
+            "0x51:0x805" -> "Qualcomm Kryo 485 Silver"
+            else -> "ARM ($impl / $part)"
+        }
+    }
+
+    private fun apiToAndroidVersion(api: Int): String = when (api) {
+        35 -> "Android 15"
+        34 -> "Android 14"
+        33 -> "Android 13"
+        32, 31 -> "Android 12"
+        30 -> "Android 11"
+        29 -> "Android 10"
+        28 -> "Android 9"
+        27, 26 -> "Android 8"
+        else -> "Android SDK $api"
+    }
+}

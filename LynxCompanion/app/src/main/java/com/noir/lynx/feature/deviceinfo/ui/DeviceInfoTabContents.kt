@@ -1,0 +1,1304 @@
+package com.noir.lynx.feature.deviceinfo.ui
+
+import android.content.Context
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
+import com.noir.lynx.feature.deviceinfo.model.*
+
+internal data class SpecEntry(
+    val label: String,
+    val value: String,
+    val mono: Boolean = false,
+    val isDanger: Boolean = false,
+    val sensitive: Boolean = false
+)
+
+internal fun LazyListScope.renderSpecGroup(
+    keyPrefix: String,
+    sectionTitle: String,
+    entries: List<SpecEntry>,
+    query: String,
+    privacyShield: Boolean,
+    onCopied: (String) -> Unit
+) {
+    val q = query.trim().lowercase()
+    val filtered = entries.filter { e ->
+        e.value.isNotBlank() && (q.isEmpty() || e.label.lowercase().contains(q) || e.value.lowercase().contains(q))
+    }
+    if (filtered.isEmpty()) return
+
+    item(key = "${keyPrefix}_hdr") { M3SectionHeader(sectionTitle) }
+    items(filtered.size, key = { i -> "${keyPrefix}_row_$i" }) { i ->
+        val e = filtered[i]
+        val pos = when {
+            filtered.size == 1 -> M3GroupPosition.SINGLE
+            i == 0 -> M3GroupPosition.FIRST
+            i == filtered.lastIndex -> M3GroupPosition.LAST
+            else -> M3GroupPosition.MIDDLE
+        }
+        val displayVal = if (e.sensitive && privacyShield) "Disensor oleh Privacy Shield" else e.value
+        M3AtomicSpecRow(
+            label = e.label,
+            value = displayVal,
+            position = pos,
+            mono = e.mono,
+            isDanger = e.isDanger,
+            onCopied = onCopied
+        )
+    }
+}
+
+// ── TAB 1: IDENTITAS + ON-DEMAND PLAY INTEGRITY POWERHOUSE ──
+
+internal fun LazyListScope.identityTabItems(
+    state: DeviceInfoUiState,
+    context: Context,
+    onSelectTab: (DeviceInfoTab) -> Unit,
+    onRunPlayIntegrity: () -> Unit,
+    onOpenSheet: (DetailSheetPayload) -> Unit,
+    onCopied: (String) -> Unit
+) {
+    val id = state.identity
+    val ig = state.playIntegrity
+    val q = state.searchQuery.trim()
+
+    if (id.isSpoofed) {
+        item(key = "id_spoof_banner") {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.errorContainer
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "Terdeteksi SoC Spoofer Aktif",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                        Text(
+                            text = "Properti melaporkan ${id.socReportedProp}, namun DTB kernel mengonfirmasi ${id.socGroundTruth}.",
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (q.isEmpty()) {
+        // Hero Device Card
+        item(key = "id_hero") {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Smartphone,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = id.model.ifBlank { "Memuat perangkat..." },
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = id.socMarketing.ifBlank { id.socGroundTruth },
+                            fontSize = 12.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+
+        // Play Integrity & Hardware Attestation Card (STRICTLY ON-DEMAND!)
+        item(key = "id_play_integrity_hdr") { M3SectionHeader("Play Integrity & Hardware Attestation") }
+        item(key = "id_play_integrity_card") {
+            val semantic = LocalLynxSemanticColors.current
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 1.dp),
+                shape = m3RowShape(if (ig.isChecked) M3GroupPosition.FIRST else M3GroupPosition.SINGLE),
+                color = MaterialTheme.colorScheme.surfaceContainer
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                text = if (ig.isChecked) "Verdict & Key Attestation" else "Pengecekan Play Integrity",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (ig.isChecked) ig.securityLevel else "Tekan tombol untuk menjalankan audit KeyStore Attestation & sinyal integritas (anti-limit).",
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Button(
+                            onClick = onRunPlayIntegrity,
+                            enabled = !state.isIntegrityChecking,
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        ) {
+                            if (state.isIntegrityChecking) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(14.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text("Menguji", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            } else {
+                                Text(
+                                    text = if (ig.isChecked) "Uji Ulang" else "Cek Sekarang",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+
+                    if (ig.isChecked) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(
+                                Triple("Basic", ig.meetsBasic == true, semantic),
+                                Triple("Device", ig.meetsDevice == true, semantic),
+                                Triple("Strong", ig.meetsStrong == true, semantic)
+                            ).forEach { (tier, pass, sem) ->
+                                Surface(
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = tier,
+                                            fontSize = 11.5.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = if (pass) Icons.Default.Check else Icons.Default.Close,
+                                                contentDescription = null,
+                                                tint = if (pass) sem.safe else sem.danger,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Text(
+                                                text = if (pass) "Lulus" else "Gagal",
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (pass) sem.safe else sem.danger
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (ig.isChecked) {
+            item(key = "id_pi_rot") {
+                M3AtomicSpecRow(
+                    label = "Root of Trust Hardware",
+                    value = "deviceLocked=${ig.deviceLocked ?: "—"} · ${ig.verifiedBootState}",
+                    position = M3GroupPosition.MIDDLE,
+                    mono = true,
+                    onCopied = onCopied
+                )
+            }
+            if (ig.environmentSignals.isNotEmpty()) {
+                item(key = "id_pi_signals") {
+                    M3ChipGroupRow(
+                        label = "Sinyal Lingkungan & Stealth",
+                        chips = ig.environmentSignals,
+                        position = M3GroupPosition.MIDDLE
+                    )
+                }
+            }
+            item(key = "id_pi_forensic") {
+                M3DrillDownRow(
+                    title = "Forensik Lengkap & Diagnosis Akar Masalah",
+                    subtitle = ig.diagnosis,
+                    trailingText = "Forensik",
+                    position = M3GroupPosition.LAST,
+                    onClick = {
+                        onOpenSheet(
+                            DetailSheetPayload(
+                                title = "Forensik Play Integrity & Key Attestation",
+                                subtitle = "AndroidKeyStore X.509 OID 1.3.6.1.4.1.11129.2.1.17",
+                                searchable = false,
+                                items = ig.forensicItems
+                            )
+                        )
+                    }
+                )
+            }
+        }
+
+        // Quick 2x2 Bento Index
+        item(key = "id_bento_hdr") { M3SectionHeader("Akses Cepat Kategori") }
+        item(key = "id_bento_grid") {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    M3BentoQuickTile(
+                        icon = Icons.Default.Memory,
+                        title = "SoC & GPU",
+                        subtitle = "Step Clocks, Voltase OPP & GL/Vulkan",
+                        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 6.dp, bottomStart = 6.dp, bottomEnd = 6.dp),
+                        modifier = Modifier.weight(1f),
+                        onClick = { onSelectTab(DeviceInfoTab.SOC_GPU) }
+                    )
+                    M3BentoQuickTile(
+                        icon = Icons.Default.Storage,
+                        title = "Partisi & Mount",
+                        subtitle = "Tabel /proc/partitions & /proc/mounts",
+                        shape = RoundedCornerShape(topStart = 6.dp, topEnd = 20.dp, bottomStart = 6.dp, bottomEnd = 6.dp),
+                        modifier = Modifier.weight(1f),
+                        onClick = { onSelectTab(DeviceInfoTab.PARTITIONS) }
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    M3BentoQuickTile(
+                        icon = Icons.Default.DeveloperBoard,
+                        title = "Drivers & Chip",
+                        subtitle = "I2C, SPI, IIO, Platform, USB & IC",
+                        shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 20.dp, bottomEnd = 6.dp),
+                        modifier = Modifier.weight(1f),
+                        onClick = { onSelectTab(DeviceInfoTab.DRIVERS) }
+                    )
+                    M3BentoQuickTile(
+                        icon = Icons.Default.CameraAlt,
+                        title = "Kamera & Koneksi",
+                        subtitle = "Camera2 Optik, MEMS Live & Wi-Fi",
+                        shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 6.dp, bottomEnd = 20.dp),
+                        modifier = Modifier.weight(1f),
+                        onClick = { onSelectTab(DeviceInfoTab.CAMERA_NET) }
+                    )
+                }
+            }
+        }
+    }
+
+    renderSpecGroup(
+        keyPrefix = "id_specs",
+        sectionTitle = "Identitas & Anti-Spoof Perangkat",
+        entries = listOf(
+            SpecEntry("Manufacturer", id.manufacturer),
+            SpecEntry("Brand", id.brand),
+            SpecEntry("Model", id.model),
+            SpecEntry("Codename (Device)", id.deviceCodename),
+            SpecEntry("Product", id.product),
+            SpecEntry("Board / Hardware", "${id.board} / ${id.hardware}"),
+            SpecEntry("SoC Ground Truth", id.socGroundTruth),
+            SpecEntry("Node Verifikasi Kernel", id.socGroundTruthPath, mono = true),
+            SpecEntry("SoC Properti Sistem", id.socReportedProp, isDanger = id.isSpoofed),
+            SpecEntry("Initial Android Release", id.firstApiLevel),
+            SpecEntry("Lingkungan Root", id.rootEnvironment),
+            SpecEntry("SELinux Mode", id.selinuxMode),
+            SpecEntry("Build Fingerprint", id.buildFingerprint, mono = true)
+        ),
+        query = state.searchQuery,
+        privacyShield = state.privacyShield,
+        onCopied = onCopied
+    )
+}
+
+// ── TAB 2: SISTEM (LANGSUNG SETELAH IDENTITAS) ──
+
+internal fun LazyListScope.systemTabItems(
+    state: DeviceInfoUiState,
+    onOpenSheet: (DetailSheetPayload) -> Unit,
+    onCopied: (String) -> Unit
+) {
+    val sys = state.system
+    renderSpecGroup(
+        keyPrefix = "sys_os",
+        sectionTitle = "Sistem Operasi & Firmware",
+        entries = listOf(
+            SpecEntry("Versi Android", sys.androidVersion),
+            SpecEntry("API Level", sys.apiLevel),
+            SpecEntry("Security Patch", sys.securityPatch),
+            SpecEntry("Build ID", sys.buildId, mono = true),
+            SpecEntry("Build Type", sys.buildType),
+            SpecEntry("Build Tags", sys.buildTags),
+            SpecEntry("Build Incremental", sys.buildIncremental, mono = true),
+            SpecEntry("Build Date", sys.buildDate),
+            SpecEntry("Baseband / Modem", sys.baseband, mono = true),
+            SpecEntry("Bootloader", sys.bootloader, mono = true),
+            SpecEntry("Active Slot", sys.activeSlot),
+            SpecEntry("Dynamic Partitions", sys.dynamicPartitions),
+            SpecEntry("Project Treble", sys.trebleVndk),
+            SpecEntry("Enkripsi Storage", sys.encryptionState),
+            SpecEntry("Bahasa & Zona Waktu", sys.languageTimezone)
+        ),
+        query = state.searchQuery,
+        privacyShield = state.privacyShield,
+        onCopied = onCopied
+    )
+
+    renderSpecGroup(
+        keyPrefix = "sys_kernel",
+        sectionTitle = "Kernel Linux & Runtime Ekosistem",
+        entries = listOf(
+            SpecEntry("Kernel Version (/proc/version)", sys.kernelVersionFull, mono = true),
+            SpecEntry("Kernel Command Line (/proc/cmdline)", sys.kernelCmdline, mono = true),
+            SpecEntry("SELinux Mode", sys.selinuxMode),
+            SpecEntry("Verified Boot State", sys.verifiedBootState),
+            SpecEntry("Lingkungan Root", sys.rootEnvironment),
+            SpecEntry("BusyBox", sys.busyboxInfo, mono = true),
+            SpecEntry("Java VM (ART)", sys.javaVm),
+            SpecEntry("Google Play Services", sys.gmsVersion),
+            SpecEntry("Android System WebView", sys.webviewVersion),
+            SpecEntry("SSL / Crypto Provider", sys.sslVersion),
+            SpecEntry("Serial Hardware", sys.gsfId, mono = true, sensitive = true)
+        ),
+        query = state.searchQuery,
+        privacyShield = state.privacyShield,
+        onCopied = onCopied
+    )
+
+    if (state.searchQuery.isBlank() || "features getprop aplikasi".contains(state.searchQuery.lowercase())) {
+        item(key = "sys_exp_hdr") { M3SectionHeader("Inspektor Sistem & Aplikasi") }
+        item(key = "sys_exp_feat") {
+            M3DrillDownRow(
+                title = "System Features (PackageManager)",
+                subtitle = "Daftar lengkap fitur android.hardware.* & android.software.*",
+                trailingText = "${sys.systemFeatures.size} fitur",
+                position = M3GroupPosition.FIRST,
+                onClick = {
+                    onOpenSheet(DetailSheetPayload("System Features", "PackageManager.getSystemAvailableFeatures()", true, sys.systemFeatures))
+                }
+            )
+        }
+        item(key = "sys_exp_props") {
+            M3DrillDownRow(
+                title = "System Properties (getprop)",
+                subtitle = "Pencarian seluruh properti ro.*, persist.*, vendor.*",
+                trailingText = "${sys.systemProperties.size} prop",
+                position = M3GroupPosition.MIDDLE,
+                onClick = {
+                    onOpenSheet(DetailSheetPayload("System Properties (getprop)", "Seluruh properti sistem terbaca", true, sys.systemProperties))
+                }
+            )
+        }
+        item(key = "sys_exp_apps") {
+            M3DrillDownRow(
+                title = "Aplikasi Terinstal & Ringkasan Izin",
+                subtitle = sys.installedAppsSummary,
+                trailingText = "${sys.installedAppsList.size} app",
+                position = M3GroupPosition.LAST,
+                onClick = {
+                    onOpenSheet(DetailSheetPayload("Aplikasi Terinstal", sys.installedAppsSummary, true, sys.installedAppsList))
+                }
+            )
+        }
+    }
+}
+
+// ── TAB 3: SoC & GPU (DENGAN VOLTASE PER STEP CLOCK OPP!) ──
+
+internal fun LazyListScope.socGpuTabItems(
+    state: DeviceInfoUiState,
+    onOpenSheet: (DetailSheetPayload) -> Unit,
+    onCopied: (String) -> Unit
+) {
+    val sg = state.socGpu
+    renderSpecGroup(
+        keyPrefix = "soc_base",
+        sectionTitle = "Arsitektur Silikon & CPU",
+        entries = listOf(
+            SpecEntry("Chipset / SoC", sg.socName),
+            SpecEntry("Vendor SoC", sg.socVendor),
+            SpecEntry("Platform Board", sg.boardPlatform),
+            SpecEntry("Total Core CPU", "${sg.cpuCoresTotal} Core")
+        ),
+        query = state.searchQuery,
+        privacyShield = state.privacyShield,
+        onCopied = onCopied
+    )
+    if (sg.supportedAbis.isNotEmpty()) {
+        item(key = "soc_abis") {
+            M3ChipGroupRow("ABI Didukung", sg.supportedAbis, M3GroupPosition.SINGLE, accent = true)
+        }
+    }
+    if (sg.isaExtensions.isNotEmpty()) {
+        item(key = "soc_isa") {
+            Spacer(Modifier.height(4.dp))
+            M3ChipGroupRow("ISA Extensions (/proc/cpuinfo)", sg.isaExtensions, M3GroupPosition.SINGLE)
+        }
+    }
+
+    if (sg.clusters.isNotEmpty()) {
+        item(key = "soc_clusters_hdr") { M3SectionHeader("CPU Step Clocks, Voltase OPP & Time-in-State") }
+        items(sg.clusters.size, key = { i -> "soc_cluster_$i" }) { i ->
+            val cl = sg.clusters[i]
+            val totalRows = sg.clusters.size + if (sg.cciSteps.isNotEmpty()) 1 else 0
+            val pos = when {
+                totalRows == 1 -> M3GroupPosition.SINGLE
+                i == 0 -> M3GroupPosition.FIRST
+                i == totalRows - 1 -> M3GroupPosition.LAST
+                else -> M3GroupPosition.MIDDLE
+            }
+            val voltPreview = cl.steps.firstOrNull()?.voltageMv?.takeIf { it != "—" }?.let { " · Max $it" }.orEmpty()
+            M3DrillDownRow(
+                title = cl.name,
+                subtitle = "${cl.coreArchitecture} · ${cl.minMhz}–${cl.maxMhz} MHz$voltPreview · Gov ${cl.governor}",
+                trailingText = "${cl.steps.size} step",
+                position = pos,
+                onClick = {
+                    val items = buildList {
+                        add(DetailSheetItem("Hierarki Cache", cl.cacheSummary))
+                        add(DetailSheetItem("Sumber Voltase OPP", cl.voltageSource, mono = true))
+                        add(DetailSheetItem("Affected CPUs & Governor", "Core ${cl.affectedCpus} · ${cl.governor}"))
+                        cl.steps.forEachIndexed { idx, s ->
+                            val lbl = if (s.voltageMv != "—") "${s.freqMhz} MHz  —  ${s.voltageMv}" else "${s.freqMhz} MHz"
+                            add(
+                                DetailSheetItem(
+                                    label = lbl,
+                                    value = "Time in state: ${s.timeInStateFormatted} (${s.percent})",
+                                    tag = when (idx) {
+                                        0 -> "Max"
+                                        cl.steps.lastIndex -> "Min"
+                                        else -> "OPP #$idx"
+                                    },
+                                    mono = true
+                                )
+                            )
+                        }
+                    }
+                    onOpenSheet(DetailSheetPayload("${cl.name} · OPP & Voltase", "${cl.coreArchitecture} · ${cl.policyId}", false, items))
+                }
+            )
+        }
+        if (sg.cciSteps.isNotEmpty()) {
+            item(key = "soc_cci_opp") {
+                M3DrillDownRow(
+                    title = "CCI Bus Interconnect OPP",
+                    subtitle = "MediaTek Cache Coherent Interconnect (/proc/cpufreq/MT_CPU_DVFS_CCI)",
+                    trailingText = "${sg.cciSteps.size} step",
+                    position = M3GroupPosition.LAST,
+                    onClick = {
+                        onOpenSheet(
+                            DetailSheetPayload(
+                                title = "CCI Interconnect Step Clocks & Voltase",
+                                subtitle = "/proc/cpufreq/MT_CPU_DVFS_CCI/cpufreq_oppidx",
+                                searchable = false,
+                                items = sg.cciSteps.mapIndexed { idx, s ->
+                                    DetailSheetItem("${s.freqMhz} MHz  —  ${s.voltageMv}", "OPP #$idx", mono = true)
+                                }
+                            )
+                        )
+                    }
+                )
+            }
+        }
+    }
+
+    // GPU + OpenGL + Vulkan
+    val gl = sg.openGl
+    renderSpecGroup(
+        keyPrefix = "gpu_base",
+        sectionTitle = "GPU & Graphics Stack",
+        entries = listOf(
+            SpecEntry("GPU Renderer", gl.renderer.ifBlank { sg.gpuPlatform }),
+            SpecEntry("GPU Vendor", gl.vendor),
+            SpecEntry("Driver Platform", sg.gpuPlatform),
+            SpecEntry("OpenGL ES Version", gl.version),
+            SpecEntry("GLSL Version", gl.glslVersion),
+            SpecEntry("Vulkan API", sg.vulkan.apiVersion)
+        ),
+        query = state.searchQuery,
+        privacyShield = state.privacyShield,
+        onCopied = onCopied
+    )
+
+    item(key = "gpu_drill_hdr") { M3SectionHeader("GPU OPP Voltase & Ekstensi Grafis") }
+    item(key = "gpu_drill_opp") {
+        val summary = if (sg.gpuOppSteps.isNotEmpty()) {
+            "Rentang ${sg.gpuOppSteps.last().freqMhz}–${sg.gpuOppSteps.first().freqMhz} MHz (${sg.gpuDriverNode})"
+        } else "Node tabel OPP GPU tidak diekspos kernel"
+        M3DrillDownRow(
+            title = "GPU Step Clocks & Voltase (OPP)",
+            subtitle = summary,
+            trailingText = "${sg.gpuOppSteps.size} OPP",
+            position = M3GroupPosition.FIRST,
+            onClick = {
+                onOpenSheet(
+                    DetailSheetPayload(
+                        title = "GPU Step Clocks & Voltase (OPP)",
+                        subtitle = sg.gpuDriverNode,
+                        searchable = false,
+                        items = sg.gpuOppSteps.map { g ->
+                            DetailSheetItem(
+                                label = "${g.freqMhz} MHz  —  ${g.voltageMv}",
+                                value = g.extraInfo,
+                                tag = "OPP #${g.oppIndex}",
+                                mono = true
+                            )
+                        }
+                    )
+                )
+            }
+        )
+    }
+    item(key = "gpu_drill_gl") {
+        M3DrillDownRow(
+            title = "OpenGL ES & EGL Extensions",
+            subtitle = "Limits (Max Tex ${gl.maxTextureSize}), Shaders & seluruh ekstensi GL_*",
+            trailingText = "${gl.extensions.size} ext",
+            position = M3GroupPosition.MIDDLE,
+            onClick = {
+                val items = buildList {
+                    add(DetailSheetItem("GL_MAX_TEXTURE_SIZE", gl.maxTextureSize, "Limit", mono = true))
+                    add(DetailSheetItem("GL_MAX_3D_TEXTURE_SIZE", gl.max3dTextureSize, "Limit", mono = true))
+                    add(DetailSheetItem("GL_MAX_VIEWPORT_DIMS", gl.maxViewportDims, "Limit", mono = true))
+                    add(DetailSheetItem("GL_MAX_VERTEX_ATTRIBS / TEX_UNITS", "${gl.maxVertexAttribs} / ${gl.maxTextureUnits}", "Limit", mono = true))
+                    add(DetailSheetItem("EGL Version / Vendor", "${gl.eglVersion} · ${gl.eglVendor}", "EGL"))
+                    if (gl.capabilities.isNotEmpty()) {
+                        add(DetailSheetItem("Kapabilitas Grafis", gl.capabilities.joinToString(", "), "Caps"))
+                    }
+                    gl.extensions.forEach { ext ->
+                        add(DetailSheetItem(ext, "", "EXT", mono = true))
+                    }
+                }
+                onOpenSheet(DetailSheetPayload("OpenGL ES & EGL Capabilities", "${gl.renderer} · ${gl.extensions.size} ekstensi", true, items))
+            }
+        )
+    }
+    item(key = "gpu_drill_vk") {
+        M3DrillDownRow(
+            title = "Vulkan Capabilities & Driver",
+            subtitle = "${sg.vulkan.apiVersion} · ${sg.vulkan.hardwareLevel} · dEQP ${sg.vulkan.deqpLevel}",
+            trailingText = "${sg.vulkan.driverHints.size} info",
+            position = M3GroupPosition.LAST,
+            onClick = {
+                onOpenSheet(DetailSheetPayload("Vulkan Capabilities", "${sg.vulkan.apiVersion} (${sg.vulkan.hardwareLevel})", true, sg.vulkan.driverHints))
+            }
+        )
+    }
+
+    // PMIC & Regulators
+    item(key = "pmic_hdr") { M3SectionHeader("PMIC & Voltage Regulators") }
+    item(key = "pmic_summary") {
+        M3AtomicSpecRow("Chip PMIC Terdeteksi", sg.pmicSummary, M3GroupPosition.FIRST, onCopied = onCopied)
+    }
+    item(key = "pmic_regs") {
+        M3DrillDownRow(
+            title = "Voltage Regulator Rails",
+            subtitle = "Inspeksi status & tegangan /sys/class/regulator/*",
+            trailingText = "${sg.regulators.size} rail",
+            position = M3GroupPosition.LAST,
+            onClick = {
+                onOpenSheet(DetailSheetPayload("Voltage Regulators", "/sys/class/regulator/regulator.*", true, sg.regulators))
+            }
+        )
+    }
+}
+
+// ── TAB 4: MEMORI ──
+
+internal fun LazyListScope.memoryTabItems(
+    state: DeviceInfoUiState,
+    onOpenSheet: (DetailSheetPayload) -> Unit,
+    onCopied: (String) -> Unit
+) {
+    val m = state.memory
+    renderSpecGroup(
+        keyPrefix = "mem_dram",
+        sectionTitle = "DRAM & Virtual Memory",
+        entries = listOf(
+            SpecEntry("Total RAM (Kernel)", m.totalRamReadable),
+            SpecEntry("Usable RAM (OS)", m.usableRamReadable),
+            SpecEntry("RAM Tersedia", m.availableRamReadable),
+            SpecEntry("Info Chip DRAM", m.dramTypeInfo),
+            SpecEntry("Node Probe DRAM", m.dramProbeNode, mono = true),
+            SpecEntry("ZRAM Disksize", m.zramDisksize),
+            SpecEntry("Algoritma ZRAM", m.zramAlgorithm),
+            SpecEntry("Rasio Kompresi ZRAM", m.zramCompressionRatio),
+            SpecEntry("vm.swappiness", m.swappiness)
+        ),
+        query = state.searchQuery,
+        privacyShield = state.privacyShield,
+        onCopied = onCopied
+    )
+    item(key = "mem_proc_meminfo") {
+        Spacer(Modifier.height(4.dp))
+        M3DrillDownRow(
+            title = "Detail Penuh /proc/meminfo",
+            subtitle = "Active, Inactive, Buffers, Cached, Slab, KernelStack, PageTables",
+            trailingText = "${m.meminfoRows.size} baris",
+            position = M3GroupPosition.SINGLE,
+            onClick = { onOpenSheet(DetailSheetPayload("/proc/meminfo", "Statistik memori kernel lengkap", true, m.meminfoRows)) }
+        )
+    }
+
+    renderSpecGroup(
+        keyPrefix = "mem_flash",
+        sectionTitle = "Penyimpanan Flash (UFS / eMMC)",
+        entries = listOf(
+            SpecEntry("Kapasitas Total (/data)", m.storageTotalReadable),
+            SpecEntry("Terpakai", m.storageUsedReadable),
+            SpecEntry("Tersedia", m.storageFreeReadable),
+            SpecEntry("Tipe Interface", m.flashInterface),
+            SpecEntry("Vendor & Model IC", m.flashVendorModel),
+            SpecEntry("Flash ID", m.flashId, mono = true),
+            SpecEntry("SCSI Info", m.scsiInfo),
+            SpecEntry("I/O Scheduler", m.ioScheduler),
+            SpecEntry("Read-Ahead Buffer", m.readAheadKb),
+            SpecEntry("LifeTime A (SLC)", m.storageLifeA),
+            SpecEntry("LifeTime B (MLC/TLC)", m.storageLifeB),
+            SpecEntry("Pre-EOL Health", m.storagePreEol),
+            SpecEntry("SD Card Eksternal", m.externalSdCard)
+        ),
+        query = state.searchQuery,
+        privacyShield = state.privacyShield,
+        onCopied = onCopied
+    )
+}
+
+// ── TAB 5: PARTISI & MOUNT (TAB TERPISAH KHUSUS) ──
+
+internal fun LazyListScope.partitionsTabItems(
+    state: DeviceInfoUiState,
+    selectedSub: Int,
+    onSelectSub: (Int) -> Unit,
+    physicalOnly: Boolean,
+    onTogglePhysicalOnly: () -> Unit,
+    onCopied: (String) -> Unit
+) {
+    val pm = state.partitionsMounts
+    val q = state.searchQuery.trim().lowercase()
+
+    if (q.isEmpty()) {
+        item(key = "part_sub_tabs") {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow
+            ) {
+                Row(modifier = Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("Partisi Blok (${pm.partitions.size})", "Mount Points (${pm.mounts.size})").forEachIndexed { idx, label ->
+                        val sel = selectedSub == idx
+                        Surface(
+                            modifier = Modifier.weight(1f).height(38.dp).clip(CircleShape).clickable { onSelectSub(idx) },
+                            shape = CircleShape,
+                            color = if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = label,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (sel) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (selectedSub == 0 || q.isNotEmpty()) {
+        val parts = pm.partitions.filter { pt ->
+            q.isEmpty() || pt.name.lowercase().contains(q) || pt.blockDevice.lowercase().contains(q)
+        }
+        if (parts.isNotEmpty()) {
+            item(key = "part_hdr") { M3SectionHeader("Partisi Blok (/proc/partitions & by-name)") }
+            items(parts.size, key = { i -> "part_row_$i" }) { i ->
+                val pt = parts[i]
+                val pos = when {
+                    parts.size == 1 -> M3GroupPosition.SINGLE
+                    i == 0 -> M3GroupPosition.FIRST
+                    i == parts.lastIndex -> M3GroupPosition.LAST
+                    else -> M3GroupPosition.MIDDLE
+                }
+                val subtitle = buildString {
+                    append(pt.blockDevice)
+                    if (pt.byNamePath.isNotBlank()) append("\n${pt.byNamePath}")
+                }
+                M3AtomicSpecRow(
+                    label = "${pt.name} · ${pt.sizeReadable}",
+                    value = subtitle,
+                    position = pos,
+                    mono = true,
+                    forceStacked = true,
+                    onCopied = onCopied
+                )
+            }
+        }
+    }
+
+    if (selectedSub == 1 || q.isNotEmpty()) {
+        if (q.isEmpty()) {
+            item(key = "mount_filter_row") {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Daftar Mount (/proc/mounts)",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    FilterChip(
+                        selected = physicalOnly,
+                        onClick = onTogglePhysicalOnly,
+                        label = { Text(if (physicalOnly) "Partisi Fisik" else "Semua Mount", fontSize = 12.sp) }
+                    )
+                }
+            }
+        }
+        val mounts = pm.mounts.filter { m ->
+            (q.isNotEmpty() || !physicalOnly || m.isPhysical) &&
+                (q.isEmpty() || m.mountPoint.lowercase().contains(q) || m.fsType.lowercase().contains(q) || m.flags.lowercase().contains(q))
+        }
+        items(mounts.size, key = { i -> "mount_row_$i" }) { i ->
+            val m = mounts[i]
+            val pos = when {
+                mounts.size == 1 -> M3GroupPosition.SINGLE
+                i == 0 -> M3GroupPosition.FIRST
+                i == mounts.lastIndex -> M3GroupPosition.LAST
+                else -> M3GroupPosition.MIDDLE
+            }
+            M3AtomicSpecRow(
+                label = "${m.mountPoint} · ${m.fsType.uppercase()} (${m.accessMode})",
+                value = "${m.source}\n${m.flags}",
+                position = pos,
+                mono = true,
+                forceStacked = true,
+                onCopied = onCopied
+            )
+        }
+    }
+}
+
+// ── TAB 6: DRIVERS & CHIP (TAB TERPISAH PENUH & LENGKAP) ──
+
+internal fun LazyListScope.driversTabItems(
+    state: DeviceInfoUiState,
+    onOpenSheet: (DetailSheetPayload) -> Unit,
+    onCopied: (String) -> Unit
+) {
+    val dr = state.driversHardware
+    renderSpecGroup(
+        keyPrefix = "drv_chips",
+        sectionTitle = "Ringkasan Chip & Subsistem Hardware",
+        entries = listOf(
+            SpecEntry("Touchscreen IC", dr.touchChip),
+            SpecEntry("Node Driver Touch", dr.touchNode, mono = true),
+            SpecEntry("Audio Sound Card", dr.audioSoundCard),
+            SpecEntry("Fingerprint Sensor IC", dr.fingerprintChip),
+            SpecEntry("PMIC / Sub-PMIC", dr.pmicChip),
+            SpecEntry("Charger / Type-C IC", dr.chargerChip),
+            SpecEntry("Real-Time Clock (RTC)", dr.rtcChip, mono = true),
+            SpecEntry("Haptic / Vibrator", dr.hapticChip),
+            SpecEntry("WLAN / Bluetooth Chip", dr.wlanBtChip),
+            SpecEntry("NFC Controller", dr.nfcChip),
+            SpecEntry("UWB & IR Blaster", dr.uwbIrSupport),
+            SpecEntry("USB Host & Gadget", dr.usbSummary),
+            SpecEntry("OEM Project Info", dr.oemProjectInfo)
+        ),
+        query = state.searchQuery,
+        privacyShield = state.privacyShield,
+        onCopied = onCopied
+    )
+
+    fun busToItems(list: List<BusDeviceEntry>) = list.map {
+        DetailSheetItem(label = it.name, value = it.detail, tag = it.busAddress, mono = true)
+    }
+
+    item(key = "drv_bus_hdr") { M3SectionHeader("Bus Driver Kernel & Perangkat Terhubung") }
+    item(key = "drv_bus_i2c") {
+        M3DrillDownRow(
+            title = "I2C Bus Devices",
+            subtitle = "Sensor, kamera, PMIC, charger, audio PA & touch di /sys/bus/i2c/devices",
+            trailingText = "${dr.i2cDevices.size} dev",
+            position = M3GroupPosition.FIRST,
+            onClick = { onOpenSheet(DetailSheetPayload("I2C Bus Devices", "/sys/bus/i2c/devices/*", true, busToItems(dr.i2cDevices))) }
+        )
+    }
+    item(key = "drv_bus_spi") {
+        M3DrillDownRow(
+            title = "SPI Bus Devices",
+            subtitle = "Perangkat SPI di /sys/bus/spi/devices",
+            trailingText = "${dr.spiDevices.size} dev",
+            position = M3GroupPosition.MIDDLE,
+            onClick = { onOpenSheet(DetailSheetPayload("SPI Bus Devices", "/sys/bus/spi/devices/*", true, busToItems(dr.spiDevices))) }
+        )
+    }
+    item(key = "drv_bus_iio") {
+        M3DrillDownRow(
+            title = "IIO Sensor & ADC Devices",
+            subtitle = "Industrial I/O ADC & sensor di /sys/bus/iio/devices",
+            trailingText = "${dr.iioDevices.size} dev",
+            position = M3GroupPosition.MIDDLE,
+            onClick = { onOpenSheet(DetailSheetPayload("IIO Devices", "/sys/bus/iio/devices/*", true, busToItems(dr.iioDevices))) }
+        )
+    }
+    item(key = "drv_bus_platform") {
+        M3DrillDownRow(
+            title = "Platform Drivers",
+            subtitle = "Driver inti SoC di /sys/bus/platform/drivers",
+            trailingText = "${dr.platformDrivers.size} drv",
+            position = M3GroupPosition.MIDDLE,
+            onClick = { onOpenSheet(DetailSheetPayload("Platform Drivers", "/sys/bus/platform/drivers", true, busToItems(dr.platformDrivers))) }
+        )
+    }
+    item(key = "drv_bus_input") {
+        M3DrillDownRow(
+            title = "Input Devices (/proc/bus/input/devices)",
+            subtitle = "Touchscreen, tombol fisik, headset jack & HID",
+            trailingText = "${dr.inputDevices.size} dev",
+            position = M3GroupPosition.MIDDLE,
+            onClick = { onOpenSheet(DetailSheetPayload("Input Devices", "/proc/bus/input/devices", true, busToItems(dr.inputDevices))) }
+        )
+    }
+    item(key = "drv_bus_usb") {
+        M3DrillDownRow(
+            title = "Perangkat USB Tersambung (OTG)",
+            subtitle = if (dr.usbConnectedDevices.isEmpty()) "Belum ada perangkat USB eksternal tersambung" else "UsbManager device descriptors",
+            trailingText = "${dr.usbConnectedDevices.size} usb",
+            position = if (dr.kernelModules.isNotEmpty()) M3GroupPosition.MIDDLE else M3GroupPosition.LAST,
+            onClick = { onOpenSheet(DetailSheetPayload("USB Connected Devices", "UsbManager / /dev/bus/usb", true, busToItems(dr.usbConnectedDevices))) }
+        )
+    }
+    if (dr.kernelModules.isNotEmpty()) {
+        item(key = "drv_bus_modules") {
+            M3DrillDownRow(
+                title = "Loaded Kernel Modules (/proc/modules)",
+                subtitle = "Daftar modul .ko yang aktif di kernel",
+                trailingText = "${dr.kernelModules.size} mod",
+                position = M3GroupPosition.LAST,
+                onClick = { onOpenSheet(DetailSheetPayload("Kernel Modules", "/proc/modules", true, busToItems(dr.kernelModules))) }
+            )
+        }
+    }
+}
+
+// ── TAB 7: LAYAR & MEDIA ──
+
+internal fun LazyListScope.displayMediaTabItems(
+    state: DeviceInfoUiState,
+    onOpenSheet: (DetailSheetPayload) -> Unit,
+    onCopied: (String) -> Unit
+) {
+    val dm = state.displayMedia
+    renderSpecGroup(
+        keyPrefix = "disp_lcm",
+        sectionTitle = "Layar & Panel LCM",
+        entries = listOf(
+            SpecEntry("Panel & Driver LCM", dm.panelName),
+            SpecEntry("Node Sumber Panel", dm.panelNode, mono = true),
+            SpecEntry("Resolusi Fisik", dm.resolutionPx),
+            SpecEntry("Resolusi Logis", dm.resolutionDp),
+            SpecEntry("Diagonal & Dimensi", dm.diagonalAndMm),
+            SpecEntry("Density", dm.densityInfo),
+            SpecEntry("Rasio Layar", dm.aspectRatio),
+            SpecEntry("Refresh Rate Aktif", dm.currentRefreshHz),
+            SpecEntry("Display Cutout", dm.cutoutInfo),
+            SpecEntry("Luminance HDR", dm.luminanceRange)
+        ),
+        query = state.searchQuery,
+        privacyShield = state.privacyShield,
+        onCopied = onCopied
+    )
+    if (dm.supportedRefreshChips.isNotEmpty()) {
+        item(key = "disp_rr_chips") {
+            Spacer(Modifier.height(4.dp))
+            M3ChipGroupRow("Mode Refresh Rate Didukung", dm.supportedRefreshChips, M3GroupPosition.FIRST, accent = true)
+        }
+    }
+    if (dm.hdrAndColorChips.isNotEmpty()) {
+        item(key = "disp_hdr_chips") {
+            M3ChipGroupRow("HDR & Wide Color Gamut", dm.hdrAndColorChips, M3GroupPosition.LAST)
+        }
+    }
+
+    renderSpecGroup(
+        keyPrefix = "disp_audio",
+        sectionTitle = "Subsistem Audio & DRM",
+        entries = listOf(
+            SpecEntry("Sound Card ALSA", dm.soundCard),
+            SpecEntry("Widevine Security Level", dm.widevineLevel),
+            SpecEntry("Widevine Vendor & Versi", dm.widevineVendorVersion),
+            SpecEntry("Widevine HDCP", dm.widevineHdcp),
+            SpecEntry("Widevine System ID", dm.widevineSystemId, mono = true),
+            SpecEntry("ClearKey DRM", dm.clearKeySupported)
+        ),
+        query = state.searchQuery,
+        privacyShield = state.privacyShield,
+        onCopied = onCopied
+    )
+    if (dm.audioOutputRoutes.isNotEmpty()) {
+        item(key = "disp_aud_routes") {
+            Spacer(Modifier.height(4.dp))
+            M3ChipGroupRow("Audio Output Routes", dm.audioOutputRoutes, M3GroupPosition.FIRST)
+        }
+    }
+    if (dm.audioCapabilities.isNotEmpty()) {
+        item(key = "disp_aud_caps") {
+            M3ChipGroupRow("Kapabilitas Audio", dm.audioCapabilities, M3GroupPosition.LAST)
+        }
+    }
+
+    item(key = "disp_codecs_hdr") { M3SectionHeader("Media Codecs (MediaCodecList)") }
+    item(key = "disp_codecs_btn") {
+        val hwCount = dm.codecs.count { it.isHardware }
+        M3DrillDownRow(
+            title = "Daftar Codec Hardware & Software",
+            subtitle = "$hwCount Hardware Accelerated · ${dm.codecs.size - hwCount} Software",
+            trailingText = "${dm.codecs.size} codec",
+            position = M3GroupPosition.SINGLE,
+            onClick = {
+                onOpenSheet(
+                    DetailSheetPayload(
+                        title = "MediaCodecList (${dm.codecs.size})",
+                        subtitle = "Cari AV1, HEVC, AVC, VP9, Opus, AAC",
+                        searchable = true,
+                        items = dm.codecs.map { c ->
+                            val tag = (if (c.isHardware) "HW " else "SW ") + (if (c.isEncoder) "ENC" else "DEC")
+                            DetailSheetItem(
+                                label = c.name,
+                                value = "${c.mimeTypes}${if (c.detail.isNotBlank()) " · ${c.detail}" else ""}",
+                                tag = tag,
+                                mono = true
+                            )
+                        }
+                    )
+                )
+            }
+        )
+    }
+}
+
+// ── TAB 8: BATERAI ──
+
+internal fun LazyListScope.batteryTabItems(
+    state: DeviceInfoUiState,
+    onOpenSheet: (DetailSheetPayload) -> Unit,
+    onCopied: (String) -> Unit
+) {
+    val b = state.battery
+    renderSpecGroup(
+        keyPrefix = "bat_hw",
+        sectionTitle = "Kesehatan & Spesifikasi Sel Baterai",
+        entries = listOf(
+            SpecEntry("Level & Status", "${b.levelPercent}% · ${b.status}"),
+            SpecEntry("Kesehatan (API)", b.health),
+            SpecEntry("Suhu Baterai", b.tempC),
+            SpecEntry("Tegangan Sel", b.voltageMv),
+            SpecEntry("Arus Saat Ini", b.currentMa),
+            SpecEntry("Sumber Daya", b.chargeSource),
+            SpecEntry("Kapasitas Desain (Kernel)", b.designCapacityKernel),
+            SpecEntry("Power Profile (Framework)", b.powerProfileCapacity),
+            SpecEntry("Kapasitas Penuh Aktual", b.actualFullCapacity),
+            SpecEntry("Estimasi Health", b.estimatedHealthPct),
+            SpecEntry("Siklus Pengisian", b.cycleCount),
+            SpecEntry("Teknologi Sel", b.technology)
+        ),
+        query = state.searchQuery,
+        privacyShield = state.privacyShield,
+        onCopied = onCopied
+    )
+
+    if (b.powerSupplyNodes.isNotEmpty()) {
+        item(key = "bat_psu_hdr") { M3SectionHeader("Power Supply Nodes (/sys/class/power_supply)") }
+        items(b.powerSupplyNodes.size, key = { i -> "bat_psu_$i" }) { i ->
+            val node = b.powerSupplyNodes[i]
+            val pos = when {
+                b.powerSupplyNodes.size == 1 -> M3GroupPosition.SINGLE
+                i == 0 -> M3GroupPosition.FIRST
+                i == b.powerSupplyNodes.lastIndex -> M3GroupPosition.LAST
+                else -> M3GroupPosition.MIDDLE
+            }
+            M3DrillDownRow(
+                title = node.name,
+                subtitle = "/sys/class/power_supply/${node.name}",
+                trailingText = "${node.attributes.size} atribut",
+                position = pos,
+                onClick = {
+                    onOpenSheet(DetailSheetPayload("power_supply/${node.name}", "Seluruh atribut sysfs terbaca", true, node.attributes))
+                }
+            )
+        }
+    }
+}
+
+// ── TAB 9: KAMERA & KONEKSI ──
+
+internal fun LazyListScope.cameraNetTabItems(
+    state: DeviceInfoUiState,
+    selectedSub: Int,
+    onSelectSub: (Int) -> Unit,
+    onToggleLiveSensor: (Int) -> Unit,
+    onOpenSheet: (DetailSheetPayload) -> Unit,
+    onCopied: (String) -> Unit
+) {
+    val csc = state.cameraSensorsConn
+    val q = state.searchQuery.trim().lowercase()
+
+    if (q.isEmpty()) {
+        item(key = "camnet_sub") {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow
+            ) {
+                Row(modifier = Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("Kamera", "Sensor & Termal", "Jaringan & BT").forEachIndexed { idx, lbl ->
+                        val sel = selectedSub == idx
+                        Surface(
+                            modifier = Modifier.weight(1f).height(38.dp).clip(CircleShape).clickable { onSelectSub(idx) },
+                            shape = CircleShape,
+                            color = if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = lbl,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (sel) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (selectedSub == 0 || q.isNotEmpty()) {
+        val cams = csc.cameras.filter { c -> q.isEmpty() || c.title.lowercase().contains(q) || c.kernelSensorIc.lowercase().contains(q) }
+        if (cams.isNotEmpty()) {
+            item(key = "cam_hdr") { M3SectionHeader("Kamera & Sensor Optik (Camera2 API)") }
+            items(cams.size, key = { i -> "cam_$i" }) { i ->
+                val cam = cams[i]
+                val pos = when {
+                    cams.size == 1 -> M3GroupPosition.SINGLE
+                    i == 0 -> M3GroupPosition.FIRST
+                    i == cams.lastIndex -> M3GroupPosition.LAST
+                    else -> M3GroupPosition.MIDDLE
+                }
+                M3DrillDownRow(
+                    title = cam.title,
+                    subtitle = "${cam.kernelSensorIc} · ${cam.aperture} · ${cam.opticalFormat} · ${cam.hardwareLevel}",
+                    trailingText = "Detail",
+                    position = pos,
+                    onClick = {
+                        val items = listOf(
+                            DetailSheetItem("Sensor Hardware IC", cam.kernelSensorIc, "Kernel", mono = true),
+                            DetailSheetItem("Aperture", cam.aperture),
+                            DetailSheetItem("Focal Length", "${cam.focalLength} (${cam.focal35mm})"),
+                            DetailSheetItem("Field of View (View Angle)", cam.fovDegrees),
+                            DetailSheetItem("Optical Format", cam.opticalFormat),
+                            DetailSheetItem("Sensor Physical Size", cam.sensorSizeMm),
+                            DetailSheetItem("Pixel Array & Pitch", "${cam.pixelArray} · ${cam.pixelPitchUm}"),
+                            DetailSheetItem("Crop Factor & Max Zoom", "${cam.cropFactor} · ${cam.maxDigitalZoom}"),
+                            DetailSheetItem("Color Filter & HW Level", "${cam.colorFilter} · ${cam.hardwareLevel}"),
+                            DetailSheetItem("Target FPS Ranges", cam.fpsRanges),
+                            DetailSheetItem("Focus Modes (AF)", cam.afModes.joinToString(", ")),
+                            DetailSheetItem("Kapabilitas", cam.capabilities.joinToString(", "))
+                        )
+                        onOpenSheet(DetailSheetPayload(cam.title, "Dump CameraCharacteristics lengkap", false, items))
+                    }
+                )
+            }
+        }
+    }
+
+    if (selectedSub == 1 || q.isNotEmpty()) {
+        val sensors = csc.sensors.filter { s -> q.isEmpty() || s.name.lowercase().contains(q) || s.vendor.lowercase().contains(q) }
+        if (sensors.isNotEmpty()) {
+            item(key = "sens_hdr") { M3SectionHeader("Sensor MEMS (Ketuk untuk Uji Live)") }
+            items(sensors.size, key = { i -> "sens_$i" }) { i ->
+                val s = sensors[i]
+                val pos = when {
+                    sensors.size == 1 -> M3GroupPosition.SINGLE
+                    i == 0 -> M3GroupPosition.FIRST
+                    i == sensors.lastIndex -> M3GroupPosition.LAST
+                    else -> M3GroupPosition.MIDDLE
+                }
+                val isLive = state.activeLiveSensorType == s.type
+                val semantic = LocalLynxSemanticColors.current
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 1.dp)
+                        .clip(m3RowShape(pos))
+                        .clickable { onToggleLiveSensor(s.type) },
+                    shape = m3RowShape(pos),
+                    color = MaterialTheme.colorScheme.surfaceContainer
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(s.name, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+                            Text(
+                                text = if (isLive) state.activeLiveSensorReading else "${s.vendor} · ${s.powerMa} · Max ${s.maxRange}",
+                                fontSize = 12.sp,
+                                fontFamily = if (isLive) FontFamily.Monospace else FontFamily.Default,
+                                color = if (isLive) semantic.safe else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            text = if (isLive) "Aktif" else "Uji Live",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (isLive) semantic.safe else MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+        }
+        if (csc.thermalZones.isNotEmpty()) {
+            item(key = "tz_hdr") { M3SectionHeader("Thermal Zones Kernel") }
+            item(key = "tz_btn") {
+                M3DrillDownRow(
+                    title = "Daftar Thermal Zones",
+                    subtitle = "Inspeksi suhu seluruh sensor /sys/class/thermal/thermal_zone*",
+                    trailingText = "${csc.thermalZones.size} zona",
+                    position = M3GroupPosition.SINGLE,
+                    onClick = { onOpenSheet(DetailSheetPayload("Thermal Zones", "/sys/class/thermal/thermal_zone*", true, csc.thermalZones)) }
+                )
+            }
+        }
+    }
+
+    if (selectedSub == 2 || q.isNotEmpty()) {
+        val cn = csc.connectivity
+        renderSpecGroup(
+            keyPrefix = "net_wifi",
+            sectionTitle = "Wi-Fi & Jaringan Lokal",
+            entries = listOf(
+                SpecEntry("Status Wi-Fi", cn.wifiStatus),
+                SpecEntry("SSID", cn.wifiSsid, sensitive = true),
+                SpecEntry("BSSID", cn.wifiBssid, mono = true, sensitive = true),
+                SpecEntry("Standar Wi-Fi", cn.wifiStandard),
+                SpecEntry("Link Speed", cn.wifiLinkSpeed),
+                SpecEntry("Frekuensi", cn.wifiFrequencyChannel),
+                SpecEntry("Kekuatan Sinyal", cn.wifiRssi),
+                SpecEntry("IPv4 Lokal", cn.wifiIpV4, mono = true, sensitive = true),
+                SpecEntry("IPv6", cn.wifiIpV6, mono = true, sensitive = true),
+                SpecEntry("Gateway", cn.wifiGateway, mono = true, sensitive = true),
+                SpecEntry("DNS Server", cn.wifiDns, mono = true, sensitive = true),
+                SpecEntry("MAC Address", cn.wifiMac, mono = true, sensitive = true),
+                SpecEntry("Status VPN", cn.wifiVpnStatus)
+            ),
+            query = state.searchQuery,
+            privacyShield = state.privacyShield,
+            onCopied = onCopied
+        )
+        if (cn.wifiFeatures.isNotEmpty()) {
+            item(key = "net_wifi_feats") {
+                Spacer(Modifier.height(4.dp))
+                M3ChipGroupRow("Fitur Wi-Fi Didukung", cn.wifiFeatures, M3GroupPosition.SINGLE)
+            }
+        }
+        renderSpecGroup(
+            keyPrefix = "net_cell",
+            sectionTitle = "Seluler, Bluetooth & GNSS",
+            entries = listOf(
+                SpecEntry("SIM & eSIM", cn.simSummary),
+                SpecEntry("Operator", cn.cellOperator, sensitive = true),
+                SpecEntry("Negara ISO", cn.cellCountryIso),
+                SpecEntry("Status Data Seluler", cn.cellNetworkType),
+                SpecEntry("Bluetooth", cn.bluetoothState)
+            ),
+            query = state.searchQuery,
+            privacyShield = state.privacyShield,
+            onCopied = onCopied
+        )
+        if (cn.bluetoothFeatures.isNotEmpty()) {
+            item(key = "net_bt_feats") {
+                Spacer(Modifier.height(4.dp))
+                M3ChipGroupRow("Fitur Bluetooth LE / 5", cn.bluetoothFeatures, M3GroupPosition.FIRST)
+            }
+        }
+        if (cn.gnssFeatures.isNotEmpty()) {
+            item(key = "net_gnss_feats") {
+                M3ChipGroupRow("Kapabilitas GNSS / Lokasi", cn.gnssFeatures, M3GroupPosition.LAST)
+            }
+        }
+    }
+}

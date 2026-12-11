@@ -98,6 +98,7 @@ import com.noir.lynx.feature.battery.ui.*
 import com.noir.lynx.feature.memory.ui.*
 import com.noir.lynx.feature.network.ui.*
 import com.noir.lynx.feature.system.ui.*
+import com.noir.lynx.feature.deviceinfo.ui.DeviceInfoHubScreen
 import com.noir.lynx.feature.navigation.model.TuningCategory
 import com.noir.lynx.designsystem.profile.AddAppRuleDialog
 import com.noir.lynx.designsystem.profile.EditAppRuleDialog
@@ -148,12 +149,12 @@ fun MainDashboard(
         android.util.Log.i("LynxNavigation", "system-back category=${uiState.selectedTuningCategory} scrolling=${subscreenLazyState.isScrollInProgress}")
         viewModel.setSelectedTuningCategory(null)
     }
-    BackHandler(enabled = (uiState.currentTab == 2) && selectedToolsCategory != null) {
+    BackHandler(enabled = (uiState.currentTab == 3) && selectedToolsCategory != null) {
         android.util.Log.i("LynxNavigation", "system-back toolsCategory=$selectedToolsCategory")
         selectedToolsCategory = null
     }
     BackHandler(
-        enabled = uiState.currentTab in 1..3 &&
+        enabled = uiState.currentTab in 1..4 &&
             uiState.selectedTuningCategory == null &&
             selectedToolsCategory == null
     ) {
@@ -176,7 +177,7 @@ fun MainDashboard(
 
     val currentAccent = MaterialTheme.colorScheme.primary
     val showBottomDock = !(uiState.currentTab == 1 && uiState.selectedTuningCategory != null) &&
-        !(uiState.currentTab == 2 && selectedToolsCategory != null)
+        !(uiState.currentTab == 3 && selectedToolsCategory != null)
     val snackbarHostState = LocalLynxSnackbar.current
 
     // ── Edit App Profile Rule Dialog (Modular Zen) ──────────
@@ -251,7 +252,7 @@ fun MainDashboard(
                 onNavigateToDiagnostics = {
                     android.util.Log.i("LynxNavigation", "navigating to diagnostics log hub")
                     selectedToolsCategory = com.noir.lynx.feature.navigation.model.ToolsCategory.LOG_CENTER.id
-                    viewModel.switchTab(2)
+                    viewModel.switchTab(3)
                 }
             )
             // ── TAB 1: TUNING HUB ────────────────────────────────────────
@@ -272,8 +273,11 @@ fun MainDashboard(
                 onExtremeConfirmRequired = onExtremeConfirmRequired
             )
 
-            // ── TAB 2: TOOLS (CATEGORIZED TOOLS & LAB HUB) ─
-            2 -> ToolsTabContent(
+            // ── TAB 2: DEVICE INFO HUB (FULL-DEPTH READ-ONLY INSPECTOR) ─
+            2 -> DeviceInfoHubScreen()
+
+            // ── TAB 3: TOOLS (CATEGORIZED TOOLS & LAB HUB) ─
+            3 -> ToolsTabContent(
                 uiState = uiState,
                 viewModel = viewModel,
                 selectedCategory = selectedToolsCategory,
@@ -291,8 +295,8 @@ fun MainDashboard(
                 }
             )
 
-            // ── TAB 3: SETTINGS & PREFERENCES (DEDICATED APP SETTINGS) ─
-            3 -> SettingsTabContent(
+            // ── TAB 4: SETTINGS & PREFERENCES (DEDICATED APP SETTINGS) ─
+            4 -> SettingsTabContent(
                 uiState = uiState,
                 viewModel = viewModel,
                 currentAccent = currentAccent

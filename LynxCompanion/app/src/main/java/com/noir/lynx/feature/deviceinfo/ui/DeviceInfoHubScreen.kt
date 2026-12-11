@@ -1,0 +1,330 @@
+package com.noir.lynx.feature.deviceinfo.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.noir.lynx.designsystem.theme.LocalLynxSnackbar
+import com.noir.lynx.designsystem.theme.rememberFluidFlingBehavior
+import com.noir.lynx.feature.deviceinfo.model.DeviceInfoTab
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DeviceInfoHubScreen(
+    deviceInfoViewModel: DeviceInfoViewModel = viewModel()
+) {
+    val context = LocalContext.current
+    val state by deviceInfoViewModel.uiState.collectAsState()
+    val snackbarHost = LocalLynxSnackbar.current
+    val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+    val fling = rememberFluidFlingBehavior()
+
+    var partSubTab by rememberSaveable { mutableIntStateOf(0) }
+    var physicalMountsOnly by rememberSaveable { mutableStateOf(true) }
+    var camNetSubTab by rememberSaveable { mutableIntStateOf(0) }
+    var showExportSheet by remember { mutableStateOf(false) }
+    var exportAsJson by remember { mutableStateOf(false) }
+
+    LaunchedEffect(state.selectedTab) {
+        deviceInfoViewModel.ensureTabLoaded(context, state.selectedTab, force = false)
+        listState.scrollToItem(0)
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { deviceInfoViewModel.stopLiveSensor() }
+    }
+
+    val notifyCopied: (String) -> Unit = { msg ->
+        scope.launch {
+            snackbarHost?.currentSnackbarData?.dismiss()
+            snackbarHost?.showSnackbar(msg, duration = SnackbarDuration.Short)
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface)
+            .statusBarsPadding()
+    ) {
+        // ── Calm Single-Line M3 TopAppBar (56.dp) ──
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "Device Info",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                IconButton(onClick = { deviceInfoViewModel.toggleSearch() }) {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = "Cari spesifikasi",
+                        tint = if (state.isSearchOpen || state.searchQuery.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = {
+                    deviceInfoViewModel.togglePrivacyShield()
+                    notifyCopied(if (!state.privacyShield) "Privacy Shield aktif" else "Privacy Shield nonaktif")
+                }) {
+                    Icon(
+                        imageVector = Icons.Default.Shield,
+                        contentDescription = "Privacy Shield",
+                        tint = if (state.privacyShield) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = {
+                    deviceInfoViewModel.ensureTabLoaded(context, state.selectedTab, force = true)
+                    notifyCopied("Memperbarui ${state.selectedTab.label}...")
+                }) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "Segarkan",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = { showExportSheet = true }) {
+                    Icon(
+                        imageVector = Icons.Default.Share,
+                        contentDescription = "Ekspor laporan",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        // ── Expandable M3 Search Pill ──
+        AnimatedVisibility(visible = state.isSearchOpen || state.searchQuery.isNotBlank()) {
+            OutlinedTextField(
+                value = state.searchQuery,
+                onValueChange = { deviceInfoViewModel.setSearchQuery(it, context) },
+                placeholder = { Text("Cari spek: Vulkan, f2fs, I2C, PMIC, OPP...", fontSize = 13.sp) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                trailingIcon = if (state.searchQuery.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { deviceInfoViewModel.setSearchQuery("", context) }) {
+                            Icon(Icons.Default.Close, contentDescription = "Hapus", modifier = Modifier.size(18.dp))
+                        }
+                    }
+                } else null,
+                singleLine = true,
+                shape = CircleShape,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    focusedBorderColor = Color.Transparent,
+                    unfocusedBorderColor = Color.Transparent
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+            )
+        }
+
+        // ── Calm M3 Secondary Scrollable Tab Strip (9 Specialist Tabs) ──
+        val tabScroll = rememberScrollState()
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(tabScroll)
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                DeviceInfoTab.values().forEach { tab ->
+                    val selected = state.selectedTab == tab && state.searchQuery.isBlank()
+                    Column(
+                        modifier = Modifier
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+                            .clickable {
+                                if (state.searchQuery.isNotBlank()) deviceInfoViewModel.setSearchQuery("", context)
+                                deviceInfoViewModel.selectTab(context, tab)
+                            }
+                            .padding(horizontal = 14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = tab.label,
+                            fontSize = 13.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(28.dp)
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
+                                .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                        )
+                    }
+                }
+            }
+            HorizontalDivider(thickness = 0.6.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+        }
+
+        // ── Main Content ──
+        val isCurrentLoading = state.selectedTab in state.loadingTabs && state.selectedTab !in state.loadedTabs
+        if (isCurrentLoading) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CircularProgressIndicator(strokeWidth = 3.dp, modifier = Modifier.size(34.dp))
+                    Text(
+                        text = "Memindai ${state.selectedTab.label}...",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        } else {
+            LazyColumn(
+                state = listState,
+                flingBehavior = fling,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 6.dp, bottom = 128.dp)
+            ) {
+                if (state.searchQuery.isNotBlank()) {
+                    identityTabItems(state, context, { deviceInfoViewModel.selectTab(context, it) }, { deviceInfoViewModel.runPlayIntegrityCheck(context) }, deviceInfoViewModel::openSheet, notifyCopied)
+                    systemTabItems(state, deviceInfoViewModel::openSheet, notifyCopied)
+                    socGpuTabItems(state, deviceInfoViewModel::openSheet, notifyCopied)
+                    memoryTabItems(state, deviceInfoViewModel::openSheet, notifyCopied)
+                    partitionsTabItems(state, partSubTab, { partSubTab = it }, physicalMountsOnly, { physicalMountsOnly = !physicalMountsOnly }, notifyCopied)
+                    driversTabItems(state, deviceInfoViewModel::openSheet, notifyCopied)
+                    displayMediaTabItems(state, deviceInfoViewModel::openSheet, notifyCopied)
+                    batteryTabItems(state, deviceInfoViewModel::openSheet, notifyCopied)
+                    cameraNetTabItems(state, camNetSubTab, { camNetSubTab = it }, { deviceInfoViewModel.toggleLiveSensor(context, it) }, deviceInfoViewModel::openSheet, notifyCopied)
+                } else {
+                    when (state.selectedTab) {
+                        DeviceInfoTab.IDENTITY -> identityTabItems(
+                            state = state,
+                            context = context,
+                            onSelectTab = { deviceInfoViewModel.selectTab(context, it) },
+                            onRunPlayIntegrity = { deviceInfoViewModel.runPlayIntegrityCheck(context) },
+                            onOpenSheet = deviceInfoViewModel::openSheet,
+                            onCopied = notifyCopied
+                        )
+                        DeviceInfoTab.SYSTEM -> systemTabItems(state, deviceInfoViewModel::openSheet, notifyCopied)
+                        DeviceInfoTab.SOC_GPU -> socGpuTabItems(state, deviceInfoViewModel::openSheet, notifyCopied)
+                        DeviceInfoTab.MEMORY -> memoryTabItems(state, deviceInfoViewModel::openSheet, notifyCopied)
+                        DeviceInfoTab.PARTITIONS -> partitionsTabItems(
+                            state = state,
+                            selectedSub = partSubTab,
+                            onSelectSub = { partSubTab = it },
+                            physicalOnly = physicalMountsOnly,
+                            onTogglePhysicalOnly = { physicalMountsOnly = !physicalMountsOnly },
+                            onCopied = notifyCopied
+                        )
+                        DeviceInfoTab.DRIVERS -> driversTabItems(state, deviceInfoViewModel::openSheet, notifyCopied)
+                        DeviceInfoTab.DISPLAY_MEDIA -> displayMediaTabItems(state, deviceInfoViewModel::openSheet, notifyCopied)
+                        DeviceInfoTab.BATTERY -> batteryTabItems(state, deviceInfoViewModel::openSheet, notifyCopied)
+                        DeviceInfoTab.CAMERA_NET -> cameraNetTabItems(
+                            state = state,
+                            selectedSub = camNetSubTab,
+                            onSelectSub = { camNetSubTab = it },
+                            onToggleLiveSensor = { deviceInfoViewModel.toggleLiveSensor(context, it) },
+                            onOpenSheet = deviceInfoViewModel::openSheet,
+                            onCopied = notifyCopied
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // ── Drill-Down Detail ModalBottomSheet ──
+    state.activeSheet?.let { payload ->
+        M3DetailBottomSheet(
+            payload = payload,
+            onDismiss = { deviceInfoViewModel.closeSheet() },
+            onCopied = notifyCopied
+        )
+    }
+
+    // ── Export Snapshot ModalBottomSheet ──
+    if (showExportSheet) {
+        val reportText = remember(exportAsJson, state) { deviceInfoViewModel.buildExportReport(exportAsJson) }
+        ModalBottomSheet(
+            onDismissRequest = { showExportSheet = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("Ekspor Paspor Perangkat", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = if (state.privacyShield) "Privacy Shield aktif — SSID, IP & Serial disensor." else "Privacy Shield nonaktif.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FilterChip(selected = !exportAsJson, onClick = { exportAsJson = false }, label = { Text("Markdown") })
+                    FilterChip(selected = exportAsJson, onClick = { exportAsJson = true }, label = { Text("JSON") })
+                    Spacer(Modifier.weight(1f))
+                    Button(
+                        onClick = {
+                            copyToClipboard(context, "Laporan Perangkat", reportText, notifyCopied)
+                            showExportSheet = false
+                        },
+                        shape = CircleShape
+                    ) {
+                        Text("Salin")
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp)
+                ) {
+                    LazyColumn(modifier = Modifier.padding(14.dp)) {
+                        item {
+                            Text(
+                                text = reportText,
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+}
