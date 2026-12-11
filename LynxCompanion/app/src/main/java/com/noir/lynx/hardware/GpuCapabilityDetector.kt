@@ -19,6 +19,39 @@ object GpuCapabilityDetector {
         return Triple(vendor, model, glesAndDriver)
     }
 
+    fun normalizeFastGpuModel(glesLine: String, kgslModel: String): Pair<String, String> {
+        val (vendor, model, _) = parseGlesLine(glesLine)
+        if (model.isNotBlank() && !model.equals("Generic GPU", ignoreCase = true)) {
+            return vendor to model
+        }
+        val trimmedKgsl = kgslModel.trim()
+        if (trimmedKgsl.isNotBlank()) {
+            val formatted = trimmedKgsl.replace(Regex("^([A-Za-z]+)(\\d+.*)$"), "$1 $2")
+            return "Qualcomm" to formatted
+        }
+        return "" to ""
+    }
+
+    suspend fun detectFastGpuModel(): Pair<String, String> = withContext(Dispatchers.IO) {
+        val out = Shell.cmd(
+            "dumpsys SurfaceFlinger 2>/dev/null | grep -i 'GLES:' | head -n 1",
+            "echo '---KGSL---'",
+            "[ -f /sys/class/kgsl/kgsl-3d0/gpu_model ] && cat /sys/class/kgsl/kgsl-3d0/gpu_model 2>/dev/null | tr -d '\\r\\n'"
+        ).exec().out
+        val markerIdx = out.indexOfFirst { it.trim() == "---KGSL---" }
+        val glesLine = if (markerIdx >= 0) {
+            out.take(markerIdx).firstOrNull { it.contains("GLES:", ignoreCase = true) }.orEmpty()
+        } else {
+            out.firstOrNull { it.contains("GLES:", ignoreCase = true) }.orEmpty()
+        }
+        val kgslModel = if (markerIdx >= 0) {
+            out.drop(markerIdx + 1).firstOrNull { it.isNotBlank() }.orEmpty()
+        } else {
+            ""
+        }
+        normalizeFastGpuModel(glesLine, kgslModel)
+    }
+
     fun decodeVkApiVersion(rawVersion: Long): String {
         // Vulkan version format: (major << 22) | (minor << 12) | patch
         if (rawVersion <= 0) return "1.0"

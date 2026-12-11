@@ -63,7 +63,41 @@ class LynxViewModel : ViewModel() {
 
     init {
         restorePersistedAccent()
+        restoreCachedHardwareLabels()
         initializeApp()
+    }
+
+    private fun restoreCachedHardwareLabels() {
+        val ctx = runCatching { LynxRepository.appContext ?: com.noir.lynx.LynxApp.instance }.getOrNull() ?: return
+        val cache = runCatching {
+            ctx.getSharedPreferences("lynx_hw_cache", Context.MODE_PRIVATE)
+        }.getOrNull() ?: return
+        val cachedModel = cache.getString("gpu_model", null)?.trim().orEmpty()
+        val cachedVendor = cache.getString("gpu_vendor", null)?.trim().orEmpty()
+        if (cachedModel.isNotBlank() && !cachedModel.equals("Generic GPU", ignoreCase = true)) {
+            _uiState.update { state ->
+                state.copy(
+                    graphicsCapabilities = state.graphicsCapabilities.copy(
+                        gpuVendor = cachedVendor.ifBlank { state.graphicsCapabilities.gpuVendor },
+                        gpuModel = cachedModel,
+                        groundTruthGpu = state.graphicsCapabilities.groundTruthGpu.ifBlank { cachedModel }
+                    )
+                )
+            }
+        }
+    }
+
+    private fun persistCachedGpuModel(vendor: String, model: String) {
+        if (model.isBlank() || model.equals("Generic GPU", ignoreCase = true)) return
+        val ctx = runCatching { LynxRepository.appContext ?: com.noir.lynx.LynxApp.instance }.getOrNull() ?: return
+        runCatching {
+            ctx.getSharedPreferences("lynx_hw_cache", Context.MODE_PRIVATE).edit().apply {
+                putString("gpu_model", model)
+                if (vendor.isNotBlank() && !vendor.equals("Unknown", ignoreCase = true)) {
+                    putString("gpu_vendor", vendor)
+                }
+            }.apply()
+        }
     }
 
     private fun restorePersistedAccent() {
@@ -139,6 +173,28 @@ class LynxViewModel : ViewModel() {
 
             if (rootAvailable) {
                 try {
+                    // Fast Frame-1 GPU identity probe (parallels Stage 1 without waiting on Stage 2)
+                    viewModelScope.launch(Dispatchers.IO) {
+                        runCatching {
+                            val (fastVendor, fastModel) = com.noir.lynx.hardware.GpuCapabilityDetector.detectFastGpuModel()
+                            if (fastModel.isNotBlank()) {
+                                persistCachedGpuModel(fastVendor, fastModel)
+                                _uiState.update { state ->
+                                    val cur = state.graphicsCapabilities
+                                    val resolvedVendor = fastVendor.takeIf { it.isNotBlank() && !it.equals("Unknown", ignoreCase = true) }
+                                        ?: cur.gpuVendor
+                                    state.copy(
+                                        graphicsCapabilities = cur.copy(
+                                            gpuVendor = resolvedVendor,
+                                            gpuModel = if (cur.gpuModel.isBlank() || cur.gpuModel.equals("Generic GPU", ignoreCase = true)) fastModel else cur.gpuModel,
+                                            groundTruthGpu = cur.groundTruthGpu.ifBlank { fastModel }
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     // Daemon background verification and KGSL permissions ran concurrently without blocking initial UI
                     viewModelScope.launch(Dispatchers.IO) {
                         try {
@@ -304,6 +360,9 @@ class LynxViewModel : ViewModel() {
 
                         delay(60L)
                         val graphicsCaps = LynxRepository.readGraphicsCapabilities()
+                        if (graphicsCaps.gpuModel.isNotBlank() && !graphicsCaps.gpuModel.equals("Generic GPU", ignoreCase = true)) {
+                            persistCachedGpuModel(graphicsCaps.gpuVendor, graphicsCaps.gpuModel)
+                        }
                         val graphicsHwui = LynxRepository.readGraphicsHwuiInfo()
                         val displayCal = LynxRepository.readDisplayCalibration()
                         LynxGpuSiliconRepository.refreshSiliconInfo()
@@ -316,8 +375,26 @@ class LynxViewModel : ViewModel() {
                         val savedSessions = LynxRepository.listLabSessions(appContext)
 
                         _uiState.update {
+                            val resolvedGraphicsCaps = if (
+                                graphicsCaps.gpuModel.isBlank() ||
+                                graphicsCaps.gpuModel.equals("Generic GPU", ignoreCase = true)
+                            ) {
+                                val existing = it.graphicsCapabilities
+                                if (existing.gpuModel.isNotBlank() && !existing.gpuModel.equals("Generic GPU", ignoreCase = true)) {
+                                    graphicsCaps.copy(
+                                        gpuVendor = graphicsCaps.gpuVendor.takeIf { v -> v.isNotBlank() && !v.equals("Unknown", ignoreCase = true) }
+                                            ?: existing.gpuVendor,
+                                        gpuModel = existing.gpuModel,
+                                        groundTruthGpu = graphicsCaps.groundTruthGpu.ifBlank { existing.groundTruthGpu }
+                                    )
+                                } else {
+                                    graphicsCaps
+                                }
+                            } else {
+                                graphicsCaps
+                            }
                             it.copy(
-                                graphicsCapabilities = graphicsCaps,
+                                graphicsCapabilities = resolvedGraphicsCaps,
                                 graphicsHwui = graphicsHwui,
                                 displayCalibration = displayCal,
                                 gpuSilicon = gpuSiliconInfo,

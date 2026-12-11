@@ -1,6 +1,7 @@
 package com.noir.lynx.data
 
 import com.noir.lynx.feature.hud.overlay.HudMemoryPolicy
+import com.noir.lynx.hardware.GpuCapabilityDetector
 import com.noir.lynx.service.LynxAutomationNotificationHelper
 import com.noir.lynx.ui.formatDashboardGpuLabel
 import org.junit.Assert.assertEquals
@@ -123,5 +124,31 @@ class LowEndPowerEfficiencyPolicyTest {
         assertTrue(LynxRepository.shouldRestartRunningDaemon("/data/adb/lynx/lynxd", "lynxd v0.5.0 (7.0.0-RC608 rev=1300)", target, 1300, moduleInstalled = false))
         assertFalse(LynxRepository.shouldRestartRunningDaemon("/data/local/tmp/lynxd", "lynxd v0.5.0 (7.0.0-RC608 rev=1300)", target, 1300, moduleInstalled = false))
         assertFalse(LynxRepository.shouldRestartRunningDaemon("/data/adb/modules/Lynx/system/bin/lynxd", "lynxd v0.5.0 (7.0.0-RC609 rev=1301)", "/data/adb/modules/Lynx/system/bin/lynxd", 1300, moduleInstalled = true))
+    }
+
+    @Test
+    fun fastGpuDetectorNormalizesGlesAndKgslModels() {
+        assertEquals(
+            "ARM" to "Mali-G57 MC2",
+            GpuCapabilityDetector.normalizeFastGpuModel(
+                "GLES: ARM, Mali-G57 MC2, OpenGL ES 3.2 v1.r38p1",
+                ""
+            )
+        )
+        assertEquals(
+            "Qualcomm" to "Adreno (TM) 512",
+            GpuCapabilityDetector.normalizeFastGpuModel(
+                "GLES: Qualcomm, Adreno (TM) 512, OpenGL ES 3.2 V@0502.0",
+                "Adreno512v2"
+            )
+        )
+        assertEquals(
+            "Qualcomm" to "Adreno 512",
+            GpuCapabilityDetector.normalizeFastGpuModel("", "Adreno512")
+        )
+        assertEquals(
+            "" to "",
+            GpuCapabilityDetector.normalizeFastGpuModel("", "")
+        )
     }
 }

@@ -58,7 +58,6 @@
 
         <service
             android:name=".feature.hud.addins.HudNotificationGlowService"
-            android:process=":hud"
             android:label="@string/hud_glow_access_label"
             android:exported="true"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
@@ -110,7 +109,6 @@
 
         <service
             android:name=".service.LynxHudTileService"
-            android:process=":hud"
             android:exported="true"
             android:label="@string/tile_hud_label"
             android:icon="@mipmap/ic_launcher"

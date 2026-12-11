@@ -2,17 +2,20 @@ package com.noir.lynx.feature.hud.addins
 
 import android.app.Notification
 import android.content.Context
+import android.content.Intent
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
 import android.os.Build
 import android.hardware.input.InputManager
+import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import com.noir.lynx.service.LynxFloatingHudService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -25,25 +28,63 @@ internal fun glowWindowAlpha(maximum: Float) = maximum.coerceIn(0f, 1f) / 4f
 /** No notification text or sender is read. Duplicate callbacks and reconnection replay are ignored. */
 class HudNotificationGlowService : NotificationListenerService() {
     companion object {
+        const val ACTION_HUD_NOTIFICATION_GLOW_PULSE = "com.noir.lynx.HUD_NOTIFICATION_GLOW_PULSE"
+        const val ACTION_HUD_NOTIFICATION_LISTENER_STATE = "com.noir.lynx.HUD_NOTIFICATION_LISTENER_STATE"
+        const val EXTRA_LISTENER_CONNECTED = "extra_listener_connected"
+
         private val mutableConnected = MutableStateFlow(false)
         val connected = mutableConnected.asStateFlow()
+
+        fun isNotificationListenerEnabled(context: Context): Boolean = runCatching {
+            val flat = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
+                .orEmpty()
+            flat.split(':').any { entry ->
+                entry == context.packageName || entry.startsWith("${context.packageName}/")
+            }
+        }.getOrDefault(false)
     }
     private val seen = object : LinkedHashMap<String, Long>(128, .75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>?) = size > 128
+    }
+
+    private fun notifyHudListenerState(isConnected: Boolean) {
+        if (!LynxFloatingHudService.isHudProcessAlive(this)) return
+        runCatching {
+            sendBroadcast(
+                Intent(ACTION_HUD_NOTIFICATION_LISTENER_STATE)
+                    .setPackage(packageName)
+                    .putExtra(EXTRA_LISTENER_CONNECTED, isConnected)
+            )
+        }
     }
 
     override fun onListenerConnected() {
         seen.clear()
         runCatching { activeNotifications?.forEach { seen[it.key] = it.postTime } }
         mutableConnected.value = true
+        notifyHudListenerState(true)
     }
-    override fun onListenerDisconnected() { mutableConnected.value = false }
-    override fun onDestroy() { mutableConnected.value = false; super.onDestroy() }
+    override fun onListenerDisconnected() {
+        mutableConnected.value = false
+        notifyHudListenerState(false)
+    }
+    override fun onDestroy() {
+        mutableConnected.value = false
+        notifyHudListenerState(false)
+        super.onDestroy()
+    }
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         sbn ?: return
         val previous = seen.put(sbn.key, sbn.postTime)
         if (!eligibleGlow(packageName, sbn.packageName, previous, sbn.postTime, System.currentTimeMillis(), sbn.notification.flags)) return
-        HudGamingAddins.current?.notificationArrived()
+        val inProcess = HudGamingAddins.current
+        if (inProcess != null) {
+            inProcess.notificationArrived()
+        } else if (LynxFloatingHudService.isHudProcessAlive(this)) {
+            runCatching {
+                sendBroadcast(Intent(ACTION_HUD_NOTIFICATION_GLOW_PULSE).setPackage(packageName))
+            }
+        }
     }
     override fun onNotificationRemoved(sbn: StatusBarNotification?) { sbn?.let { seen.remove(it.key) } }
 }

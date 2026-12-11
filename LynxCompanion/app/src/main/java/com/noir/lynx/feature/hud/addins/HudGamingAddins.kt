@@ -35,7 +35,11 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
         else prefs.getInt("glow_color", 0).coerceIn(0, 2)
     )
     val color = mutableColor.asStateFlow()
-    val listenerConnected = HudNotificationGlowService.connected
+    private val mutableListenerConnected = MutableStateFlow(
+        HudNotificationGlowService.connected.value ||
+            HudNotificationGlowService.isNotificationListenerEnabled(context)
+    )
+    val listenerConnected = mutableListenerConnected.asStateFlow()
     private val mutableRoot = MutableStateFlow(false)
     val rootAvailable = mutableRoot.asStateFlow()
     fun setRootAvailable(available: Boolean) { mutableRoot.value = available }
@@ -76,6 +80,19 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
             }
         }
     }
+    private val notificationGlowReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                HudNotificationGlowService.ACTION_HUD_NOTIFICATION_GLOW_PULSE -> notificationArrived()
+                HudNotificationGlowService.ACTION_HUD_NOTIFICATION_LISTENER_STATE -> {
+                    mutableListenerConnected.value = intent.getBooleanExtra(
+                        HudNotificationGlowService.EXTRA_LISTENER_CONNECTED,
+                        false
+                    )
+                }
+            }
+        }
+    }
 
     private val sharedHudPrefListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
         when (key) {
@@ -99,6 +116,12 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
         scope.launch { recorder.state.collect { recordingIndicator.update(it, !hudExpanded) } }
         if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), Context.RECEIVER_NOT_EXPORTED)
         else context.registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        val glowFilter = IntentFilter().apply {
+            addAction(HudNotificationGlowService.ACTION_HUD_NOTIFICATION_GLOW_PULSE)
+            addAction(HudNotificationGlowService.ACTION_HUD_NOTIFICATION_LISTENER_STATE)
+        }
+        if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(notificationGlowReceiver, glowFilter, Context.RECEIVER_NOT_EXPORTED)
+        else context.registerReceiver(notificationGlowReceiver, glowFilter)
     }
 
     fun startMagic() { beforeMagicStart(); magic.start() }
@@ -200,6 +223,7 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
         closed = true
         runCatching { sharedHudPrefs.unregisterOnSharedPreferenceChangeListener(sharedHudPrefListener) }
         runCatching { context.unregisterReceiver(screenOff) }
+        runCatching { context.unregisterReceiver(notificationGlowReceiver) }
         magic.release()
         comboManager.release()
         zoneTouch.release()
