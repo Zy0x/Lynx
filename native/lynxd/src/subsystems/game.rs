@@ -532,7 +532,12 @@ impl GameController {
         // Prevent SurfaceFlinger from skipping an entire VSync when GPU render fence completes near latch deadline
         let _ = Command::new("setprop").args(&["debug.sf.auto_latch_unsignaled", "1"]).output();
         Self::write_opt("/proc/sys/vm/watermark_boost_factor", "0");
-        Self::write_opt("/proc/sys/vm/extfrag_threshold", "750");
+        let extfrag_target = if !tier.is_low_end_ram && !tier.is_emmc_primary {
+            "350"
+        } else {
+            "750"
+        };
+        Self::write_opt("/proc/sys/vm/extfrag_threshold", extfrag_target);
         Self::write_opt("/proc/sys/vm/compact_unevictable_allowed", "0");
         if !tier.is_emmc_primary && !tier.is_low_end_ram {
             Self::ensure_unfragmented_normal_zone();
@@ -736,8 +741,17 @@ impl GameController {
         Some((mem_total, mem_free, mem_avail, swap_total, swap_free))
     }
 
+    /// Parses an integer `key=value` token from kernel `sd_reprobe` state output.
+    pub(crate) fn parse_sd_state_u32(state_str: &str, key: &str) -> Option<u32> {
+        let prefix = format!("{}=", key);
+        state_str
+            .split_whitespace()
+            .find_map(|tok| tok.strip_prefix(&prefix))
+            .and_then(|v| v.parse::<u32>().ok())
+    }
+
     /// Pure policy decision for whether to reprobe external MicroSD (`48` for 24MHz DS recovery,
-    /// `96` for SDR104 UHS recovery) under thermal, cooldown, and boot-attempt safety limits.
+    /// `96` for SDR104 UHS recovery) under persistent kernel stable-ceiling, thermal, cooldown, and boot-attempt limits.
     pub(crate) fn resolve_sd_reprobe_target(
         state_str: &str,
         bat_temp_decideg: i32,
@@ -745,18 +759,23 @@ impl GameController {
         attempts: u32,
         elapsed_since_last: u64,
     ) -> Option<&'static str> {
-        if attempts >= 4 {
+        if attempts >= 2 {
             return None;
         }
+        let cap_hz = Self::parse_sd_state_u32(state_str, "cap_hz").unwrap_or(0);
         if state_str.contains("hs=0") {
-            if bat_temp_decideg <= 410 && elapsed_since_last >= 180 {
+            if cap_hz > 0 && cap_hz < 48_000_000 {
+                return None;
+            }
+            if bat_temp_decideg <= 365 && elapsed_since_last >= 300 {
                 return Some("48");
             }
             return None;
         }
         if state_str.contains("sdr104=0")
+            && (cap_hz == 0 || cap_hz >= 96_000_000)
             && bat_temp_decideg <= max_batt_decideg
-            && elapsed_since_last >= 300
+            && elapsed_since_last >= 600
         {
             return Some("96");
         }
@@ -781,7 +800,7 @@ impl GameController {
     }
 
     /// Safely restores external MicroSD out of 24MHz Default-Speed (`-> 48MHz HS`) or 48MHz HS (`-> 96MHz SDR104`)
-    /// when not actively gaming, with cooldowns, max 4 attempts per boot, and thermal ceiling guards.
+    /// when cool & idle, with persistent stable-ceiling awareness, cooldowns, and max 2 attempts per boot.
     pub fn ensure_sd_uhs_96mhz_if_cool(max_batt_decideg: i32) -> bool {
         static LAST_SD_REPROBE_SECS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         static SD_REPROBE_ATTEMPTS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
@@ -811,7 +830,7 @@ impl GameController {
         let attempt_num = SD_REPROBE_ATTEMPTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
         let desc = if target == "48" { "48MHz HS" } else { "96MHz SDR104" };
         Logger::info(format!(
-            "[SD-UHS] MicroSD speed recovery (batt {:.1}°C, attempt {}/4) -> reprobing {} in background.",
+            "[SD-UHS] MicroSD speed recovery (batt {:.1}°C, attempt {}/2) -> reprobing {} in background.",
             bat_temp as f32 / 10.0,
             attempt_num,
             desc
@@ -832,9 +851,10 @@ impl GameController {
         Self::sync_sol_game_pid(0);
 
         // 1. Unfreeze OEM Throttlers & restore game-only DevOpts cleanly to baseline
+        // Note: MicroSD speed recovery runs later from runner's steady cool-idle loop (<= 36.5°C),
+        // never immediately on hot game exit.
         ThermalController::unfreeze_oem_throttlers();
         crate::subsystems::DevOptsController::restore_game_exit();
-        Self::ensure_sd_uhs_96mhz_if_cool(390);
 
         // 2. Reset UCLAMP (restore cpuctl, cgroup2, legacy cpuset, and global sysctl)
         let orig_uclamp_min = fs::read_to_string("/dev/lynx_orig_cpuctl_uclamp_min")
@@ -1659,26 +1679,36 @@ impl GameController {
         utime.saturating_add(stime)
     }
 
-    /// Prevents 200-450ms synchronous direct-compaction freezes (`allocstall_normal` + `compact_stall`)
-    /// during gameplay when `zone Normal` has been drained of order-2+ contiguous blocks.
-    fn ensure_unfragmented_normal_zone() {
-        let Ok(buddy) = fs::read_to_string("/proc/buddyinfo") else { return };
-        for line in buddy.lines() {
-            if line.contains("Normal") {
-                if let Some(idx) = line.find("Normal") {
-                    let counts: Vec<u64> = line[idx + 6..]
-                        .split_whitespace()
-                        .filter_map(|s| s.parse::<u64>().ok())
-                        .collect();
-                    // Order-2 (16KB) and Order-3 (32KB) free block counts
-                    let order2_plus = counts.get(2).copied().unwrap_or(0)
-                        + counts.get(3).copied().unwrap_or(0);
-                    if order2_plus < 32 {
-                        Self::write_opt("/proc/sys/vm/compact_memory", "1");
-                    }
+    /// Pure helper deciding whether `zone Normal` lacks sufficient order-2/3 or high-order (order-4+)
+    /// contiguous blocks and would suffer synchronous `allocstall_movable`/`compact_stall` freezes.
+    pub(crate) fn needs_normal_zone_compaction(buddyinfo: &str) -> bool {
+        for line in buddyinfo.lines() {
+            if let Some(idx) = line.find("Normal") {
+                let counts: Vec<u64> = line[idx + 6..]
+                    .split_whitespace()
+                    .filter_map(|s| s.parse::<u64>().ok())
+                    .collect();
+                if counts.len() < 4 {
+                    continue;
                 }
-                break;
+                let order2_plus = counts.get(2).copied().unwrap_or(0)
+                    + counts.get(3).copied().unwrap_or(0);
+                let order4 = counts.get(4).copied().unwrap_or(0);
+                let order5_plus: u64 = counts.iter().skip(5).copied().sum();
+                if order2_plus < 32 || (order4 < 96 && order5_plus < 16) {
+                    return true;
+                }
             }
+        }
+        false
+    }
+
+    /// Prevents 200-450ms synchronous direct-compaction freezes (`allocstall_normal` + `compact_stall`)
+    /// during gameplay when `zone Normal` has been drained of order-2+ or high-order contiguous blocks.
+    pub(crate) fn ensure_unfragmented_normal_zone() {
+        let Ok(buddy) = fs::read_to_string("/proc/buddyinfo") else { return };
+        if Self::needs_normal_zone_compaction(&buddy) {
+            Self::write_opt("/proc/sys/vm/compact_memory", "1");
         }
     }
 
@@ -2840,24 +2870,37 @@ mod tests {
 
     #[test]
     fn sd_uhs_reprobe_policy_enforces_temp_cooldown_and_attempt_caps() {
-        let fallback = "sclk=47999984 mclk=50000000 timing=2 f_max=200000000 sdr104=0\n";
-        let healthy = "sclk=96000000 mclk=96000000 timing=6 f_max=97000000 sdr104=1\n";
+        let fallback = "sclk=47999984 mclk=50000000 timing=2 f_max=50000000 sdr104=0 hs=1 hs_phase=0 cap_hz=0 stepdowns=0\n";
+        let capped_48 = "sclk=47999984 mclk=50000000 timing=2 f_max=50000000 sdr104=0 hs=1 hs_phase=0 cap_hz=50000000 stepdowns=2\n";
+        let healthy = "sclk=96000000 mclk=96000000 timing=6 f_max=97000000 sdr104=1 hs=1 cap_hz=0 stepdowns=0\n";
 
-        assert!(GameController::should_reprobe_sd_uhs(fallback, 410, 430, 0, u64::MAX));
-        assert!(GameController::should_reprobe_sd_uhs(fallback, 430, 430, 3, 300));
-        assert!(GameController::should_reprobe_sd_uhs(fallback, 390, 390, 0, u64::MAX));
-        assert!(!GameController::should_reprobe_sd_uhs(fallback, 391, 390, 0, u64::MAX));
-        assert!(!GameController::should_reprobe_sd_uhs(healthy, 380, 430, 0, u64::MAX));
-        assert!(!GameController::should_reprobe_sd_uhs(fallback, 440, 430, 0, u64::MAX));
-        assert!(!GameController::should_reprobe_sd_uhs(fallback, 400, 430, 4, u64::MAX));
-        assert!(!GameController::should_reprobe_sd_uhs(fallback, 400, 430, 0, 299));
+        assert!(GameController::should_reprobe_sd_uhs(fallback, 360, 365, 0, u64::MAX));
+        assert!(GameController::should_reprobe_sd_uhs(fallback, 365, 365, 1, 600));
+        assert!(!GameController::should_reprobe_sd_uhs(fallback, 366, 365, 0, u64::MAX));
+        assert!(!GameController::should_reprobe_sd_uhs(healthy, 350, 365, 0, u64::MAX));
+        assert!(!GameController::should_reprobe_sd_uhs(fallback, 350, 365, 2, u64::MAX));
+        assert!(!GameController::should_reprobe_sd_uhs(fallback, 350, 365, 0, 599));
+        // Persistent kernel stable ceiling (cap_hz < 96MHz) must block 96MHz SDR104 reprobe
+        assert!(!GameController::should_reprobe_sd_uhs(capped_48, 340, 365, 0, u64::MAX));
 
-        // 24MHz Default-Speed (`hs=0`) must recover to 48MHz HS even while still moderately warm (<= 41.0C)
-        let ds24 = "sclk=23999992 mclk=25000000 timing=0 f_max=25000000 sdr104=0 hs=0 hs_phase=1\n";
-        assert_eq!(GameController::resolve_sd_reprobe_target(ds24, 410, 385, 0, u64::MAX), Some("48"));
-        assert_eq!(GameController::resolve_sd_reprobe_target(ds24, 411, 385, 0, u64::MAX), None);
-        assert_eq!(GameController::resolve_sd_reprobe_target(ds24, 400, 385, 1, 179), None);
-        assert_eq!(GameController::resolve_sd_reprobe_target(ds24, 400, 385, 1, 180), Some("48"));
+        // 24MHz Default-Speed (`hs=0`) only recovers to 48MHz HS when genuinely cool (<= 36.5C),
+        // >= 300s elapsed, and kernel has not capped stable speed below 48MHz.
+        let ds24 = "sclk=23999992 mclk=25000000 timing=0 f_max=25000000 sdr104=0 hs=0 hs_phase=1 cap_hz=0\n";
+        let ds24_capped = "sclk=23999992 mclk=25000000 timing=0 f_max=25000000 sdr104=0 hs=0 hs_phase=1 cap_hz=25000000 stepdowns=4\n";
+        assert_eq!(GameController::resolve_sd_reprobe_target(ds24, 365, 365, 0, u64::MAX), Some("48"));
+        assert_eq!(GameController::resolve_sd_reprobe_target(ds24, 410, 365, 0, u64::MAX), None);
+        assert_eq!(GameController::resolve_sd_reprobe_target(ds24, 350, 365, 1, 299), None);
+        assert_eq!(GameController::resolve_sd_reprobe_target(ds24, 350, 365, 1, 300), Some("48"));
+        assert_eq!(GameController::resolve_sd_reprobe_target(ds24_capped, 340, 365, 0, u64::MAX), None);
+    }
+
+    #[test]
+    fn normal_zone_compaction_detects_high_order_fragmentation() {
+        // Post-HSR device state: plenty of order-2/3, but order-4=155 ok; depleted order-4<96 & order-5+<16 must compact
+        let fragmented = "Node 0, zone Normal 45582 59513 13941 1587 40 2 0 0 0 0 0\n";
+        assert!(GameController::needs_normal_zone_compaction(fragmented));
+        let healthy = "Node 0, zone Normal 10000 8000 4000 1200 180 42 8 1 0 0 0\n";
+        assert!(!GameController::needs_normal_zone_compaction(healthy));
     }
 
     #[test]

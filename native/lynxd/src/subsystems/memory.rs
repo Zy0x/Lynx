@@ -161,8 +161,17 @@ impl MemoryController {
         bg_dex_cpus: &str,
         bg_dex_threads: usize,
     ) -> Vec<(&'static str, String)> {
-        if total_ram_mb == 0 || (total_ram_mb > 4500 && !is_emmc) {
+        if total_ram_mb == 0 {
             return Vec::new();
+        }
+        // Mid/High-RAM UFS devices: keep heapgrowthlimit, dex2oat-Xmx, and background-dex2oat unrestricted,
+        // while bounding GSI madvise prefetch caps (32M/32M/64M) to prevent page-cache storms & Normal-zone fragmentation.
+        if total_ram_mb > 4500 && !is_emmc {
+            return vec![
+                ("dalvik.vm.madvise.odexfile.size", "33554432".to_string()),
+                ("dalvik.vm.madvise.vdexfile.size", "33554432".to_string()),
+                ("dalvik.vm.madvise.artfile.size", "67108864".to_string()),
+            ];
         }
         let mut props: Vec<(&'static str, String)> = Vec::new();
         if total_ram_mb <= 4500 {
@@ -1262,7 +1271,13 @@ mod tests {
 
     #[test]
     fn early_boot_art_props_and_sdk_cap_gate_low_ram_without_touching_flagship() {
-        assert!(MemoryController::early_boot_art_resetprops(7812, false, "0,1", 2).is_empty());
+        let ufs8g = MemoryController::early_boot_art_resetprops(7812, false, "0,1", 2);
+        assert_eq!(ufs8g.len(), 3);
+        assert!(ufs8g.iter().any(|(k, v)| *k == "dalvik.vm.madvise.odexfile.size" && v == "33554432"));
+        assert!(ufs8g.iter().any(|(k, v)| *k == "dalvik.vm.madvise.vdexfile.size" && v == "33554432"));
+        assert!(ufs8g.iter().any(|(k, v)| *k == "dalvik.vm.madvise.artfile.size" && v == "67108864"));
+        assert!(!ufs8g.iter().any(|(k, _)| *k == "dalvik.vm.heapgrowthlimit" || *k == "dalvik.vm.dex2oat-Xmx" || k.contains("background-dex2oat")));
+
         let rn7 = MemoryController::early_boot_art_resetprops(3663, true, "0,1", 2);
         assert!(rn7.iter().any(|(k, v)| *k == "dalvik.vm.heapgrowthlimit" && v == "192m"));
         assert!(rn7.iter().any(|(k, v)| *k == "dalvik.vm.madvise.odexfile.size" && v == "16777216"));

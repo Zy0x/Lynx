@@ -1392,7 +1392,12 @@ impl HardwareTranslator {
                 Self::push_op(&mut ops, "Memory", "Memcg swappiness alignment", *memcg_path, memcg_swap.to_string(), false);
             }
         }
-        Self::push_op(&mut ops, "Memory", "VM extfrag_threshold (suppress aggressive direct compaction)", "/proc/sys/vm/extfrag_threshold", "750", false);
+        let extfrag_target = if is_perf_or_ext && !tier.is_low_end_ram && !tier.is_emmc_primary {
+            "350"
+        } else {
+            "750"
+        };
+        Self::push_op(&mut ops, "Memory", "VM extfrag_threshold (keep contiguous order-4+ pools in gaming)", "/proc/sys/vm/extfrag_threshold", extfrag_target, false);
         Self::push_op(&mut ops, "Memory", "VM compact_unevictable_allowed (skip mlocked GPU pages)", "/proc/sys/vm/compact_unevictable_allowed", "0", false);
         if cap.memory.mglru_supported && Path::new("/sys/kernel/mm/lru_gen/min_ttl_ms").exists() {
             let ttl_ms = if is_perf_or_ext {

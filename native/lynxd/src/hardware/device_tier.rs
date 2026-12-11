@@ -216,11 +216,11 @@ impl DeviceTier {
         // - MGLRU kernels (4.14 / 4.19 with lru_gen): empirically verified sweet spot wsf=95 + efk=32768
         //   wakes kswapd in time while keeping WMARK_HIGH below steady-state gaming MemFree (180-290MB),
         //   whereas wsf=135/efk=49152 pushed WMARK_HIGH (~355MB) into perpetual reclaim<->refault loops.
-        // - Classic LRU kernels without MGLRU: wsf=65 + efk=24576 + swappiness=45 +
-        //   vfs_cache_pressure=30 prevents kswapd thrashing while keeping enough contiguous order-4/8
-        //   headroom for SurfaceFlinger ION allocations (verified zero allocstall & zero ION cache=0 stalls).
+        // - Classic LRU kernels without MGLRU: wsf=85 + efk=32768 + swappiness=45..55 +
+        //   vfs_cache_pressure=20..30 wakes kswapd earlier and preserves contiguous order-4..8
+        //   headroom for SurfaceFlinger ION and GPU allocations without allocstall freezes.
         if self.has_mountx_sd && matches!(profile, "extreme" | "performance" | "gaming" | "game") {
-            return if self.has_mglru { (95, 32768) } else { (65, 24576) };
+            return if self.has_mglru { (95, 32768) } else { (85, 32768) };
         }
 
         // Secondary microSD presence on full-duplex UFS/NVMe systems must not halve /data VM buffers.
@@ -719,8 +719,8 @@ mod tests {
         // while keeping ION order-4/8 headroom and bounded watermarks.
         let ufs8g_sd_classic = DeviceTier::classify_with_vm_caps(7812, Some(BlockDeviceType::Ufs), false, true, false, true);
         let ufs8g_sd_classic_ext = ufs8g_sd_classic.vm_profile_targets("extreme");
-        assert_eq!(ufs8g_sd_classic_ext.watermark_scale_factor, 65);
-        assert_eq!(ufs8g_sd_classic_ext.extra_free_kbytes, 24576);
+        assert_eq!(ufs8g_sd_classic_ext.watermark_scale_factor, 85);
+        assert_eq!(ufs8g_sd_classic_ext.extra_free_kbytes, 32768);
         assert_eq!(ufs8g_sd_classic_ext.swappiness, 55);
         assert_eq!(ufs8g_sd_classic_ext.vfs_cache_pressure, 20);
         let ufs8g_sd_classic_perf = ufs8g_sd_classic.vm_profile_targets("performance");

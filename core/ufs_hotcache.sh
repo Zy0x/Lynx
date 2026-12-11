@@ -217,7 +217,7 @@ for PKG in $PKGS; do
   fi
 
   CANDS=""
-  for exact in UnityShaderBin UnityGLESShaderCache UnityVulkanShaderCache UnityShaderCache il2cpp NativeFileCache NativeData Lua IFix ShaderCache ShaderCache2 ProgramBinaryCache; do
+  for exact in UnityShaderBin UnityGLESShaderCache UnityVulkanShaderCache UnityShaderCache il2cpp NativeFileCache NativeData DesignData Lua IFix ShaderCache ShaderCache2 ProgramBinaryCache; do
     if [ -d "$FULL_BASE/$exact" ]; then
       CANDS=$(append_unique_rel "$CANDS" "$exact")
     fi

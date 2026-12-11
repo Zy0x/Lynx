@@ -663,6 +663,9 @@ impl DaemonRunner {
                                     "[GAME-PROACTIVE-ZRAM] Cushioned heavy game launch (MemAvail={}%, MountX={}): offloaded {} bloated BG apps (~{}MB) to ZRAM.",
                                     mem_avail_pct, tier.has_mountx_sd, reclaimed_bg, reclaimed_mb
                                 ));
+                                if !tier.is_low_end_ram && !tier.is_emmc_primary {
+                                    crate::subsystems::GameController::ensure_unfragmented_normal_zone();
+                                }
                             }
                         }
                     }
@@ -866,7 +869,7 @@ impl DaemonRunner {
                             ));
                         }
                     } else {
-                        let _ = crate::subsystems::GameController::ensure_sd_uhs_96mhz_if_cool(385);
+                        let _ = crate::subsystems::GameController::ensure_sd_uhs_96mhz_if_cool(365);
                     }
                     if reniced > 0 || moved > 0 {
                         Logger::info(format!(
