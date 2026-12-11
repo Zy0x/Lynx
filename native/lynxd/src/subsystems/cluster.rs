@@ -572,6 +572,32 @@ impl ClusterController {
             }
         }
 
+        // 1b. Self-heal stale max-floor pinning in daily Balance/Powersave modes
+        if matches!(current_profile, "balance" | "balanced" | "powersave" | "battery")
+            && !IS_CPU_TOUCH_BOOSTED.load(Ordering::Relaxed)
+            && !crate::subsystems::wakeup::is_wakeup_boost_active()
+            && !Path::new("/dev/lynx_active_game").exists()
+        {
+            for pol in clusters {
+                let is_locked = std::fs::metadata(&pol.min_path)
+                    .map(|m| m.permissions().readonly())
+                    .unwrap_or(false);
+                if is_locked {
+                    continue;
+                }
+                let live_gov = SysfsReader::read_trimmed(&pol.gov_path).unwrap_or_default();
+                if live_gov == "performance" {
+                    continue;
+                }
+                let cur_min = SysfsReader::read_int::<u64>(&pol.min_path).unwrap_or(0);
+                if pol.max_freq > 0 && cur_min >= pol.max_freq {
+                    let cpu = CACHED_CPU_CAP.get_or_init(HardwareCapability::resolve_cpu);
+                    Self::restore_baseline_floor(cpu, current_profile);
+                    break;
+                }
+            }
+        }
+
         // 2. Adaptive Touch Boost Decay (fast cooldown when idle, stretched smoothly while flinging,
         // and NEVER cancels an active Wakeup / App-Launch Burst window)
         let was_boosted = IS_CPU_TOUCH_BOOSTED.load(Ordering::Relaxed);
@@ -589,6 +615,23 @@ impl ClusterController {
                 let cpu = CACHED_CPU_CAP.get_or_init(HardwareCapability::resolve_cpu);
                 Self::restore_baseline_floor(cpu, current_profile);
             }
+        }
+    }
+
+    pub(crate) fn should_keep_max_floor_on_restore(
+        target_gov: &str,
+        live_gov: &str,
+        current_profile: &str,
+    ) -> bool {
+        target_gov == "performance"
+            || (live_gov == "performance" && matches!(current_profile, "performance" | "extreme"))
+    }
+
+    pub(crate) fn format_ppm_min_payload(cluster_idx: usize, target_min_hz: u64, hw_min_hz: u64) -> String {
+        if target_min_hz <= hw_min_hz {
+            format!("{} -1", cluster_idx)
+        } else {
+            format!("{} {}", cluster_idx, target_min_hz)
         }
     }
 
@@ -693,29 +736,59 @@ impl ClusterController {
                         anti_heat_enabled,
                         total_policies,
                     );
-                let target_min_hz = if pol.current_governor == "performance" || target_gov == "performance" {
+                let live_gov = SysfsReader::read_trimmed(pol.path.join("scaling_governor"))
+                    .unwrap_or_else(|_| pol.current_governor.clone());
+                let target_min_hz = if Self::should_keep_max_floor_on_restore(target_gov, &live_gov, current_profile) {
                     target_max_hz
                 } else {
                     computed_min_hz
                 };
                 let min_path = pol.path.join("scaling_min_freq");
                 let _ = SysfsWriter::write(&min_path, target_min_hz.to_string(), WriteMode::Direct);
+                let ppm_min_payload = Self::format_ppm_min_payload(
+                    pol.mtk_cluster_index,
+                    target_min_hz,
+                    pol.min_freq,
+                );
                 if has_ppm_hard_min {
                     let _ = SysfsWriter::write(
                         "/proc/ppm/policy/hard_userlimit_min_cpu_freq",
-                        format!("{} {}", pol.mtk_cluster_index, target_min_hz),
+                        &ppm_min_payload,
                         WriteMode::Direct,
                     );
                 }
                 if has_ppm_user_min {
                     let _ = SysfsWriter::write(
                         "/proc/ppm/policy/userlimit_min_cpu_freq",
-                        format!("{} {}", pol.mtk_cluster_index, target_min_hz),
+                        &ppm_min_payload,
                         WriteMode::Direct,
                     );
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ClusterController;
+
+    #[test]
+    fn test_should_keep_max_floor_on_restore_ignores_stale_perf_gov_in_balance() {
+        assert!(!ClusterController::should_keep_max_floor_on_restore("schedutil", "performance", "balance"));
+        assert!(!ClusterController::should_keep_max_floor_on_restore("schedutil", "performance", "balanced"));
+        assert!(!ClusterController::should_keep_max_floor_on_restore("schedutil", "performance", "powersave"));
+        assert!(ClusterController::should_keep_max_floor_on_restore("performance", "schedutil", "extreme"));
+        assert!(ClusterController::should_keep_max_floor_on_restore("schedutil", "performance", "extreme"));
+        assert!(ClusterController::should_keep_max_floor_on_restore("schedutil", "performance", "performance"));
+    }
+
+    #[test]
+    fn test_format_ppm_min_payload_releases_userlimit_at_hardware_min() {
+        assert_eq!(ClusterController::format_ppm_min_payload(0, 500_000, 500_000), "0 -1");
+        assert_eq!(ClusterController::format_ppm_min_payload(1, 774_000, 774_000), "1 -1");
+        assert_eq!(ClusterController::format_ppm_min_payload(0, 400_000, 500_000), "0 -1");
+        assert_eq!(ClusterController::format_ppm_min_payload(1, 1_169_000, 774_000), "1 1169000");
     }
 }
 

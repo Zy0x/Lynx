@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::thread::sleep;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -39,6 +40,7 @@ struct OrigThrottledState {
 }
 
 static ORIG_THROTTLED_CGROUP: OnceLock<Mutex<HashMap<u32, OrigThrottledState>>> = OnceLock::new();
+static LAST_BLE_GUARD_TS: AtomicU64 = AtomicU64::new(0);
 
 pub struct DaemonRunner;
 
@@ -2457,50 +2459,171 @@ impl DaemonRunner {
         }
     }
 
-    /// Ensures all GSI system Bluetooth Audio HAL (`sysbta`) threads maintain `nice <= -10`
-    /// (preserving higher-priority threads like `writer` at `-19`) against late binder spawns.
+    pub(crate) fn is_bt_hal_cmdline(clean_cmdline: &str) -> bool {
+        let lower = clean_cmdline.trim().to_ascii_lowercase();
+        if lower.is_empty() || lower.contains("com.android.bluetooth") {
+            return false;
+        }
+        lower.contains("android.hardware.bluetooth.audio-service-system")
+            || lower.contains("android.hardware.bluetooth")
+            || lower.contains("bluetooth@1.0-service")
+            || lower.contains("bluetooth@1.1-service")
+            || lower.contains("bluetooth-service")
+    }
+
+    pub(crate) fn should_clamp_ble_scan_duty(window_ms: Option<u32>, interval_ms: Option<u32>) -> bool {
+        window_ms.map(|w| w > 50).unwrap_or(false)
+            || interval_ms.map(|i| i < 2000).unwrap_or(false)
+    }
+
+    pub(crate) fn parse_bt_irq_ids_from_interrupts(interrupts_content: &str) -> Vec<u32> {
+        let mut irqs = Vec::new();
+        for line in interrupts_content.lines() {
+            let trimmed = line.trim_start();
+            let Some(first) = trimmed.split_whitespace().next() else {
+                continue;
+            };
+            let Ok(irq_num) = first.trim_end_matches(':').parse::<u32>() else {
+                continue;
+            };
+            let lower = trimmed.to_ascii_lowercase();
+            if lower.contains("btif tx dma")
+                || lower.contains("btif rx dma")
+                || lower.contains("btif_wakeup_irq")
+                || lower.contains("btcvsd")
+            {
+                irqs.push(irq_num);
+            }
+        }
+        irqs
+    }
+
+    /// Shields Bluetooth HALs (`sysbta` & vendor BT HAL), pins BTIF DMA IRQs to Little CPUs,
+    /// and guards against aggressive GMS BLE scan duty-cycles that starve single-antenna A2DP.
     pub fn shield_sysbta() {
-        let Ok(entries) = std::fs::read_dir("/proc") else {
-            return;
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            let Some(pid_str) = path.file_name().and_then(|n| n.to_str()) else {
-                continue;
-            };
-            let Ok(pid) = pid_str.parse::<u32>() else {
-                continue;
-            };
-            if pid <= 500 {
-                continue;
-            }
-            let Ok(cmd) = std::fs::read_to_string(path.join("cmdline")) else {
-                continue;
-            };
-            let clean = cmd.replace('\0', " ");
-            if !clean.contains("android.hardware.bluetooth.audio-service-system") {
-                continue;
-            }
-            let Ok(tids) = std::fs::read_dir(path.join("task")) else {
-                continue;
-            };
-            for t_entry in tids.flatten() {
-                let t_path = t_entry.path();
-                #[cfg_attr(not(unix), allow(unused_variables))]
-                if let Some(tid) = t_path
-                    .file_name()
-                    .and_then(|n| n.to_str())
-                    .and_then(|s| s.parse::<u32>().ok())
-                {
-                    let cur_nice = std::fs::read_to_string(t_path.join("stat"))
-                        .ok()
-                        .and_then(|s| Self::parse_proc_stat_nice(&s))
-                        .unwrap_or(0);
-                    if cur_nice > -10 {
-                        #[cfg(unix)]
-                        unsafe {
-                            setpriority(0, tid, -10);
+        let fg_cpuset = std::path::Path::new("/dev/cpuset/foreground/cgroup.procs");
+        let has_fg_cpuset = fg_cpuset.exists();
+
+        if let Ok(entries) = std::fs::read_dir("/proc") {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                let Some(pid_str) = path.file_name().and_then(|n| n.to_str()) else {
+                    continue;
+                };
+                let Ok(pid) = pid_str.parse::<u32>() else {
+                    continue;
+                };
+                if pid <= 500 {
+                    continue;
+                }
+                let Ok(cmd) = std::fs::read_to_string(path.join("cmdline")) else {
+                    continue;
+                };
+                let clean = cmd.replace('\0', " ");
+                if !Self::is_bt_hal_cmdline(&clean) {
+                    continue;
+                }
+
+                if has_fg_cpuset {
+                    if let Ok(cpuset_val) = std::fs::read_to_string(path.join("cpuset")) {
+                        let cur_cs = cpuset_val.trim();
+                        if cur_cs == "/" || cur_cs == "/background" {
+                            let _ = crate::sysfs::SysfsWriter::write(
+                                fg_cpuset,
+                                pid.to_string(),
+                                crate::sysfs::WriteMode::Direct,
+                            );
                         }
+                    }
+                }
+
+                let Ok(tids) = std::fs::read_dir(path.join("task")) else {
+                    continue;
+                };
+                for t_entry in tids.flatten() {
+                    let t_path = t_entry.path();
+                    #[cfg_attr(not(unix), allow(unused_variables))]
+                    if let Some(tid) = t_path
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .and_then(|s| s.parse::<u32>().ok())
+                    {
+                        let cur_nice = std::fs::read_to_string(t_path.join("stat"))
+                            .ok()
+                            .and_then(|s| Self::parse_proc_stat_nice(&s))
+                            .unwrap_or(0);
+                        if cur_nice > -10 {
+                            #[cfg(unix)]
+                            unsafe {
+                                setpriority(0, tid, -10);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Pin BTIF DMA / BTCVSD IRQs off Big/isolated CPUs onto Little cores when asymmetric
+        if let Ok(interrupts) = std::fs::read_to_string("/proc/interrupts") {
+            let bt_irqs = Self::parse_bt_irq_ids_from_interrupts(&interrupts);
+            if !bt_irqs.is_empty() {
+                let clusters = crate::subsystems::IrqTopology::probe_clusters();
+                if clusters.is_asymmetric && !clusters.little_cpu_range.is_empty() {
+                    for irq in bt_irqs {
+                        let aff_path = format!("/proc/irq/{}/smp_affinity_list", irq);
+                        if std::path::Path::new(&aff_path).exists() {
+                            let cur = crate::sysfs::SysfsReader::read_trimmed(&aff_path).unwrap_or_default();
+                            if cur != clusters.little_cpu_range {
+                                let _ = crate::sysfs::SysfsWriter::write(
+                                    &aff_path,
+                                    &clusters.little_cpu_range,
+                                    crate::sysfs::WriteMode::ForcePermission,
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Clamp aggressive Phenotype BLE scan duty cycles every 120s when BT is enabled
+        let now_secs = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+        let last_guard = LAST_BLE_GUARD_TS.load(Ordering::Relaxed);
+        if now_secs.saturating_sub(last_guard) >= 120
+            && LAST_BLE_GUARD_TS
+                .compare_exchange(last_guard, now_secs, Ordering::Relaxed, Ordering::Relaxed)
+                .is_ok()
+        {
+            if let Ok(out) = std::process::Command::new("sh")
+                .args([
+                    "-c",
+                    "echo \"$(settings get global bluetooth_on 2>/dev/null)|$(settings get global ble_scan_balanced_window_ms 2>/dev/null)|$(settings get global ble_scan_balanced_interval_ms 2>/dev/null)|$(settings get global ble_scan_low_power_window_ms 2>/dev/null)|$(settings get global ble_scan_low_power_interval_ms 2>/dev/null)\"",
+                ])
+                .output()
+            {
+                let line = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                let parts: Vec<&str> = line.split('|').collect();
+                if parts.len() == 5 && parts[0].trim() == "1" {
+                    let bal_win = parts[1].trim().parse::<u32>().ok();
+                    let bal_int = parts[2].trim().parse::<u32>().ok();
+                    let lp_win = parts[3].trim().parse::<u32>().ok();
+                    let lp_int = parts[4].trim().parse::<u32>().ok();
+                    if Self::should_clamp_ble_scan_duty(bal_win, bal_int)
+                        || Self::should_clamp_ble_scan_duty(lp_win, lp_int)
+                    {
+                        let _ = std::process::Command::new("sh")
+                            .args([
+                                "-c",
+                                "settings put global ble_scan_balanced_window_ms 30; settings put global ble_scan_balanced_interval_ms 4096; settings put global ble_scan_low_power_window_ms 30; settings put global ble_scan_low_power_interval_ms 5120",
+                            ])
+                            .output();
+                        Logger::info(ui(
+                            "[BT-SHIELD] Duty cycle BLE scan diringankan ke 30/4096 ms agar A2DP bebas putus-putus.",
+                            "[BT-SHIELD] Clamped BLE scan duty cycle to 30/4096 ms to eliminate A2DP dropouts.",
+                        ));
                     }
                 }
             }
@@ -2807,6 +2930,33 @@ mod tests {
         assert_eq!(DaemonRunner::should_guard_game_mem_psi(Some((4.80, 2.12)), 21, 7027), (true, true));
         // High some + low avail on 8GB/7GB tier
         assert_eq!(DaemonRunner::should_guard_game_mem_psi(Some((6.20, 1.10)), 22, 7027), (true, true));
+    }
+
+    #[test]
+    fn test_bt_hal_and_ble_duty_and_irq_helpers() {
+        assert!(DaemonRunner::is_bt_hal_cmdline("/vendor/bin/hw/android.hardware.bluetooth@1.0-service-mediatek"));
+        assert!(DaemonRunner::is_bt_hal_cmdline("/system_ext/bin/android.hardware.bluetooth.audio-service-system"));
+        assert!(DaemonRunner::is_bt_hal_cmdline("/vendor/bin/hw/bluetooth@1.0-service"));
+        assert!(!DaemonRunner::is_bt_hal_cmdline("com.android.bluetooth"));
+        assert!(!DaemonRunner::is_bt_hal_cmdline(""));
+
+        assert!(DaemonRunner::should_clamp_ble_scan_duty(Some(183), Some(730)));
+        assert!(DaemonRunner::should_clamp_ble_scan_duty(Some(60), Some(4096)));
+        assert!(DaemonRunner::should_clamp_ble_scan_duty(Some(30), Some(1400)));
+        assert!(!DaemonRunner::should_clamp_ble_scan_duty(Some(30), Some(4096)));
+        assert!(!DaemonRunner::should_clamp_ble_scan_duty(None, None));
+
+        let sample_irqs = "\
+ 70:     317458     GICv3 317 Level     wlan0\n\
+ 73:          0     GICv3 165 Level     mtk btif irq\n\
+ 74:      25626     GICv3 414 Level     mtk btif tx dma irq\n\
+ 75:      51774     GICv3 415 Level     mtk btif rx dma irq\n\
+ 82:          0     GICv3 315 Level     BTCVSD_ISR_Handle\n\
+120:          8     GICv3 316 Level     BTIF_WAKEUP_IRQ\n";
+        assert_eq!(
+            DaemonRunner::parse_bt_irq_ids_from_interrupts(sample_irqs),
+            vec![74, 75, 82, 120]
+        );
     }
 }
 
