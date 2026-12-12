@@ -33,6 +33,15 @@ const IOPRIO_BE_LOWEST: i64 = (2 << 13) | 7;
 #[cfg(all(target_os = "android", target_arch = "aarch64"))]
 const SYS_IOPRIO_SET: i64 = 30;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct SdReprobeStatus {
+    pub sclk: u64,
+    pub mclk: u64,
+    pub hs: bool,
+    pub cap_hz: u64,
+    pub stepdowns: u32,
+}
+
 #[derive(Debug, Clone)]
 struct OrigThrottledState {
     cpuctl: String,
@@ -259,6 +268,9 @@ impl DaemonRunner {
         let mut last_bg_sanitize_ts = 0u64;
         let mut last_boot_relief_ts = 0u64;
         let mut last_daily_mem_relief_ts = 0u64;
+        let mut sd_recovery_attempts: u8 = 0;
+        let mut sd_recovery_last_attempt_ts: u64 = 0;
+        let mut sd_recovery_last_check_ts: u64 = 0;
         let mut last_maintenance_ts = {
             let saved = crate::subsystems::MaintenanceController::load_last_idle_maint_ts();
             if saved > 0 {
@@ -484,18 +496,30 @@ impl DaemonRunner {
                 && last_state.derived.workload_level == crate::state::device_state::WorkloadLevel::Idle
                 && !crate::daemon::TouchDetector::is_touch_recent(3000)
                 && !crate::daemon::TouchDetector::is_finger_down();
-            let capture_due = if stationary_idle {
-                now.saturating_sub(last_state_capture_ts) >= 12
-            } else if extreme_game_steady {
-                now.saturating_sub(last_state_capture_ts) >= 6
-            } else {
-                true
-            };
+            let capture_interval = Self::state_capture_interval_secs(
+                app_switched,
+                stationary_idle,
+                extreme_game_steady,
+                plugged_now,
+            );
+            let capture_due = capture_interval == 0
+                || last_state_capture_ts == 0
+                || now.saturating_sub(last_state_capture_ts) >= capture_interval;
             if (current_screen != ScreenState::Off || plugged_now) && capture_due {
                 last_state = DeviceState::capture();
                 last_state_capture_ts = now;
             }
             let state = last_state.clone();
+            if current_screen == ScreenState::On {
+                Self::maybe_recover_stepped_down_sd(
+                    state.derived.temp_celsius_float,
+                    plugged_now,
+                    now,
+                    &mut sd_recovery_attempts,
+                    &mut sd_recovery_last_attempt_ts,
+                    &mut sd_recovery_last_check_ts,
+                );
+            }
 
             // ── Phase 4C: Autonomous Profile Decision & Hysteresis ───────────
             let action = decision_engine.evaluate(
@@ -2948,6 +2972,129 @@ impl DaemonRunner {
         }
         trimmed
     }
+
+    pub(crate) fn state_capture_interval_secs(
+        app_switched: bool,
+        stationary_idle: bool,
+        extreme_game_steady: bool,
+        plugged_now: bool,
+    ) -> u64 {
+        if app_switched {
+            0
+        } else if stationary_idle {
+            12
+        } else if extreme_game_steady {
+            6
+        } else if plugged_now {
+            2
+        } else {
+            4
+        }
+    }
+
+    pub(crate) fn parse_sd_reprobe_status(raw: &str) -> Option<SdReprobeStatus> {
+        let mut sclk = None;
+        let mut mclk = None;
+        let mut hs = None;
+        let mut cap_hz = None;
+        let mut stepdowns = None;
+
+        for tok in raw.split_whitespace() {
+            if let Some(v) = tok.strip_prefix("sclk=") {
+                sclk = v.parse::<u64>().ok();
+            } else if let Some(v) = tok.strip_prefix("mclk=") {
+                mclk = v.parse::<u64>().ok();
+            } else if let Some(v) = tok.strip_prefix("hs=") {
+                hs = v.parse::<u8>().ok().map(|b| b != 0);
+            } else if let Some(v) = tok.strip_prefix("cap_hz=") {
+                cap_hz = v.parse::<u64>().ok();
+            } else if let Some(v) = tok.strip_prefix("stepdowns=") {
+                stepdowns = v.parse::<u32>().ok();
+            }
+        }
+
+        Some(SdReprobeStatus {
+            sclk: sclk?,
+            mclk: mclk?,
+            hs: hs?,
+            cap_hz: cap_hz.unwrap_or(0),
+            stepdowns: stepdowns.unwrap_or(0),
+        })
+    }
+
+    pub(crate) fn decide_sd_recovery_target(
+        status: &SdReprobeStatus,
+        temp_c: f32,
+        plugged: bool,
+        attempts: u8,
+        now_secs: u64,
+        last_attempt_secs: u64,
+    ) -> Option<&'static str> {
+        if status.hs || status.sclk > 25_000_000 {
+            return None;
+        }
+        if attempts >= 2 {
+            return None;
+        }
+        if last_attempt_secs > 0 && now_secs.saturating_sub(last_attempt_secs) < 900 {
+            return None;
+        }
+        if temp_c >= 38.5 || (plugged && temp_c >= 36.5) {
+            return None;
+        }
+        if attempts == 0 {
+            Some("48")
+        } else {
+            Some("39")
+        }
+    }
+
+    fn maybe_recover_stepped_down_sd(
+        temp_c: f32,
+        plugged: bool,
+        now_secs: u64,
+        attempts: &mut u8,
+        last_attempt_secs: &mut u64,
+        last_check_secs: &mut u64,
+    ) {
+        if *last_check_secs > 0 && now_secs.saturating_sub(*last_check_secs) < 60 {
+            return;
+        }
+        *last_check_secs = now_secs;
+
+        let path = std::path::Path::new("/sys/devices/platform/externdevice/sd_reprobe");
+        let Ok(raw) = std::fs::read_to_string(path) else {
+            return;
+        };
+        let Some(status) = Self::parse_sd_reprobe_status(&raw) else {
+            return;
+        };
+        if let Some(target_mhz) = Self::decide_sd_recovery_target(
+            &status,
+            temp_c,
+            plugged,
+            *attempts,
+            now_secs,
+            *last_attempt_secs,
+        ) {
+            *attempts = attempts.saturating_add(1);
+            *last_attempt_secs = now_secs;
+            match std::fs::write(path, target_mhz) {
+                Ok(_) => {
+                    Logger::info(format!(
+                        "[SD-RECOVERY] Stepped-down MicroSD detected (sclk={} mclk={} hs={} stepdowns={}) -> reprobed to {} MHz (attempt {}/2, temp={:.1}C)",
+                        status.sclk, status.mclk, status.hs as u8, status.stepdowns, target_mhz, *attempts, temp_c
+                    ));
+                }
+                Err(e) => {
+                    Logger::info(format!(
+                        "[SD-RECOVERY] Failed to reprobe MicroSD to {} MHz (attempt {}/2): {}",
+                        target_mhz, *attempts, e
+                    ));
+                }
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -3345,6 +3492,91 @@ mod tests {
             Some(10),
             15
         ));
+    }
+
+    #[test]
+    fn test_sd_reprobe_parser_and_recovery_policy() {
+        let live_raw = "sclk=23999992 mclk=25000000 timing=0 f_max=25000000 sdr104=0 hs=0 hs_phase=1 cap_hz=25000000 stepdowns=4\n";
+        let status = DaemonRunner::parse_sd_reprobe_status(live_raw).expect("parse sd_reprobe");
+        assert_eq!(
+            status,
+            SdReprobeStatus {
+                sclk: 23_999_992,
+                mclk: 25_000_000,
+                hs: false,
+                cap_hz: 25_000_000,
+                stepdowns: 4,
+            }
+        );
+        assert!(DaemonRunner::parse_sd_reprobe_status("invalid garbage").is_none());
+
+        // Attempt 0 when cool & unplugged -> try 48 MHz SD_HS
+        assert_eq!(
+            DaemonRunner::decide_sd_recovery_target(&status, 37.0, false, 0, 1000, 0),
+            Some("48")
+        );
+        // Inside 900s cooldown after attempt 0 -> skip
+        assert_eq!(
+            DaemonRunner::decide_sd_recovery_target(&status, 37.0, false, 1, 1500, 1000),
+            None
+        );
+        // After 900s cooldown on attempt 1 -> fallback to 39 MHz SD_HS
+        assert_eq!(
+            DaemonRunner::decide_sd_recovery_target(&status, 37.0, false, 1, 2000, 1000),
+            Some("39")
+        );
+        // After 2 attempts -> hard cap reached (never loop)
+        assert_eq!(
+            DaemonRunner::decide_sd_recovery_target(&status, 35.0, false, 2, 5000, 2000),
+            None
+        );
+        // Hot temp >= 38.5C -> skip
+        assert_eq!(
+            DaemonRunner::decide_sd_recovery_target(&status, 38.5, false, 0, 1000, 0),
+            None
+        );
+        // Plugged & warm >= 36.5C -> skip
+        assert_eq!(
+            DaemonRunner::decide_sd_recovery_target(&status, 36.5, true, 0, 1000, 0),
+            None
+        );
+        // Plugged & cool (< 36.5C) -> allowed
+        assert_eq!(
+            DaemonRunner::decide_sd_recovery_target(&status, 36.0, true, 0, 1000, 0),
+            Some("48")
+        );
+        // Healthy 48 MHz or 39 MHz (hs=true or sclk > 25MHz) -> no-op
+        let healthy_hs = SdReprobeStatus {
+            sclk: 48_000_000,
+            mclk: 48_000_000,
+            hs: true,
+            cap_hz: 48_000_000,
+            stepdowns: 0,
+        };
+        assert_eq!(
+            DaemonRunner::decide_sd_recovery_target(&healthy_hs, 35.0, false, 0, 1000, 0),
+            None
+        );
+        let healthy_39m = SdReprobeStatus {
+            sclk: 39_000_000,
+            mclk: 40_000_000,
+            hs: false,
+            cap_hz: 40_000_000,
+            stepdowns: 1,
+        };
+        assert_eq!(
+            DaemonRunner::decide_sd_recovery_target(&healthy_39m, 35.0, false, 0, 1000, 0),
+            None
+        );
+    }
+
+    #[test]
+    fn test_state_capture_interval_secs() {
+        assert_eq!(DaemonRunner::state_capture_interval_secs(true, true, true, true), 0);
+        assert_eq!(DaemonRunner::state_capture_interval_secs(false, true, false, false), 12);
+        assert_eq!(DaemonRunner::state_capture_interval_secs(false, false, true, false), 6);
+        assert_eq!(DaemonRunner::state_capture_interval_secs(false, false, false, true), 2);
+        assert_eq!(DaemonRunner::state_capture_interval_secs(false, false, false, false), 4);
     }
 }
 

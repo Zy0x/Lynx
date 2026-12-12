@@ -10,6 +10,7 @@ pub struct ForegroundDetector {
     cache: ForegroundCache,
     cgroup_nodes: Vec<PathBuf>,
     last_rules_mtime: u64,
+    last_rules_probe_ts: u64,
     last_multitask: bool,
 }
 
@@ -33,10 +34,14 @@ impl ForegroundDetector {
                 }
             }
         }
-        for c in &["/sys/fs/cgroup/top-app/cgroup.procs", "/sys/fs/cgroup/cgroup.procs"] {
-            let p = PathBuf::from(c);
-            if SysfsReader::exists(&p) {
-                cgroup_nodes.push(p);
+        let cg_v2_top = PathBuf::from("/sys/fs/cgroup/top-app/cgroup.procs");
+        if SysfsReader::exists(&cg_v2_top) {
+            cgroup_nodes.push(cg_v2_top);
+        }
+        if Self::should_include_root_cgroup_fallback(&cgroup_nodes) {
+            let root_cg = PathBuf::from("/sys/fs/cgroup/cgroup.procs");
+            if SysfsReader::exists(&root_cg) {
+                cgroup_nodes.push(root_cg);
             }
         }
 
@@ -45,6 +50,7 @@ impl ForegroundDetector {
             cache: ForegroundCache::new(64),
             cgroup_nodes,
             last_rules_mtime: 0,
+            last_rules_probe_ts: 0,
             last_multitask: false,
         };
         detector.last_rules_mtime = detector.probe_max_rules_mtime();
@@ -69,6 +75,36 @@ impl ForegroundDetector {
     fn push_unique_candidate(list: &mut Vec<String>, pkg: &str) {
         if !list.iter().any(|existing| existing.eq_ignore_ascii_case(pkg)) {
             list.push(pkg.to_string());
+        }
+    }
+
+    pub(crate) fn should_include_root_cgroup_fallback(existing_nodes: &[PathBuf]) -> bool {
+        existing_nodes.is_empty()
+    }
+
+    /// Persistent Android system/GSI daemons (`PERSISTENT_SERVICE_ADJ=-700`,
+    /// `PERSISTENT_PROC_ADJ=-800`, `SYSTEM_ADJ=-900`, `NATIVE_ADJ=-1000`) live in
+    /// `cpuset:/foreground` and must never be mistaken for foreground user apps.
+    pub(crate) fn is_persistent_system_oom(oom_adj: i32) -> bool {
+        oom_adj <= -700
+    }
+
+    pub(crate) fn candidate_signature(candidates: &[String]) -> String {
+        let mut sorted: Vec<String> = candidates
+            .iter()
+            .map(|s| s.trim().to_ascii_lowercase())
+            .filter(|s| !s.is_empty())
+            .collect();
+        sorted.sort();
+        sorted.dedup();
+        sorted.join(",")
+    }
+
+    pub(crate) fn dumpsys_cache_ttl_secs(same_candidates: bool) -> u64 {
+        if same_candidates {
+            10
+        } else {
+            1
         }
     }
 
@@ -104,6 +140,10 @@ impl ForegroundDetector {
                     .ok()
                     .and_then(|s| s.trim().parse::<i32>().ok())
                     .unwrap_or(999);
+
+                if Self::is_persistent_system_oom(oom_adj) {
+                    continue;
+                }
 
                 let clean_pkg = first_token.split(':').next().unwrap_or(first_token);
 
@@ -188,7 +228,7 @@ impl ForegroundDetector {
             let dumpsys_pkg = if top_candidates.len() >= 2 {
                 #[cfg(target_os = "android")]
                 {
-                    Self::query_dumpsys_top_app()
+                    Self::query_dumpsys_top_app_for(&top_candidates)
                 }
                 #[cfg(not(target_os = "android"))]
                 {
@@ -204,6 +244,9 @@ impl ForegroundDetector {
         for node_path in &self.cgroup_nodes {
             if !node_path.to_string_lossy().contains("top-app") {
                 Self::scan_cgroup_node(node_path, &mut fg_candidates, &mut best_fallback);
+                if !fg_candidates.is_empty() {
+                    break;
+                }
             }
         }
 
@@ -211,7 +254,7 @@ impl ForegroundDetector {
             let dumpsys_pkg = if fg_candidates.len() >= 2 {
                 #[cfg(target_os = "android")]
                 {
-                    Self::query_dumpsys_top_app()
+                    Self::query_dumpsys_top_app_for(&fg_candidates)
                 }
                 #[cfg(not(target_os = "android"))]
                 {
@@ -283,6 +326,15 @@ impl ForegroundDetector {
         if trigger2.exists() {
             let _ = fs::remove_file(trigger2);
         }
+
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+        if !force_trigger && self.last_rules_probe_ts > 0 && now.saturating_sub(self.last_rules_probe_ts) < 5 {
+            return;
+        }
+        self.last_rules_probe_ts = now;
 
         let current_max = self.probe_max_rules_mtime();
         if force_trigger || current_max > self.last_rules_mtime {
@@ -359,6 +411,17 @@ impl ForegroundDetector {
             || lower.contains(":isolated_process")
             || lower.contains(":privileged_process")
             || lower == "system_server"
+            || lower.starts_with("com.android.networkstack")
+            || lower == "com.android.se"
+            || lower == "com.android.phone"
+            || lower == "com.android.bluetooth"
+            || lower == "com.android.nfc"
+            || lower == "com.android.shell"
+            || lower == "com.android.keychain"
+            || lower.starts_with("com.android.providers.")
+            || lower.starts_with("me.phh.")
+            || lower == "com.android.externalstorage"
+            || lower == "com.google.android.apps.turbo"
         {
             return false;
         }
@@ -440,23 +503,30 @@ impl ForegroundDetector {
 
     #[cfg(target_os = "android")]
     fn query_dumpsys_top_app() -> Option<String> {
+        Self::query_dumpsys_top_app_for(&[])
+    }
+
+    #[cfg(target_os = "android")]
+    fn query_dumpsys_top_app_for(candidates: &[String]) -> Option<String> {
         use std::process::Command;
         use std::sync::{Mutex, OnceLock};
         use std::time::{SystemTime, UNIX_EPOCH};
 
         // Anti-throttling cache: avoid invoking dumpsys faster than once per second,
-        // returning the last valid package during sub-second bursts.
-        static LAST_DUMPSYS_CACHE: OnceLock<Mutex<(u64, Option<String>)>> = OnceLock::new();
-        let cache = LAST_DUMPSYS_CACHE.get_or_init(|| Mutex::new((0, None)));
+        // and extend TTL to 10s when the cgroup candidate signature has not changed.
+        static LAST_DUMPSYS_CACHE: OnceLock<Mutex<(u64, String, Option<String>)>> = OnceLock::new();
+        let cache = LAST_DUMPSYS_CACHE.get_or_init(|| Mutex::new((0, String::new(), None)));
 
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
             .as_secs();
+        let sig = Self::candidate_signature(candidates);
 
         if let Ok(guard) = cache.lock() {
-            if now.saturating_sub(guard.0) < 3 && guard.0 > 0 {
-                return guard.1.clone();
+            let ttl = Self::dumpsys_cache_ttl_secs(!sig.is_empty() && guard.1 == sig);
+            if guard.0 > 0 && now.saturating_sub(guard.0) < ttl {
+                return guard.2.clone();
             }
         }
 
@@ -481,7 +551,7 @@ impl ForegroundDetector {
         }
 
         if let Ok(mut guard) = cache.lock() {
-            *guard = (now, resolved.clone());
+            *guard = (now, sig, resolved.clone());
         }
 
         resolved
@@ -579,5 +649,43 @@ mod tests {
             ),
             Some("com.miHoYo.GenshinImpact".to_string())
         );
+    }
+
+    #[test]
+    fn test_persistent_system_filters_and_dumpsys_signature_ttl() {
+        assert!(ForegroundDetector::is_persistent_system_oom(-1000));
+        assert!(ForegroundDetector::is_persistent_system_oom(-900));
+        assert!(ForegroundDetector::is_persistent_system_oom(-800));
+        assert!(ForegroundDetector::is_persistent_system_oom(-700));
+        assert!(!ForegroundDetector::is_persistent_system_oom(-699));
+        assert!(!ForegroundDetector::is_persistent_system_oom(0));
+        assert!(!ForegroundDetector::is_persistent_system_oom(900));
+
+        assert!(!ForegroundDetector::is_valid_user_package("com.android.networkstack.process"));
+        assert!(!ForegroundDetector::is_valid_user_package("com.android.se"));
+        assert!(!ForegroundDetector::is_valid_user_package("me.phh.qcrilam"));
+        assert!(!ForegroundDetector::is_valid_user_package("com.android.providers.media.module"));
+        assert!(!ForegroundDetector::is_valid_user_package("com.android.externalstorage"));
+        assert!(!ForegroundDetector::is_valid_user_package("com.google.android.apps.turbo"));
+
+        let sig_a = ForegroundDetector::candidate_signature(&[
+            "com.miHoYo.GenshinImpact".to_string(),
+            "com.noir.lynx".to_string(),
+        ]);
+        let sig_b = ForegroundDetector::candidate_signature(&[
+            "com.noir.lynx".to_string(),
+            "com.miHoYo.GenshinImpact".to_string(),
+            "com.noir.lynx".to_string(),
+        ]);
+        assert_eq!(sig_a, "com.mihoyo.genshinimpact,com.noir.lynx");
+        assert_eq!(sig_a, sig_b);
+
+        assert_eq!(ForegroundDetector::dumpsys_cache_ttl_secs(true), 10);
+        assert_eq!(ForegroundDetector::dumpsys_cache_ttl_secs(false), 1);
+
+        assert!(ForegroundDetector::should_include_root_cgroup_fallback(&[]));
+        assert!(!ForegroundDetector::should_include_root_cgroup_fallback(&[
+            PathBuf::from("/dev/cpuset/foreground/cgroup.procs"),
+        ]));
     }
 }

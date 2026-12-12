@@ -50,6 +50,9 @@ impl Default for ChargingConfigState {
 
 pub struct ConfigStore;
 
+static CONFIG_RAW_CACHE: std::sync::OnceLock<std::sync::Mutex<Option<(PathBuf, u128, u64, String)>>> =
+    std::sync::OnceLock::new();
+
 impl ConfigStore {
     pub fn resolve_config_path() -> PathBuf {
         Self::resolve_config_path_with(
@@ -188,8 +191,50 @@ pub const DEFAULT_CONFIG_TEMPLATE: &str = r#"{
 }
 "#;
 
+    fn invalidate_read_cache() {
+        if let Some(lock) = CONFIG_RAW_CACHE.get() {
+            if let Ok(mut guard) = lock.lock() {
+                *guard = None;
+            }
+        }
+    }
+
+    pub(crate) fn cache_entry_matches(
+        cached_path: &Path,
+        cached_mtime_ns: u128,
+        cached_len: u64,
+        path: &Path,
+        mtime_ns: u128,
+        len: u64,
+    ) -> bool {
+        cached_path == path && cached_mtime_ns == mtime_ns && cached_len == len
+    }
+
     pub fn read_raw() -> Result<String, String> {
         let path = Self::resolve_config_path();
+        let meta_key = fs::metadata(&path).ok().map(|m| {
+            let mtime_ns = m
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_nanos())
+                .unwrap_or(0);
+            (mtime_ns, m.len())
+        });
+
+        if let Some((mtime_ns, len)) = meta_key {
+            if mtime_ns > 0 {
+                let lock = CONFIG_RAW_CACHE.get_or_init(|| std::sync::Mutex::new(None));
+                if let Ok(guard) = lock.lock() {
+                    if let Some((ref c_path, c_mtime, c_len, ref c_body)) = *guard {
+                        if Self::cache_entry_matches(c_path, c_mtime, c_len, &path, mtime_ns, len) {
+                            return Ok(c_body.clone());
+                        }
+                    }
+                }
+            }
+        }
+
         let content = match fs::read_to_string(&path) {
             Ok(c) => c,
             Err(_) => {
@@ -198,6 +243,7 @@ pub const DEFAULT_CONFIG_TEMPLATE: &str = r#"{
                     let _ = fs::create_dir_all(parent);
                 }
                 let _ = fs::write(&path, &fallback);
+                Self::invalidate_read_cache();
                 return Ok(fallback);
             }
         };
@@ -205,8 +251,17 @@ pub const DEFAULT_CONFIG_TEMPLATE: &str = r#"{
         if content.contains('\0') || content.trim().is_empty() || !content.trim().starts_with('{') {
             let fallback = Self::DEFAULT_CONFIG_TEMPLATE.to_string();
             let _ = fs::write(&path, &fallback);
+            Self::invalidate_read_cache();
             Ok(fallback)
         } else {
+            if let Some((mtime_ns, len)) = meta_key {
+                if mtime_ns > 0 {
+                    let lock = CONFIG_RAW_CACHE.get_or_init(|| std::sync::Mutex::new(None));
+                    if let Ok(mut guard) = lock.lock() {
+                        *guard = Some((path, mtime_ns, len, content.clone()));
+                    }
+                }
+            }
             Ok(content)
         }
     }
@@ -374,6 +429,7 @@ pub const DEFAULT_CONFIG_TEMPLATE: &str = r#"{
             let _ = fs::remove_file(&tmp_path);
             format!("Failed to rename temp config to {}: {}", path.display(), e)
         })?;
+        Self::invalidate_read_cache();
 
         // 2-Way Profile Sync: update /data/adb/lynx/active_profile, /data/local/tmp/lynxd_profile, and system property lynx.mode
         for (k, v, _) in updates {
@@ -777,5 +833,15 @@ mod tests {
             assert_eq!(mod_path, std::path::PathBuf::from("/data/adb/modules/Lynx/config.json"));
             assert_eq!(standalone_path, std::path::PathBuf::from("/data/adb/lynx/config.json"));
         }
+    }
+
+    #[test]
+    fn config_read_cache_validates_path_mtime_and_length() {
+        let p = std::path::Path::new("/data/adb/modules/Lynx/config.json");
+        let other = std::path::Path::new("/data/adb/lynx/config.json");
+        assert!(ConfigStore::cache_entry_matches(p, 12345, 4096, p, 12345, 4096));
+        assert!(!ConfigStore::cache_entry_matches(p, 12345, 4096, p, 12346, 4096));
+        assert!(!ConfigStore::cache_entry_matches(p, 12345, 4096, p, 12345, 4097));
+        assert!(!ConfigStore::cache_entry_matches(p, 12345, 4096, other, 12345, 4096));
     }
 }
