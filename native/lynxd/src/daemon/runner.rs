@@ -19,6 +19,7 @@ use crate::subsystems::tui::{is_english, ui};
 #[cfg(unix)]
 extern "C" {
     fn setpriority(which: i32, who: u32, prio: i32) -> i32;
+    fn kill(pid: i32, sig: i32) -> i32;
 }
 
 #[cfg(all(target_os = "android", target_arch = "aarch64"))]
@@ -210,6 +211,7 @@ impl DaemonRunner {
         Self::shield_systemui();
         Self::shield_launcher();
         Self::shield_sysbta();
+        Self::sync_vendor_sf_latch_unsignaled();
         crate::subsystems::GameController::prioritize_surfaceflinger(-10);
         crate::subsystems::GameController::offload_kswapd_kcompactd(&boot_topo, false);
         if initial_profile == "powersave" {
@@ -256,6 +258,7 @@ impl DaemonRunner {
         let mut last_hotcache_refresh_at: u64 = 0;
         let mut last_bg_sanitize_ts = 0u64;
         let mut last_boot_relief_ts = 0u64;
+        let mut last_daily_mem_relief_ts = 0u64;
         let mut last_maintenance_ts = {
             let saved = crate::subsystems::MaintenanceController::load_last_idle_maint_ts();
             if saved > 0 {
@@ -977,6 +980,27 @@ impl DaemonRunner {
             // Autonomous VMA Shield Watchdog tick (Screen-ON only, every ~60 cycles)
             if current_screen == ScreenState::On && daemon_state.cycle_count % 60 == 0 {
                 crate::subsystems::MemoryController::check_vma_health(fg_app.as_ref());
+            }
+
+            // Fast SystemUI Priority Guardian tick every 5 cycles (restores nice -10 / fg cpuctl immediately after game exit or SystemUI restart)
+            if current_screen == ScreenState::On && !game_boost_active && daemon_state.cycle_count % 5 == 0 {
+                Self::shield_systemui_fast();
+            }
+
+            // Daily Balance Soft Memory-Stall Relief every 10 cycles (Screen-ON, non-gaming)
+            if current_screen == ScreenState::On
+                && !game_boost_active
+                && !matches!(active_prof, "performance" | "extreme")
+                && daemon_state.cycle_count % 10 == 0
+            {
+                let fg_pkg_ref = fg_app.as_ref().map(|a| a.package.as_str());
+                let trimmed = Self::maybe_daily_mem_relief(fg_pkg_ref, now, &mut last_daily_mem_relief_ts);
+                if trimmed > 0 {
+                    Logger::info(format!(
+                        "[MEM-RELIEF] Trimmed {} dead cached apps + compacted ZRAM to prevent UI reclaim stutter.",
+                        trimmed
+                    ));
+                }
             }
 
             // Autonomous Companion App Shield & SystemUI/Launcher/SysBTA Priority Guardian tick (Screen-ON only, every ~30 cycles)
@@ -1722,6 +1746,23 @@ impl DaemonRunner {
 
     fn apply_systemui_priorities(yield_for_game: bool) {
         if let Some(pid) = crate::subsystems::GameController::find_pid_for_package("com.android.systemui") {
+            if !yield_for_game {
+                let sui_path = std::path::PathBuf::from(format!("/proc/{}", pid));
+                let (cur_cpuctl, _) = Self::read_pid_cgroups(&sui_path);
+                if matches!(
+                    cur_cpuctl.as_deref(),
+                    Some("/system-background") | Some("/background")
+                ) {
+                    let fg_cg = std::path::Path::new("/dev/cpuctl/foreground/cgroup.procs");
+                    let root_cg = std::path::Path::new("/dev/cpuctl/cgroup.procs");
+                    if fg_cg.exists() {
+                        let _ = std::fs::write(fg_cg, format!("{}\n", pid));
+                    } else if root_cg.exists() {
+                        let _ = std::fs::write(root_cg, format!("{}\n", pid));
+                    }
+                }
+            }
+
             let main_prio = if yield_for_game { 0 } else { -10 };
             #[cfg(unix)]
             unsafe {
@@ -1782,6 +1823,59 @@ impl DaemonRunner {
     /// to eliminate notification shade and status bar stutter when many notifications are active.
     pub fn shield_systemui() {
         Self::apply_systemui_priorities(false);
+    }
+
+    /// Lightweight check run every ~5 Screen-ON cycles that re-elevates SystemUI immediately
+    /// only when its main thread nice drifted > -10 or its cpuctl remained in background.
+    pub fn shield_systemui_fast() {
+        let Some(pid) = crate::subsystems::GameController::find_pid_for_package("com.android.systemui") else {
+            return;
+        };
+        let sui_path = std::path::PathBuf::from(format!("/proc/{}", pid));
+        let cur_nice = std::fs::read_to_string(sui_path.join("stat"))
+            .ok()
+            .and_then(|s| Self::parse_proc_stat_nice(&s))
+            .unwrap_or(0);
+        let (cur_cpuctl, _) = Self::read_pid_cgroups(&sui_path);
+        let in_bg_cpuctl = matches!(
+            cur_cpuctl.as_deref(),
+            Some("/system-background") | Some("/background")
+        );
+        if cur_nice > -10 || in_bg_cpuctl {
+            Self::apply_systemui_priorities(false);
+        }
+    }
+
+    pub(crate) fn should_sync_vendor_latch_unsignaled(vendor_val: &str, current_val: &str) -> bool {
+        vendor_val.trim() == "1" && current_val.trim() == "0"
+    }
+
+    fn sync_vendor_sf_latch_unsignaled() {
+        let Ok(out) = std::process::Command::new("sh")
+            .args([
+                "-c",
+                "echo \"$(getprop vendor.debug.sf.latch_unsignaled 2>/dev/null)|$(getprop debug.sf.latch_unsignaled 2>/dev/null)\"",
+            ])
+            .output()
+        else {
+            return;
+        };
+        let raw = String::from_utf8_lossy(&out.stdout);
+        let mut parts = raw.trim().split('|');
+        let vendor_val = parts.next().unwrap_or("");
+        let current_val = parts.next().unwrap_or("");
+        if Self::should_sync_vendor_latch_unsignaled(vendor_val, current_val) {
+            let _ = std::process::Command::new("sh")
+                .args([
+                    "-c",
+                    "setprop debug.sf.latch_unsignaled 1; setprop debug.sf.auto_latch_unsignaled 1",
+                ])
+                .output();
+            Logger::info(ui(
+                "[SF-SYNC] Menyelaraskan debug.sf.latch_unsignaled=1 sesuai kalibrasi vendor.",
+                "[SF-SYNC] Synchronized debug.sf.latch_unsignaled=1 to match vendor calibration.",
+            ));
+        }
     }
 
     /// Relaxes SystemUI priorities to normal (`nice=0`, keeping OOM `-1000`) while gaming so
@@ -2472,8 +2566,8 @@ impl DaemonRunner {
     }
 
     pub(crate) fn should_clamp_ble_scan_duty(window_ms: Option<u32>, interval_ms: Option<u32>) -> bool {
-        window_ms.map(|w| w > 50).unwrap_or(false)
-            || interval_ms.map(|i| i < 2000).unwrap_or(false)
+        window_ms.map(|w| w > 60 || w < 35).unwrap_or(false)
+            || interval_ms.map(|i| i < 1800 || i > 2560).unwrap_or(false)
     }
 
     pub(crate) fn parse_bt_irq_ids_from_interrupts(interrupts_content: &str) -> Vec<u32> {
@@ -2617,12 +2711,12 @@ impl DaemonRunner {
                         let _ = std::process::Command::new("sh")
                             .args([
                                 "-c",
-                                "settings put global ble_scan_balanced_window_ms 30; settings put global ble_scan_balanced_interval_ms 4096; settings put global ble_scan_low_power_window_ms 30; settings put global ble_scan_low_power_interval_ms 5120",
+                                "settings put global ble_scan_balanced_window_ms 50; settings put global ble_scan_balanced_interval_ms 2000; settings put global ble_scan_low_power_window_ms 50; settings put global ble_scan_low_power_interval_ms 2500",
                             ])
                             .output();
                         Logger::info(ui(
-                            "[BT-SHIELD] Duty cycle BLE scan diringankan ke 30/4096 ms agar A2DP bebas putus-putus.",
-                            "[BT-SHIELD] Clamped BLE scan duty cycle to 30/4096 ms to eliminate A2DP dropouts.",
+                            "[BT-SHIELD] Duty cycle BLE scan disetel aman ke 50/2000 ms (MT6631-safe) agar A2DP bebas putus-putus.",
+                            "[BT-SHIELD] Clamped BLE scan duty cycle to MT6631-safe 50/2000 ms to prevent A2DP dropouts.",
                         ));
                     }
                 }
@@ -2662,6 +2756,106 @@ impl DaemonRunner {
         } else {
             0
         }
+    }
+
+    pub(crate) fn should_run_daily_mem_relief(
+        total_kb: u64,
+        avail_kb: u64,
+        free_kb: u64,
+        psi_mem_some_avg10: Option<f32>,
+    ) -> bool {
+        total_kb > 0
+            && (avail_kb.saturating_mul(100) / total_kb) < 16
+            && (free_kb < 140_000 || psi_mem_some_avg10.unwrap_or(0.0) >= 1.5)
+    }
+
+    /// Gently relieves daily Balance memory reclaim / compaction pressure (90s cooldown)
+    /// by trimming at most 3 dead cached background apps (`oom_score_adj >= 900`) and compacting ZRAM.
+    pub(crate) fn maybe_daily_mem_relief(
+        active_fg_pkg: Option<&str>,
+        now: u64,
+        last_ts: &mut u64,
+    ) -> usize {
+        if now.saturating_sub(*last_ts) < 90 {
+            return 0;
+        }
+        let Ok(meminfo) = std::fs::read_to_string("/proc/meminfo") else {
+            return 0;
+        };
+        let mut total_kb = 0u64;
+        let mut avail_kb = 0u64;
+        let mut free_kb = 0u64;
+        for line in meminfo.lines() {
+            let mut parts = line.split_whitespace();
+            let Some(key) = parts.next() else { continue };
+            let val = parts.next().and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+            match key {
+                "MemTotal:" => total_kb = val,
+                "MemAvailable:" => avail_kb = val,
+                "MemFree:" => free_kb = val,
+                _ => {}
+            }
+        }
+        let psi_some = std::fs::read_to_string("/proc/pressure/memory")
+            .ok()
+            .and_then(|c| Self::parse_mem_psi_avg10(&c))
+            .map(|(some, _)| some);
+        if !Self::should_run_daily_mem_relief(total_kb, avail_kb, free_kb, psi_some) {
+            return 0;
+        }
+        *last_ts = now;
+
+        let mut victims: Vec<(i32, i32)> = Vec::new();
+        if let Ok(entries) = std::fs::read_dir("/proc") {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                let Some(pid) = path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .and_then(|s| s.parse::<i32>().ok())
+                else {
+                    continue;
+                };
+                if pid <= 1000 {
+                    continue;
+                }
+                let oom_adj = std::fs::read_to_string(path.join("oom_score_adj"))
+                    .ok()
+                    .and_then(|s| s.trim().parse::<i32>().ok())
+                    .unwrap_or(0);
+                if oom_adj < 900 {
+                    continue;
+                }
+                let Ok(cmd) = std::fs::read_to_string(path.join("cmdline")) else {
+                    continue;
+                };
+                let cmd_lower = cmd.replace('\0', " ").to_ascii_lowercase();
+                if Self::is_bg_sanitizer_exempt(&cmd_lower, active_fg_pkg) {
+                    continue;
+                }
+                victims.push((oom_adj, pid));
+            }
+        }
+        victims.sort_unstable_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
+
+        let mut trimmed = 0usize;
+        for (_, pid) in victims.into_iter().take(3) {
+            #[cfg(unix)]
+            unsafe {
+                if kill(pid, 9) == 0 {
+                    trimmed += 1;
+                }
+            }
+        }
+        let zram_compact = std::path::Path::new("/sys/block/zram0/compact");
+        if zram_compact.exists() {
+            let _ = crate::sysfs::SysfsWriter::write(
+                zram_compact,
+                "1",
+                crate::sysfs::WriteMode::Direct,
+            );
+        }
+        trimmed
     }
 }
 
@@ -2941,9 +3135,12 @@ mod tests {
         assert!(!DaemonRunner::is_bt_hal_cmdline(""));
 
         assert!(DaemonRunner::should_clamp_ble_scan_duty(Some(183), Some(730)));
-        assert!(DaemonRunner::should_clamp_ble_scan_duty(Some(60), Some(4096)));
-        assert!(DaemonRunner::should_clamp_ble_scan_duty(Some(30), Some(1400)));
-        assert!(!DaemonRunner::should_clamp_ble_scan_duty(Some(30), Some(4096)));
+        assert!(DaemonRunner::should_clamp_ble_scan_duty(Some(30), Some(4096)));
+        assert!(DaemonRunner::should_clamp_ble_scan_duty(Some(30), Some(5120)));
+        assert!(DaemonRunner::should_clamp_ble_scan_duty(Some(70), Some(2000)));
+        assert!(DaemonRunner::should_clamp_ble_scan_duty(Some(50), Some(1400)));
+        assert!(!DaemonRunner::should_clamp_ble_scan_duty(Some(50), Some(2000)));
+        assert!(!DaemonRunner::should_clamp_ble_scan_duty(Some(50), Some(2500)));
         assert!(!DaemonRunner::should_clamp_ble_scan_duty(None, None));
 
         let sample_irqs = "\
@@ -2957,6 +3154,28 @@ mod tests {
             DaemonRunner::parse_bt_irq_ids_from_interrupts(sample_irqs),
             vec![74, 75, 82, 120]
         );
+    }
+
+    #[test]
+    fn test_should_sync_vendor_latch_unsignaled() {
+        assert!(DaemonRunner::should_sync_vendor_latch_unsignaled("1", "0"));
+        assert!(DaemonRunner::should_sync_vendor_latch_unsignaled(" 1\n", "0 "));
+        assert!(!DaemonRunner::should_sync_vendor_latch_unsignaled("1", "1"));
+        assert!(!DaemonRunner::should_sync_vendor_latch_unsignaled("0", "0"));
+        assert!(!DaemonRunner::should_sync_vendor_latch_unsignaled("", "0"));
+    }
+
+    #[test]
+    fn test_should_run_daily_mem_relief() {
+        // 7.2GB device, <16% avail (<1.15GB) and MemFree 84MB -> trigger
+        assert!(DaemonRunner::should_run_daily_mem_relief(7_196_480, 1_059_472, 84_836, Some(1.18)));
+        // 7.2GB device, <16% avail and PSI some >= 1.5 -> trigger even if MemFree 200MB
+        assert!(DaemonRunner::should_run_daily_mem_relief(7_196_480, 1_059_472, 200_000, Some(1.80)));
+        // <16% avail, but MemFree healthy and PSI low -> skip
+        assert!(!DaemonRunner::should_run_daily_mem_relief(7_196_480, 1_059_472, 200_000, Some(0.40)));
+        // >=16% avail -> skip even if MemFree low
+        assert!(!DaemonRunner::should_run_daily_mem_relief(7_196_480, 1_800_000, 90_000, Some(2.50)));
+        assert!(!DaemonRunner::should_run_daily_mem_relief(0, 0, 0, None));
     }
 }
 
