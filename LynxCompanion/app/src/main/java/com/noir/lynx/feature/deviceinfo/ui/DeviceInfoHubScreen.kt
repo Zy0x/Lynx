@@ -1,13 +1,16 @@
 package com.noir.lynx.feature.deviceinfo.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -30,7 +33,7 @@ import com.noir.lynx.designsystem.theme.rememberFluidFlingBehavior
 import com.noir.lynx.feature.deviceinfo.model.DeviceInfoTab
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun DeviceInfoHubScreen(
     deviceInfoViewModel: DeviceInfoViewModel = viewModel()
@@ -39,8 +42,15 @@ fun DeviceInfoHubScreen(
     val state by deviceInfoViewModel.uiState.collectAsState()
     val snackbarHost = LocalLynxSnackbar.current
     val scope = rememberCoroutineScope()
-    val listState = rememberLazyListState()
     val fling = rememberFluidFlingBehavior()
+
+    val tabs = remember { DeviceInfoTab.values() }
+    val pagerState = rememberPagerState(
+        initialPage = state.selectedTab.ordinal,
+        pageCount = { tabs.size }
+    )
+    val tabStripState = rememberLazyListState()
+    val searchListState = rememberLazyListState()
 
     var partSubTab by rememberSaveable { mutableIntStateOf(0) }
     var physicalMountsOnly by rememberSaveable { mutableStateOf(true) }
@@ -48,14 +58,22 @@ fun DeviceInfoHubScreen(
     var showExportSheet by remember { mutableStateOf(false) }
     var exportAsJson by remember { mutableStateOf(false) }
 
+    // Initial load + silent background prefetch of all remaining hardware tabs (Play Integrity stays strictly on-demand!)
     LaunchedEffect(Unit) {
         deviceInfoViewModel.ensureTabLoaded(context, state.selectedTab, force = false)
         deviceInfoViewModel.startBackgroundPrefetch(context)
     }
 
-    LaunchedEffect(state.selectedTab) {
-        deviceInfoViewModel.ensureTabLoaded(context, state.selectedTab, force = false)
-        listState.scrollToItem(0)
+    // Sync pager swipe -> ViewModel + smoothly bring active tab into view on the top strip
+    LaunchedEffect(pagerState.currentPage) {
+        val targetTab = tabs[pagerState.currentPage]
+        if (state.selectedTab != targetTab) {
+            deviceInfoViewModel.selectTab(context, targetTab)
+        } else {
+            deviceInfoViewModel.ensureTabLoaded(context, targetTab, force = false)
+        }
+        val scrollTarget = (pagerState.currentPage - 1).coerceAtLeast(0)
+        tabStripState.animateScrollToItem(scrollTarget)
     }
 
     DisposableEffect(Unit) {
@@ -70,8 +88,11 @@ fun DeviceInfoHubScreen(
             }
         }
     }
-    val onSelectTabCb: (DeviceInfoTab) -> Unit = remember(deviceInfoViewModel, context) {
-        { tab -> deviceInfoViewModel.selectTab(context, tab) }
+    val onSelectTabCb: (DeviceInfoTab) -> Unit = remember(deviceInfoViewModel, context, scope, pagerState) {
+        { tab ->
+            deviceInfoViewModel.selectTab(context, tab)
+            scope.launch { pagerState.animateScrollToPage(tab.ordinal) }
+        }
     }
     val onRunIntegrityCb: () -> Unit = remember(deviceInfoViewModel, context) {
         { deviceInfoViewModel.runPlayIntegrityCheck(context) }
@@ -121,8 +142,9 @@ fun DeviceInfoHubScreen(
                     )
                 }
                 IconButton(onClick = {
-                    deviceInfoViewModel.ensureTabLoaded(context, state.selectedTab, force = true)
-                    notifyCopied("Memperbarui ${state.selectedTab.label}...")
+                    val activeTab = tabs[pagerState.currentPage]
+                    deviceInfoViewModel.ensureTabLoaded(context, activeTab, force = true)
+                    notifyCopied("Memperbarui ${activeTab.label}...")
                 }) {
                     Icon(
                         imageVector = Icons.Default.Refresh,
@@ -168,25 +190,23 @@ fun DeviceInfoHubScreen(
             )
         }
 
-        // ── Calm M3 Secondary Scrollable Tab Strip (9 Specialist Tabs) ──
-        val tabScroll = rememberScrollState()
+        // ── Calm M3 Secondary Scrollable Tab Strip (Synced with HorizontalPager) ──
         Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(tabScroll)
-                    .padding(horizontal = 12.dp),
+            LazyRow(
+                state = tabStripState,
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                DeviceInfoTab.values().forEach { tab ->
-                    val selected = state.selectedTab == tab && state.searchQuery.isBlank()
+                itemsIndexed(tabs, key = { _, t -> t.name }) { idx, tab ->
+                    val selected = pagerState.currentPage == idx && state.searchQuery.isBlank()
                     Column(
                         modifier = Modifier
                             .height(44.dp)
                             .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
                             .clickable {
                                 if (state.searchQuery.isNotBlank()) deviceInfoViewModel.setSearchQuery("", context)
-                                deviceInfoViewModel.selectTab(context, tab)
+                                onSelectTabCb(tab)
                             }
                             .padding(horizontal = 14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -214,68 +234,88 @@ fun DeviceInfoHubScreen(
             HorizontalDivider(thickness = 0.6.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
         }
 
-        // ── Main Content ──
-        val isCurrentLoading = state.selectedTab in state.loadingTabs && state.selectedTab !in state.loadedTabs
-        if (isCurrentLoading) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CircularProgressIndicator(strokeWidth = 3.dp, modifier = Modifier.size(34.dp))
-                    Text(
-                        text = "Memindai ${state.selectedTab.label}...",
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        } else {
+        // ── Main Content: Global Search OR Smooth Swipeable HorizontalPager ──
+        if (state.searchQuery.isNotBlank()) {
             LazyColumn(
-                state = listState,
+                state = searchListState,
                 flingBehavior = fling,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = 6.dp, bottom = 128.dp)
             ) {
-                if (state.searchQuery.isNotBlank()) {
-                    identityTabItems(state, context, onSelectTabCb, onRunIntegrityCb, onOpenSheetCb, notifyCopied)
-                    systemTabItems(state, onOpenSheetCb, notifyCopied)
-                    socGpuTabItems(state, onOpenSheetCb, notifyCopied)
-                    memoryTabItems(state, onOpenSheetCb, notifyCopied)
-                    partitionsTabItems(state, partSubTab, { partSubTab = it }, physicalMountsOnly, { physicalMountsOnly = !physicalMountsOnly }, notifyCopied)
-                    driversTabItems(state, onOpenSheetCb, notifyCopied)
-                    displayMediaTabItems(state, onOpenSheetCb, notifyCopied)
-                    batteryTabItems(state, onOpenSheetCb, notifyCopied)
-                    cameraNetTabItems(state, camNetSubTab, { camNetSubTab = it }, onToggleLiveSensorCb, onOpenSheetCb, notifyCopied)
+                identityTabItems(state, context, onSelectTabCb, onRunIntegrityCb, onOpenSheetCb, notifyCopied)
+                systemTabItems(state, onOpenSheetCb, notifyCopied)
+                socGpuTabItems(state, onOpenSheetCb, notifyCopied)
+                memoryTabItems(state, onOpenSheetCb, notifyCopied)
+                partitionsTabItems(state, partSubTab, { partSubTab = it }, physicalMountsOnly, { physicalMountsOnly = !physicalMountsOnly }, notifyCopied)
+                driversTabItems(state, onOpenSheetCb, notifyCopied)
+                displayMediaTabItems(state, onOpenSheetCb, notifyCopied)
+                batteryTabItems(state, onOpenSheetCb, notifyCopied)
+                cameraNetTabItems(state, camNetSubTab, { camNetSubTab = it }, onToggleLiveSensorCb, onOpenSheetCb, notifyCopied)
+            }
+        } else {
+            HorizontalPager(
+                state = pagerState,
+                beyondBoundsPageCount = 1,
+                key = { tabs[it].name },
+                modifier = Modifier.fillMaxSize()
+            ) { pageIndex ->
+                val tab = tabs[pageIndex]
+                val isPageLoading = tab in state.loadingTabs && tab !in state.loadedTabs
+                val pageListState = rememberLazyListState()
+
+                if (isPageLoading) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            CircularProgressIndicator(strokeWidth = 3.dp, modifier = Modifier.size(32.dp))
+                            Text(
+                                text = "Memindai ${tab.label}...",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 } else {
-                    when (state.selectedTab) {
-                        DeviceInfoTab.IDENTITY -> identityTabItems(
-                            state = state,
-                            context = context,
-                            onSelectTab = onSelectTabCb,
-                            onRunPlayIntegrity = onRunIntegrityCb,
-                            onOpenSheet = onOpenSheetCb,
-                            onCopied = notifyCopied
-                        )
-                        DeviceInfoTab.SYSTEM -> systemTabItems(state, onOpenSheetCb, notifyCopied)
-                        DeviceInfoTab.SOC_GPU -> socGpuTabItems(state, onOpenSheetCb, notifyCopied)
-                        DeviceInfoTab.MEMORY -> memoryTabItems(state, onOpenSheetCb, notifyCopied)
-                        DeviceInfoTab.PARTITIONS -> partitionsTabItems(
-                            state = state,
-                            selectedSub = partSubTab,
-                            onSelectSub = { partSubTab = it },
-                            physicalOnly = physicalMountsOnly,
-                            onTogglePhysicalOnly = { physicalMountsOnly = !physicalMountsOnly },
-                            onCopied = notifyCopied
-                        )
-                        DeviceInfoTab.DRIVERS -> driversTabItems(state, onOpenSheetCb, notifyCopied)
-                        DeviceInfoTab.DISPLAY_MEDIA -> displayMediaTabItems(state, onOpenSheetCb, notifyCopied)
-                        DeviceInfoTab.BATTERY -> batteryTabItems(state, onOpenSheetCb, notifyCopied)
-                        DeviceInfoTab.CAMERA_NET -> cameraNetTabItems(
-                            state = state,
-                            selectedSub = camNetSubTab,
-                            onSelectSub = { camNetSubTab = it },
-                            onToggleLiveSensor = onToggleLiveSensorCb,
-                            onOpenSheet = onOpenSheetCb,
-                            onCopied = notifyCopied
-                        )
+                    LazyColumn(
+                        state = pageListState,
+                        flingBehavior = fling,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(top = 6.dp, bottom = 128.dp)
+                    ) {
+                        when (tab) {
+                            DeviceInfoTab.IDENTITY -> identityTabItems(
+                                state = state,
+                                context = context,
+                                onSelectTab = onSelectTabCb,
+                                onRunPlayIntegrity = onRunIntegrityCb,
+                                onOpenSheet = onOpenSheetCb,
+                                onCopied = notifyCopied
+                            )
+                            DeviceInfoTab.SYSTEM -> systemTabItems(state, onOpenSheetCb, notifyCopied)
+                            DeviceInfoTab.SOC_GPU -> socGpuTabItems(state, onOpenSheetCb, notifyCopied)
+                            DeviceInfoTab.MEMORY -> memoryTabItems(state, onOpenSheetCb, notifyCopied)
+                            DeviceInfoTab.PARTITIONS -> partitionsTabItems(
+                                state = state,
+                                selectedSub = partSubTab,
+                                onSelectSub = { partSubTab = it },
+                                physicalOnly = physicalMountsOnly,
+                                onTogglePhysicalOnly = { physicalMountsOnly = !physicalMountsOnly },
+                                onCopied = notifyCopied
+                            )
+                            DeviceInfoTab.DRIVERS -> driversTabItems(state, onOpenSheetCb, notifyCopied)
+                            DeviceInfoTab.DISPLAY_MEDIA -> displayMediaTabItems(state, onOpenSheetCb, notifyCopied)
+                            DeviceInfoTab.BATTERY -> batteryTabItems(state, onOpenSheetCb, notifyCopied)
+                            DeviceInfoTab.CAMERA_NET -> cameraNetTabItems(
+                                state = state,
+                                selectedSub = camNetSubTab,
+                                onSelectSub = { camNetSubTab = it },
+                                onToggleLiveSensor = onToggleLiveSensorCb,
+                                onOpenSheet = onOpenSheetCb,
+                                onCopied = notifyCopied
+                            )
+                        }
                     }
                 }
             }
