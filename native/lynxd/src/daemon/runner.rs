@@ -468,9 +468,15 @@ impl DaemonRunner {
             }
 
             // Health snapshot: skip expensive 64-zone thermal/sysfs crawls while Screen OFF & unplugged,
-            // and throttle stationary idle `balance`/`powersave` snapshots to every 12s to slash daemon CPU overhead.
+            // and throttle stationary idle `balance`/`powersave` snapshots to every 12s (or steady
+            // extreme gaming to every 6s when clocks are already locked) to slash daemon CPU overhead.
             let plugged_now = ChargingRegulator::is_hardware_plugged();
             let cur_prof_idle = matches!(decision_engine.current_profile(), "balance" | "powersave");
+            let extreme_game_steady = current_screen == ScreenState::On
+                && !plugged_now
+                && !app_switched
+                && decision_engine.current_profile() == "extreme"
+                && game_boost_active;
             let stationary_idle = current_screen == ScreenState::On
                 && !plugged_now
                 && !app_switched
@@ -478,9 +484,14 @@ impl DaemonRunner {
                 && last_state.derived.workload_level == crate::state::device_state::WorkloadLevel::Idle
                 && !crate::daemon::TouchDetector::is_touch_recent(3000)
                 && !crate::daemon::TouchDetector::is_finger_down();
-            if (current_screen != ScreenState::Off || plugged_now)
-                && (!stationary_idle || now.saturating_sub(last_state_capture_ts) >= 12)
-            {
+            let capture_due = if stationary_idle {
+                now.saturating_sub(last_state_capture_ts) >= 12
+            } else if extreme_game_steady {
+                now.saturating_sub(last_state_capture_ts) >= 6
+            } else {
+                true
+            };
+            if (current_screen != ScreenState::Off || plugged_now) && capture_due {
                 last_state = DeviceState::capture();
                 last_state_capture_ts = now;
             }
@@ -612,7 +623,7 @@ impl DaemonRunner {
                     Self::throttle_noisy_helpers_for_game(game_boost_pkg.as_deref(), true);
                     Self::sanitize_background_priorities_ex(false, game_boost_pkg.as_deref(), true);
                     game_boost_recheck_at = Some(now + 6);
-                    game_notif_quarantine_at = Some(now + 3);
+                    game_notif_quarantine_at = Some(now + 5);
                     game_mem_guard_at = Some(now + 10);
                     game_proactive_reclaim_at = Some(now + 3);
                 } else {
@@ -640,7 +651,7 @@ impl DaemonRunner {
                     }
                     if game_notif_quarantine_at.map(|ts| now >= ts).unwrap_or(false) {
                         Self::throttle_noisy_helpers_for_game(game_boost_pkg.as_deref(), true);
-                        game_notif_quarantine_at = Some(now + 3);
+                        game_notif_quarantine_at = Some(now + 8);
                     }
                 }
                 if game_proactive_reclaim_at.map(|ts| now >= ts).unwrap_or(false) {
@@ -2190,6 +2201,58 @@ impl DaemonRunner {
         (reniced_count, cgroup_moved_count)
     }
 
+    /// Identifies heavy background install/dex2oat/Play Store daemons that compete with active
+    /// game worker threads on Little cores and I/O queues during gameplay.
+    pub(crate) fn is_heavy_bg_compile_or_store_helper(
+        cmdline: &str,
+        active_fg_pkg: Option<&str>,
+    ) -> bool {
+        let proc_name = cmdline.split('\0').next().unwrap_or("").trim();
+        if proc_name.is_empty() {
+            return false;
+        }
+        if let Some(fg) = active_fg_pkg {
+            let fg_trim = fg.trim();
+            if !fg_trim.is_empty()
+                && (proc_name == fg_trim || proc_name.starts_with(&format!("{}:", fg_trim)))
+            {
+                return false;
+            }
+        }
+        let base = proc_name.rsplit('/').next().unwrap_or(proc_name);
+        if matches!(
+            base,
+            "installd"
+                | "dex2oat"
+                | "dex2oat64"
+                | "dex2oat32"
+                | "artd"
+                | "profman"
+                | "odrefresh"
+                | "otapreopt"
+                | "bg_dexopt"
+        ) {
+            return true;
+        }
+        proc_name == "com.android.vending" || proc_name.starts_with("com.android.vending:")
+    }
+
+    /// Returns true only when a throttled background process still needs renice/ioprio/cgroup work,
+    /// avoiding redundant `/proc/<pid>/task/*` walks when already pinned cleanly.
+    pub(crate) fn should_apply_game_throttle_proc_tree(
+        cur_cpuctl: Option<&str>,
+        cur_cpuset: Option<&str>,
+        target_cpuctl: &str,
+        target_cpuset: &str,
+        cur_main_nice: Option<i32>,
+        target_nice: i32,
+    ) -> bool {
+        let cpuctl_ok = cur_cpuctl == Some(target_cpuctl);
+        let cpuset_ok = cur_cpuset == Some(target_cpuset);
+        let nice_ok = cur_main_nice.map(|n| n >= target_nice).unwrap_or(false);
+        !(cpuctl_ok && cpuset_ok && nice_ok)
+    }
+
     /// Identifies noisy Google/system helper daemons that spike CPU/IO in root `cpuset:/foreground`
     /// while a game is active, while strictly protecting critical Android OS servers and foreground apps.
     pub(crate) fn is_noisy_game_helper(cmdline: &str, active_fg_pkg: Option<&str>) -> bool {
@@ -2284,7 +2347,10 @@ impl DaemonRunner {
         cmdline: &str,
         active_fg_pkg: Option<&str>,
     ) -> bool {
-        if oom_adj < 0 || Self::is_noisy_game_helper(cmdline, active_fg_pkg) {
+        if oom_adj < 0
+            || Self::is_heavy_bg_compile_or_store_helper(cmdline, active_fg_pkg)
+            || Self::is_noisy_game_helper(cmdline, active_fg_pkg)
+        {
             return false;
         }
         let proc_name = cmdline.split('\0').next().unwrap_or("").trim();
@@ -2431,8 +2497,11 @@ impl DaemonRunner {
             let Ok(cmdline) = std::fs::read_to_string(path.join("cmdline")) else {
                 continue;
             };
-            let is_helper = Self::is_noisy_game_helper(&cmdline, active_fg_pkg);
-            let is_wake_app = if !is_helper {
+            let is_heavy_compile_store =
+                Self::is_heavy_bg_compile_or_store_helper(&cmdline, active_fg_pkg);
+            let is_helper =
+                !is_heavy_compile_store && Self::is_noisy_game_helper(&cmdline, active_fg_pkg);
+            let is_wake_app = if !is_heavy_compile_store && !is_helper {
                 let oom_adj = std::fs::read_to_string(path.join("oom_score_adj"))
                     .ok()
                     .and_then(|s| s.trim().parse::<i32>().ok())
@@ -2441,12 +2510,34 @@ impl DaemonRunner {
             } else {
                 false
             };
-            if !is_helper && !is_wake_app {
+            if !is_heavy_compile_store && !is_helper && !is_wake_app {
                 continue;
             }
             let (cur_cpuctl, cur_cpuset) = Self::read_pid_cgroups(&path);
-            let target_cpuctl_name = if is_helper { "/system-background" } else { "/background" };
-            let target_cpuset_name = if is_helper { "/system-background" } else { "/background" };
+            let target_cpuctl_name = if is_helper {
+                "/system-background"
+            } else {
+                "/background"
+            };
+            let target_cpuset_name = if is_helper {
+                "/system-background"
+            } else {
+                "/background"
+            };
+            let target_nice = if is_heavy_compile_store { 15 } else { 10 };
+            let cur_main_nice = std::fs::read_to_string(path.join("stat"))
+                .ok()
+                .and_then(|s| Self::parse_proc_stat_nice(&s));
+            if !Self::should_apply_game_throttle_proc_tree(
+                cur_cpuctl.as_deref(),
+                cur_cpuset.as_deref(),
+                target_cpuctl_name,
+                target_cpuset_name,
+                cur_main_nice,
+                target_nice,
+            ) {
+                continue;
+            }
             if let Some(orig_grp) = cur_cpuctl.clone() {
                 if let Ok(mut guard) = orig_map.lock() {
                     guard.entry(pid).or_insert(OrigThrottledState {
@@ -2456,7 +2547,7 @@ impl DaemonRunner {
                     });
                 }
             }
-            Self::set_proc_tree_nice_and_ioprio(pid, 10, true);
+            Self::set_proc_tree_nice_and_ioprio(pid, target_nice, true);
             if cur_cpuctl.as_deref() != Some(target_cpuctl_name) {
                 let target = if is_helper { sysbg_cg } else { bg_cg };
                 if target.exists() {
@@ -3176,6 +3267,84 @@ mod tests {
         // >=16% avail -> skip even if MemFree low
         assert!(!DaemonRunner::should_run_daily_mem_relief(7_196_480, 1_800_000, 90_000, Some(2.50)));
         assert!(!DaemonRunner::should_run_daily_mem_relief(0, 0, 0, None));
+    }
+
+    #[test]
+    fn test_heavy_bg_compile_store_helper_and_throttle_skip_guard() {
+        assert!(DaemonRunner::is_heavy_bg_compile_or_store_helper(
+            "installd\0",
+            Some("com.miHoYo.GenshinImpact")
+        ));
+        assert!(DaemonRunner::is_heavy_bg_compile_or_store_helper(
+            "/system/bin/installd\0",
+            Some("com.miHoYo.GenshinImpact")
+        ));
+        assert!(DaemonRunner::is_heavy_bg_compile_or_store_helper(
+            "/apex/com.android.art/bin/dex2oat64\0--instruction-set=arm64",
+            Some("com.miHoYo.GenshinImpact")
+        ));
+        assert!(DaemonRunner::is_heavy_bg_compile_or_store_helper(
+            "artd\0",
+            Some("com.miHoYo.GenshinImpact")
+        ));
+        assert!(DaemonRunner::is_heavy_bg_compile_or_store_helper(
+            "com.android.vending\0",
+            Some("com.miHoYo.GenshinImpact")
+        ));
+        assert!(DaemonRunner::is_heavy_bg_compile_or_store_helper(
+            "com.android.vending:background\0",
+            Some("com.miHoYo.GenshinImpact")
+        ));
+        assert!(!DaemonRunner::is_heavy_bg_compile_or_store_helper(
+            "com.android.vending\0",
+            Some("com.android.vending")
+        ));
+        assert!(!DaemonRunner::is_heavy_bg_compile_or_store_helper(
+            "system_server\0",
+            Some("com.miHoYo.GenshinImpact")
+        ));
+        assert!(!DaemonRunner::is_heavy_bg_compile_or_store_helper(
+            "audioserver\0",
+            Some("com.miHoYo.GenshinImpact")
+        ));
+        assert!(!DaemonRunner::is_heavy_bg_compile_or_store_helper(
+            "com.miHoYo.GenshinImpact\0",
+            Some("com.miHoYo.GenshinImpact")
+        ));
+
+        // Skip re-walking threads once cpuctl, cpuset, and main nice already match target
+        assert!(!DaemonRunner::should_apply_game_throttle_proc_tree(
+            Some("/background"),
+            Some("/background"),
+            "/background",
+            "/background",
+            Some(15),
+            15
+        ));
+        assert!(DaemonRunner::should_apply_game_throttle_proc_tree(
+            Some("/foreground"),
+            Some("/background"),
+            "/background",
+            "/background",
+            Some(15),
+            15
+        ));
+        assert!(DaemonRunner::should_apply_game_throttle_proc_tree(
+            Some("/background"),
+            Some("/foreground"),
+            "/background",
+            "/background",
+            Some(15),
+            15
+        ));
+        assert!(DaemonRunner::should_apply_game_throttle_proc_tree(
+            Some("/background"),
+            Some("/background"),
+            "/background",
+            "/background",
+            Some(10),
+            15
+        ));
     }
 }
 

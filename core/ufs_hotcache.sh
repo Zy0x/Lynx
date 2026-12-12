@@ -8,6 +8,7 @@
 MODE="boot"
 case "$1" in
   --refresh) MODE="refresh" ;;
+  --repair-owners) MODE="repair_owners" ;;
   --boot|"") MODE="boot" ;;
 esac
 
@@ -49,6 +50,93 @@ count_mountx_pkgs() {
     END { print c + 0 }
   ' /proc/1/mountinfo 2>/dev/null
 }
+
+ensure_hot_root_guard() {
+  if [ -d "$HOT_ROOT" ]; then
+    chmod 0775 "$HOT_ROOT" 2>/dev/null
+    [ -f "$HOT_ROOT/.nomedia" ] || touch "$HOT_ROOT/.nomedia" 2>/dev/null
+    chmod 0664 "$HOT_ROOT/.nomedia" 2>/dev/null
+  fi
+}
+
+resolve_pkg_owner() {
+  pkg="$1"
+  fallback_src="$2"
+  uid=""
+  for path in "/data/user/0/$pkg" "/data/data/$pkg"; do
+    if [ -d "$path" ]; then
+      cand=$(stat -c '%u' "$path" 2>/dev/null)
+      case "$cand" in
+        ''|*[!0-9]*) ;;
+        *)
+          if [ "$cand" -ge 10000 ]; then
+            uid="$cand"
+            break
+          fi
+          ;;
+      esac
+    fi
+  done
+  if [ -z "$uid" ] && [ -r /data/system/packages.list ]; then
+    cand=$(awk -v p="$pkg" '$1 == p { print $2; exit }' /data/system/packages.list 2>/dev/null)
+    case "$cand" in
+      ''|*[!0-9]*) ;;
+      *)
+        if [ "$cand" -ge 10000 ]; then
+          uid="$cand"
+        fi
+        ;;
+    esac
+  fi
+  if [ -z "$uid" ] && [ -n "$fallback_src" ]; then
+    cand=$(stat -c '%u' "$fallback_src" 2>/dev/null)
+    case "$cand" in
+      ''|*[!0-9]*) ;;
+      *) uid="$cand" ;;
+    esac
+  fi
+  [ -z "$uid" ] && uid="1023"
+  echo "${uid}:1023"
+}
+
+ensure_hot_dir_owner() {
+  target_dir="$1"
+  target_owner="$2"
+  tag="$3"
+  force_fix="${4:-0}"
+  [ -d "$target_dir" ] || return 0
+  cur_owner=$(stat -c '%u:%g' "$target_dir" 2>/dev/null)
+  if [ "$force_fix" = "1" ] || [ "$cur_owner" != "$target_owner" ]; then
+    chown -R "$target_owner" "$target_dir" 2>/dev/null
+    chmod -R ug+rwX "$target_dir" 2>/dev/null
+    log_msg "REPAIRED owner $tag ($cur_owner -> $target_owner)"
+  fi
+}
+
+if [ "$MODE" = "repair_owners" ]; then
+  log_msg "Repairing hot-cache UID ownership (--repair-owners)..."
+  ensure_hot_root_guard
+  if [ -d "$HOT_ROOT" ]; then
+    for pkg_dir in "$HOT_ROOT"/*; do
+      [ -d "$pkg_dir" ] || continue
+      PKG=${pkg_dir##*/}
+      case "$PKG" in .*|"") continue ;; esac
+      PKG_OWNER=$(resolve_pkg_owner "$PKG" "")
+      chown "$PKG_OWNER" "$pkg_dir" 2>/dev/null
+      chmod 0775 "$pkg_dir" 2>/dev/null
+      DST_BASE="$pkg_dir/files"
+      [ -d "$DST_BASE" ] || continue
+      chown "$PKG_OWNER" "$DST_BASE" 2>/dev/null
+      chmod 0775 "$DST_BASE" 2>/dev/null
+      for sub in "$DST_BASE"/*; do
+        [ -d "$sub" ] || continue
+        rel=${sub#"$DST_BASE"/}
+        ensure_hot_dir_owner "$sub" "$PKG_OWNER" "$PKG/$rel" 1
+      done
+    done
+  fi
+  exit 0
+fi
 
 if [ "$MODE" = "boot" ]; then
   echo "[$(date '+%H:%M:%S')] Starting Lynx Universal Hybrid UFS Hot-Cache service..." > "$LOG" 2>/dev/null
@@ -202,60 +290,6 @@ $rel
   esac
 }
 
-resolve_pkg_owner() {
-  pkg="$1"
-  fallback_src="$2"
-  uid=""
-  for path in "/data/user/0/$pkg" "/data/data/$pkg"; do
-    if [ -d "$path" ]; then
-      cand=$(stat -c '%u' "$path" 2>/dev/null)
-      case "$cand" in
-        ''|*[!0-9]*) ;;
-        *)
-          if [ "$cand" -ge 10000 ]; then
-            uid="$cand"
-            break
-          fi
-          ;;
-      esac
-    fi
-  done
-  if [ -z "$uid" ] && [ -r /data/system/packages.list ]; then
-    cand=$(awk -v p="$pkg" '$1 == p { print $2; exit }' /data/system/packages.list 2>/dev/null)
-    case "$cand" in
-      ''|*[!0-9]*) ;;
-      *)
-        if [ "$cand" -ge 10000 ]; then
-          uid="$cand"
-        fi
-        ;;
-    esac
-  fi
-  if [ -z "$uid" ] && [ -n "$fallback_src" ]; then
-    cand=$(stat -c '%u' "$fallback_src" 2>/dev/null)
-    case "$cand" in
-      ''|*[!0-9]*) ;;
-      *) uid="$cand" ;;
-    esac
-  fi
-  [ -z "$uid" ] && uid="1023"
-  echo "${uid}:1023"
-}
-
-ensure_hot_dir_owner() {
-  target_dir="$1"
-  target_owner="$2"
-  tag="$3"
-  force_fix="${4:-0}"
-  [ -d "$target_dir" ] || return 0
-  cur_owner=$(stat -c '%u:%g' "$target_dir" 2>/dev/null)
-  if [ "$force_fix" = "1" ] || [ "$cur_owner" != "$target_owner" ]; then
-    chown -R "$target_owner" "$target_dir" 2>/dev/null
-    chmod -R ug+rwX "$target_dir" 2>/dev/null
-    log_msg "REPAIRED owner $tag ($cur_owner -> $target_owner)"
-  fi
-}
-
 for PKG in $PKGS; do
   if pidof "$PKG" >/dev/null 2>&1; then
     log_msg "SKIP $PKG (app currently active; avoiding open-FD race)"
@@ -300,7 +334,7 @@ for PKG in $PKGS; do
   [ -z "$CANDS" ] && continue
 
   PKG_OWNER=$(resolve_pkg_owner "$PKG" "$FULL_BASE")
-  [ -d "$HOT_ROOT" ] && chmod 0775 "$HOT_ROOT" 2>/dev/null
+  ensure_hot_root_guard
   [ -d "$HOT_ROOT/$PKG" ] && chown "$PKG_OWNER" "$HOT_ROOT/$PKG" 2>/dev/null && chmod 0775 "$HOT_ROOT/$PKG" 2>/dev/null
   [ -d "$DST_BASE" ] && chown "$PKG_OWNER" "$DST_BASE" 2>/dev/null && chmod 0775 "$DST_BASE" 2>/dev/null
 
@@ -339,7 +373,7 @@ for PKG in $PKGS; do
 
       dst_parent=${DST%/*}
       mkdir -p "$dst_parent" 2>>"$LOG" || continue
-      [ -d "$HOT_ROOT" ] && chmod 0775 "$HOT_ROOT" 2>/dev/null
+      ensure_hot_root_guard
       [ -d "$HOT_ROOT/$PKG" ] && chown "$PKG_OWNER" "$HOT_ROOT/$PKG" 2>/dev/null && chmod 0775 "$HOT_ROOT/$PKG" 2>/dev/null
       [ -d "$DST_BASE" ] && chown "$PKG_OWNER" "$DST_BASE" 2>/dev/null && chmod 0775 "$DST_BASE" 2>/dev/null
       [ -d "$dst_parent" ] && chown "$PKG_OWNER" "$dst_parent" 2>/dev/null && chmod 0775 "$dst_parent" 2>/dev/null
@@ -391,11 +425,13 @@ else
   log_msg "Hybrid UFS Hot-Cache ready."
 fi
 
-# Delayed second safety pass after --boot in case MountX mounts slow MicroSD packages late
+# Delayed 45s + 120s safety passes after --boot so late MountX mounts and MediaProvider scans are covered
 if [ "$MODE" = "boot" ] && [ -f "$SCRIPT_PATH" ]; then
   (
     trap - EXIT INT TERM
     sleep 45
+    sh "$SCRIPT_PATH" --refresh >/dev/null 2>&1
+    sleep 75
     sh "$SCRIPT_PATH" --refresh >/dev/null 2>&1
   ) &
 fi

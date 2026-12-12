@@ -479,6 +479,24 @@ impl DisplayController {
         }
     }
 
+    /// Heavy 3D RPG/gacha titles capped to 30/60 FPS on Android do not benefit from 90/120 Hz
+    /// panel scanout; locking them at 60 Hz unless overridden by an explicit per-app rule slashes
+    /// SurfaceFlinger/SystemUI CPU overhead, display power draw, and thermal soak.
+    pub(crate) fn is_60fps_capped_game(pkg: &str) -> bool {
+        let p = pkg.trim().to_ascii_lowercase();
+        if p.is_empty() {
+            return false;
+        }
+        matches!(
+            p.as_str(),
+            "com.mihoyo.genshinimpact"
+                | "com.mihoyo.yuanshen"
+                | "com.hoyoverse.hkrpgoversea"
+                | "com.mihoyo.hkrpg"
+                | "com.hoyoverse.nap"
+        ) || p.starts_with("com.kurogame.wutheringwaves")
+    }
+
     fn apply_hz_auto_state(
         target_hz: u32,
         sf_id: Option<i32>,
@@ -783,6 +801,11 @@ impl DisplayController {
             &modes.supported_rates,
         );
         ACTIVE_APP_RULE_HZ.store(app_rule_hz.unwrap_or(0), Ordering::Relaxed);
+        let is_capped_60_game = is_game
+            && app_rule_hz.is_none()
+            && fg_app
+                .map(|a| Self::is_60fps_capped_game(&a.package))
+                .unwrap_or(false);
 
         let is_kinetic_active = TouchDetector::is_touch_recent(kinetic_window_ms)
             || TouchDetector::is_touch_moving(kinetic_window_ms)
@@ -794,6 +817,9 @@ impl DisplayController {
         } else if let Some(rule_hz) = app_rule_hz {
             // Per-App explicit targetRefreshRate rule (e.g. Genshin 60Hz, MLBB 120Hz) takes priority over generic high_hz
             rule_hz
+        } else if is_capped_60_game {
+            // Heavy 3D 30/60FPS-capped RPGs: hold steady 60Hz to avoid wasted 120Hz SF/SystemUI churn & heat
+            low_hz
         } else if is_game {
             // Gaming without explicit Hz rule: Lock to High Tier continuously to eliminate panel switching flicker
             high_hz
@@ -828,8 +854,9 @@ impl DisplayController {
 
         let social_steady_active = app_rule_hz.is_none() && is_social_feed && active_profile != "powersave" && !is_game;
         STEADY_SOCIAL_HZ_LOCKED.store(social_steady_active, Ordering::Relaxed);
-        let has_app_rule_lock = app_rule_hz.is_some() && active_profile != "powersave";
-        let lock_gaming_bounds = is_game || has_app_rule_lock;
+        let enforce_exact_hz_lock =
+            (app_rule_hz.is_some() || is_capped_60_game) && active_profile != "powersave";
+        let lock_gaming_bounds = is_game || enforce_exact_hz_lock;
         let need_steady_lock = lock_gaming_bounds || social_steady_active;
         let was_steady_locked = WAS_GAME_HZ_LOCKED.swap(need_steady_lock, Ordering::Relaxed);
         let entered_steady_lock = need_steady_lock && !was_steady_locked;
@@ -838,9 +865,12 @@ impl DisplayController {
         let current_hz = CURRENT_DISPLAY_HZ.load(Ordering::Relaxed);
         if target_hz != current_hz {
             let last_change = LAST_HZ_CHANGE_MS.load(Ordering::Relaxed);
-            // Instant apply on per-app Hz rule OR Instant Ramp-Up (0 ms) when target > current.
+            // Instant apply on per-app / capped-60Hz game rule OR Instant Ramp-Up (0 ms) when target > current.
             // Tier-aware dwell time when stepping down to prevent visual flapping.
-            if has_app_rule_lock || target_hz > current_hz || now_ms.saturating_sub(last_change) >= dwell_ms {
+            if enforce_exact_hz_lock
+                || target_hz > current_hz
+                || now_ms.saturating_sub(last_change) >= dwell_ms
+            {
                 let sf_id = modes.sf_modes.iter().find(|(h, _)| *h == target_hz).map(|(_, id)| *id);
                 Self::apply_hz_auto_state(target_hz, sf_id, lock_gaming_bounds, is_social_feed);
                 CURRENT_DISPLAY_HZ.store(target_hz, Ordering::Relaxed);
@@ -858,14 +888,16 @@ impl DisplayController {
             let sf_id = modes.sf_modes.iter().find(|(h, _)| *h == target_hz).map(|(_, id)| *id);
             Self::apply_hz_auto_state(target_hz, sf_id, lock_gaming_bounds, is_social_feed);
             LAST_GAME_HZ_VERIFY_MS.store(now_ms, Ordering::Relaxed);
-        } else if need_steady_lock && (target_hz >= 90 || has_app_rule_lock) {
+        } else if need_steady_lock && (target_hz >= 90 || enforce_exact_hz_lock) {
             // Anti-drift guard: every 10s during gaming, per-app Hz lock, or social-feed playback,
             // verify SurfaceFlinger's real activeMode was not drifted by Android DisplayModeDirector.
             let last_verify = LAST_GAME_HZ_VERIFY_MS.load(Ordering::Relaxed);
             if now_ms.saturating_sub(last_verify) >= 10_000 {
                 LAST_GAME_HZ_VERIFY_MS.store(now_ms, Ordering::Relaxed);
                 if let Some(live_hz) = Self::probe_live_active_hz() {
-                    if live_hz + 5 < target_hz || (has_app_rule_lock && live_hz > target_hz + 5) {
+                    if live_hz + 5 < target_hz
+                        || (enforce_exact_hz_lock && live_hz > target_hz + 5)
+                    {
                         let sf_id = modes.sf_modes.iter().find(|(h, _)| *h == target_hz).map(|(_, id)| *id);
                         Self::apply_hz_auto_state(target_hz, sf_id, lock_gaming_bounds, is_social_feed);
                         LAST_HZ_CHANGE_MS.store(now_ms, Ordering::Relaxed);
@@ -1047,5 +1079,18 @@ mod tests {
         assert!(DisplayController::is_launcher_package("com.android.quickstep"));
         assert!(!DisplayController::is_launcher_package("com.zhiliaoapp.musically"));
         assert!(!DisplayController::is_launcher_package("com.whatsapp"));
+    }
+
+    #[test]
+    fn detects_60fps_capped_heavy_3d_games() {
+        assert!(DisplayController::is_60fps_capped_game("com.miHoYo.GenshinImpact"));
+        assert!(DisplayController::is_60fps_capped_game("com.HoYoverse.hkrpgoversea"));
+        assert!(DisplayController::is_60fps_capped_game("com.HoYoverse.Nap"));
+        assert!(DisplayController::is_60fps_capped_game("com.kurogame.wutheringwaves.global"));
+        assert!(!DisplayController::is_60fps_capped_game("com.mobile.legends"));
+        assert!(!DisplayController::is_60fps_capped_game("com.tencent.ig"));
+        assert!(!DisplayController::is_60fps_capped_game("com.activision.callofduty.shooter"));
+        assert!(!DisplayController::is_60fps_capped_game("com.riotgames.league.wildrift"));
+        assert!(!DisplayController::is_60fps_capped_game("com.google.android.youtube"));
     }
 }
