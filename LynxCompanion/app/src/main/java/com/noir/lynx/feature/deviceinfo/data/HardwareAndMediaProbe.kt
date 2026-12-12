@@ -92,7 +92,11 @@ object HardwareAndMediaProbe {
             )
         }
 
-        return PartitionsMountsInfo(partitions = partitions, mounts = mounts)
+        return PartitionsMountsInfo(
+            partitions = partitions,
+            mounts = mounts,
+            superBreakdown = DeepForensicsProbe.probeSuperPartitionBreakdown()
+        )
     }
 
     fun loadDriversHardware(context: Context): DriversHardwareInfo {
@@ -334,6 +338,7 @@ object HardwareAndMediaProbe {
             .ifBlank { DeviceInfoShell.readFileDirectOrRoot("/proc/app_info") }
             .ifBlank { "${Build.DEVICE} · ${Build.BOARD} · ${Build.PRODUCT}" }
 
+        val drvExtras = DeepForensicsProbe.probeDriverExtras(context)
         return DriversHardwareInfo(
             touchChip = touchInfo,
             touchNode = touchNode,
@@ -357,7 +362,12 @@ object HardwareAndMediaProbe {
             platformDrivers = platformDrivers,
             kernelModules = kernelModules,
             inputDevices = inputDevices,
-            usbConnectedDevices = usbConnected
+            usbConnectedDevices = usbConnected,
+            securityHalSummary = drvExtras.securityHalSummary,
+            biometricDetail = drvExtras.biometricDetail,
+            usbTypeCPortInfo = drvExtras.usbTypeCPortInfo,
+            externalPeripherals = drvExtras.externalPeripherals,
+            pcieSdioDevices = drvExtras.pcieSdioDevices
         )
     }
 
@@ -525,6 +535,7 @@ object HardwareAndMediaProbe {
             }.sortedWith(compareByDescending<CodecEntry> { it.isHardware }.thenBy { it.name })
         } catch (_: Throwable) { emptyList() }
 
+        val dispExtras = DeepForensicsProbe.probeDisplayAudioExtras(context, codecs.map { it.mimeTypes to it.isHardware })
         return DisplayMediaInfo(
             panelName = panelName,
             panelNode = panelNode,
@@ -546,7 +557,12 @@ object HardwareAndMediaProbe {
             widevineHdcp = wvHdcp,
             widevineSystemId = wvSysId,
             clearKeySupported = ckSupported,
-            codecs = codecs
+            codecs = codecs,
+            backlightAndColorMode = dispExtras.backlightAndColorMode,
+            displayPipelineHwc = dispExtras.displayPipelineHwc,
+            audioHardwareLatency = dispExtras.audioHardwareLatency,
+            extraDrmSupport = dispExtras.extraDrmSupport,
+            videoDecodeMatrix = dispExtras.videoDecodeMatrix
         )
     }
 
@@ -644,6 +660,8 @@ object HardwareAndMediaProbe {
             String.format(Locale.US, "%.1f%%", (fullMah * 100.0) / designMah)
         } else "—"
 
+        val batExtras = DeepForensicsProbe.probeBatteryExtras()
+        val watts = (voltageMv / 1000.0) * (curMa / 1000.0)
         return BatteryHardwareDetail(
             levelPercent = pct,
             status = statusStr,
@@ -658,7 +676,11 @@ object HardwareAndMediaProbe {
             estimatedHealthPct = healthPct,
             cycleCount = if (cycleRaw.isNotBlank()) "$cycleRaw siklus" else "Tidak diekspos",
             chargeSource = plugStr,
-            powerSupplyNodes = psuNodes
+            powerSupplyNodes = psuNodes,
+            livePowerWatts = String.format(Locale.US, "%.2f W", kotlin.math.abs(watts)),
+            fastChargeProtocol = batExtras.fastChargeProtocol,
+            vbusIbusReading = batExtras.vbusIbusReading,
+            topWakelocks = batExtras.topWakelocks
         )
     }
 
@@ -768,6 +790,21 @@ object HardwareAndMediaProbe {
                     ?.maxByOrNull { it.width * it.height }
                     ?.let { "${it.width}×${it.height}" }.orEmpty()
 
+                val isoRng = ch.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
+                    ?.let { "ISO ${it.lower} – ${it.upper}" } ?: "—"
+                val expRng = ch.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE)?.let { r ->
+                    val minS = if (r.lower > 0) "1/${(1_000_000_000L / r.lower).coerceAtLeast(1)}s" else "${r.lower}ns"
+                    val maxS = if (r.upper >= 1_000_000_000L) String.format(Locale.US, "%.1fs", r.upper / 1_000_000_000.0) else "1/${(1_000_000_000L / r.upper).coerceAtLeast(1)}s"
+                    "$minS – $maxS"
+                } ?: "—"
+                val eisModes = ch.get(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES)
+                val hasEis = eisModes != null && eisModes.any { it != 0 }
+                val hasOis = oisModes != null && oisModes.any { it != 0 }
+                val stabStr = buildList {
+                    if (hasOis) add("OIS (Optik)")
+                    if (hasEis) add("EIS (Elektronik)")
+                }.joinToString(" + ").ifBlank { "Tidak ada" }
+
                 CameraDetailEntry(
                     id = camId,
                     title = "Kamera $camId · $facing ($mp)",
@@ -792,7 +829,10 @@ object HardwareAndMediaProbe {
                     maxVideoResolution = maxVid.ifBlank { "—" },
                     photoResolutions = photoRes,
                     rawResolutions = rawRes,
-                    highSpeedVideo = hsVideo
+                    highSpeedVideo = hsVideo,
+                    isoRange = isoRng,
+                    exposureRange = expRng,
+                    videoStabilization = stabStr
                 )
             }.orEmpty()
         } catch (_: Throwable) { emptyList() }
@@ -953,6 +993,29 @@ object HardwareAndMediaProbe {
             if (pm.hasSystemFeature(PackageManager.FEATURE_LOCATION_NETWORK)) add("Network Location")
         }
 
+        val nfcCaps = buildList {
+            if (pm.hasSystemFeature(PackageManager.FEATURE_NFC)) add("NFC Reader")
+            if (pm.hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION)) add("HCE")
+            if (pm.hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION_NFCF)) add("FeliCa (NFC-F)")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && pm.hasSystemFeature(PackageManager.FEATURE_SE_OMAPI_ESE)) add("eSE")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && pm.hasSystemFeature(PackageManager.FEATURE_SE_OMAPI_UICC)) add("UICC SE")
+        }
+        val wifiChanStr = wifiInfo?.frequency?.takeIf { it > 0 }?.let { f ->
+            val ch = when {
+                f in 2412..2472 -> (f - 2407) / 5
+                f == 2484 -> 14
+                f in 5180..5885 -> (f - 5000) / 5
+                f in 5955..7115 -> (f - 5950) / 5
+                else -> 0
+            }
+            if (ch > 0) "Ch $ch ($f MHz)" else "$f MHz"
+        } ?: "—"
+        val volteProp = DeviceInfoShell.getProp("persist.dbg.ims_volte_enable") == "1" || DeviceInfoShell.getProp("gsm.ims.type0").isNotBlank()
+        val vowifiProp = DeviceInfoShell.getProp("persist.dbg.wfc_avail_ovr") == "1"
+        val imsStr = "VoLTE: ${if (volteProp) "Aktif" else "Standby"} · VoWiFi: ${if (vowifiProp) "Aktif" else "Standby"}"
+        val radioTech = DeviceInfoShell.getProp("gsm.network.type").ifBlank { "—" }
+        val netIfaces = DeepForensicsProbe.probeNetworkInterfaces()
+
         return CameraSensorsConnInfo(
             cameras = cameras,
             sensors = sensors,
@@ -981,7 +1044,12 @@ object HardwareAndMediaProbe {
                 bluetoothState = btState,
                 bluetoothFeatures = btFeats,
                 bluetoothAudioCodecs = btAudioCodecs,
-                gnssFeatures = gnssFeats
+                gnssFeatures = gnssFeats,
+                cellRadioDetail = radioTech,
+                volteVowifiStatus = imsStr,
+                wifiChannelDetail = wifiChanStr,
+                nfcCapabilities = nfcCaps,
+                networkInterfaces = netIfaces
             )
         )
     }
@@ -1014,12 +1082,14 @@ object HardwareAndMediaProbe {
         val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
         val curUa = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: 0
         val curMa = if (kotlin.math.abs(curUa) > 10000) curUa / 1000 else curUa
+        val watts = (voltageMv / 1000.0) * (curMa / 1000.0)
         return current.copy(
             levelPercent = pct,
             status = statusStr,
             tempC = String.format(Locale.US, "%.1f °C", tempRaw / 10.0),
             voltageMv = "$voltageMv mV",
             currentMa = "$curMa mA",
+            livePowerWatts = String.format(Locale.US, "%.2f W", kotlin.math.abs(watts)),
             chargeSource = plugStr
         )
     }

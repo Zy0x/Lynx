@@ -16,7 +16,7 @@ import java.util.TimeZone
 
 object SocAndMemoryProbe {
 
-    fun loadIdentity(): IdentityInfo {
+    fun loadIdentity(context: Context): IdentityInfo {
         val batch = DeviceInfoShell.execBatch(
             mapOf(
                 "dtb" to "cat /sys/firmware/devicetree/base/compatible /proc/device-tree/compatible 2>/dev/null | tr '\\0' ' ' | head -n 1",
@@ -130,6 +130,7 @@ object SocAndMemoryProbe {
             else -> reported
         }
 
+        val sens = DeepForensicsProbe.probeSensitiveIds(context)
         return IdentityInfo(
             manufacturer = Build.MANUFACTURER.orEmpty(),
             brand = Build.BRAND.orEmpty(),
@@ -148,7 +149,18 @@ object SocAndMemoryProbe {
             firstApiLevel = firstApi,
             buildFingerprint = Build.FINGERPRINT.orEmpty(),
             rootEnvironment = rootEnv,
-            selinuxMode = selinux
+            selinuxMode = selinux,
+            imei1 = sens.imei1,
+            imei2 = sens.imei2,
+            imsi = sens.imsi,
+            iccid = sens.iccid,
+            phoneNumber = sens.phoneNumber,
+            androidIdSsaid = sens.androidIdSsaid,
+            gsfIdReal = sens.gsfIdReal,
+            hardwareSerial = sens.hardwareSerial,
+            chipDieId = sens.chipDieId,
+            bluetoothMac = sens.bluetoothMac,
+            widevineDeviceId = sens.widevineDeviceId
         )
     }
 
@@ -273,6 +285,7 @@ object SocAndMemoryProbe {
             if (vbHashAlg.isNotBlank()) "$vbDigestRaw ($vbHashAlg)" else vbDigestRaw
         } else "—"
 
+        val sysForensics = DeepForensicsProbe.probeSystemForensics(context)
         return SystemDetailInfo(
             androidVersion = "Android ${Build.VERSION.RELEASE}",
             apiLevel = "API ${Build.VERSION.SDK_INT}",
@@ -306,7 +319,20 @@ object SocAndMemoryProbe {
             systemFeatures = features,
             systemProperties = props,
             installedAppsSummary = apps.first,
-            installedAppsList = apps.second
+            installedAppsList = apps.second,
+            uptimeAndDeepSleep = sysForensics.uptimeAndDeepSleep,
+            kernelPageSize = sysForensics.kernelPageSize,
+            kernelMitigations = sysForensics.kernelMitigations,
+            mainlineAndApex = sysForensics.mainlineAndApex,
+            caCertificatesSummary = sysForensics.caCertificatesSummary,
+            bootloaderFrpStatus = sysForensics.bootloaderFrpStatus,
+            debuggingRiskSummary = sysForensics.debuggingRiskSummary,
+            trebleGsiRecommendation = sysForensics.trebleGsiRecommendation,
+            gkiKmiStatus = sysForensics.gkiKmiStatus,
+            schedulerAndTcp = sysForensics.schedulerAndTcp,
+            tzdataAndFonts = sysForensics.tzdataAndFonts,
+            kernelConfigItems = sysForensics.kernelConfigItems,
+            modulePropOverrides = sysForensics.modulePropOverrides
         )
     }
 
@@ -443,6 +469,7 @@ object SocAndMemoryProbe {
             }
         }
 
+        val socExtras = DeepForensicsProbe.probeSocExtras(cpuinfo)
         return SocGpuDetailInfo(
             socName = socName,
             socVendor = socVendor,
@@ -458,7 +485,12 @@ object SocAndMemoryProbe {
             openGl = openGl,
             vulkan = vulkan,
             pmicSummary = pmicSummary,
-            regulators = regulators
+            regulators = regulators,
+            npuDspHardware = socExtras.npuDspHardware,
+            cpuIdleSummary = socExtras.cpuIdleSummary,
+            bogomipsAndRev = socExtras.bogomipsAndRev,
+            nnapiAndOpenCl = socExtras.nnapiAndOpenCl,
+            coolingDevices = socExtras.coolingDevices
         )
     }
 
@@ -591,6 +623,7 @@ object SocAndMemoryProbe {
 
         val sdCard = detectExternalSdCard()
 
+        val memExtras = DeepForensicsProbe.probeMemoryExtras()
         return MemoryDetailInfo(
             totalRamReadable = totalRamStr,
             usableRamReadable = DeviceInfoShell.formatBytes(mi.totalMem),
@@ -614,7 +647,11 @@ object SocAndMemoryProbe {
             storageLifeA = lifeA,
             storageLifeB = lifeB,
             storagePreEol = preEol,
-            externalSdCard = sdCard
+            externalSdCard = sdCard,
+            psiSummary = memExtras.psiSummary,
+            vmTuningSummary = memExtras.vmTuningSummary,
+            storageEncryptionDetail = memExtras.storageEncryptionDetail,
+            dataInodesSummary = memExtras.dataInodesSummary
         )
     }
 

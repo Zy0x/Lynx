@@ -52,13 +52,14 @@ internal fun LazyListScope.renderSpecGroup(
             i == filtered.lastIndex -> M3GroupPosition.LAST
             else -> M3GroupPosition.MIDDLE
         }
-        val displayVal = if (e.sensitive && privacyShield) "Disensor oleh Privacy Shield" else e.value
         M3AtomicSpecRow(
             label = e.label,
-            value = displayVal,
+            value = e.value,
             position = pos,
             mono = e.mono,
             isDanger = e.isDanger,
+            sensitive = e.sensitive,
+            globalPrivacyShield = privacyShield,
             onCopied = onCopied
         )
     }
@@ -71,6 +72,7 @@ internal fun LazyListScope.identityTabItems(
     context: Context,
     onSelectTab: (DeviceInfoTab) -> Unit,
     onRunPlayIntegrity: () -> Unit,
+    onFetchPublicIp: () -> Unit,
     onOpenSheet: (DetailSheetPayload) -> Unit,
     onCopied: (String) -> Unit
 ) {
@@ -433,6 +435,53 @@ internal fun LazyListScope.identityTabItems(
         privacyShield = state.privacyShield,
         onCopied = onCopied
     )
+
+    // Data Pribadi & Identitas Sensitif (Default Ter-blur/Mask · Ketuk untuk Lihat · Tahan untuk Salin)
+    renderSpecGroup(
+        keyPrefix = "id_sensitive",
+        sectionTitle = "Data Pribadi & Identitas Sensitif (Ketuk Lihat · Tahan Salin)",
+        entries = listOf(
+            SpecEntry("IMEI 1", id.imei1, mono = true, sensitive = true),
+            SpecEntry("IMEI 2", id.imei2, mono = true, sensitive = true),
+            SpecEntry("IMSI", id.imsi, mono = true, sensitive = true),
+            SpecEntry("ICCID (Serial SIM)", id.iccid, mono = true, sensitive = true),
+            SpecEntry("Nomor Telepon (MSISDN)", id.phoneNumber, mono = true, sensitive = true),
+            SpecEntry("Android ID (SSAID)", id.androidIdSsaid, mono = true, sensitive = true),
+            SpecEntry("GSF ID (Google Services)", id.gsfIdReal, mono = true, sensitive = true),
+            SpecEntry("Hardware Serial", id.hardwareSerial, mono = true, sensitive = true),
+            SpecEntry("SoC Chip Die ID", id.chipDieId, mono = true, sensitive = true),
+            SpecEntry("Bluetooth MAC Address", id.bluetoothMac, mono = true, sensitive = true),
+            SpecEntry("Widevine Device Unique ID", id.widevineDeviceId, mono = true, sensitive = true)
+        ),
+        query = state.searchQuery,
+        privacyShield = state.privacyShield,
+        onCopied = onCopied
+    )
+
+    if (q.isEmpty()) {
+        item(key = "id_wan_ip_card") {
+            Spacer(Modifier.height(6.dp))
+            if (id.publicIpInfo.isNotBlank()) {
+                M3AtomicSpecRow(
+                    label = "IP Publik (WAN) & ISP",
+                    value = id.publicIpInfo,
+                    position = M3GroupPosition.SINGLE,
+                    mono = true,
+                    sensitive = true,
+                    globalPrivacyShield = state.privacyShield,
+                    onCopied = onCopied
+                )
+            } else {
+                M3DrillDownRow(
+                    title = "Cek IP Publik (WAN) & ISP / ASN",
+                    subtitle = "On-demand (hanya menghubungi ipinfo.io saat ditekan)",
+                    trailingText = if (state.isPublicIpLoading) "Menguji..." else "Cek",
+                    position = M3GroupPosition.SINGLE,
+                    onClick = onFetchPublicIp
+                )
+            }
+        }
+    }
 }
 
 // ── TAB 2: SISTEM (LANGSUNG SETELAH IDENTITAS) ──
@@ -483,6 +532,17 @@ internal fun LazyListScope.systemTabItems(
             SpecEntry("Google Play Services", sys.gmsVersion),
             SpecEntry("Android System WebView", sys.webviewVersion),
             SpecEntry("SSL / Crypto Provider", sys.sslVersion),
+            SpecEntry("Uptime & Deep Sleep", sys.uptimeAndDeepSleep),
+            SpecEntry("Page Size Kernel", sys.kernelPageSize),
+            SpecEntry("Mitigasi Kernel", sys.kernelMitigations, mono = true),
+            SpecEntry("Google Play System & APEX", sys.mainlineAndApex),
+            SpecEntry("Sertifikat CA (System / User)", sys.caCertificatesSummary),
+            SpecEntry("Bootloader & FRP", sys.bootloaderFrpStatus, mono = true),
+            SpecEntry("Audit Risiko Debugging", sys.debuggingRiskSummary),
+            SpecEntry("Rekomendasi Treble / GSI", sys.trebleGsiRecommendation, mono = true),
+            SpecEntry("Status GKI / KMI", sys.gkiKmiStatus),
+            SpecEntry("Scheduler & TCP Congestion", sys.schedulerAndTcp, mono = true),
+            SpecEntry("TimeZone DB & System Fonts", sys.tzdataAndFonts),
             SpecEntry("Serial Hardware", sys.gsfId, mono = true, sensitive = true)
         ),
         query = state.searchQuery,
@@ -535,14 +595,25 @@ internal fun LazyListScope.systemTabItems(
                 }
             )
         }
-        item(key = "sys_exp_apps") {
+        item(key = "sys_exp_kconfig") {
             M3DrillDownRow(
-                title = "Aplikasi Terinstal & Ringkasan Izin",
-                subtitle = sys.installedAppsSummary,
-                trailingText = "${sys.installedAppsList.size} app",
+                title = "Kernel Config (/proc/config.gz)",
+                subtitle = "Fitur kernel aktif (HZ, PREEMPT, LTO, BPF, EROFS, BBR, KSU/SuSFS)",
+                trailingText = "${sys.kernelConfigItems.size} cfg",
+                position = M3GroupPosition.MIDDLE,
+                onClick = {
+                    onOpenSheet(DetailSheetPayload("Kernel Config", "/proc/config.gz", true, sys.kernelConfigItems))
+                }
+            )
+        }
+        item(key = "sys_exp_modprops") {
+            M3DrillDownRow(
+                title = "Root Module system.prop Overrides",
+                subtitle = "Properti yang sedang dimodifikasi oleh modul Magisk/KSU/APatch",
+                trailingText = "${sys.modulePropOverrides.size} prop",
                 position = M3GroupPosition.LAST,
                 onClick = {
-                    onOpenSheet(DetailSheetPayload("Aplikasi Terinstal", sys.installedAppsSummary, true, sys.installedAppsList))
+                    onOpenSheet(DetailSheetPayload("Module system.prop Overrides", "/data/adb/modules/*/system.prop", true, sys.modulePropOverrides))
                 }
             )
         }
@@ -731,19 +802,42 @@ internal fun LazyListScope.socGpuTabItems(
         )
     }
 
-    // PMIC & Regulators
-    item(key = "pmic_hdr") { M3SectionHeader("PMIC & Voltage Regulators") }
+    // PMIC, Regulators, NPU/DSP, CPUIdle & Cooling Devices
+    item(key = "pmic_hdr") { M3SectionHeader("PMIC, NPU/DSP, CPUIdle & Cooling") }
     item(key = "pmic_summary") {
         M3AtomicSpecRow("Chip PMIC Terdeteksi", sg.pmicSummary, M3GroupPosition.FIRST, onCopied = onCopied)
+    }
+    item(key = "soc_npu_dsp") {
+        M3AtomicSpecRow("NPU / APU / DSP Hardware", sg.npuDspHardware, M3GroupPosition.MIDDLE, onCopied = onCopied)
+    }
+    item(key = "soc_nnapi_ocl") {
+        M3AtomicSpecRow("AI Runtime (NNAPI) & OpenCL", sg.nnapiAndOpenCl, M3GroupPosition.MIDDLE, onCopied = onCopied)
+    }
+    item(key = "soc_cpuidle") {
+        M3AtomicSpecRow("CPU Idle States (C-States)", sg.cpuIdleSummary, M3GroupPosition.MIDDLE, mono = true, onCopied = onCopied)
+    }
+    item(key = "soc_bogomips") {
+        M3AtomicSpecRow("BogoMIPS & CPU Revision", sg.bogomipsAndRev, M3GroupPosition.MIDDLE, mono = true, onCopied = onCopied)
     }
     item(key = "pmic_regs") {
         M3DrillDownRow(
             title = "Voltage Regulator Rails",
             subtitle = "Inspeksi status & tegangan /sys/class/regulator/*",
             trailingText = "${sg.regulators.size} rail",
-            position = M3GroupPosition.LAST,
+            position = M3GroupPosition.MIDDLE,
             onClick = {
                 onOpenSheet(DetailSheetPayload("Voltage Regulators", "/sys/class/regulator/regulator.*", true, sg.regulators))
+            }
+        )
+    }
+    item(key = "soc_cooling_devs") {
+        M3DrillDownRow(
+            title = "Cooling Devices Kernel",
+            subtitle = "Aktuator pembatas termal CPU, GPU, Charger & Backlight",
+            trailingText = "${sg.coolingDevices.size} dev",
+            position = M3GroupPosition.LAST,
+            onClick = {
+                onOpenSheet(DetailSheetPayload("Cooling Devices", "/sys/class/thermal/cooling_device*", true, sg.coolingDevices))
             }
         )
     }
@@ -803,6 +897,10 @@ internal fun LazyListScope.memoryTabItems(
             SpecEntry("LifeTime A (SLC)", m.storageLifeA),
             SpecEntry("LifeTime B (MLC/TLC)", m.storageLifeB),
             SpecEntry("Pre-EOL Health", m.storagePreEol),
+            SpecEntry("Pressure Stall (PSI)", m.psiSummary, mono = true),
+            SpecEntry("VM Tuning Snapshot", m.vmTuningSummary, mono = true),
+            SpecEntry("Enkripsi & TRIM Storage", m.storageEncryptionDetail),
+            SpecEntry("Storage Inodes (/data)", m.dataInodesSummary, mono = true),
             SpecEntry("SD Card Eksternal", m.externalSdCard)
         ),
         query = state.searchQuery,
@@ -832,6 +930,7 @@ internal fun LazyListScope.partitionsTabItems(
     onSelectSub: (Int) -> Unit,
     physicalOnly: Boolean,
     onTogglePhysicalOnly: () -> Unit,
+    onOpenSheet: (DetailSheetPayload) -> Unit,
     onCopied: (String) -> Unit
 ) {
     val pm = state.partitionsMounts
@@ -868,6 +967,19 @@ internal fun LazyListScope.partitionsTabItems(
     }
 
     if (selectedSub == 0 || q.isNotEmpty()) {
+        if (pm.superBreakdown.isNotEmpty() && q.isEmpty()) {
+            item(key = "part_super_breakdown") {
+                M3DrillDownRow(
+                    title = "Dynamic super Partition Breakdown",
+                    subtitle = "Alokasi ruang partisi dinamis (system, vendor, product, odm)",
+                    trailingText = "${pm.superBreakdown.size} entri",
+                    position = M3GroupPosition.SINGLE,
+                    onClick = {
+                        onOpenSheet(DetailSheetPayload("Dynamic super Breakdown", "lpdump / /dev/block/mapper/*", true, pm.superBreakdown))
+                    }
+                )
+            }
+        }
         val parts = pm.partitions.filter { pt ->
             q.isEmpty() || pt.name.lowercase().contains(q) || pt.blockDevice.lowercase().contains(q)
         }
@@ -966,6 +1078,10 @@ internal fun LazyListScope.driversTabItems(
             SpecEntry("NFC Controller", dr.nfcChip),
             SpecEntry("Ultra-Wideband (UWB)", if (dr.hasUwb) "Didukung" else "Tidak"),
             SpecEntry("Infrared (IR Blaster)", if (dr.hasIrBlaster) "Didukung" else "Tidak"),
+            SpecEntry("Hardware Security HAL", dr.securityHalSummary),
+            SpecEntry("Biometrik Perangkat", dr.biometricDetail),
+            SpecEntry("USB-C Type-C Port", dr.usbTypeCPortInfo, mono = true),
+            SpecEntry("Perangkat Eksternal (HID)", dr.externalPeripherals),
             SpecEntry("OEM Project Info", dr.oemProjectInfo)
         ),
         query = state.searchQuery,
@@ -1053,8 +1169,17 @@ internal fun LazyListScope.driversTabItems(
             title = "Perangkat USB Tersambung (OTG)",
             subtitle = if (dr.usbConnectedDevices.isEmpty()) "Belum ada perangkat USB eksternal tersambung" else "UsbManager device descriptors",
             trailingText = "${dr.usbConnectedDevices.size} usb",
-            position = if (dr.kernelModules.isNotEmpty()) M3GroupPosition.MIDDLE else M3GroupPosition.LAST,
+            position = M3GroupPosition.MIDDLE,
             onClick = { onOpenSheet(DetailSheetPayload("USB Connected Devices", "UsbManager / /dev/bus/usb", true, busToItems(dr.usbConnectedDevices))) }
+        )
+    }
+    item(key = "drv_bus_pcie_sdio") {
+        M3DrillDownRow(
+            title = "PCIe & SDIO Bus Devices",
+            subtitle = "Modem 5G / Wi-Fi / peripheral di /sys/bus/pci & /sys/bus/sdio",
+            trailingText = "${dr.pcieSdioDevices.size} dev",
+            position = if (dr.kernelModules.isNotEmpty()) M3GroupPosition.MIDDLE else M3GroupPosition.LAST,
+            onClick = { onOpenSheet(DetailSheetPayload("PCIe & SDIO Devices", "/sys/bus/pci & /sys/bus/sdio", true, busToItems(dr.pcieSdioDevices))) }
         )
     }
     if (dr.kernelModules.isNotEmpty()) {
@@ -1092,7 +1217,9 @@ internal fun LazyListScope.displayMediaTabItems(
             SpecEntry("Rasio Layar", dm.aspectRatio),
             SpecEntry("Refresh Rate Aktif", dm.currentRefreshHz),
             SpecEntry("Display Cutout", dm.cutoutInfo),
-            SpecEntry("Luminance HDR", dm.luminanceRange)
+            SpecEntry("Luminance HDR", dm.luminanceRange),
+            SpecEntry("Backlight Node", dm.backlightAndColorMode, mono = true),
+            SpecEntry("Display Pipeline (HWC)", dm.displayPipelineHwc)
         ),
         query = state.searchQuery,
         privacyShield = state.privacyShield,
@@ -1115,11 +1242,13 @@ internal fun LazyListScope.displayMediaTabItems(
         sectionTitle = "Subsistem Audio & DRM",
         entries = listOf(
             SpecEntry("Sound Card ALSA", dm.soundCard),
+            SpecEntry("Audio Hardware & Latency", dm.audioHardwareLatency),
             SpecEntry("Widevine Security Level", dm.widevineLevel),
             SpecEntry("Widevine Vendor & Versi", dm.widevineVendorVersion),
             SpecEntry("Widevine HDCP", dm.widevineHdcp),
             SpecEntry("Widevine System ID", dm.widevineSystemId, mono = true),
-            SpecEntry("ClearKey DRM", dm.clearKeySupported)
+            SpecEntry("ClearKey DRM", dm.clearKeySupported),
+            SpecEntry("DRM Lainnya (PlayReady / WisePlay)", dm.extraDrmSupport)
         ),
         query = state.searchQuery,
         privacyShield = state.privacyShield,
@@ -1137,14 +1266,19 @@ internal fun LazyListScope.displayMediaTabItems(
         }
     }
 
-    item(key = "disp_codecs_hdr") { M3SectionHeader("Media Codecs (MediaCodecList)") }
+    item(key = "disp_codecs_hdr") { M3SectionHeader("Video Decode Matrix & Media Codecs") }
+    if (dm.videoDecodeMatrix.isNotEmpty()) {
+        item(key = "disp_vid_matrix") {
+            M3ChipGroupRow("Hardware Decode Quick Matrix", dm.videoDecodeMatrix, M3GroupPosition.FIRST, accent = true)
+        }
+    }
     item(key = "disp_codecs_btn") {
         val hwCount = dm.codecs.count { it.isHardware }
         M3DrillDownRow(
             title = "Daftar Codec Hardware & Software",
             subtitle = "$hwCount Hardware Accelerated · ${dm.codecs.size - hwCount} Software",
             trailingText = "${dm.codecs.size} codec",
-            position = M3GroupPosition.SINGLE,
+            position = if (dm.videoDecodeMatrix.isNotEmpty()) M3GroupPosition.LAST else M3GroupPosition.SINGLE,
             onClick = {
                 onOpenSheet(
                     DetailSheetPayload(
@@ -1186,6 +1320,15 @@ internal fun LazyListScope.displayMediaTabItems(
                 onClick = { onLaunchTest(HardwareTestType.MULTI_TOUCH) }
             )
         }
+        item(key = "disp_test_touch_hz") {
+            M3DrillDownRow(
+                title = "Touch Sampling Rate Tester (Hz)",
+                subtitle = "Ukur kecepatan polling sentuh layar nyata (120/180/240+ Hz)",
+                trailingText = "Mulai",
+                position = M3GroupPosition.MIDDLE,
+                onClick = { onLaunchTest(HardwareTestType.TOUCH_RATE_HZ) }
+            )
+        }
         item(key = "disp_test_haptic") {
             M3DrillDownRow(
                 title = "Tes Haptic & Speaker Stereo",
@@ -1193,6 +1336,24 @@ internal fun LazyListScope.displayMediaTabItems(
                 trailingText = "Mulai",
                 position = M3GroupPosition.MIDDLE,
                 onClick = { onLaunchTest(HardwareTestType.HAPTIC_SPEAKER) }
+            )
+        }
+        item(key = "disp_test_mic_keys") {
+            M3DrillDownRow(
+                title = "Tes Mikrofon (dB), Earpiece & Tombol Volume",
+                subtitle = "Uji meteran suara mic, speaker telinga 660 Hz, & tombol Vol+/Vol-",
+                trailingText = "Mulai",
+                position = M3GroupPosition.MIDDLE,
+                onClick = { onLaunchTest(HardwareTestType.MIC_EARPIECE_KEYS) }
+            )
+        }
+        item(key = "disp_test_compass") {
+            M3DrillDownRow(
+                title = "Kompas Digital & Waterpass (Inclinometer)",
+                subtitle = "Arah mata angin Azimuth ° & kemiringan Pitch/Roll real-time",
+                trailingText = "Mulai",
+                position = M3GroupPosition.MIDDLE,
+                onClick = { onLaunchTest(HardwareTestType.COMPASS_LEVEL) }
             )
         }
         item(key = "disp_test_storage") {
@@ -1233,7 +1394,10 @@ internal fun LazyListScope.batteryTabItems(
             SpecEntry("Suhu Baterai", b.tempC),
             SpecEntry("Tegangan Sel", b.voltageMv),
             SpecEntry("Arus Saat Ini", b.currentMa),
+            SpecEntry("Daya Real-Time", b.livePowerWatts),
             SpecEntry("Sumber Daya", b.chargeSource),
+            SpecEntry("Protokol Fast Charging", b.fastChargeProtocol),
+            SpecEntry("Adaptor VBUS / IBUS", b.vbusIbusReading, mono = true),
             SpecEntry("Kapasitas Desain (Kernel)", b.designCapacityKernel),
             SpecEntry("Power Profile (Framework)", b.powerProfileCapacity),
             SpecEntry("Kapasitas Penuh Aktual", b.actualFullCapacity),
@@ -1263,6 +1427,21 @@ internal fun LazyListScope.batteryTabItems(
                 position = pos,
                 onClick = {
                     onOpenSheet(DetailSheetPayload("power_supply/${node.name}", "Seluruh atribut sysfs terbaca", true, node.attributes))
+                }
+            )
+        }
+    }
+
+    if (b.topWakelocks.isNotEmpty()) {
+        item(key = "bat_wake_hdr") { M3SectionHeader("Standby & Kernel Wakelocks") }
+        item(key = "bat_wake_btn") {
+            M3DrillDownRow(
+                title = "Top Kernel Wakelocks",
+                subtitle = "Pelacak sumber pemicu baterai boros saat layar mati",
+                trailingText = "${b.topWakelocks.size} top",
+                position = M3GroupPosition.SINGLE,
+                onClick = {
+                    onOpenSheet(DetailSheetPayload("Top Kernel Wakelocks", "/sys/kernel/debug/wakeup_sources", true, b.topWakelocks))
                 }
             )
         }
@@ -1345,6 +1524,9 @@ internal fun LazyListScope.cameraNetTabItems(
                             add(DetailSheetItem("Max Digital Zoom", cam.maxDigitalZoom))
                             add(DetailSheetItem("Color Filter Arrangement", cam.colorFilter))
                             add(DetailSheetItem("Camera2 Hardware Level", cam.hardwareLevel))
+                            add(DetailSheetItem("Rentang ISO", cam.isoRange, mono = true))
+                            add(DetailSheetItem("Rentang Shutter (Exposure)", cam.exposureRange, mono = true))
+                            add(DetailSheetItem("Stabilisasi Video", cam.videoStabilization))
                             add(DetailSheetItem("Resolusi Video Maks", cam.maxVideoResolution, mono = true))
                             if (cam.photoResolutions.isNotEmpty()) {
                                 add(DetailSheetItem("Resolusi Foto (JPEG)", cam.photoResolutions.joinToString("\n"), "${cam.photoResolutions.size} mode", mono = true))
@@ -1448,7 +1630,7 @@ internal fun LazyListScope.cameraNetTabItems(
                 SpecEntry("BSSID", cn.wifiBssid, mono = true, sensitive = true),
                 SpecEntry("Standar Wi-Fi", cn.wifiStandard),
                 SpecEntry("Link Speed", cn.wifiLinkSpeed),
-                SpecEntry("Frekuensi", cn.wifiFrequencyChannel),
+                SpecEntry("Channel & Frekuensi", cn.wifiChannelDetail),
                 SpecEntry("Kekuatan Sinyal", cn.wifiRssi),
                 SpecEntry("IPv4 Lokal", cn.wifiIpV4, mono = true, sensitive = true),
                 SpecEntry("IPv6", cn.wifiIpV6, mono = true, sensitive = true),
@@ -1475,6 +1657,8 @@ internal fun LazyListScope.cameraNetTabItems(
                 SpecEntry("Operator", cn.cellOperator, sensitive = true),
                 SpecEntry("Negara ISO", cn.cellCountryIso),
                 SpecEntry("Status Data Seluler", cn.cellNetworkType),
+                SpecEntry("Teknologi Radio Seluler", cn.cellRadioDetail),
+                SpecEntry("VoLTE / VoWiFi (IMS)", cn.volteVowifiStatus),
                 SpecEntry("Kekuatan Sinyal Seluler", cn.cellSignalStrength),
                 SpecEntry("Bluetooth", cn.bluetoothState)
             ),
@@ -1505,6 +1689,24 @@ internal fun LazyListScope.cameraNetTabItems(
         if (cn.gnssFeatures.isNotEmpty()) {
             item(key = "net_gnss_feats") {
                 M3ChipGroupRow("Kapabilitas GNSS / Lokasi", cn.gnssFeatures, M3GroupPosition.MIDDLE)
+            }
+        }
+        if (cn.nfcCapabilities.isNotEmpty()) {
+            item(key = "net_nfc_caps") {
+                M3ChipGroupRow("Kapabilitas NFC & Secure Element", cn.nfcCapabilities, M3GroupPosition.MIDDLE)
+            }
+        }
+        if (cn.networkInterfaces.isNotEmpty()) {
+            item(key = "net_ifaces_btn") {
+                M3DrillDownRow(
+                    title = "Network Interfaces (/sys/class/net)",
+                    subtitle = "Status interface & total data RX / TX sejak boot",
+                    trailingText = "${cn.networkInterfaces.size} iface",
+                    position = M3GroupPosition.MIDDLE,
+                    onClick = {
+                        onOpenSheet(DetailSheetPayload("Network Interfaces", "/sys/class/net/*", true, cn.networkInterfaces))
+                    }
+                )
             }
         }
         item(key = "net_gnss_live_btn") {

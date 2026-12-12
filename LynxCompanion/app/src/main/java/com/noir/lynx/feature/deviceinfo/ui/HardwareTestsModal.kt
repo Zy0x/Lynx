@@ -4,20 +4,32 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.location.GnssStatus
 import android.location.LocationManager
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioRecord
 import android.media.AudioTrack
+import android.media.MediaRecorder
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.view.KeyEvent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.core.content.ContextCompat
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.log10
+import kotlin.math.sqrt
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -57,7 +69,10 @@ import kotlin.math.sin
 enum class HardwareTestType {
     DEAD_PIXEL,
     MULTI_TOUCH,
+    TOUCH_RATE_HZ,
     HAPTIC_SPEAKER,
+    MIC_EARPIECE_KEYS,
+    COMPASS_LEVEL,
     STORAGE_BENCH,
     GNSS_SATELLITES
 }
@@ -656,5 +671,384 @@ fun GnssSatelliteTestSheet(onDismiss: () -> Unit) {
             }
             Spacer(Modifier.height(16.dp))
         }
+    }
+}
+
+@Composable
+fun TouchSamplingRateDialog(onDismiss: () -> Unit) {
+    var currentHz by remember { mutableIntStateOf(0) }
+    var peakHz by remember { mutableIntStateOf(0) }
+    var sampleCount by remember { mutableIntStateOf(0) }
+    var lastPos by remember { mutableStateOf<Offset?>(null) }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xFF0A0A0D))
+                .pointerInput(Unit) {
+                    var windowStartNs = 0L
+                    var eventsInWindow = 0
+                    awaitPointerEventScope {
+                        while (true) {
+                            val ev = awaitPointerEvent()
+                            val first = ev.changes.firstOrNull { it.pressed }
+                            if (first != null) {
+                                lastPos = first.position
+                                val now = System.nanoTime()
+                                if (windowStartNs == 0L) windowStartNs = now
+                                eventsInWindow++
+                                sampleCount++
+                                val elapsedNs = now - windowStartNs
+                                if (elapsedNs >= 350_000_000L) {
+                                    val hz = ((eventsInWindow * 1_000_000_000.0) / elapsedNs).roundToInt()
+                                    currentHz = hz
+                                    if (hz > peakHz) peakHz = hz
+                                    windowStartNs = now
+                                    eventsInWindow = 0
+                                }
+                            } else {
+                                lastPos = null
+                                windowStartNs = 0L
+                                eventsInWindow = 0
+                            }
+                        }
+                    }
+                }
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                lastPos?.let { p ->
+                    drawCircle(Color(0xFF38BDF8).copy(alpha = 0.25f), radius = 90f, center = p)
+                    drawCircle(Color(0xFF38BDF8), radius = 90f, center = p, style = Stroke(width = 4f))
+                }
+            }
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(16.dp),
+                shape = RoundedCornerShape(22.dp),
+                color = Color(0xFF18181F).copy(alpha = 0.92f)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Touch Sampling Rate Tester", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Live: $currentHz Hz · Puncak: $peakHz Hz · Sampel: $sampleCount",
+                            color = Color(0xFF4ADE80),
+                            fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace
+                        )
+                        Text(
+                            "Gesek jari Anda cepat & memutar di layar untuk mengukur Hz",
+                            color = Color(0xFF9CA3AF),
+                            fontSize = 11.sp
+                        )
+                    }
+                    TextButton(onClick = onDismiss) {
+                        Text("Tutup", color = Color(0xFF38BDF8), fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CompassLevelTestSheet(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var azimuthDeg by remember { mutableFloatStateOf(0f) }
+    var pitchDeg by remember { mutableFloatStateOf(0f) }
+    var rollDeg by remember { mutableFloatStateOf(0f) }
+
+    DisposableEffect(Unit) {
+        val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        val acc = sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        val mag = sm?.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+        val gravity = FloatArray(3)
+        val geomag = FloatArray(3)
+        val rot = FloatArray(9)
+        val orient = FloatArray(3)
+        var hasAcc = false
+        var hasMag = false
+
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                when (event.sensor.type) {
+                    Sensor.TYPE_ACCELEROMETER -> {
+                        System.arraycopy(event.values, 0, gravity, 0, 3)
+                        hasAcc = true
+                        val g = sqrt(gravity[0] * gravity[0] + gravity[1] * gravity[1] + gravity[2] * gravity[2]).coerceAtLeast(0.01f)
+                        pitchDeg = Math.toDegrees(atan2(gravity[1].toDouble(), gravity[2].toDouble())).toFloat()
+                        rollDeg = Math.toDegrees(atan2((-gravity[0]).toDouble(), g.toDouble())).toFloat()
+                    }
+                    Sensor.TYPE_MAGNETIC_FIELD -> {
+                        System.arraycopy(event.values, 0, geomag, 0, 3)
+                        hasMag = true
+                    }
+                }
+                if (hasAcc && hasMag && SensorManager.getRotationMatrix(rot, null, gravity, geomag)) {
+                    SensorManager.getOrientation(rot, orient)
+                    val deg = ((Math.toDegrees(orient[0].toDouble()) + 360.0) % 360.0).toFloat()
+                    azimuthDeg = deg
+                }
+            }
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+        if (sm != null) {
+            acc?.let { sm.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI) }
+            mag?.let { sm.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI) }
+        }
+        onDispose { sm?.unregisterListener(listener) }
+    }
+
+    val cardinal = remember(azimuthDeg) {
+        val dirs = arrayOf("U (N)", "TL (NE)", "T (E)", "TG (SE)", "S (S)", "BD (SW)", "B (W)", "BL (NW)")
+        dirs[((azimuthDeg + 22.5f) / 45f).toInt() % 8]
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text("Kompas Digital & Waterpass", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Fusi Accelerometer + Magnetometer real-time", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TextButton(onClick = onDismiss) { Text("Tutup") }
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Arah Kompas", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${azimuthDeg.roundToInt()}° $cardinal", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
+                    }
+                }
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Kemiringan (Pitch / Roll)", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            String.format(Locale.US, "%.1f° / %.1f°", pitchDeg, rollDeg),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@SuppressLint("MissingPermission")
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MicEarpieceKeysTestSheet(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var hasMicPerm by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var micRunning by remember { mutableStateOf(false) }
+    var micDb by remember { mutableStateOf("— dB") }
+    var earpiecePlaying by remember { mutableStateOf(false) }
+    var volUpCount by remember { mutableIntStateOf(0) }
+    var volDownCount by remember { mutableIntStateOf(0) }
+
+    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        hasMicPerm = granted
+    }
+
+    LaunchedEffect(micRunning, hasMicPerm) {
+        if (!micRunning || !hasMicPerm) return@LaunchedEffect
+        kotlinx.coroutines.withContext(Dispatchers.IO) {
+            val sr = 16000
+            val bufSize = AudioRecord.getMinBufferSize(sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(2048)
+            val rec = runCatching {
+                AudioRecord(MediaRecorder.AudioSource.MIC, sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufSize)
+            }.getOrNull() ?: return@withContext
+            val buf = ShortArray(bufSize / 2)
+            try {
+                rec.startRecording()
+                while (micRunning) {
+                    val read = rec.read(buf, 0, buf.size)
+                    if (read > 0) {
+                        var sum = 0.0
+                        for (i in 0 until read) {
+                            val v = buf[i].toDouble()
+                            sum += v * v
+                        }
+                        val rms = sqrt(sum / read).coerceAtLeast(1.0)
+                        val db = 20.0 * log10(rms / 32768.0) + 90.0
+                        micDb = String.format(Locale.US, "%.1f dB", db.coerceIn(0.0, 110.0))
+                    }
+                }
+            } finally {
+                runCatching { rec.stop(); rec.release() }
+            }
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = { micRunning = false; onDismiss() },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .onPreviewKeyEvent { ev ->
+                    if (ev.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
+                        when (ev.nativeKeyEvent.keyCode) {
+                            KeyEvent.KEYCODE_VOLUME_UP -> { volUpCount++; true }
+                            KeyEvent.KEYCODE_VOLUME_DOWN -> { volDownCount++; true }
+                            else -> false
+                        }
+                    } else false
+                }
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text("Mikrofon, Earpiece & Tombol", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Uji dB mikrofon, speaker telinga, & tombol Volume", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TextButton(onClick = { micRunning = false; onDismiss() }) { Text("Tutup") }
+            }
+
+            // Mic meter
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text("Level Mikrofon Live", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(micDb, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
+                    }
+                    Button(
+                        onClick = {
+                            if (!hasMicPerm) permLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            else micRunning = !micRunning
+                        },
+                        shape = CircleShape
+                    ) {
+                        Text(if (!hasMicPerm) "Izin Mic" else if (micRunning) "Stop" else "Uji Mic", fontSize = 12.sp)
+                    }
+                }
+            }
+
+            // Earpiece test
+            FilledTonalButton(
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !earpiecePlaying,
+                onClick = {
+                    earpiecePlaying = true
+                    scope.launch(Dispatchers.IO) {
+                        try {
+                            playEarpieceTone()
+                        } finally {
+                            earpiecePlaying = false
+                        }
+                    }
+                }
+            ) {
+                Text(if (earpiecePlaying) "Memutar nada di Earpiece..." else "Uji Speaker Telinga (Earpiece · 660 Hz)")
+            }
+
+            // Physical Volume keys
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Tes Tombol Fisik (Tekan Vol+ / Vol- sekarang)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "Volume Up: ${volUpCount}×  ·  Volume Down: ${volDownCount}×",
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+private fun playEarpieceTone() {
+    val sampleRate = 44100
+    val numFrames = sampleRate // 1 sec
+    val pcm = ShortArray(numFrames)
+    for (i in 0 until numFrames) {
+        pcm[i] = (sin(2.0 * PI * 660.0 * i / sampleRate) * 10000.0).toInt().toShort()
+    }
+    runCatching {
+        val minBuf = AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(pcm.size * 2)
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setSampleRate(sampleRate)
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build()
+            )
+            .setBufferSizeInBytes(minBuf)
+            .setTransferMode(AudioTrack.MODE_STATIC)
+            .build()
+        track.write(pcm, 0, pcm.size)
+        track.play()
+        Thread.sleep(1050L)
+        track.stop()
+        track.release()
     }
 }

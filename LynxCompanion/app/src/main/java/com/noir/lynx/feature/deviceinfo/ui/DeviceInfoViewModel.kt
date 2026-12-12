@@ -9,9 +9,12 @@ import android.hardware.TriggerEvent
 import android.hardware.TriggerEventListener
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.noir.lynx.feature.deviceinfo.data.AppInspectorProbe
+import com.noir.lynx.feature.deviceinfo.data.DeepForensicsProbe
 import com.noir.lynx.feature.deviceinfo.data.HardwareAndMediaProbe
 import com.noir.lynx.feature.deviceinfo.data.KeyAttestationProbe
 import com.noir.lynx.feature.deviceinfo.data.SocAndMemoryProbe
+import com.noir.lynx.feature.deviceinfo.model.AppEntrySummary
 import com.noir.lynx.feature.deviceinfo.model.DetailSheetPayload
 import com.noir.lynx.feature.deviceinfo.model.DeviceInfoTab
 import com.noir.lynx.feature.deviceinfo.model.DeviceInfoUiState
@@ -91,7 +94,7 @@ class DeviceInfoViewModel : ViewModel() {
         try {
             when (tab) {
                 DeviceInfoTab.IDENTITY -> {
-                    val id = SocAndMemoryProbe.loadIdentity()
+                    val id = SocAndMemoryProbe.loadIdentity(appCtx)
                     _uiState.update { it.copy(identity = id) }
                 }
                 DeviceInfoTab.SYSTEM -> {
@@ -125,6 +128,10 @@ class DeviceInfoViewModel : ViewModel() {
                 DeviceInfoTab.CAMERA_NET -> {
                     val csc = HardwareAndMediaProbe.loadCameraSensorsConn(appCtx)
                     _uiState.update { it.copy(cameraSensorsConn = csc) }
+                }
+                DeviceInfoTab.APPS -> {
+                    val apps = AppInspectorProbe.loadAllApps(appCtx)
+                    _uiState.update { it.copy(installedApps = apps) }
                 }
             }
         } finally {
@@ -160,6 +167,31 @@ class DeviceInfoViewModel : ViewModel() {
         if (DeviceInfoTab.BATTERY !in cur.loadedTabs) return
         val updated = HardwareAndMediaProbe.refreshBatteryLiveSnapshot(context.applicationContext, cur.battery)
         _uiState.update { it.copy(battery = updated) }
+    }
+
+    fun fetchPublicIpOnDemand() {
+        if (_uiState.value.isPublicIpLoading) return
+        _uiState.update { it.copy(isPublicIpLoading = true) }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val res = DeepForensicsProbe.fetchPublicIpOnDemand()
+                _uiState.update { it.copy(identity = it.identity.copy(publicIpInfo = res)) }
+            } finally {
+                _uiState.update { it.copy(isPublicIpLoading = false) }
+            }
+        }
+    }
+
+    fun openAppDetail(context: Context, app: AppEntrySummary) {
+        val appCtx = context.applicationContext
+        viewModelScope.launch(Dispatchers.IO) {
+            val detail = AppInspectorProbe.loadAppDetail(appCtx, app)
+            _uiState.update { it.copy(activeAppDetail = detail) }
+        }
+    }
+
+    fun closeAppDetail() {
+        _uiState.update { it.copy(activeAppDetail = null) }
     }
 
     fun toggleSearch() {

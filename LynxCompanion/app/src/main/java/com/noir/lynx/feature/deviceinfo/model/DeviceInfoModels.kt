@@ -11,7 +11,8 @@ enum class DeviceInfoTab(val id: String, val label: String) {
     DRIVERS("drivers", "Drivers & Chip"),
     DISPLAY_MEDIA("display_media", "Layar & Media"),
     BATTERY("battery", "Baterai"),
-    CAMERA_NET("camera_net", "Kamera & Koneksi")
+    CAMERA_NET("camera_net", "Kamera & Koneksi"),
+    APPS("apps", "Aplikasi")
 }
 
 @Immutable
@@ -81,7 +82,20 @@ data class IdentityInfo(
     val firstApiLevel: String = "",
     val buildFingerprint: String = "",
     val rootEnvironment: String = "",
-    val selinuxMode: String = ""
+    val selinuxMode: String = "",
+    // Sensitive Personal / Hardware IDs (Default Masked/Blurred -> Tap to Reveal)
+    val imei1: String = "",
+    val imei2: String = "",
+    val imsi: String = "",
+    val iccid: String = "",
+    val phoneNumber: String = "",
+    val androidIdSsaid: String = "",
+    val gsfIdReal: String = "",
+    val hardwareSerial: String = "",
+    val chipDieId: String = "",
+    val bluetoothMac: String = "",
+    val widevineDeviceId: String = "",
+    val publicIpInfo: String = ""
 )
 
 @Immutable
@@ -118,7 +132,21 @@ data class SystemDetailInfo(
     val systemFeatures: List<DetailSheetItem> = emptyList(),
     val systemProperties: List<DetailSheetItem> = emptyList(),
     val installedAppsSummary: String = "",
-    val installedAppsList: List<DetailSheetItem> = emptyList()
+    val installedAppsList: List<DetailSheetItem> = emptyList(),
+    // Deep System & Security Forensics (B1-B5, D1-D7, E1, E5, G3)
+    val uptimeAndDeepSleep: String = "",
+    val kernelPageSize: String = "",
+    val kernelMitigations: String = "",
+    val mainlineAndApex: String = "",
+    val caCertificatesSummary: String = "",
+    val bootloaderFrpStatus: String = "",
+    val debuggingRiskSummary: String = "",
+    val trebleGsiRecommendation: String = "",
+    val gkiKmiStatus: String = "",
+    val schedulerAndTcp: String = "",
+    val tzdataAndFonts: String = "",
+    val kernelConfigItems: List<DetailSheetItem> = emptyList(),
+    val modulePropOverrides: List<DetailSheetItem> = emptyList()
 )
 
 @Immutable
@@ -193,7 +221,13 @@ data class SocGpuDetailInfo(
     val openGl: OpenGlDetail = OpenGlDetail(),
     val vulkan: VulkanDetail = VulkanDetail(),
     val pmicSummary: String = "",
-    val regulators: List<DetailSheetItem> = emptyList()
+    val regulators: List<DetailSheetItem> = emptyList(),
+    // Deep SoC extras (B6-B9, F1)
+    val npuDspHardware: String = "",
+    val cpuIdleSummary: String = "",
+    val bogomipsAndRev: String = "",
+    val nnapiAndOpenCl: String = "",
+    val coolingDevices: List<DetailSheetItem> = emptyList()
 )
 
 @Immutable
@@ -220,7 +254,12 @@ data class MemoryDetailInfo(
     val storageLifeA: String = "",
     val storageLifeB: String = "",
     val storagePreEol: String = "",
-    val externalSdCard: String = ""
+    val externalSdCard: String = "",
+    // Deep Memory/Storage extras (B10-B11, F2)
+    val psiSummary: String = "",
+    val vmTuningSummary: String = "",
+    val storageEncryptionDetail: String = "",
+    val dataInodesSummary: String = ""
 )
 
 @Immutable
@@ -245,7 +284,8 @@ data class MountEntry(
 @Immutable
 data class PartitionsMountsInfo(
     val partitions: List<PartitionEntry> = emptyList(),
-    val mounts: List<MountEntry> = emptyList()
+    val mounts: List<MountEntry> = emptyList(),
+    val superBreakdown: List<DetailSheetItem> = emptyList()
 )
 
 @Immutable
@@ -279,7 +319,13 @@ data class DriversHardwareInfo(
     val platformDrivers: List<BusDeviceEntry> = emptyList(),
     val kernelModules: List<BusDeviceEntry> = emptyList(),
     val inputDevices: List<BusDeviceEntry> = emptyList(),
-    val usbConnectedDevices: List<BusDeviceEntry> = emptyList()
+    val usbConnectedDevices: List<BusDeviceEntry> = emptyList(),
+    // Deep Driver/Bus/Security/USB-C extras (B15, D1, D11, E4, F3)
+    val securityHalSummary: String = "",
+    val biometricDetail: String = "",
+    val usbTypeCPortInfo: String = "",
+    val externalPeripherals: String = "",
+    val pcieSdioDevices: List<BusDeviceEntry> = emptyList()
 )
 
 @Immutable
@@ -313,7 +359,13 @@ data class DisplayMediaInfo(
     val widevineHdcp: String = "",
     val widevineSystemId: String = "",
     val clearKeySupported: String = "",
-    val codecs: List<CodecEntry> = emptyList()
+    val codecs: List<CodecEntry> = emptyList(),
+    // Deep Display/Audio/DRM/Decode extras (B12-B14, D8, E2)
+    val backlightAndColorMode: String = "",
+    val displayPipelineHwc: String = "",
+    val audioHardwareLatency: String = "",
+    val extraDrmSupport: String = "",
+    val videoDecodeMatrix: List<String> = emptyList()
 )
 
 @Immutable
@@ -337,7 +389,12 @@ data class BatteryHardwareDetail(
     val estimatedHealthPct: String = "",
     val cycleCount: String = "",
     val chargeSource: String = "",
-    val powerSupplyNodes: List<PowerSupplyNode> = emptyList()
+    val powerSupplyNodes: List<PowerSupplyNode> = emptyList(),
+    // Deep Battery extras (B16-B17, D14)
+    val livePowerWatts: String = "",
+    val fastChargeProtocol: String = "",
+    val vbusIbusReading: String = "",
+    val topWakelocks: List<DetailSheetItem> = emptyList()
 )
 
 @Immutable
@@ -365,7 +422,10 @@ data class CameraDetailEntry(
     val maxVideoResolution: String = "",
     val photoResolutions: List<String> = emptyList(),
     val rawResolutions: List<String> = emptyList(),
-    val highSpeedVideo: List<String> = emptyList()
+    val highSpeedVideo: List<String> = emptyList(),
+    val isoRange: String = "",
+    val exposureRange: String = "",
+    val videoStabilization: String = ""
 )
 
 @Immutable
@@ -408,7 +468,13 @@ data class ConnectivityDetailInfo(
     val bluetoothState: String = "",
     val bluetoothFeatures: List<String> = emptyList(),
     val bluetoothAudioCodecs: List<String> = emptyList(),
-    val gnssFeatures: List<String> = emptyList()
+    val gnssFeatures: List<String> = emptyList(),
+    // Deep Radio/Wi-Fi/BT/NFC extras (B18-B20, D12-D13)
+    val cellRadioDetail: String = "",
+    val volteVowifiStatus: String = "",
+    val wifiChannelDetail: String = "",
+    val nfcCapabilities: List<String> = emptyList(),
+    val networkInterfaces: List<DetailSheetItem> = emptyList()
 )
 
 @Immutable
@@ -420,6 +486,44 @@ data class CameraSensorsConnInfo(
 )
 
 @Immutable
+data class AppEntrySummary(
+    val packageName: String,
+    val appName: String,
+    val versionName: String,
+    val versionCode: Long,
+    val targetSdk: Int,
+    val minSdk: Int,
+    val isSystem: Boolean,
+    val isEnabled: Boolean,
+    val isDebuggable: Boolean,
+    val apkSizeBytes: Long,
+    val apkSizeReadable: String,
+    val splitCount: Int,
+    val primaryAbi: String,
+    val installerSource: String,
+    val firstInstallTime: Long,
+    val lastUpdateTime: Long
+)
+
+@Immutable
+data class AppDetailPayload(
+    val summary: AppEntrySummary,
+    val uid: Int,
+    val sourceDir: String,
+    val dataDir: String,
+    val signingSha256: String,
+    val signingIssuer: String,
+    val signingValidity: String,
+    val permissionsGranted: List<String>,
+    val permissionsDenied: List<String>,
+    val activities: List<String>,
+    val services: List<String>,
+    val receivers: List<String>,
+    val providers: List<String>,
+    val nativeLibs: List<String>
+)
+
+@Immutable
 data class DeviceInfoUiState(
     val selectedTab: DeviceInfoTab = DeviceInfoTab.IDENTITY,
     val searchQuery: String = "",
@@ -428,6 +532,7 @@ data class DeviceInfoUiState(
     val loadingTabs: Set<DeviceInfoTab> = emptySet(),
     val loadedTabs: Set<DeviceInfoTab> = emptySet(),
     val isIntegrityChecking: Boolean = false,
+    val isPublicIpLoading: Boolean = false,
     val identity: IdentityInfo = IdentityInfo(),
     val playIntegrity: PlayIntegrityReport = PlayIntegrityReport(),
     val system: SystemDetailInfo = SystemDetailInfo(),
@@ -438,6 +543,8 @@ data class DeviceInfoUiState(
     val displayMedia: DisplayMediaInfo = DisplayMediaInfo(),
     val battery: BatteryHardwareDetail = BatteryHardwareDetail(),
     val cameraSensorsConn: CameraSensorsConnInfo = CameraSensorsConnInfo(),
+    val installedApps: List<AppEntrySummary> = emptyList(),
+    val activeAppDetail: AppDetailPayload? = null,
     val activeLiveSensorKey: String? = null,
     val activeLiveSensorReading: String = "",
     val activeSheet: DetailSheetPayload? = null

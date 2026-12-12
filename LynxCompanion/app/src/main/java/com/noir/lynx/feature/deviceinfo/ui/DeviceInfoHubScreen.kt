@@ -56,6 +56,9 @@ fun DeviceInfoHubScreen(
     var partSubTab by rememberSaveable { mutableIntStateOf(0) }
     var physicalMountsOnly by rememberSaveable { mutableStateOf(true) }
     var camNetSubTab by rememberSaveable { mutableIntStateOf(0) }
+    var appSearchQuery by rememberSaveable { mutableStateOf("") }
+    var appFilterMode by rememberSaveable { mutableIntStateOf(0) }
+    var appSortMode by rememberSaveable { mutableIntStateOf(0) }
     var showExportSheet by remember { mutableStateOf(false) }
     var exportAsJson by remember { mutableStateOf(false) }
     var activeHardwareTest by remember { mutableStateOf<HardwareTestType?>(null) }
@@ -115,6 +118,12 @@ fun DeviceInfoHubScreen(
     }
     val onLaunchTestCb: (HardwareTestType) -> Unit = remember {
         { test -> activeHardwareTest = test }
+    }
+    val onFetchPublicIpCb: () -> Unit = remember(deviceInfoViewModel) {
+        { deviceInfoViewModel.fetchPublicIpOnDemand() }
+    }
+    val onSelectAppCb: (com.noir.lynx.feature.deviceinfo.model.AppEntrySummary) -> Unit = remember(deviceInfoViewModel, context) {
+        { app -> deviceInfoViewModel.openAppDetail(context, app) }
     }
 
     Column(
@@ -257,15 +266,18 @@ fun DeviceInfoHubScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = 6.dp, bottom = 128.dp)
             ) {
-                identityTabItems(state, context, onSelectTabCb, onRunIntegrityCb, onOpenSheetCb, notifyCopied)
+                identityTabItems(state, context, onSelectTabCb, onRunIntegrityCb, onFetchPublicIpCb, onOpenSheetCb, notifyCopied)
                 systemTabItems(state, onOpenSheetCb, notifyCopied)
                 socGpuTabItems(state, onOpenSheetCb, notifyCopied)
                 memoryTabItems(state, onOpenSheetCb, onLaunchTestCb, notifyCopied)
-                partitionsTabItems(state, partSubTab, { partSubTab = it }, physicalMountsOnly, { physicalMountsOnly = !physicalMountsOnly }, notifyCopied)
+                partitionsTabItems(state, partSubTab, { partSubTab = it }, physicalMountsOnly, { physicalMountsOnly = !physicalMountsOnly }, onOpenSheetCb, notifyCopied)
                 driversTabItems(state, onOpenSheetCb, notifyCopied)
                 displayMediaTabItems(state, onOpenSheetCb, onLaunchTestCb, notifyCopied)
                 batteryTabItems(state, onOpenSheetCb, notifyCopied)
                 cameraNetTabItems(state, camNetSubTab, { camNetSubTab = it }, onToggleLiveSensorCb, onOpenSheetCb, onLaunchTestCb, notifyCopied)
+                if (state.installedApps.isNotEmpty()) {
+                    appsInspectorTabItems(state.installedApps, state.searchQuery, appSearchQuery, { appSearchQuery = it }, appFilterMode, { appFilterMode = it }, appSortMode, { appSortMode = it }, onSelectAppCb)
+                }
             }
         } else {
             HorizontalPager(
@@ -305,6 +317,7 @@ fun DeviceInfoHubScreen(
                                 context = context,
                                 onSelectTab = onSelectTabCb,
                                 onRunPlayIntegrity = onRunIntegrityCb,
+                                onFetchPublicIp = onFetchPublicIpCb,
                                 onOpenSheet = onOpenSheetCb,
                                 onCopied = notifyCopied
                             )
@@ -317,6 +330,7 @@ fun DeviceInfoHubScreen(
                                 onSelectSub = { partSubTab = it },
                                 physicalOnly = physicalMountsOnly,
                                 onTogglePhysicalOnly = { physicalMountsOnly = !physicalMountsOnly },
+                                onOpenSheet = onOpenSheetCb,
                                 onCopied = notifyCopied
                             )
                             DeviceInfoTab.DRIVERS -> driversTabItems(state, onOpenSheetCb, notifyCopied)
@@ -330,6 +344,17 @@ fun DeviceInfoHubScreen(
                                 onOpenSheet = onOpenSheetCb,
                                 onLaunchTest = onLaunchTestCb,
                                 onCopied = notifyCopied
+                            )
+                            DeviceInfoTab.APPS -> appsInspectorTabItems(
+                                apps = state.installedApps,
+                                globalQuery = state.searchQuery,
+                                appSearchQuery = appSearchQuery,
+                                onAppSearchChange = { appSearchQuery = it },
+                                filterMode = appFilterMode,
+                                onFilterChange = { appFilterMode = it },
+                                sortMode = appSortMode,
+                                onSortChange = { appSortMode = it },
+                                onSelectApp = onSelectAppCb
                             )
                         }
                     }
@@ -347,11 +372,24 @@ fun DeviceInfoHubScreen(
         )
     }
 
+    // ── App Inspector Deep Detail Sheet ──
+    state.activeAppDetail?.let { detail ->
+        AppDetailBottomSheet(
+            detail = detail,
+            onDismiss = { deviceInfoViewModel.closeAppDetail() },
+            onOpenSubSheet = onOpenSheetCb,
+            onCopied = notifyCopied
+        )
+    }
+
     // ── Interactive Hardware Tests ──
     when (activeHardwareTest) {
         HardwareTestType.DEAD_PIXEL -> DeadPixelTestDialog(onDismiss = { activeHardwareTest = null })
         HardwareTestType.MULTI_TOUCH -> MultiTouchTestDialog(onDismiss = { activeHardwareTest = null })
+        HardwareTestType.TOUCH_RATE_HZ -> TouchSamplingRateDialog(onDismiss = { activeHardwareTest = null })
         HardwareTestType.HAPTIC_SPEAKER -> HapticAudioTestSheet(onDismiss = { activeHardwareTest = null })
+        HardwareTestType.MIC_EARPIECE_KEYS -> MicEarpieceKeysTestSheet(onDismiss = { activeHardwareTest = null })
+        HardwareTestType.COMPASS_LEVEL -> CompassLevelTestSheet(onDismiss = { activeHardwareTest = null })
         HardwareTestType.STORAGE_BENCH -> StorageSpeedTestSheet(onDismiss = { activeHardwareTest = null })
         HardwareTestType.GNSS_SATELLITES -> GnssSatelliteTestSheet(onDismiss = { activeHardwareTest = null })
         null -> Unit

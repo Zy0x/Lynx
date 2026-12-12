@@ -3,8 +3,11 @@ package com.noir.lynx.feature.deviceinfo.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Build
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -14,10 +17,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -67,9 +73,10 @@ fun M3SectionHeader(title: String, modifier: Modifier = Modifier) {
 
 /**
  * Atomic Material 3 Expressive Spec Row (1 Metric = 1 Clean Row, Zero Truncation).
- * Automatically uses clean horizontal alignment for concise values and vertical
- * full-wrap layout for long strings (fingerprint, cmdline, sysfs paths).
+ * - Copy to clipboard is strictly HOLD (long-press) to prevent accidental copies while scrolling/tapping.
+ * - Sensitive fields are masked/blurred by default; tap once to reveal, tap again to hide.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun M3AtomicSpecRow(
     label: String,
@@ -78,24 +85,50 @@ fun M3AtomicSpecRow(
     mono: Boolean = false,
     isDanger: Boolean = false,
     forceStacked: Boolean = false,
+    sensitive: Boolean = false,
+    globalPrivacyShield: Boolean = false,
     onCopied: (String) -> Unit
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val safeVal = value.ifBlank { "—" }
-    val stacked = forceStacked || safeVal.length > 24 || (label.length + safeVal.length) > 40 || safeVal.contains('\n')
+    val isSensitiveValue = sensitive && safeVal != "—"
+    var revealed by remember(label, globalPrivacyShield) { mutableStateOf(false) }
+    val isMasked = isSensitiveValue && (globalPrivacyShield || !revealed)
+    val displayVal = if (isMasked) "••••••••••••" else safeVal
+    val stacked = forceStacked || displayVal.length > 24 || (label.length + displayVal.length) > 40 || displayVal.contains('\n')
 
     val shape = m3RowShape(position)
+    val valueModifier = if (isMasked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        Modifier.blur(5.dp)
+    } else Modifier
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 1.dp)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainer, shape)
-            .clickable {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                copyToClipboard(context, label, safeVal, onCopied)
-            }
+            .combinedClickable(
+                onClick = {
+                    if (isSensitiveValue) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (globalPrivacyShield) {
+                            onCopied("Nonaktifkan Privacy Shield (ikon perisai) untuk melihat")
+                        } else {
+                            revealed = !revealed
+                        }
+                    }
+                },
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    if (isMasked) {
+                        onCopied("Ketuk dulu untuk membuka data sebelum menyalin")
+                    } else {
+                        copyToClipboard(context, label, safeVal, onCopied)
+                    }
+                }
+            )
     ) {
         if (!stacked) {
             Row(
@@ -112,14 +145,32 @@ fun M3AtomicSpecRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(end = 12.dp)
                 )
-                Text(
-                    text = safeVal,
-                    fontSize = if (mono) 12.5.sp else 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    fontFamily = if (mono) FontFamily.Monospace else FontFamily.Default,
-                    color = if (isDanger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.End
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = displayVal,
+                        fontSize = if (mono) 12.5.sp else 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFamily = if (mono || isMasked) FontFamily.Monospace else FontFamily.Default,
+                        color = when {
+                            isMasked -> MaterialTheme.colorScheme.onSurfaceVariant
+                            isDanger -> MaterialTheme.colorScheme.error
+                            else -> MaterialTheme.colorScheme.onSurface
+                        },
+                        textAlign = TextAlign.End,
+                        modifier = valueModifier
+                    )
+                    if (isSensitiveValue) {
+                        Icon(
+                            imageVector = if (isMasked) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                            contentDescription = if (isMasked) "Tampilkan" else "Sembunyikan",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
             }
         } else {
             Column(
@@ -129,19 +180,38 @@ fun M3AtomicSpecRow(
                     .padding(horizontal = 16.dp, vertical = 13.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (isSensitiveValue) {
+                        Icon(
+                            imageVector = if (isMasked) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                            contentDescription = if (isMasked) "Tampilkan" else "Sembunyikan",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
                 Text(
-                    text = label,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = safeVal,
+                    text = displayVal,
                     fontSize = if (mono) 12.5.sp else 14.sp,
                     lineHeight = if (mono) 18.sp else 20.sp,
                     fontWeight = FontWeight.Medium,
-                    fontFamily = if (mono) FontFamily.Monospace else FontFamily.Default,
-                    color = if (isDanger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                    softWrap = true
+                    fontFamily = if (mono || isMasked) FontFamily.Monospace else FontFamily.Default,
+                    color = when {
+                        isMasked -> MaterialTheme.colorScheme.onSurfaceVariant
+                        isDanger -> MaterialTheme.colorScheme.error
+                        else -> MaterialTheme.colorScheme.onSurface
+                    },
+                    softWrap = true,
+                    modifier = valueModifier
                 )
             }
         }
@@ -322,7 +392,7 @@ fun M3BentoQuickTile(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun M3DetailBottomSheet(
     payload: DetailSheetPayload,
@@ -430,15 +500,20 @@ fun M3DetailBottomSheet(
                             idx == filtered.lastIndex -> M3GroupPosition.LAST
                             else -> M3GroupPosition.MIDDLE
                         }
-                        Surface(
+                        val rowShape = m3RowShape(pos)
+                        val sheetHaptic = LocalHapticFeedback.current
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(m3RowShape(pos))
-                                .clickable {
-                                    copyToClipboard(context, item.label, item.value.ifBlank { item.label }, onCopied)
-                                },
-                            shape = m3RowShape(pos),
-                            color = MaterialTheme.colorScheme.surfaceContainer
+                                .clip(rowShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainer, rowShape)
+                                .combinedClickable(
+                                    onClick = {},
+                                    onLongClick = {
+                                        sheetHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        copyToClipboard(context, item.label, item.value.ifBlank { item.label }, onCopied)
+                                    }
+                                )
                         ) {
                             Column(
                                 modifier = Modifier
