@@ -99,10 +99,11 @@ object HardwareAndMediaProbe {
         // Single batched shell call using built-in ${d##*/} & `read -r` (zero basename/cat fork storms!)
         val db = DeviceInfoShell.execBatch(
             mapOf(
-                "i2c" to "for d in /sys/bus/i2c/devices/*; do [ -f \"\$d/name\" ] || continue; read -r n < \"\$d/name\" 2>/dev/null; drv=\$(readlink \"\$d/driver\" 2>/dev/null); echo \"\${d##*/}|\$n|\${drv##*/}\"; done 2>/dev/null",
+                "i2c" to "for d in /sys/bus/i2c/devices/*; do [ -f \"\$d/name\" ] || continue; read -r n < \"\$d/name\" 2>/dev/null; drv=\$(readlink \"\$d/driver\" 2>/dev/null); comp=\$(cat \"\$d/of_node/compatible\" 2>/dev/null | tr '\\0' ',' | cut -d',' -f1); echo \"\${d##*/}|\$n|\${drv##*/}|\$comp\"; done 2>/dev/null",
                 "spi" to "for d in /sys/bus/spi/devices/*; do [ -e \"\$d\" ] || continue; read -r m < \"\$d/modalias\" 2>/dev/null; drv=\$(readlink \"\$d/driver\" 2>/dev/null); echo \"\${d##*/}|\$m|\${drv##*/}\"; done 2>/dev/null",
                 "iio" to "for d in /sys/bus/iio/devices/iio:device*; do [ -e \"\$d\" ] || continue; read -r n < \"\$d/name\" 2>/dev/null; echo \"\${d##*/}|\$n\"; done 2>/dev/null",
                 "plat" to "ls /sys/bus/platform/drivers 2>/dev/null | head -n 120",
+                "plat_pwr" to "ls /sys/bus/platform/devices /sys/bus/spmi/devices 2>/dev/null | grep -iE 'pmic|mt63[0-9]|pm8[0-9]|pmk8[0-9]|pmi8[0-9]|gauge|bq27|max170|cw201|rt-pd|pd_adapter|flashlights_mt63' | head -n 40",
                 "mods" to "cat /proc/modules 2>/dev/null",
                 "input" to "cat /proc/bus/input/devices 2>/dev/null",
                 "sound" to "cat /proc/asound/cards 2>/dev/null; cat /proc/asound/card0/id 2>/dev/null",
@@ -118,10 +119,18 @@ object HardwareAndMediaProbe {
             val addr = p[0]
             val name = p[1].trim()
             val drv = p.getOrNull(2)?.trim().orEmpty()
+            val comp = p.getOrNull(3)?.trim().orEmpty()
+            val displayName = if (drv.isNotBlank() && !drv.equals(name, true) && !drv.startsWith("kd_camera", true) && drv != "MAINAF") {
+                "$drv ($name)"
+            } else name
+            val detailParts = buildList {
+                if (drv.isNotBlank()) add("Driver: $drv")
+                if (comp.isNotBlank()) add("OF: $comp")
+            }
             BusDeviceEntry(
-                name = name,
+                name = displayName,
                 busAddress = addr,
-                detail = if (drv.isNotBlank() && drv != name) "Driver: $drv" else "I2C Device ($addr)"
+                detail = detailParts.joinToString(" · ").ifBlank { "I2C Device ($addr)" }
             )
         }
 
@@ -266,10 +275,47 @@ object HardwareAndMediaProbe {
                 n.contains("sma130") || n.contains("es92") || n.contains("amp") || n.contains("pa_")
         }?.let { "${it.name} (${it.busAddress})" } ?: "Terintegrasi PMIC / Codec"
 
-        val pmicChip = i2cDevices.filter { it.name.contains("pmic", true) || it.name.contains("pmu", true) || it.name.contains("rt51", true) }
-            .joinToString(" · ") { "${it.name} (${it.busAddress})" }.ifBlank { rtcChip }
-        val chargerChip = i2cDevices.filter { it.name.contains("chg", true) || it.name.contains("rt97", true) || it.name.contains("bq25", true) || it.name.contains("smb", true) || it.name.contains("usb_type_c", true) }
-            .joinToString(" · ") { "${it.name} (${it.busAddress})" }.ifBlank { "—" }
+        // Detect Main PMIC (Platform/SPMI bus) + Sub-PMIC (I2C bus)
+        val platPwr = db["plat_pwr"].orEmpty().map { it.trim() }.filter { it.isNotBlank() }
+        val mainPmicNames = platPwr.mapNotNull { dev ->
+            val lower = dev.lowercase(Locale.US)
+            when {
+                lower.contains("mt63") && (lower.contains("pmic") || lower.contains("regulator") || lower.contains("snd")) -> {
+                    Regex("mt63\\d{2}", RegexOption.IGNORE_CASE).find(dev)?.value?.uppercase(Locale.US)?.let { "$it (Main PMIC)" }
+                }
+                lower.matches(Regex(".*(pm8\\d{3}|pmk8\\d{3}|pmi8\\d{3}).*")) -> {
+                    Regex("(pmk?i?8\\d{3}[a-z]?)", RegexOption.IGNORE_CASE).find(dev)?.value?.uppercase(Locale.US)?.let { "$it (SPMI PMIC)" }
+                }
+                lower.contains("flashlights_mt6370") -> "MT6370 (Sub-PMIC)"
+                else -> null
+            }
+        }.distinct()
+        val i2cPmics = i2cDevices.filter {
+            val n = it.name.lowercase(Locale.US)
+            n.contains("pmic") || n.contains("pmu") || n.contains("rt51") || n.contains("mt63") || n.contains("max77")
+        }.map { "${it.name} (${it.busAddress})" }
+        val pmicChip = (mainPmicNames + i2cPmics).distinct().joinToString(" · ").ifBlank { rtcChip }
+
+        // Detect ALL Charging ICs: Switching Charger, Direct Charge Pump, Fast-Charge Protocol IC, & USB Type-C PD
+        val i2cChargers = i2cDevices.filter {
+            val n = it.name.lowercase(Locale.US)
+            n.contains("chg") || n.contains("rt94") || n.contains("rt97") || n.contains("rfc_ta") ||
+                n.contains("bq25") || n.contains("smb") || n.contains("sc85") || n.contains("ln80") ||
+                n.contains("nu21") || n.contains("usb_type_c") || n.contains("tcpc") || n.contains("fusb302") ||
+                n.contains("hl71") || n.contains("sgm41")
+        }.map { "${it.name} (${it.busAddress})" }
+        val platPd = platPwr.filter { it.contains("rt-pd", true) || it.contains("pd_adapter", true) }
+            .map { "$it (PD)" }
+        val chargerChip = (i2cChargers + platPd).distinct().joinToString(" · ").ifBlank { "—" }
+
+        // Detect Fuel Gauge IC
+        val fuelGaugeChip = platPwr.firstOrNull {
+            val l = it.lowercase(Locale.US)
+            l.contains("gauge") || l.contains("bq27") || l.contains("max170") || l.contains("cw201")
+        } ?: i2cDevices.firstOrNull {
+            val l = it.name.lowercase(Locale.US)
+            l.contains("gauge") || l.contains("bq27") || l.contains("max170") || l.contains("cw201")
+        }?.let { "${it.name} (${it.busAddress})" } ?: "Terintegrasi PMIC"
         val hapticChip = i2cDevices.firstOrNull { it.name.contains("haptic", true) || it.name.contains("awinic", true) || it.name.contains("vib", true) }
             ?.let { "${it.name} (${it.busAddress})" }
             ?: "Vibrator Subsystem"
@@ -296,6 +342,7 @@ object HardwareAndMediaProbe {
             fingerprintChip = fpChip,
             pmicChip = pmicChip,
             chargerChip = chargerChip,
+            fuelGaugeChip = fuelGaugeChip,
             rtcChip = rtcChip,
             hapticChip = hapticChip,
             wlanBtChip = wlanChip,

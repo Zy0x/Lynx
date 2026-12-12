@@ -975,12 +975,14 @@ internal fun LazyListScope.driversTabItems(
 
     val pmicChips = dr.pmicChip.split(" · ").map { it.trim() }.filter { it.isNotBlank() && it != "—" }
     val chgChips = dr.chargerChip.split(" · ").map { it.trim() }.filter { it.isNotBlank() && it != "—" }
+    val fgChips = dr.fuelGaugeChip.split(" · ").map { it.trim() }.filter { it.isNotBlank() && it != "—" }
     val usbChips = dr.usbSummary.split(" · ").map { it.trim() }.filter { it.isNotBlank() && it != "—" }
-    if (state.searchQuery.isBlank() && (pmicChips.isNotEmpty() || chgChips.isNotEmpty() || usbChips.isNotEmpty())) {
+    if (state.searchQuery.isBlank() && (pmicChips.isNotEmpty() || chgChips.isNotEmpty() || fgChips.isNotEmpty() || usbChips.isNotEmpty())) {
         item(key = "drv_pwr_usb_hdr") { M3SectionHeader("Manajemen Daya, Charger & USB") }
         val chipSections = buildList {
-            if (pmicChips.isNotEmpty()) add("PMIC / Sub-PMIC" to pmicChips)
-            if (chgChips.isNotEmpty()) add("Charger / Type-C IC" to chgChips)
+            if (pmicChips.isNotEmpty()) add("PMIC & Sub-PMIC" to pmicChips)
+            if (chgChips.isNotEmpty()) add("Charger, Charge Pump & Type-C PD" to chgChips)
+            if (fgChips.isNotEmpty()) add("Fuel Gauge IC" to fgChips)
             if (usbChips.isNotEmpty()) add("USB Host & Gadget" to usbChips)
         }
         chipSections.forEachIndexed { idx, (label, list) ->

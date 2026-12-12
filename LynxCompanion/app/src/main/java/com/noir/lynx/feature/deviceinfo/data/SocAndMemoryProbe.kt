@@ -761,11 +761,33 @@ object SocAndMemoryProbe {
     }
 
     private fun detectPmicSummary(): String {
-        val i2c = DeviceInfoShell.execLines("for f in /sys/bus/i2c/devices/*/name; do cat \"\$f\" 2>/dev/null; done 2>/dev/null")
-            .filter { it.contains("pmic", true) || it.contains("mt63", true) || it.contains("pm8", true) || it.contains("pm6", true) || it.contains("rt51", true) }
-            .distinct()
-        val rtc = DeviceInfoShell.readFileDirectOrRoot("/sys/class/rtc/rtc0/name")
-        val combined = (i2c + listOfNotNull(rtc.takeIf { it.isNotBlank() })).distinct()
+        val batch = DeviceInfoShell.execBatch(
+            mapOf(
+                "plat" to "ls /sys/bus/platform/devices /sys/bus/spmi/devices 2>/dev/null | grep -iE 'mt63[0-9]|pm8[0-9]|pmk8[0-9]|pmi8[0-9]' | head -n 30",
+                "i2c" to "for d in /sys/bus/i2c/devices/*; do [ -f \"\$d/name\" ] || continue; read -r n < \"\$d/name\" 2>/dev/null; drv=\$(readlink \"\$d/driver\" 2>/dev/null); echo \"\$n|\${drv##*/}\"; done 2>/dev/null"
+            )
+        )
+        val mainPmics = batch["plat"].orEmpty().mapNotNull { dev ->
+            val lower = dev.lowercase(Locale.US)
+            when {
+                lower.contains("mt63") && (lower.contains("pmic") || lower.contains("regulator") || lower.contains("snd") || lower.contains("flashlights_mt6370")) ->
+                    Regex("mt63\\d{2}", RegexOption.IGNORE_CASE).find(dev)?.value?.uppercase(Locale.US)
+                lower.matches(Regex(".*(pm8\\d{3}|pmk8\\d{3}|pmi8\\d{3}).*")) ->
+                    Regex("(pmk?i?8\\d{3}[a-z]?)", RegexOption.IGNORE_CASE).find(dev)?.value?.uppercase(Locale.US)
+                else -> null
+            }
+        }.distinct()
+        val i2cPmics = batch["i2c"].orEmpty().mapNotNull { line ->
+            val p = line.split("|")
+            val n = p.getOrNull(0).orEmpty().trim()
+            val d = p.getOrNull(1).orEmpty().trim()
+            val chosen = if (d.isNotBlank() && !d.equals(n, true)) "$d ($n)" else n
+            val l = chosen.lowercase(Locale.US)
+            if (l.contains("pmic") || l.contains("pmu") || l.contains("rt51") || l.contains("rt94") || l.contains("rt97") || l.contains("mt63") || l.contains("pm8") || l.contains("bq25")) {
+                chosen
+            } else null
+        }.distinct()
+        val combined = (mainPmics + i2cPmics).distinct()
         return combined.joinToString(" · ").ifBlank { "Terintegrasi SoC" }
     }
 

@@ -264,6 +264,7 @@ data class DriversHardwareInfo(
     val fingerprintChip: String = "",
     val pmicChip: String = "",
     val chargerChip: String = "",
+    val fuelGaugeChip: String = "",
     val rtcChip: String = "",
     val hapticChip: String = "",
     val wlanBtChip: String = "",
