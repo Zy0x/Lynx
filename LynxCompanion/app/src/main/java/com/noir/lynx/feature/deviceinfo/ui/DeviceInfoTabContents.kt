@@ -158,8 +158,8 @@ internal fun LazyListScope.identityTabItems(
             }
         }
 
-        // Play Integrity & Hardware Attestation Card (STRICTLY ON-DEMAND!)
-        item(key = "id_play_integrity_hdr") { M3SectionHeader("Play Integrity & Hardware Attestation") }
+        // Key Attestation & Google CRL Audit Card (STRICTLY ON-DEMAND!)
+        item(key = "id_play_integrity_hdr") { M3SectionHeader("Key Attestation & Integritas Perangkat") }
         item(key = "id_play_integrity_card") {
             val semantic = LocalLynxSemanticColors.current
             Surface(
@@ -178,13 +178,13 @@ internal fun LazyListScope.identityTabItems(
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                             Text(
-                                text = if (ig.isChecked) "Verdict & Key Attestation" else "Pengecekan Play Integrity",
+                                text = if (ig.isChecked) "Audit KeyStore & Google CRL" else "Audit Keybox & Integritas",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = if (ig.isChecked) ig.securityLevel else "Tekan tombol untuk menjalankan audit KeyStore Attestation & sinyal integritas (anti-limit).",
+                                text = if (ig.isChecked) ig.securityLevel else "Tekan tombol untuk cek X.509 Key Attestation, Google CRL (revokasi keybox), & sinyal integritas (anti-limit).",
                                 fontSize = 12.sp,
                                 lineHeight = 17.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -224,10 +224,20 @@ internal fun LazyListScope.identityTabItems(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             listOf(
-                                Triple("Basic", ig.meetsBasic == true, semantic),
-                                Triple("Device", ig.meetsDevice == true, semantic),
-                                Triple("Strong", ig.meetsStrong == true, semantic)
-                            ).forEach { (tier, pass, sem) ->
+                                Triple("Keybox / CRL", ig.keyboxState, ig.keyboxLabel),
+                                Triple("Root of Trust", ig.rootOfTrustState, ig.rootOfTrustLabel),
+                                Triple("Lingkungan", ig.environmentState, ig.environmentLabel)
+                            ).forEach { (title, st, label) ->
+                                val tint = when (st) {
+                                    "PASS" -> semantic.safe
+                                    "FAIL" -> semantic.danger
+                                    else -> semantic.warn
+                                }
+                                val icon = when (st) {
+                                    "PASS" -> Icons.Default.Check
+                                    "FAIL" -> Icons.Default.Close
+                                    else -> Icons.Default.Warning
+                                }
                                 Surface(
                                     modifier = Modifier.weight(1f),
                                     shape = RoundedCornerShape(14.dp),
@@ -238,29 +248,60 @@ internal fun LazyListScope.identityTabItems(
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Text(
-                                            text = tier,
-                                            fontSize = 11.5.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            text = title,
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1
                                         )
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             Icon(
-                                                imageVector = if (pass) Icons.Default.Check else Icons.Default.Close,
+                                                imageVector = icon,
                                                 contentDescription = null,
-                                                tint = if (pass) sem.safe else sem.danger,
-                                                modifier = Modifier.size(14.dp)
+                                                tint = tint,
+                                                modifier = Modifier.size(13.dp)
                                             )
                                             Text(
-                                                text = if (pass) "Lulus" else "Gagal",
-                                                fontSize = 12.5.sp,
+                                                text = label,
+                                                fontSize = 11.5.sp,
+                                                lineHeight = 14.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = if (pass) sem.safe else sem.danger
+                                                color = tint,
+                                                maxLines = 2
                                             )
                                         }
                                     }
                                 }
+                            }
+                        }
+
+                        // Shortcut to official Play Store Check Integrity
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Verdict resmi MEETS_* ada di Play Store",
+                                fontSize = 11.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp)
+                            )
+                            TextButton(
+                                onClick = {
+                                    runCatching {
+                                        val intent = context.packageManager.getLaunchIntentForPackage("com.android.vending")
+                                        if (intent != null) {
+                                            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            context.startActivity(intent)
+                                        }
+                                    }
+                                },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text("Buka Play Store", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -269,6 +310,15 @@ internal fun LazyListScope.identityTabItems(
         }
 
         if (ig.isChecked) {
+            item(key = "id_pi_crl") {
+                M3AtomicSpecRow(
+                    label = "Google Attestation CRL",
+                    value = ig.crlStatus + if (ig.crlRevokedSerial.isNotBlank()) " (${ig.crlRevokedSerial})" else "",
+                    position = M3GroupPosition.MIDDLE,
+                    mono = true,
+                    onCopied = onCopied
+                )
+            }
             item(key = "id_pi_rot") {
                 M3AtomicSpecRow(
                     label = "Root of Trust Hardware",
@@ -296,8 +346,8 @@ internal fun LazyListScope.identityTabItems(
                     onClick = {
                         onOpenSheet(
                             DetailSheetPayload(
-                                title = "Forensik Play Integrity & Key Attestation",
-                                subtitle = "AndroidKeyStore X.509 OID 1.3.6.1.4.1.11129.2.1.17",
+                                title = "Forensik Key Attestation & Google CRL",
+                                subtitle = "AndroidKeyStore X.509 + android.googleapis.com/attestation/status",
                                 searchable = false,
                                 items = ig.forensicItems
                             )

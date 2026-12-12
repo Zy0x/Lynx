@@ -196,10 +196,11 @@ class DeviceInfoViewModel : ViewModel() {
                 put("socSpoofed", s.identity.isSpoofed)
                 put("fingerprint", s.identity.buildFingerprint)
                 if (s.playIntegrity.isChecked) {
-                    put("playIntegrity", JSONObject().apply {
-                        put("basic", s.playIntegrity.meetsBasic)
-                        put("device", s.playIntegrity.meetsDevice)
-                        put("strong", s.playIntegrity.meetsStrong)
+                    put("keyAttestation", JSONObject().apply {
+                        put("keybox", "${s.playIntegrity.keyboxState}: ${s.playIntegrity.keyboxLabel}")
+                        put("crlStatus", s.playIntegrity.crlStatus)
+                        put("rootOfTrust", "${s.playIntegrity.rootOfTrustState}: ${s.playIntegrity.rootOfTrustLabel}")
+                        put("environment", "${s.playIntegrity.environmentState}: ${s.playIntegrity.environmentLabel}")
                         put("securityLevel", s.playIntegrity.securityLevel)
                     })
                 }
@@ -219,7 +220,7 @@ class DeviceInfoViewModel : ViewModel() {
                 appendLine("- **SoC Ground Truth**: `${s.identity.socGroundTruth}`" + if (s.identity.isSpoofed) " (SPOOFED)" else "")
                 appendLine("- **Fingerprint**: `${s.identity.buildFingerprint}`")
                 if (s.playIntegrity.isChecked) {
-                    appendLine("- **Play Integrity**: Basic=${s.playIntegrity.meetsBasic}, Device=${s.playIntegrity.meetsDevice}, Strong=${s.playIntegrity.meetsStrong} (${s.playIntegrity.securityLevel})")
+                    appendLine("- **Key Attestation & CRL**: Keybox=${s.playIntegrity.keyboxLabel} (${s.playIntegrity.crlStatus}), RoT=${s.playIntegrity.rootOfTrustLabel}, Env=${s.playIntegrity.environmentLabel} (${s.playIntegrity.securityLevel})")
                 }
                 if (s.socGpu.openGl.renderer.isNotBlank()) {
                     appendLine("- **GPU**: ${s.socGpu.openGl.renderer} (${s.socGpu.openGl.version})")

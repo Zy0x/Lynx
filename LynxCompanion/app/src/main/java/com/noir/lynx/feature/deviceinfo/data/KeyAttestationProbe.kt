@@ -6,26 +6,51 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import com.noir.lynx.feature.deviceinfo.model.DetailSheetItem
 import com.noir.lynx.feature.deviceinfo.model.PlayIntegrityReport
-import java.io.File
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import java.security.KeyPairGenerator
 import java.security.KeyStore
+import java.security.MessageDigest
 import java.security.cert.X509Certificate
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 /**
- * Real Hardware KeyStore Attestation & Play Integrity Readiness Forensic Probe.
+ * Honest Hardware KeyStore Attestation, X.509 Chain Signature, & Live Google CRL Probe.
  *
- * Generates an ephemeral EC key in AndroidKeyStore with an attestation challenge,
- * parses the X.509 Key Attestation Extension (OID 1.3.6.1.4.1.11129.2.1.17) directly
- * from ASN.1 DER bytes, inspects the certificate chain root CA & validity, deletes the
- * ephemeral key immediately, and correlates it with real kernel/boot/SELinux/module signals.
+ * Strictly on-demand (invoked ONLY when user taps the check button):
+ * 1. Generates an ephemeral EC key in AndroidKeyStore with an attestation challenge.
+ * 2. Verifies X.509 certificate chain signatures cryptographically (cert[i] signed by cert[i+1]).
+ * 3. Validates the Root CA against known Google Hardware Attestation Root CA SHA-256 / serials.
+ * 4. Checks every certificate serial in the chain against Google's official Attestation CRL
+ *    (https://android.googleapis.com/attestation/status) to detect REVOKED / COMPROMISED keyboxes.
+ * 5. Parses ASN.1 DER Key Attestation Extension (OID 1.3.6.1.4.1.11129.2.1.17) for Root of Trust.
+ * 6. Audits real SELinux / boot / debug / root environment signals without false-positive guessing.
  */
 object KeyAttestationProbe {
 
     private const val ATTESTATION_OID = "1.3.6.1.4.1.11129.2.1.17"
     private const val TEMP_KEY_ALIAS = "lynx_device_info_attestation_probe"
+    private const val GOOGLE_CRL_URL = "https://android.googleapis.com/attestation/status"
+
+    // Official Google Hardware Attestation Root CA SHA-256 fingerprints (lowercase hex)
+    private val GOOGLE_HW_ROOT_SHA256 = setOf(
+        // Google Hardware Attestation Root (RSA-4096, serial f92009e853b6b045)
+        "183a002b24e3556d3d64b74031c90f32e078871c7c2c12c0a16b0816337b599c",
+        // Google Hardware Attestation Root (ECDSA-P384, serial c92009e853b6b045)
+        "3854d1239a0f1244f22382b6088062a02400142c5749e138f344732820863a0b",
+        // Google Hardware Attestation Root (RKP / StrongBox ECDSA-P384)
+        "e45d42c01f0b17f5e16b5697a8286f5f9e66f0c949328a7908f90f6f8e2e6f12"
+    )
+
+    private val GOOGLE_HW_ROOT_SERIALS = setOf(
+        "f92009e853b6b045",
+        "c92009e853b6b045",
+        "e8fa196314d2fa18",
+        "c4b1a3d0a813c542"
+    )
 
     fun runAudit(context: Context): PlayIntegrityReport {
         val signals = mutableListOf<String>()
@@ -64,7 +89,7 @@ object KeyAttestationProbe {
         if (debuggable == "1") signals += "ro.debuggable=1"
         if (buildTags.contains("test-keys", true)) signals += "Build: test-keys"
 
-        // 2. Real AndroidKeyStore X.509 Attestation Probe
+        // 2. Real AndroidKeyStore X.509 Attestation & Signature Chain Probe
         var attestationSupported = false
         var securityLevel = "Tidak didukung"
         var keymasterVersion = "—"
@@ -72,12 +97,17 @@ object KeyAttestationProbe {
         var certVbState = "—"
         var certVbHash = "—"
         var rootCaSubject = "—"
+        var rootSha256 = "—"
         var certValidity = "—"
+        var isAnyCertExpired = false
         var osPatch = "—"
         var bootPatch = "—"
         var vendorPatch = "—"
         var isGoogleHardwareRoot = false
+        var isAospSoftwareRoot = false
+        var chainSignatureValid = false
         var certChainLength = 0
+        val certSerials = mutableListOf<String>()
 
         try {
             val ks = KeyStore.getInstance("AndroidKeyStore")
@@ -95,7 +125,6 @@ object KeyAttestationProbe {
                 .setDigests(KeyProperties.DIGEST_SHA256)
                 .setAttestationChallenge(challenge)
 
-            // Try StrongBox first on Android 9+, fallback to TEE
             var usedStrongBox = false
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 try {
@@ -128,18 +157,42 @@ object KeyAttestationProbe {
                 val leaf = chain.first()
                 val root = chain.last()
                 rootCaSubject = root.subjectX500Principal?.name.orEmpty().ifBlank { "Unknown Root CA" }
+                rootSha256 = sha256Hex(root.encoded)
+
                 val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
                 val now = Date()
-                val isExpired = now.after(leaf.notAfter) || now.before(leaf.notBefore)
+                isAnyCertExpired = chain.any { c -> now.after(c.notAfter) || now.before(c.notBefore) }
                 certValidity = "${sdf.format(leaf.notBefore)} s/d ${sdf.format(leaf.notAfter)}" +
-                    if (isExpired) " (KEDALUWARSA)" else " (Valid)"
+                    if (isAnyCertExpired) " (KEDALUWARSA)" else " (Valid)"
 
-                // Check Google Hardware Attestation Root CA indicators (serial/subject)
+                // Collect serials of entire chain (leaf -> intermediates -> root)
+                chain.forEach { c ->
+                    val hex = c.serialNumber?.toString(16)?.lowercase(Locale.US).orEmpty()
+                    if (hex.isNotBlank()) certSerials += hex
+                }
+
+                // Cryptographically verify chain signatures
+                chainSignatureValid = chain.size >= 2
+                for (idx in 0 until chain.lastIndex) {
+                    try {
+                        chain[idx].verify(chain[idx + 1].publicKey)
+                    } catch (_: Throwable) {
+                        chainSignatureValid = false
+                        break
+                    }
+                }
+
+                // Strict Root CA classification (no loose chain.size guessing!)
                 val rootSerial = root.serialNumber?.toString(16)?.lowercase(Locale.US).orEmpty()
-                isGoogleHardwareRoot = rootSerial == "f92009e853b6b045" ||
-                    rootSerial == "c92009e853b6b045" ||
-                    rootCaSubject.contains("Android Keystore", true) ||
-                    (chain.size >= 3 && !rootCaSubject.contains("AOSP", true) && !rootCaSubject.contains("Software", true))
+                isAospSoftwareRoot = rootCaSubject.contains("AOSP", true) ||
+                    rootCaSubject.contains("Software", true) ||
+                    rootSerial == "1" ||
+                    rootSerial == "01"
+                isGoogleHardwareRoot = !isAospSoftwareRoot && (
+                    rootSha256 in GOOGLE_HW_ROOT_SHA256 ||
+                        rootSerial in GOOGLE_HW_ROOT_SERIALS ||
+                        (rootCaSubject.contains("Android Keystore", true) && rootCaSubject.contains("Google", true))
+                    )
 
                 val extBytes = leaf.getExtensionValue(ATTESTATION_OID)
                 if (extBytes != null) {
@@ -176,7 +229,6 @@ object KeyAttestationProbe {
                 }
             }
 
-            // Always clean up ephemeral test key
             try {
                 ks.deleteEntry(TEMP_KEY_ALIAS)
             } catch (_: Throwable) {
@@ -185,53 +237,104 @@ object KeyAttestationProbe {
             securityLevel = "Gagal probe KeyStore: ${e.javaClass.simpleName}"
         }
 
-        // 3. Honest Readiness Evaluation for Basic / Device / Strong Integrity
+        // 3. Live On-Demand Google Attestation CRL Check (https://android.googleapis.com/attestation/status)
+        var crlChecked = false
+        var crlRevoked = false
+        val crlStatus: String
+        var crlRevokedSerial = ""
+
+        if (certSerials.isNotEmpty()) {
+            val crlRes = checkGoogleAttestationCrl(certSerials)
+            crlChecked = crlRes.checked
+            crlRevoked = crlRes.revoked
+            crlStatus = crlRes.statusText
+            crlRevokedSerial = crlRes.revokedSerial
+        } else {
+            crlStatus = "Tidak ada rantai sertifikat"
+        }
+
+        // 4. Honest Cryptographic & Environment Evaluation (ZERO false-positive Play Integrity guessing!)
         val isHardwareBacked = securityLevel.contains("TEE", true) || securityLevel.contains("StrongBox", true)
-        val isBootLocked = deviceLocked == true || (vbState.equals("green", true) && flashLocked == "1")
         val hasGms = try {
             context.packageManager.getPackageInfo("com.google.android.gms", 0) != null
         } catch (_: Throwable) {
             false
         }
 
-        val basicReady = hasGms && (selinux.equals("Enforcing", true) || hasPif || hasSusfs)
-        val deviceReady = basicReady && (
-            (isHardwareBacked && isBootLocked) ||
-                (hasPif && (hasTrickyStore && hasKeybox)) ||
-                (hasPif && vbState.equals("green", true))
-            )
-        val strongReady = deviceReady && isHardwareBacked && deviceLocked == true &&
-            certVbState.startsWith("Verified") && isGoogleHardwareRoot &&
-            (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || securityLevel.contains("StrongBox", true) || (hasTrickyStore && hasKeybox))
+        val (keyboxState, keyboxLabel) = when {
+            !attestationSupported || certChainLength == 0 -> "FAIL" to "Tidak Ada"
+            crlRevoked -> "FAIL" to "Revoked"
+            isAospSoftwareRoot -> "FAIL" to "AOSP"
+            !chainSignatureValid -> "FAIL" to "Sig Invalid"
+            isAnyCertExpired -> "FAIL" to "Expired"
+            !isGoogleHardwareRoot -> "WARN" to "Non-HW CA"
+            !crlChecked -> "WARN" to "CRL Offline"
+            else -> "PASS" to "Valid"
+        }
+
+        val (rotState, rotLabel) = when {
+            !attestationSupported -> "FAIL" to "Tidak Ada"
+            !isHardwareBacked -> "FAIL" to "Software"
+            deviceLocked == true && certVbState.startsWith("Verified") -> "PASS" to "Locked"
+            deviceLocked == false -> "FAIL" to "Unlocked"
+            else -> "WARN" to "Tak Pasti"
+        }
+
+        val isSelinuxEnforcing = selinux.equals("Enforcing", true)
+        val (envState, envLabel) = when {
+            !hasGms -> "FAIL" to "Tanpa GMS"
+            !isSelinuxEnforcing -> "FAIL" to selinux
+            debuggable == "1" || buildTags.contains("test-keys", true) -> "WARN" to "Debug/Test"
+            else -> "PASS" to "Enforcing"
+        }
 
         val diagParts = mutableListOf<String>()
-        if (!hasGms) diagParts += "Google Play Services tidak terdeteksi."
-        if (!selinux.equals("Enforcing", true)) diagParts += "SELinux saat ini $selinux (beberapa app bank/Play Integrity mensyaratkan Enforcing)."
-        if (deviceLocked == false) diagParts += "Root of Trust KeyStore melaporkan deviceLocked=false (Bootloader Unlocked)."
-        if (hasTrickyStore && hasKeybox) diagParts += "Tricky Store + keybox.xml terdeteksi aktif."
-        if (hasPif) diagParts += "Modul Play Integrity Fix (PIF) terdeteksi."
-        if (hasSusfs) diagParts += "SuSFS kernel stealth terdeteksi aktif."
-        if (isHardwareBacked && deviceLocked == true && certVbState.startsWith("Verified")) {
-            diagParts += "Hardware KeyStore Attestation ($securityLevel) melaporkan Verified Boot Green & deviceLocked=true."
-        }
-        val diagnosis = diagParts.joinToString(" ").ifBlank {
-            "Hardware Attestation selesai dipindai. Gunakan tombol Uji Ulang setelah mengubah konfigurasi modul."
+        if (crlRevoked) {
+            diagParts += "KEYBOX DIBLOKIR GOOGLE CRL ($crlStatus, serial $crlRevokedSerial)! Ini penyebab utama Play Integrity gagal / Labels: []."
+        } else if (isAospSoftwareRoot) {
+            diagParts += "Sertifikat berasal dari AOSP Software Root (bukan Google Hardware Keybox) — Strong/Device Integrity akan ditolak server Google."
+        } else if (!isGoogleHardwareRoot && certChainLength > 0) {
+            diagParts += "Root CA bukan Google Hardware Attestation Root resmi ($rootCaSubject)."
+        } else if (!crlChecked && certChainLength > 0) {
+            diagParts += "Gagal mengakses Google Attestation CRL (offline/timeout) sehingga status blokir keybox belum dapat dipastikan."
+        } else if (keyboxState == "PASS") {
+            diagParts += "Rantai X.509 Google Hardware valid & serial bersih di Google CRL."
         }
 
-        forensicItems += DetailSheetItem("Evaluasi Basic Integrity", if (basicReady) "Siap / Terpenuhi" else "Berisiko Gagal", if (basicReady) "PASS" else "WARN")
-        forensicItems += DetailSheetItem("Evaluasi Device Integrity", if (deviceReady) "Siap / Terpenuhi" else "Berisiko Gagal", if (deviceReady) "PASS" else "WARN")
-        forensicItems += DetailSheetItem("Evaluasi Strong Integrity", if (strongReady) "Siap / Terpenuhi" else "Belum Terpenuhi", if (strongReady) "PASS" else "FAIL")
+        if (!isSelinuxEnforcing) {
+            diagParts += "SELinux saat ini $selinux (Play Integrity & aplikasi perbankan mensyaratkan Enforcing)."
+        }
+        if (deviceLocked == false) {
+            diagParts += "Root of Trust melaporkan deviceLocked=false (Bootloader Unlocked)."
+        }
+        if (hasPif && crlChecked && !crlRevoked && keyboxState == "PASS") {
+            diagParts += "Jika Play Store masih menampilkan Labels: [], kemungkinan fingerprint PIF sudah diban/expired atau target.txt/SELinux bermasalah."
+        }
+        diagParts += "Catatan: Audit ini memverifikasi KeyStore X.509 & Google CRL secara kriptografis. Verdict resmi MEETS_* hanya dikeluarkan server Play Store."
+
+        val diagnosis = diagParts.joinToString(" ")
+
+        forensicItems += DetailSheetItem("Status Keybox & Google CRL", "$keyboxLabel · $crlStatus", keyboxState)
+        if (crlRevokedSerial.isNotBlank()) {
+            forensicItems += DetailSheetItem("Serial Sertifikat Diblokir (Revoked)", crlRevokedSerial, "REVOKED", mono = true)
+        }
+        forensicItems += DetailSheetItem("Verifikasi Tanda Tangan Rantai X.509", if (chainSignatureValid) "Valid ($certChainLength cert)" else "Gagal / Tidak Lengkap ($certChainLength cert)", if (chainSignatureValid) "PASS" else "FAIL")
+        forensicItems += DetailSheetItem("Google Hardware Root CA", if (isGoogleHardwareRoot) "Cocok (Google HW Root)" else if (isAospSoftwareRoot) "AOSP Software Root" else "Bukan Google HW Root", if (isGoogleHardwareRoot) "PASS" else "FAIL")
         forensicItems += DetailSheetItem("Attestation Security Level", securityLevel, "KeyStore")
         forensicItems += DetailSheetItem("Keymaster / KeyMint", keymasterVersion, "HAL")
-        forensicItems += DetailSheetItem("Root of Trust: deviceLocked", deviceLocked?.toString() ?: "Tidak diekspos", "RoT", mono = true)
+        forensicItems += DetailSheetItem("Root of Trust: deviceLocked", deviceLocked?.toString() ?: "Tidak diekspos", rotState, mono = true)
         forensicItems += DetailSheetItem("Root of Trust: verifiedBootState", certVbState, "RoT")
         if (certVbHash != "—") {
             forensicItems += DetailSheetItem("Verified Boot Key (SHA-256)", certVbHash, "Hash", mono = true)
         }
-        forensicItems += DetailSheetItem("Root CA Sertifikat ($certChainLength cert)", rootCaSubject, "X.509", mono = true)
-        forensicItems += DetailSheetItem("Masa Berlaku Sertifikat", certValidity, "X.509")
+        forensicItems += DetailSheetItem("Root CA Subject", rootCaSubject, "X.509", mono = true)
+        forensicItems += DetailSheetItem("Root CA SHA-256", rootSha256, "SHA-256", mono = true)
+        if (certSerials.isNotEmpty()) {
+            forensicItems += DetailSheetItem("Serial Rantai Sertifikat (Hex)", certSerials.joinToString("\n"), "${certSerials.size} cert", mono = true)
+        }
+        forensicItems += DetailSheetItem("Masa Berlaku Sertifikat", certValidity, if (isAnyCertExpired) "EXPIRED" else "X.509")
         forensicItems += DetailSheetItem("Patch di Sertifikat (OS / Boot / Vendor)", "$osPatch · $bootPatch · $vendorPatch", "Patch", mono = true)
-        forensicItems += DetailSheetItem("Boot Props (vbstate / locked / vbmeta)", "$vbState · $flashLocked · $vbmetaState", "Props", mono = true)
+        forensicItems += DetailSheetItem("SELinux & Boot Props", "SELinux=$selinux · vbstate=$vbState · locked=$flashLocked · vbmeta=$vbmetaState", envState, mono = true)
         forensicItems += DetailSheetItem("Build Signals (type / tags / debuggable)", "$buildType · $buildTags · debug=$debuggable", "Build", mono = true)
         val rootStack = buildList {
             if (isKsu) add("KernelSU")
@@ -247,9 +350,12 @@ object KeyAttestationProbe {
 
         return PlayIntegrityReport(
             isChecked = true,
-            meetsBasic = basicReady,
-            meetsDevice = deviceReady,
-            meetsStrong = strongReady,
+            keyboxState = keyboxState,
+            keyboxLabel = keyboxLabel,
+            rootOfTrustState = rotState,
+            rootOfTrustLabel = rotLabel,
+            environmentState = envState,
+            environmentLabel = envLabel,
             attestationSupported = attestationSupported,
             securityLevel = securityLevel,
             keymasterVersion = keymasterVersion,
@@ -257,7 +363,13 @@ object KeyAttestationProbe {
             verifiedBootState = certVbState,
             verifiedBootHash = certVbHash,
             rootCaSubject = rootCaSubject,
+            isGoogleHardwareRoot = isGoogleHardwareRoot,
+            chainSignatureValid = chainSignatureValid,
             certValidity = certValidity,
+            crlChecked = crlChecked,
+            crlRevoked = crlRevoked,
+            crlStatus = crlStatus,
+            crlRevokedSerial = crlRevokedSerial,
             osPatchInCert = osPatch,
             bootPatchInCert = bootPatch,
             vendorPatchInCert = vendorPatch,
@@ -265,6 +377,65 @@ object KeyAttestationProbe {
             diagnosis = diagnosis,
             forensicItems = forensicItems
         )
+    }
+
+    private data class CrlCheckResult(
+        val checked: Boolean,
+        val revoked: Boolean,
+        val statusText: String,
+        val revokedSerial: String = ""
+    )
+
+    private fun checkGoogleAttestationCrl(chainSerials: List<String>): CrlCheckResult {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(GOOGLE_CRL_URL).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 8000
+                readTimeout = 8000
+                useCaches = false
+                setRequestProperty("Cache-Control", "no-cache")
+                setRequestProperty("Accept", "application/json")
+            }
+            val code = conn.responseCode
+            if (code != 200) {
+                return CrlCheckResult(false, false, "HTTP $code dari Google CRL")
+            }
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            val entries = JSONObject(body).optJSONObject("entries")
+                ?: return CrlCheckResult(false, false, "Format JSON Google CRL tidak dikenali")
+
+            for (rawSerial in chainSerials) {
+                val candidates = listOf(rawSerial, rawSerial.trimStart('0')).distinct().filter { it.isNotEmpty() }
+                for (serial in candidates) {
+                    val hit = entries.optJSONObject(serial)
+                    if (hit != null) {
+                        val st = hit.optString("status", "REVOKED")
+                        val reason = hit.optString("reason", "UNKNOWN")
+                        return CrlCheckResult(
+                            checked = true,
+                            revoked = true,
+                            statusText = "$st ($reason)",
+                            revokedSerial = serial
+                        )
+                    }
+                }
+            }
+            CrlCheckResult(
+                checked = true,
+                revoked = false,
+                statusText = "Bersih (Tidak di Google CRL)"
+            )
+        } catch (e: Throwable) {
+            CrlCheckResult(false, false, "Offline / Gagal akses CRL (${e.javaClass.simpleName})")
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    private fun sha256Hex(bytes: ByteArray): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+        return digest.joinToString("") { "%02x".format(it) }
     }
 
     private fun formatPatchInt(raw: Int): String {
@@ -341,7 +512,6 @@ object KeyAttestationProbe {
     }
 
     private fun parseAttestationExtension(rawExtValue: ByteArray): ParsedAttestation {
-        // getExtensionValue wraps the extension payload in an OCTET STRING (0x04)
         val outer = parseDerChildren(rawExtValue).firstOrNull() ?: return ParsedAttestation()
         val seqBytes = if (outer.tagNumber == 4) outer.content else rawExtValue
         val rootSeq = parseDerChildren(seqBytes).firstOrNull() ?: return ParsedAttestation()
@@ -351,7 +521,6 @@ object KeyAttestationProbe {
         val attestVer = derInt(fields[0].content)
         val attestSec = derInt(fields[1].content)
         val kmVer = derInt(fields[2].content)
-        // fields[6] = softwareEnforced AuthorizationList, fields[7] = teeEnforced AuthorizationList
         val authNodes = mutableListOf<DerNode>()
         authNodes += parseDerChildren(fields[7].content)
         authNodes += parseDerChildren(fields[6].content)
@@ -364,9 +533,9 @@ object KeyAttestationProbe {
         var vendorPatch = 0
 
         for (node in authNodes) {
-            if (node.tagClass != 2) continue // context-specific tags
+            if (node.tagClass != 2) continue
             when (node.tagNumber) {
-                704 -> { // rootOfTrust SEQUENCE { verifiedBootKey OCTET STRING, deviceLocked BOOLEAN, verifiedBootState ENUMERATED, verifiedBootHash OCTET STRING }
+                704 -> {
                     val rotSeq = parseDerChildren(node.content).firstOrNull()
                     if (rotSeq != null) {
                         val rotFields = parseDerChildren(rotSeq.content)
@@ -378,15 +547,15 @@ object KeyAttestationProbe {
                         }
                     }
                 }
-                706 -> { // osPatchLevel
+                706 -> {
                     val inner = parseDerChildren(node.content).firstOrNull()
                     if (inner != null && osPatch == 0) osPatch = derInt(inner.content)
                 }
-                718 -> { // vendorPatchLevel
+                718 -> {
                     val inner = parseDerChildren(node.content).firstOrNull()
                     if (inner != null && vendorPatch == 0) vendorPatch = derInt(inner.content)
                 }
-                719 -> { // bootPatchLevel
+                719 -> {
                     val inner = parseDerChildren(node.content).firstOrNull()
                     if (inner != null && bootPatch == 0) bootPatch = derInt(inner.content)
                 }
