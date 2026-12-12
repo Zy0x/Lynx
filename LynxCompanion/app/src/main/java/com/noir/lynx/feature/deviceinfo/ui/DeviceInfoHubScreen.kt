@@ -31,6 +31,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.noir.lynx.designsystem.theme.LocalLynxSnackbar
 import com.noir.lynx.designsystem.theme.rememberFluidFlingBehavior
 import com.noir.lynx.feature.deviceinfo.model.DeviceInfoTab
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -57,6 +58,7 @@ fun DeviceInfoHubScreen(
     var camNetSubTab by rememberSaveable { mutableIntStateOf(0) }
     var showExportSheet by remember { mutableStateOf(false) }
     var exportAsJson by remember { mutableStateOf(false) }
+    var activeHardwareTest by remember { mutableStateOf<HardwareTestType?>(null) }
 
     // Initial load + silent background prefetch of all remaining hardware tabs (Play Integrity stays strictly on-demand!)
     LaunchedEffect(Unit) {
@@ -74,6 +76,16 @@ fun DeviceInfoHubScreen(
         }
         val scrollTarget = (pagerState.currentPage - 1).coerceAtLeast(0)
         tabStripState.animateScrollToItem(scrollTarget)
+    }
+
+    // Live auto-refresh (<1ms, zero root shell) while user is actively viewing Tab Baterai
+    LaunchedEffect(pagerState.currentPage) {
+        if (tabs[pagerState.currentPage] == DeviceInfoTab.BATTERY) {
+            while (true) {
+                delay(2000L)
+                deviceInfoViewModel.refreshBatteryLive(context)
+            }
+        }
     }
 
     DisposableEffect(Unit) {
@@ -100,6 +112,9 @@ fun DeviceInfoHubScreen(
     val onOpenSheetCb = remember(deviceInfoViewModel) { deviceInfoViewModel::openSheet }
     val onToggleLiveSensorCb: (Int) -> Unit = remember(deviceInfoViewModel, context) {
         { type -> deviceInfoViewModel.toggleLiveSensor(context, type) }
+    }
+    val onLaunchTestCb: (HardwareTestType) -> Unit = remember {
+        { test -> activeHardwareTest = test }
     }
 
     Column(
@@ -248,7 +263,7 @@ fun DeviceInfoHubScreen(
                 memoryTabItems(state, onOpenSheetCb, notifyCopied)
                 partitionsTabItems(state, partSubTab, { partSubTab = it }, physicalMountsOnly, { physicalMountsOnly = !physicalMountsOnly }, notifyCopied)
                 driversTabItems(state, onOpenSheetCb, notifyCopied)
-                displayMediaTabItems(state, onOpenSheetCb, notifyCopied)
+                displayMediaTabItems(state, onOpenSheetCb, onLaunchTestCb, notifyCopied)
                 batteryTabItems(state, onOpenSheetCb, notifyCopied)
                 cameraNetTabItems(state, camNetSubTab, { camNetSubTab = it }, onToggleLiveSensorCb, onOpenSheetCb, notifyCopied)
             }
@@ -305,7 +320,7 @@ fun DeviceInfoHubScreen(
                                 onCopied = notifyCopied
                             )
                             DeviceInfoTab.DRIVERS -> driversTabItems(state, onOpenSheetCb, notifyCopied)
-                            DeviceInfoTab.DISPLAY_MEDIA -> displayMediaTabItems(state, onOpenSheetCb, notifyCopied)
+                            DeviceInfoTab.DISPLAY_MEDIA -> displayMediaTabItems(state, onOpenSheetCb, onLaunchTestCb, notifyCopied)
                             DeviceInfoTab.BATTERY -> batteryTabItems(state, onOpenSheetCb, notifyCopied)
                             DeviceInfoTab.CAMERA_NET -> cameraNetTabItems(
                                 state = state,
@@ -329,6 +344,14 @@ fun DeviceInfoHubScreen(
             onDismiss = { deviceInfoViewModel.closeSheet() },
             onCopied = notifyCopied
         )
+    }
+
+    // ── Interactive Hardware Tests ──
+    when (activeHardwareTest) {
+        HardwareTestType.DEAD_PIXEL -> DeadPixelTestDialog(onDismiss = { activeHardwareTest = null })
+        HardwareTestType.MULTI_TOUCH -> MultiTouchTestDialog(onDismiss = { activeHardwareTest = null })
+        HardwareTestType.HAPTIC_SPEAKER -> HapticAudioTestSheet(onDismiss = { activeHardwareTest = null })
+        null -> Unit
     }
 
     // ── Export Snapshot ModalBottomSheet ──

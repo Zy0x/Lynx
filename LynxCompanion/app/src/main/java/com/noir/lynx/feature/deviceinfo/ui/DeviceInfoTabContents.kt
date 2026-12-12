@@ -474,6 +474,8 @@ internal fun LazyListScope.systemTabItems(
             SpecEntry("Kernel Version (/proc/version)", sys.kernelVersionFull, mono = true),
             SpecEntry("SELinux Mode", sys.selinuxMode),
             SpecEntry("Verified Boot State", sys.verifiedBootState),
+            SpecEntry("DM-Verity Mode", sys.dmVerityMode),
+            SpecEntry("AVB VBMeta Digest", sys.vbmetaDigest, mono = true),
             SpecEntry("Lingkungan Root", sys.rootEnvironment),
             SpecEntry("BusyBox", sys.busyboxInfo, mono = true),
             SpecEntry("Java VM (ART)", sys.javaVm),
@@ -941,13 +943,14 @@ internal fun LazyListScope.driversTabItems(
             SpecEntry("Touchscreen IC", dr.touchChip),
             SpecEntry("Node Driver Touch", dr.touchNode, mono = true),
             SpecEntry("Audio Sound Card", dr.audioSoundCard),
+            SpecEntry("Audio PA / Smart Amp", dr.audioAmpChip),
             SpecEntry("Fingerprint Sensor IC", dr.fingerprintChip),
             SpecEntry("Real-Time Clock (RTC)", dr.rtcChip, mono = true),
             SpecEntry("Haptic / Vibrator", dr.hapticChip),
             SpecEntry("WLAN / Bluetooth Chip", dr.wlanBtChip),
             SpecEntry("NFC Controller", dr.nfcChip),
-            SpecEntry("Ultra-Wideband (UWB)", if (dr.uwbIrSupport.contains("UWB: Didukung")) "Didukung" else "Tidak"),
-            SpecEntry("Infrared (IR Blaster)", if (dr.uwbIrSupport.contains("IR Blaster: Didukung")) "Didukung" else "Tidak"),
+            SpecEntry("Ultra-Wideband (UWB)", if (dr.hasUwb) "Didukung" else "Tidak"),
+            SpecEntry("Infrared (IR Blaster)", if (dr.hasIrBlaster) "Didukung" else "Tidak"),
             SpecEntry("OEM Project Info", dr.oemProjectInfo)
         ),
         query = state.searchQuery,
@@ -1055,6 +1058,7 @@ internal fun LazyListScope.driversTabItems(
 internal fun LazyListScope.displayMediaTabItems(
     state: DeviceInfoUiState,
     onOpenSheet: (DetailSheetPayload) -> Unit,
+    onLaunchTest: (HardwareTestType) -> Unit,
     onCopied: (String) -> Unit
 ) {
     val dm = state.displayMedia
@@ -1143,6 +1147,37 @@ internal fun LazyListScope.displayMediaTabItems(
                 )
             }
         )
+    }
+
+    if (state.searchQuery.isBlank() || "tes test dead pixel multi touch haptic speaker".contains(state.searchQuery.lowercase())) {
+        item(key = "disp_hw_tests_hdr") { M3SectionHeader("Tes Hardware Interaktif") }
+        item(key = "disp_test_pixel") {
+            M3DrillDownRow(
+                title = "Dead Pixel & Keseragaman Warna",
+                subtitle = "Layar penuh RGB, Putih, Hitam OLED, Abu-abu 50% & Gradien",
+                trailingText = "Mulai",
+                position = M3GroupPosition.FIRST,
+                onClick = { onLaunchTest(HardwareTestType.DEAD_PIXEL) }
+            )
+        }
+        item(key = "disp_test_touch") {
+            M3DrillDownRow(
+                title = "Multi-Touch Tester",
+                subtitle = "Uji jumlah jari simultan maksimal & koordinat sentuh real-time",
+                trailingText = "Mulai",
+                position = M3GroupPosition.MIDDLE,
+                onClick = { onLaunchTest(HardwareTestType.MULTI_TOUCH) }
+            )
+        }
+        item(key = "disp_test_haptic") {
+            M3DrillDownRow(
+                title = "Tes Haptic & Speaker Stereo",
+                subtitle = "Uji pola motor getar & nada 440 Hz kanal Kiri / Stereo / Kanan",
+                trailingText = "Mulai",
+                position = M3GroupPosition.LAST,
+                onClick = { onLaunchTest(HardwareTestType.HAPTIC_SPEAKER) }
+            )
+        }
     }
 }
 
@@ -1260,21 +1295,39 @@ internal fun LazyListScope.cameraNetTabItems(
                     trailingText = "Detail",
                     position = pos,
                     onClick = {
-                        val items = listOf(
-                            DetailSheetItem("Sensor Hardware IC", cam.kernelSensorIc, "Kernel", mono = true),
-                            DetailSheetItem("Aperture", cam.aperture),
-                            DetailSheetItem("Focal Length", "${cam.focalLength} (${cam.focal35mm})"),
-                            DetailSheetItem("Field of View (View Angle)", cam.fovDegrees),
-                            DetailSheetItem("Optical Format", cam.opticalFormat),
-                            DetailSheetItem("Sensor Physical Size", cam.sensorSizeMm),
-                            DetailSheetItem("Pixel Array & Pitch", "${cam.pixelArray} · ${cam.pixelPitchUm}"),
-                            DetailSheetItem("Crop Factor & Max Zoom", "${cam.cropFactor} · ${cam.maxDigitalZoom}"),
-                            DetailSheetItem("Color Filter & HW Level", "${cam.colorFilter} · ${cam.hardwareLevel}"),
-                            DetailSheetItem("Target FPS Ranges", cam.fpsRanges),
-                            DetailSheetItem("Focus Modes (AF)", cam.afModes.joinToString(", ")),
-                            DetailSheetItem("Kapabilitas", cam.capabilities.joinToString(", "))
-                        )
-                        onOpenSheet(DetailSheetPayload(cam.title, "Dump CameraCharacteristics lengkap", false, items))
+                        val items = buildList {
+                            add(DetailSheetItem("Sensor Hardware IC", cam.kernelSensorIc, "Kernel", mono = true))
+                            add(DetailSheetItem("Aperture", cam.aperture))
+                            add(DetailSheetItem("Focal Length", cam.focalLength))
+                            add(DetailSheetItem("Ekuivalen 35mm", cam.focal35mm))
+                            add(DetailSheetItem("Field of View (View Angle)", cam.fovDegrees))
+                            add(DetailSheetItem("Optical Format", cam.opticalFormat))
+                            add(DetailSheetItem("Sensor Physical Size", cam.sensorSizeMm))
+                            add(DetailSheetItem("Pixel Array", cam.pixelArray, mono = true))
+                            add(DetailSheetItem("Pixel Pitch", cam.pixelPitchUm))
+                            add(DetailSheetItem("Crop Factor", cam.cropFactor))
+                            add(DetailSheetItem("Max Digital Zoom", cam.maxDigitalZoom))
+                            add(DetailSheetItem("Color Filter Arrangement", cam.colorFilter))
+                            add(DetailSheetItem("Camera2 Hardware Level", cam.hardwareLevel))
+                            add(DetailSheetItem("Resolusi Video Maks", cam.maxVideoResolution, mono = true))
+                            if (cam.photoResolutions.isNotEmpty()) {
+                                add(DetailSheetItem("Resolusi Foto (JPEG)", cam.photoResolutions.joinToString("\n"), "${cam.photoResolutions.size} mode", mono = true))
+                            }
+                            if (cam.rawResolutions.isNotEmpty()) {
+                                add(DetailSheetItem("Resolusi RAW / DNG", cam.rawResolutions.joinToString("\n"), "RAW", mono = true))
+                            }
+                            if (cam.highSpeedVideo.isNotEmpty()) {
+                                add(DetailSheetItem("High-Speed Slow-Mo Video", cam.highSpeedVideo.joinToString("\n"), "Slow-Mo", mono = true))
+                            }
+                            add(DetailSheetItem("Target FPS Ranges", cam.fpsRanges, mono = true))
+                            if (cam.afModes.isNotEmpty()) {
+                                add(DetailSheetItem("Focus Modes (AF)", cam.afModes.joinToString(", ")))
+                            }
+                            if (cam.capabilities.isNotEmpty()) {
+                                add(DetailSheetItem("Kapabilitas", cam.capabilities.joinToString(", ")))
+                            }
+                        }
+                        onOpenSheet(DetailSheetPayload(cam.title, "Dump CameraCharacteristics & StreamConfigurationMap", false, items))
                     }
                 )
             }
@@ -1380,6 +1433,7 @@ internal fun LazyListScope.cameraNetTabItems(
                 SpecEntry("Operator", cn.cellOperator, sensitive = true),
                 SpecEntry("Negara ISO", cn.cellCountryIso),
                 SpecEntry("Status Data Seluler", cn.cellNetworkType),
+                SpecEntry("Kekuatan Sinyal Seluler", cn.cellSignalStrength),
                 SpecEntry("Bluetooth", cn.bluetoothState)
             ),
             query = state.searchQuery,
@@ -1390,6 +1444,11 @@ internal fun LazyListScope.cameraNetTabItems(
             item(key = "net_bt_feats") {
                 Spacer(Modifier.height(4.dp))
                 M3ChipGroupRow("Fitur Bluetooth LE / 5", cn.bluetoothFeatures, M3GroupPosition.FIRST)
+            }
+        }
+        if (cn.bluetoothAudioCodecs.isNotEmpty()) {
+            item(key = "net_bt_codecs") {
+                M3ChipGroupRow("Bluetooth Audio Codecs", cn.bluetoothAudioCodecs, M3GroupPosition.MIDDLE)
             }
         }
         if (cn.gnssFeatures.isNotEmpty()) {

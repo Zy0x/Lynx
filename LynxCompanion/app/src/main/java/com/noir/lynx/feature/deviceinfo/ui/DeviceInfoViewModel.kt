@@ -87,7 +87,7 @@ class DeviceInfoViewModel : ViewModel() {
         try {
             when (tab) {
                 DeviceInfoTab.IDENTITY -> {
-                    val id = SocAndMemoryProbe.loadIdentity(appCtx)
+                    val id = SocAndMemoryProbe.loadIdentity()
                     _uiState.update { it.copy(identity = id) }
                 }
                 DeviceInfoTab.SYSTEM -> {
@@ -149,6 +149,13 @@ class DeviceInfoViewModel : ViewModel() {
                 _uiState.update { it.copy(isIntegrityChecking = false) }
             }
         }
+    }
+
+    fun refreshBatteryLive(context: Context) {
+        val cur = _uiState.value
+        if (DeviceInfoTab.BATTERY !in cur.loadedTabs) return
+        val updated = HardwareAndMediaProbe.refreshBatteryLiveSnapshot(context.applicationContext, cur.battery)
+        _uiState.update { it.copy(battery = updated) }
     }
 
     fun toggleSearch() {

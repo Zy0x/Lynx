@@ -56,14 +56,12 @@ object DeviceInfoShell {
         }
         val raw = execLines(script)
         val result = LinkedHashMap<String, MutableList<String>>(sections.size)
-        var currentKey: String? = null
         var currentList: MutableList<String>? = null
         for (line in raw) {
             if (line.startsWith("__LYNX_SEC:") && line.endsWith("__")) {
-                currentKey = line.substring(11, line.length - 2)
-                currentList = result.getOrPut(currentKey) { mutableListOf() }
+                val key = line.substring(11, line.length - 2)
+                currentList = result.getOrPut(key) { mutableListOf() }
             } else if (line == "__LYNX_SEC_END__") {
-                currentKey = null
                 currentList = null
             } else if (currentList != null) {
                 currentList.add(line)

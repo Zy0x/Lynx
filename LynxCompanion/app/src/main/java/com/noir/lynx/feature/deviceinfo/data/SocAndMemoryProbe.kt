@@ -16,7 +16,7 @@ import java.util.TimeZone
 
 object SocAndMemoryProbe {
 
-    fun loadIdentity(context: Context): IdentityInfo {
+    fun loadIdentity(): IdentityInfo {
         val batch = DeviceInfoShell.execBatch(
             mapOf(
                 "dtb" to "cat /sys/firmware/devicetree/base/compatible /proc/device-tree/compatible 2>/dev/null | tr '\\0' ' ' | head -n 1",
@@ -234,9 +234,30 @@ object SocAndMemoryProbe {
                     val targetSdk = pkg.applicationInfo.targetSdkVersion
                     val minSdk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) pkg.applicationInfo.minSdkVersion else 0
                     val perms = pkg.requestedPermissions?.size ?: 0
+                    val apkBytes = try {
+                        val baseSize = pkg.applicationInfo.sourceDir?.let { File(it).length() } ?: 0L
+                        val splitSize = pkg.applicationInfo.splitSourceDirs?.sumOf { File(it).length() } ?: 0L
+                        baseSize + splitSize
+                    } catch (_: Throwable) { 0L }
+                    val splitCount = pkg.applicationInfo.splitSourceDirs?.size ?: 0
+                    val installer = try {
+                        val src = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            pm.getInstallSourceInfo(pkg.packageName).installingPackageName
+                        } else {
+                            @Suppress("DEPRECATION")
+                            pm.getInstallerPackageName(pkg.packageName)
+                        }
+                        when (src) {
+                            "com.android.vending" -> "Play Store"
+                            null, "" -> if (isSys) "Pre-installed" else "Sideload"
+                            else -> src.substringAfterLast('.')
+                        }
+                    } catch (_: Throwable) { if (isSys) "Pre-installed" else "Sideload" }
+                    val sizeStr = if (apkBytes > 0L) DeviceInfoShell.formatBytes(apkBytes) else "—"
+                    val splitNote = if (splitCount > 0) " · +$splitCount split" else ""
                     DetailSheetItem(
                         label = label,
-                        value = "${pkg.packageName} · v${pkg.versionName ?: "?"} · targetSDK $targetSdk · minSDK $minSdk · $perms izin",
+                        value = "${pkg.packageName}\nv${pkg.versionName ?: "?"} · $sizeStr$splitNote · $installer\ntargetSDK $targetSdk · minSDK $minSdk · $perms izin",
                         tag = if (isSys) "System" else "User"
                     )
                 }
@@ -245,7 +266,12 @@ object SocAndMemoryProbe {
             Pair("Tidak tersedia", emptyList())
         }
 
-        val langTz = "${Locale.getDefault().toLanguageTag()} · ${TimeZone.getDefault().id}"
+        val dmVerity = DeviceInfoShell.getProp("ro.boot.veritymode").ifBlank { "—" }
+        val vbHashAlg = DeviceInfoShell.getProp("ro.boot.vbmeta.hash_alg")
+        val vbDigestRaw = DeviceInfoShell.getProp("ro.boot.vbmeta.digest")
+        val vbDigest = if (vbDigestRaw.isNotBlank()) {
+            if (vbHashAlg.isNotBlank()) "$vbDigestRaw ($vbHashAlg)" else vbDigestRaw
+        } else "—"
 
         return SystemDetailInfo(
             androidVersion = "Android ${Build.VERSION.RELEASE}",
@@ -263,11 +289,13 @@ object SocAndMemoryProbe {
             dynamicPartitions = dynPart,
             trebleVndk = trebleStr,
             encryptionState = encryption,
-            languageTimezone = langTz,
+            languageTimezone = "${Locale.getDefault().toLanguageTag()} · ${TimeZone.getDefault().id}",
             kernelVersionFull = kernelFull,
             kernelCmdline = cmdline,
             selinuxMode = selinux,
             verifiedBootState = vbState,
+            dmVerityMode = dmVerity,
+            vbmetaDigest = vbDigest,
             rootEnvironment = rootEnv,
             busyboxInfo = busyboxVer,
             javaVm = javaVm,

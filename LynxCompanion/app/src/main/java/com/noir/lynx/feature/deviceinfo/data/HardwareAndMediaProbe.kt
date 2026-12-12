@@ -108,7 +108,7 @@ object HardwareAndMediaProbe {
                 "sound" to "cat /proc/asound/cards 2>/dev/null; cat /proc/asound/card0/id 2>/dev/null",
                 "rtc" to "cat /sys/class/rtc/rtc0/name 2>/dev/null",
                 "fp" to "cat /proc/fp_id 2>/dev/null",
-                "touch" to "for p in /proc/driver/tp_info /proc/tp_info /proc/hw_info/tp_info /proc/AEON_TPD; do [ -r \"\$p\" ] && v=\$(cat \"\$p\" 2>/dev/null | tr '\\0\\n' '  ') && [ -n \"\$v\" ] && echo \"\$p|\$v\" && break; done"
+                "touch" to "for p in /proc/driver/tp_info /proc/tp_info /proc/hw_info/tp_info /proc/AEON_TPD /proc/touchpanel/tp_info /proc/nvt_fw_version /proc/nvt_touch_stats; do [ -e \"\$p\" ] && v=\$(head -n 2 \"\$p\" 2>/dev/null | tr '\\0\\n' '  ') && echo \"\$p|\$v\" && break; done"
             )
         )
 
@@ -228,12 +228,43 @@ object HardwareAndMediaProbe {
         val touchSep = touchHit.indexOf('|')
         var touchNode = if (touchSep > 0) touchHit.substring(0, touchSep) else ""
         var touchInfo = if (touchSep > 0) touchHit.substring(touchSep + 1).trim() else ""
-        if (touchInfo.isBlank()) {
-            touchInfo = i2cDevices.firstOrNull { it.name.contains("ts", true) || it.name.contains("touch", true) || it.name.contains("gt9", true) || it.name.contains("ilitek", true) || it.name.contains("nvt", true) }?.name
-                ?: inputDevices.firstOrNull { it.name.contains("touch", true) || it.name.contains("ts", true) }?.name
-                ?: "Touchscreen Driver"
-            touchNode = "/proc/bus/input/devices"
+        if (touchNode.contains("nvt_touch", true) && touchInfo.isBlank()) {
+            touchInfo = "Novatek Touch Controller (NVT)"
         }
+        if (touchInfo.isBlank()) {
+            val spiTouch = spiDevices.firstOrNull {
+                it.name.contains("nvt", true) || it.name.contains("novatek", true) ||
+                    it.name.contains("ilitek", true) || it.name.contains("fts", true) ||
+                    it.name.contains("goodix", true) || it.name.contains("himax", true) ||
+                    it.name.contains("touch", true) || it.name.contains("tpd", true)
+            }
+            val i2cTouch = i2cDevices.firstOrNull {
+                it.name.contains("ts", true) || it.name.contains("touch", true) ||
+                    it.name.contains("gt9", true) || it.name.contains("ilitek", true) ||
+                    it.name.contains("nvt", true) || it.name.contains("fts", true)
+            }
+            val inputTouch = inputDevices.firstOrNull {
+                it.name.contains("touch", true) || it.name.contains("tpd", true) || it.name.contains("ts", true)
+            }
+            touchInfo = when {
+                spiTouch != null -> "${spiTouch.name} (${spiTouch.busAddress})"
+                i2cTouch != null -> "${i2cTouch.name} (${i2cTouch.busAddress})"
+                inputTouch != null -> inputTouch.name
+                else -> "Touchscreen Driver"
+            }
+            touchNode = when {
+                spiTouch != null -> "/sys/bus/spi/devices/${spiTouch.busAddress}"
+                i2cTouch != null -> "/sys/bus/i2c/devices/${i2cTouch.busAddress}"
+                else -> "/proc/bus/input/devices"
+            }
+        }
+
+        val audioAmpChip = i2cDevices.firstOrNull {
+            val n = it.name.lowercase(Locale.US)
+            n.contains("fs16") || n.contains("tfa98") || n.contains("tas25") ||
+                n.contains("aw88") || n.contains("cs35") || n.contains("max98") ||
+                n.contains("sma130") || n.contains("es92") || n.contains("amp") || n.contains("pa_")
+        }?.let { "${it.name} (${it.busAddress})" } ?: "Terintegrasi PMIC / Codec"
 
         val pmicChip = i2cDevices.filter { it.name.contains("pmic", true) || it.name.contains("pmu", true) || it.name.contains("rt51", true) }
             .joinToString(" · ") { "${it.name} (${it.busAddress})" }.ifBlank { rtcChip }
@@ -250,10 +281,8 @@ object HardwareAndMediaProbe {
             .ifBlank { DeviceInfoShell.getProp("ro.hardware.wifi") }
             .ifBlank { "Terintegrasi SoC" }
 
-        val uwbIr = buildList {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && pm.hasSystemFeature("android.hardware.uwb")) add("UWB: Ada") else add("UWB: Tidak")
-            if (pm.hasSystemFeature(PackageManager.FEATURE_CONSUMER_IR)) add("IR Blaster: Ada") else add("IR Blaster: Tidak")
-        }.joinToString(" · ")
+        val hasUwb = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && pm.hasSystemFeature("android.hardware.uwb")
+        val hasIrBlaster = pm.hasSystemFeature(PackageManager.FEATURE_CONSUMER_IR)
 
         val projectInfo = DeviceInfoShell.readFileDirectOrRoot("/proc/hwinfo")
             .ifBlank { DeviceInfoShell.readFileDirectOrRoot("/proc/app_info") }
@@ -263,6 +292,7 @@ object HardwareAndMediaProbe {
             touchChip = touchInfo,
             touchNode = touchNode,
             audioSoundCard = soundCard,
+            audioAmpChip = audioAmpChip,
             fingerprintChip = fpChip,
             pmicChip = pmicChip,
             chargerChip = chargerChip,
@@ -270,7 +300,8 @@ object HardwareAndMediaProbe {
             hapticChip = hapticChip,
             wlanBtChip = wlanChip,
             nfcChip = nfcChip,
-            uwbIrSupport = uwbIr,
+            hasUwb = hasUwb,
+            hasIrBlaster = hasIrBlaster,
             usbSummary = usbSummary,
             oemProjectInfo = projectInfo,
             i2cDevices = i2cDevices,
@@ -666,6 +697,30 @@ object HardwareAndMediaProbe {
                 val fpsStr = ch.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
                     ?.joinToString(", ") { "${it.lower}–${it.upper}" }.orEmpty()
 
+                val streamMap = ch.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+                val photoRes = streamMap?.getOutputSizes(android.graphics.ImageFormat.JPEG)
+                    ?.sortedByDescending { it.width * it.height }
+                    ?.take(6)
+                    ?.map { sz ->
+                        val mpVal = (sz.width.toDouble() * sz.height.toDouble()) / 1_000_000.0
+                        String.format(Locale.US, "%d×%d (%.1f MP)", sz.width, sz.height, mpVal)
+                    }.orEmpty()
+                val rawRes = streamMap?.getOutputSizes(android.graphics.ImageFormat.RAW_SENSOR)
+                    ?.sortedByDescending { it.width * it.height }
+                    ?.take(3)
+                    ?.map { "${it.width}×${it.height}" }
+                    .orEmpty()
+                val hsVideo = try {
+                    streamMap?.highSpeedVideoSizes?.flatMap { sz ->
+                        streamMap.getHighSpeedVideoFpsRangesFor(sz).map { rng ->
+                            "${sz.width}×${sz.height} @ ${rng.lower}–${rng.upper} fps"
+                        }
+                    }?.distinct()?.take(6).orEmpty()
+                } catch (_: Throwable) { emptyList() }
+                val maxVid = streamMap?.getOutputSizes(android.media.MediaRecorder::class.java)
+                    ?.maxByOrNull { it.width * it.height }
+                    ?.let { "${it.width}×${it.height}" }.orEmpty()
+
                 CameraDetailEntry(
                     id = camId,
                     title = "Kamera $camId · $facing ($mp)",
@@ -686,7 +741,11 @@ object HardwareAndMediaProbe {
                     colorFilter = cfa,
                     capabilities = caps.distinct(),
                     afModes = afModes,
-                    fpsRanges = fpsStr.ifBlank { "—" }
+                    fpsRanges = fpsStr.ifBlank { "—" },
+                    maxVideoResolution = maxVid.ifBlank { "—" },
+                    photoResolutions = photoRes,
+                    rawResolutions = rawRes,
+                    highSpeedVideo = hsVideo
                 )
             }.orEmpty()
         } catch (_: Throwable) { emptyList() }
@@ -707,9 +766,9 @@ object HardwareAndMediaProbe {
             )
         }.orEmpty()
 
-        // 3. Thermal Zones
+        // 3. Thermal Zones (zero basename/cat fork storms!)
         val tzLines = DeviceInfoShell.execLines(
-            "for z in /sys/class/thermal/thermal_zone*; do [ -f \"\$z/type\" ] && echo \"\$(basename \"\$z\")|\$(cat \"\$z/type\" 2>/dev/null)|\$(cat \"\$z/temp\" 2>/dev/null)\"; done 2>/dev/null"
+            "for z in /sys/class/thermal/thermal_zone*; do [ -f \"\$z/type\" ] || continue; read -r tp < \"\$z/type\" 2>/dev/null; read -r tm < \"\$z/temp\" 2>/dev/null; echo \"\${z##*/}|\$tp|\$tm\"; done 2>/dev/null"
         )
         val thermals = tzLines.mapNotNull { l ->
             val seg = l.split("|")
@@ -771,6 +830,14 @@ object HardwareAndMediaProbe {
         val country = tm?.networkCountryIso.orEmpty().uppercase(Locale.US).ifBlank { "—" }
         val simCount = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) tm?.activeModemCount ?: 1 else 1
         val simSummary = "$simCount Slot Aktif" + if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_EUICC)) " · eSIM Didukung" else ""
+        val cellSignal = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val ss = tm?.signalStrength
+                val dbm = ss?.cellSignalStrengths?.firstOrNull()?.dbm
+                val lvl = ss?.level ?: -1
+                if (dbm != null && dbm in -140..-30) "$dbm dBm (Level $lvl/4)" else if (lvl >= 0) "Level $lvl/4" else "—"
+            } else "—"
+        } catch (_: Throwable) { "—" }
 
         val btMgr = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         val btAdapter = btMgr?.adapter
@@ -787,6 +854,25 @@ object HardwareAndMediaProbe {
                 if (btAdapter.isOffloadedScanBatchingSupported) add("Scan Batching")
             }
         }
+        val btAudioCodecs = buildList {
+            add("SBC")
+            add("AAC")
+            val offload = DeviceInfoShell.getProp("ro.bluetooth.a2dp_offload.supported")
+            if (offload.equals("true", true)) add("A2DP Offload")
+            if (DeviceInfoShell.getProp("persist.vendor.bt.a2dp.aptx_hd_disable") != "true" &&
+                (DeviceInfoShell.getProp("ro.bluetooth.a2dp_offload.cap").contains("aptx", true) ||
+                    DeviceInfoShell.getProp("persist.bluetooth.a2dp_offload.cap").contains("aptx", true))
+            ) {
+                add("aptX / aptX HD")
+            }
+            if (DeviceInfoShell.getProp("ro.bluetooth.a2dp_offload.cap").contains("ldac", true) ||
+                DeviceInfoShell.getProp("persist.bluetooth.a2dp_offload.cap").contains("ldac", true) ||
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            ) {
+                add("LDAC")
+            }
+            if (DeviceInfoShell.getProp("ro.bluetooth.a2dp_offload.cap").contains("lhdc", true)) add("LHDC")
+        }.distinct()
 
         val gnssFeats = buildList {
             if (pm.hasSystemFeature(PackageManager.FEATURE_LOCATION_GPS)) add("GPS / GNSS Hardware")
@@ -816,10 +902,50 @@ object HardwareAndMediaProbe {
                 cellOperator = if (opCode.isNotBlank()) "$opName ($opCode)" else opName,
                 cellNetworkType = if (netCaps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true) "Seluler Aktif" else "Standby",
                 cellCountryIso = country,
+                cellSignalStrength = cellSignal,
                 bluetoothState = btState,
                 bluetoothFeatures = btFeats,
+                bluetoothAudioCodecs = btAudioCodecs,
                 gnssFeatures = gnssFeats
             )
+        )
+    }
+
+    /**
+     * Ultra-lightweight (<1ms, zero root shell) battery live telemetry tick for Tab Baterai.
+     */
+    fun refreshBatteryLiveSnapshot(context: Context, current: BatteryHardwareDetail): BatteryHardwareDetail {
+        val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return current
+        val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+        val pct = if (level >= 0 && scale > 0) (level * 100) / scale else current.levelPercent
+        val tempRaw = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0)
+        val voltageMv = intent.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0)
+        val statusInt = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+        val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
+        val statusStr = when (statusInt) {
+            BatteryManager.BATTERY_STATUS_CHARGING -> "Charging"
+            BatteryManager.BATTERY_STATUS_DISCHARGING -> "Discharging"
+            BatteryManager.BATTERY_STATUS_FULL -> "Full"
+            BatteryManager.BATTERY_STATUS_NOT_CHARGING -> "Not Charging"
+            else -> current.status
+        }
+        val plugStr = when (plugged) {
+            BatteryManager.BATTERY_PLUGGED_AC -> "AC Adapter"
+            BatteryManager.BATTERY_PLUGGED_USB -> "USB Port"
+            BatteryManager.BATTERY_PLUGGED_WIRELESS -> "Wireless"
+            else -> "Baterai (Unplugged)"
+        }
+        val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+        val curUa = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: 0
+        val curMa = if (kotlin.math.abs(curUa) > 10000) curUa / 1000 else curUa
+        return current.copy(
+            levelPercent = pct,
+            status = statusStr,
+            tempC = String.format(Locale.US, "%.1f °C", tempRaw / 10.0),
+            voltageMv = "$voltageMv mV",
+            currentMa = "$curMa mA",
+            chargeSource = plugStr
         )
     }
 }

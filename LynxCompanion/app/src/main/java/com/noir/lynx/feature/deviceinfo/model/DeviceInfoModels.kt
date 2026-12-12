@@ -106,6 +106,8 @@ data class SystemDetailInfo(
     val kernelCmdline: String = "",
     val selinuxMode: String = "",
     val verifiedBootState: String = "",
+    val dmVerityMode: String = "",
+    val vbmetaDigest: String = "",
     val rootEnvironment: String = "",
     val busyboxInfo: String = "",
     val javaVm: String = "",
@@ -258,6 +260,7 @@ data class DriversHardwareInfo(
     val touchChip: String = "",
     val touchNode: String = "",
     val audioSoundCard: String = "",
+    val audioAmpChip: String = "",
     val fingerprintChip: String = "",
     val pmicChip: String = "",
     val chargerChip: String = "",
@@ -265,7 +268,8 @@ data class DriversHardwareInfo(
     val hapticChip: String = "",
     val wlanBtChip: String = "",
     val nfcChip: String = "",
-    val uwbIrSupport: String = "",
+    val hasUwb: Boolean = false,
+    val hasIrBlaster: Boolean = false,
     val usbSummary: String = "",
     val oemProjectInfo: String = "",
     val i2cDevices: List<BusDeviceEntry> = emptyList(),
@@ -357,7 +361,10 @@ data class CameraDetailEntry(
     val capabilities: List<String> = emptyList(),
     val afModes: List<String> = emptyList(),
     val fpsRanges: String = "",
-    val maxVideoResolution: String = ""
+    val maxVideoResolution: String = "",
+    val photoResolutions: List<String> = emptyList(),
+    val rawResolutions: List<String> = emptyList(),
+    val highSpeedVideo: List<String> = emptyList()
 )
 
 @Immutable
@@ -393,8 +400,10 @@ data class ConnectivityDetailInfo(
     val cellOperator: String = "",
     val cellNetworkType: String = "",
     val cellCountryIso: String = "",
+    val cellSignalStrength: String = "",
     val bluetoothState: String = "",
     val bluetoothFeatures: List<String> = emptyList(),
+    val bluetoothAudioCodecs: List<String> = emptyList(),
     val gnssFeatures: List<String> = emptyList()
 )
 
