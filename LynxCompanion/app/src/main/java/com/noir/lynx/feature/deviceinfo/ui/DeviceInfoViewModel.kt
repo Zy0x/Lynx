@@ -371,13 +371,18 @@ class DeviceInfoViewModel : ViewModel() {
     fun buildExportReport(asJson: Boolean): String {
         val s = _uiState.value
         val redact: (String) -> String = { v -> if (s.privacyShield) "[REDACTED]" else v }
+        val cn = s.cameraSensorsConn.connectivity
+        val dr = s.driversHardware
+        val sy = s.system
         return if (asJson) {
             JSONObject().apply {
-                put("model", s.identity.model)
-                put("codename", s.identity.deviceCodename)
-                put("socGroundTruth", s.identity.socGroundTruth)
-                put("socSpoofed", s.identity.isSpoofed)
-                put("fingerprint", s.identity.buildFingerprint)
+                put("identity", JSONObject().apply {
+                    put("model", s.identity.model)
+                    put("codename", s.identity.deviceCodename)
+                    put("socGroundTruth", s.identity.socGroundTruth)
+                    put("socSpoofed", s.identity.isSpoofed)
+                    put("fingerprint", s.identity.buildFingerprint)
+                })
                 if (s.playIntegrity.isChecked) {
                     put("keyAttestation", JSONObject().apply {
                         put("keybox", "${s.playIntegrity.keyboxState}: ${s.playIntegrity.keyboxLabel}")
@@ -387,35 +392,121 @@ class DeviceInfoViewModel : ViewModel() {
                         put("securityLevel", s.playIntegrity.securityLevel)
                     })
                 }
-                put("gpu", s.socGpu.openGl.renderer)
-                put("ramTotal", s.memory.totalRamReadable)
-                put("storage", "${s.memory.storageTotalReadable} (${s.memory.flashInterface} ${s.memory.flashVendorModel})")
-                put("panel", s.displayMedia.panelName)
-                put("widevine", s.displayMedia.widevineLevel)
-                put("battery", "${s.battery.levelPercent}% · Design ${s.battery.designCapacityKernel} · Actual ${s.battery.actualFullCapacity}")
-                put("wifiSsid", redact(s.cameraSensorsConn.connectivity.wifiSsid))
-                put("wifiIp", redact(s.cameraSensorsConn.connectivity.wifiIpV4))
+                put("system", JSONObject().apply {
+                    put("android", "${sy.androidVersion} (${sy.apiLevel})")
+                    put("securityPatch", sy.securityPatch)
+                    put("kernel", sy.kernelVersionFull)
+                    put("selinux", sy.selinuxMode)
+                    put("dmVerity", sy.dmVerityMode)
+                    put("root", sy.rootEnvironment)
+                })
+                put("socGpu", JSONObject().apply {
+                    put("soc", s.socGpu.socName)
+                    put("clusters", s.socGpu.clusters.joinToString("; ") { "${it.name}: ${it.coreArchitecture} (${it.minMhz}-${it.maxMhz} MHz, ${it.governor})" })
+                    put("gpuRenderer", s.socGpu.openGl.renderer)
+                    put("openGl", s.socGpu.openGl.version)
+                    put("vulkan", s.socGpu.vulkan.apiVersion)
+                })
+                put("memory", JSONObject().apply {
+                    put("ramTotal", s.memory.totalRamReadable)
+                    put("zram", "${s.memory.zramDisksize} (${s.memory.zramAlgorithm})")
+                    put("storage", "${s.memory.storageTotalReadable} (${s.memory.flashInterface} ${s.memory.flashVendorModel})")
+                    put("scsi", s.memory.scsiInfo)
+                    put("ioScheduler", "${s.memory.ioScheduler} · RA ${s.memory.readAheadKb}")
+                })
+                put("partitions", JSONObject().apply {
+                    put("blockPartitions", s.partitionsMounts.partitions.size)
+                    put("mounts", s.partitionsMounts.mounts.size)
+                })
+                put("drivers", JSONObject().apply {
+                    put("touch", dr.touchChip)
+                    put("audioCard", dr.audioSoundCard)
+                    put("audioAmp", dr.audioAmpChip)
+                    put("fingerprint", dr.fingerprintChip)
+                    put("pmic", dr.pmicChip)
+                    put("charger", dr.chargerChip)
+                    put("haptic", dr.hapticChip)
+                    put("nfc", dr.nfcChip)
+                    put("i2cCount", dr.i2cDevices.size)
+                    put("spiCount", dr.spiDevices.size)
+                })
+                put("displayMedia", JSONObject().apply {
+                    put("panel", s.displayMedia.panelName)
+                    put("resolution", "${s.displayMedia.resolutionPx} @ ${s.displayMedia.currentRefreshHz}")
+                    put("widevine", s.displayMedia.widevineLevel)
+                    put("codecs", s.displayMedia.codecs.size)
+                })
+                put("battery", JSONObject().apply {
+                    put("level", "${s.battery.levelPercent}% (${s.battery.status})")
+                    put("tempVoltageCurrent", "${s.battery.tempC} · ${s.battery.voltageMv} · ${s.battery.currentMa}")
+                    put("capacity", "Design ${s.battery.designCapacityKernel} / Actual ${s.battery.actualFullCapacity}")
+                })
+                put("connectivity", JSONObject().apply {
+                    put("wifiSsid", redact(cn.wifiSsid))
+                    put("wifiIp", redact(cn.wifiIpV4))
+                    put("sim", cn.simSlotsDetail.joinToString("; "))
+                    put("signal", cn.cellSignalStrength)
+                    put("cameras", s.cameraSensorsConn.cameras.size)
+                    put("sensors", s.cameraSensorsConn.sensors.size)
+                })
             }.toString(2)
         } else {
             buildString {
-                appendLine("# Lynx Device Passport")
+                appendLine("# Lynx Device Passport (Full 9-Tab Audit)")
+                appendLine("## 1. Identitas & Integritas")
                 appendLine("- **Model**: ${s.identity.model} (`${s.identity.deviceCodename}`)")
                 appendLine("- **SoC Ground Truth**: `${s.identity.socGroundTruth}`" + if (s.identity.isSpoofed) " (SPOOFED)" else "")
                 appendLine("- **Fingerprint**: `${s.identity.buildFingerprint}`")
                 if (s.playIntegrity.isChecked) {
                     appendLine("- **Key Attestation & CRL**: Keybox=${s.playIntegrity.keyboxLabel} (${s.playIntegrity.crlStatus}), RoT=${s.playIntegrity.rootOfTrustLabel}, Env=${s.playIntegrity.environmentLabel} (${s.playIntegrity.securityLevel})")
                 }
-                if (s.socGpu.openGl.renderer.isNotBlank()) {
-                    appendLine("- **GPU**: ${s.socGpu.openGl.renderer} (${s.socGpu.openGl.version})")
+                if (sy.androidVersion.isNotBlank()) {
+                    appendLine("\n## 2. Sistem")
+                    appendLine("- **OS**: ${sy.androidVersion} (${sy.apiLevel}) · Patch ${sy.securityPatch}")
+                    appendLine("- **Kernel**: `${sy.kernelVersionFull}`")
+                    appendLine("- **Security**: SELinux=${sy.selinuxMode} · DM-Verity=${sy.dmVerityMode} · Root=${sy.rootEnvironment}")
+                }
+                if (s.socGpu.openGl.renderer.isNotBlank() || s.socGpu.clusters.isNotEmpty()) {
+                    appendLine("\n## 3. SoC & GPU")
+                    s.socGpu.clusters.forEach { c ->
+                        appendLine("- **${c.name}**: ${c.coreArchitecture} · ${c.minMhz}–${c.maxMhz} MHz · Gov `${c.governor}`")
+                    }
+                    appendLine("- **GPU**: ${s.socGpu.openGl.renderer} (${s.socGpu.openGl.version}) · Vulkan ${s.socGpu.vulkan.apiVersion}")
                 }
                 if (s.memory.totalRamReadable.isNotBlank()) {
-                    appendLine("- **RAM / Storage**: ${s.memory.totalRamReadable} | ${s.memory.storageTotalReadable} (${s.memory.flashInterface} ${s.memory.flashVendorModel})")
+                    appendLine("\n## 4. Memori & Storage")
+                    appendLine("- **RAM**: ${s.memory.totalRamReadable} · ZRAM ${s.memory.zramDisksize} (${s.memory.zramAlgorithm})")
+                    appendLine("- **Flash**: ${s.memory.storageTotalReadable} (${s.memory.flashInterface} ${s.memory.flashVendorModel}) · SCSI: ${s.memory.scsiInfo}")
+                    appendLine("- **I/O**: `${s.memory.ioScheduler}` · Read-Ahead ${s.memory.readAheadKb}")
+                }
+                if (s.partitionsMounts.partitions.isNotEmpty()) {
+                    appendLine("\n## 5. Partisi & Mount")
+                    appendLine("- **Partisi Blok**: ${s.partitionsMounts.partitions.size} · **Mount Points**: ${s.partitionsMounts.mounts.size}")
+                }
+                if (dr.touchChip.isNotBlank()) {
+                    appendLine("\n## 6. Drivers & Chip")
+                    appendLine("- **Touch**: ${dr.touchChip} · **Fingerprint**: ${dr.fingerprintChip}")
+                    appendLine("- **Audio**: ${dr.audioSoundCard} · **Amp**: ${dr.audioAmpChip}")
+                    appendLine("- **Power/IO**: PMIC `${dr.pmicChip}` · Charger `${dr.chargerChip}` · Haptic `${dr.hapticChip}` · NFC `${dr.nfcChip}`")
+                    appendLine("- **Bus**: I2C=${dr.i2cDevices.size}, SPI=${dr.spiDevices.size}, IIO=${dr.iioDevices.size}, Modules=${dr.kernelModules.size}")
                 }
                 if (s.displayMedia.panelName.isNotBlank()) {
-                    appendLine("- **Panel / Widevine**: ${s.displayMedia.panelName} | ${s.displayMedia.widevineLevel}")
+                    appendLine("\n## 7. Layar & Media")
+                    appendLine("- **Panel**: ${s.displayMedia.panelName} (${s.displayMedia.resolutionPx} @ ${s.displayMedia.currentRefreshHz})")
+                    appendLine("- **DRM / Codecs**: Widevine ${s.displayMedia.widevineLevel} · ${s.displayMedia.codecs.size} codecs")
                 }
-                if (s.cameraSensorsConn.connectivity.wifiSsid.isNotBlank()) {
-                    appendLine("- **Wi-Fi**: `${redact(s.cameraSensorsConn.connectivity.wifiSsid)}` · IP `${redact(s.cameraSensorsConn.connectivity.wifiIpV4)}`")
+                if (s.battery.status.isNotBlank()) {
+                    appendLine("\n## 8. Baterai")
+                    appendLine("- **Status**: ${s.battery.levelPercent}% (${s.battery.status}) · ${s.battery.tempC} · ${s.battery.voltageMv} · ${s.battery.currentMa}")
+                    appendLine("- **Kapasitas**: Design ${s.battery.designCapacityKernel} / Actual ${s.battery.actualFullCapacity}")
+                }
+                if (cn.wifiSsid.isNotBlank() || s.cameraSensorsConn.cameras.isNotEmpty()) {
+                    appendLine("\n## 9. Kamera & Koneksi")
+                    appendLine("- **Kamera**: ${s.cameraSensorsConn.cameras.size} lensa · **Sensor MEMS**: ${s.cameraSensorsConn.sensors.size} · **Thermal**: ${s.cameraSensorsConn.thermalZones.size} zona")
+                    appendLine("- **Wi-Fi**: `${redact(cn.wifiSsid)}` · IP `${redact(cn.wifiIpV4)}`")
+                    if (cn.simSlotsDetail.isNotEmpty()) {
+                        appendLine("- **SIM**: ${redact(cn.simSlotsDetail.joinToString(" | "))} · Sinyal ${cn.cellSignalStrength}")
+                    }
                 }
             }
         }

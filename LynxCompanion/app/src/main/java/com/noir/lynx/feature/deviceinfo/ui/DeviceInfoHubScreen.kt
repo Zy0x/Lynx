@@ -260,12 +260,12 @@ fun DeviceInfoHubScreen(
                 identityTabItems(state, context, onSelectTabCb, onRunIntegrityCb, onOpenSheetCb, notifyCopied)
                 systemTabItems(state, onOpenSheetCb, notifyCopied)
                 socGpuTabItems(state, onOpenSheetCb, notifyCopied)
-                memoryTabItems(state, onOpenSheetCb, notifyCopied)
+                memoryTabItems(state, onOpenSheetCb, onLaunchTestCb, notifyCopied)
                 partitionsTabItems(state, partSubTab, { partSubTab = it }, physicalMountsOnly, { physicalMountsOnly = !physicalMountsOnly }, notifyCopied)
                 driversTabItems(state, onOpenSheetCb, notifyCopied)
                 displayMediaTabItems(state, onOpenSheetCb, onLaunchTestCb, notifyCopied)
                 batteryTabItems(state, onOpenSheetCb, notifyCopied)
-                cameraNetTabItems(state, camNetSubTab, { camNetSubTab = it }, onToggleLiveSensorCb, onOpenSheetCb, notifyCopied)
+                cameraNetTabItems(state, camNetSubTab, { camNetSubTab = it }, onToggleLiveSensorCb, onOpenSheetCb, onLaunchTestCb, notifyCopied)
             }
         } else {
             HorizontalPager(
@@ -310,7 +310,7 @@ fun DeviceInfoHubScreen(
                             )
                             DeviceInfoTab.SYSTEM -> systemTabItems(state, onOpenSheetCb, notifyCopied)
                             DeviceInfoTab.SOC_GPU -> socGpuTabItems(state, onOpenSheetCb, notifyCopied)
-                            DeviceInfoTab.MEMORY -> memoryTabItems(state, onOpenSheetCb, notifyCopied)
+                            DeviceInfoTab.MEMORY -> memoryTabItems(state, onOpenSheetCb, onLaunchTestCb, notifyCopied)
                             DeviceInfoTab.PARTITIONS -> partitionsTabItems(
                                 state = state,
                                 selectedSub = partSubTab,
@@ -328,6 +328,7 @@ fun DeviceInfoHubScreen(
                                 onSelectSub = { camNetSubTab = it },
                                 onToggleLiveSensor = onToggleLiveSensorCb,
                                 onOpenSheet = onOpenSheetCb,
+                                onLaunchTest = onLaunchTestCb,
                                 onCopied = notifyCopied
                             )
                         }
@@ -351,6 +352,8 @@ fun DeviceInfoHubScreen(
         HardwareTestType.DEAD_PIXEL -> DeadPixelTestDialog(onDismiss = { activeHardwareTest = null })
         HardwareTestType.MULTI_TOUCH -> MultiTouchTestDialog(onDismiss = { activeHardwareTest = null })
         HardwareTestType.HAPTIC_SPEAKER -> HapticAudioTestSheet(onDismiss = { activeHardwareTest = null })
+        HardwareTestType.STORAGE_BENCH -> StorageSpeedTestSheet(onDismiss = { activeHardwareTest = null })
+        HardwareTestType.GNSS_SATELLITES -> GnssSatelliteTestSheet(onDismiss = { activeHardwareTest = null })
         null -> Unit
     }
 
@@ -375,15 +378,61 @@ fun DeviceInfoHubScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     FilterChip(selected = !exportAsJson, onClick = { exportAsJson = false }, label = { Text("Markdown") })
                     FilterChip(selected = exportAsJson, onClick = { exportAsJson = true }, label = { Text("JSON") })
-                    Spacer(Modifier.weight(1f))
-                    Button(
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilledTonalButton(
+                        modifier = Modifier.weight(1f),
                         onClick = {
                             copyToClipboard(context, "Laporan Perangkat", reportText, notifyCopied)
                             showExportSheet = false
                         },
                         shape = CircleShape
                     ) {
-                        Text("Salin")
+                        Text("Salin", fontSize = 12.sp)
+                    }
+                    FilledTonalButton(
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            runCatching {
+                                val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(android.content.Intent.EXTRA_SUBJECT, "Lynx Device Passport (${state.identity.model})")
+                                    putExtra(android.content.Intent.EXTRA_TEXT, reportText)
+                                    addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(android.content.Intent.createChooser(sendIntent, "Bagikan Paspor Perangkat"))
+                            }
+                            showExportSheet = false
+                        },
+                        shape = CircleShape
+                    ) {
+                        Text("Bagikan", fontSize = 12.sp)
+                    }
+                    Button(
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            val ext = if (exportAsJson) "json" else "md"
+                            val ts = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())
+                            val dir = java.io.File("/sdcard/Lynx")
+                            val saved = runCatching {
+                                if (!dir.exists()) dir.mkdirs()
+                                val outFile = java.io.File(dir, "device_passport_$ts.$ext")
+                                outFile.writeText(reportText)
+                                outFile.absolutePath
+                            }.getOrElse {
+                                val fallback = java.io.File(context.getExternalFilesDir(null) ?: context.cacheDir, "device_passport_$ts.$ext")
+                                fallback.writeText(reportText)
+                                fallback.absolutePath
+                            }
+                            notifyCopied("Tersimpan: $saved")
+                            showExportSheet = false
+                        },
+                        shape = CircleShape
+                    ) {
+                        Text("Simpan", fontSize = 12.sp)
                     }
                 }
                 Surface(

@@ -1,13 +1,27 @@
 package com.noir.lynx.feature.deviceinfo.ui
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
+import android.content.pm.PackageManager
+import android.location.GnssStatus
+import android.location.LocationManager
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.util.Locale
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -43,7 +57,9 @@ import kotlin.math.sin
 enum class HardwareTestType {
     DEAD_PIXEL,
     MULTI_TOUCH,
-    HAPTIC_SPEAKER
+    HAPTIC_SPEAKER,
+    STORAGE_BENCH,
+    GNSS_SATELLITES
 }
 
 @Composable
@@ -370,5 +386,275 @@ private fun playTestTone(channelMode: Int) {
         Thread.sleep(1050L)
         track.stop()
         track.release()
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StorageSpeedTestSheet(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var running by remember { mutableStateOf(false) }
+    var phase by remember { mutableStateOf("Siap menguji 32 MB Sequential Read & Write di cache internal.") }
+    var writeMbps by remember { mutableStateOf("—") }
+    var readMbps by remember { mutableStateOf("—") }
+
+    ModalBottomSheet(
+        onDismissRequest = { if (!running) onDismiss() },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text("Storage Quick Speed Test", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text("32 MB Sequential Write (fsync) & Read", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TextButton(onClick = onDismiss, enabled = !running) { Text("Tutup") }
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Sequential Write", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(writeMbps, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
+                    }
+                }
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Sequential Read", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(readMbps, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
+                    }
+                }
+            }
+
+            if (running) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+            Text(phase, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+            Button(
+                onClick = {
+                    running = true
+                    writeMbps = "..."
+                    readMbps = "..."
+                    phase = "Menulis 32 MB + fsync ke flash internal..."
+                    scope.launch(Dispatchers.IO) {
+                        val tmpFile = File(context.cacheDir, "lynx_storage_bench.tmp")
+                        try {
+                            val block = ByteArray(1024 * 1024) { (it and 0xFF).toByte() }
+                            val totalMb = 32
+                            val t0 = System.nanoTime()
+                            FileOutputStream(tmpFile).use { fos ->
+                                repeat(totalMb) { fos.write(block) }
+                                fos.flush()
+                                fos.fd.sync()
+                            }
+                            val writeSec = (System.nanoTime() - t0) / 1_000_000_000.0
+                            writeMbps = String.format(Locale.US, "%.1f MB/s", totalMb / writeSec.coerceAtLeast(0.001))
+
+                            phase = "Membaca ulang 32 MB sequential..."
+                            val readBuf = ByteArray(1024 * 1024)
+                            val t1 = System.nanoTime()
+                            FileInputStream(tmpFile).use { fis ->
+                                while (fis.read(readBuf) > 0) {
+                                    // sequential read
+                                }
+                            }
+                            val readSec = (System.nanoTime() - t1) / 1_000_000_000.0
+                            readMbps = String.format(Locale.US, "%.1f MB/s", totalMb / readSec.coerceAtLeast(0.001))
+                            phase = "Selesai. File sementara 32 MB sudah dihapus bersih."
+                        } catch (e: Throwable) {
+                            phase = "Gagal uji storage: ${e.message ?: e.javaClass.simpleName}"
+                        } finally {
+                            runCatching { tmpFile.delete() }
+                            running = false
+                        }
+                    }
+                },
+                enabled = !running,
+                shape = CircleShape,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (running) "Menguji..." else "Mulai Uji 32 MB")
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@SuppressLint("MissingPermission")
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GnssSatelliteTestSheet(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var hasLocPerm by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var inViewCount by remember { mutableIntStateOf(0) }
+    var usedInFixCount by remember { mutableIntStateOf(0) }
+    var constellations by remember { mutableStateOf<Map<String, Pair<Int, Int>>>(emptyMap()) }
+    var statusText by remember { mutableStateOf("Menunggu sinyal satelit GNSS (uji di dekat jendela / luar ruangan)...") }
+
+    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        hasLocPerm = granted
+        if (!granted) statusText = "Izin lokasi diperlukan Android untuk membaca status satelit GNSS."
+    }
+
+    DisposableEffect(hasLocPerm) {
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        if (!hasLocPerm || lm == null) {
+            onDispose { }
+        } else {
+            val gnssEnabled = runCatching { lm.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false)
+            if (!gnssEnabled) {
+                statusText = "GPS/Lokasi HP sedang nonaktif. Aktifkan Lokasi untuk memindai satelit."
+            }
+            val cb = object : GnssStatus.Callback() {
+                override fun onStarted() {
+                    statusText = "Receiver GNSS aktif — memindai satelit..."
+                }
+                override fun onFirstFix(ttffMillis: Int) {
+                    statusText = "First Fix tercapai (${ttffMillis} ms)"
+                }
+                override fun onSatelliteStatusChanged(status: GnssStatus) {
+                    val total = status.satelliteCount
+                    var used = 0
+                    val map = linkedMapOf<String, Pair<Int, Int>>()
+                    for (i in 0 until total) {
+                        val isUsed = status.usedInFix(i)
+                        if (isUsed) used++
+                        val cName = when (status.getConstellationType(i)) {
+                            GnssStatus.CONSTELLATION_GPS -> "GPS (US)"
+                            GnssStatus.CONSTELLATION_GLONASS -> "GLONASS (RU)"
+                            GnssStatus.CONSTELLATION_GALILEO -> "Galileo (EU)"
+                            GnssStatus.CONSTELLATION_BEIDOU -> "BeiDou (CN)"
+                            GnssStatus.CONSTELLATION_QZSS -> "QZSS (JP)"
+                            GnssStatus.CONSTELLATION_SBAS -> "SBAS"
+                            7 -> "NavIC / IRNSS"
+                            else -> "Lainnya"
+                        }
+                        val prev = map[cName] ?: (0 to 0)
+                        map[cName] = (prev.first + 1) to (prev.second + if (isUsed) 1 else 0)
+                    }
+                    inViewCount = total
+                    usedInFixCount = used
+                    constellations = map
+                    statusText = "Live: $total satelit terlihat · $used digunakan untuk lock posisi"
+                }
+            }
+            val locListener = android.location.LocationListener { }
+            runCatching {
+                lm.registerGnssStatusCallback(cb, Handler(Looper.getMainLooper()))
+                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1500L, 0f, locListener, Looper.getMainLooper())
+            }
+            onDispose {
+                runCatching {
+                    lm.unregisterGnssStatusCallback(cb)
+                    lm.removeUpdates(locListener)
+                }
+            }
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text("GNSS / GPS Live Satellites", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text("GPS · GLONASS · Galileo · BeiDou · QZSS", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TextButton(onClick = onDismiss) { Text("Tutup") }
+            }
+
+            if (!hasLocPerm) {
+                Text(
+                    "Android mensyaratkan izin Lokasi presisi untuk membaca jumlah satelit GNSS secara real-time.",
+                    fontSize = 12.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Button(
+                    onClick = { permLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION) },
+                    shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Berikan Izin Lokasi")
+                }
+            } else {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Satelit Terlihat", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("$inViewCount", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
+                        }
+                    }
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Used in Fix", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("$usedInFixCount", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
+                        }
+                    }
+                }
+                Text(statusText, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (constellations.isNotEmpty()) {
+                    constellations.forEach { (name, pair) ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(name, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                Text("${pair.first} in-view · ${pair.second} fix", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
     }
 }

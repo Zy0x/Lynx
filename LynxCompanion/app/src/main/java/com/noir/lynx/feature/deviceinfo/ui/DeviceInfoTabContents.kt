@@ -754,6 +754,7 @@ internal fun LazyListScope.socGpuTabItems(
 internal fun LazyListScope.memoryTabItems(
     state: DeviceInfoUiState,
     onOpenSheet: (DetailSheetPayload) -> Unit,
+    onLaunchTest: (HardwareTestType) -> Unit,
     onCopied: (String) -> Unit
 ) {
     val m = state.memory
@@ -808,6 +809,19 @@ internal fun LazyListScope.memoryTabItems(
         privacyShield = state.privacyShield,
         onCopied = onCopied
     )
+
+    if (state.searchQuery.isBlank() || "speed benchmark read write ufs emmc".contains(state.searchQuery.lowercase())) {
+        item(key = "mem_speed_test") {
+            Spacer(Modifier.height(6.dp))
+            M3DrillDownRow(
+                title = "Storage Quick Speed Test (32 MB)",
+                subtitle = "Uji kecepatan nyata Sequential Write (fsync) & Read pada flash internal",
+                trailingText = "Uji",
+                position = M3GroupPosition.SINGLE,
+                onClick = { onLaunchTest(HardwareTestType.STORAGE_BENCH) }
+            )
+        }
+    }
 }
 
 // ── TAB 5: PARTISI & MOUNT (TAB TERPISAH KHUSUS) ──
@@ -1175,8 +1189,26 @@ internal fun LazyListScope.displayMediaTabItems(
                 title = "Tes Haptic & Speaker Stereo",
                 subtitle = "Uji pola motor getar & nada 440 Hz kanal Kiri / Stereo / Kanan",
                 trailingText = "Mulai",
-                position = M3GroupPosition.LAST,
+                position = M3GroupPosition.MIDDLE,
                 onClick = { onLaunchTest(HardwareTestType.HAPTIC_SPEAKER) }
+            )
+        }
+        item(key = "disp_test_storage") {
+            M3DrillDownRow(
+                title = "Storage Quick Speed Test (32 MB)",
+                subtitle = "Uji kecepatan Sequential Write (fsync) & Read flash internal",
+                trailingText = "Mulai",
+                position = M3GroupPosition.MIDDLE,
+                onClick = { onLaunchTest(HardwareTestType.STORAGE_BENCH) }
+            )
+        }
+        item(key = "disp_test_gnss") {
+            M3DrillDownRow(
+                title = "GNSS / GPS Live Satellites",
+                subtitle = "Pantau jumlah satelit in-view & used-in-fix (GPS, GLONASS, Galileo, BeiDou)",
+                trailingText = "Mulai",
+                position = M3GroupPosition.LAST,
+                onClick = { onLaunchTest(HardwareTestType.GNSS_SATELLITES) }
             )
         }
     }
@@ -1243,6 +1275,7 @@ internal fun LazyListScope.cameraNetTabItems(
     onSelectSub: (Int) -> Unit,
     onToggleLiveSensor: (String) -> Unit,
     onOpenSheet: (DetailSheetPayload) -> Unit,
+    onLaunchTest: (HardwareTestType) -> Unit,
     onCopied: (String) -> Unit
 ) {
     val csc = state.cameraSensorsConn
@@ -1370,7 +1403,7 @@ internal fun LazyListScope.cameraNetTabItems(
                                     state.activeLiveSensorReading
                                 } else {
                                     val wakeTag = if (s.isWakeUp) " · Wake-up" else ""
-                                    "${s.vendor} · ${s.reportingMode}$wakeTag · ${s.powerMa}"
+                                    "${s.vendor} · ${s.reportingMode}$wakeTag · ${s.powerMa}\nRes ${s.resolution} · Max ${s.maxRange} · Delay ${s.delayRange}"
                                 },
                                 fontSize = 12.sp,
                                 lineHeight = 16.sp,
@@ -1447,6 +1480,15 @@ internal fun LazyListScope.cameraNetTabItems(
             privacyShield = state.privacyShield,
             onCopied = onCopied
         )
+        if (cn.simSlotsDetail.isNotEmpty()) {
+            item(key = "net_sim_slots") {
+                Spacer(Modifier.height(4.dp))
+                val slotsDisplay = if (state.privacyShield) {
+                    cn.simSlotsDetail.mapIndexed { idx, _ -> "SIM ${idx + 1}: [Disensor]" }
+                } else cn.simSlotsDetail
+                M3ChipGroupRow("Status Slot Dual-SIM", slotsDisplay, M3GroupPosition.SINGLE)
+            }
+        }
         if (cn.bluetoothFeatures.isNotEmpty()) {
             item(key = "net_bt_feats") {
                 Spacer(Modifier.height(4.dp))
@@ -1460,8 +1502,17 @@ internal fun LazyListScope.cameraNetTabItems(
         }
         if (cn.gnssFeatures.isNotEmpty()) {
             item(key = "net_gnss_feats") {
-                M3ChipGroupRow("Kapabilitas GNSS / Lokasi", cn.gnssFeatures, M3GroupPosition.LAST)
+                M3ChipGroupRow("Kapabilitas GNSS / Lokasi", cn.gnssFeatures, M3GroupPosition.MIDDLE)
             }
+        }
+        item(key = "net_gnss_live_btn") {
+            M3DrillDownRow(
+                title = "Uji Satelit GNSS / GPS Live",
+                subtitle = "Pantau jumlah satelit in-view & fix per konstelasi",
+                trailingText = "Live",
+                position = M3GroupPosition.LAST,
+                onClick = { onLaunchTest(HardwareTestType.GNSS_SATELLITES) }
+            )
         }
     }
 }

@@ -839,6 +839,24 @@ object HardwareAndMediaProbe {
         val country = tm?.networkCountryIso.orEmpty().uppercase(Locale.US).ifBlank { "—" }
         val simCount = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) tm?.activeModemCount ?: 1 else 1
         val simSummary = "$simCount Slot Aktif" + if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_EUICC)) " · eSIM Didukung" else ""
+        // Dual-SIM per-slot detection via system props (works reliably even without READ_PHONE_STATE!)
+        val simAlphaList = DeviceInfoShell.getProp("gsm.sim.operator.alpha").split(",")
+        val simNumericList = DeviceInfoShell.getProp("gsm.sim.operator.numeric").split(",")
+        val simStateList = DeviceInfoShell.getProp("gsm.sim.state").split(",")
+        val simSlotsDetail = (0 until simCount.coerceAtLeast(simStateList.size.coerceAtLeast(1))).mapNotNull { slot ->
+            val st = simStateList.getOrNull(slot)?.trim().orEmpty()
+            val alpha = simAlphaList.getOrNull(slot)?.trim().orEmpty()
+            val num = simNumericList.getOrNull(slot)?.trim().orEmpty()
+            if (st.isBlank() && alpha.isBlank()) return@mapNotNull null
+            val statusTxt = when (st.uppercase(Locale.US)) {
+                "LOADED", "READY" -> if (alpha.isNotBlank()) "$alpha${if (num.isNotBlank()) " ($num)" else ""}" else "Aktif"
+                "ABSENT" -> "Kosong (Tidak ada SIM)"
+                "PIN_REQUIRED" -> "Terkunci PIN"
+                "NOT_READY" -> "Belum Siap"
+                else -> st.ifBlank { "—" }
+            }
+            "SIM ${slot + 1}: $statusTxt"
+        }
         val cellSignal = try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 val ss = tm?.signalStrength
@@ -908,6 +926,7 @@ object HardwareAndMediaProbe {
                 wifiVpnStatus = if (vpnActive) "VPN Aktif" else "Nonaktif",
                 wifiFeatures = wifiFeats,
                 simSummary = simSummary,
+                simSlotsDetail = simSlotsDetail,
                 cellOperator = if (opCode.isNotBlank()) "$opName ($opCode)" else opName,
                 cellNetworkType = if (netCaps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true) "Seluler Aktif" else "Standby",
                 cellCountryIso = country,

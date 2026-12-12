@@ -399,6 +399,7 @@ data class ConnectivityDetailInfo(
     val wifiVpnStatus: String = "",
     val wifiFeatures: List<String> = emptyList(),
     val simSummary: String = "",
+    val simSlotsDetail: List<String> = emptyList(),
     val cellOperator: String = "",
     val cellNetworkType: String = "",
     val cellCountryIso: String = "",
