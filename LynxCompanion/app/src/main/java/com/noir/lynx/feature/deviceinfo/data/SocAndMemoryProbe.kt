@@ -21,12 +21,28 @@ object SocAndMemoryProbe {
             .ifBlank { DeviceInfoShell.readFileDirectOrRoot("/proc/device-tree/compatible") }
         val dtbClean = dtbRaw.split(Regex("\\s+")).firstOrNull { it.isNotBlank() }.orEmpty()
         val soc0Machine = DeviceInfoShell.readFileDirectOrRoot("/sys/devices/soc0/machine")
+        val soc0Family = DeviceInfoShell.readFileDirectOrRoot("/sys/devices/soc0/family")
         val soc0Id = DeviceInfoShell.readFileDirectOrRoot("/sys/devices/soc0/soc_id")
 
+        // Mutually exclusive hardware ground truth:
+        // Note: /sys/devices/soc0 is a generic Linux SoC bus present on MediaTek too (family=Mediatek, soc_id=MT6781V/CD),
+        // so NEVER treat directory existence of /sys/devices/soc0 alone as Qualcomm!
+        val hasMtkNodes = DeviceInfoShell.execSingle("[ -d /proc/ppm ] || [ -e /proc/ged ] || [ -d /proc/gpufreq ] && echo 1") == "1"
+        val hasQcomNodes = DeviceInfoShell.execSingle("[ -d /sys/class/kgsl ] || [ -c /dev/kgsl-3d0 ] && echo 1") == "1"
+
         val isMtkHw = dtbRaw.contains("mediatek", true) ||
-            DeviceInfoShell.execSingle("[ -d /proc/ppm ] || [ -d /proc/ged ] || [ -d /proc/gpufreq ] && echo 1") == "1"
-        val isQcomHw = dtbRaw.contains("qcom", true) ||
-            DeviceInfoShell.execSingle("[ -d /sys/class/kgsl ] || [ -d /sys/devices/soc0 ] && echo 1") == "1"
+            soc0Family.contains("mediatek", true) ||
+            soc0Id.startsWith("MT", true) ||
+            hasMtkNodes
+        val isQcomHw = !isMtkHw && (
+            dtbRaw.contains("qcom", true) ||
+                dtbRaw.contains("qualcomm", true) ||
+                soc0Family.contains("snapdragon", true) ||
+                soc0Family.contains("qualcomm", true) ||
+                soc0Machine.contains("SM", true) ||
+                soc0Machine.contains("SDM", true) ||
+                hasQcomNodes
+            )
 
         val propManuf = DeviceInfoShell.getProp("ro.soc.manufacturer")
         val propModel = DeviceInfoShell.getProp("ro.soc.model")
@@ -34,20 +50,46 @@ object SocAndMemoryProbe {
         val reported = listOf(propManuf, propModel, propPlat).filter { it.isNotBlank() }.distinct().joinToString(" · ")
             .ifBlank { Build.HARDWARE.orEmpty() }
 
-        val spoofedMtkAsQcom = isMtkHw && (propManuf.contains("qualcomm", true) || propPlat.lowercase(Locale.US).matches(Regex("^(sm|sdm|msm|kona|taro|kalama|pineapple).*")))
-        val spoofedQcomAsMtk = isQcomHw && (propManuf.contains("mediatek", true) || propPlat.lowercase(Locale.US).startsWith("mt"))
-        val isSpoofed = spoofedMtkAsQcom || spoofedQcomAsMtk
+        val spoofReasons = mutableListOf<String>()
+        if (isMtkHw) {
+            if (propManuf.contains("qualcomm", true)) spoofReasons += "ro.soc.manufacturer=$propManuf (asli MediaTek)"
+            if (propPlat.lowercase(Locale.US).matches(Regex("^(sm|sdm|msm|kona|taro|kalama|pineapple).*"))) {
+                spoofReasons += "ro.board.platform=$propPlat (asli MediaTek)"
+            }
+            if (propModel.lowercase(Locale.US).matches(Regex("^(sm|sdm|msm|snapdragon).*"))) {
+                spoofReasons += "ro.soc.model=$propModel (asli MediaTek)"
+            }
+        } else if (isQcomHw) {
+            if (propManuf.contains("mediatek", true)) spoofReasons += "ro.soc.manufacturer=$propManuf (asli Qualcomm)"
+            if (propPlat.lowercase(Locale.US).startsWith("mt")) {
+                spoofReasons += "ro.board.platform=$propPlat (asli Qualcomm)"
+            }
+            if (propModel.lowercase(Locale.US).startsWith("mt")) {
+                spoofReasons += "ro.soc.model=$propModel (asli Qualcomm)"
+            }
+        }
+        val isSpoofed = spoofReasons.isNotEmpty()
+
+        // If truly spoofed, scan /data/adb/modules/*/system.prop to identify the exact culprit module(s)
+        val suspectModules = if (isSpoofed) {
+            DeviceInfoShell.execLines(
+                "for m in /data/adb/modules/*; do [ -f \"\$m/system.prop\" ] && grep -qiE 'ro\\.soc\\.|ro\\.board\\.platform|ro\\.hardware' \"\$m/system.prop\" 2>/dev/null && basename \"\$m\"; done 2>/dev/null"
+            ).joinToString(", ").ifBlank { "Tidak ditemukan di system.prop modul (mungkin Zygisk/LSPosed hook)" }
+        } else ""
 
         val groundTruth = when {
+            soc0Id.isNotBlank() && dtbClean.isNotBlank() -> "$dtbClean ($soc0Id)"
             dtbClean.isNotBlank() -> dtbClean
             soc0Machine.isNotBlank() -> "$soc0Machine (soc_id=$soc0Id)"
+            soc0Id.isNotBlank() -> "$soc0Family $soc0Id".trim()
             isMtkHw -> "MediaTek Kernel Hardware"
             isQcomHw -> "Qualcomm Kernel Hardware"
             else -> Build.HARDWARE.orEmpty()
         }
         val gtPath = when {
+            dtbClean.isNotBlank() && soc0Id.isNotBlank() -> "/sys/firmware/devicetree/base/compatible + /sys/devices/soc0/soc_id"
             dtbClean.isNotBlank() -> "/sys/firmware/devicetree/base/compatible"
-            soc0Machine.isNotBlank() -> "/sys/devices/soc0/machine"
+            soc0Machine.isNotBlank() || soc0Id.isNotBlank() -> "/sys/devices/soc0"
             else -> "Build.HARDWARE"
         }
 
@@ -60,6 +102,7 @@ object SocAndMemoryProbe {
         val marketingSoc = when {
             isSpoofed -> "$groundTruth (Dikunci Anti-Spoof)"
             propModel.isNotBlank() && propManuf.isNotBlank() -> "$propManuf $propModel"
+            soc0Family.isNotBlank() && soc0Id.isNotBlank() -> "$soc0Family $soc0Id"
             dtbClean.isNotBlank() -> dtbClean
             else -> reported
         }
@@ -77,6 +120,8 @@ object SocAndMemoryProbe {
             socGroundTruthPath = gtPath,
             socReportedProp = if (isSpoofed) "$reported (TERDETEKSI PALSU)" else "$reported (Konsisten)",
             isSpoofed = isSpoofed,
+            spoofReason = spoofReasons.joinToString("; "),
+            spoofSuspectModules = suspectModules,
             firstApiLevel = firstApi,
             buildFingerprint = Build.FINGERPRINT.orEmpty(),
             rootEnvironment = rootEnv,

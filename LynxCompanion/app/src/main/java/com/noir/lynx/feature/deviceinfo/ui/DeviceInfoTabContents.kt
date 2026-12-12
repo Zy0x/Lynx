@@ -103,7 +103,13 @@ internal fun LazyListScope.identityTabItems(
                             color = MaterialTheme.colorScheme.onErrorContainer
                         )
                         Text(
-                            text = "Properti melaporkan ${id.socReportedProp}, namun DTB kernel mengonfirmasi ${id.socGroundTruth}.",
+                            text = buildString {
+                                append("Konflik terdeteksi: ")
+                                append(id.spoofReason.ifBlank { "${id.socReportedProp} vs ${id.socGroundTruth}" })
+                                if (id.spoofSuspectModules.isNotBlank()) {
+                                    append("\nSumber / Modul: ${id.spoofSuspectModules}")
+                                }
+                            },
                             fontSize = 12.sp,
                             lineHeight = 17.sp,
                             color = MaterialTheme.colorScheme.onErrorContainer

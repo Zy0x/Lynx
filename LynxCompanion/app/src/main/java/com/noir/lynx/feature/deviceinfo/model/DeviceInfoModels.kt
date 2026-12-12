@@ -76,6 +76,8 @@ data class IdentityInfo(
     val socGroundTruthPath: String = "",
     val socReportedProp: String = "",
     val isSpoofed: Boolean = false,
+    val spoofReason: String = "",
+    val spoofSuspectModules: String = "",
     val firstApiLevel: String = "",
     val buildFingerprint: String = "",
     val rootEnvironment: String = "",
