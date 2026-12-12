@@ -46,22 +46,28 @@ object DeviceInfoShell {
         if (sections.isEmpty()) return emptyMap()
         val script = buildString(sections.size * 64) {
             for ((key, cmd) in sections) {
-                append("echo '__LYNX_SEC:")
+                append("printf '\\n__LYNX_SEC:")
                 append(key)
-                append("__'\n")
+                append("__\\n'\n")
                 append(cmd)
                 append('\n')
             }
-            append("echo '__LYNX_SEC_END__'\n")
+            append("printf '\\n__LYNX_SEC_END__\\n'\n")
         }
         val raw = execLines(script)
         val result = LinkedHashMap<String, MutableList<String>>(sections.size)
         var currentList: MutableList<String>? = null
         for (line in raw) {
             if (line.startsWith("__LYNX_SEC:") && line.endsWith("__")) {
+                currentList?.let { list ->
+                    while (list.isNotEmpty() && list.last().isEmpty()) list.removeAt(list.lastIndex)
+                }
                 val key = line.substring(11, line.length - 2)
                 currentList = result.getOrPut(key) { mutableListOf() }
             } else if (line == "__LYNX_SEC_END__") {
+                currentList?.let { list ->
+                    while (list.isNotEmpty() && list.last().isEmpty()) list.removeAt(list.lastIndex)
+                }
                 currentList = null
             } else if (currentList != null) {
                 currentList.add(line)

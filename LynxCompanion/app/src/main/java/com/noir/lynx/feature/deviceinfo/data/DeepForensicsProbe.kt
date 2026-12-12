@@ -71,28 +71,37 @@ object DeepForensicsProbe {
         }.getOrNull().orEmpty().ifBlank { "—" }
 
         // Single batched root read for IMEI 1/2, IMSI, ICCID, MSISDN, Serial, Chip Die ID, & BT MAC
+        // Supports Android 11-15 binder signatures (s16 "com.android.shell" s16 "") + dumpsys isub fallback
         val b = DeviceInfoShell.execBatch(
             mapOf(
-                "imei1" to "service call iphonesubinfo 1 2>/dev/null | grep -o \"'[^']*'\" | tr -d \"'. \" | tr -d '\\n'",
-                "imei2" to "service call iphonesubinfo 4 i32 1 2>/dev/null | grep -o \"'[^']*'\" | tr -d \"'. \" | tr -d '\\n'",
-                "imsi" to "service call iphonesubinfo 7 2>/dev/null | grep -o \"'[^']*'\" | tr -d \"'. \" | tr -d '\\n'",
-                "iccid" to "service call iphonesubinfo 11 2>/dev/null | grep -o \"'[^']*'\" | tr -d \"'. \" | tr -d '\\n'",
-                "msisdn" to "service call iphonesubinfo 15 2>/dev/null | grep -o \"'[^']*'\" | tr -d \"'. \" | tr -d '\\n'",
+                "imei1" to "service call iphonesubinfo 4 i32 0 s16 'com.android.shell' s16 '' 2>/dev/null | grep -o \"'[^']*'\" | tr -d \"'. \" | tr -d '\\n'",
+                "imei2" to "service call iphonesubinfo 4 i32 1 s16 'com.android.shell' s16 '' 2>/dev/null | grep -o \"'[^']*'\" | tr -d \"'. \" | tr -d '\\n'",
+                "imei1_fb" to "service call iphonesubinfo 1 s16 'com.android.shell' s16 '' 2>/dev/null | grep -o \"'[^']*'\" | tr -d \"'. \" | tr -d '\\n'",
+                "imsi" to "service call iphonesubinfo 8 i32 1 s16 'com.android.shell' s16 '' 2>/dev/null | grep -o \"'[^']*'\" | tr -d \"'. \" | tr -d '\\n'",
+                "iccid" to "service call iphonesubinfo 12 i32 1 s16 'com.android.shell' s16 '' 2>/dev/null | grep -o \"'[^']*'\" | tr -d \"'. \" | tr -d '\\n'",
+                "msisdn" to "service call iphonesubinfo 16 i32 1 s16 'com.android.shell' s16 '' 2>/dev/null | grep -o \"'[^']*'\" | tr -d \"'. \" | tr -d '\\n'",
+                "isub_active" to "dumpsys isub 2>/dev/null | grep -m1 'simSlotIndex=0'",
                 "chip_id" to "cat /sys/devices/soc0/serial_number /proc/chip/id /sys/class/android_usb/android0/iSerial 2>/dev/null | head -n 1",
                 "bt_mac" to "settings get secure bluetooth_address 2>/dev/null"
             )
         )
 
         fun cleanDigits(raw: String?, minLen: Int = 8): String {
-            val s = raw.orEmpty().replace(Regex("[^0-9A-Fa-f+]"), "")
-            return if (s.length >= minLen) s else "—"
+            val s = raw.orEmpty().replace(Regex("[^0-9+]"), "")
+            return if (s.length >= minLen && !raw.orEmpty().contains("Parcel", true)) s else "—"
         }
 
         val imei1 = cleanDigits(b["imei1"]?.firstOrNull(), 14)
+            .let { if (it == "—") cleanDigits(b["imei1_fb"]?.firstOrNull(), 14) else it }
         val imei2Raw = cleanDigits(b["imei2"]?.firstOrNull(), 14)
         val imei2 = if (imei2Raw == imei1) "—" else imei2Raw
-        val imsi = cleanDigits(b["imsi"]?.firstOrNull(), 12)
-        val iccid = cleanDigits(b["iccid"]?.firstOrNull(), 16)
+        val isubLine = b["isub_active"]?.firstOrNull().orEmpty()
+        val imsi = cleanDigits(b["imsi"]?.firstOrNull(), 12).let { v ->
+            if (v != "—") v else Regex("imsi=([^\\s\\]]+)").find(isubLine)?.groupValues?.get(1)?.takeIf { it.isNotBlank() } ?: "—"
+        }
+        val iccid = cleanDigits(b["iccid"]?.firstOrNull(), 16).let { v ->
+            if (v != "—") v else Regex("iccId=([^\\s\\]]+)").find(isubLine)?.groupValues?.get(1)?.takeIf { it.isNotBlank() } ?: "—"
+        }
         val msisdn = cleanDigits(b["msisdn"]?.firstOrNull(), 7)
         val serial = DeviceInfoShell.getProp("ro.boot.serialno")
             .ifBlank { DeviceInfoShell.getProp("ro.serialno") }
@@ -222,9 +231,9 @@ object DeepForensicsProbe {
                 "tcp" to "cat /proc/sys/net/ipv4/tcp_congestion_control 2>/dev/null",
                 "sched" to "cat /proc/sys/kernel/sched_energy_aware /proc/sys/kernel/sched_util_clamp_min 2>/dev/null | tr '\\n' ' '",
                 "kconfig" to "if [ -r /proc/config.gz ]; then zcat /proc/config.gz 2>/dev/null | grep -E '^(CONFIG_HZ=|CONFIG_PREEMPT|CONFIG_LTO_CLANG|CONFIG_BPF_SYSCALL|CONFIG_EROFS_FS|CONFIG_F2FS_FS|CONFIG_TCP_CONG_BBR|CONFIG_KSU|CONFIG_SUSFS|CONFIG_SECCOMP|CONFIG_RANDOMIZE_BASE|CONFIG_ARM64_PAGE_SHIFT)' | head -n 30; fi",
-                "mod_props" to "for m in /data/adb/modules/*; do [ -f \"\$m/system.prop\" ] || continue; grep -vE '^\\s*#|^\\s*$' \"\$m/system.prop\" 2>/dev/null | head -n 20 | while IFS= read -r l; do echo \"\${m##*/}|\$l\"; done; done 2>/dev/null | head -n 80",
+                "mod_props" to "for m in /data/adb/modules/*; do [ -f \"\$m/system.prop\" ] || continue; grep -vE '^[[:space:]]*#|^[[:space:]]*$' \"\$m/system.prop\" 2>/dev/null | head -n 25 | while IFS= read -r l; do echo \"\${m##*/}|\$l\"; done; done 2>/dev/null | head -n 100",
                 "fonts" to "ls /system/fonts/*.ttf /system/fonts/*.otf 2>/dev/null | wc -l",
-                "tzdata" to "cat /apex/com.android.tzdata/etc/tz/tz_version /system/usr/share/zoneinfo/tz_version 2>/dev/null | head -n 1",
+                "tzdata" to "for f in /apex/com.android.tzdata/etc/tz/tz_version /system/usr/share/zoneinfo/tz_version; do [ -r \"\$f\" ] && head -n 1 \"\$f\" 2>/dev/null && break; done",
                 "kver" to "uname -r 2>/dev/null",
                 "mitig" to "cat /proc/sys/kernel/kptr_restrict /proc/sys/kernel/randomize_va_space 2>/dev/null | tr '\\n' ' '"
             )
@@ -264,7 +273,8 @@ object DeepForensicsProbe {
         }
 
         val fontsCnt = b["fonts"]?.firstOrNull()?.trim().orEmpty().ifBlank { "—" }
-        val tzVer = b["tzdata"]?.firstOrNull()?.trim().orEmpty().ifBlank { "—" }
+        val tzRaw = b["tzdata"]?.firstOrNull()?.trim().orEmpty()
+        val tzVer = tzRaw.split("|").getOrNull(1)?.trim().orEmpty().ifBlank { tzRaw.ifBlank { "—" } }
         val tzFontsStr = "tzdata $tzVer · $fontsCnt system fonts"
 
         val mitigRaw = b["mitig"]?.firstOrNull()?.trim().orEmpty().split(Regex("\\s+"))
@@ -516,8 +526,8 @@ object DeepForensicsProbe {
 
         val bl = DeviceInfoShell.execBatch(
             mapOf(
-                "bl" to "for d in /sys/class/backlight/*; do [ -d \"\$d\" ] || continue; echo \"\${d##*/}: \$(cat \$d/brightness 2>/dev/null)/\$(cat \$d/max_brightness 2>/dev/null)\"; done 2>/dev/null | head -n 1",
-                "hwc" to "getprop ro.hardware.hwcomposer 2>/dev/null; getprop debug.sf.enable_gl_backpressure 2>/dev/null"
+                "bl" to "for d in /sys/class/backlight/* /sys/class/leds/lcd-backlight /sys/class/leds/*backlight*; do [ -d \"\$d\" ] && [ -r \"\$d/brightness\" ] && echo \"\${d##*/}: \$(cat \$d/brightness 2>/dev/null) / \$(cat \$d/max_brightness 2>/dev/null)\" && break; done 2>/dev/null",
+                "hwc" to "getprop ro.hardware.hwcomposer 2>/dev/null"
             )
         )
         val blStr = bl["bl"]?.firstOrNull()?.trim().orEmpty().ifBlank { "Dikontrol panel LCM" }
@@ -535,20 +545,22 @@ object DeepForensicsProbe {
     fun probeBatteryExtras(): BatteryExtrasBundle {
         val b = DeviceInfoShell.execBatch(
             mapOf(
-                "fc" to "for p in /sys/class/power_supply/usb/real_type /sys/class/power_supply/usb/usb_type /sys/class/power_supply/charger/type /sys/class/power_supply/mtk-master-charger/type; do [ -r \"\$p\" ] && echo \"\$(cat \$p 2>/dev/null)\" && break; done",
+                "fc" to "for p in /sys/class/power_supply/usb/real_type /sys/class/power_supply/usb/usb_type /sys/class/power_supply/charger/type /sys/class/power_supply/mtk-master-charger/type; do [ -r \"\$p\" ] && v=\$(cat \"\$p\" 2>/dev/null) && [ -n \"\$v\" ] && [ \"\$v\" != \"Unknown\" ] && echo \"\$v\" && break; done",
                 "vbus" to "cat /sys/class/power_supply/usb/voltage_now /sys/class/power_supply/charger/voltage_now 2>/dev/null | head -n 1",
                 "ibus" to "cat /sys/class/power_supply/usb/current_now /sys/class/power_supply/charger/current_now 2>/dev/null | head -n 1",
-                "wake" to "if [ -r /sys/kernel/debug/wakeup_sources ]; then awk 'NR>1 && \$7>0 {print \$1\"|\"\$6\"|\"\$7}' /sys/kernel/debug/wakeup_sources 2>/dev/null | sort -t'|' -k3 -nr | head -n 15; fi"
+                "wake" to "if [ -r /sys/kernel/debug/wakeup_sources ]; then awk 'NR>1 && \$7>0 {print \$1\"|\"\$6\"|\"\$7}' /sys/kernel/debug/wakeup_sources 2>/dev/null | sort -t'|' -k3 -nr | head -n 15; elif [ -d /sys/class/wakeup ]; then for w in /sys/class/wakeup/wakeup*; do [ -r \"\$w/total_time_ms\" ] || continue; read -r t < \"\$w/total_time_ms\" 2>/dev/null; [ \"\${t:-0}\" -gt 0 ] 2>/dev/null && read -r n < \"\$w/name\" 2>/dev/null && echo \"\$n|0|\$t\"; done | sort -t'|' -k3 -nr | head -n 15; fi"
             )
         )
-        val fcRaw = b["fc"]?.firstOrNull()?.trim().orEmpty().ifBlank { "Standar / OEM" }
         val vbusUv = b["vbus"]?.firstOrNull()?.trim()?.toLongOrNull() ?: 0L
         val ibusUa = b["ibus"]?.firstOrNull()?.trim()?.toLongOrNull() ?: 0L
-        val vbusStr = if (vbusUv > 0L) {
-            val v = if (vbusUv > 100_000) vbusUv / 1_000_000.0 else vbusUv / 1000.0
+        val vbusVolts = if (vbusUv > 100_000) vbusUv / 1_000_000.0 else vbusUv / 1000.0
+        val vbusStr = if (vbusVolts >= 0.5) {
             val a = if (kotlin.math.abs(ibusUa) > 10_000) ibusUa / 1_000_000.0 else ibusUa / 1000.0
-            String.format(Locale.US, "%.2f V · %.2f A", v, a)
-        } else "—"
+            String.format(Locale.US, "%.2f V · %.2f A", vbusVolts, a)
+        } else "Tidak tercolok (0 V)"
+        val fcRaw = b["fc"]?.firstOrNull()?.trim().orEmpty().ifBlank {
+            if (vbusVolts < 0.5) "Tidak sedang mengisi" else "Standar / OEM"
+        }
 
         val wakelocks = b["wake"].orEmpty().mapNotNull { l ->
             val p = l.split("|")

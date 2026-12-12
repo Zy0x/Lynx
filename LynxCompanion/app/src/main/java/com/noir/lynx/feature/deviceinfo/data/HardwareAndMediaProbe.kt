@@ -1010,8 +1010,12 @@ object HardwareAndMediaProbe {
             }
             if (ch > 0) "Ch $ch ($f MHz)" else "$f MHz"
         } ?: "—"
-        val volteProp = DeviceInfoShell.getProp("persist.dbg.ims_volte_enable") == "1" || DeviceInfoShell.getProp("gsm.ims.type0").isNotBlank()
-        val vowifiProp = DeviceInfoShell.getProp("persist.dbg.wfc_avail_ovr") == "1"
+        val volteProp = DeviceInfoShell.getProp("persist.dbg.volte_avail_ovr") == "1" ||
+            DeviceInfoShell.getProp("persist.dbg.ims_volte_enable") == "1" ||
+            DeviceInfoShell.getProp("init.svc.vendor.volte_stack") == "running" ||
+            DeviceInfoShell.getProp("gsm.ims.type0").isNotBlank()
+        val vowifiProp = DeviceInfoShell.getProp("persist.dbg.wfc_avail_ovr") == "1" ||
+            DeviceInfoShell.getProp("init.svc.wfca") == "running"
         val imsStr = "VoLTE: ${if (volteProp) "Aktif" else "Standby"} · VoWiFi: ${if (vowifiProp) "Aktif" else "Standby"}"
         val radioTech = DeviceInfoShell.getProp("gsm.network.type").ifBlank { "—" }
         val netIfaces = DeepForensicsProbe.probeNetworkInterfaces()

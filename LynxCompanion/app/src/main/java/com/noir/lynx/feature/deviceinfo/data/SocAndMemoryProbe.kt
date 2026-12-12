@@ -640,7 +640,7 @@ object SocAndMemoryProbe {
             storageFreeReadable = DeviceInfoShell.formatBytes(freeSt),
             flashInterface = flashInterface,
             flashVendorModel = flashVendorModel,
-            flashId = mmcManfid.ifBlank { sdaVendor.ifBlank { "—" } },
+            flashId = if (isUfs) sdaVendor.ifBlank { "UFS" } else mmcManfid.ifBlank { "—" },
             scsiInfo = scsiInfo,
             ioScheduler = ioSched,
             readAheadKb = readAhead,
@@ -857,12 +857,46 @@ object SocAndMemoryProbe {
     }
 
     private fun detectExternalSdCard(): String {
+        val sdLines = DeviceInfoShell.execLines(
+            "for d in /sys/block/mmcblk*; do [ -d \"\$d/device\" ] || continue; tp=\$(cat \$d/device/type 2>/dev/null); [ \"\$tp\" = \"SD\" ] || continue; echo \"\${d##*/}|\$(cat \$d/device/name 2>/dev/null)|\$(cat \$d/device/manfid 2>/dev/null)|\$(cat \$d/device/oemid 2>/dev/null)|\$(cat \$d/device/date 2>/dev/null)|\$(cat \$d/size 2>/dev/null)\"; done 2>/dev/null"
+        )
+        val hwInfo = sdLines.firstOrNull()?.split("|")?.takeIf { it.size >= 6 }?.let { p ->
+            val blk = p[0].trim()
+            val name = p[1].trim()
+            val manfid = p[2].trim().lowercase(Locale.US)
+            val date = p[4].trim()
+            val sectors = p[5].trim().toLongOrNull() ?: 0L
+            val capStr = if (sectors > 0L) DeviceInfoShell.formatBytes(sectors * 512L) else ""
+            val vendor = when (manfid.removePrefix("0x").trimStart('0')) {
+                "1b" -> "Samsung"
+                "3" -> "SanDisk"
+                "2" -> "Toshiba/Kioxia"
+                "27" -> "Phison/Kingston"
+                "41" -> "Kingston"
+                "74" -> "Transcend"
+                "13" -> "Micron"
+                "ad" -> "Longsys/Lexar"
+                else -> if (manfid.isNotBlank()) "ID $manfid" else ""
+            }
+            buildList {
+                val title = listOf(vendor, name).filter { it.isNotBlank() }.joinToString(" ")
+                if (title.isNotBlank()) add(title)
+                if (capStr.isNotBlank()) add(capStr)
+                if (date.isNotBlank()) add("Prod $date")
+                add("/dev/block/$blk")
+            }.joinToString(" · ")
+        }
         val mounts = DeviceInfoShell.readLinesDirectOrRoot("/proc/mounts")
-        val sd = mounts.firstOrNull { it.contains("/mnt/media_rw/") || it.contains("/storage/") && !it.contains("emulated") && !it.contains("self") }
-        return if (sd != null) {
-            val parts = sd.split(Regex("\\s+"))
+        val sdMount = mounts.firstOrNull { it.contains("/mnt/media_rw/") || (it.contains("/storage/") && !it.contains("emulated") && !it.contains("self")) }
+        val mountStr = sdMount?.split(Regex("\\s+"))?.let { parts ->
             "${parts.getOrNull(1).orEmpty()} (${parts.getOrNull(2).orEmpty()})"
-        } else "Tidak terpasang"
+        }
+        return when {
+            hwInfo != null && mountStr != null -> "$hwInfo\nMount: $mountStr"
+            hwInfo != null -> hwInfo
+            mountStr != null -> mountStr
+            else -> "Tidak terpasang"
+        }
     }
 
     private fun decodeCpuPart(impl: String, part: String): String {
