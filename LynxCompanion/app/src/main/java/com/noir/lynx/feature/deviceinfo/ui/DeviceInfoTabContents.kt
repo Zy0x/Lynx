@@ -1,6 +1,7 @@
 package com.noir.lynx.feature.deviceinfo.ui
 
 import android.content.Context
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
@@ -1240,7 +1241,7 @@ internal fun LazyListScope.cameraNetTabItems(
     state: DeviceInfoUiState,
     selectedSub: Int,
     onSelectSub: (Int) -> Unit,
-    onToggleLiveSensor: (Int) -> Unit,
+    onToggleLiveSensor: (String) -> Unit,
     onOpenSheet: (DetailSheetPayload) -> Unit,
     onCopied: (String) -> Unit
 ) {
@@ -1346,35 +1347,41 @@ internal fun LazyListScope.cameraNetTabItems(
                     i == sensors.lastIndex -> M3GroupPosition.LAST
                     else -> M3GroupPosition.MIDDLE
                 }
-                val isLive = state.activeLiveSensorType == s.type
+                val isLive = state.activeLiveSensorKey == s.key
                 val semantic = LocalLynxSemanticColors.current
-                Surface(
+                val shape = m3RowShape(pos)
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 1.dp)
-                        .clip(m3RowShape(pos))
-                        .clickable { onToggleLiveSensor(s.type) },
-                    shape = m3RowShape(pos),
-                    color = MaterialTheme.colorScheme.surfaceContainer
+                        .clip(shape)
+                        .background(MaterialTheme.colorScheme.surfaceContainer, shape)
+                        .clickable { onToggleLiveSensor(s.key) }
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(s.name, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
                             Text(
-                                text = if (isLive) state.activeLiveSensorReading else "${s.vendor} · ${s.powerMa} · Max ${s.maxRange}",
+                                text = if (isLive) {
+                                    state.activeLiveSensorReading
+                                } else {
+                                    val wakeTag = if (s.isWakeUp) " · Wake-up" else ""
+                                    "${s.vendor} · ${s.reportingMode}$wakeTag · ${s.powerMa}"
+                                },
                                 fontSize = 12.sp,
+                                lineHeight = 16.sp,
                                 fontFamily = if (isLive) FontFamily.Monospace else FontFamily.Default,
                                 color = if (isLive) semantic.safe else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Text(
-                            text = if (isLive) "Aktif" else "Uji Live",
+                            text = if (isLive) "Hentikan" else "Uji Live",
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = FontWeight.SemiBold,
                             color = if (isLive) semantic.safe else MaterialTheme.colorScheme.primary
                         )
                     }

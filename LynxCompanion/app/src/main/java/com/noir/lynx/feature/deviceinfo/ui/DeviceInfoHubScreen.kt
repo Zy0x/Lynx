@@ -110,8 +110,8 @@ fun DeviceInfoHubScreen(
         { deviceInfoViewModel.runPlayIntegrityCheck(context) }
     }
     val onOpenSheetCb = remember(deviceInfoViewModel) { deviceInfoViewModel::openSheet }
-    val onToggleLiveSensorCb: (Int) -> Unit = remember(deviceInfoViewModel, context) {
-        { type -> deviceInfoViewModel.toggleLiveSensor(context, type) }
+    val onToggleLiveSensorCb: (String) -> Unit = remember(deviceInfoViewModel, context) {
+        { key -> deviceInfoViewModel.toggleLiveSensor(context, key) }
     }
     val onLaunchTestCb: (HardwareTestType) -> Unit = remember {
         { test -> activeHardwareTest = test }

@@ -752,8 +752,16 @@ object HardwareAndMediaProbe {
 
         // 2. MEMS Sensors
         val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
-        val sensors = sm?.getSensorList(Sensor.TYPE_ALL)?.map { s ->
+        val sensors = sm?.getSensorList(Sensor.TYPE_ALL)?.mapIndexed { idx, s ->
+            val repMode = when (s.reportingMode) {
+                Sensor.REPORTING_MODE_CONTINUOUS -> "Continuous"
+                Sensor.REPORTING_MODE_ON_CHANGE -> "On-Change"
+                Sensor.REPORTING_MODE_ONE_SHOT -> "One-Shot"
+                Sensor.REPORTING_MODE_SPECIAL_TRIGGER -> "Special"
+                else -> "Standard"
+            }
             MemsSensorEntry(
+                key = "${s.type}|${s.name}|${s.isWakeUpSensor}|$idx",
                 type = s.type,
                 name = s.name,
                 vendor = s.vendor,
@@ -762,6 +770,7 @@ object HardwareAndMediaProbe {
                 resolution = "${s.resolution}",
                 maxRange = "${s.maximumRange}",
                 delayRange = "${s.minDelay} – ${s.maxDelay} µs",
+                reportingMode = repMode,
                 isWakeUp = s.isWakeUpSensor
             )
         }.orEmpty()

@@ -369,6 +369,7 @@ data class CameraDetailEntry(
 
 @Immutable
 data class MemsSensorEntry(
+    val key: String,
     val type: Int,
     val name: String,
     val vendor: String,
@@ -377,6 +378,7 @@ data class MemsSensorEntry(
     val resolution: String,
     val maxRange: String,
     val delayRange: String,
+    val reportingMode: String,
     val isWakeUp: Boolean
 )
 
@@ -434,7 +436,7 @@ data class DeviceInfoUiState(
     val displayMedia: DisplayMediaInfo = DisplayMediaInfo(),
     val battery: BatteryHardwareDetail = BatteryHardwareDetail(),
     val cameraSensorsConn: CameraSensorsConnInfo = CameraSensorsConnInfo(),
-    val activeLiveSensorType: Int? = null,
+    val activeLiveSensorKey: String? = null,
     val activeLiveSensorReading: String = "",
     val activeSheet: DetailSheetPayload? = null
 )

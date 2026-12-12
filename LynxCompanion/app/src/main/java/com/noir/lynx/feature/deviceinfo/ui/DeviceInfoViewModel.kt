@@ -5,6 +5,8 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.hardware.TriggerEvent
+import android.hardware.TriggerEventListener
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.noir.lynx.feature.deviceinfo.data.HardwareAndMediaProbe
@@ -32,6 +34,8 @@ class DeviceInfoViewModel : ViewModel() {
 
     private var sensorManager: SensorManager? = null
     private var activeSensorListener: SensorEventListener? = null
+    private var activeTriggerListener: TriggerEventListener? = null
+    private var activeTriggerSensor: Sensor? = null
     private var prefetchJob: Job? = null
 
     /**
@@ -187,36 +191,160 @@ class DeviceInfoViewModel : ViewModel() {
         _uiState.update { it.copy(activeSheet = null) }
     }
 
-    fun toggleLiveSensor(context: Context, sensorType: Int) {
-        if (_uiState.value.activeLiveSensorType == sensorType) {
+    fun toggleLiveSensor(context: Context, sensorKey: String) {
+        if (_uiState.value.activeLiveSensorKey == sensorKey) {
             stopLiveSensor()
             return
         }
         stopLiveSensor()
         val sm = context.applicationContext.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
-        val sensor = sm.getDefaultSensor(sensorType) ?: return
+        val parts = sensorKey.split("|")
+        val targetType = parts.getOrNull(0)?.toIntOrNull() ?: return
+        val targetName = parts.getOrNull(1).orEmpty()
+        val targetWakeUp = parts.getOrNull(2)?.toBooleanStrictOrNull()
+
+        val allSensors = sm.getSensorList(Sensor.TYPE_ALL)
+        val sensor = allSensors.firstOrNull {
+            it.type == targetType && it.name == targetName && (targetWakeUp == null || it.isWakeUpSensor == targetWakeUp)
+        } ?: allSensors.firstOrNull { it.type == targetType && it.name == targetName }
+            ?: sm.getDefaultSensor(targetType)
+            ?: run {
+                _uiState.update {
+                    it.copy(
+                        activeLiveSensorKey = sensorKey,
+                        activeLiveSensorReading = "Sensor tidak ditemukan pada SensorManager"
+                    )
+                }
+                return
+            }
+
         sensorManager = sm
+
+        // Handle ONE_SHOT sensors properly via TriggerEventListener
+        if (sensor.reportingMode == Sensor.REPORTING_MODE_ONE_SHOT) {
+            val trigListener = object : TriggerEventListener() {
+                override fun onTrigger(event: TriggerEvent) {
+                    val vals = event.values.joinToString(", ") { String.format(Locale.US, "%.2f", it) }
+                    _uiState.update {
+                        it.copy(activeLiveSensorReading = "Terpicu! [$vals] (One-Shot)")
+                    }
+                    activeTriggerListener = null
+                    activeTriggerSensor = null
+                }
+            }
+            val ok = try {
+                sm.requestTriggerSensor(trigListener, sensor)
+            } catch (_: Throwable) { false }
+            if (ok) {
+                activeTriggerListener = trigListener
+                activeTriggerSensor = sensor
+                _uiState.update {
+                    it.copy(
+                        activeLiveSensorKey = sensorKey,
+                        activeLiveSensorReading = "Menunggu pemicu gerakan (One-Shot)..."
+                    )
+                }
+            } else {
+                _uiState.update {
+                    it.copy(
+                        activeLiveSensorKey = sensorKey,
+                        activeLiveSensorReading = "One-Shot tidak dapat didaftarkan (terkunci sistem/HAL)"
+                    )
+                }
+            }
+            return
+        }
+
         val listener = object : SensorEventListener {
             private var lastUpdate = 0L
             override fun onSensorChanged(event: SensorEvent) {
                 val now = System.currentTimeMillis()
-                if (now - lastUpdate < 200L) return
+                if (now - lastUpdate < 120L) return
                 lastUpdate = now
-                val formatted = event.values.take(3).mapIndexed { i, v ->
-                    val axis = when (i) {
-                        0 -> if (event.values.size == 1) "Val" else "X"
-                        1 -> "Y"
-                        else -> "Z"
-                    }
-                    String.format(Locale.US, "%s: %.2f", axis, v)
-                }.joinToString("  ")
+                val formatted = formatSensorValues(event.sensor, event.values)
                 _uiState.update { it.copy(activeLiveSensorReading = formatted) }
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }
-        activeSensorListener = listener
-        sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
-        _uiState.update { it.copy(activeLiveSensorType = sensorType, activeLiveSensorReading = "Membaca sensor...") }
+
+        val registered = try {
+            sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+        } catch (_: Throwable) { false }
+
+        if (registered) {
+            activeSensorListener = listener
+            val waitingMsg = if (sensor.reportingMode == Sensor.REPORTING_MODE_ON_CHANGE) {
+                "Menunggu perubahan (tutup/gerakkan sensor)..."
+            } else {
+                "Membaca sensor..."
+            }
+            _uiState.update { it.copy(activeLiveSensorKey = sensorKey, activeLiveSensorReading = waitingMsg) }
+        } else {
+            _uiState.update {
+                it.copy(
+                    activeLiveSensorKey = sensorKey,
+                    activeLiveSensorReading = "Gagal mendaftar (butuh izin sistem / terkunci HAL)"
+                )
+            }
+        }
+    }
+
+    private fun formatSensorValues(sensor: Sensor, values: FloatArray): String {
+        if (values.isEmpty()) return "—"
+        return when (sensor.type) {
+            Sensor.TYPE_ACCELEROMETER,
+            Sensor.TYPE_LINEAR_ACCELERATION,
+            Sensor.TYPE_GRAVITY -> String.format(
+                Locale.US, "X: %.2f  Y: %.2f  Z: %.2f m/s²",
+                values.getOrElse(0) { 0f }, values.getOrElse(1) { 0f }, values.getOrElse(2) { 0f }
+            )
+            Sensor.TYPE_GYROSCOPE,
+            Sensor.TYPE_GYROSCOPE_UNCALIBRATED -> String.format(
+                Locale.US, "X: %.3f  Y: %.3f  Z: %.3f rad/s",
+                values.getOrElse(0) { 0f }, values.getOrElse(1) { 0f }, values.getOrElse(2) { 0f }
+            )
+            Sensor.TYPE_MAGNETIC_FIELD,
+            Sensor.TYPE_MAGNETIC_FIELD_UNCALIBRATED -> String.format(
+                Locale.US, "X: %.1f  Y: %.1f  Z: %.1f µT",
+                values.getOrElse(0) { 0f }, values.getOrElse(1) { 0f }, values.getOrElse(2) { 0f }
+            )
+            Sensor.TYPE_LIGHT -> String.format(Locale.US, "%.1f lux", values[0])
+            Sensor.TYPE_PROXIMITY -> {
+                val dist = values[0]
+                val stateLbl = if (dist < sensor.maximumRange && dist <= 1.0f) "Dekat" else "Jauh"
+                String.format(Locale.US, "%.1f cm (%s)", dist, stateLbl)
+            }
+            Sensor.TYPE_PRESSURE -> String.format(Locale.US, "%.2f hPa", values[0])
+            Sensor.TYPE_AMBIENT_TEMPERATURE -> String.format(Locale.US, "%.1f °C", values[0])
+            Sensor.TYPE_RELATIVE_HUMIDITY -> String.format(Locale.US, "%.1f %%", values[0])
+            Sensor.TYPE_STEP_COUNTER -> String.format(Locale.US, "%.0f langkah", values[0])
+            Sensor.TYPE_STEP_DETECTOR -> "Langkah terdeteksi (1)"
+            Sensor.TYPE_ROTATION_VECTOR,
+            Sensor.TYPE_GAME_ROTATION_VECTOR,
+            Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR -> {
+                val count = values.size.coerceAtMost(4)
+                val labels = arrayOf("X", "Y", "Z", "W")
+                (0 until count).joinToString("  ") { i ->
+                    String.format(Locale.US, "%s: %.3f", labels[i], values[i])
+                }
+            }
+            @Suppress("DEPRECATION")
+            Sensor.TYPE_ORIENTATION -> String.format(
+                Locale.US, "Az: %.1f°  Pitch: %.1f°  Roll: %.1f°",
+                values.getOrElse(0) { 0f }, values.getOrElse(1) { 0f }, values.getOrElse(2) { 0f }
+            )
+            else -> {
+                val count = values.size.coerceAtMost(3)
+                if (count == 1) {
+                    String.format(Locale.US, "%.2f", values[0])
+                } else {
+                    val labels = arrayOf("X", "Y", "Z")
+                    (0 until count).joinToString("  ") { i ->
+                        String.format(Locale.US, "%s: %.2f", labels[i], values[i])
+                    }
+                }
+            }
+        }
     }
 
     fun stopLiveSensor() {
@@ -226,8 +354,18 @@ class DeviceInfoViewModel : ViewModel() {
             } catch (_: Throwable) {
             }
         }
+        val trigL = activeTriggerListener
+        val trigS = activeTriggerSensor
+        if (trigL != null && trigS != null) {
+            try {
+                sensorManager?.cancelTriggerSensor(trigL, trigS)
+            } catch (_: Throwable) {
+            }
+        }
         activeSensorListener = null
-        _uiState.update { it.copy(activeLiveSensorType = null, activeLiveSensorReading = "") }
+        activeTriggerListener = null
+        activeTriggerSensor = null
+        _uiState.update { it.copy(activeLiveSensorKey = null, activeLiveSensorReading = "") }
     }
 
     fun buildExportReport(asJson: Boolean): String {
