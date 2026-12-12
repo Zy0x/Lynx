@@ -472,7 +472,6 @@ internal fun LazyListScope.systemTabItems(
         sectionTitle = "Kernel Linux & Runtime Ekosistem",
         entries = listOf(
             SpecEntry("Kernel Version (/proc/version)", sys.kernelVersionFull, mono = true),
-            SpecEntry("Kernel Command Line (/proc/cmdline)", sys.kernelCmdline, mono = true),
             SpecEntry("SELinux Mode", sys.selinuxMode),
             SpecEntry("Verified Boot State", sys.verifiedBootState),
             SpecEntry("Lingkungan Root", sys.rootEnvironment),
@@ -488,14 +487,35 @@ internal fun LazyListScope.systemTabItems(
         onCopied = onCopied
     )
 
-    if (state.searchQuery.isBlank() || "features getprop aplikasi".contains(state.searchQuery.lowercase())) {
+    if (state.searchQuery.isBlank() || "features getprop aplikasi cmdline kernel".contains(state.searchQuery.lowercase())) {
         item(key = "sys_exp_hdr") { M3SectionHeader("Inspektor Sistem & Aplikasi") }
+        item(key = "sys_exp_cmdline") {
+            val cmdTokens = remember(sys.kernelCmdline) {
+                sys.kernelCmdline.trim().split(Regex("\\s+")).filter { it.isNotBlank() }.map { tok ->
+                    val eq = tok.indexOf('=')
+                    if (eq > 0) {
+                        DetailSheetItem(label = tok.substring(0, eq), value = tok.substring(eq + 1), mono = true)
+                    } else {
+                        DetailSheetItem(label = tok, value = "Flag aktif", mono = true)
+                    }
+                }
+            }
+            M3DrillDownRow(
+                title = "Kernel Command Line (/proc/cmdline)",
+                subtitle = "Parameter boot kernel terpisah 1-per-baris (bisa dicari)",
+                trailingText = "${cmdTokens.size} param",
+                position = M3GroupPosition.FIRST,
+                onClick = {
+                    onOpenSheet(DetailSheetPayload("Kernel Command Line", "/proc/cmdline (${cmdTokens.size} parameter)", true, cmdTokens))
+                }
+            )
+        }
         item(key = "sys_exp_feat") {
             M3DrillDownRow(
                 title = "System Features (PackageManager)",
                 subtitle = "Daftar lengkap fitur android.hardware.* & android.software.*",
                 trailingText = "${sys.systemFeatures.size} fitur",
-                position = M3GroupPosition.FIRST,
+                position = M3GroupPosition.MIDDLE,
                 onClick = {
                     onOpenSheet(DetailSheetPayload("System Features", "PackageManager.getSystemAvailableFeatures()", true, sys.systemFeatures))
                 }
@@ -922,20 +942,41 @@ internal fun LazyListScope.driversTabItems(
             SpecEntry("Node Driver Touch", dr.touchNode, mono = true),
             SpecEntry("Audio Sound Card", dr.audioSoundCard),
             SpecEntry("Fingerprint Sensor IC", dr.fingerprintChip),
-            SpecEntry("PMIC / Sub-PMIC", dr.pmicChip),
-            SpecEntry("Charger / Type-C IC", dr.chargerChip),
             SpecEntry("Real-Time Clock (RTC)", dr.rtcChip, mono = true),
             SpecEntry("Haptic / Vibrator", dr.hapticChip),
             SpecEntry("WLAN / Bluetooth Chip", dr.wlanBtChip),
             SpecEntry("NFC Controller", dr.nfcChip),
-            SpecEntry("UWB & IR Blaster", dr.uwbIrSupport),
-            SpecEntry("USB Host & Gadget", dr.usbSummary),
+            SpecEntry("Ultra-Wideband (UWB)", if (dr.uwbIrSupport.contains("UWB: Didukung")) "Didukung" else "Tidak"),
+            SpecEntry("Infrared (IR Blaster)", if (dr.uwbIrSupport.contains("IR Blaster: Didukung")) "Didukung" else "Tidak"),
             SpecEntry("OEM Project Info", dr.oemProjectInfo)
         ),
         query = state.searchQuery,
         privacyShield = state.privacyShield,
         onCopied = onCopied
     )
+
+    val pmicChips = dr.pmicChip.split(" · ").map { it.trim() }.filter { it.isNotBlank() && it != "—" }
+    val chgChips = dr.chargerChip.split(" · ").map { it.trim() }.filter { it.isNotBlank() && it != "—" }
+    val usbChips = dr.usbSummary.split(" · ").map { it.trim() }.filter { it.isNotBlank() && it != "—" }
+    if (state.searchQuery.isBlank() && (pmicChips.isNotEmpty() || chgChips.isNotEmpty() || usbChips.isNotEmpty())) {
+        item(key = "drv_chips_hdr") { M3SectionHeader("Manajemen Daya, Charger & USB") }
+        val chipSections = buildList {
+            if (pmicChips.isNotEmpty()) add("PMIC / Sub-PMIC" to pmicChips)
+            if (chgChips.isNotEmpty()) add("Charger / Type-C IC" to chgChips)
+            if (usbChips.isNotEmpty()) add("USB Host & Gadget" to usbChips)
+        }
+        chipSections.forEachIndexed { idx, (label, list) ->
+            val pos = when {
+                chipSections.size == 1 -> M3GroupPosition.SINGLE
+                idx == 0 -> M3GroupPosition.FIRST
+                idx == chipSections.lastIndex -> M3GroupPosition.LAST
+                else -> M3GroupPosition.MIDDLE
+            }
+            item(key = "drv_chip_grp_$idx") {
+                M3ChipGroupRow(label = label, chips = list, position = pos)
+            }
+        }
+    }
 
     fun busToItems(list: List<BusDeviceEntry>) = list.map {
         DetailSheetItem(label = it.name, value = it.detail, tag = it.busAddress, mono = true)

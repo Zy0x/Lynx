@@ -206,9 +206,17 @@ object HardwareAndMediaProbe {
         }.joinToString(" · ").ifBlank { "—" }
 
         val soundLines = db["sound"].orEmpty()
-        val soundCard = soundLines.firstOrNull { it.trim().startsWith("0 ") }?.trim()
+        val rawSoundCard = soundLines.firstOrNull { it.trim().startsWith("0 ") }?.trim()
             ?: soundLines.lastOrNull { it.isNotBlank() }?.trim()
-            ?: "—"
+            ?: ""
+        val soundCard = if (rawSoundCard.contains("]:")) {
+            val afterColon = rawSoundCard.substringAfter("]:").trim()
+            val cleanName = afterColon.substringBefore(" - ").trim().ifBlank { afterColon }
+            val cardIdx = rawSoundCard.substringBefore("[").trim()
+            "$cleanName (Card $cardIdx)"
+        } else {
+            rawSoundCard.replace(Regex("\\s+"), " ").ifBlank { "—" }
+        }
 
         val rtcChip = db["rtc"]?.firstOrNull()?.trim().orEmpty().ifBlank { "—" }
         val fpChip = db["fp"]?.firstOrNull()?.trim().orEmpty()

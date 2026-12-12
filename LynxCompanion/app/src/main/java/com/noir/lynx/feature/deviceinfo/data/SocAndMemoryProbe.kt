@@ -540,10 +540,26 @@ object SocAndMemoryProbe {
         val lifeB = decodeLifeBucket(ufsLifeB.ifBlank { lifeParts.getOrNull(1).orEmpty() })
         val preEol = decodePreEol(ufsEol.ifBlank { eolRaw })
 
-        val scsiInfo = mb["scsi"].orEmpty()
+        val scsiRawLines = mb["scsi"].orEmpty()
             .filter { it.contains("Vendor:", true) || it.contains("Model:", true) }
-            .joinToString(" · ")
-            .ifBlank { "—" }
+            .map { line ->
+                val vendor = Regex("Vendor:\\s*(.+?)\\s+Model:", RegexOption.IGNORE_CASE).find(line)?.groupValues?.get(1)?.trim().orEmpty()
+                val model = Regex("Model:\\s*(.+?)\\s+Rev:", RegexOption.IGNORE_CASE).find(line)?.groupValues?.get(1)?.trim().orEmpty()
+                val rev = Regex("Rev:\\s*(\\S+)", RegexOption.IGNORE_CASE).find(line)?.groupValues?.get(1)?.trim().orEmpty()
+                if (vendor.isNotBlank() || model.isNotBlank()) {
+                    listOf(vendor, model).filter { it.isNotBlank() }.joinToString(" ") +
+                        if (rev.isNotBlank()) " (Rev $rev)" else ""
+                } else {
+                    line.trim().replace(Regex("\\s+"), " ")
+                }
+            }
+        val scsiCounts = linkedMapOf<String, Int>()
+        for (entry in scsiRawLines) {
+            scsiCounts[entry] = (scsiCounts[entry] ?: 0) + 1
+        }
+        val scsiInfo = scsiCounts.entries.joinToString("\n") { (dev, count) ->
+            if (count > 1) "$dev · $count LUN" else dev
+        }.ifBlank { "—" }
 
         val sdCard = detectExternalSdCard()
 
