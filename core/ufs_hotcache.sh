@@ -202,6 +202,60 @@ $rel
   esac
 }
 
+resolve_pkg_owner() {
+  pkg="$1"
+  fallback_src="$2"
+  uid=""
+  for path in "/data/user/0/$pkg" "/data/data/$pkg"; do
+    if [ -d "$path" ]; then
+      cand=$(stat -c '%u' "$path" 2>/dev/null)
+      case "$cand" in
+        ''|*[!0-9]*) ;;
+        *)
+          if [ "$cand" -ge 10000 ]; then
+            uid="$cand"
+            break
+          fi
+          ;;
+      esac
+    fi
+  done
+  if [ -z "$uid" ] && [ -r /data/system/packages.list ]; then
+    cand=$(awk -v p="$pkg" '$1 == p { print $2; exit }' /data/system/packages.list 2>/dev/null)
+    case "$cand" in
+      ''|*[!0-9]*) ;;
+      *)
+        if [ "$cand" -ge 10000 ]; then
+          uid="$cand"
+        fi
+        ;;
+    esac
+  fi
+  if [ -z "$uid" ] && [ -n "$fallback_src" ]; then
+    cand=$(stat -c '%u' "$fallback_src" 2>/dev/null)
+    case "$cand" in
+      ''|*[!0-9]*) ;;
+      *) uid="$cand" ;;
+    esac
+  fi
+  [ -z "$uid" ] && uid="1023"
+  echo "${uid}:1023"
+}
+
+ensure_hot_dir_owner() {
+  target_dir="$1"
+  target_owner="$2"
+  tag="$3"
+  force_fix="${4:-0}"
+  [ -d "$target_dir" ] || return 0
+  cur_owner=$(stat -c '%u:%g' "$target_dir" 2>/dev/null)
+  if [ "$force_fix" = "1" ] || [ "$cur_owner" != "$target_owner" ]; then
+    chown -R "$target_owner" "$target_dir" 2>/dev/null
+    chmod -R ug+rwX "$target_dir" 2>/dev/null
+    log_msg "REPAIRED owner $tag ($cur_owner -> $target_owner)"
+  fi
+}
+
 for PKG in $PKGS; do
   if pidof "$PKG" >/dev/null 2>&1; then
     log_msg "SKIP $PKG (app currently active; avoiding open-FD race)"
@@ -245,6 +299,11 @@ for PKG in $PKGS; do
 
   [ -z "$CANDS" ] && continue
 
+  PKG_OWNER=$(resolve_pkg_owner "$PKG" "$FULL_BASE")
+  [ -d "$HOT_ROOT" ] && chmod 0775 "$HOT_ROOT" 2>/dev/null
+  [ -d "$HOT_ROOT/$PKG" ] && chown "$PKG_OWNER" "$HOT_ROOT/$PKG" 2>/dev/null && chmod 0775 "$HOT_ROOT/$PKG" 2>/dev/null
+  [ -d "$DST_BASE" ] && chown "$PKG_OWNER" "$DST_BASE" 2>/dev/null && chmod 0775 "$DST_BASE" 2>/dev/null
+
   pkg_total_kb=0
   if [ -d "$DST_BASE" ]; then
     existing_kb=$(du -sk "$DST_BASE" 2>/dev/null | awk '{print $1}')
@@ -280,11 +339,13 @@ for PKG in $PKGS; do
 
       dst_parent=${DST%/*}
       mkdir -p "$dst_parent" 2>>"$LOG" || continue
+      [ -d "$HOT_ROOT" ] && chmod 0775 "$HOT_ROOT" 2>/dev/null
+      [ -d "$HOT_ROOT/$PKG" ] && chown "$PKG_OWNER" "$HOT_ROOT/$PKG" 2>/dev/null && chmod 0775 "$HOT_ROOT/$PKG" 2>/dev/null
+      [ -d "$DST_BASE" ] && chown "$PKG_OWNER" "$DST_BASE" 2>/dev/null && chmod 0775 "$DST_BASE" 2>/dev/null
+      [ -d "$dst_parent" ] && chown "$PKG_OWNER" "$dst_parent" 2>/dev/null && chmod 0775 "$dst_parent" 2>/dev/null
       rm -rf "${DST}.tmp" 2>/dev/null
       if cp -a "$SRC" "${DST}.tmp" 2>>"$LOG"; then
-        owner=$(stat -c '%u:%g' "$SRC" 2>/dev/null)
-        [ -z "$owner" ] && owner="media_rw:media_rw"
-        chown -R "$owner" "${DST}.tmp" 2>/dev/null
+        chown -R "$PKG_OWNER" "${DST}.tmp" 2>/dev/null
         chmod -R ug+rwX "${DST}.tmp" 2>/dev/null
         if mv "${DST}.tmp" "$DST" 2>>"$LOG"; then
           pkg_total_kb="$next_pkg_kb"
@@ -302,6 +363,7 @@ for PKG in $PKGS; do
     fi
 
     [ -d "$DST" ] || continue
+    ensure_hot_dir_owner "$DST" "$PKG_OWNER" "$PKG/$rel"
     for view_spec in \
       "shared:/mnt/runtime/full/emulated/0" \
       "default:/mnt/runtime/default/emulated/0" \
