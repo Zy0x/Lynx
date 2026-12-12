@@ -96,10 +96,23 @@ object HardwareAndMediaProbe {
     }
 
     fun loadDriversHardware(context: Context): DriversHardwareInfo {
-        val i2cRaw = DeviceInfoShell.execLines(
-            "for d in /sys/bus/i2c/devices/*; do [ -f \"\$d/name\" ] && echo \"\$(basename \"\$d\")|\$(cat \"\$d/name\" 2>/dev/null)|\$(basename \$(readlink \"\$d/driver\" 2>/dev/null) 2>/dev/null)\"; done 2>/dev/null"
+        // Single batched shell call using built-in ${d##*/} & `read -r` (zero basename/cat fork storms!)
+        val db = DeviceInfoShell.execBatch(
+            mapOf(
+                "i2c" to "for d in /sys/bus/i2c/devices/*; do [ -f \"\$d/name\" ] || continue; read -r n < \"\$d/name\" 2>/dev/null; drv=\$(readlink \"\$d/driver\" 2>/dev/null); echo \"\${d##*/}|\$n|\${drv##*/}\"; done 2>/dev/null",
+                "spi" to "for d in /sys/bus/spi/devices/*; do [ -e \"\$d\" ] || continue; read -r m < \"\$d/modalias\" 2>/dev/null; drv=\$(readlink \"\$d/driver\" 2>/dev/null); echo \"\${d##*/}|\$m|\${drv##*/}\"; done 2>/dev/null",
+                "iio" to "for d in /sys/bus/iio/devices/iio:device*; do [ -e \"\$d\" ] || continue; read -r n < \"\$d/name\" 2>/dev/null; echo \"\${d##*/}|\$n\"; done 2>/dev/null",
+                "plat" to "ls /sys/bus/platform/drivers 2>/dev/null | head -n 120",
+                "mods" to "cat /proc/modules 2>/dev/null",
+                "input" to "cat /proc/bus/input/devices 2>/dev/null",
+                "sound" to "cat /proc/asound/cards 2>/dev/null; cat /proc/asound/card0/id 2>/dev/null",
+                "rtc" to "cat /sys/class/rtc/rtc0/name 2>/dev/null",
+                "fp" to "cat /proc/fp_id 2>/dev/null",
+                "touch" to "for p in /proc/driver/tp_info /proc/tp_info /proc/hw_info/tp_info /proc/AEON_TPD; do [ -r \"\$p\" ] && v=\$(cat \"\$p\" 2>/dev/null | tr '\\0\\n' '  ') && [ -n \"\$v\" ] && echo \"\$p|\$v\" && break; done"
+            )
         )
-        val i2cDevices = i2cRaw.mapNotNull { l ->
+
+        val i2cDevices = db["i2c"].orEmpty().mapNotNull { l ->
             val p = l.split("|")
             if (p.size < 2 || p[1].isBlank() || p[0].startsWith("i2c-")) return@mapNotNull null
             val addr = p[0]
@@ -112,10 +125,7 @@ object HardwareAndMediaProbe {
             )
         }
 
-        val spiRaw = DeviceInfoShell.execLines(
-            "for d in /sys/bus/spi/devices/*; do [ -e \"\$d\" ] && echo \"\$(basename \"\$d\")|\$(cat \"\$d/modalias\" 2>/dev/null)|\$(basename \$(readlink \"\$d/driver\" 2>/dev/null) 2>/dev/null)\"; done 2>/dev/null"
-        )
-        val spiDevices = spiRaw.mapNotNull { l ->
+        val spiDevices = db["spi"].orEmpty().mapNotNull { l ->
             val p = l.split("|")
             if (p.isEmpty() || p[0].isBlank()) return@mapNotNull null
             val bus = p[0]
@@ -128,10 +138,7 @@ object HardwareAndMediaProbe {
             )
         }
 
-        val iioRaw = DeviceInfoShell.execLines(
-            "for d in /sys/bus/iio/devices/iio:device*; do [ -e \"\$d\" ] && echo \"\$(basename \"\$d\")|\$(cat \"\$d/name\" 2>/dev/null)\"; done 2>/dev/null"
-        )
-        val iioDevices = iioRaw.mapNotNull { l ->
+        val iioDevices = db["iio"].orEmpty().mapNotNull { l ->
             val p = l.split("|")
             if (p.isEmpty() || p[0].isBlank()) return@mapNotNull null
             BusDeviceEntry(
@@ -141,20 +148,18 @@ object HardwareAndMediaProbe {
             )
         }
 
-        val platRaw = DeviceInfoShell.execLines("ls /sys/bus/platform/drivers 2>/dev/null | head -n 120")
-        val platformDrivers = platRaw.filter { it.isNotBlank() }.map {
+        val platformDrivers = db["plat"].orEmpty().filter { it.isNotBlank() }.map {
             BusDeviceEntry(name = it, busAddress = "platform", detail = "/sys/bus/platform/drivers/$it")
         }
 
-        val modLines = DeviceInfoShell.readLinesDirectOrRoot("/proc/modules")
-        val kernelModules = modLines.mapNotNull { l ->
+        val kernelModules = db["mods"].orEmpty().mapNotNull { l ->
             val seg = l.trim().split(Regex("\\s+"))
             if (seg.size < 2) return@mapNotNull null
             BusDeviceEntry(name = seg[0], busAddress = "${seg[1]} B", detail = seg.drop(2).joinToString(" "))
         }
 
         // Input devices
-        val inputLines = DeviceInfoShell.readLinesDirectOrRoot("/proc/bus/input/devices")
+        val inputLines = db["input"].orEmpty()
         val inputDevices = mutableListOf<BusDeviceEntry>()
         var curName = ""
         var curPhys = ""
@@ -200,23 +205,21 @@ object HardwareAndMediaProbe {
             if (usbFunc.isNotBlank()) add("Mode: $usbFunc")
         }.joinToString(" · ").ifBlank { "—" }
 
-        val soundCard = DeviceInfoShell.readLinesDirectOrRoot("/proc/asound/cards")
-            .firstOrNull { it.trim().startsWith("0 ") }?.trim()
-            ?: DeviceInfoShell.readFileDirectOrRoot("/proc/asound/card0/id").ifBlank { "—" }
+        val soundLines = db["sound"].orEmpty()
+        val soundCard = soundLines.firstOrNull { it.trim().startsWith("0 ") }?.trim()
+            ?: soundLines.lastOrNull { it.isNotBlank() }?.trim()
+            ?: "—"
 
-        val rtcChip = DeviceInfoShell.readFileDirectOrRoot("/sys/class/rtc/rtc0/name").ifBlank { "—" }
-        val fpChip = DeviceInfoShell.readFileDirectOrRoot("/proc/fp_id")
+        val rtcChip = db["rtc"]?.firstOrNull()?.trim().orEmpty().ifBlank { "—" }
+        val fpChip = db["fp"]?.firstOrNull()?.trim().orEmpty()
             .ifBlank { DeviceInfoShell.getProp("persist.vendor.sys.fp.vendor") }
             .ifBlank { spiDevices.firstOrNull { it.name.contains("fp", true) || it.name.contains("goodix", true) || it.name.contains("fpc", true) }?.name.orEmpty() }
             .ifBlank { if (pm.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT)) "Fingerprint HAL Aktif" else "Tidak ada" }
 
-        val touchNodeCandidates = listOf("/proc/driver/tp_info", "/proc/tp_info", "/proc/hw_info/tp_info", "/proc/AEON_TPD")
-        var touchInfo = ""
-        var touchNode = ""
-        for (p in touchNodeCandidates) {
-            val v = DeviceInfoShell.readFileDirectOrRoot(p)
-            if (v.isNotBlank()) { touchInfo = v; touchNode = p; break }
-        }
+        val touchHit = db["touch"]?.firstOrNull().orEmpty()
+        val touchSep = touchHit.indexOf('|')
+        var touchNode = if (touchSep > 0) touchHit.substring(0, touchSep) else ""
+        var touchInfo = if (touchSep > 0) touchHit.substring(touchSep + 1).trim() else ""
         if (touchInfo.isBlank()) {
             touchInfo = i2cDevices.firstOrNull { it.name.contains("ts", true) || it.name.contains("touch", true) || it.name.contains("gt9", true) || it.name.contains("ilitek", true) || it.name.contains("nvt", true) }?.name
                 ?: inputDevices.firstOrNull { it.name.contains("touch", true) || it.name.contains("ts", true) }?.name
@@ -508,29 +511,52 @@ object HardwareAndMediaProbe {
             if (cap > 0) "${cap.roundToInt()} mAh" else "—"
         } catch (_: Throwable) { "—" }
 
-        // Kernel power_supply nodes
-        val designRaw = DeviceInfoShell.readFileDirectOrRoot("/sys/class/power_supply/battery/charge_full_design").toLongOrNull() ?: 0L
-        val fullRaw = DeviceInfoShell.readFileDirectOrRoot("/sys/class/power_supply/battery/charge_full").toLongOrNull() ?: 0L
-        val cycleRaw = DeviceInfoShell.readFileDirectOrRoot("/sys/class/power_supply/battery/cycle_count")
+        // Single batched shell call for ALL /sys/class/power_supply/* nodes (zero basename/head fork storms!)
+        val psuRaw = DeviceInfoShell.execLines(
+            "for d in /sys/class/power_supply/*; do [ -d \"\$d\" ] || continue; echo \"PSU|\${d##*/}\"; c=0; for f in \"\$d\"/*; do [ -f \"\$f\" ] && [ -r \"\$f\" ] || continue; read -r v < \"\$f\" 2>/dev/null; [ -n \"\$v\" ] && echo \"ATTR|\${f##*/}|\$v\" && c=\$((c+1)); [ \$c -ge 35 ] && break; done; done 2>/dev/null"
+        )
+        val psuNodes = mutableListOf<PowerSupplyNode>()
+        var curPsuName = ""
+        var curPsuAttrs = mutableListOf<DetailSheetItem>()
+        var designRaw = 0L
+        var fullRaw = 0L
+        var cycleRaw = ""
+        for (line in psuRaw) {
+            if (line.startsWith("PSU|")) {
+                if (curPsuName.isNotBlank()) {
+                    psuNodes += PowerSupplyNode(name = curPsuName, attributes = curPsuAttrs.toList())
+                }
+                curPsuName = line.substring(4).trim()
+                curPsuAttrs = mutableListOf()
+            } else if (line.startsWith("ATTR|") && curPsuName.isNotBlank()) {
+                val rest = line.substring(5)
+                val sep = rest.indexOf('|')
+                if (sep > 0) {
+                    val k = rest.substring(0, sep)
+                    val v = rest.substring(sep + 1).trim()
+                    if (v.isNotBlank()) {
+                        curPsuAttrs += DetailSheetItem(label = k, value = v, mono = true)
+                        if (curPsuName == "battery") {
+                            when (k) {
+                                "charge_full_design" -> designRaw = v.toLongOrNull() ?: designRaw
+                                "charge_full" -> fullRaw = v.toLongOrNull() ?: fullRaw
+                                "cycle_count" -> cycleRaw = v
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (curPsuName.isNotBlank()) {
+            psuNodes += PowerSupplyNode(name = curPsuName, attributes = curPsuAttrs.toList())
+        }
+
         val designMah = if (designRaw > 100_000) designRaw / 1000L else designRaw
         val fullMah = if (fullRaw > 100_000) fullRaw / 1000L else fullRaw
 
         val healthPct = if (designMah > 0 && fullMah > 0) {
             String.format(Locale.US, "%.1f%%", (fullMah * 100.0) / designMah)
         } else "—"
-
-        // Enumerate all /sys/class/power_supply/* directories
-        val psuDirs = DeviceInfoShell.execLines("ls /sys/class/power_supply 2>/dev/null")
-        val psuNodes = psuDirs.filter { it.isNotBlank() }.take(10).map { name ->
-            val attrs = DeviceInfoShell.execLines(
-                "for f in /sys/class/power_supply/$name/*; do [ -f \"\$f\" ] && [ -r \"\$f\" ] && echo \"\$(basename \"\$f\")|\$(head -n 1 \"\$f\" 2>/dev/null)\"; done 2>/dev/null | head -n 40"
-            ).mapNotNull { l ->
-                val seg = l.split("|", limit = 2)
-                if (seg.size < 2 || seg[1].isBlank()) return@mapNotNull null
-                DetailSheetItem(label = seg[0], value = seg[1].trim(), mono = true)
-            }
-            PowerSupplyNode(name = name, attributes = attrs)
-        }
 
         return BatteryHardwareDetail(
             levelPercent = pct,

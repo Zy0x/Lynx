@@ -35,11 +35,16 @@ import com.noir.lynx.feature.deviceinfo.model.DetailSheetPayload
 
 enum class M3GroupPosition { SINGLE, FIRST, MIDDLE, LAST }
 
+private val SHAPE_SINGLE = RoundedCornerShape(20.dp)
+private val SHAPE_FIRST = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
+private val SHAPE_MIDDLE = RoundedCornerShape(6.dp)
+private val SHAPE_LAST = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
+
 fun m3RowShape(pos: M3GroupPosition): Shape = when (pos) {
-    M3GroupPosition.SINGLE -> RoundedCornerShape(20.dp)
-    M3GroupPosition.FIRST -> RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
-    M3GroupPosition.MIDDLE -> RoundedCornerShape(6.dp)
-    M3GroupPosition.LAST -> RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
+    M3GroupPosition.SINGLE -> SHAPE_SINGLE
+    M3GroupPosition.FIRST -> SHAPE_FIRST
+    M3GroupPosition.MIDDLE -> SHAPE_MIDDLE
+    M3GroupPosition.LAST -> SHAPE_LAST
 }
 
 fun copyToClipboard(context: Context, label: String, value: String, onCopied: (String) -> Unit) {
@@ -80,18 +85,17 @@ fun M3AtomicSpecRow(
     val safeVal = value.ifBlank { "—" }
     val stacked = forceStacked || safeVal.length > 24 || (label.length + safeVal.length) > 40 || safeVal.contains('\n')
 
-    Surface(
+    val shape = m3RowShape(position)
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 1.dp)
-            .clip(m3RowShape(position))
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainer, shape)
             .clickable {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 copyToClipboard(context, label, safeVal, onCopied)
-            },
-        shape = m3RowShape(position),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 0.dp
+            }
     ) {
         if (!stacked) {
             Row(
@@ -156,13 +160,14 @@ fun M3ChipGroupRow(
     accent: Boolean = false
 ) {
     if (chips.isEmpty()) return
-    Surface(
+    val shape = m3RowShape(position)
+    val chipBg = if (accent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+    val chipFg = if (accent) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 1.dp),
-        shape = m3RowShape(position),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 0.dp
+            .padding(horizontal = 16.dp, vertical = 1.dp)
+            .background(MaterialTheme.colorScheme.surfaceContainer, shape)
     ) {
         Column(
             modifier = Modifier
@@ -180,20 +185,17 @@ fun M3ChipGroupRow(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 chips.forEach { chip ->
-                    Surface(
-                        shape = CircleShape,
-                        color = if (accent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
-                    ) {
-                        Text(
-                            text = chip,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = if (accent) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                        )
-                    }
+                    Text(
+                        text = chip,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = chipFg,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier
+                            .background(chipBg, CircleShape)
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
                 }
             }
         }
@@ -209,18 +211,17 @@ fun M3DrillDownRow(
     onClick: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
-    Surface(
+    val shape = m3RowShape(position)
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 1.dp)
-            .clip(m3RowShape(position))
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainer, shape)
             .clickable {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
-            },
-        shape = m3RowShape(position),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 0.dp
+            }
     ) {
         Row(
             modifier = Modifier

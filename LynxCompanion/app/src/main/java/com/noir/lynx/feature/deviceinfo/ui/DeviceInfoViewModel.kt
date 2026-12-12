@@ -14,11 +14,14 @@ import com.noir.lynx.feature.deviceinfo.model.DetailSheetPayload
 import com.noir.lynx.feature.deviceinfo.model.DeviceInfoTab
 import com.noir.lynx.feature.deviceinfo.model.DeviceInfoUiState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import org.json.JSONObject
 import java.util.Locale
 
@@ -29,6 +32,36 @@ class DeviceInfoViewModel : ViewModel() {
 
     private var sensorManager: SensorManager? = null
     private var activeSensorListener: SensorEventListener? = null
+    private var prefetchJob: Job? = null
+
+    /**
+     * Silently warms all remaining hardware tabs in the background after the active tab renders,
+     * so switching tabs feels instantaneous (0ms, zero loading spinner).
+     * NEVER touches Play Integrity / KeyStore Attestation (strictly on-demand!).
+     */
+    fun startBackgroundPrefetch(context: Context) {
+        if (prefetchJob?.isActive == true) return
+        val appCtx = context.applicationContext
+        prefetchJob = viewModelScope.launch(Dispatchers.IO) {
+            delay(180L)
+            val order = listOf(
+                DeviceInfoTab.SYSTEM,
+                DeviceInfoTab.SOC_GPU,
+                DeviceInfoTab.MEMORY,
+                DeviceInfoTab.PARTITIONS,
+                DeviceInfoTab.DRIVERS,
+                DeviceInfoTab.DISPLAY_MEDIA,
+                DeviceInfoTab.BATTERY,
+                DeviceInfoTab.CAMERA_NET
+            )
+            for (tab in order) {
+                val snap = _uiState.value
+                if (tab in snap.loadedTabs || tab in snap.loadingTabs) continue
+                loadTabSync(appCtx, tab)
+                yield()
+            }
+        }
+    }
 
     fun selectTab(context: Context, tab: DeviceInfoTab) {
         if (tab != DeviceInfoTab.CAMERA_NET) {
@@ -45,52 +78,57 @@ class DeviceInfoViewModel : ViewModel() {
         _uiState.update { it.copy(loadingTabs = it.loadingTabs + tab) }
         val appCtx = context.applicationContext
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                when (tab) {
-                    DeviceInfoTab.IDENTITY -> {
-                        val id = SocAndMemoryProbe.loadIdentity(appCtx)
-                        _uiState.update { it.copy(identity = id) }
-                    }
-                    DeviceInfoTab.SYSTEM -> {
-                        val sys = SocAndMemoryProbe.loadSystem(appCtx)
-                        _uiState.update { it.copy(system = sys) }
-                    }
-                    DeviceInfoTab.SOC_GPU -> {
-                        val sg = SocAndMemoryProbe.loadSocGpu(appCtx)
-                        _uiState.update { it.copy(socGpu = sg) }
-                    }
-                    DeviceInfoTab.MEMORY -> {
-                        val mem = SocAndMemoryProbe.loadMemory(appCtx)
-                        _uiState.update { it.copy(memory = mem) }
-                    }
-                    DeviceInfoTab.PARTITIONS -> {
-                        val pm = HardwareAndMediaProbe.loadPartitionsMounts()
-                        _uiState.update { it.copy(partitionsMounts = pm) }
-                    }
-                    DeviceInfoTab.DRIVERS -> {
-                        val drv = HardwareAndMediaProbe.loadDriversHardware(appCtx)
-                        _uiState.update { it.copy(driversHardware = drv) }
-                    }
-                    DeviceInfoTab.DISPLAY_MEDIA -> {
-                        val dm = HardwareAndMediaProbe.loadDisplayMedia(appCtx)
-                        _uiState.update { it.copy(displayMedia = dm) }
-                    }
-                    DeviceInfoTab.BATTERY -> {
-                        val bat = HardwareAndMediaProbe.loadBattery(appCtx)
-                        _uiState.update { it.copy(battery = bat) }
-                    }
-                    DeviceInfoTab.CAMERA_NET -> {
-                        val csc = HardwareAndMediaProbe.loadCameraSensorsConn(appCtx)
-                        _uiState.update { it.copy(cameraSensorsConn = csc) }
-                    }
+            loadTabSync(appCtx, tab)
+        }
+    }
+
+    private fun loadTabSync(appCtx: Context, tab: DeviceInfoTab) {
+        _uiState.update { it.copy(loadingTabs = it.loadingTabs + tab) }
+        try {
+            when (tab) {
+                DeviceInfoTab.IDENTITY -> {
+                    val id = SocAndMemoryProbe.loadIdentity(appCtx)
+                    _uiState.update { it.copy(identity = id) }
                 }
-            } finally {
-                _uiState.update {
-                    it.copy(
-                        loadingTabs = it.loadingTabs - tab,
-                        loadedTabs = it.loadedTabs + tab
-                    )
+                DeviceInfoTab.SYSTEM -> {
+                    val sys = SocAndMemoryProbe.loadSystem(appCtx)
+                    _uiState.update { it.copy(system = sys) }
                 }
+                DeviceInfoTab.SOC_GPU -> {
+                    val sg = SocAndMemoryProbe.loadSocGpu(appCtx)
+                    _uiState.update { it.copy(socGpu = sg) }
+                }
+                DeviceInfoTab.MEMORY -> {
+                    val mem = SocAndMemoryProbe.loadMemory(appCtx)
+                    _uiState.update { it.copy(memory = mem) }
+                }
+                DeviceInfoTab.PARTITIONS -> {
+                    val pm = HardwareAndMediaProbe.loadPartitionsMounts()
+                    _uiState.update { it.copy(partitionsMounts = pm) }
+                }
+                DeviceInfoTab.DRIVERS -> {
+                    val drv = HardwareAndMediaProbe.loadDriversHardware(appCtx)
+                    _uiState.update { it.copy(driversHardware = drv) }
+                }
+                DeviceInfoTab.DISPLAY_MEDIA -> {
+                    val dm = HardwareAndMediaProbe.loadDisplayMedia(appCtx)
+                    _uiState.update { it.copy(displayMedia = dm) }
+                }
+                DeviceInfoTab.BATTERY -> {
+                    val bat = HardwareAndMediaProbe.loadBattery(appCtx)
+                    _uiState.update { it.copy(battery = bat) }
+                }
+                DeviceInfoTab.CAMERA_NET -> {
+                    val csc = HardwareAndMediaProbe.loadCameraSensorsConn(appCtx)
+                    _uiState.update { it.copy(cameraSensorsConn = csc) }
+                }
+            }
+        } finally {
+            _uiState.update {
+                it.copy(
+                    loadingTabs = it.loadingTabs - tab,
+                    loadedTabs = it.loadedTabs + tab
+                )
             }
         }
     }

@@ -17,18 +17,29 @@ import java.util.TimeZone
 object SocAndMemoryProbe {
 
     fun loadIdentity(context: Context): IdentityInfo {
-        val dtbRaw = DeviceInfoShell.readFileDirectOrRoot("/sys/firmware/devicetree/base/compatible")
-            .ifBlank { DeviceInfoShell.readFileDirectOrRoot("/proc/device-tree/compatible") }
+        val batch = DeviceInfoShell.execBatch(
+            mapOf(
+                "dtb" to "cat /sys/firmware/devicetree/base/compatible /proc/device-tree/compatible 2>/dev/null | tr '\\0' ' ' | head -n 1",
+                "soc0_machine" to "cat /sys/devices/soc0/machine 2>/dev/null",
+                "soc0_family" to "cat /sys/devices/soc0/family 2>/dev/null",
+                "soc0_id" to "cat /sys/devices/soc0/soc_id 2>/dev/null",
+                "mtk_hw" to "[ -d /proc/ppm ] || [ -e /proc/ged ] || [ -d /proc/gpufreq ] && echo 1",
+                "qcom_hw" to "[ -d /sys/class/kgsl ] || [ -c /dev/kgsl-3d0 ] && echo 1",
+                "selinux" to "getenforce 2>/dev/null",
+                "root_env" to "if [ -d /data/adb/ksu ]; then echo KSU; elif [ -d /data/adb/ap ]; then echo AP; elif [ -d /data/adb/magisk ]; then echo MAGISK; fi; ls /data/adb/modules 2>/dev/null | tr '\\n' ' '"
+            )
+        )
+        val dtbRaw = batch["dtb"]?.firstOrNull().orEmpty().trim()
         val dtbClean = dtbRaw.split(Regex("\\s+")).firstOrNull { it.isNotBlank() }.orEmpty()
-        val soc0Machine = DeviceInfoShell.readFileDirectOrRoot("/sys/devices/soc0/machine")
-        val soc0Family = DeviceInfoShell.readFileDirectOrRoot("/sys/devices/soc0/family")
-        val soc0Id = DeviceInfoShell.readFileDirectOrRoot("/sys/devices/soc0/soc_id")
+        val soc0Machine = batch["soc0_machine"]?.firstOrNull().orEmpty().trim()
+        val soc0Family = batch["soc0_family"]?.firstOrNull().orEmpty().trim()
+        val soc0Id = batch["soc0_id"]?.firstOrNull().orEmpty().trim()
 
         // Mutually exclusive hardware ground truth:
         // Note: /sys/devices/soc0 is a generic Linux SoC bus present on MediaTek too (family=Mediatek, soc_id=MT6781V/CD),
         // so NEVER treat directory existence of /sys/devices/soc0 alone as Qualcomm!
-        val hasMtkNodes = DeviceInfoShell.execSingle("[ -d /proc/ppm ] || [ -e /proc/ged ] || [ -d /proc/gpufreq ] && echo 1") == "1"
-        val hasQcomNodes = DeviceInfoShell.execSingle("[ -d /sys/class/kgsl ] || [ -c /dev/kgsl-3d0 ] && echo 1") == "1"
+        val hasMtkNodes = batch["mtk_hw"]?.firstOrNull()?.trim() == "1"
+        val hasQcomNodes = batch["qcom_hw"]?.firstOrNull()?.trim() == "1"
 
         val isMtkHw = dtbRaw.contains("mediatek", true) ||
             soc0Family.contains("mediatek", true) ||
@@ -73,7 +84,7 @@ object SocAndMemoryProbe {
         // If truly spoofed, scan /data/adb/modules/*/system.prop to identify the exact culprit module(s)
         val suspectModules = if (isSpoofed) {
             DeviceInfoShell.execLines(
-                "for m in /data/adb/modules/*; do [ -f \"\$m/system.prop\" ] && grep -qiE 'ro\\.soc\\.|ro\\.board\\.platform|ro\\.hardware' \"\$m/system.prop\" 2>/dev/null && basename \"\$m\"; done 2>/dev/null"
+                "for m in /data/adb/modules/*; do [ -f \"\$m/system.prop\" ] && grep -qiE 'ro\\.soc\\.|ro\\.board\\.platform|ro\\.hardware' \"\$m/system.prop\" 2>/dev/null && echo \"\${m##*/}\"; done 2>/dev/null"
             ).joinToString(", ").ifBlank { "Tidak ditemukan di system.prop modul (mungkin Zygisk/LSPosed hook)" }
         } else ""
 
@@ -96,8 +107,20 @@ object SocAndMemoryProbe {
         val firstApiRaw = DeviceInfoShell.getProp("ro.product.first_api_level")
         val firstApi = if (firstApiRaw.isNotBlank()) "API $firstApiRaw (${apiToAndroidVersion(firstApiRaw.toIntOrNull() ?: 0)})" else "—"
 
-        val rootEnv = detectRootEnvironment()
-        val selinux = DeviceInfoShell.execSingle("getenforce 2>/dev/null").ifBlank { "—" }
+        val rootLines = batch["root_env"].orEmpty()
+        val rootMgr = when (rootLines.firstOrNull()?.trim()) {
+            "KSU" -> "KernelSU"
+            "AP" -> "APatch"
+            "MAGISK" -> "Magisk"
+            else -> "Non-Root / Tersembunyi"
+        }
+        val modsStr = rootLines.getOrNull(1).orEmpty().lowercase(Locale.US)
+        val rootEnv = buildList {
+            add(rootMgr)
+            if (modsStr.contains("susfs")) add("SuSFS")
+            if (modsStr.contains("zygisk")) add("Zygisk")
+        }.joinToString(" · ")
+        val selinux = batch["selinux"]?.firstOrNull()?.trim().orEmpty().ifBlank { "—" }
 
         val marketingSoc = when {
             isSpoofed -> "$groundTruth (Dikunci Anti-Spoof)"
@@ -434,39 +457,46 @@ object SocAndMemoryProbe {
         val totalRamStr = DeviceInfoShell.formatBytes(totalRam)
         val availRamStr = DeviceInfoShell.formatBytes(availRam)
 
-        // DRAM probe
-        val dramCandidates = listOf(
-            "/proc/AllHWList/draminfo",
-            "/proc/ddr_info",
-            "/proc/devinfo/ddr_type",
-            "/proc/device-tree/memory/ddr_device_type",
-            "/proc/device-tree/dram/dram_type"
+        // Single batched root read for DRAM, ZRAM, UFS/eMMC, Queue, Health, & SCSI (18x fewer shell round-trips)
+        val mb = DeviceInfoShell.execBatch(
+            mapOf(
+                "dram" to "for p in /proc/AllHWList/draminfo /proc/ddr_info /proc/devinfo/ddr_type /proc/device-tree/memory/ddr_device_type /proc/device-tree/dram/dram_type; do [ -r \"\$p\" ] && v=\$(cat \"\$p\" 2>/dev/null | tr '\\0\\n' '  ') && [ -n \"\$v\" ] && echo \"\$p|\$v\" && break; done",
+                "zram_disk" to "cat /sys/block/zram0/disksize 2>/dev/null",
+                "zram_algo" to "cat /sys/block/zram0/comp_algorithm 2>/dev/null",
+                "zram_mm" to "cat /sys/block/zram0/mm_stat 2>/dev/null",
+                "swappiness" to "cat /proc/sys/vm/swappiness 2>/dev/null",
+                "sda_vendor" to "cat /sys/block/sda/device/vendor 2>/dev/null",
+                "sda_model" to "cat /sys/block/sda/device/model 2>/dev/null",
+                "mmc_name" to "cat /sys/block/mmcblk0/device/name 2>/dev/null",
+                "mmc_manfid" to "cat /sys/block/mmcblk0/device/manfid 2>/dev/null",
+                "boot_type" to "cat /proc/bootdevice/type 2>/dev/null",
+                "sda_sched" to "cat /sys/block/sda/queue/scheduler 2>/dev/null",
+                "sda_ra" to "cat /sys/block/sda/queue/read_ahead_kb 2>/dev/null",
+                "mmc_sched" to "cat /sys/block/mmcblk0/queue/scheduler 2>/dev/null",
+                "mmc_ra" to "cat /sys/block/mmcblk0/queue/read_ahead_kb 2>/dev/null",
+                "mmc_life" to "cat /sys/block/mmcblk0/device/life_time 2>/dev/null",
+                "mmc_eol" to "cat /sys/block/mmcblk0/device/pre_eol_info 2>/dev/null",
+                "ufs_la" to "cat /sys/devices/platform/*/health_descriptor/life_time_estimation_a /sys/bus/platform/devices/*/health_descriptor/life_time_estimation_a 2>/dev/null | head -n 1",
+                "ufs_lb" to "cat /sys/devices/platform/*/health_descriptor/life_time_estimation_b /sys/bus/platform/devices/*/health_descriptor/life_time_estimation_b 2>/dev/null | head -n 1",
+                "ufs_eol" to "cat /sys/devices/platform/*/health_descriptor/eol_info /sys/bus/platform/devices/*/health_descriptor/eol_info 2>/dev/null | head -n 1",
+                "scsi" to "cat /proc/scsi/scsi 2>/dev/null"
+            )
         )
-        var dramInfo = ""
-        var dramNode = ""
-        for (p in dramCandidates) {
-            val txt = DeviceInfoShell.readFileDirectOrRoot(p)
-            if (txt.isNotBlank()) {
-                dramInfo = txt.replace("\n", " · ")
-                dramNode = p
-                break
-            }
-        }
-        if (dramInfo.isBlank()) {
-            dramInfo = "Tidak diekspos kernel"
-            dramNode = "—"
-        }
+        val dramHit = mb["dram"]?.firstOrNull().orEmpty()
+        val dramSep = dramHit.indexOf('|')
+        val dramNode = if (dramSep > 0) dramHit.substring(0, dramSep) else "—"
+        val dramInfo = if (dramSep > 0) dramHit.substring(dramSep + 1).trim().ifBlank { "Tidak diekspos kernel" } else "Tidak diekspos kernel"
 
         // ZRAM
-        val zramDisk = DeviceInfoShell.readFileDirectOrRoot("/sys/block/zram0/disksize").toLongOrNull() ?: 0L
-        val zramAlgoRaw = DeviceInfoShell.readFileDirectOrRoot("/sys/block/zram0/comp_algorithm")
+        val zramDisk = mb["zram_disk"]?.firstOrNull()?.trim()?.toLongOrNull() ?: 0L
+        val zramAlgoRaw = mb["zram_algo"]?.firstOrNull().orEmpty().trim()
         val zramAlgo = Regex("\\[([^\\]]+)\\]").find(zramAlgoRaw)?.groupValues?.get(1) ?: zramAlgoRaw.ifBlank { "—" }
-        val mmStat = DeviceInfoShell.readFileDirectOrRoot("/sys/block/zram0/mm_stat").split(Regex("\\s+")).mapNotNull { it.toLongOrNull() }
+        val mmStat = mb["zram_mm"]?.firstOrNull().orEmpty().trim().split(Regex("\\s+")).mapNotNull { it.toLongOrNull() }
         val zramRatio = if (mmStat.size >= 3 && mmStat[1] > 0L) {
             val ratio = mmStat[0].toDouble() / mmStat[1].toDouble()
             String.format(Locale.US, "%.2f× (%s → %s)", ratio, DeviceInfoShell.formatBytes(mmStat[0]), DeviceInfoShell.formatBytes(mmStat[1]))
         } else "—"
-        val swappiness = DeviceInfoShell.readFileDirectOrRoot("/proc/sys/vm/swappiness").ifBlank { "—" }
+        val swappiness = mb["swappiness"]?.firstOrNull()?.trim().orEmpty().ifBlank { "—" }
 
         // Internal Storage
         val statFs = StatFs(Environment.getDataDirectory().path)
@@ -475,11 +505,11 @@ object SocAndMemoryProbe {
         val usedSt = (totalSt - freeSt).coerceAtLeast(0L)
 
         // Flash UFS / eMMC Hardware
-        val sdaVendor = DeviceInfoShell.readFileDirectOrRoot("/sys/block/sda/device/vendor")
-        val sdaModel = DeviceInfoShell.readFileDirectOrRoot("/sys/block/sda/device/model")
-        val mmcName = DeviceInfoShell.readFileDirectOrRoot("/sys/block/mmcblk0/device/name")
-        val mmcManfid = DeviceInfoShell.readFileDirectOrRoot("/sys/block/mmcblk0/device/manfid")
-        val bootDevType = DeviceInfoShell.readFileDirectOrRoot("/proc/bootdevice/type")
+        val sdaVendor = mb["sda_vendor"]?.firstOrNull().orEmpty().trim()
+        val sdaModel = mb["sda_model"]?.firstOrNull().orEmpty().trim()
+        val mmcName = mb["mmc_name"]?.firstOrNull().orEmpty().trim()
+        val mmcManfid = mb["mmc_manfid"]?.firstOrNull().orEmpty().trim()
+        val bootDevType = mb["boot_type"]?.firstOrNull().orEmpty().trim()
 
         val isUfs = sdaModel.isNotBlank() || bootDevType == "1"
         val flashInterface = when {
@@ -493,25 +523,24 @@ object SocAndMemoryProbe {
             else -> "Tidak diekspos kernel"
         }
 
-        val blockDev = if (isUfs) "sda" else "mmcblk0"
-        val schedRaw = DeviceInfoShell.readFileDirectOrRoot("/sys/block/$blockDev/queue/scheduler")
+        val schedRaw = (if (isUfs) mb["sda_sched"] else mb["mmc_sched"])?.firstOrNull().orEmpty().trim()
         val ioSched = Regex("\\[([^\\]]+)\\]").find(schedRaw)?.groupValues?.get(1) ?: schedRaw.ifBlank { "—" }
-        val readAhead = DeviceInfoShell.readFileDirectOrRoot("/sys/block/$blockDev/queue/read_ahead_kb")
+        val readAhead = (if (isUfs) mb["sda_ra"] else mb["mmc_ra"])?.firstOrNull().orEmpty().trim()
             .let { if (it.isNotBlank()) "$it KB" else "—" }
 
         // Storage Health (UFS health_descriptor or eMMC life_time / pre_eol_info)
-        val lifeRaw = DeviceInfoShell.readFileDirectOrRoot("/sys/block/mmcblk0/device/life_time")
-        val eolRaw = DeviceInfoShell.readFileDirectOrRoot("/sys/block/mmcblk0/device/pre_eol_info")
-        val ufsLifeA = DeviceInfoShell.execSingle("cat /sys/devices/platform/*/health_descriptor/life_time_estimation_a /sys/bus/platform/devices/*/health_descriptor/life_time_estimation_a 2>/dev/null | head -n 1")
-        val ufsLifeB = DeviceInfoShell.execSingle("cat /sys/devices/platform/*/health_descriptor/life_time_estimation_b /sys/bus/platform/devices/*/health_descriptor/life_time_estimation_b 2>/dev/null | head -n 1")
-        val ufsEol = DeviceInfoShell.execSingle("cat /sys/devices/platform/*/health_descriptor/eol_info /sys/bus/platform/devices/*/health_descriptor/eol_info 2>/dev/null | head -n 1")
+        val lifeRaw = mb["mmc_life"]?.firstOrNull().orEmpty().trim()
+        val eolRaw = mb["mmc_eol"]?.firstOrNull().orEmpty().trim()
+        val ufsLifeA = mb["ufs_la"]?.firstOrNull().orEmpty().trim()
+        val ufsLifeB = mb["ufs_lb"]?.firstOrNull().orEmpty().trim()
+        val ufsEol = mb["ufs_eol"]?.firstOrNull().orEmpty().trim()
 
         val lifeParts = lifeRaw.split(Regex("\\s+")).filter { it.isNotBlank() }
         val lifeA = decodeLifeBucket(ufsLifeA.ifBlank { lifeParts.getOrNull(0).orEmpty() })
         val lifeB = decodeLifeBucket(ufsLifeB.ifBlank { lifeParts.getOrNull(1).orEmpty() })
         val preEol = decodePreEol(ufsEol.ifBlank { eolRaw })
 
-        val scsiInfo = DeviceInfoShell.readLinesDirectOrRoot("/proc/scsi/scsi")
+        val scsiInfo = mb["scsi"].orEmpty()
             .filter { it.contains("Vendor:", true) || it.contains("Model:", true) }
             .joinToString(" · ")
             .ifBlank { "—" }

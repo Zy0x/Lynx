@@ -48,6 +48,11 @@ fun DeviceInfoHubScreen(
     var showExportSheet by remember { mutableStateOf(false) }
     var exportAsJson by remember { mutableStateOf(false) }
 
+    LaunchedEffect(Unit) {
+        deviceInfoViewModel.ensureTabLoaded(context, state.selectedTab, force = false)
+        deviceInfoViewModel.startBackgroundPrefetch(context)
+    }
+
     LaunchedEffect(state.selectedTab) {
         deviceInfoViewModel.ensureTabLoaded(context, state.selectedTab, force = false)
         listState.scrollToItem(0)
@@ -57,11 +62,23 @@ fun DeviceInfoHubScreen(
         onDispose { deviceInfoViewModel.stopLiveSensor() }
     }
 
-    val notifyCopied: (String) -> Unit = { msg ->
-        scope.launch {
-            snackbarHost?.currentSnackbarData?.dismiss()
-            snackbarHost?.showSnackbar(msg, duration = SnackbarDuration.Short)
+    val notifyCopied: (String) -> Unit = remember(snackbarHost, scope) {
+        { msg ->
+            scope.launch {
+                snackbarHost?.currentSnackbarData?.dismiss()
+                snackbarHost?.showSnackbar(msg, duration = SnackbarDuration.Short)
+            }
         }
+    }
+    val onSelectTabCb: (DeviceInfoTab) -> Unit = remember(deviceInfoViewModel, context) {
+        { tab -> deviceInfoViewModel.selectTab(context, tab) }
+    }
+    val onRunIntegrityCb: () -> Unit = remember(deviceInfoViewModel, context) {
+        { deviceInfoViewModel.runPlayIntegrityCheck(context) }
+    }
+    val onOpenSheetCb = remember(deviceInfoViewModel) { deviceInfoViewModel::openSheet }
+    val onToggleLiveSensorCb: (Int) -> Unit = remember(deviceInfoViewModel, context) {
+        { type -> deviceInfoViewModel.toggleLiveSensor(context, type) }
     }
 
     Column(
@@ -218,28 +235,28 @@ fun DeviceInfoHubScreen(
                 contentPadding = PaddingValues(top = 6.dp, bottom = 128.dp)
             ) {
                 if (state.searchQuery.isNotBlank()) {
-                    identityTabItems(state, context, { deviceInfoViewModel.selectTab(context, it) }, { deviceInfoViewModel.runPlayIntegrityCheck(context) }, deviceInfoViewModel::openSheet, notifyCopied)
-                    systemTabItems(state, deviceInfoViewModel::openSheet, notifyCopied)
-                    socGpuTabItems(state, deviceInfoViewModel::openSheet, notifyCopied)
-                    memoryTabItems(state, deviceInfoViewModel::openSheet, notifyCopied)
+                    identityTabItems(state, context, onSelectTabCb, onRunIntegrityCb, onOpenSheetCb, notifyCopied)
+                    systemTabItems(state, onOpenSheetCb, notifyCopied)
+                    socGpuTabItems(state, onOpenSheetCb, notifyCopied)
+                    memoryTabItems(state, onOpenSheetCb, notifyCopied)
                     partitionsTabItems(state, partSubTab, { partSubTab = it }, physicalMountsOnly, { physicalMountsOnly = !physicalMountsOnly }, notifyCopied)
-                    driversTabItems(state, deviceInfoViewModel::openSheet, notifyCopied)
-                    displayMediaTabItems(state, deviceInfoViewModel::openSheet, notifyCopied)
-                    batteryTabItems(state, deviceInfoViewModel::openSheet, notifyCopied)
-                    cameraNetTabItems(state, camNetSubTab, { camNetSubTab = it }, { deviceInfoViewModel.toggleLiveSensor(context, it) }, deviceInfoViewModel::openSheet, notifyCopied)
+                    driversTabItems(state, onOpenSheetCb, notifyCopied)
+                    displayMediaTabItems(state, onOpenSheetCb, notifyCopied)
+                    batteryTabItems(state, onOpenSheetCb, notifyCopied)
+                    cameraNetTabItems(state, camNetSubTab, { camNetSubTab = it }, onToggleLiveSensorCb, onOpenSheetCb, notifyCopied)
                 } else {
                     when (state.selectedTab) {
                         DeviceInfoTab.IDENTITY -> identityTabItems(
                             state = state,
                             context = context,
-                            onSelectTab = { deviceInfoViewModel.selectTab(context, it) },
-                            onRunPlayIntegrity = { deviceInfoViewModel.runPlayIntegrityCheck(context) },
-                            onOpenSheet = deviceInfoViewModel::openSheet,
+                            onSelectTab = onSelectTabCb,
+                            onRunPlayIntegrity = onRunIntegrityCb,
+                            onOpenSheet = onOpenSheetCb,
                             onCopied = notifyCopied
                         )
-                        DeviceInfoTab.SYSTEM -> systemTabItems(state, deviceInfoViewModel::openSheet, notifyCopied)
-                        DeviceInfoTab.SOC_GPU -> socGpuTabItems(state, deviceInfoViewModel::openSheet, notifyCopied)
-                        DeviceInfoTab.MEMORY -> memoryTabItems(state, deviceInfoViewModel::openSheet, notifyCopied)
+                        DeviceInfoTab.SYSTEM -> systemTabItems(state, onOpenSheetCb, notifyCopied)
+                        DeviceInfoTab.SOC_GPU -> socGpuTabItems(state, onOpenSheetCb, notifyCopied)
+                        DeviceInfoTab.MEMORY -> memoryTabItems(state, onOpenSheetCb, notifyCopied)
                         DeviceInfoTab.PARTITIONS -> partitionsTabItems(
                             state = state,
                             selectedSub = partSubTab,
@@ -248,15 +265,15 @@ fun DeviceInfoHubScreen(
                             onTogglePhysicalOnly = { physicalMountsOnly = !physicalMountsOnly },
                             onCopied = notifyCopied
                         )
-                        DeviceInfoTab.DRIVERS -> driversTabItems(state, deviceInfoViewModel::openSheet, notifyCopied)
-                        DeviceInfoTab.DISPLAY_MEDIA -> displayMediaTabItems(state, deviceInfoViewModel::openSheet, notifyCopied)
-                        DeviceInfoTab.BATTERY -> batteryTabItems(state, deviceInfoViewModel::openSheet, notifyCopied)
+                        DeviceInfoTab.DRIVERS -> driversTabItems(state, onOpenSheetCb, notifyCopied)
+                        DeviceInfoTab.DISPLAY_MEDIA -> displayMediaTabItems(state, onOpenSheetCb, notifyCopied)
+                        DeviceInfoTab.BATTERY -> batteryTabItems(state, onOpenSheetCb, notifyCopied)
                         DeviceInfoTab.CAMERA_NET -> cameraNetTabItems(
                             state = state,
                             selectedSub = camNetSubTab,
                             onSelectSub = { camNetSubTab = it },
-                            onToggleLiveSensor = { deviceInfoViewModel.toggleLiveSensor(context, it) },
-                            onOpenSheet = deviceInfoViewModel::openSheet,
+                            onToggleLiveSensor = onToggleLiveSensorCb,
+                            onOpenSheet = onOpenSheetCb,
                             onCopied = notifyCopied
                         )
                     }
