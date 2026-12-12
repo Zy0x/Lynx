@@ -959,7 +959,7 @@ internal fun LazyListScope.driversTabItems(
     val chgChips = dr.chargerChip.split(" · ").map { it.trim() }.filter { it.isNotBlank() && it != "—" }
     val usbChips = dr.usbSummary.split(" · ").map { it.trim() }.filter { it.isNotBlank() && it != "—" }
     if (state.searchQuery.isBlank() && (pmicChips.isNotEmpty() || chgChips.isNotEmpty() || usbChips.isNotEmpty())) {
-        item(key = "drv_chips_hdr") { M3SectionHeader("Manajemen Daya, Charger & USB") }
+        item(key = "drv_pwr_usb_hdr") { M3SectionHeader("Manajemen Daya, Charger & USB") }
         val chipSections = buildList {
             if (pmicChips.isNotEmpty()) add("PMIC / Sub-PMIC" to pmicChips)
             if (chgChips.isNotEmpty()) add("Charger / Type-C IC" to chgChips)
