@@ -31,7 +31,8 @@ object GenshinChoiceAndPickupVision {
         val autoCreamPixels: Int,
         val rightCreamPixels: Int,
         val dimmedDiscCount: Int,
-        val isAsymmetricNpcServiceMenu: Boolean
+        val isAsymmetricNpcServiceMenu: Boolean,
+        val hasOpenWorldMinimap: Boolean = false
     )
 
     data class BottomDialogueAnchorMetrics(
@@ -40,7 +41,10 @@ object GenshinChoiceAndPickupVision {
         val subtitleWhiteRows: Int,
         val darkBgFraction: Float,
         val isBrightFullscreenMenu: Boolean,
-        val isDimmedDialogueConfirmed: Boolean
+        val isDimmedDialogueConfirmed: Boolean,
+        val speakerGoldContiguousRows: Int = 0,
+        val speakerGoldEdges: Int = 0,
+        val subtitleStrokeRows: Int = 0
     )
 
     data class MidSceneBandSpec(
@@ -86,7 +90,8 @@ object GenshinChoiceAndPickupVision {
         val h = min(frameWidth, frameHeight).coerceAtLeast(720)
         val uiScaleH = min(h.toFloat(), w.toFloat() * 9f / 16f)
         val yMin = 0
-        val yMax = ((uiScaleH * 100f) / 1080f).toInt().coerceIn(48, h - 1)
+        val maxSafeY = ((h * 195L) / 1000L).toInt().coerceAtLeast(90)
+        val yMax = ((uiScaleH * 185f) / 1080f).toInt().coerceIn(90, maxSafeY.coerceAtMost(h - 1))
         val startByte = 16L
         val endByte = 16L + (yMax.toLong() + 1L) * w.toLong() * 4L
         return HeaderOpacityBandSpec(w, h, yMin, yMax, startByte, endByte)
@@ -212,11 +217,12 @@ object GenshinChoiceAndPickupVision {
         val outDx = floatArrayOf(-1.18f, 1.18f, -1.18f, 1.18f)
         val outDy = floatArrayOf(-1.18f, -1.18f, 1.18f, 1.18f)
 
-        var dimDiscCount = 0
         var lastDimX = -1000
+        val detectedDimYs = ArrayList<Int>()
         var cx = cxLo
         while (cx <= cxHi) {
             var bestSc = 0f
+            var bestCy = 0
             var cy = cyLo
             while (cy <= cyHi) {
                 var rSum = 0f
@@ -255,22 +261,93 @@ object GenshinChoiceAndPickupVision {
 
                 if ((rm - om) >= 10f) {
                     val sc = (rm - om) + (rm - cm)
-                    if (sc > bestSc) bestSc = sc
+                    if (sc > bestSc) {
+                        bestSc = sc
+                        bestCy = cy
+                    }
                 }
                 cy += stepY
             }
-            if (bestSc > 0f && (dimDiscCount == 0 || (cx - lastDimX) >= minNmsDist)) {
-                dimDiscCount++
+            if (bestSc > 0f && (detectedDimYs.isEmpty() || (cx - lastDimX) >= minNmsDist)) {
+                detectedDimYs.add(bestCy)
                 lastDimX = cx
             }
             cx += stepX
+        }
+
+        // Only count dimmed discs horizontally aligned on the dialogue control row
+        val yAlignTol = max(4, (5f * s).toInt())
+        var dimDiscCount = 0
+        for (y0 in detectedDimYs) {
+            val aligned = detectedDimYs.count { abs(it - y0) <= yAlignTol }
+            if (aligned > dimDiscCount) dimDiscCount = aligned
+        }
+
+        // Open-World Minimap cyan player arrow shield (protects story-walk / town / low-HP frames without bottom green HP bar)
+        var hasOpenWorldMinimap = false
+        val minimapCheckMinY = ((uiScaleH * 140f) / 1080f).toInt()
+        if (spec.yMax >= minimapCheckMinY) {
+            val my = min(spec.yMax - (25f * s).toInt(), (h * 0.144f).toInt()).coerceAtLeast(spec.yMin)
+            val rIn = max(14, (24f * s).toInt())
+            val rOut = max(32, (52f * s).toInt())
+            val mxFracs = floatArrayOf(0.068f, 0.075f, 0.082f, 0.089f, 0.096f, 0.103f, 0.110f, 0.117f, 0.124f)
+            var bestInCyan = 0
+            var bestOutRatio = 1f
+            for (mxFrac in mxFracs) {
+                val mx = (w * mxFrac).toInt()
+                var inCyan = 0
+                var dy = -rIn
+                while (dy <= rIn) {
+                    val py = my + dy
+                    if (py in spec.yMin..spec.yMax) {
+                        var dx = -rIn
+                        while (dx <= rIn) {
+                            val idx = idxAt(mx + dx, py)
+                            if (idx >= 0) {
+                                val r = chR(idx); val g = chG(idx); val b = chB(idx)
+                                if (r <= 145 && g >= 165 && b >= 210 && (b - r) >= 85) {
+                                    inCyan++
+                                }
+                            }
+                            dx += 2
+                        }
+                    }
+                    dy += 2
+                }
+                if (inCyan > bestInCyan) {
+                    var outCyan = 0
+                    var outTot = 0
+                    for (ody in intArrayOf(-rOut, 0, rOut)) {
+                        val py = my + ody
+                        if (py !in spec.yMin..spec.yMax) continue
+                        var dx = -rOut
+                        while (dx <= rOut) {
+                            if (abs(ody) >= rIn || abs(dx) >= rIn) {
+                                val idx = idxAt(mx + dx, py)
+                                if (idx >= 0) {
+                                    outTot++
+                                    val r = chR(idx); val g = chG(idx); val b = chB(idx)
+                                    if (r <= 145 && g >= 165 && b >= 210 && (b - r) >= 85) {
+                                        outCyan++
+                                    }
+                                }
+                            }
+                            dx += 4
+                        }
+                    }
+                    bestInCyan = inCyan
+                    bestOutRatio = if (outTot > 0) outCyan.toFloat() / outTot.toFloat() else 1f
+                }
+            }
+            hasOpenWorldMinimap = bestInCyan >= (55f * scaleSq).toInt().coerceAtLeast(25) && bestOutRatio < 0.22f
         }
 
         return HeaderOpacityMetrics(
             autoCreamPixels = if (isNotchShiftedDialogue) autoNotchCream else autoCream,
             rightCreamPixels = if (isNotchShiftedDialogue) notchRightCream else rightCream,
             dimmedDiscCount = dimDiscCount,
-            isAsymmetricNpcServiceMenu = isNpcService
+            isAsymmetricNpcServiceMenu = isNpcService,
+            hasOpenWorldMinimap = hasOpenWorldMinimap
         )
     }
 
@@ -311,32 +388,77 @@ object GenshinChoiceAndPickupVision {
 
         var spkPx = 0
         var spkRows = 0
+        val sySpan = (sy2 - sy1).coerceAtLeast(0)
+        val spkRowOk = BooleanArray(sySpan)
+        val spkRowEdges = IntArray(sySpan)
         for (py in sy1 until sy2) {
             var rowGold = 0
+            var rowEdges = 0
+            var prevGold = false
             for (px in sx1 until sx2) {
                 val idx = idxAt(px, py)
                 if (idx >= 0) {
                     val r = chR(idx); val g = chG(idx); val b = chB(idx)
-                    if (r in 185..255 && g in 145..235 && b <= 115 && r >= g && (r - b) >= 85) {
+                    val hit = r in 185..255 && g in 145..235 && b <= 115 && r >= g && (r - b) >= 85
+                    if (hit) {
                         spkPx++
                         rowGold++
                     }
+                    if (px > sx1 && hit != prevGold) rowEdges++
+                    prevGold = hit
                 }
             }
-            if (rowGold >= minSpkRowPx) spkRows++
+            if (rowGold >= minSpkRowPx) {
+                spkRows++
+                val idxRow = py - sy1
+                spkRowOk[idxRow] = true
+                spkRowEdges[idxRow] = rowEdges
+            }
+        }
+
+        // Contiguous speaker-name text band & letter stroke edge count (rejects costumes / lanterns / smooth UI shapes)
+        var bestBandRows = 0
+        var bestBandEdges = 0
+        var bestBandBottomY = sy1
+        var curBandRows = 0
+        var curBandEdges = 0
+        var gapRows = 0
+        for (i in 0 until sySpan) {
+            if (spkRowOk[i]) {
+                curBandRows++
+                curBandEdges += spkRowEdges[i]
+                gapRows = 0
+                if (curBandRows > bestBandRows) {
+                    bestBandRows = curBandRows
+                    bestBandEdges = curBandEdges
+                    bestBandBottomY = sy1 + i
+                }
+            } else {
+                gapRows++
+                if (gapRows > 2) {
+                    curBandRows = 0
+                    curBandEdges = 0
+                }
+            }
         }
 
         val subY1 = (h * 0.74f).toInt().coerceIn(spec.yMin, spec.yMax)
+        val subStartY = if (bestBandRows > 0) max(subY1, bestBandBottomY + (4f * s).toInt()).coerceAtMost(spec.yMax) else subY1
         val subY2 = (h * 0.94f).toInt().coerceIn(subY1, spec.yMax)
         val subX1 = (w * 0.22f).toInt().coerceIn(0, w - 1)
         val subX2 = (w * 0.78f).toInt().coerceIn(subX1, w)
         val minSubRowPx = max(12, (20f * s).toInt())
+        val minSubStrokeEdges = max(16, (22f * s).toInt())
+        val maxSubWhitePerRow = ((subX2 - subX1) * 0.45f).toInt()
 
         var subWhiteRows = 0
+        var subStrokeRows = 0
         var darkBgCount = 0L
         var subTot = 0L
         for (py in subY1 until subY2) {
             var rowWhite = 0
+            var rowWhiteEdges = 0
+            var prevWhite = false
             for (px in subX1 until subX2) {
                 val idx = idxAt(px, py)
                 if (idx >= 0) {
@@ -344,24 +466,34 @@ object GenshinChoiceAndPickupVision {
                     subTot++
                     val mx = max(r, max(g, b))
                     val mn = min(r, min(g, b))
-                    if (mx >= 210 && (mx - mn) <= 35) rowWhite++
+                    val isWhite = mx >= 210 && (mx - mn) <= 35
+                    if (isWhite) rowWhite++
+                    if (px > subX1 && isWhite != prevWhite) rowWhiteEdges++
+                    prevWhite = isWhite
                     val luma = 0.299f * r + 0.587f * g + 0.114f * b
                     if (luma < 95f) darkBgCount++
                 }
             }
-            if (rowWhite >= minSubRowPx) subWhiteRows++
+            if (rowWhite >= minSubRowPx) {
+                subWhiteRows++
+                if (py >= subStartY && rowWhiteEdges >= minSubStrokeEdges && rowWhite <= maxSubWhitePerRow) {
+                    subStrokeRows++
+                }
+            }
         }
 
         val darkBgFrac = if (subTot > 0L) darkBgCount.toFloat() / subTot.toFloat() else 0f
         val scaleSq = max(0.45f, s * s)
-        val hasGoldSpeakerName = spkRows in (25f * s).toInt()..(38f * s).toInt() &&
-            spkPx >= (800f * scaleSq).toInt()
+        val hasGoldSpeakerName = bestBandRows in (24f * s).toInt()..(38f * s).toInt() &&
+            spkPx >= (800f * scaleSq).toInt() &&
+            bestBandEdges >= (240f * s).toInt()
         val isBrightMenu = subWhiteRows >= (150f * s).toInt() ||
             (darkBgFrac < 0.30f && !hasGoldSpeakerName)
 
         val isDimmedConfirmed = !isBrightMenu &&
             hasGoldSpeakerName &&
             subWhiteRows >= (15f * s).toInt() &&
+            subStrokeRows >= (10f * s).toInt() &&
             darkBgFrac >= 0.10f
 
         return BottomDialogueAnchorMetrics(
@@ -370,7 +502,10 @@ object GenshinChoiceAndPickupVision {
             subtitleWhiteRows = subWhiteRows,
             darkBgFraction = darkBgFrac,
             isBrightFullscreenMenu = isBrightMenu,
-            isDimmedDialogueConfirmed = isDimmedConfirmed
+            isDimmedDialogueConfirmed = isDimmedConfirmed,
+            speakerGoldContiguousRows = bestBandRows,
+            speakerGoldEdges = bestBandEdges,
+            subtitleStrokeRows = subStrokeRows
         )
     }
 

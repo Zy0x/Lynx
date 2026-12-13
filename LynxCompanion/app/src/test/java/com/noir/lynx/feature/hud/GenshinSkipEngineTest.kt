@@ -1109,6 +1109,94 @@ class GenshinSkipEngineTest {
 
         assertEquals(480L, policy.computePostPickupCooldownMs(collectAllTapped = true))
         assertEquals(220L, policy.computePostPickupCooldownMs(collectAllTapped = false))
+
+        // Open-World / non-dialogue -> dimmed dialogue or special narration requires 2-frame confirmation
+        assertTrue(
+            policy.needsDialogueTransitionConfirmation(
+                previousScene = GenshinSkipEngine.SceneType.OPEN_WORLD,
+                detectedScene = GenshinSkipEngine.SceneType.STANDARD_DIALOGUE,
+                confidence = 0.97f
+            )
+        )
+        assertTrue(
+            policy.needsDialogueTransitionConfirmation(
+                previousScene = GenshinSkipEngine.SceneType.OPEN_WORLD,
+                detectedScene = GenshinSkipEngine.SceneType.SPECIAL_NARRATION,
+                confidence = 0.98f
+            )
+        )
+        // Bright 0.99 dialogue / black interstitial or continuing dialogue executes immediately
+        assertFalse(
+            policy.needsDialogueTransitionConfirmation(
+                previousScene = GenshinSkipEngine.SceneType.OPEN_WORLD,
+                detectedScene = GenshinSkipEngine.SceneType.STANDARD_DIALOGUE,
+                confidence = 0.99f
+            )
+        )
+        assertFalse(
+            policy.needsDialogueTransitionConfirmation(
+                previousScene = GenshinSkipEngine.SceneType.OPEN_WORLD,
+                detectedScene = GenshinSkipEngine.SceneType.BLACK_INTERSTITIAL,
+                confidence = 0.99f
+            )
+        )
+        assertFalse(
+            policy.needsDialogueTransitionConfirmation(
+                previousScene = GenshinSkipEngine.SceneType.STANDARD_DIALOGUE,
+                detectedScene = GenshinSkipEngine.SceneType.STANDARD_DIALOGUE,
+                confidence = 0.97f
+            )
+        )
+    }
+
+    @Test
+    fun openWorldMinimapShieldOverridesMissingHpBarAndDimmedFalsePositives() {
+        val dummyHeader = GenshinSkipEngine.DialogueHeaderMetrics(
+            discCount = 3,
+            alignedPairCount = 0,
+            peakDiscCreamMatches = 120,
+            blackRatio = 0.0f,
+            whiteRatio = 0.0f
+        )
+        val noHpBottom = GenshinSkipEngine.BottomSceneMetrics(
+            hasOpenWorldHpBar = false,
+            hpBarPixels = 0,
+            maxHpRun = 0,
+            hasPromptText = false,
+            promptGoldPixels = 0,
+            promptTextRows = 0,
+            promptTextEdges = 0,
+            hasCenteredDiamond = false,
+            diamondGoldPixels = 0,
+            diamondRows = 0,
+            marginBlackRatio = 0.05f
+        )
+        val falseAnchor = GenshinChoiceAndPickupVision.BottomDialogueAnchorMetrics(
+            speakerGoldPixels = 950,
+            speakerGoldRows = 30,
+            subtitleWhiteRows = 16,
+            darkBgFraction = 0.45f,
+            isBrightFullscreenMenu = false,
+            isDimmedDialogueConfirmed = true
+        )
+        val minimapOpacity = GenshinChoiceAndPickupVision.HeaderOpacityMetrics(
+            autoCreamPixels = 150,
+            rightCreamPixels = 120,
+            dimmedDiscCount = 5,
+            isAsymmetricNpcServiceMenu = false,
+            hasOpenWorldMinimap = true
+        )
+
+        val classified = GenshinSkipEngine.classifySceneV5(
+            frameWidth = 2460,
+            frameHeight = 1080,
+            headerMetrics = dummyHeader,
+            headerOpacity = minimapOpacity,
+            bottomMetrics = noHpBottom,
+            bottomAnchor = falseAnchor
+        )
+        assertEquals(GenshinSkipEngine.SceneType.OPEN_WORLD, classified.sceneType)
+        assertFalse(classified.sceneType.isSkippableDialogue)
     }
 
     private fun paintCreamRect(

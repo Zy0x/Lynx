@@ -371,7 +371,7 @@ object GenshinSkipEngine {
         if (frameWidth < frameHeight) {
             return SceneClassification(SceneType.OPEN_WORLD, 0.95f, 0, 0, 0f, 0f)
         }
-        if (bottomMetrics.hasOpenWorldHpBar) {
+        if (bottomMetrics.hasOpenWorldHpBar || headerOpacity.hasOpenWorldMinimap) {
             return SceneClassification(
                 SceneType.OPEN_WORLD, 0.99f,
                 headerMetrics.peakDiscCreamMatches, bottomMetrics.promptGoldPixels,

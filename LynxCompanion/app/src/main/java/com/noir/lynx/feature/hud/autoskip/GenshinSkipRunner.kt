@@ -73,6 +73,14 @@ internal object AutoPickupPowerPolicy {
 
     fun computePostPickupCooldownMs(collectAllTapped: Boolean): Long =
         if (collectAllTapped) 480L else 220L
+
+    fun needsDialogueTransitionConfirmation(
+        previousScene: GenshinSkipEngine.SceneType,
+        detectedScene: GenshinSkipEngine.SceneType,
+        confidence: Float
+    ): Boolean = !previousScene.isSkippableDialogue &&
+        detectedScene.isSkippableDialogue &&
+        confidence < 0.99f
 }
 
 /**
@@ -207,8 +215,11 @@ class GenshinSkipRunner(
 
     private fun syncTouchWatcherState() {
         val activeLoop = tapJob?.isActive == true
-        val needTouchWatcher = activeLoop && isEnabled && autoPickupEnabled && autoPickupTouchYield &&
-            (modeState.value != SkipMode.PAUSED || !autoPickupPauseWithOverlay)
+        val needTouchWatcher = activeLoop && isEnabled && (
+            modeState.value == SkipMode.AUTO ||
+                (autoPickupEnabled && autoPickupTouchYield &&
+                    (modeState.value != SkipMode.PAUSED || !autoPickupPauseWithOverlay))
+        )
         if (needTouchWatcher) touchWatcher.start() else touchWatcher.stop()
     }
 
@@ -577,10 +588,12 @@ class GenshinSkipRunner(
                 val skipBuf = reusableSkipBuf ?: ByteArray(65536).also { reusableSkipBuf = it }
                 val uiScaleH = min(frameH.toFloat(), frameW.toFloat() * 9f / 16f)
                 val scaleSq = max(0.45f, (uiScaleH / 1080f) * (uiScaleH / 1080f))
-                val headerLooksDialogue = headerOpacity.dimmedDiscCount >= 4 ||
-                    headerOpacity.isAsymmetricNpcServiceMenu ||
-                    (headerOpacity.autoCreamPixels >= (700f * scaleSq).toInt() &&
-                        (bandMetrics.isConfirmedDialogue || bandMetrics.discCount >= 3))
+                val headerLooksDialogue = !headerOpacity.hasOpenWorldMinimap && (
+                    headerOpacity.dimmedDiscCount >= 4 ||
+                        headerOpacity.isAsymmetricNpcServiceMenu ||
+                        (headerOpacity.autoCreamPixels >= (700f * scaleSq).toInt() &&
+                            (bandMetrics.isConfirmedDialogue || bandMetrics.discCount >= 3))
+                    )
 
                 val midSpec = GenshinSkipEngine.calculateMidSceneBand(frameW, frameH)
                 val bottomSpec = GenshinSkipEngine.calculateExpandedBottomSceneBand(frameW, frameH)
@@ -649,7 +662,7 @@ class GenshinSkipRunner(
 
                 val pickups = if (includeMidScan &&
                     classification.sceneType == GenshinSkipEngine.SceneType.OPEN_WORLD &&
-                    bottomMetrics.hasOpenWorldHpBar &&
+                    (bottomMetrics.hasOpenWorldHpBar || headerOpacity.hasOpenWorldMinimap) &&
                     autoPickupEnabled &&
                     midBuf != null
                 ) {
@@ -725,6 +738,7 @@ class GenshinSkipRunner(
         var consecutiveInactiveCount = 0
         var burstCountRemaining = 0
         var activeSceneType = GenshinSkipEngine.SceneType.UNKNOWN
+        var pendingConfirmScene: GenshinSkipEngine.SceneType? = null
         var detectedChoiceTarget: GenshinSkipEngine.TapTarget? = null
         val tapBin = if (Build.VERSION.SDK_INT >= 29) "cmd input tap" else "input tap"
 
@@ -737,12 +751,24 @@ class GenshinSkipRunner(
                     executingState.value = false
                     pickingUpState.value = false
                     burstCountRemaining = 0
+                    pendingConfirmScene = null
                     detectedChoiceTarget = null
                     delay(if (isTouchShieldActive()) 60L else 250L)
                     continue
                 }
 
                 val current = modeState.value
+
+                // Walking / Camera Gesture Shield: never inject synthetic Auto-Skip taps or screencaps while a thumb holds the screen
+                if (current == SkipMode.AUTO && touchWatcher.isPhysicalFingerDown()) {
+                    executingState.value = false
+                    pickingUpState.value = false
+                    burstCountRemaining = 0
+                    pendingConfirmScene = null
+                    detectedChoiceTarget = null
+                    awaitStandbyWait(360L, wakeOnTouchLift = true, sliceMs = 60L)
+                    continue
+                }
 
                 if (current == SkipMode.MANUAL && (System.currentTimeMillis() - manualStartTime > maxContinuousManualMs)) {
                     setMode(SkipMode.PAUSED)
@@ -787,6 +813,7 @@ class GenshinSkipRunner(
                             continue
                         }
                         val scene = frame.classification
+                        val previousSceneType = activeSceneType
                         activeSceneType = scene.sceneType
 
                         if (autoPickupEnabled &&
@@ -818,11 +845,13 @@ class GenshinSkipRunner(
                             executingState.value = false
                             pickingUpState.value = true
                             consecutiveInactiveCount = 0
+                            pendingConfirmScene = null
                             detectedChoiceTarget = null
                             burstCountRemaining = 0
                         } else if (current == SkipMode.PAUSED) {
                             executingState.value = false
                             pickingUpState.value = false
+                            pendingConfirmScene = null
                             consecutiveInactiveCount++
                             val pickupIdleDelay = AutoPickupPowerPolicy.computeStandbyDelayMs(
                                 mode = SkipMode.PAUSED,
@@ -835,8 +864,22 @@ class GenshinSkipRunner(
                             continue
                         } else {
                             pickingUpState.value = false
+                            val needsConfirm = AutoPickupPowerPolicy.needsDialogueTransitionConfirmation(
+                                previousScene = previousSceneType,
+                                detectedScene = scene.sceneType,
+                                confidence = scene.confidence
+                            )
+                            if (needsConfirm && pendingConfirmScene != scene.sceneType) {
+                                pendingConfirmScene = scene.sceneType
+                                burstCountRemaining = 0
+                                detectedChoiceTarget = null
+                                executingState.value = false
+                                awaitWithTouchShield(110L, sliceMs = 30L)
+                                continue
+                            }
                             when (scene.sceneType) {
                                 GenshinSkipEngine.SceneType.STANDARD_DIALOGUE -> {
+                                    pendingConfirmScene = null
                                     detectedChoiceTarget = GenshinChoiceAndPickupVision.selectChoiceByRank(
                                         pills = frame.choices.pills,
                                         choiceRank = choiceRank
@@ -852,6 +895,7 @@ class GenshinSkipRunner(
                                 }
                                 GenshinSkipEngine.SceneType.BLACK_INTERSTITIAL,
                                 GenshinSkipEngine.SceneType.SPECIAL_NARRATION -> {
+                                    pendingConfirmScene = null
                                     detectedChoiceTarget = null
                                     if (skipNarrationScreens) {
                                         burstCountRemaining = (480L / estCycleMs).toInt().coerceIn(2, 4)
@@ -866,6 +910,7 @@ class GenshinSkipRunner(
                                     }
                                 }
                                 else -> {
+                                    pendingConfirmScene = null
                                     detectedChoiceTarget = null
                                     burstCountRemaining = 0
                                     executingState.value = false
@@ -949,6 +994,15 @@ class GenshinSkipRunner(
                 val safeTarget = GenshinSkipEngine.resolveTapAvoidingOverlays(
                     rawTarget, activeOverlays, screenWidth, screenHeight, padPx
                 )
+
+                if (current == SkipMode.AUTO && touchWatcher.isPhysicalFingerDown()) {
+                    burstCountRemaining = 0
+                    pendingConfirmScene = null
+                    executingState.value = false
+                    pickingUpState.value = false
+                    awaitStandbyWait(360L, wakeOnTouchLift = true, sliceMs = 60L)
+                    continue
+                }
 
                 val elapsedMs = tapPipe.executeSingleTapSync(tapBin, safeTarget.x, safeTarget.y)
                 cycleIndex++
