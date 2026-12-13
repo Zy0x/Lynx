@@ -405,7 +405,7 @@ object GenshinSkipEngine {
         val hasServiceOrExitPill = choiceScan?.hasNpcServiceOrExitPill == true
         val hasOnlySpeechChoicePills = choiceScan != null && choiceScan.pills.isNotEmpty() && !hasServiceOrExitPill
 
-        if (hasServiceOrExitPill && (headerOpacity.isAsymmetricNpcServiceMenu || headerOpacity.dimmedDiscCount >= 4)) {
+        if (hasServiceOrExitPill && headerOpacity.isAsymmetricNpcServiceMenu) {
             return SceneClassification(
                 SceneType.NPC_SERVICE_MENU, 0.98f,
                 headerMetrics.peakDiscCreamMatches, 0,

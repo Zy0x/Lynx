@@ -417,8 +417,8 @@ object GenshinChoiceAndPickupVision {
         val mergeGap = (14f * s).toInt().coerceAtLeast(6)
         val halfWin = (20f * s).toInt().coerceAtLeast(12)
         val edgeHalfWin = (16f * s).toInt().coerceAtLeast(10)
-        val minTextCombined = (450f * scaleSq).toInt()
-        val minEdges = (115f * s).toInt()
+        val minTextCombined = (220f * scaleSq).toInt()
+        val minEdges = (55f * s).toInt()
         val minSpeechWhite = (500f * scaleSq).toInt()
         val minSpeechDensityPerRow = 32f * s
         val maxSpeechColor = (100f * scaleSq).toInt()
@@ -473,7 +473,7 @@ object GenshinChoiceAndPickupVision {
                         if (luma < 95f) darkBg++
                     }
                 }
-                if (totBg > 0 && darkBg.toFloat() / totBg.toFloat() >= 0.55f) {
+                if (totBg > 0 && darkBg.toFloat() / totBg.toFloat() >= 0.50f) {
                     cand[i] = true
                 }
             }
@@ -574,8 +574,11 @@ object GenshinChoiceAndPickupVision {
                 }
                 if (edges < minEdges) continue
 
-                val isSpeech = iwSum >= minSpeechWhite &&
-                    (iwSum.toFloat() / span.coerceAtLeast(1).toFloat()) >= minSpeechDensityPerRow &&
+                val isRealSolidSpeechBubble = iwSum >= (800f * scaleSq).toInt()
+                val isCompactSolidSpeechBubble = span <= (22f * s).toInt() &&
+                    iwSum >= minSpeechWhite &&
+                    (iwSum.toFloat() / span.coerceAtLeast(1).toFloat()) >= minSpeechDensityPerRow
+                val isSpeech = (isRealSolidSpeechBubble || isCompactSolidSpeechBubble) &&
                     icSum < maxSpeechColor &&
                     tg < maxSpeechGoldText
                 candidates.add(CandidatePill(cy = cy, isSpeech = isSpeech))
@@ -612,8 +615,8 @@ object GenshinChoiceAndPickupVision {
             return ChoiceScanResult(speechPills, nonSpeechCount)
         }
 
-        val notchResult = scanColumn(0.620f, 0.646f, 0.646f, 0.850f, 0.635f, 0.820f, 0.72f)
-        val unshiftedResult = scanColumn(0.663f, 0.690f, 0.690f, 0.880f, 0.680f, 0.860f, 0.76f)
+        val notchResult = scanColumn(0.620f, 0.646f, 0.646f, 0.850f, 0.635f, 0.780f, 0.72f)
+        val unshiftedResult = scanColumn(0.663f, 0.690f, 0.690f, 0.880f, 0.680f, 0.825f, 0.76f)
         val notchTotal = notchResult.pills.size + notchResult.serviceOrExitPillCount
         val unshiftedTotal = unshiftedResult.pills.size + unshiftedResult.serviceOrExitPillCount
         return if (unshiftedTotal > notchTotal) unshiftedResult else notchResult

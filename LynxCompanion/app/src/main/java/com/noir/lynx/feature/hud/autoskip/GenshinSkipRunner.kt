@@ -63,10 +63,10 @@ internal object AutoPickupPowerPolicy {
             }
         } else {
             when {
-                consecutiveInactiveCount <= 2 -> 350L
-                consecutiveInactiveCount <= 6 -> 800L
-                consecutiveInactiveCount <= 12 -> 1500L
-                else -> 2400L
+                consecutiveInactiveCount <= 2 -> 260L
+                consecutiveInactiveCount <= 6 -> 500L
+                consecutiveInactiveCount <= 12 -> 850L
+                else -> 1200L
             }
         }
     }
@@ -872,13 +872,22 @@ class GenshinSkipRunner(
                                     consecutiveInactiveCount += if (
                                         scene.sceneType == GenshinSkipEngine.SceneType.OPEN_WORLD && scene.confidence >= 0.99f
                                     ) 2 else 1
-                                    val standbyDelay = AutoPickupPowerPolicy.computeStandbyDelayMs(
+                                    val rawStandbyDelay = AutoPickupPowerPolicy.computeStandbyDelayMs(
                                         mode = SkipMode.AUTO,
                                         autoPickupEnabled = autoPickupEnabled,
                                         touchYieldEnabled = autoPickupTouchYield,
                                         isTouchingOrRecent = autoPickupTouchYield && !touchWatcher.isQuietAfterTouch(PICKUP_TOUCH_QUIET_MS),
                                         consecutiveInactiveCount = consecutiveInactiveCount
                                     )
+                                    val standbyDelay = if (
+                                        scene.sceneType == GenshinSkipEngine.SceneType.NPC_SERVICE_MENU &&
+                                        !frame.choices.hasNpcServiceOrExitPill &&
+                                        consecutiveInactiveCount <= 4
+                                    ) {
+                                        min(rawStandbyDelay, 250L)
+                                    } else {
+                                        rawStandbyDelay
+                                    }
                                     awaitStandbyWait(
                                         durationMs = standbyDelay,
                                         wakeOnTouchLift = autoPickupEnabled && autoPickupTouchYield,

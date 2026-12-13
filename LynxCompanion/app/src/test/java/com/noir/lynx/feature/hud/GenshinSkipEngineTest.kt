@@ -1411,4 +1411,81 @@ class GenshinSkipEngineTest {
             failures.isEmpty()
         )
     }
+
+    @Test
+    fun evaluateDialogueChoicesHandlesDarkBgTallSpeechBubblesShortTextAndExitDoor() {
+        val w = 2460
+        val h = 1080
+        val spec = GenshinChoiceAndPickupVision.calculateMidSceneBand(w, h)
+        val bandH = (spec.yMax - spec.yMin) + 1
+        val midBytes = ByteArray(bandH * spec.strideBytes)
+        var i = 0
+        while (i <= midBytes.size - 4) {
+            midBytes[i] = 24.toByte(); midBytes[i + 1] = 28.toByte(); midBytes[i + 2] = 40.toByte(); midBytes[i + 3] = 255.toByte()
+            i += 4
+        }
+
+        // Tall 38px speech bubbles on dark ground (iw/span ~ 28.2 < 32, but iw ~ 1073 >= 800) with short text
+        fun paintDarkBgShortChoice(centerY: Int) {
+            val ix1 = (w * 0.623f).toInt()
+            val ix2 = (w * 0.638f).toInt()
+            val tx1 = (w * 0.648f).toInt()
+            val tx2 = (w * 0.685f).toInt()
+            for (y in (centerY - 18)..(centerY + 19)) {
+                val rowOff = (y - spec.yMin) * spec.strideBytes
+                if (kotlin.math.abs(y - centerY) <= 14) {
+                    for (x in ix1 until ix2) {
+                        val idx = rowOff + x * 4
+                        midBytes[idx] = 236.toByte(); midBytes[idx + 1] = 233.toByte(); midBytes[idx + 2] = 226.toByte()
+                    }
+                }
+                if (kotlin.math.abs(y - centerY) <= 5) {
+                    for (x in tx1 until tx2 step 3) {
+                        val idx = rowOff + x * 4
+                        midBytes[idx] = 242.toByte(); midBytes[idx + 1] = 242.toByte(); midBytes[idx + 2] = 242.toByte()
+                    }
+                }
+            }
+        }
+
+        paintDarkBgShortChoice(600)
+        paintDarkBgShortChoice(700)
+
+        val scan = GenshinChoiceAndPickupVision.evaluateDialogueChoices(midBytes, spec, isBgra = false)
+        assertEquals(2, scan.pills.size)
+        assertEquals(0, scan.serviceOrExitPillCount)
+        assertFalse(scan.hasNpcServiceOrExitPill)
+        val r1 = GenshinChoiceAndPickupVision.selectChoiceByRank(scan.pills, 1)!!
+        val r2 = GenshinChoiceAndPickupVision.selectChoiceByRank(scan.pills, 2)!!
+        assertTrue(r1.y < r2.y)
+
+        // Hollow 43px Exit Door [<-] (~516 white px < 800, span 43 > 22) must classify as service/exit pill
+        val doorBytes = ByteArray(bandH * spec.strideBytes)
+        i = 0
+        while (i <= doorBytes.size - 4) {
+            doorBytes[i] = 24.toByte(); doorBytes[i + 1] = 28.toByte(); doorBytes[i + 2] = 40.toByte(); doorBytes[i + 3] = 255.toByte()
+            i += 4
+        }
+        val ix1 = (w * 0.670f).toInt()
+        val ix2 = ix1 + 12
+        val tx1 = (w * 0.692f).toInt()
+        val tx2 = (w * 0.745f).toInt()
+        for (y in (717 - 21)..(717 + 21)) {
+            val rowOff = (y - spec.yMin) * spec.strideBytes
+            for (x in ix1 until ix2) {
+                val idx = rowOff + x * 4
+                doorBytes[idx] = 235.toByte(); doorBytes[idx + 1] = 232.toByte(); doorBytes[idx + 2] = 225.toByte()
+            }
+            if (kotlin.math.abs(y - 717) <= 7) {
+                for (x in tx1 until tx2 step 3) {
+                    val idx = rowOff + x * 4
+                    doorBytes[idx] = 240.toByte(); doorBytes[idx + 1] = 240.toByte(); doorBytes[idx + 2] = 240.toByte()
+                }
+            }
+        }
+        val doorScan = GenshinChoiceAndPickupVision.evaluateDialogueChoices(doorBytes, spec, isBgra = false)
+        assertEquals(0, doorScan.pills.size)
+        assertEquals(1, doorScan.serviceOrExitPillCount)
+        assertTrue(doorScan.hasNpcServiceOrExitPill)
+    }
 }
