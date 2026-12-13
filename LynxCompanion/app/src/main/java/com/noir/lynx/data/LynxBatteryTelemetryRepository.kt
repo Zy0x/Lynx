@@ -217,8 +217,9 @@ internal object LynxBatteryTelemetryRepository {
                     ta_fast=0
                     if grep -q "Transsion RFC Fast TA.*: 1" /proc/lynx/status 2>/dev/null; then ta_fast=1; fi
                     hyp_proc=${'$'}(cat /proc/lynx/hyper_charge 2>/dev/null || echo 0)
+                    gcg=${'$'}(cat /dev/lynx_game_charge_guard 2>/dev/null | tr '\n' ' ' | xargs)
 
-                    echo "${'$'}cap|${'$'}stat|${'$'}hlth|${'$'}temp|${'$'}volt|${'$'}cur|${'$'}cyc|${'$'}cnt|${'$'}adpv|${'$'}chgtyp|${'$'}ibus|${'$'}rfc|${'$'}rtmp|${'$'}grd|${'$'}cst|${'$'}pmic_sig|${'$'}sec_sig|${'$'}vooc_sig|${'$'}qc_sig|${'$'}mi_sig|${'$'}pd_sig|${'$'}ptyp|${'$'}rcbl|${'$'}spftmp|${'$'}is_plugged|${'$'}bpa|${'$'}full|${'$'}centi_raw|${'$'}ta_fast|${'$'}hyp_proc"
+                    echo "${'$'}cap|${'$'}stat|${'$'}hlth|${'$'}temp|${'$'}volt|${'$'}cur|${'$'}cyc|${'$'}cnt|${'$'}adpv|${'$'}chgtyp|${'$'}ibus|${'$'}rfc|${'$'}rtmp|${'$'}grd|${'$'}cst|${'$'}pmic_sig|${'$'}sec_sig|${'$'}vooc_sig|${'$'}qc_sig|${'$'}mi_sig|${'$'}pd_sig|${'$'}ptyp|${'$'}rcbl|${'$'}spftmp|${'$'}is_plugged|${'$'}bpa|${'$'}full|${'$'}centi_raw|${'$'}ta_fast|${'$'}hyp_proc|${'$'}gcg"
 
                     if [ "$deepFlag" = "1" ]; then
                         echo "---ADC---"
@@ -276,6 +277,9 @@ internal object LynxBatteryTelemetryRepository {
                     } else -1
                     val kernelTaFast = parts.getOrNull(28)?.trim() == "1"
                     val kernelHyperProc = parts.getOrNull(29)?.trim() == "1"
+                    val rawGcg = parts.getOrNull(30)?.trim().orEmpty()
+                    val gcgLayer = Regex("""layer=([a-zA-Z0-9_]+)""").find(rawGcg)?.groupValues?.getOrNull(1) ?: "none"
+                    val gcgMa = Regex("""ma=([0-9]+)""").find(rawGcg)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
                     val rawAdpv = parts.getOrNull(8)?.toIntOrNull() ?: 0
                     val chgTyp = parts.getOrNull(9) ?: ""
                     val adpMv = if (rawAdpv > 100000) rawAdpv / 1000 else rawAdpv
@@ -581,7 +585,9 @@ internal object LynxBatteryTelemetryRepository {
                                 watt >= 15f
                         ),
                         preciseSocSource = if (safeCenti >= 0) "kernel_gm30_centi" else "",
-                        kernelRfcFastTa = kernelTaFast
+                        kernelRfcFastTa = kernelTaFast,
+                        gameChargeGuardLayer = gcgLayer,
+                        gameChargeGuardMa = gcgMa
                     )
                 } else null
             } catch (e: Exception) { null }

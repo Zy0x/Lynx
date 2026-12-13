@@ -2,6 +2,7 @@ package com.noir.lynx.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -58,5 +59,34 @@ class LynxStateParserDefaultsTest {
         assertFalse(parsed.audio.directDacOffload)
 
         assertFalse(parsed.displayTouch.touchboost)
+    }
+
+    @Test
+    fun parseChargingParsesTwoLayerGamingGuardWithSafeDefaultsAndClamping() {
+        val defaultParsed = LynxStateParser.parseStateJson("{}", "mtk", "balance")
+        assertTrue(defaultParsed.charging.gameAutoBypassEnabled)
+        assertTrue(defaultParsed.charging.gameAutoLimitEnabled)
+        assertEquals(0, defaultParsed.charging.gameLimitCurrentMa)
+
+        val customJson = """
+            {
+              "charging": {
+                "game_auto_bypass_enabled": false,
+                "game_auto_limit_enabled": true,
+                "game_limit_current_ma": 1600
+              }
+            }
+        """.trimIndent()
+        val customParsed = LynxStateParser.parseStateJson(customJson, "qcom", "balance")
+        assertFalse(customParsed.charging.gameAutoBypassEnabled)
+        assertTrue(customParsed.charging.gameAutoLimitEnabled)
+        assertEquals(1600, customParsed.charging.gameLimitCurrentMa)
+
+        val clampedParsed = LynxStateParser.parseStateJson(
+            """{"charging":{"game_limit_current_ma":9500}}""",
+            "mtk",
+            "balance"
+        )
+        assertEquals(3000, clampedParsed.charging.gameLimitCurrentMa)
     }
 }

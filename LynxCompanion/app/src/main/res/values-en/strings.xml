@@ -2371,6 +2371,10 @@
     <string name="hud_autoskip_pickup_title">Auto Pick-Up Loot</string>
     <string name="hud_autoskip_pickup_collect_all">Collect all at once (≥2 items)</string>
     <string name="hud_autoskip_pickup_safe_hint">Open World only · Ignores NPC &amp; Craft prompts</string>
+    <string name="hud_autoskip_pickup_touch_yield">Yield while touching screen</string>
+    <string name="hud_autoskip_pickup_touch_yield_hint">Avoid joystick conflict &amp; reduce GPU load in combat</string>
+    <string name="hud_autoskip_pickup_pause_sync">Follow Pause (||) state</string>
+    <string name="hud_autoskip_pickup_pause_sync_hint">0% overhead while paused · active in Auto mode</string>
     <string name="hud_skip_paused">Paused</string>
     <string name="hud_skip_running">Skipping dialogue</string>
     <string name="hud_skip_standby">Standby</string>

@@ -43,6 +43,8 @@ data class BatteryDetails(
     val hyperDecimalActive: Boolean = false,
     val preciseSocSource: String = "",
     val kernelRfcFastTa: Boolean = false,
+    val gameChargeGuardLayer: String = "none",
+    val gameChargeGuardMa: Int = 0,
 ) {
     val isCharging: Boolean get() = isPlugged && (status.equals("Charging", ignoreCase = true) || currentMa > 50)
 }

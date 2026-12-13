@@ -72,8 +72,10 @@ fun ChargingLiveTelemetryHeroCard(
     val isLimitLatched = isPlugged && isAutoCut && smartLimit < 100 &&
         (battDetails?.isSmartLimitLatched == true || (battDetails?.isBypassActive == true && curLevel >= (smartLimit - 2)))
     val isManualBypass = isPlugged && state.charging.bypassEnabled && battDetails?.isBypassActive == true
+    val isGameGuardBypass = isPlugged && battDetails?.gameChargeGuardLayer == "bypass"
+    val isGameGuardLimit = isPlugged && (battDetails?.gameChargeGuardLayer == "limit_auto" || battDetails?.gameChargeGuardLayer == "limit_manual")
     val isNightGentle = isPlugged && (battDetails?.isNightGentleActive == true ||
-        (state.charging.nightSleepGuardEnabled && isCharging && Calendar.getInstance().get(Calendar.HOUR_OF_DAY).let { it >= 23 || it < 6 })) && !isManualBypass
+        (state.charging.nightSleepGuardEnabled && isCharging && Calendar.getInstance().get(Calendar.HOUR_OF_DAY).let { it >= 23 || it < 6 })) && !isManualBypass && !isGameGuardBypass
 
     val cleanProtocol = battDetails?.fastChargeProtocol.orEmpty().trim().takeIf {
         it.isNotBlank() &&
@@ -86,6 +88,8 @@ fun ChargingLiveTelemetryHeroCard(
         !isPlugged -> "Menggunakan daya baterai internal — mode siap diterapkan saat charger terhubung."
         isOvernightLatched -> "Auto-Cut 100% aktif — arus masuk dihentikan untuk menjaga sel."
         isLimitLatched -> "Auto-Cut $smartLimit% aktif — daya dialihkan langsung (Bypass)."
+        isGameGuardBypass -> "Proteksi Gaming Lapis 1 aktif — Direct Bypass 5V sejuk saat bermain."
+        isGameGuardLimit -> "Proteksi Gaming Lapis 2 aktif — Limit arus aman ${battDetails?.gameChargeGuardMa ?: 1600} mA."
         isManualBypass -> "Direct Bypass aktif — adaptor memberi daya ke motherboard tanpa mengisi sel."
         isNightGentle -> "Night Sleep Guard aktif — regulasi pengisian sejuk ~1.5A."
         cleanProtocol != null -> "Terhubung: $cleanProtocol • ${battDetails?.portType ?: "Adaptor"}"
@@ -99,10 +103,20 @@ fun ChargingLiveTelemetryHeroCard(
     val bypassAccent = if (isDarkSurface) Color(0xFFC084FC) else Color(0xFF7E22CE)
 
     val (heroTitle, heroIcon, heroAccent) = when {
-        isManualBypass || isOvernightLatched || isLimitLatched -> Triple(
-            if (isOvernightLatched) "Auto-Cut 100%" else if (isLimitLatched) "Auto-Cut $smartLimit%" else "Bypass Motherboard",
+        isManualBypass || isGameGuardBypass || isOvernightLatched || isLimitLatched -> Triple(
+            when {
+                isOvernightLatched -> "Auto-Cut 100%"
+                isLimitLatched -> "Auto-Cut $smartLimit%"
+                isGameGuardBypass -> "Auto-Bypass Gaming"
+                else -> "Bypass Motherboard"
+            },
             Icons.Default.Shield,
-            if (isManualBypass) bypassAccent else SemanticSafe
+            if (isManualBypass || isGameGuardBypass) bypassAccent else SemanticSafe
+        )
+        isGameGuardLimit -> Triple(
+            "Limit Gaming ${battDetails?.gameChargeGuardMa ?: 1600} mA",
+            Icons.Default.Shield,
+            SemanticSafe
         )
         activeMode == "cool" -> Triple(summary.modeTitle, Icons.Default.AcUnit, secondaryAccent)
         activeMode == "hyper" -> Triple(summary.modeTitle, Icons.Default.Bolt, SemanticWarn)

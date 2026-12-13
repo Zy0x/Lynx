@@ -407,6 +407,7 @@ impl DaemonRunner {
                         Logger::info(ui("[DAEMON] Layar MATI terdeteksi. Perlindungan tidur dalam aktif (interval loop 20 dtk).", "[DAEMON] Screen OFF detected. Activating Deep Sleep Shield (loop throttled to 20s)."));
                         crate::daemon::TouchDetector::set_screen_suspended(true);
                         let _ = std::fs::write("/dev/lynx_screen_state", "off");
+                        ChargingRegulator::set_game_charging_context(false);
                         ChargingRegulator::apply_from_config();
                         std::thread::spawn(move || {
                             crate::subsystems::NetworkController::on_screen_state_changed(false, &prof_for_screen);
@@ -628,6 +629,10 @@ impl DaemonRunner {
                     .as_ref()
                     .map(|a| a.category == AppCategory::Game || a.category == AppCategory::Benchmark)
                     .unwrap_or(false);
+            let gaming_charge_guard_active = current_screen == ScreenState::On
+                && (fg_is_game
+                    || (game_boost_active && (in_exit_cooldown || fg_is_transient_overlay)));
+            ChargingRegulator::set_game_charging_context(gaming_charge_guard_active);
             let is_high_perf_prof = active_prof == "performance" || active_prof == "extreme";
             if fg_is_game && is_high_perf_prof {
                 let fg_pkg = fg_app.as_ref().map(|a| a.package.clone());

@@ -1,6 +1,6 @@
 use std::fs;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicU8, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::state::ConfigStore;
@@ -12,6 +12,11 @@ static LAST_HYPER_REINIT_EPOCH: AtomicU64 = AtomicU64::new(0);
 static LAST_THERMAL_BIND_CHECK_EPOCH: AtomicU64 = AtomicU64::new(0);
 static WAS_PLUGGED_STATE: AtomicBool = AtomicBool::new(false);
 static PLUGGED_AT_EPOCH: AtomicU64 = AtomicU64::new(0);
+static GAME_CHARGING_CONTEXT: AtomicBool = AtomicBool::new(false);
+static GAME_GUARD_LAYER: AtomicU8 = AtomicU8::new(0); // 0=none, 1=bypass, 2=limit_auto, 3=limit_manual
+static GAME_GUARD_ACTIVE_MA: AtomicU32 = AtomicU32::new(0);
+static GAME_GUARD_LAST_ADJUST_EPOCH: AtomicU64 = AtomicU64::new(0);
+static LAST_BYPASS_TELEMETRY_EPOCH: AtomicU64 = AtomicU64::new(0);
 
 fn can_soft_reconnect() -> bool {
     let now = SystemTime::now()
@@ -54,9 +59,12 @@ const LYNX_KERNEL_FULL_BYPASS_NODE: &str = "/proc/lynx/full_bypass";
 const LYNX_KERNEL_BYPASS_ACTIVE_NODE: &str = "/proc/lynx/bypass_active";
 const LYNX_KERNEL_SOC_CENTI_NODE: &str = "/proc/lynx/soc_centi";
 const LYNX_KERNEL_HYPER_CHARGE_NODE: &str = "/proc/lynx/hyper_charge";
+const LYNX_KERNEL_CHARGE_LIMIT_NODE: &str = "/proc/lynx/charge_limit_ma";
+const GAME_CHARGE_GUARD_PATH: &str = "/dev/lynx_game_charge_guard";
 
 const DISCONNECT_CHARGING_RESETS: &[(&str, &str)] = &[
     (LYNX_KERNEL_BYPASS_NODE, "0"),
+    (LYNX_KERNEL_CHARGE_LIMIT_NODE, "0"),
     ("/proc/mtk_battery_cmd/en_power_path", "1"),
     ("/proc/mtk_battery_cmd/current_cmd", "1 0"),
     ("/sys/class/power_supply/battery/input_suspend", "0"),
@@ -162,6 +170,14 @@ impl ChargingHardwarePlatform {
             Self::GenericLinux => "Generic Linux",
         }
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GameChargingDecision {
+    None,
+    Bypass,
+    LimitAuto(u32),
+    LimitManual(u32),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1539,6 +1555,346 @@ impl ChargingRegulator {
         resolved
     }
 
+    /// Returns true if the device exposes a genuine dedicated hardware bypass control node
+    /// (as opposed to single-path PMIC float throttling).
+    pub fn has_true_hw_bypass() -> bool {
+        Self::detect_hw_bypass_node().is_some()
+    }
+
+    pub(crate) fn normalize_signed_battery_current_ma(
+        raw_ma: i64,
+        status: &str,
+        is_qcom_qpnp_neg_chg: bool,
+    ) -> i64 {
+        let s = status.trim();
+        if s.eq_ignore_ascii_case("Discharging") {
+            return -raw_ma.abs();
+        }
+        if is_qcom_qpnp_neg_chg {
+            return -raw_ma;
+        }
+        raw_ma
+    }
+
+    pub(crate) fn evaluate_gaming_adaptive_limit_ma(
+        current_ma: u32,
+        net_ibat_ma: i64,
+        batt_temp_c: f32,
+        elapsed_since_adjust_secs: u64,
+    ) -> u32 {
+        if current_ma == 0 {
+            return if batt_temp_c >= 45.5 {
+                1200
+            } else if batt_temp_c >= 43.0 {
+                1500
+            } else {
+                1600
+            };
+        }
+
+        let thermal_ceiling_ma = if batt_temp_c >= 45.5 {
+            1700
+        } else if batt_temp_c >= 43.5 {
+            2000
+        } else {
+            2400
+        };
+
+        // Fast anti-drain step-up so heavy gaming never drains battery under limited charging
+        if net_ibat_ma < -50 && elapsed_since_adjust_secs >= 3 {
+            return (current_ma + 200).min(thermal_ceiling_ma);
+        }
+
+        if elapsed_since_adjust_secs < 6 {
+            return current_ma;
+        }
+
+        if net_ibat_ma < 80 && batt_temp_c < 43.0 {
+            let comfort_cap = if batt_temp_c < 41.5 { 2000 } else { 1700 };
+            return (current_ma + 100).min(comfort_cap);
+        }
+
+        if batt_temp_c >= 45.5 && net_ibat_ma > 100 {
+            return current_ma.saturating_sub(100).max(1200);
+        }
+
+        if batt_temp_c >= 43.0 && net_ibat_ma > 250 {
+            return current_ma.saturating_sub(100).max(1500);
+        }
+
+        if net_ibat_ma > 600 && current_ma > 1500 {
+            return current_ma.saturating_sub(100).max(1500);
+        }
+
+        current_ma
+    }
+
+    pub(crate) fn decide_gaming_charging_layer(
+        game_active: bool,
+        user_manual_bypass: bool,
+        auto_bypass_enabled: bool,
+        has_true_hw_bypass: bool,
+        auto_limit_enabled: bool,
+        manual_limit_ma: i32,
+        current_adaptive_ma: u32,
+        net_ibat_ma: i64,
+        batt_temp_c: f32,
+        elapsed_since_adjust_secs: u64,
+    ) -> GameChargingDecision {
+        if !game_active || user_manual_bypass {
+            return GameChargingDecision::None;
+        }
+
+        // Layer 1: Hardware Auto-Bypass takes exclusive priority when enabled & supported.
+        if auto_bypass_enabled && has_true_hw_bypass {
+            return GameChargingDecision::Bypass;
+        }
+
+        // Layer 2: Fallback / Companion Current Limiting (Auto Adaptive 1500-1700mA or User Flat).
+        if auto_limit_enabled {
+            if manual_limit_ma > 0 {
+                return GameChargingDecision::LimitManual((manual_limit_ma as u32).clamp(500, 3000));
+            }
+            let target_ma = Self::evaluate_gaming_adaptive_limit_ma(
+                current_adaptive_ma,
+                net_ibat_ma,
+                batt_temp_c,
+                elapsed_since_adjust_secs,
+            );
+            return GameChargingDecision::LimitAuto(target_ma);
+        }
+
+        GameChargingDecision::None
+    }
+
+    pub(crate) fn calculate_gaming_input_headroom_ma(
+        target_ichg_ma: u32,
+        vbus_mv: i64,
+        is_laptop: bool,
+    ) -> u32 {
+        if is_laptop {
+            return target_ichg_ma.min(1500);
+        }
+        let raw_5v = target_ichg_ma.saturating_add(800).clamp(2400, 3000);
+        if vbus_mv >= 6500 {
+            (((raw_5v as u64) * 4200) / (vbus_mv as u64)).clamp(1000, 3000) as u32
+        } else {
+            raw_5v
+        }
+    }
+
+    fn read_signed_battery_current_ma() -> i64 {
+        let volt_raw = Self::read_i64(&format!("{}/voltage_now", BATT_DIR)).unwrap_or(0);
+        let cur_raw = Self::read_i64(&format!("{}/current_now", BATT_DIR)).unwrap_or(0);
+        let raw_ma = if volt_raw.abs() >= 100_000 || cur_raw.abs() >= 10_000 {
+            cur_raw / 1000
+        } else {
+            cur_raw
+        };
+        let status = Self::read_node(&format!("{}/status", BATT_DIR)).unwrap_or_default();
+        let is_qcom_qpnp = Self::is_qualcomm_soc()
+            && (Path::new("/sys/class/power_supply/bms").exists()
+                || Path::new("/sys/bus/platform/drivers/qcom,qpnp-smb2").exists()
+                || Path::new("/sys/bus/platform/drivers/pm660_charger").exists());
+        Self::normalize_signed_battery_current_ma(raw_ma, &status, is_qcom_qpnp)
+    }
+
+    fn clear_game_guard_markers(clear_kernel_cap: bool) {
+        GAME_GUARD_LAYER.store(0, Ordering::Release);
+        GAME_GUARD_ACTIVE_MA.store(0, Ordering::Release);
+        GAME_GUARD_LAST_ADJUST_EPOCH.store(0, Ordering::Relaxed);
+        let _ = fs::remove_file(GAME_CHARGE_GUARD_PATH);
+        if clear_kernel_cap && Path::new(LYNX_KERNEL_CHARGE_LIMIT_NODE).exists() {
+            Self::set_perm(LYNX_KERNEL_CHARGE_LIMIT_NODE, 0o666);
+            Self::write_node(LYNX_KERNEL_CHARGE_LIMIT_NODE, "0");
+        }
+    }
+
+    /// Updates foreground gaming context from `DaemonRunner` (Screen ON + Game/Benchmark active).
+    /// Leaving a game immediately tears down the active gaming charging guard cleanly.
+    pub fn set_game_charging_context(active: bool) {
+        let prev = GAME_CHARGING_CONTEXT.swap(active, Ordering::AcqRel);
+        if prev && !active && GAME_GUARD_LAYER.load(Ordering::Acquire) != 0 {
+            Self::exit_game_charging_guard();
+        }
+    }
+
+    /// Tears down active gaming charging guard and restores user's configured mode cleanly.
+    pub fn exit_game_charging_guard() {
+        let prev_layer = GAME_GUARD_LAYER.load(Ordering::Acquire);
+        Self::clear_game_guard_markers(true);
+        if prev_layer == 0 {
+            return;
+        }
+        if prev_layer == 1 {
+            let cfg = ConfigStore::load_charging_config();
+            if !cfg.bypass_enabled && !Self::is_lynx_kernel_full_bypass_latched() {
+                Self::clear_bypass_hardware_state();
+            }
+        }
+        if Self::is_hardware_plugged() {
+            Self::apply_from_config();
+        }
+    }
+
+    fn apply_gaming_bypass(cur_cap: u32) -> bool {
+        let _ = fs::write(
+            "/dev/lynx_charging_state",
+            format!("state=bypass_game cap={}\n", cur_cap),
+        );
+        if GAME_GUARD_LAYER.load(Ordering::Acquire) == 1 {
+            Self::regulate_bypass_net_zero();
+            let active_now = if Self::has_lynx_kernel_bypass() {
+                Self::is_flag_enabled(Self::read_node(LYNX_KERNEL_BYPASS_NODE).as_deref())
+            } else {
+                Path::new("/dev/lynx_bypass_active").exists()
+            };
+            if active_now {
+                return true;
+            }
+        }
+
+        if Path::new(LYNX_KERNEL_CHARGE_LIMIT_NODE).exists() {
+            Self::set_perm(LYNX_KERNEL_CHARGE_LIMIT_NODE, 0o666);
+            Self::write_node(LYNX_KERNEL_CHARGE_LIMIT_NODE, "0");
+        }
+        Self::apply_bypass_charging();
+        let confirmed = if Self::has_lynx_kernel_bypass() {
+            Self::is_flag_enabled(Self::read_node(LYNX_KERNEL_BYPASS_NODE).as_deref())
+        } else {
+            Path::new("/dev/lynx_bypass_active").exists()
+        };
+        if confirmed {
+            GAME_GUARD_LAYER.store(1, Ordering::Release);
+            GAME_GUARD_ACTIVE_MA.store(0, Ordering::Release);
+            let _ = fs::write(GAME_CHARGE_GUARD_PATH, "layer=bypass ma=0\n");
+        }
+        confirmed
+    }
+
+    fn apply_gaming_current_limit(target_ichg_ma: u32, is_manual: bool, cur_cap: u32) {
+        let target_layer: u8 = if is_manual { 3 } else { 2 };
+        let layer_name = if is_manual { "limit_manual" } else { "limit_auto" };
+        let prev_layer = GAME_GUARD_LAYER.load(Ordering::Acquire);
+        let prev_ma = GAME_GUARD_ACTIVE_MA.load(Ordering::Acquire);
+
+        let now_sec = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+
+        if prev_layer == target_layer && prev_ma == target_ichg_ma {
+            let _ = fs::write(
+                "/dev/lynx_charging_state",
+                format!("state=game_{}_{} cap={}\n", layer_name, target_ichg_ma, cur_cap),
+            );
+            return;
+        }
+
+        if prev_layer == 1 || Path::new("/dev/lynx_bypass_active").exists() {
+            Self::clear_bypass_hardware_state();
+        }
+
+        let effective_ichg_ma = if Self::is_laptop_port() {
+            target_ichg_ma.min(1500)
+        } else {
+            target_ichg_ma.clamp(500, 3000)
+        };
+        let adpv = Self::read_i64(&format!("{}/ADC_Charger_Voltage", MTK_DIR))
+            .or_else(|| Self::read_i64("/sys/devices/platform/odm/odm:tran_battery/Pump_Express_VCharger"))
+            .or_else(|| Self::read_i64(&format!("{}/voltage_now", USB_DIR)))
+            .unwrap_or(0);
+        let adpv_mv = if adpv > 100_000 { adpv / 1000 } else { adpv };
+        let headroom_ma = Self::calculate_gaming_input_headroom_ma(
+            effective_ichg_ma,
+            adpv_mv,
+            Self::is_laptop_port(),
+        );
+        let ichg_ua_str = (effective_ichg_ma as u64 * 1000).to_string();
+        let ichg_ma_str = effective_ichg_ma.to_string();
+        let headroom_ua_str = (headroom_ma as u64 * 1000).to_string();
+        let is_qcom = Self::is_qualcomm_soc();
+
+        Self::set_perm(LYNX_KERNEL_HYPER_CHARGE_NODE, 0o666);
+        Self::write_node(LYNX_KERNEL_HYPER_CHARGE_NODE, "0");
+
+        if Path::new(LYNX_KERNEL_CHARGE_LIMIT_NODE).exists() {
+            Self::set_perm(LYNX_KERNEL_CHARGE_LIMIT_NODE, 0o666);
+            Self::write_node(LYNX_KERNEL_CHARGE_LIMIT_NODE, &ichg_ma_str);
+        }
+
+        Self::ensure_mtk_power_path_enabled();
+        Self::write_node(&format!("{}/input_suspend", BATT_DIR), "0");
+        Self::write_node(&format!("{}/charging_enabled", BATT_DIR), "1");
+
+        if is_qcom {
+            // Keep restricted_charging=0 on QCOM so FV never drops to 4.20V Store Demo Mode
+            Self::write_node(&format!("{}/direct_charging", QC_DIR), "0");
+            Self::write_node(&format!("{}/restricted_charging", QC_DIR), "0");
+            Self::write_node(&format!("{}/restricted_charging", BATT_DIR), "0");
+            Self::write_node(&format!("{}/restrict_cur", QC_DIR), &ichg_ma_str);
+            Self::set_perm(&format!("{}/constant_charge_current_max", BATT_DIR), 0o666);
+            Self::write_node(&format!("{}/constant_charge_current_max", BATT_DIR), &ichg_ua_str);
+            Self::set_perm(&format!("{}/constant_charge_current", BATT_DIR), 0o666);
+            Self::write_node(&format!("{}/constant_charge_current", BATT_DIR), &ichg_ua_str);
+            Self::set_perm(&format!("{}/current_max", MAIN_DIR), 0o666);
+            Self::write_node(&format!("{}/current_max", MAIN_DIR), &ichg_ua_str);
+            Self::set_perm(&format!("{}/current_max", USB_DIR), 0o666);
+            Self::write_node(&format!("{}/current_max", USB_DIR), &headroom_ua_str);
+            Self::set_perm(&format!("{}/input_current_limit", BATT_DIR), 0o666);
+            Self::write_node(&format!("{}/input_current_limit", BATT_DIR), &headroom_ua_str);
+            Self::write_node(&format!("{}/fastcharge_mode", BATT_DIR), "0");
+            Self::write_node(&format!("{}/fast_charge", BATT_DIR), "0");
+        } else {
+            let pe_flag = if effective_ichg_ma > 2200 { "1" } else { "0" };
+            Self::write_node(&format!("{}/pe20", MTK_DIR), pe_flag);
+            Self::write_node(&format!("{}/pe40", MTK_DIR), pe_flag);
+            Self::write_node(&format!("{}/enable_sc", MTK_DIR), "0");
+            Self::write_node(&format!("{}/bypass_charger", MTK_DIR), "0");
+            if effective_ichg_ma <= 2200 {
+                Self::write_node(&format!("{}/pdc_max_watt", MTK_DIR), "12");
+                Self::write_node("/sys/devices/platform/odm/odm:tran_battery/Charging_CallState", "2");
+                Self::write_node("/sys/devices/platform/tran_battery/Charging_CallState", "2");
+            }
+            let mtk_in_hex = Self::format_mtk_charger_hex_ua(headroom_ma.clamp(500, 3500));
+            let mtk_chg_hex = Self::format_mtk_charger_hex_ua(effective_ichg_ma.clamp(500, 3500));
+            Self::set_perm(&format!("{}/input_current", MTK_DIR), 0o666);
+            Self::write_node(&format!("{}/input_current", MTK_DIR), &mtk_in_hex);
+            Self::set_perm(&format!("{}/chg1_current", MTK_DIR), 0o666);
+            Self::write_node(&format!("{}/chg1_current", MTK_DIR), &mtk_chg_hex);
+            Self::set_perm(&format!("{}/chg2_current", MTK_DIR), 0o666);
+            Self::write_node(&format!("{}/chg2_current", MTK_DIR), &mtk_chg_hex);
+            Self::set_perm(&format!("{}/sc_ibat_limit", MTK_DIR), 0o666);
+            Self::write_node(&format!("{}/sc_ibat_limit", MTK_DIR), &ichg_ma_str);
+            Self::set_perm(&format!("{}/constant_charge_current_max", BATT_DIR), 0o666);
+            Self::write_node(&format!("{}/constant_charge_current_max", BATT_DIR), &ichg_ua_str);
+            Self::set_perm(&format!("{}/constant_charge_current", BATT_DIR), 0o666);
+            Self::write_node(&format!("{}/constant_charge_current", BATT_DIR), &ichg_ua_str);
+            Self::set_perm(&format!("{}/current_max", USB_DIR), 0o666);
+            Self::write_node(&format!("{}/current_max", USB_DIR), &headroom_ua_str);
+            Self::set_perm(&format!("{}/input_current_limit", BATT_DIR), 0o666);
+            Self::write_node(&format!("{}/input_current_limit", BATT_DIR), &headroom_ua_str);
+        }
+
+        Self::restore_charger_thermal_safety();
+        let _ = fs::remove_file("/dev/lynx_extreme_charging");
+        let _ = fs::write(
+            "/dev/lynx_standard_charging",
+            format!("game-{}-{}", layer_name, effective_ichg_ma),
+        );
+        let _ = fs::write(
+            "/dev/lynx_charging_state",
+            format!("state=game_{}_{} cap={}\n", layer_name, effective_ichg_ma, cur_cap),
+        );
+        GAME_GUARD_LAYER.store(target_layer, Ordering::Release);
+        GAME_GUARD_ACTIVE_MA.store(effective_ichg_ma, Ordering::Release);
+        GAME_GUARD_LAST_ADJUST_EPOCH.store(now_sec, Ordering::Relaxed);
+        let _ = fs::write(
+            GAME_CHARGE_GUARD_PATH,
+            format!("layer={} ma={}\n", layer_name, effective_ichg_ma),
+        );
+    }
+
     pub fn detect_hw_bypass_node() -> Option<&'static str> {
         const CANDIDATES: &[&str] = &[
             "/proc/lynx/bypass_charging",
@@ -2192,6 +2548,19 @@ impl ChargingRegulator {
     }
 
     fn publish_bypass_telemetry() {
+        let now_sec = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let last_sec = LAST_BYPASS_TELEMETRY_EPOCH.load(Ordering::Relaxed);
+        if last_sec > 0
+            && now_sec.saturating_sub(last_sec) < 4
+            && Path::new("/dev/lynx_bypass_telemetry").exists()
+        {
+            return;
+        }
+        LAST_BYPASS_TELEMETRY_EPOCH.store(now_sec, Ordering::Relaxed);
+
         let volt_raw = Self::read_i64(&format!("{}/voltage_now", BATT_DIR)).unwrap_or(0);
         let cur_now_raw = Self::read_i64(&format!("{}/current_now", BATT_DIR)).unwrap_or(0);
         let cur_now_ma = if volt_raw.abs() >= 100_000 || cur_now_raw.abs() >= 10_000 {
@@ -2307,6 +2676,7 @@ impl ChargingRegulator {
         }
 
         Self::release_charging_wake_lock();
+        LAST_BYPASS_TELEMETRY_EPOCH.store(0, Ordering::Relaxed);
         let _ = fs::remove_file("/dev/lynx_extreme_charging");
         let _ = fs::remove_file("/dev/lynx_standard_charging");
 
@@ -2667,6 +3037,7 @@ impl ChargingRegulator {
     /// Completely restores kernel PMIC power paths, battery charging registers,
     /// ODM in-call states, and clears bypass markers so normal or hyper charging resumes instantly.
     pub fn clear_bypass_hardware_state() {
+        LAST_BYPASS_TELEMETRY_EPOCH.store(0, Ordering::Relaxed);
         let was_bypass = Path::new("/dev/lynx_bypass_active").exists()
             || (Self::has_lynx_kernel_bypass()
                 && Self::is_flag_enabled(Self::read_node(LYNX_KERNEL_BYPASS_NODE).as_deref()));
@@ -4883,22 +5254,22 @@ impl ChargingRegulator {
 
         let is_hyper = cfg.charging_mode == "hyper" || cfg.extreme_charging_enabled;
 
-        // Tier 1: Critical Hardware Thermal Guard (Active in Non-Hyper modes if enabled).
-        // In Hyper Mode, all restrictions are released so charging stays at peak speed.
-        if !is_hyper && cfg.emergency_temp_guard_enabled {
-            const EMERGENCY_CUTOFF_DC: i64 = 550;   // 55.0°C (Real hardware thermal danger)
+        // Tier 1: Critical Hardware Thermal Guard (Always active against PMIC Thermal_reboot >= 52°C in Hyper).
+        if cfg.emergency_temp_guard_enabled {
+            let emergency_cutoff_dc = if is_hyper { 520 } else { 550 };
             const EMERGENCY_RECOVERY_DC: i64 = 480; // 48.0°C hysteresis buffer
 
             let is_emergency_latched = Path::new("/dev/lynx_charging_guard").exists();
 
-            if real_dc >= EMERGENCY_CUTOFF_DC || (is_emergency_latched && real_dc > EMERGENCY_RECOVERY_DC) {
+            if real_dc >= emergency_cutoff_dc || (is_emergency_latched && real_dc > EMERGENCY_RECOVERY_DC) {
                 let _ = fs::write(
                     "/dev/lynx_charging_guard",
                     format!("guard_active=true emergency_cutoff=true temp={}\n", real_dc),
                 );
                 let _ = fs::remove_file("/dev/lynx_extreme_charging");
-                // Safe gentle cooling level (keep at least 1500–2500mA for smooth charging)
-                let fallback_ma = cfg.limit_current_ma.clamp(1500, 2500) as u32;
+                Self::write_node(LYNX_KERNEL_HYPER_CHARGE_NODE, "0");
+                // Safe gentle cooling level (keep at least 1500–2200mA for smooth charging)
+                let fallback_ma = cfg.limit_current_ma.clamp(1500, 2200) as u32;
                 Self::apply_regulated_charging(fallback_ma);
                 return;
             } else if is_emergency_latched && real_dc <= EMERGENCY_RECOVERY_DC {
@@ -4916,8 +5287,9 @@ impl ChargingRegulator {
             return;
         }
 
-        // Tier 2: Immediate User-Forced Bypass Toggle
+        // Tier 2: Immediate User-Forced Bypass Toggle (always respected)
         if cfg.bypass_enabled {
+            Self::clear_game_guard_markers(true);
             let _ = fs::write("/dev/lynx_charging_state", format!("state=bypass_forced cap={}\n", cur_cap));
             Self::apply_bypass_charging();
             return;
@@ -4967,6 +5339,78 @@ impl ChargingRegulator {
                     Self::apply_bypass_charging();
                     return;
                 }
+            }
+        }
+
+        // Tier 2.5: 2-Layer Gaming Charging Guard (Active when foreground app is Game/Benchmark & Screen ON)
+        if GAME_CHARGING_CONTEXT.load(Ordering::Acquire) {
+            let now_sec = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            let cur_ma = GAME_GUARD_ACTIVE_MA.load(Ordering::Acquire);
+            let last_adj = GAME_GUARD_LAST_ADJUST_EPOCH.load(Ordering::Relaxed);
+            let elapsed_adj = if last_adj == 0 { 999 } else { now_sec.saturating_sub(last_adj) };
+            let net_ibat = Self::read_signed_battery_current_ma();
+            let batt_temp_c = (real_dc as f32) / 10.0;
+            let has_hw_byp = Self::has_true_hw_bypass();
+
+            let decision = Self::decide_gaming_charging_layer(
+                true,
+                cfg.bypass_enabled,
+                cfg.game_auto_bypass_enabled,
+                has_hw_byp,
+                cfg.game_auto_limit_enabled,
+                cfg.game_limit_current_ma,
+                cur_ma,
+                net_ibat,
+                batt_temp_c,
+                elapsed_adj,
+            );
+
+            match decision {
+                GameChargingDecision::Bypass => {
+                    if Self::apply_gaming_bypass(cur_cap) {
+                        return;
+                    }
+                    // Kernel brownout guard refused bypass (e.g. SoC <= 3%): fall back to Layer 2 seamlessly
+                    if cfg.game_auto_limit_enabled {
+                        let fallback = if cfg.game_limit_current_ma > 0 {
+                            (cfg.game_limit_current_ma as u32).clamp(500, 3000)
+                        } else {
+                            Self::evaluate_gaming_adaptive_limit_ma(
+                                cur_ma,
+                                net_ibat,
+                                batt_temp_c,
+                                elapsed_adj,
+                            )
+                        };
+                        Self::apply_gaming_current_limit(fallback, cfg.game_limit_current_ma > 0, cur_cap);
+                        return;
+                    }
+                    Self::clear_game_guard_markers(true);
+                }
+                GameChargingDecision::LimitManual(ma) => {
+                    Self::apply_gaming_current_limit(ma, true, cur_cap);
+                    return;
+                }
+                GameChargingDecision::LimitAuto(ma) => {
+                    Self::apply_gaming_current_limit(ma, false, cur_cap);
+                    return;
+                }
+                GameChargingDecision::None => {
+                    let prev_layer = GAME_GUARD_LAYER.load(Ordering::Acquire);
+                    Self::clear_game_guard_markers(true);
+                    if prev_layer == 1 {
+                        Self::clear_bypass_hardware_state();
+                    }
+                }
+            }
+        } else if GAME_GUARD_LAYER.load(Ordering::Acquire) != 0 {
+            let prev_layer = GAME_GUARD_LAYER.load(Ordering::Acquire);
+            Self::clear_game_guard_markers(true);
+            if prev_layer == 1 && !Self::is_lynx_kernel_full_bypass_latched() {
+                Self::clear_bypass_hardware_state();
             }
         }
 
@@ -5433,6 +5877,8 @@ impl ChargingRegulator {
 
     pub fn handle_disconnect() {
         Self::release_charging_wake_lock();
+        Self::clear_game_guard_markers(true);
+        LAST_BYPASS_TELEMETRY_EPOCH.store(0, Ordering::Relaxed);
         // Charging protocol requests are session-scoped. Clear those requests on unplug,
         // but leave thermal zones, cooling devices, and Thermal Lynx profile nodes untouched.
         let previous_state = Self::read_node("/dev/lynx_charging_state").unwrap_or_default();
@@ -5844,8 +6290,10 @@ impl ChargingRegulator {
         let reconnect_already_done = Path::new("/dev/lynx_soft_reconnect_done").exists();
         let is_pd_active = Self::is_usb_pd_active();
 
+        let is_game_guard_active = GAME_GUARD_LAYER.load(Ordering::Relaxed) != 0
+            || GAME_CHARGING_CONTEXT.load(Ordering::Relaxed);
         let is_fast_mode = is_hyper || cfg.charging_mode == "custom";
-        if is_fast_mode && !reconnect_already_done && cur_cap < 90 && !Self::is_laptop_port() && !is_pd_active {
+        if is_fast_mode && !is_game_guard_active && !reconnect_already_done && cur_cap < 90 && !Self::is_laptop_port() && !is_pd_active {
             let adpv = Self::read_i64(&format!("{}/ADC_Charger_Voltage", MTK_DIR))
                 .or_else(|| Self::read_i64("/sys/devices/platform/odm/odm:tran_battery/Pump_Express_VCharger"))
                 .or_else(|| Self::read_i64(&format!("{}/voltage_now", USB_DIR)))
@@ -5895,6 +6343,7 @@ impl ChargingRegulator {
             && !is_pd_active
             && !is_bypass_mode
             && !is_regulated_low
+            && !is_game_guard_active
             && plugged_elapsed >= 10
         {
             let cur_usb = Self::read_i64(&format!("{}/current_max", USB_DIR)).unwrap_or(2000000);
@@ -6205,6 +6654,14 @@ impl ChargingRegulator {
             Self::read_node(LYNX_KERNEL_HYPER_CHARGE_NODE).as_deref(),
         );
         let (capacity_centi, precise_soc_source) = Self::resolve_precise_soc_centi(cap);
+        let has_true_hw_bypass = Self::has_true_hw_bypass();
+        let guard_layer_str = match GAME_GUARD_LAYER.load(Ordering::Relaxed) {
+            1 => "bypass",
+            2 => "limit_auto",
+            3 => "limit_manual",
+            _ => "none",
+        };
+        let guard_ma_val = GAME_GUARD_ACTIVE_MA.load(Ordering::Relaxed);
         let hyper_decimal_active = Self::is_hyper_decimal_eligible(
             is_chg,
             is_bypass_active,
@@ -6223,7 +6680,7 @@ impl ChargingRegulator {
         );
 
         format!(
-            "{{\n  \"capacity\": {},\n  \"capacity_centi\": {},\n  \"capacity_precise\": {:.2},\n  \"precise_soc_source\": \"{}\",\n  \"hyper_decimal_active\": {},\n  \"status\": \"{}\",\n  \"health\": \"{}\",\n  \"temperature_c\": {:.1},\n  \"real_physical_temp_c\": {:.1},\n  \"voltage_mv\": {},\n  \"current_ma\": {},\n  \"adapter_voltage_mv\": {},\n  \"adapter_current_ma\": {},\n  \"active_ic\": \"{}\",\n  \"detected_hardware_chips\": \"{}\",\n  \"dynamic_scanned_nodes_count\": {},\n  \"fast_charge_protocol\": \"{}\",\n  \"rfc_authenticated\": {},\n  \"hardware_platform\": \"{}\",\n  \"is_props_spoofed\": {},\n  \"spoof_detail\": \"{}\",\n  \"emergency_guard_active\": {},\n  \"overnight_bypass_latched\": {},\n  \"smart_limit_latched\": {},\n  \"bypass_active\": {},\n  \"smart_tapering_active\": {},\n  \"pd_contract_active\": {},\n  \"charging_mode\": \"{}\",\n  \"bypass_enabled\": {},\n  \"extreme_charging_enabled\": {},\n  \"limit_current_ma\": {},\n  \"max_battery_percent\": {},\n  \"high_current_target_percent\": {},\n  \"temp_cutoff_c\": {},\n  \"thermal_lockout_bypass_enabled\": {},\n  \"smart_tapering_enabled\": {},\n  \"emergency_temp_guard_enabled\": {},\n  \"night_sleep_guard_enabled\": {},\n  \"auto_cut_enabled\": {}\n}}",
+            "{{\n  \"capacity\": {},\n  \"capacity_centi\": {},\n  \"capacity_precise\": {:.2},\n  \"precise_soc_source\": \"{}\",\n  \"hyper_decimal_active\": {},\n  \"status\": \"{}\",\n  \"health\": \"{}\",\n  \"temperature_c\": {:.1},\n  \"real_physical_temp_c\": {:.1},\n  \"voltage_mv\": {},\n  \"current_ma\": {},\n  \"adapter_voltage_mv\": {},\n  \"adapter_current_ma\": {},\n  \"active_ic\": \"{}\",\n  \"detected_hardware_chips\": \"{}\",\n  \"dynamic_scanned_nodes_count\": {},\n  \"fast_charge_protocol\": \"{}\",\n  \"rfc_authenticated\": {},\n  \"hardware_platform\": \"{}\",\n  \"is_props_spoofed\": {},\n  \"spoof_detail\": \"{}\",\n  \"emergency_guard_active\": {},\n  \"overnight_bypass_latched\": {},\n  \"smart_limit_latched\": {},\n  \"bypass_active\": {},\n  \"smart_tapering_active\": {},\n  \"pd_contract_active\": {},\n  \"has_true_hw_bypass\": {},\n  \"game_auto_bypass_enabled\": {},\n  \"game_auto_limit_enabled\": {},\n  \"game_limit_current_ma\": {},\n  \"game_charge_guard_layer\": \"{}\",\n  \"game_charge_guard_ma\": {},\n  \"charging_mode\": \"{}\",\n  \"bypass_enabled\": {},\n  \"extreme_charging_enabled\": {},\n  \"limit_current_ma\": {},\n  \"max_battery_percent\": {},\n  \"high_current_target_percent\": {},\n  \"temp_cutoff_c\": {},\n  \"thermal_lockout_bypass_enabled\": {},\n  \"smart_tapering_enabled\": {},\n  \"emergency_temp_guard_enabled\": {},\n  \"night_sleep_guard_enabled\": {},\n  \"auto_cut_enabled\": {}\n}}",
             cap,
             capacity_centi,
             (capacity_centi as f64) / 100.0,
@@ -6251,6 +6708,12 @@ impl ChargingRegulator {
             is_bypass_active,
             is_tapering,
             is_pd_active,
+            has_true_hw_bypass,
+            cfg.game_auto_bypass_enabled,
+            cfg.game_auto_limit_enabled,
+            cfg.game_limit_current_ma,
+            guard_layer_str,
+            guard_ma_val,
             cfg.charging_mode,
             cfg.bypass_enabled,
             cfg.extreme_charging_enabled,
@@ -7154,6 +7617,126 @@ mod tests {
             true, false, "Charging", 40, 4150, 3600, 9000, 2000, false, true,
             "USB Power Delivery (9V Fast Charge)", "standard", false, false
         ));
+    }
+
+    #[test]
+    fn test_gaming_charging_guard_2layer_decisions() {
+        use super::GameChargingDecision;
+
+        // 1. Layer 1 takes exclusive priority when enabled & HW bypass exists
+        assert_eq!(
+            ChargingRegulator::decide_gaming_charging_layer(
+                true, false, true, true, true, 0, 0, -200, 38.0, 10
+            ),
+            GameChargingDecision::Bypass
+        );
+
+        // 2. Hardware does not support true bypass -> Layer 2 Auto Adaptive engages at 1600 mA
+        assert_eq!(
+            ChargingRegulator::decide_gaming_charging_layer(
+                true, false, true, false, true, 0, 0, 0, 38.0, 10
+            ),
+            GameChargingDecision::LimitAuto(1600)
+        );
+
+        // 3. Auto-Bypass disabled by user even on bypass-capable HW -> Layer 2 Auto Adaptive
+        assert_eq!(
+            ChargingRegulator::decide_gaming_charging_layer(
+                true, false, false, true, true, 0, 0, 0, 38.0, 10
+            ),
+            GameChargingDecision::LimitAuto(1600)
+        );
+
+        // 4. User custom flat preference holds strictly flat regardless of load/temp
+        assert_eq!(
+            ChargingRegulator::decide_gaming_charging_layer(
+                true, false, false, true, true, 1400, 1600, -350, 37.0, 10
+            ),
+            GameChargingDecision::LimitManual(1400)
+        );
+        assert_eq!(
+            ChargingRegulator::decide_gaming_charging_layer(
+                true, false, false, true, true, 1400, 1400, 800, 46.0, 10
+            ),
+            GameChargingDecision::LimitManual(1400)
+        );
+
+        // 5. User manual bypass always takes precedence (Layer guard returns None)
+        assert_eq!(
+            ChargingRegulator::decide_gaming_charging_layer(
+                true, true, false, true, true, 0, 0, 0, 38.0, 10
+            ),
+            GameChargingDecision::None
+        );
+
+        // 6. Both Layer 1 & Layer 2 disabled or not in game -> None
+        assert_eq!(
+            ChargingRegulator::decide_gaming_charging_layer(
+                true, false, false, true, false, 0, 0, 0, 38.0, 10
+            ),
+            GameChargingDecision::None
+        );
+        assert_eq!(
+            ChargingRegulator::decide_gaming_charging_layer(
+                false, false, true, true, true, 0, 0, 0, 38.0, 10
+            ),
+            GameChargingDecision::None
+        );
+    }
+
+    #[test]
+    fn test_gaming_adaptive_current_anti_drain_and_thermal_taper() {
+        // Initial entry targets 1600mA (<43°C), 1500mA (>=43°C), 1200mA (>=45.5°C)
+        assert_eq!(ChargingRegulator::evaluate_gaming_adaptive_limit_ma(0, 0, 38.0, 0), 1600);
+        assert_eq!(ChargingRegulator::evaluate_gaming_adaptive_limit_ma(0, 0, 43.2, 0), 1500);
+        assert_eq!(ChargingRegulator::evaluate_gaming_adaptive_limit_ma(0, 0, 45.8, 0), 1200);
+
+        // Heavy gaming drain (IBAT = -250 mA): steps up +200 mA smoothly up to 2400 mA when cool
+        let mut ma = 1600;
+        ma = ChargingRegulator::evaluate_gaming_adaptive_limit_ma(ma, -250, 39.0, 4);
+        assert_eq!(ma, 1800);
+        ma = ChargingRegulator::evaluate_gaming_adaptive_limit_ma(ma, -250, 39.0, 4);
+        assert_eq!(ma, 2000);
+        ma = ChargingRegulator::evaluate_gaming_adaptive_limit_ma(ma, -250, 39.0, 4);
+        assert_eq!(ma, 2200);
+        ma = ChargingRegulator::evaluate_gaming_adaptive_limit_ma(ma, -250, 39.0, 4);
+        assert_eq!(ma, 2400);
+        // Capped at 2400
+        assert_eq!(ChargingRegulator::evaluate_gaming_adaptive_limit_ma(ma, -250, 39.0, 4), 2400);
+
+        // Cooldown prevents churn (< 3s)
+        assert_eq!(ChargingRegulator::evaluate_gaming_adaptive_limit_ma(1600, -250, 39.0, 2), 1600);
+
+        // Light load charging surplus (>600 mA net into battery) tapers back down toward 1500 mA
+        assert_eq!(ChargingRegulator::evaluate_gaming_adaptive_limit_ma(1800, 750, 38.0, 6), 1700);
+        assert_eq!(ChargingRegulator::evaluate_gaming_adaptive_limit_ma(1500, 750, 38.0, 6), 1500);
+
+        // Hot battery (>= 45.5°C) with charging surplus tapers safely down toward 1200 mA
+        assert_eq!(ChargingRegulator::evaluate_gaming_adaptive_limit_ma(1600, 200, 45.6, 6), 1500);
+        // Does NOT taper below 1200 mA
+        assert_eq!(ChargingRegulator::evaluate_gaming_adaptive_limit_ma(1200, 200, 45.6, 6), 1200);
+    }
+
+    #[test]
+    fn test_gaming_input_headroom_and_signed_current_normalization() {
+        // 5V rail keeps >= 2400 mA input headroom for motherboard VSYS + battery current
+        assert_eq!(ChargingRegulator::calculate_gaming_input_headroom_ma(1500, 5000, false), 2400);
+        assert_eq!(ChargingRegulator::calculate_gaming_input_headroom_ma(1700, 5000, false), 2500);
+        assert_eq!(ChargingRegulator::calculate_gaming_input_headroom_ma(2200, 5000, false), 3000);
+        // 9V HV rail scales input current proportionally
+        assert_eq!(ChargingRegulator::calculate_gaming_input_headroom_ma(1600, 9000, false), 1120);
+        // PC USB port caps at 1500 mA
+        assert_eq!(ChargingRegulator::calculate_gaming_input_headroom_ma(1700, 5000, true), 1500);
+
+        // MTK polarity: positive=charging, negative=draining
+        assert_eq!(ChargingRegulator::normalize_signed_battery_current_ma(1550, "Charging", false), 1550);
+        assert_eq!(ChargingRegulator::normalize_signed_battery_current_ma(-240, "Charging", false), -240);
+        assert_eq!(ChargingRegulator::normalize_signed_battery_current_ma(300, "Discharging", false), -300);
+
+        // QCOM QPNP negative-on-charge polarity
+        assert_eq!(ChargingRegulator::normalize_signed_battery_current_ma(-1550, "Charging", true), 1550);
+        assert_eq!(ChargingRegulator::normalize_signed_battery_current_ma(240, "Charging", true), -240);
+        assert_eq!(ChargingRegulator::normalize_signed_battery_current_ma(300, "Discharging", true), -300);
     }
 }
 

@@ -111,6 +111,14 @@ fun ProfilesAutomationScreen(
             )
         }
 
+        // 1b. 2-Layer Gaming Power Protection Card
+        item(key = "auto_gaming_power_guard_card") {
+            AutomationGamingPowerGuardCard(
+                uiState = uiState,
+                viewModel = viewModel
+            )
+        }
+
         // 2. Section Header: Aturan Aplikasi
         item(key = "auto_section_header") {
             AutomationSectionHeader(

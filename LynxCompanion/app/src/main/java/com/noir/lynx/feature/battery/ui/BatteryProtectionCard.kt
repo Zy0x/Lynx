@@ -332,6 +332,66 @@ fun BatteryProtectionCard(
 
             Spacer(Modifier.height(6.dp))
 
+            // 4b. Synced 2-Layer Gaming Guard Summary (configured inside Otomasi Aplikasi)
+            val hasHwBypassCap = caps?.hasDedicatedHwBypass == true
+            val gamingGuardSummary = when {
+                state.charging.gameAutoBypassEnabled && (caps == null || hasHwBypassCap) -> "Lapis 1: Auto-Bypass 5V"
+                state.charging.gameAutoLimitEnabled && state.charging.gameLimitCurrentMa > 0 -> "Lapis 2: Flat ${state.charging.gameLimitCurrentMa} mA"
+                state.charging.gameAutoLimitEnabled -> "Lapis 2: Adaptif 1.5–1.7A"
+                else -> "Nonaktif"
+            }
+            val gamingGuardAccent = when {
+                state.charging.gameAutoBypassEnabled && (caps == null || hasHwBypassCap) -> bypassAccent
+                state.charging.gameAutoLimitEnabled -> SemanticSafe
+                else -> colorScheme.onSurfaceVariant
+            }
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = BgSurfaceLowest,
+                border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.65f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(
+                            text = "Proteksi Daya Gaming (Otomasi)",
+                            color = colorScheme.onSurface,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Atur strategi 2-lapis di menu Otomasi Aplikasi",
+                            color = colorScheme.onSurfaceVariant,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = gamingGuardAccent.copy(alpha = 0.14f),
+                        border = BorderStroke(0.6.dp, gamingGuardAccent.copy(alpha = 0.4f))
+                    ) {
+                        Text(
+                            text = gamingGuardSummary,
+                            color = gamingGuardAccent,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(6.dp))
+
             // 5. Expandable Thermal Cutoff & Dual-Cell Tuning Drawer (Progressive Disclosure)
             Surface(
                 shape = RoundedCornerShape(12.dp),

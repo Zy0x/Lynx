@@ -71,6 +71,9 @@ internal object LynxStateParser {
             smartTaperingEnabled = j?.optBoolean("smart_tapering_enabled", true) ?: true,
             nightSleepGuardEnabled = j?.optBoolean("night_sleep_guard_enabled", false) ?: false,
             dualCellMultiplier = j?.optInt("dual_cell_multiplier", 1) ?: 1,
+            gameAutoBypassEnabled = j?.optBoolean("game_auto_bypass_enabled", true) ?: true,
+            gameAutoLimitEnabled = j?.optBoolean("game_auto_limit_enabled", true) ?: true,
+            gameLimitCurrentMa = (j?.optInt("game_limit_current_ma", 0) ?: 0).coerceIn(0, 3000),
         )
 
         private fun parseUclamp(j: JSONObject?) = UclampConfig(

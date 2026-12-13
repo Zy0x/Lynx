@@ -70,6 +70,9 @@ data class ChargingConfig(
     val customLimitCurrentMa: Int = 6000,
     val nightSleepGuardEnabled: Boolean = false,
     val dualCellMultiplier: Int = 1,
+    val gameAutoBypassEnabled: Boolean = true,
+    val gameAutoLimitEnabled: Boolean = true,
+    val gameLimitCurrentMa: Int = 0,
 )
 
 data class UclampConfig(

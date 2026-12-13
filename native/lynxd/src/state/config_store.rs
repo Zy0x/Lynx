@@ -23,6 +23,9 @@ pub struct ChargingConfigState {
     pub smart_tapering_enabled: bool,
     pub night_sleep_guard_enabled: bool,
     pub dual_cell_multiplier: i32,
+    pub game_auto_bypass_enabled: bool,
+    pub game_auto_limit_enabled: bool,
+    pub game_limit_current_ma: i32,
 }
 
 impl Default for ChargingConfigState {
@@ -44,6 +47,9 @@ impl Default for ChargingConfigState {
             smart_tapering_enabled: true,
             night_sleep_guard_enabled: false,
             dual_cell_multiplier: 1,
+            game_auto_bypass_enabled: true,
+            game_auto_limit_enabled: true,
+            game_limit_current_ma: 0,
         }
     }
 }
@@ -135,7 +141,10 @@ pub const DEFAULT_CONFIG_TEMPLATE: &str = r#"{
     "temp_cutoff_c": 45,
     "limit_current_ma": 2000,
     "max_battery_percent": 80,
-    "auto_cut_enabled": false
+    "auto_cut_enabled": false,
+    "game_auto_bypass_enabled": true,
+    "game_auto_limit_enabled": true,
+    "game_limit_current_ma": 0
   },
   "uclamp": {
     "game_min_ratio": 70,
@@ -529,6 +538,9 @@ pub const DEFAULT_CONFIG_TEMPLATE: &str = r#"{
             "\"auto_cut_enabled\":",
             "\"max_battery_percent\":",
             "\"custom_limit_current_ma\":",
+            "\"game_auto_bypass_enabled\":",
+            "\"game_auto_limit_enabled\":",
+            "\"game_limit_current_ma\":",
             "\"refresh_rate_lock\":",
             "\"touchboost\":",
         ];
@@ -792,6 +804,17 @@ pub const DEFAULT_CONFIG_TEMPLATE: &str = r#"{
                 cfg.dual_cell_multiplier = n.max(1);
             }
         }
+        if let Some(v) = Self::get_from_str(&content, "charging.game_auto_bypass_enabled") {
+            cfg.game_auto_bypass_enabled = v != "false";
+        }
+        if let Some(v) = Self::get_from_str(&content, "charging.game_auto_limit_enabled") {
+            cfg.game_auto_limit_enabled = v != "false";
+        }
+        if let Some(v) = Self::get_from_str(&content, "charging.game_limit_current_ma") {
+            if let Ok(n) = v.parse::<i32>() {
+                cfg.game_limit_current_ma = n.clamp(0, 3000);
+            }
+        }
 
         cfg
     }
@@ -843,5 +866,27 @@ mod tests {
         assert!(!ConfigStore::cache_entry_matches(p, 12345, 4096, p, 12346, 4096));
         assert!(!ConfigStore::cache_entry_matches(p, 12345, 4096, p, 12345, 4097));
         assert!(!ConfigStore::cache_entry_matches(p, 12345, 4096, other, 12345, 4096));
+    }
+
+    #[test]
+    fn config_store_roundtrip_game_charging_guard_keys() {
+        let mut content = ConfigStore::DEFAULT_CONFIG_TEMPLATE.to_string();
+        assert_eq!(ConfigStore::get_from_str(&content, "charging.game_auto_bypass_enabled").as_deref(), Some("true"));
+        assert_eq!(ConfigStore::get_from_str(&content, "charging.game_auto_limit_enabled").as_deref(), Some("true"));
+        assert_eq!(ConfigStore::get_from_str(&content, "charging.game_limit_current_ma").as_deref(), Some("0"));
+
+        content = ConfigStore::apply_single_mutation(&content, "charging.game_auto_bypass_enabled", "false");
+        content = ConfigStore::apply_single_mutation(&content, "charging.game_auto_limit_enabled", "true");
+        content = ConfigStore::apply_single_mutation(&content, "charging.game_limit_current_ma", "1650");
+
+        assert_eq!(ConfigStore::get_from_str(&content, "charging.game_auto_bypass_enabled").as_deref(), Some("false"));
+        assert_eq!(ConfigStore::get_from_str(&content, "charging.game_auto_limit_enabled").as_deref(), Some("true"));
+        assert_eq!(ConfigStore::get_from_str(&content, "charging.game_limit_current_ma").as_deref(), Some("1650"));
+
+        // Ensure adding keys into a legacy config lacking game_* keys stays nested inside charging
+        let legacy = "{\n  \"charging\": {\n    \"charging_mode\": \"hyper\",\n    \"bypass_enabled\": false\n  },\n  \"thermal\": {\n    \"full_bypass\": false\n  }\n}\n";
+        let migrated = ConfigStore::apply_single_mutation(legacy, "charging.game_limit_current_ma", "1500");
+        assert_eq!(ConfigStore::get_from_str(&migrated, "charging.game_limit_current_ma").as_deref(), Some("1500"));
+        assert_eq!(ConfigStore::get_from_str(&migrated, "charging.charging_mode").as_deref(), Some("hyper"));
     }
 }

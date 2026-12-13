@@ -113,9 +113,9 @@ class LynxThermalGuardService : Service() {
                             t.contains("soc") || t.contains("cpu") || t.contains("tsens") || t.contains("ap")
                         }.maxOfOrNull { it.tempC } ?: battTemp
 
-                        // Rule 1: Battery Protection Check (Bypassed during Hyper / Extreme fast charging)
-                        if (!isHyperCharging && battTemp >= batteryWarningC) {
-                            Log.w(TAG, "EMERGENCY: Battery temperature reached ${battTemp}°C (>= ${batteryWarningC}°C). Applying protective clamp!")
+                        // Rule 1: Battery Protection Check (Hyper allowed up to 50°C; hard thermal clamp >= 51°C to prevent PMIC Thermal_reboot)
+                        if ((!isHyperCharging && battTemp >= batteryWarningC) || battTemp >= 51f) {
+                            Log.w(TAG, "EMERGENCY: Battery temperature reached ${battTemp}°C (hyper=$isHyperCharging). Applying protective clamp!")
                             LynxRepository.applyThermalMode("stable")
                         }
 

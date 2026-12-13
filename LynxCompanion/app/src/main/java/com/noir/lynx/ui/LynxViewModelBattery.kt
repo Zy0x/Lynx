@@ -524,3 +524,85 @@ fun LynxViewModel.setChargeCurrentLimit(ma: Int) {
     }
 }
 
+fun LynxViewModel.setGameAutoBypassEnabled(enabled: Boolean) {
+    recordStateMutation()
+    recordSettingIntent("charging.game_auto_bypass_enabled", enabled)
+    _uiState.update { current ->
+        current.copy(
+            state = current.state.copy(
+                charging = current.state.charging.copy(gameAutoBypassEnabled = enabled)
+            )
+        )
+    }
+    viewModelScope.launch(Dispatchers.IO) {
+        LynxRepository.writeStateKey("charging.game_auto_bypass_enabled", enabled.toString(), "bool")
+        val lynxdPath = LynxRepository.getLynxdPath()
+        com.topjohnwu.superuser.Shell.cmd("if [ -x '$lynxdPath' ]; then '$lynxdPath' charging apply 2>/dev/null; fi").exec()
+        refreshBatteryDetails()
+        _uiState.update {
+            it.copy(
+                successMessage = if (enabled) {
+                    "Auto-Bypass Gaming (Lapis 1) diaktifkan."
+                } else {
+                    "Auto-Bypass Gaming dimatikan; Lapis 2 (Auto-Limit) mengambil alih saat bermain."
+                }
+            )
+        }
+    }
+}
+
+fun LynxViewModel.setGameAutoLimitEnabled(enabled: Boolean) {
+    recordStateMutation()
+    recordSettingIntent("charging.game_auto_limit_enabled", enabled)
+    _uiState.update { current ->
+        current.copy(
+            state = current.state.copy(
+                charging = current.state.charging.copy(gameAutoLimitEnabled = enabled)
+            )
+        )
+    }
+    viewModelScope.launch(Dispatchers.IO) {
+        LynxRepository.writeStateKey("charging.game_auto_limit_enabled", enabled.toString(), "bool")
+        val lynxdPath = LynxRepository.getLynxdPath()
+        com.topjohnwu.superuser.Shell.cmd("if [ -x '$lynxdPath' ]; then '$lynxdPath' charging apply 2>/dev/null; fi").exec()
+        refreshBatteryDetails()
+        _uiState.update {
+            it.copy(
+                successMessage = if (enabled) {
+                    "Auto-Limit Arus Gaming (Lapis 2) diaktifkan."
+                } else {
+                    "Auto-Limit Arus Gaming dinonaktifkan."
+                }
+            )
+        }
+    }
+}
+
+fun LynxViewModel.setGameLimitCurrentMa(ma: Int) {
+    val safeMa = if (ma <= 0) 0 else ma.coerceIn(500, 3000)
+    recordStateMutation()
+    recordSettingIntent("charging.game_limit_current_ma", safeMa)
+    _uiState.update { current ->
+        current.copy(
+            state = current.state.copy(
+                charging = current.state.charging.copy(gameLimitCurrentMa = safeMa)
+            )
+        )
+    }
+    viewModelScope.launch(Dispatchers.IO) {
+        LynxRepository.writeStateKey("charging.game_limit_current_ma", safeMa.toString(), "val")
+        val lynxdPath = LynxRepository.getLynxdPath()
+        com.topjohnwu.superuser.Shell.cmd("if [ -x '$lynxdPath' ]; then '$lynxdPath' charging apply 2>/dev/null; fi").exec()
+        refreshBatteryDetails()
+        _uiState.update {
+            it.copy(
+                successMessage = if (safeMa == 0) {
+                    "Auto-Limit Gaming: Mode Adaptif Cerdas (1500–1700 mA real-time)."
+                } else {
+                    "Auto-Limit Gaming: Dikunci flat di $safeMa mA."
+                }
+            )
+        }
+    }
+}
+
