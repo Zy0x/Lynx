@@ -178,27 +178,82 @@ for psu in /sys/class/power_supply/*; do
 done
 """.trimIndent(),
 
+            "qcom_pmic_votables" to """
+$helper
+if [ -d /sys/kernel/debug/pmic-votable ]; then
+  for vd in /sys/kernel/debug/pmic-votable/*; do
+    [ -f "${'$'}vd/status" ] && [ -r "${'$'}vd/status" ] || continue
+    v=$(head -c 360 "${'$'}vd/status" 2>/dev/null | tr '\0\r\n' '   ' | sed 's/  */ /g; s/^ //; s/ $//')
+    [ -n "${'$'}v" ] && printf '%s/status\tRO\t%s\n' "${'$'}vd" "${'$'}v"
+  done
+fi
+dump_f /sys/module/qti_battery_charger/parameters/* /sys/module/qpnp_smb5/parameters/* /sys/module/smb139x/parameters/* /sys/module/smb_lib/parameters/* /sys/module/mmi_charger/parameters/* /sys/class/thermal/thermal_message/*
+""".trimIndent(),
+
             "hyper_charge_deep" to """
 $helper
-dump_f /proc/mtk_battery_cmd/* /sys/devices/platform/charger/* /sys/devices/platform/mt-battery/* /sys/devices/platform/soc/*charger*/* /sys/class/typec/*/* /sys/class/qcom-battery/* /sys/class/oplus_chg/*/* /sys/class/tran_battery/* /proc/tran_chg/* /sys/kernel/tran_chg/* /sys/class/cms_class/* /sys/module/qpnp_smb5/parameters/* /sys/module/smb139x/parameters/* /sys/module/smb_lib/parameters/* /sys/module/qti_battery_charger/parameters/* /sys/kernel/fast_charge/* /proc/driver/thermal/clbcct* /proc/driver/thermal/clatm* /sys/class/thermal/thermal_message/sconfig /sys/class/thermal/thermal_message/board_sensor_temp
-for i2cd in /sys/bus/i2c/devices/*; do
-  [ -d "${'$'}i2cd" ] || continue
-  nm=$(cat "${'$'}i2cd/name" 2>/dev/null | tr '[:upper:]' '[:lower:]')
-  case "${'$'}nm" in
-    *chg*|*charger*|*rt94*|*rt97*|*mt637*|*mt636*|*bq25*|*sc85*|*sgm41*|*ln8000*|*nu21*|*smb*|*tcpc*|*type_c*|*fusb*|*hl713*|*upm6*)
-      printf '%s/name\tRO\t%s\n' "${'$'}i2cd" "${'$'}nm"
-      for f in "${'$'}i2cd"/*; do
-        [ -f "${'$'}f" ] && [ -r "${'$'}f" ] || continue
-        bn=$(basename "${'$'}f")
-        case "${'$'}bn" in uevent|modalias|name|driver|subsystem|power|of_node) continue ;; esac
-        m="RO"; [ -w "${'$'}f" ] && m="RW"
-        v=$(head -c 200 "${'$'}f" 2>/dev/null | tr '\0\r\n' '   ' | sed 's/  */ /g; s/^ //; s/ $//')
-        [ -n "${'$'}v" ] && printf '%s\t%s\t%s\n' "${'$'}f" "${'$'}m" "${'$'}v"
+dump_dir_safe() {
+  local d="${'$'}1"
+  local cnt=0
+  for f in "${'$'}d"/*; do
+    [ -f "${'$'}f" ] && [ -r "${'$'}f" ] || continue
+    local bn=$(basename "${'$'}f")
+    case "${'$'}bn" in uevent|modalias|driver|subsystem|power|of_node|wakeup*|device|wait) continue ;; esac
+    local m="RO"; [ -w "${'$'}f" ] && m="RW"
+    local v=$(head -c 220 "${'$'}f" 2>/dev/null | tr '\0\r\n' '   ' | sed 's/  */ /g; s/^ //; s/ $//')
+    [ -n "${'$'}v" ] && printf '%s\t%s\t%s\n' "${'$'}f" "${'$'}m" "${'$'}v"
+    cnt=$((cnt + 1))
+    [ "${'$'}cnt" -ge 35 ] && break
+  done
+}
+# 1. Dynamic /sys/class/* OEM & Charging Discovery (QCOM, Xiaomi, OPPO/OnePlus, Vivo, ASUS, Huawei/Honor, Transsion, USB-C)
+for cd in /sys/class/*; do
+  [ -d "${'$'}cd" ] || continue
+  bn=$(basename "${'$'}cd" | tr '[:upper:]' '[:lower:]')
+  [ "${'$'}bn" = "power_supply" ] && continue
+  case "${'$'}bn" in
+    *chg*|*charge*|*batt*|*vooc*|*ufcs*|*pps*|*typec*|*asuslib*|*nubia*|*hw_power*|*cms*|*tran*|*mi_chg*|*xm_chg*)
+      dump_dir_safe "${'$'}cd"
+      for sub in "${'$'}cd"/*; do
+        [ -d "${'$'}sub" ] && dump_dir_safe "${'$'}sub"
       done
     ;;
   esac
 done
-getprop 2>/dev/null | grep -iE '^\[(persist\.vendor\.chg|ro\.vendor\.chg|vendor\.chg|persist\.sys\.chg|ro\.charger|ro\.product\.tran\.chg|persist\.sys\.tran\.chg|ro\.vendor\.mtk_pump_express|ro\.vendor\.mtk_pe|persist\.vendor\.mtk_pe|init\.svc\..*charg)' | head -n 60 | sed 's/^\[/prop:/; s/\]: \[/\tRO\t/; s/\]$//'
+# 2. Dynamic /sys/kernel/* & /proc/* Charging / BCCT / OEM Discovery
+for kd in /sys/kernel/* /proc/*; do
+  [ -d "${'$'}kd" ] || continue
+  bn=$(basename "${'$'}kd" | tr '[:upper:]' '[:lower:]')
+  case "${'$'}bn" in
+    *chg*|*charge*|*batt*|*vooc*|*nubia*|*tran*)
+      dump_dir_safe "${'$'}kd"
+    ;;
+  esac
+done
+dump_f /proc/driver/thermal/clbcct* /proc/driver/thermal/clatm* /sys/devices/platform/charger/* /sys/devices/platform/mt-battery/*
+# 3. Dynamic Platform Charging & PMIC Glink / SMB / Charge Pump Discovery
+for pd in /sys/devices/platform/* /sys/devices/platform/soc/*; do
+  [ -d "${'$'}pd" ] || continue
+  bn=$(basename "${'$'}pd" | tr '[:upper:]' '[:lower:]')
+  case "${'$'}bn" in
+    *charger*|*pmic_glink*|*vooc*|*ufcs*|*smb*|*mi_chg*)
+      dump_dir_safe "${'$'}pd"
+    ;;
+  esac
+done
+# 4. Direct I2C Charger, Charge Pump & USB-PD TCPC IC Sysfs Discovery
+for i2cd in /sys/bus/i2c/devices/*; do
+  [ -d "${'$'}i2cd" ] || continue
+  nm=$(cat "${'$'}i2cd/name" 2>/dev/null | tr '[:upper:]' '[:lower:]')
+  case "${'$'}nm" in
+    *chg*|*charger*|*rt94*|*rt97*|*mt637*|*mt636*|*bq25*|*sc85*|*sgm41*|*ln8000*|*ln841*|*nu21*|*smb*|*tcpc*|*type_c*|*fusb*|*hl713*|*upm6*|*cp_*|*vooc*|*ufcs*)
+      printf '%s/name\tRO\t%s\n' "${'$'}i2cd" "${'$'}nm"
+      dump_dir_safe "${'$'}i2cd"
+    ;;
+  esac
+done
+# 5. OEM Charging Protocol & Fast-Charge Properties
+getprop 2>/dev/null | grep -iE '^\[(persist\.vendor\.chg|ro\.vendor\.chg|vendor\.chg|persist\.sys\.chg|ro\.charger|ro\.product\.tran\.chg|persist\.sys\.tran\.chg|ro\.vendor\.mtk_pump_express|ro\.vendor\.mtk_pe|persist\.vendor\.mtk_pe|ro\.vendor\.oplus\.chg|persist\.sys\.oplus\.chg|persist\.vendor\.mi\.chg|ro\.vendor\.qti\.chg|init\.svc\..*charg)' | head -n 70 | sed 's/^\[/prop:/; s/\]: \[/\tRO\t/; s/\]$//'
 """.trimIndent(),
 
             "thermal_cooling_hal" to """
@@ -289,7 +344,8 @@ done
             "storage_io_ufs_fs" to "Storage Block I/O, UFS, F2FS/EXT4 & /data Mount Flags",
             "network_tcp_wifi" to "Network, TCP Stack & Wi-Fi Low-Latency Configs",
             "power_supply_full" to "Power Supply Full Sysfs Matrix (/sys/class/power_supply/*)",
-            "hyper_charge_deep" to "Hyper Charge Architecture (AICR, MIVR, ICHG, Charge Pump I2C, BCCT, PD & OEM)",
+            "qcom_pmic_votables" to "Qualcomm PMIC Votables (FCC/USB_ICL/FV/Thermal Voters) & SMB/Glink",
+            "hyper_charge_deep" to "Universal Dynamic OEM Hyper Charge, AICR, Charge Pump I2C & BCCT Discovery",
             "thermal_cooling_hal" to "Thermal Zones, Cooling Actuators & Vendor Thermal/Perf HALs",
             "display_touch_haptic_sf" to "Display, Touch, Haptic Motor & SurfaceFlinger Pipeline",
             "irq_affinity" to "IRQ Affinity Map (GPU, Touch, UFS, Wi-Fi)",
