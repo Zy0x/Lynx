@@ -14,6 +14,7 @@ import com.noir.lynx.feature.deviceinfo.data.DeepForensicsProbe
 import com.noir.lynx.feature.deviceinfo.data.DeviceExportOptions
 import com.noir.lynx.feature.deviceinfo.data.DeviceInfoExporter
 import com.noir.lynx.feature.deviceinfo.data.HardwareAndMediaProbe
+import com.noir.lynx.feature.deviceinfo.data.KernelTuningDumpProbe
 import com.noir.lynx.feature.deviceinfo.data.KeyAttestationProbe
 import com.noir.lynx.feature.deviceinfo.data.SocAndMemoryProbe
 import com.noir.lynx.feature.deviceinfo.model.AppEntrySummary
@@ -402,11 +403,25 @@ class DeviceInfoViewModel : ViewModel() {
         _uiState.update { it.copy(activeLiveSensorKey = null, activeLiveSensorReading = "") }
     }
 
-    fun ensureAllTabsLoadedForExport(context: Context, includeApps: Boolean) {
+    fun ensureAllTabsLoadedForExport(context: Context, includeApps: Boolean, includeKernelDump: Boolean) {
         val appCtx = context.applicationContext
         DeviceInfoTab.values().forEach { tab ->
             if (tab == DeviceInfoTab.APPS && !includeApps) return@forEach
             ensureTabLoaded(appCtx, tab, force = false)
+        }
+        if (includeKernelDump) {
+            val snap = _uiState.value
+            if (snap.kernelTuningDump.isEmpty() && !snap.isKernelDumpLoading) {
+                _uiState.update { it.copy(isKernelDumpLoading = true) }
+                viewModelScope.launch(Dispatchers.IO) {
+                    try {
+                        val dump = KernelTuningDumpProbe.probeAll()
+                        _uiState.update { it.copy(kernelTuningDump = dump) }
+                    } finally {
+                        _uiState.update { it.copy(isKernelDumpLoading = false) }
+                    }
+                }
+            }
         }
     }
 

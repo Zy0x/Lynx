@@ -1,5 +1,6 @@
 package com.noir.lynx.feature.deviceinfo.model
 
+import com.noir.lynx.feature.deviceinfo.data.KernelTuningSection
 import androidx.compose.runtime.Immutable
 
 enum class DeviceInfoTab(val id: String, val label: String) {
@@ -544,6 +545,8 @@ data class DeviceInfoUiState(
     val battery: BatteryHardwareDetail = BatteryHardwareDetail(),
     val cameraSensorsConn: CameraSensorsConnInfo = CameraSensorsConnInfo(),
     val installedApps: List<AppEntrySummary> = emptyList(),
+    val kernelTuningDump: List<KernelTuningSection> = emptyList(),
+    val isKernelDumpLoading: Boolean = false,
     val activeAppDetail: AppDetailPayload? = null,
     val activeLiveSensorKey: String? = null,
     val activeLiveSensorReading: String = "",

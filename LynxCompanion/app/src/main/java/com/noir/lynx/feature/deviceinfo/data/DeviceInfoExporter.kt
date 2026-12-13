@@ -10,7 +10,8 @@ import java.util.Locale
 data class DeviceExportOptions(
     val asJson: Boolean = false,
     val includeSensitive: Boolean = false,
-    val includeApps: Boolean = false
+    val includeApps: Boolean = false,
+    val includeKernelTuningDump: Boolean = true
 )
 
 /**
@@ -58,6 +59,7 @@ object DeviceInfoExporter {
                 put("exportedAt", ts)
                 put("includeSensitive", opt.includeSensitive)
                 put("includeApps", opt.includeApps)
+                put("includeKernelTuningDump", opt.includeKernelTuningDump)
                 put("loadedTabs", JSONArray(s.loadedTabs.map { it.name }))
             })
 
@@ -488,6 +490,21 @@ object DeviceInfoExporter {
                     })
                 }
             })
+
+            if (opt.includeKernelTuningDump && s.kernelTuningDump.isNotEmpty()) {
+                put("kernelTuningDump", JSONObject().apply {
+                    s.kernelTuningDump.forEach { sec ->
+                        put(sec.key, JSONObject().apply {
+                            put("title", sec.title)
+                            put("nodes", JSONArray().apply {
+                                sec.entries.forEach { e ->
+                                    put(JSONObject().put("path", e.path).put("mode", e.mode).put("value", e.value))
+                                }
+                            })
+                        })
+                    }
+                })
+            }
         }.toString(2)
     }
 
@@ -767,6 +784,18 @@ object DeviceInfoExporter {
             s.installedApps.forEach { a ->
                 val kind = if (a.isSystem) "SYS" else "USR"
                 appendLine("- [$kind] **${a.appName}** (`${a.packageName}`) · v${a.versionName} · API ${a.targetSdk} · ${a.primaryAbi} · ${a.apkSizeReadable}")
+            }
+        }
+
+        // 11. KERNEL TUNING PATHS & SYSFS DUMP (LYNX DEV REFERENCE)
+        if (opt.includeKernelTuningDump && s.kernelTuningDump.isNotEmpty()) {
+            val totalNodes = s.kernelTuningDump.sumOf { it.entries.size }
+            appendLine("\n## 11. Kernel Tuning Paths & Sysfs Dump ($totalNodes node aktif)")
+            s.kernelTuningDump.forEach { sec ->
+                appendLine("\n### ${sec.title} (${sec.entries.size})")
+                sec.entries.forEach { e ->
+                    appendLine("- `[${e.mode}]` `${e.path}` = `${e.value}`")
+                }
             }
         }
     }

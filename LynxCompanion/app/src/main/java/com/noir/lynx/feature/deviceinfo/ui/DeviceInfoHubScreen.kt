@@ -64,6 +64,7 @@ fun DeviceInfoHubScreen(
     var exportAsJson by remember { mutableStateOf(false) }
     var exportIncludeSensitive by remember { mutableStateOf(false) }
     var exportIncludeApps by remember { mutableStateOf(false) }
+    var exportIncludeKernelDump by remember { mutableStateOf(true) }
     var activeHardwareTest by remember { mutableStateOf<HardwareTestType?>(null) }
 
     // Initial load + silent background prefetch of all remaining hardware tabs (Play Integrity stays strictly on-demand!)
@@ -400,19 +401,25 @@ fun DeviceInfoHubScreen(
 
     // ── Export Snapshot ModalBottomSheet ──
     if (showExportSheet) {
-        LaunchedEffect(showExportSheet, exportIncludeApps) {
-            deviceInfoViewModel.ensureAllTabsLoadedForExport(context, includeApps = exportIncludeApps)
+        LaunchedEffect(showExportSheet, exportIncludeApps, exportIncludeKernelDump) {
+            deviceInfoViewModel.ensureAllTabsLoadedForExport(
+                context = context,
+                includeApps = exportIncludeApps,
+                includeKernelDump = exportIncludeKernelDump
+            )
         }
-        val exportOptions = remember(exportAsJson, exportIncludeSensitive, exportIncludeApps) {
+        val exportOptions = remember(exportAsJson, exportIncludeSensitive, exportIncludeApps, exportIncludeKernelDump) {
             DeviceExportOptions(
                 asJson = exportAsJson,
                 includeSensitive = exportIncludeSensitive,
-                includeApps = exportIncludeApps
+                includeApps = exportIncludeApps,
+                includeKernelTuningDump = exportIncludeKernelDump
             )
         }
         val requiredTabsCount = if (exportIncludeApps) 10 else 9
         val loadedRelevantCount = state.loadedTabs.count { exportIncludeApps || it != DeviceInfoTab.APPS }
-        val isHydrating = loadedRelevantCount < requiredTabsCount
+        val isHydrating = loadedRelevantCount < requiredTabsCount || (exportIncludeKernelDump && state.isKernelDumpLoading)
+        val kernelNodeCount = remember(state.kernelTuningDump) { state.kernelTuningDump.sumOf { it.entries.size } }
         val reportText = remember(exportOptions, state) { deviceInfoViewModel.buildExportReport(exportOptions) }
         val reportSizeKb = remember(reportText) { (reportText.toByteArray().size / 1024.0) }
         val reportLines = remember(reportText) { reportText.count { it == '\n' } + 1 }
@@ -485,6 +492,43 @@ fun DeviceInfoHubScreen(
                         Switch(
                             checked = exportIncludeSensitive,
                             onCheckedChange = { exportIncludeSensitive = it }
+                        )
+                    }
+                }
+
+                // Kernel Tuning Paths & Sysfs Dump Switch (Default: ON for Lynx Dev)
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Kernel Tuning Paths & Sysfs Dump",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (exportIncludeKernelDump) {
+                                    if (state.isKernelDumpLoading) "Memindai path MGLRU, VM, CPU/GPU, MTK/QCOM, I/O, TCP & Thermal..."
+                                    else "Aktif ($kernelNodeCount node + nilai + RW/RO): MGLRU, VM, ZRAM, CPU/GPU, PPM/FPSGO/KGSL, I/O, TCP, Thermal"
+                                } else {
+                                    "Nonaktif — hanya ringkasan spesifikasi perangkat"
+                                },
+                                fontSize = 11.5.sp,
+                                lineHeight = 15.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = exportIncludeKernelDump,
+                            onCheckedChange = { exportIncludeKernelDump = it }
                         )
                     }
                 }
