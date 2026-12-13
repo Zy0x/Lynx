@@ -1699,6 +1699,30 @@ impl ChargingRegulator {
         Self::normalize_signed_battery_current_ma(raw_ma, &status, is_qcom_qpnp)
     }
 
+    pub(crate) fn parse_game_charge_guard_marker(raw: &str) -> (&'static str, u32) {
+        let mut layer: &'static str = "none";
+        let mut ma: u32 = 0;
+        for token in raw.split_whitespace() {
+            if let Some(val) = token.strip_prefix("layer=") {
+                layer = match val {
+                    "bypass" => "bypass",
+                    "limit_auto" => "limit_auto",
+                    "limit_manual" => "limit_manual",
+                    _ => "none",
+                };
+            } else if let Some(val) = token.strip_prefix("ma=") {
+                if let Ok(parsed) = val.parse::<u32>() {
+                    ma = parsed;
+                }
+            }
+        }
+        if layer == "none" {
+            ("none", 0)
+        } else {
+            (layer, ma)
+        }
+    }
+
     fn clear_game_guard_markers(clear_kernel_cap: bool) {
         GAME_GUARD_LAYER.store(0, Ordering::Release);
         GAME_GUARD_ACTIVE_MA.store(0, Ordering::Release);
@@ -6565,8 +6589,9 @@ impl ChargingRegulator {
             || Path::new("/sys/bus/i2c/drivers/sc8551").exists();
         let is_qcom = Path::new("/sys/class/qcom-battery").exists() || Self::is_qualcomm_soc();
 
+        let is_powered_for_ic = is_chg || (is_bypass_active && adpv >= 4000);
         let active_ic = Self::resolve_active_ic(
-            is_chg,
+            is_powered_for_ic,
             adpv,
             c_clean,
             is_bypass_active || stat == "Full",
@@ -6583,7 +6608,13 @@ impl ChargingRegulator {
             is_qcom,
         );
 
-        let protocol = if is_chg {
+        let protocol = if is_bypass_active && adpv >= 4000 {
+            if adpv <= 6500 {
+                "Hardware Bypass (5V VSYS)"
+            } else {
+                "Hardware Bypass (VSYS)"
+            }
+        } else if is_chg {
             if is_transsion && (rfc_auth || (chgtyp == "9" && adpv > 8000)) {
                 if adpv > 9500 && c_clean >= 4000 {
                     "Transsion 45W / 68W Super Charge (PE+)"
@@ -6655,13 +6686,20 @@ impl ChargingRegulator {
         );
         let (capacity_centi, precise_soc_source) = Self::resolve_precise_soc_centi(cap);
         let has_true_hw_bypass = Self::has_true_hw_bypass();
-        let guard_layer_str = match GAME_GUARD_LAYER.load(Ordering::Relaxed) {
-            1 => "bypass",
-            2 => "limit_auto",
-            3 => "limit_manual",
-            _ => "none",
+        let atomic_layer = GAME_GUARD_LAYER.load(Ordering::Relaxed);
+        let (guard_layer_str, guard_ma_val) = if atomic_layer != 0 {
+            let l = match atomic_layer {
+                1 => "bypass",
+                2 => "limit_auto",
+                3 => "limit_manual",
+                _ => "none",
+            };
+            (l, GAME_GUARD_ACTIVE_MA.load(Ordering::Relaxed))
+        } else if let Some(raw) = Self::read_node(GAME_CHARGE_GUARD_PATH) {
+            Self::parse_game_charge_guard_marker(&raw)
+        } else {
+            ("none", 0)
         };
-        let guard_ma_val = GAME_GUARD_ACTIVE_MA.load(Ordering::Relaxed);
         let hyper_decimal_active = Self::is_hyper_decimal_eligible(
             is_chg,
             is_bypass_active,
@@ -7737,6 +7775,30 @@ mod tests {
         assert_eq!(ChargingRegulator::normalize_signed_battery_current_ma(-1550, "Charging", true), 1550);
         assert_eq!(ChargingRegulator::normalize_signed_battery_current_ma(240, "Charging", true), -240);
         assert_eq!(ChargingRegulator::normalize_signed_battery_current_ma(300, "Discharging", true), -300);
+    }
+
+    #[test]
+    fn test_parse_game_charge_guard_marker_layers() {
+        assert_eq!(
+            ChargingRegulator::parse_game_charge_guard_marker("layer=bypass ma=0\n"),
+            ("bypass", 0)
+        );
+        assert_eq!(
+            ChargingRegulator::parse_game_charge_guard_marker("layer=limit_auto ma=1650\n"),
+            ("limit_auto", 1650)
+        );
+        assert_eq!(
+            ChargingRegulator::parse_game_charge_guard_marker("layer=limit_manual ma=1500"),
+            ("limit_manual", 1500)
+        );
+        assert_eq!(
+            ChargingRegulator::parse_game_charge_guard_marker("layer=unknown ma=1600"),
+            ("none", 0)
+        );
+        assert_eq!(
+            ChargingRegulator::parse_game_charge_guard_marker(""),
+            ("none", 0)
+        );
     }
 }
 
