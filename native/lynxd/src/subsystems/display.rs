@@ -467,8 +467,18 @@ impl DisplayController {
         Self::should_lock_android_refresh_bounds(is_gaming_or_perf, active_game_marker) || is_social_feed
     }
 
-    pub(crate) fn should_skip_touch_hz_boost(lock_hz: u32, steady_social_locked: bool) -> bool {
-        lock_hz > 0 || steady_social_locked
+    pub(crate) fn should_skip_touch_hz_boost(
+        lock_hz: u32,
+        steady_social_locked: bool,
+        steady_game_or_rule_locked: bool,
+        active_app_rule_hz: u32,
+        active_game_marker: bool,
+    ) -> bool {
+        lock_hz > 0
+            || steady_social_locked
+            || steady_game_or_rule_locked
+            || active_app_rule_hz > 0
+            || active_game_marker
     }
 
     pub(crate) fn select_social_feed_steady_hz(supported_rates: &[u32]) -> u32 {
@@ -624,6 +634,9 @@ impl DisplayController {
         if Self::should_skip_touch_hz_boost(
             Self::effective_refresh_lock_hz(),
             STEADY_SOCIAL_HZ_LOCKED.load(Ordering::Relaxed),
+            WAS_GAME_HZ_LOCKED.load(Ordering::Relaxed),
+            ACTIVE_APP_RULE_HZ.load(Ordering::Relaxed),
+            Path::new("/dev/lynx_active_game").exists(),
         ) {
             return;
         }
@@ -1066,9 +1079,12 @@ mod tests {
         assert_eq!(DisplayController::select_social_feed_steady_hz(&[60, 90, 120]), 90);
         assert_eq!(DisplayController::select_social_feed_steady_hz(&[60, 120]), 120);
         assert_eq!(DisplayController::select_social_feed_steady_hz(&[60]), 60);
-        assert!(!DisplayController::should_skip_touch_hz_boost(0, false));
-        assert!(DisplayController::should_skip_touch_hz_boost(90, false));
-        assert!(DisplayController::should_skip_touch_hz_boost(0, true));
+        assert!(!DisplayController::should_skip_touch_hz_boost(0, false, false, 0, false));
+        assert!(DisplayController::should_skip_touch_hz_boost(90, false, false, 0, false));
+        assert!(DisplayController::should_skip_touch_hz_boost(0, true, false, 0, false));
+        assert!(DisplayController::should_skip_touch_hz_boost(0, false, true, 0, false));
+        assert!(DisplayController::should_skip_touch_hz_boost(0, false, false, 60, false));
+        assert!(DisplayController::should_skip_touch_hz_boost(0, false, false, 0, true));
     }
 
     #[test]
