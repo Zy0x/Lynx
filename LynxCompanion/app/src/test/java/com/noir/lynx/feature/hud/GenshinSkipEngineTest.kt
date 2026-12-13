@@ -1105,4 +1105,97 @@ class GenshinSkipEngineTest {
         assertEquals(480L, policy.computePostPickupCooldownMs(collectAllTapped = true))
         assertEquals(220L, policy.computePostPickupCooldownMs(collectAllTapped = false))
     }
+
+    private fun paintCreamRect(
+        buf: ByteArray,
+        w: Int,
+        yMin: Int,
+        yMax: Int,
+        x1: Int,
+        x2: Int,
+        y1: Int,
+        y2: Int
+    ) {
+        val stride = w * 4
+        for (py in y1..y2) {
+            if (py !in yMin..yMax) continue
+            val rowOff = (py - yMin) * stride
+            for (px in x1 until x2) {
+                val off = rowOff + px * 4
+                if (off + 3 < buf.size) {
+                    buf[off] = 240.toByte()
+                    buf[off + 1] = 228.toByte()
+                    buf[off + 2] = 200.toByte()
+                    buf[off + 3] = 255.toByte()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun evaluateHeaderOpacityAcceptsNotchShiftedDialogueAndRejectsNpcMenus() {
+        val w = 2460
+        val h = 1080
+        val vision = com.noir.lynx.feature.hud.autoskip.GenshinChoiceAndPickupVision
+        val spec = vision.calculateHeaderOpacityBand(w, h)
+        val bandH = (spec.yMax - spec.yMin) + 1
+        val dummyHeader = GenshinSkipEngine.DialogueHeaderMetrics(
+            discCount = 4,
+            alignedPairCount = 1,
+            peakDiscCreamMatches = 4,
+            blackRatio = 0.08f,
+            whiteRatio = 0.05f,
+            splitPairCount = 0,
+            singleAnchoredConfirmed = true
+        )
+        val dummyBottom = GenshinSkipEngine.BottomSceneMetrics(
+            hasOpenWorldHpBar = false,
+            hpBarPixels = 0,
+            maxHpRun = 0,
+            hasPromptText = false,
+            promptGoldPixels = 0,
+            promptTextRows = 0,
+            promptTextEdges = 0,
+            hasCenteredDiamond = false,
+            diamondGoldPixels = 0,
+            diamondRows = 0,
+            marginBlackRatio = 0.1f
+        )
+        val anchorOk = com.noir.lynx.feature.hud.autoskip.GenshinChoiceAndPickupVision.BottomDialogueAnchorMetrics(
+            speakerGoldPixels = 950,
+            speakerGoldRows = 30,
+            subtitleWhiteRows = 12,
+            darkBgFraction = 0.72f,
+            isBrightFullscreenMenu = false,
+            isDimmedDialogueConfirmed = true
+        )
+
+        // 1. Left-notch-shifted standard dialogue ([>] at 9.1%-12.2%, gap 12.2%-19.3%, [=][eye][vol] at 19.3%-29.5%)
+        val notchDialogBytes = ByteArray(bandH * spec.strideBytes)
+        paintCreamRect(notchDialogBytes, w, spec.yMin, spec.yMax, 225, 300, 32, 78) // [>]
+        paintCreamRect(notchDialogBytes, w, spec.yMin, spec.yMax, 475, 550, 32, 78) // [=]
+        paintCreamRect(notchDialogBytes, w, spec.yMin, spec.yMax, 575, 650, 32, 78) // [eye]
+        paintCreamRect(notchDialogBytes, w, spec.yMin, spec.yMax, 675, 725, 32, 78) // [vol]
+        val notchOpacity = vision.evaluateHeaderOpacity(notchDialogBytes, spec, isBgra = false)
+        assertFalse(notchOpacity.isAsymmetricNpcServiceMenu)
+        val notchClass = GenshinSkipEngine.classifySceneV5(
+            w, h, dummyHeader, notchOpacity, dummyBottom, anchorOk
+        )
+        org.junit.Assert.assertEquals(GenshinSkipEngine.SceneType.STANDARD_DIALOGUE, notchClass.sceneType)
+        assertTrue(notchClass.sceneType.isSkippableDialogue)
+
+        // 2. Unshifted NPC service menu (no [>] in 1.8%-8.0%, icons in 11%-22%, none past 23%) -> NPC_SERVICE_MENU
+        val unshiftedNpcBytes = ByteArray(bandH * spec.strideBytes)
+        paintCreamRect(unshiftedNpcBytes, w, spec.yMin, spec.yMax, 280, 360, 32, 78)
+        paintCreamRect(unshiftedNpcBytes, w, spec.yMin, spec.yMax, 390, 520, 32, 78)
+        val unshiftedNpcOpacity = vision.evaluateHeaderOpacity(unshiftedNpcBytes, spec, isBgra = false)
+        assertTrue(unshiftedNpcOpacity.isAsymmetricNpcServiceMenu)
+
+        // 3. Notch-shifted NPC service menu (no [>] in 1.8%-13.0%, shifted icons >= 16%) -> NPC_SERVICE_MENU
+        val shiftedNpcBytes = ByteArray(bandH * spec.strideBytes)
+        paintCreamRect(shiftedNpcBytes, w, spec.yMin, spec.yMax, 440, 560, 32, 78)
+        paintCreamRect(shiftedNpcBytes, w, spec.yMin, spec.yMax, 590, 680, 32, 78)
+        val shiftedNpcOpacity = vision.evaluateHeaderOpacity(shiftedNpcBytes, spec, isBgra = false)
+        assertTrue(shiftedNpcOpacity.isAsymmetricNpcServiceMenu)
+    }
 }

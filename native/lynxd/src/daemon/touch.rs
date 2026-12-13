@@ -12,6 +12,8 @@ static SCREEN_SUSPENDED: AtomicBool = AtomicBool::new(false);
 static WAKE_HINT: AtomicBool = AtomicBool::new(false);
 static LAST_CALLBACK_MS: AtomicU64 = AtomicU64::new(0);
 const TOUCH_CALLBACK_DEBOUNCE_MS: u64 = 60;
+const INPUT_EVENT_SIZE: usize = 24;
+const INPUT_BATCH_EVENTS: usize = 64;
 
 // Ring buffer of last 16 touch event timestamps (in ms) for rapid gesture / velocity detection
 const TOUCH_HISTORY_LEN: usize = 16;
@@ -123,44 +125,58 @@ impl TouchDetector {
             let _ = std::thread::Builder::new()
                 .name(format!("lynx-touch-{}", idx))
                 .spawn(move || {
-                    let mut buf = [0u8; 24]; // Standard Linux 64-bit input_event struct size
+                    let mut buf = [0u8; INPUT_EVENT_SIZE * INPUT_BATCH_EVENTS]; // Batched Linux 64-bit input_event frames
                     while running_clone.load(Ordering::Relaxed) {
                         match fs::File::open(&path_clone) {
                             Ok(mut file) => {
                                 use std::io::Read;
                                 while running_clone.load(Ordering::Relaxed) {
-                                    match file.read_exact(&mut buf) {
-                                        Ok(()) => {
-                                            // On 64-bit Linux / aarch64:
-                                            // struct input_event {
-                                            //   struct timeval time; // 16 bytes (8s + 8us)
-                                            //   __u16 type;          // 2 bytes (offset 16)
-                                            //   __u16 code;          // 2 bytes (offset 18)
-                                            //   __s32 value;         // 4 bytes (offset 20)
-                                            // }
-                                            let ev_type = u16::from_ne_bytes([buf[16], buf[17]]);
-                                            let ev_code = u16::from_ne_bytes([buf[18], buf[19]]);
-                                            let ev_value = i32::from_ne_bytes([buf[20], buf[21], buf[22], buf[23]]);
+                                    match file.read(&mut buf) {
+                                        Ok(0) => {
+                                            let backoff_ms = if SCREEN_SUSPENDED.load(Ordering::Relaxed) { 3000 } else { 750 };
+                                            std::thread::sleep(Duration::from_millis(backoff_ms));
+                                            break;
+                                        }
+                                        Ok(bytes_read) => {
+                                            let frames = Self::count_valid_event_frames(bytes_read);
+                                            if frames == 0 {
+                                                continue;
+                                            }
+                                            let mut batch_now_ms: Option<u64> = None;
+                                            let mut batch_has_active_touch = false;
+                                            for ev in buf[..frames * INPUT_EVENT_SIZE].chunks_exact(INPUT_EVENT_SIZE) {
+                                                // On 64-bit Linux / aarch64:
+                                                // struct input_event {
+                                                //   struct timeval time; // 16 bytes (8s + 8us)
+                                                //   __u16 type;          // 2 bytes (offset 16)
+                                                //   __u16 code;          // 2 bytes (offset 18)
+                                                //   __s32 value;         // 4 bytes (offset 20)
+                                                // }
+                                                let ev_type = u16::from_ne_bytes([ev[16], ev[17]]);
+                                                if ev_type != 1 && ev_type != 3 {
+                                                    continue;
+                                                }
+                                                let touch_allowed = if !SCREEN_SUSPENDED.load(Ordering::Relaxed) {
+                                                    true
+                                                } else if crate::daemon::screen::ScreenDetector::is_fast_node_awake() {
+                                                    SCREEN_SUSPENDED.store(false, Ordering::Relaxed);
+                                                    WAKE_HINT.store(true, Ordering::Release);
+                                                    true
+                                                } else {
+                                                    false
+                                                };
+                                                if !touch_allowed {
+                                                    continue;
+                                                }
 
-                                            // EV_KEY (1) or EV_ABS (3); ignore pocket/suspend events when display is truly OFF.
-                                            // If display backlight already came ON before main loop woke, clear SCREEN_SUSPENDED immediately
-                                            // so the very first post-wake swipe receives 0ms CPU/GPU/120Hz boost and signals WAKE_HINT.
-                                            let touch_allowed = if ev_type != 1 && ev_type != 3 {
-                                                false
-                                            } else if !SCREEN_SUSPENDED.load(Ordering::Relaxed) {
-                                                true
-                                            } else if crate::daemon::screen::ScreenDetector::is_fast_node_awake() {
-                                                SCREEN_SUSPENDED.store(false, Ordering::Relaxed);
-                                                WAKE_HINT.store(true, Ordering::Release);
-                                                true
-                                            } else {
-                                                false
-                                            };
-                                            if touch_allowed {
-                                                let now_ms = std::time::SystemTime::now()
-                                                    .duration_since(std::time::UNIX_EPOCH)
-                                                    .unwrap_or_default()
-                                                    .as_millis() as u64;
+                                                let ev_code = u16::from_ne_bytes([ev[18], ev[19]]);
+                                                let ev_value = i32::from_ne_bytes([ev[20], ev[21], ev[22], ev[23]]);
+                                                let now_ms = *batch_now_ms.get_or_insert_with(|| {
+                                                    std::time::SystemTime::now()
+                                                        .duration_since(std::time::UNIX_EPOCH)
+                                                        .unwrap_or_default()
+                                                        .as_millis() as u64
+                                                });
 
                                                 if ev_type == 1 && ev_code == 330 {
                                                     // BTN_TOUCH: finger down / up
@@ -181,25 +197,36 @@ impl TouchDetector {
                                                 let is_touch_release = (ev_type == 1 && ev_code == 330 && ev_value <= 0)
                                                     || (ev_type == 3 && ev_code == 57 && ev_value < 0);
                                                 if !is_touch_release {
-                                                    LAST_TOUCH_MS.store(now_ms, Ordering::Relaxed);
-                                                    TOUCH_ACTIVE.store(true, Ordering::Relaxed);
+                                                    batch_has_active_touch = true;
                                                     TOUCH_TOTAL_EVENTS.fetch_add(1, Ordering::Relaxed);
+                                                }
+                                            }
 
-                                                    // Record in circular history buffer
-                                                    let head = TOUCH_HISTORY_HEAD.fetch_add(1, Ordering::Relaxed) % TOUCH_HISTORY_LEN;
-                                                    TOUCH_HISTORY[head].store(now_ms, Ordering::Relaxed);
+                                            if batch_has_active_touch {
+                                                let now_ms = batch_now_ms.unwrap_or_else(|| {
+                                                    std::time::SystemTime::now()
+                                                        .duration_since(std::time::UNIX_EPOCH)
+                                                        .unwrap_or_default()
+                                                        .as_millis() as u64
+                                                });
+                                                LAST_TOUCH_MS.store(now_ms, Ordering::Relaxed);
+                                                TOUCH_ACTIVE.store(true, Ordering::Relaxed);
 
-                                                    // Immediate non-blocking hardware touch boost notification (debounced >= 60ms to slash interrupt churn)
-                                                    let last_cb = LAST_CALLBACK_MS.load(Ordering::Relaxed);
-                                                    if now_ms.saturating_sub(last_cb) >= TOUCH_CALLBACK_DEBOUNCE_MS {
-                                                        LAST_CALLBACK_MS.store(now_ms, Ordering::Relaxed);
-                                                        crate::subsystems::ClusterController::on_hardware_touch();
-                                                        crate::subsystems::GpuController::on_hardware_touch();
-                                                        crate::subsystems::DisplayController::on_hardware_touch();
-                                                    }
+                                                // Record once per read batch in circular history buffer
+                                                let head = TOUCH_HISTORY_HEAD.fetch_add(1, Ordering::Relaxed) % TOUCH_HISTORY_LEN;
+                                                TOUCH_HISTORY[head].store(now_ms, Ordering::Relaxed);
+
+                                                // Debounced once-per-batch non-blocking hardware touch boost notification (>= 60ms)
+                                                let last_cb = LAST_CALLBACK_MS.load(Ordering::Relaxed);
+                                                if now_ms.saturating_sub(last_cb) >= TOUCH_CALLBACK_DEBOUNCE_MS {
+                                                    LAST_CALLBACK_MS.store(now_ms, Ordering::Relaxed);
+                                                    crate::subsystems::ClusterController::on_hardware_touch();
+                                                    crate::subsystems::GpuController::on_hardware_touch();
+                                                    crate::subsystems::DisplayController::on_hardware_touch();
                                                 }
                                             }
                                         }
+                                        Err(ref e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
                                         Err(_) => {
                                             // Input device suspended / display off: back off deeply to preserve C-states
                                             let backoff_ms = if SCREEN_SUSPENDED.load(Ordering::Relaxed) { 3000 } else { 750 };
@@ -296,5 +323,23 @@ impl TouchDetector {
 
     pub fn stop(&self) {
         self.running.store(false, Ordering::Relaxed);
+    }
+
+    pub(crate) fn count_valid_event_frames(bytes_read: usize) -> usize {
+        bytes_read / INPUT_EVENT_SIZE
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::TouchDetector;
+
+    #[test]
+    fn batch_event_frame_counter_handles_partial_and_multiple_frames() {
+        assert_eq!(TouchDetector::count_valid_event_frames(0), 0);
+        assert_eq!(TouchDetector::count_valid_event_frames(23), 0);
+        assert_eq!(TouchDetector::count_valid_event_frames(24), 1);
+        assert_eq!(TouchDetector::count_valid_event_frames(1536), 64);
+        assert_eq!(TouchDetector::count_valid_event_frames(1559), 64);
     }
 }

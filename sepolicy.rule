@@ -29,3 +29,10 @@ dontaudit surfaceflinger ksu dir { search read open getattr }
 dontaudit surfaceflinger ksu process { getattr }
 dontaudit untrusted_app mnt_sdcard_file lnk_file { read getattr }
 dontaudit untrusted_app sdcardfs file { read open getattr }
+dontaudit untrusted_app shell_data_file file { read open getattr }
+dontaudit untrusted_app proc_cpufreq file { read open getattr }
+dontaudit untrusted_app proc_asound file { read open getattr }
+dontaudit untrusted_app proc_asound dir { read open search getattr }
+dontaudit untrusted_app bluetooth_a2dp_offload_prop file { read open getattr map }
+dontaudit untrusted_app sysfs file { read open getattr }
+dontaudit untrusted_app sysfs dir { read open search getattr }

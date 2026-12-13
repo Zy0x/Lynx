@@ -2672,6 +2672,12 @@ pub(crate) fn classify_thread_role(comm: &str, ticks: u64, proc_comm: &str) -> T
         || lower.contains("telemetry")
         || lower.contains("okio")
         || lower.contains("firebase")
+        || lower.contains("sentry")
+        || lower.contains("logupload")
+        || lower.contains("apm")
+        || lower.contains("gme")
+        || lower.contains("astrolabe")
+        || lower.contains("mihoyosdk")
         || lower.contains("nanohttpd")
         || lower.contains("noelle")
         || lower.contains("deviceinfo")
@@ -2808,6 +2814,15 @@ mod tests {
         assert_eq!(classify_thread_role("IL2CPP Threadpo", 120, "game"), ThreadRole::BackgroundHelper);
         assert_eq!(classify_thread_role("Thread-108", 20, "game"), ThreadRole::BackgroundHelper);
         assert_eq!(classify_thread_role("MIHOYO_NETWORK", 25, "game"), ThreadRole::BackgroundHelper);
+        assert_eq!(classify_thread_role("GmeSdkMain", 30, "game"), ThreadRole::BackgroundHelper);
+        assert_eq!(classify_thread_role("AstrolabeFlush", 30, "game"), ThreadRole::BackgroundHelper);
+        assert_eq!(classify_thread_role("MiHoYoSDKPoll", 25, "game"), ThreadRole::BackgroundHelper);
+        assert_eq!(classify_thread_role("SentryAsync", 15, "game"), ThreadRole::BackgroundHelper);
+        assert_eq!(classify_thread_role("LogUploadTask", 12, "game"), ThreadRole::BackgroundHelper);
+        assert_eq!(classify_thread_role("apm_sampler", 12, "game"), ThreadRole::BackgroundHelper);
+        assert_eq!(classify_thread_role("ComboReportTask", 18, "game"), ThreadRole::QuarantineLow);
+        assert_eq!(classify_thread_role("OkHttp Dispatch", 40, "game"), ThreadRole::QuarantineLow);
+        assert_eq!(classify_thread_role("CronetPool", 35, "game"), ThreadRole::QuarantineLow);
         assert_eq!(classify_thread_role("UnityChoreograp", 776, "game"), ThreadRole::EngineHeavyWorker);
         assert_eq!(classify_thread_role("PreDownloadComb", 13957, "game"), ThreadRole::QuarantineLow);
         assert_eq!(classify_thread_role("bdgp_1.4.173_2", 4845, "game"), ThreadRole::QuarantineLow);

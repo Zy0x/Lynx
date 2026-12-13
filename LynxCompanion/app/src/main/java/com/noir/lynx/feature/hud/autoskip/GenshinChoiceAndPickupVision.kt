@@ -134,38 +134,70 @@ object GenshinChoiceAndPickupVision {
 
         val autoX1 = (w * 0.018f).toInt().coerceIn(0, w - 1)
         val autoX2 = (w * 0.080f).toInt().coerceIn(autoX1 + 1, w)
+        val autoNotchX1 = (w * 0.085f).toInt().coerceIn(0, w - 1)
+        val autoNotchX2 = (w * 0.130f).toInt().coerceIn(autoNotchX1 + 1, w)
+        val notchGapX1 = (w * 0.132f).toInt().coerceIn(0, w - 1)
+        val notchGapX2 = (w * 0.158f).toInt().coerceIn(notchGapX1 + 1, w)
         val rightX1 = (w * 0.095f).toInt().coerceIn(0, w - 1)
         val rightX2 = (w * 0.230f).toInt().coerceIn(rightX1 + 1, w)
+        val notchRightX1 = (w * 0.160f).toInt().coerceIn(0, w - 1)
+        val notchRightX2 = (w * 0.315f).toInt().coerceIn(notchRightX1 + 1, w)
+        val farRightX1 = (w * 0.230f).toInt().coerceIn(0, w - 1)
+        val farRightX2 = (w * 0.315f).toInt().coerceIn(farRightX1 + 1, w)
 
         var autoCream = 0
+        var autoNotchCream = 0
+        var notchGapCream = 0
         var rightCream = 0
+        var notchRightCream = 0
+        var farRightCream = 0
         for (py in hy1..hy2) {
-            for (px in autoX1 until autoX2) {
+            for (px in autoX1 until w.coerceAtMost(farRightX2)) {
                 val idx = idxAt(px, py)
                 if (idx >= 0 && GenshinDialogueVision.isDialogueColor(chR(idx), chG(idx), chB(idx))) {
-                    autoCream++
-                }
-            }
-            for (px in rightX1 until rightX2) {
-                val idx = idxAt(px, py)
-                if (idx >= 0 && GenshinDialogueVision.isDialogueColor(chR(idx), chG(idx), chB(idx))) {
-                    rightCream++
+                    if (px < autoX2) autoCream++
+                    if (px in autoNotchX1 until autoNotchX2) autoNotchCream++
+                    if (px in notchGapX1 until notchGapX2) notchGapCream++
+                    if (px in rightX1 until rightX2) rightCream++
+                    if (px in notchRightX1 until notchRightX2) notchRightCream++
+                    if (px >= farRightX1) farRightCream++
                 }
             }
         }
 
         val scaleSq = max(0.45f, s * s)
-        val isNpcService = rightCream >= (1500f * scaleSq).toInt() &&
-            autoCream < (300f * scaleSq).toInt()
+        val autoThresh = (300f * scaleSq).toInt()
+        val gapMaxThresh = (650f * scaleSq).toInt()
+        val rightThresh = (1500f * scaleSq).toInt()
+        val notchRightThresh = (1200f * scaleSq).toInt()
+        val farRightThresh = (700f * scaleSq).toInt()
 
-        // Dimmed circular ring-vs-core contrast detector in upper-left strip
+        // Left punch-hole / display cutout (e.g. X698 2460x1080) shifts "[>] Otomatis [=] [eye] [vol]"
+        // rightward so [>] sits at 9.1%-12.2%, text gap follows at 12.2%-16%+, and [=][eye][vol] span 16%-31.5%.
+        val isNotchShiftedDialogue = autoCream < autoThresh &&
+            autoNotchCream >= autoThresh &&
+            notchGapCream < gapMaxThresh &&
+            notchRightCream >= notchRightThresh &&
+            farRightCream >= farRightThresh
+
+        val isUnshiftedNpcService = autoCream < autoThresh &&
+            rightCream >= rightThresh &&
+            !isNotchShiftedDialogue
+
+        val isNotchShiftedNpcService = autoCream < autoThresh &&
+            autoNotchCream < autoThresh &&
+            notchRightCream >= notchRightThresh
+
+        val isNpcService = isUnshiftedNpcService || isNotchShiftedNpcService
+
+        // Dimmed circular ring-vs-core contrast detector in upper-left strip (widened for left punch-hole cutout)
         val diam = max(22f, (uiScaleH * 46f) / 1080f)
         val rad = diam * 0.5f
-        val hdrW = (w * 0.26f).toInt().coerceAtMost(w)
+        val hdrW = (w * 0.33f).toInt().coerceAtMost(w)
         val cyLo = ((uiScaleH * 44f) / 1080f).toInt().coerceIn(spec.yMin + rad.toInt() + 1, spec.yMax - rad.toInt() - 1)
         val cyHi = ((uiScaleH * 68f) / 1080f).toInt().coerceIn(cyLo, spec.yMax - rad.toInt() - 1)
         val cxLo = max(rad.toInt() + 2, (w * 0.022f).toInt())
-        val cxHi = min(hdrW - rad.toInt() - 2, (w * 0.220f).toInt())
+        val cxHi = min(hdrW - rad.toInt() - 2, (w * 0.310f).toInt())
         val stepX = max(2, (diam / 10f).toInt())
         val stepY = max(2, (diam / 12f).toInt())
         val minNmsDist = (diam * 0.9f).toInt()
@@ -232,8 +264,8 @@ object GenshinChoiceAndPickupVision {
         }
 
         return HeaderOpacityMetrics(
-            autoCreamPixels = autoCream,
-            rightCreamPixels = rightCream,
+            autoCreamPixels = if (isNotchShiftedDialogue) autoNotchCream else autoCream,
+            rightCreamPixels = if (isNotchShiftedDialogue) notchRightCream else rightCream,
             dimmedDiscCount = dimDiscCount,
             isAsymmetricNpcServiceMenu = isNpcService
         )

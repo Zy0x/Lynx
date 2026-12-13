@@ -675,7 +675,7 @@ impl DaemonRunner {
                     }
                     if game_notif_quarantine_at.map(|ts| now >= ts).unwrap_or(false) {
                         Self::throttle_noisy_helpers_for_game(game_boost_pkg.as_deref(), true);
-                        game_notif_quarantine_at = Some(now + 8);
+                        game_notif_quarantine_at = Some(now + 20);
                     }
                 }
                 if game_proactive_reclaim_at.map(|ts| now >= ts).unwrap_or(false) {
@@ -800,18 +800,25 @@ impl DaemonRunner {
                                 game_boost_pkg.as_deref(),
                                 min_adj,
                             );
-                            // Surgical last-resort protection ONLY under critical stall when ZRAM offload & adj>=900 yielded 0:
+                            // Surgical protection when ZRAM offload & adj>=900 yielded 0 (e.g. kernels without
+                            // per-process reclaim) under critical stall or tight memory (<22% avail):
                             // trim at most 2 bloated (>=256MB), adj>=700 non-protected hogs.
-                            let (heavy_evicted, heavy_freed_mb) = if is_critical && reclaimed_bg == 0 && evicted == 0 {
-                                crate::subsystems::MemoryController::evict_heavy_bg_hogs_for_game_capped(
-                                    game_boost_pkg.as_deref(),
-                                    700,
-                                    256,
-                                    2,
-                                )
-                            } else {
-                                (0usize, 0u64)
-                            };
+                            let (heavy_evicted, heavy_freed_mb) =
+                                if Self::should_evict_heavy_bg_hogs_for_game(
+                                    is_critical,
+                                    tight_mem,
+                                    reclaimed_bg,
+                                    evicted,
+                                ) {
+                                    crate::subsystems::MemoryController::evict_heavy_bg_hogs_for_game_capped(
+                                        game_boost_pkg.as_deref(),
+                                        700,
+                                        256,
+                                        2,
+                                    )
+                                } else {
+                                    (0usize, 0u64)
+                                };
                             let total_evicted = evicted + heavy_evicted;
                             let did_am = false;
                             evicted_any = reclaimed_bg > 0 || total_evicted > 0 || did_am;
@@ -2973,6 +2980,15 @@ impl DaemonRunner {
         trimmed
     }
 
+    pub(crate) fn should_evict_heavy_bg_hogs_for_game(
+        is_critical: bool,
+        tight_mem: bool,
+        reclaimed_bg: usize,
+        evicted_cached: usize,
+    ) -> bool {
+        (is_critical || tight_mem) && reclaimed_bg == 0 && evicted_cached == 0
+    }
+
     pub(crate) fn state_capture_interval_secs(
         app_switched: bool,
         stationary_idle: bool,
@@ -3039,14 +3055,20 @@ impl DaemonRunner {
         if last_attempt_secs > 0 && now_secs.saturating_sub(last_attempt_secs) < 900 {
             return None;
         }
-        if temp_c >= 38.5 || (plugged && temp_c >= 36.5) {
-            return None;
+        if plugged {
+            if temp_c >= 36.5 {
+                return None;
+            }
+            return if attempts == 0 { Some("48") } else { Some("39") };
         }
-        if attempts == 0 {
-            Some("48")
-        } else {
-            Some("39")
+        if temp_c < 38.5 {
+            return if attempts == 0 { Some("48") } else { Some("39") };
         }
+        // Warm unplugged tier after chronic stepdowns (>=5): fall directly to conservative 39 MHz SD_HS
+        if status.stepdowns >= 5 && temp_c < 41.0 {
+            return Some("39");
+        }
+        None
     }
 
     fn maybe_recover_stepped_down_sd(
@@ -3568,6 +3590,34 @@ mod tests {
             DaemonRunner::decide_sd_recovery_target(&healthy_39m, 35.0, false, 0, 1000, 0),
             None
         );
+        // Chronic stepdowns (>=5) when warm unplugged (<41.0C) -> step to conservative 39 MHz SD_HS
+        let chronic_sd = SdReprobeStatus {
+            stepdowns: 6,
+            ..status
+        };
+        assert_eq!(
+            DaemonRunner::decide_sd_recovery_target(&chronic_sd, 39.5, false, 0, 1000, 0),
+            Some("39")
+        );
+        assert_eq!(
+            DaemonRunner::decide_sd_recovery_target(&chronic_sd, 41.0, false, 0, 1000, 0),
+            None
+        );
+        assert_eq!(
+            DaemonRunner::decide_sd_recovery_target(&chronic_sd, 39.5, true, 0, 1000, 0),
+            None
+        );
+    }
+
+    #[test]
+    fn test_heavy_bg_hog_eviction_gate() {
+        // When kernel 4.19 lacks per-process reclaim (reclaimed_bg==0) and cached adj>=900 yields 0,
+        // tight_mem or critical stall permits bounded heavy-hog eviction.
+        assert!(DaemonRunner::should_evict_heavy_bg_hogs_for_game(false, true, 0, 0));
+        assert!(DaemonRunner::should_evict_heavy_bg_hogs_for_game(true, false, 0, 0));
+        assert!(!DaemonRunner::should_evict_heavy_bg_hogs_for_game(false, false, 0, 0));
+        assert!(!DaemonRunner::should_evict_heavy_bg_hogs_for_game(true, true, 1, 0));
+        assert!(!DaemonRunner::should_evict_heavy_bg_hogs_for_game(true, true, 0, 1));
     }
 
     #[test]
