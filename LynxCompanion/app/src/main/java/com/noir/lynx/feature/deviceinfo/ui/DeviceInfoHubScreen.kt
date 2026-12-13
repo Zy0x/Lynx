@@ -583,23 +583,38 @@ fun DeviceInfoHubScreen(
                         modifier = Modifier.weight(1f),
                         onClick = {
                             runCatching {
-                                // Android Binder limit safety: keep direct EXTRA_TEXT under ~220 KB
-                                val sharePayload = if (reportText.length > 180_000) {
-                                    reportText.take(180_000) + "\n\n... [Terpotong batas teks Android — gunakan tombol 'Simpan' untuk file penuh]"
-                                } else reportText
+                                val ext = if (exportAsJson) "json" else "md"
+                                val mime = if (exportAsJson) "application/json" else "text/markdown"
+                                val tag = if (exportIncludeSensitive) "full_sensitive" else "safe"
+                                val ts = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())
+                                val exportDir = java.io.File(context.cacheDir, "exports").apply { mkdirs() }
+                                // Keep cache tidy: remove older temporary share files
+                                exportDir.listFiles()?.forEach { f ->
+                                    if (System.currentTimeMillis() - f.lastModified() > 3600_000L) f.delete()
+                                }
+                                val outFile = java.io.File(exportDir, "device_passport_${tag}_$ts.$ext")
+                                outFile.writeText(reportText)
+                                val uri = androidx.core.content.FileProvider.getUriForFile(
+                                    context,
+                                    "${context.packageName}.fileprovider",
+                                    outFile
+                                )
                                 val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
+                                    type = mime
                                     putExtra(android.content.Intent.EXTRA_SUBJECT, "Lynx Device Passport (${state.identity.model})")
-                                    putExtra(android.content.Intent.EXTRA_TEXT, sharePayload)
+                                    putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                                 }
-                                context.startActivity(android.content.Intent.createChooser(sendIntent, "Bagikan Paspor Perangkat"))
+                                context.startActivity(android.content.Intent.createChooser(sendIntent, "Bagikan File Paspor Perangkat"))
+                            }.onFailure {
+                                notifyCopied("Gagal berbagi file: ${it.message ?: it.javaClass.simpleName}")
                             }
                             showExportSheet = false
                         },
                         shape = CircleShape
                     ) {
-                        Text("Bagikan", fontSize = 12.sp)
+                        Text("Bagikan File", fontSize = 11.5.sp, maxLines = 1)
                     }
                     Button(
                         modifier = Modifier.weight(1f),
