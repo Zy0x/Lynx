@@ -11,7 +11,9 @@ import android.hardware.SensorManager
 import android.location.GnssStatus
 import android.location.LocationManager
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
@@ -24,10 +26,19 @@ import android.os.VibratorManager
 import android.view.KeyEvent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.core.content.ContextCompat
+import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
+import com.topjohnwu.superuser.Shell
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.log10
 import kotlin.math.sqrt
 import java.io.File
@@ -222,7 +233,7 @@ fun MultiTouchTestDialog(onDismiss: () -> Unit) {
                         )
                     }
                     TextButton(onClick = onDismiss) {
-                        Text("Tutup", color = Color(0xFF38BDF8), fontWeight = FontWeight.SemiBold)
+                        Text("Tutup", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -258,6 +269,12 @@ fun HapticAudioTestSheet(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var playingChannel by remember { mutableStateOf<String?>(null) }
+    val isMediaMuted = remember(playingChannel) {
+        runCatching {
+            val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            (am?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 1) == 0
+        }.getOrDefault(false)
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -311,6 +328,20 @@ fun HapticAudioTestSheet(onDismiss: () -> Unit) {
             }
 
             Text("Speaker Stereo / Mono (440 Hz · 1 dtk)", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+            if (isMediaMuted) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Volume media sedang 0 (bisu). Naikkan volume agar nada uji terdengar.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+            }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Kiri" to 0, "Stereo" to 1, "Kanan" to 2).forEach { (label, mode) ->
                     val busy = playingChannel != null
@@ -319,9 +350,9 @@ fun HapticAudioTestSheet(onDismiss: () -> Unit) {
                         enabled = !busy,
                         onClick = {
                             playingChannel = label
-                            scope.launch(Dispatchers.IO) {
+                            scope.launch {
                                 try {
-                                    playTestTone(mode)
+                                    withContext(Dispatchers.IO) { playTestTone(mode) }
                                 } finally {
                                     playingChannel = null
                                 }
@@ -483,9 +514,15 @@ fun StorageSpeedTestSheet(onDismiss: () -> Unit) {
                                 fos.fd.sync()
                             }
                             val writeSec = (System.nanoTime() - t0) / 1_000_000_000.0
-                            writeMbps = String.format(Locale.US, "%.1f MB/s", totalMb / writeSec.coerceAtLeast(0.001))
+                            val wRes = String.format(Locale.US, "%.1f MB/s", totalMb / writeSec.coerceAtLeast(0.001))
+                            withContext(Dispatchers.Main) {
+                                writeMbps = wRes
+                                phase = "Mengosongkan page cache & membaca ulang 32 MB dari flash..."
+                            }
+                            val cacheDropped = runCatching {
+                                Shell.cmd("sync; echo 3 > /proc/sys/vm/drop_caches").exec().isSuccess
+                            }.getOrDefault(false)
 
-                            phase = "Membaca ulang 32 MB sequential..."
                             val readBuf = ByteArray(1024 * 1024)
                             val t1 = System.nanoTime()
                             FileInputStream(tmpFile).use { fis ->
@@ -494,13 +531,19 @@ fun StorageSpeedTestSheet(onDismiss: () -> Unit) {
                                 }
                             }
                             val readSec = (System.nanoTime() - t1) / 1_000_000_000.0
-                            readMbps = String.format(Locale.US, "%.1f MB/s", totalMb / readSec.coerceAtLeast(0.001))
-                            phase = "Selesai. File sementara 32 MB sudah dihapus bersih."
+                            val rRes = String.format(Locale.US, "%.1f MB/s", totalMb / readSec.coerceAtLeast(0.001))
+                            val modeNote = if (cacheDropped) "Direct Flash (Page Cache dibersihkan)" else "Page Cache (non-root)"
+                            withContext(Dispatchers.Main) {
+                                readMbps = rRes
+                                phase = "Selesai ($modeNote). File sementara 32 MB telah dihapus."
+                            }
                         } catch (e: Throwable) {
-                            phase = "Gagal uji storage: ${e.message ?: e.javaClass.simpleName}"
+                            withContext(Dispatchers.Main) {
+                                phase = "Gagal uji storage: ${e.message ?: e.javaClass.simpleName}"
+                            }
                         } finally {
                             runCatching { tmpFile.delete() }
-                            running = false
+                            withContext(Dispatchers.Main) { running = false }
                         }
                     }
                 },
@@ -527,7 +570,7 @@ fun GnssSatelliteTestSheet(onDismiss: () -> Unit) {
     }
     var inViewCount by remember { mutableIntStateOf(0) }
     var usedInFixCount by remember { mutableIntStateOf(0) }
-    var constellations by remember { mutableStateOf<Map<String, Pair<Int, Int>>>(emptyMap()) }
+    var constellations by remember { mutableStateOf<Map<String, Triple<Int, Int, Float>>>(emptyMap()) }
     var statusText by remember { mutableStateOf("Menunggu sinyal satelit GNSS (uji di dekat jendela / luar ruangan)...") }
 
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -542,7 +585,7 @@ fun GnssSatelliteTestSheet(onDismiss: () -> Unit) {
         } else {
             val gnssEnabled = runCatching { lm.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false)
             if (!gnssEnabled) {
-                statusText = "GPS/Lokasi HP sedang nonaktif. Aktifkan Lokasi untuk memindai satelit."
+                statusText = "GPS/Lokasi perangkat sedang nonaktif. Aktifkan Lokasi di Quick Settings untuk memindai satelit."
             }
             val cb = object : GnssStatus.Callback() {
                 override fun onStarted() {
@@ -554,7 +597,8 @@ fun GnssSatelliteTestSheet(onDismiss: () -> Unit) {
                 override fun onSatelliteStatusChanged(status: GnssStatus) {
                     val total = status.satelliteCount
                     var used = 0
-                    val map = linkedMapOf<String, Pair<Int, Int>>()
+                    val counts = linkedMapOf<String, IntArray>()
+                    val cn0Sums = linkedMapOf<String, Float>()
                     for (i in 0 until total) {
                         val isUsed = status.usedInFix(i)
                         if (isUsed) used++
@@ -568,8 +612,19 @@ fun GnssSatelliteTestSheet(onDismiss: () -> Unit) {
                             7 -> "NavIC / IRNSS"
                             else -> "Lainnya"
                         }
-                        val prev = map[cName] ?: (0 to 0)
-                        map[cName] = (prev.first + 1) to (prev.second + if (isUsed) 1 else 0)
+                        val arr = counts.getOrPut(cName) { intArrayOf(0, 0, 0) }
+                        arr[0] += 1
+                        if (isUsed) arr[1] += 1
+                        val cn0 = status.getCn0DbHz(i)
+                        if (cn0 > 0f) {
+                            cn0Sums[cName] = (cn0Sums[cName] ?: 0f) + cn0
+                            arr[2] += 1
+                        }
+                    }
+                    val map = linkedMapOf<String, Triple<Int, Int, Float>>()
+                    counts.forEach { (k, arr) ->
+                        val avgCn0 = if (arr[2] > 0) (cn0Sums[k] ?: 0f) / arr[2] else 0f
+                        map[k] = Triple(arr[0], arr[1], avgCn0)
                     }
                     inViewCount = total
                     usedInFixCount = used
@@ -579,8 +634,17 @@ fun GnssSatelliteTestSheet(onDismiss: () -> Unit) {
             }
             val locListener = android.location.LocationListener { }
             runCatching {
-                lm.registerGnssStatusCallback(cb, Handler(Looper.getMainLooper()))
-                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1500L, 0f, locListener, Looper.getMainLooper())
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    lm.registerGnssStatusCallback(ContextCompat.getMainExecutor(context), cb)
+                } else {
+                    @Suppress("DEPRECATION")
+                    lm.registerGnssStatusCallback(cb, Handler(Looper.getMainLooper()))
+                }
+                if (lm.allProviders.contains(LocationManager.GPS_PROVIDER)) {
+                    lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1500L, 0f, locListener, Looper.getMainLooper())
+                }
+            }.onFailure { e ->
+                statusText = "Gagal mengaktifkan receiver GNSS: ${e.message ?: e.javaClass.simpleName}"
             }
             onDispose {
                 runCatching {
@@ -652,7 +716,7 @@ fun GnssSatelliteTestSheet(onDismiss: () -> Unit) {
                 }
                 Text(statusText, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (constellations.isNotEmpty()) {
-                    constellations.forEach { (name, pair) ->
+                    constellations.forEach { (name, stats) ->
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = MaterialTheme.colorScheme.surfaceContainer,
@@ -663,7 +727,8 @@ fun GnssSatelliteTestSheet(onDismiss: () -> Unit) {
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(name, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                Text("${pair.first} in-view · ${pair.second} fix", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                val cn0Str = if (stats.third > 0f) String.format(Locale.US, " · %.0f dB-Hz", stats.third) else ""
+                                Text("${stats.first} terlihat · ${stats.second} fix$cn0Str", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
@@ -674,12 +739,15 @@ fun GnssSatelliteTestSheet(onDismiss: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun TouchSamplingRateDialog(onDismiss: () -> Unit) {
     var currentHz by remember { mutableIntStateOf(0) }
     var peakHz by remember { mutableIntStateOf(0) }
     var sampleCount by remember { mutableIntStateOf(0) }
     var lastPos by remember { mutableStateOf<Offset?>(null) }
+    val primaryCol = MaterialTheme.colorScheme.primary
+    val safeCol = LocalLynxSemanticColors.current.safe
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -691,7 +759,7 @@ fun TouchSamplingRateDialog(onDismiss: () -> Unit) {
                 .background(Color(0xFF0A0A0D))
                 .pointerInput(Unit) {
                     var windowStartNs = 0L
-                    var eventsInWindow = 0
+                    var samplesInWindow = 0
                     awaitPointerEventScope {
                         while (true) {
                             val ev = awaitPointerEvent()
@@ -700,20 +768,21 @@ fun TouchSamplingRateDialog(onDismiss: () -> Unit) {
                                 lastPos = first.position
                                 val now = System.nanoTime()
                                 if (windowStartNs == 0L) windowStartNs = now
-                                eventsInWindow++
-                                sampleCount++
+                                val batchSamples = 1 + first.historical.size
+                                samplesInWindow += batchSamples
+                                sampleCount += batchSamples
                                 val elapsedNs = now - windowStartNs
                                 if (elapsedNs >= 350_000_000L) {
-                                    val hz = ((eventsInWindow * 1_000_000_000.0) / elapsedNs).roundToInt()
+                                    val hz = ((samplesInWindow * 1_000_000_000.0) / elapsedNs).roundToInt()
                                     currentHz = hz
                                     if (hz > peakHz) peakHz = hz
                                     windowStartNs = now
-                                    eventsInWindow = 0
+                                    samplesInWindow = 0
                                 }
                             } else {
                                 lastPos = null
                                 windowStartNs = 0L
-                                eventsInWindow = 0
+                                samplesInWindow = 0
                             }
                         }
                     }
@@ -721,8 +790,9 @@ fun TouchSamplingRateDialog(onDismiss: () -> Unit) {
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 lastPos?.let { p ->
-                    drawCircle(Color(0xFF38BDF8).copy(alpha = 0.25f), radius = 90f, center = p)
-                    drawCircle(Color(0xFF38BDF8), radius = 90f, center = p, style = Stroke(width = 4f))
+                    drawCircle(primaryCol.copy(alpha = 0.22f), radius = 90f, center = p)
+                    drawCircle(primaryCol, radius = 90f, center = p, style = Stroke(width = 4f))
+                    drawCircle(primaryCol, radius = 10f, center = p)
                 }
             }
             Surface(
@@ -738,22 +808,22 @@ fun TouchSamplingRateDialog(onDismiss: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("Touch Sampling Rate Tester", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         Text(
                             "Live: $currentHz Hz · Puncak: $peakHz Hz · Sampel: $sampleCount",
-                            color = Color(0xFF4ADE80),
+                            color = safeCol,
                             fontSize = 12.sp,
                             fontFamily = FontFamily.Monospace
                         )
                         Text(
-                            "Gesek jari Anda cepat & memutar di layar untuk mengukur Hz",
+                            "Gesek jari cepat & memutar di layar (menghitung sampel historis IC sentuh)",
                             color = Color(0xFF9CA3AF),
                             fontSize = 11.sp
                         )
                     }
                     TextButton(onClick = onDismiss) {
-                        Text("Tutup", color = Color(0xFF38BDF8), fontWeight = FontWeight.SemiBold)
+                        Text("Tutup", color = primaryCol, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -768,9 +838,16 @@ fun CompassLevelTestSheet(onDismiss: () -> Unit) {
     var azimuthDeg by remember { mutableFloatStateOf(0f) }
     var pitchDeg by remember { mutableFloatStateOf(0f) }
     var rollDeg by remember { mutableFloatStateOf(0f) }
+    var hasCompassSensor by remember { mutableStateOf(true) }
+    var sensorHint by remember { mutableStateOf("Fusi sensor orientasi real-time") }
+    val primaryCol = MaterialTheme.colorScheme.primary
+    val safeCol = LocalLynxSemanticColors.current.safe
+    val errCol = MaterialTheme.colorScheme.error
+    val outlineCol = MaterialTheme.colorScheme.outlineVariant
 
     DisposableEffect(Unit) {
         val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        val rotVec = sm?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
         val acc = sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         val mag = sm?.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
         val gravity = FloatArray(3)
@@ -780,32 +857,63 @@ fun CompassLevelTestSheet(onDismiss: () -> Unit) {
         var hasAcc = false
         var hasMag = false
 
+        hasCompassSensor = rotVec != null || (acc != null && mag != null)
+        sensorHint = when {
+            rotVec != null -> "Rotation Vector (fusi hardware stabil)"
+            acc != null && mag != null -> "Accelerometer + Magnetometer (putar pola angka 8 jika belum akurat)"
+            acc != null -> "Magnetometer tidak tersedia — hanya Waterpass (kemiringan) yang aktif"
+            else -> "Sensor orientasi tidak tersedia di perangkat ini"
+        }
+
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
                 when (event.sensor.type) {
+                    Sensor.TYPE_ROTATION_VECTOR -> {
+                        SensorManager.getRotationMatrixFromVector(rot, event.values)
+                        SensorManager.getOrientation(rot, orient)
+                        val deg = ((Math.toDegrees(orient[0].toDouble()) + 360.0) % 360.0).toFloat()
+                        azimuthDeg = deg
+                        pitchDeg = Math.toDegrees(orient[1].toDouble()).toFloat()
+                        rollDeg = Math.toDegrees(orient[2].toDouble()).toFloat()
+                    }
                     Sensor.TYPE_ACCELEROMETER -> {
-                        System.arraycopy(event.values, 0, gravity, 0, 3)
-                        hasAcc = true
-                        val g = sqrt(gravity[0] * gravity[0] + gravity[1] * gravity[1] + gravity[2] * gravity[2]).coerceAtLeast(0.01f)
-                        pitchDeg = Math.toDegrees(atan2(gravity[1].toDouble(), gravity[2].toDouble())).toFloat()
-                        rollDeg = Math.toDegrees(atan2((-gravity[0]).toDouble(), g.toDouble())).toFloat()
+                        val alpha = 0.25f
+                        if (!hasAcc) {
+                            System.arraycopy(event.values, 0, gravity, 0, 3)
+                            hasAcc = true
+                        } else {
+                            for (i in 0..2) gravity[i] += alpha * (event.values[i] - gravity[i])
+                        }
+                        if (rotVec == null) {
+                            val g = sqrt(gravity[0] * gravity[0] + gravity[1] * gravity[1] + gravity[2] * gravity[2]).coerceAtLeast(0.01f)
+                            pitchDeg = Math.toDegrees(atan2(gravity[1].toDouble(), gravity[2].toDouble())).toFloat()
+                            rollDeg = Math.toDegrees(atan2((-gravity[0]).toDouble(), g.toDouble())).toFloat()
+                        }
                     }
                     Sensor.TYPE_MAGNETIC_FIELD -> {
-                        System.arraycopy(event.values, 0, geomag, 0, 3)
-                        hasMag = true
+                        val alpha = 0.25f
+                        if (!hasMag) {
+                            System.arraycopy(event.values, 0, geomag, 0, 3)
+                            hasMag = true
+                        } else {
+                            for (i in 0..2) geomag[i] += alpha * (event.values[i] - geomag[i])
+                        }
                     }
                 }
-                if (hasAcc && hasMag && SensorManager.getRotationMatrix(rot, null, gravity, geomag)) {
+                if (rotVec == null && hasAcc && hasMag && SensorManager.getRotationMatrix(rot, null, gravity, geomag)) {
                     SensorManager.getOrientation(rot, orient)
-                    val deg = ((Math.toDegrees(orient[0].toDouble()) + 360.0) % 360.0).toFloat()
-                    azimuthDeg = deg
+                    azimuthDeg = ((Math.toDegrees(orient[0].toDouble()) + 360.0) % 360.0).toFloat()
                 }
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }
         if (sm != null) {
-            acc?.let { sm.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI) }
-            mag?.let { sm.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI) }
+            if (rotVec != null) {
+                sm.registerListener(listener, rotVec, SensorManager.SENSOR_DELAY_UI)
+            } else {
+                acc?.let { sm.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI) }
+                mag?.let { sm.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI) }
+            }
         }
         onDispose { sm?.unregisterListener(listener) }
     }
@@ -814,6 +922,7 @@ fun CompassLevelTestSheet(onDismiss: () -> Unit) {
         val dirs = arrayOf("U (N)", "TL (NE)", "T (E)", "TG (SE)", "S (S)", "BD (SW)", "B (W)", "BL (NW)")
         dirs[((azimuthDeg + 22.5f) / 45f).toInt() % 8]
     }
+    val isLevel = abs(pitchDeg) <= 2.0f && abs(rollDeg) <= 2.0f
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -824,41 +933,84 @@ fun CompassLevelTestSheet(onDismiss: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                     Text("Kompas Digital & Waterpass", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Fusi Accelerometer + Magnetometer real-time", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(sensorHint, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TextButton(onClick = onDismiss) { Text("Tutup") }
             }
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Surface(
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(18.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh
                 ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Text("Arah Kompas", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("${azimuthDeg.roundToInt()}° $cardinal", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
+                        Canvas(modifier = Modifier.size(96.dp)) {
+                            val cx = size.width / 2f
+                            val cy = size.height / 2f
+                            val r = size.minDimension / 2f - 6f
+                            drawCircle(outlineCol, radius = r, center = Offset(cx, cy), style = Stroke(width = 2.5f))
+                            val rad = Math.toRadians((-azimuthDeg).toDouble())
+                            val nx = cx + (sin(rad) * (r - 10f)).toFloat()
+                            val ny = cy - (cos(rad) * (r - 10f)).toFloat()
+                            val sx = cx - (sin(rad) * (r - 18f)).toFloat()
+                            val sy = cy + (cos(rad) * (r - 18f)).toFloat()
+                            drawLine(errCol, Offset(cx, cy), Offset(nx, ny), strokeWidth = 6f, cap = StrokeCap.Round)
+                            drawLine(outlineCol, Offset(cx, cy), Offset(sx, sy), strokeWidth = 4f, cap = StrokeCap.Round)
+                            drawCircle(primaryCol, radius = 6f, center = Offset(cx, cy))
+                        }
+                        Text(
+                            text = if (hasCompassSensor) "${azimuthDeg.roundToInt()}° $cardinal" else "Tidak tersedia",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = FontFamily.Monospace
+                        )
                     }
                 }
                 Surface(
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(18.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh
                 ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Kemiringan (Pitch / Roll)", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            if (isLevel) "Waterpass (Datar)" else "Kemiringan (Pitch / Roll)",
+                            fontSize = 11.5.sp,
+                            color = if (isLevel) safeCol else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Canvas(modifier = Modifier.size(96.dp)) {
+                            val cx = size.width / 2f
+                            val cy = size.height / 2f
+                            val r = size.minDimension / 2f - 6f
+                            drawCircle(outlineCol, radius = r, center = Offset(cx, cy), style = Stroke(width = 2.5f))
+                            drawCircle(outlineCol.copy(alpha = 0.5f), radius = r * 0.35f, center = Offset(cx, cy), style = Stroke(width = 1.5f))
+                            val bx = (cx + (rollDeg / 45f).coerceIn(-1f, 1f) * (r - 12f))
+                            val by = (cy + (pitchDeg / 45f).coerceIn(-1f, 1f) * (r - 12f))
+                            val bCol = if (isLevel) safeCol else primaryCol
+                            drawCircle(bCol.copy(alpha = 0.32f), radius = 14f, center = Offset(bx, by))
+                            drawCircle(bCol, radius = 9f, center = Offset(bx, by))
+                        }
                         Text(
                             String.format(Locale.US, "%.1f° / %.1f°", pitchDeg, rollDeg),
-                            fontSize = 16.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             fontFamily = FontFamily.Monospace
                         )
@@ -876,6 +1028,9 @@ fun CompassLevelTestSheet(onDismiss: () -> Unit) {
 fun MicEarpieceKeysTestSheet(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val focusRequester = remember { FocusRequester() }
+    val semantic = LocalLynxSemanticColors.current
+
     var hasMicPerm by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -883,22 +1038,42 @@ fun MicEarpieceKeysTestSheet(onDismiss: () -> Unit) {
     }
     var micRunning by remember { mutableStateOf(false) }
     var micDb by remember { mutableStateOf("— dB") }
+    var micLevel by remember { mutableFloatStateOf(0f) }
+    var micError by remember { mutableStateOf<String?>(null) }
     var earpiecePlaying by remember { mutableStateOf(false) }
     var volUpCount by remember { mutableIntStateOf(0) }
     var volDownCount by remember { mutableIntStateOf(0) }
+    var lastKeyPressed by remember { mutableStateOf("Tekan tombol Vol+ atau Vol- sekarang") }
 
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hasMicPerm = granted
+        if (!granted) micError = "Izin mikrofon ditolak."
+    }
+
+    LaunchedEffect(Unit) {
+        runCatching { focusRequester.requestFocus() }
     }
 
     LaunchedEffect(micRunning, hasMicPerm) {
-        if (!micRunning || !hasMicPerm) return@LaunchedEffect
-        kotlinx.coroutines.withContext(Dispatchers.IO) {
+        if (!micRunning || !hasMicPerm) {
+            micLevel = 0f
+            return@LaunchedEffect
+        }
+        micError = null
+        withContext(Dispatchers.IO) {
             val sr = 16000
             val bufSize = AudioRecord.getMinBufferSize(sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(2048)
             val rec = runCatching {
                 AudioRecord(MediaRecorder.AudioSource.MIC, sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufSize)
-            }.getOrNull() ?: return@withContext
+            }.getOrNull()
+            if (rec == null || rec.state != AudioRecord.STATE_INITIALIZED) {
+                runCatching { rec?.release() }
+                withContext(Dispatchers.Main) {
+                    micError = "Mikrofon gagal diinisialisasi (mungkin sedang dipakai aplikasi lain)."
+                    micRunning = false
+                }
+                return@withContext
+            }
             val buf = ShortArray(bufSize / 2)
             try {
                 rec.startRecording()
@@ -911,9 +1086,19 @@ fun MicEarpieceKeysTestSheet(onDismiss: () -> Unit) {
                             sum += v * v
                         }
                         val rms = sqrt(sum / read).coerceAtLeast(1.0)
-                        val db = 20.0 * log10(rms / 32768.0) + 90.0
-                        micDb = String.format(Locale.US, "%.1f dB", db.coerceIn(0.0, 110.0))
+                        val db = (20.0 * log10(rms / 32768.0) + 90.0).coerceIn(0.0, 110.0)
+                        val norm = ((db - 20.0) / 75.0).toFloat().coerceIn(0f, 1f)
+                        val formatted = String.format(Locale.US, "%.1f dB", db)
+                        withContext(Dispatchers.Main) {
+                            micDb = formatted
+                            micLevel = norm
+                        }
                     }
+                }
+            } catch (e: Throwable) {
+                withContext(Dispatchers.Main) {
+                    micError = "Error mikrofon: ${e.message ?: e.javaClass.simpleName}"
+                    micRunning = false
                 }
             } finally {
                 runCatching { rec.stop(); rec.release() }
@@ -929,11 +1114,21 @@ fun MicEarpieceKeysTestSheet(onDismiss: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .focusRequester(focusRequester)
+                .focusable()
                 .onPreviewKeyEvent { ev ->
                     if (ev.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
                         when (ev.nativeKeyEvent.keyCode) {
-                            KeyEvent.KEYCODE_VOLUME_UP -> { volUpCount++; true }
-                            KeyEvent.KEYCODE_VOLUME_DOWN -> { volDownCount++; true }
+                            KeyEvent.KEYCODE_VOLUME_UP -> {
+                                volUpCount++
+                                lastKeyPressed = "Terdeteksi: Volume Up ✓"
+                                true
+                            }
+                            KeyEvent.KEYCODE_VOLUME_DOWN -> {
+                                volDownCount++
+                                lastKeyPressed = "Terdeteksi: Volume Down ✓"
+                                true
+                            }
                             else -> false
                         }
                     } else false
@@ -946,72 +1141,134 @@ fun MicEarpieceKeysTestSheet(onDismiss: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                     Text("Mikrofon, Earpiece & Tombol", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     Text("Uji dB mikrofon, speaker telinga, & tombol Volume", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TextButton(onClick = { micRunning = false; onDismiss() }) { Text("Tutup") }
             }
 
-            // Mic meter
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column {
-                        Text("Level Mikrofon Live", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(micDb, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
-                    }
-                    Button(
-                        onClick = {
-                            if (!hasMicPerm) permLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                            else micRunning = !micRunning
-                        },
-                        shape = CircleShape
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(if (!hasMicPerm) "Izin Mic" else if (micRunning) "Stop" else "Uji Mic", fontSize = 12.sp)
+                        Column {
+                            Text("Level Mikrofon Live", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(micDb, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
+                        }
+                        Button(
+                            onClick = {
+                                if (!hasMicPerm) permLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                else micRunning = !micRunning
+                                runCatching { focusRequester.requestFocus() }
+                            },
+                            shape = CircleShape
+                        ) {
+                            Text(if (!hasMicPerm) "Izin Mic" else if (micRunning) "Stop" else "Uji Mic", fontSize = 12.sp)
+                        }
+                    }
+                    LinearProgressIndicator(
+                        progress = { micLevel },
+                        modifier = Modifier.fillMaxWidth().height(6.dp),
+                        color = when {
+                            micLevel > 0.8f -> MaterialTheme.colorScheme.error
+                            micLevel > 0.5f -> semantic.warn
+                            else -> semantic.safe
+                        },
+                        trackColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                    )
+                    if (!micError.isNullOrBlank()) {
+                        Text(micError!!, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
 
-            // Earpiece test
             FilledTonalButton(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !earpiecePlaying,
                 onClick = {
                     earpiecePlaying = true
-                    scope.launch(Dispatchers.IO) {
+                    runCatching { focusRequester.requestFocus() }
+                    scope.launch {
                         try {
-                            playEarpieceTone()
+                            withContext(Dispatchers.IO) { playEarpieceTone(context) }
                         } finally {
                             earpiecePlaying = false
                         }
                     }
                 }
             ) {
-                Text(if (earpiecePlaying) "Memutar nada di Earpiece..." else "Uji Speaker Telinga (Earpiece · 660 Hz)")
+                Text(if (earpiecePlaying) "Memutar nada di Earpiece (dekatkan ke telinga)..." else "Uji Speaker Telinga (Earpiece · 660 Hz)")
             }
 
-            // Physical Volume keys
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { runCatching { focusRequester.requestFocus() } }
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Tes Tombol Fisik (Tekan Vol+ / Vol- sekarang)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        "Volume Up: ${volUpCount}×  ·  Volume Down: ${volDownCount}×",
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        fontFamily = FontFamily.Monospace
-                    )
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(lastKeyPressed, fontSize = 12.sp, color = if (volUpCount > 0 || volDownCount > 0) semantic.safe else MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (volUpCount > 0 || volDownCount > 0) {
+                            Text(
+                                text = "Reset",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.clickable {
+                                    volUpCount = 0
+                                    volDownCount = 0
+                                    lastKeyPressed = "Tekan tombol Vol+ atau Vol- sekarang"
+                                }
+                            )
+                        }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (volUpCount > 0) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer
+                        ) {
+                            Text(
+                                text = "Vol + : ${volUpCount}×",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                fontFamily = FontFamily.Monospace,
+                                color = if (volUpCount > 0) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                            )
+                        }
+                        Surface(
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (volDownCount > 0) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer
+                        ) {
+                            Text(
+                                text = "Vol − : ${volDownCount}×",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                fontFamily = FontFamily.Monospace,
+                                color = if (volDownCount > 0) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                            )
+                        }
+                    }
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -1019,14 +1276,28 @@ fun MicEarpieceKeysTestSheet(onDismiss: () -> Unit) {
     }
 }
 
-private fun playEarpieceTone() {
+private fun playEarpieceTone(context: Context) {
     val sampleRate = 44100
     val numFrames = sampleRate // 1 sec
     val pcm = ShortArray(numFrames)
     for (i in 0 until numFrames) {
-        pcm[i] = (sin(2.0 * PI * 660.0 * i / sampleRate) * 10000.0).toInt().toShort()
+        val env = when {
+            i < 1000 -> i / 1000.0
+            i > numFrames - 1000 -> (numFrames - i) / 1000.0
+            else -> 1.0
+        }
+        pcm[i] = (sin(2.0 * PI * 660.0 * i / sampleRate) * 16000.0 * env).toInt().toShort()
     }
+    val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    val prevMode = am?.mode ?: AudioManager.MODE_NORMAL
+    @Suppress("DEPRECATION")
+    val prevSpeaker = am?.isSpeakerphoneOn ?: false
     runCatching {
+        if (am != null) {
+            am.mode = AudioManager.MODE_IN_COMMUNICATION
+            @Suppress("DEPRECATION")
+            am.isSpeakerphoneOn = false
+        }
         val minBuf = AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(pcm.size * 2)
         val track = AudioTrack.Builder()
             .setAudioAttributes(
@@ -1045,10 +1316,24 @@ private fun playEarpieceTone() {
             .setBufferSizeInBytes(minBuf)
             .setTransferMode(AudioTrack.MODE_STATIC)
             .build()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && am != null) {
+            val earpiece = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+                .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE }
+            if (earpiece != null) {
+                track.preferredDevice = earpiece
+            }
+        }
         track.write(pcm, 0, pcm.size)
         track.play()
         Thread.sleep(1050L)
         track.stop()
         track.release()
+    }
+    runCatching {
+        if (am != null) {
+            @Suppress("DEPRECATION")
+            am.isSpeakerphoneOn = prevSpeaker
+            am.mode = prevMode
+        }
     }
 }

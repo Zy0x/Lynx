@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.feature.deviceinfo.model.AppDetailPayload
@@ -145,8 +146,8 @@ internal fun LazyListScope.appsInspectorTabItems(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 val filters = listOf(
-                    "User ($userCnt)" to 0,
-                    "System ($sysCnt)" to 1,
+                    "Pengguna ($userCnt)" to 0,
+                    "Sistem ($sysCnt)" to 1,
                     "Nonaktif ($disCnt)" to 2,
                     "Semua (${apps.size})" to 3
                 )
@@ -156,23 +157,6 @@ internal fun LazyListScope.appsInspectorTabItems(
                         selected = filterMode == mode,
                         onClick = { onFilterChange(mode) },
                         label = { Text(lbl, fontSize = 12.sp) }
-                    )
-                }
-            }
-        }
-
-        item(key = "apps_sort_row") {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                val sorts = listOf("A–Z" to 0, "Terbaru" to 1, "Ukuran" to 2, "Target SDK" to 3)
-                items(sorts.size) { idx ->
-                    val (lbl, mode) = sorts[idx]
-                    FilterChip(
-                        selected = sortMode == mode,
-                        onClick = { onSortChange(mode) },
-                        label = { Text("Urut: $lbl", fontSize = 11.5.sp) }
                     )
                 }
             }
@@ -204,7 +188,38 @@ internal fun LazyListScope.appsInspectorTabItems(
         .toList()
 
     item(key = "apps_hdr") {
-        M3SectionHeader("Daftar Aplikasi (${filtered.size} paket · Ketuk untuk Detail)")
+        val sortLabels = remember { listOf("A–Z", "Terbaru", "Ukuran", "Target SDK") }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "Daftar Aplikasi (${filtered.size})",
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            if (globalQuery.isBlank()) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable { onSortChange((sortMode + 1) % sortLabels.size) }
+                ) {
+                    Text(
+                        text = "Urut: ${sortLabels[sortMode.coerceIn(0, sortLabels.lastIndex)]}",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
+            }
+        }
     }
 
     items(filtered.size, key = { i -> "app_${filtered[i].packageName}" }) { i ->
@@ -238,21 +253,24 @@ internal fun LazyListScope.appsInspectorTabItems(
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = app.packageName,
                         fontSize = 11.5.sp,
                         fontFamily = FontFamily.Monospace,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     val meta = "v${app.versionName} · API ${app.targetSdk} · ${app.primaryAbi} · ${app.apkSizeReadable}"
                     Text(
                         text = meta,
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Icon(

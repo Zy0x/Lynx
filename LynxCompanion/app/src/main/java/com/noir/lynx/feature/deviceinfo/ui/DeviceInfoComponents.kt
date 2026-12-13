@@ -60,15 +60,39 @@ fun copyToClipboard(context: Context, label: String, value: String, onCopied: (S
 }
 
 @Composable
-fun M3SectionHeader(title: String, modifier: Modifier = Modifier) {
-    Text(
-        text = title,
-        fontSize = 12.5.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.primary,
-        letterSpacing = 0.2.sp,
-        modifier = modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 8.dp)
-    )
+fun M3SectionHeader(
+    title: String,
+    badge: String? = null,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = title,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+            letterSpacing = 0.2.sp,
+            modifier = Modifier.weight(1f, fill = false)
+        )
+        if (!badge.isNullOrBlank()) {
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = badge,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
+            )
+        }
+    }
 }
 
 /**
@@ -156,6 +180,7 @@ fun M3AtomicSpecRow(
                         fontFamily = if (mono || isMasked) FontFamily.Monospace else FontFamily.Default,
                         color = when {
                             isMasked -> MaterialTheme.colorScheme.onSurfaceVariant
+                            safeVal == "—" -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.52f)
                             isDanger -> MaterialTheme.colorScheme.error
                             else -> MaterialTheme.colorScheme.onSurface
                         },
@@ -207,6 +232,7 @@ fun M3AtomicSpecRow(
                     fontFamily = if (mono || isMasked) FontFamily.Monospace else FontFamily.Default,
                     color = when {
                         isMasked -> MaterialTheme.colorScheme.onSurfaceVariant
+                        safeVal == "—" -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.52f)
                         isDanger -> MaterialTheme.colorScheme.error
                         else -> MaterialTheme.colorScheme.onSurface
                     },
