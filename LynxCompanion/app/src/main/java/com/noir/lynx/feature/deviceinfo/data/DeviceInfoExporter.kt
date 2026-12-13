@@ -287,9 +287,16 @@ object DeviceInfoExporter {
                     }
                 })
                 put("physicalMounts", JSONArray().apply {
-                    pm.mounts.filter { it.isPhysical }.forEach { mt ->
+                    val primaryMounts = pm.mounts.filter {
+                        it.isPhysical && !it.mountPoint.contains("/data_mirror/") &&
+                            !it.mountPoint.endsWith(".so") && !it.mountPoint.endsWith(".jar") &&
+                            !it.mountPoint.endsWith(".apk") && !it.mountPoint.endsWith(".odex") &&
+                            !it.mountPoint.startsWith("/system/lib") && !it.mountPoint.startsWith("/vendor/lib")
+                    }.distinctBy { it.mountPoint }
+                    primaryMounts.forEach { mt ->
                         put(JSONObject().put("mountPoint", mt.mountPoint).put("fsType", mt.fsType).put("access", mt.accessMode).put("source", mt.source).put("flags", mt.flags))
                     }
+                    put(JSONObject().put("overlayBindMountsSkipped", (pm.mounts.count { it.isPhysical } - primaryMounts.size).coerceAtLeast(0)))
                 })
             })
 
@@ -672,10 +679,18 @@ object DeviceInfoExporter {
                 appendLine("\n### Dynamic super Breakdown")
                 pm.superBreakdown.forEach { appendLine("- `${it.label}`: ${it.value} (${it.tag})") }
             }
-            val physMounts = pm.mounts.filter { it.isPhysical }
-            if (physMounts.isNotEmpty()) {
-                appendLine("\n### Mount Points Fisik (${physMounts.size})")
-                physMounts.forEach { mt ->
+            val allPhys = pm.mounts.filter { it.isPhysical }
+            val primaryMounts = allPhys.filter {
+                !it.mountPoint.contains("/data_mirror/") &&
+                    !it.mountPoint.endsWith(".so") && !it.mountPoint.endsWith(".jar") &&
+                    !it.mountPoint.endsWith(".apk") && !it.mountPoint.endsWith(".odex") &&
+                    !it.mountPoint.startsWith("/system/lib") && !it.mountPoint.startsWith("/vendor/lib")
+            }.distinctBy { it.mountPoint }
+            if (primaryMounts.isNotEmpty()) {
+                val extraOverlay = (allPhys.size - primaryMounts.size).coerceAtLeast(0)
+                val suffix = if (extraOverlay > 0) " · +$extraOverlay bind/overlay library" else ""
+                appendLine("\n### Mount Points Fisik (${primaryMounts.size}$suffix)")
+                primaryMounts.forEach { mt ->
                     appendLine("- `${mt.mountPoint}` (${mt.fsType.uppercase()}, ${mt.accessMode}) ← `${mt.source}`")
                 }
             }

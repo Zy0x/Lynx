@@ -520,7 +520,7 @@ object SocAndMemoryProbe {
         // Single batched root read for DRAM, ZRAM, UFS/eMMC, Queue, Health, & SCSI (18x fewer shell round-trips)
         val mb = DeviceInfoShell.execBatch(
             mapOf(
-                "dram" to "for p in /proc/AllHWList/draminfo /proc/ddr_info /proc/devinfo/ddr_type /proc/device-tree/memory/ddr_device_type /proc/device-tree/dram/dram_type; do [ -r \"\$p\" ] && v=\$(cat \"\$p\" 2>/dev/null | tr '\\0\\n' '  ') && [ -n \"\$v\" ] && echo \"\$p|\$v\" && break; done",
+                "dram" to "for p in /proc/AllHWList/draminfo /proc/ddr_info /proc/devinfo/ddr_type /proc/device-tree/memory/ddr_device_type /proc/device-tree/dram/dram_type; do [ -r \"\$p\" ] && v=\$(cat \"\$p\" 2>/dev/null | tr '\\000\\012' '  ') && [ -n \"\$v\" ] && echo \"\$p|\$v\" && break; done",
                 "zram_disk" to "cat /sys/block/zram0/disksize 2>/dev/null",
                 "zram_algo" to "cat /sys/block/zram0/comp_algorithm 2>/dev/null",
                 "zram_mm" to "cat /sys/block/zram0/mm_stat 2>/dev/null",

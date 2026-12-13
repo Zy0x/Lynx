@@ -40,31 +40,50 @@ object KernelTuningDumpProbe {
 
     fun probeAll(): List<KernelTuningSection> {
         val helper = """
+_old_ifs="${'$'}IFS"
+_ws_ifs=$(printf ' \n\r\tx')
+_ws_ifs="${'$'}{_ws_ifs%x}"
 is_unsafe_node() {
-  _bn=$(basename "${'$'}1")
+  _bn="${'$'}{1##*/}"
   case "${'$'}_bn" in
-    uevent|modalias|driver|subsystem|power|of_node|wakeup*|device|wait|reset|coredump|trace*|raw*|firmware*|kmsg*|event*|set_*|*_set|get_sspm_*|*_sspm*|*_write*|*_cmd*|*_trigger*|*_ctl*|*_test*|*_dump*)
+    uevent|modalias|driver|subsystem|power|of_node|wakeup*|device|wait|reset|coredump|trace*|raw*|firmware*|kmsg*|event*|set_*|*_set|get_sspm_*|*_sspm*|*_write*|*_cmd*|*_trigger*|*_ctl*|*_test*|*_dump*|*snapshot*|*fifo*|*ring*)
       return 0
       ;;
   esac
   return 1
 }
+norm_print() {
+  _np_path="${'$'}1"
+  _np_mode="${'$'}2"
+  _np_raw="${'$'}3"
+  [ -n "${'$'}_np_raw" ] || return
+  IFS="${'$'}_ws_ifs"
+  set -f
+  set -- ${'$'}_np_raw
+  IFS="${'$'}_old_ifs"
+  set +f
+  [ "${'$'}#" -gt 0 ] && printf '%s\t%s\t%s\n' "${'$'}_np_path" "${'$'}_np_mode" "${'$'}*"
+}
 safe_read() {
   _sr_p="${'$'}1"
   _sr_n="${'$'}{2:-240}"
-  if command -v timeout >/dev/null 2>&1; then
-    timeout 1 head -c "${'$'}_sr_n" "${'$'}_sr_p" 2>/dev/null
-  else
-    head -c "${'$'}_sr_n" "${'$'}_sr_p" 2>/dev/null
-  fi
+  case "${'$'}_sr_p" in
+    /proc/*|/sys/kernel/debug/*)
+      if command -v timeout >/dev/null 2>&1; then
+        timeout 1 head -c "${'$'}_sr_n" "${'$'}_sr_p" 2>/dev/null
+        return
+      fi
+      ;;
+  esac
+  head -c "${'$'}_sr_n" "${'$'}_sr_p" 2>/dev/null
 }
 dump_f() {
   for p in "$@"; do
     [ -f "${'$'}p" ] && [ -r "${'$'}p" ] || continue
     is_unsafe_node "${'$'}p" && continue
     m="RO"; [ -w "${'$'}p" ] && m="RW"
-    v=$(safe_read "${'$'}p" 260 | tr '\0\r\n' '   ' | sed 's/  */ /g; s/^ //; s/ $//')
-    [ -n "${'$'}v" ] && printf '%s\t%s\t%s\n' "${'$'}p" "${'$'}m" "${'$'}v"
+    v=$(safe_read "${'$'}p" 260)
+    norm_print "${'$'}p" "${'$'}m" "${'$'}v"
   done
 }
 dump_dir() {
@@ -75,8 +94,8 @@ dump_dir() {
     [ -f "${'$'}_f" ] && [ -r "${'$'}_f" ] || continue
     is_unsafe_node "${'$'}_f" && continue
     _m="RO"; [ -w "${'$'}_f" ] && _m="RW"
-    _v=$(safe_read "${'$'}_f" 240 | tr '\0\r\n' '   ' | sed 's/  */ /g; s/^ //; s/ $//')
-    [ -n "${'$'}_v" ] && printf '%s\t%s\t%s\n' "${'$'}_f" "${'$'}_m" "${'$'}_v"
+    _v=$(safe_read "${'$'}_f" 240)
+    norm_print "${'$'}_f" "${'$'}_m" "${'$'}v"
     _c=$((_c + 1))
     [ "${'$'}_c" -ge "${'$'}_lim" ] && break
   done
@@ -123,6 +142,7 @@ $helper
 for c in /sys/devices/system/cpu/cpu[0-9]*; do
   [ -d "${'$'}c" ] || continue
   cid=$(cat "${'$'}c/topology/cluster_id" 2>/dev/null)
+  [ -z "${'$'}cid" ] && cid=$(cat "${'$'}c/topology/cluster_cpus_list" 2>/dev/null)
   pkg=$(cat "${'$'}c/topology/physical_package_id" 2>/dev/null)
   cap=$(cat "${'$'}c/cpu_capacity" 2>/dev/null)
   tc=$(cat "${'$'}c/thermal_throttle/core_throttle_count" 2>/dev/null)
@@ -187,7 +207,7 @@ done
 for pc in /sys/devices/virtual/powercap/* /sys/devices/virtual/powercap/*/*; do
   [ -d "${'$'}pc" ] && dump_f "${'$'}pc/name" "${'$'}pc/enabled" "${'$'}pc/constraint_0_power_limit_uw" "${'$'}pc/max_energy_range_uj"
 done
-dz=$(dumpsys deviceidle enabled 2>/dev/null | tr '\r\n' ' ')
+dz=$(timeout 2 dumpsys deviceidle enabled 2>/dev/null | tr '\012\015' '  ')
 [ -n "${'$'}dz" ] && printf 'dumpsys:deviceidle/enabled\tRO\t%s\n' "${'$'}dz"
 """.trimIndent(),
 
@@ -198,8 +218,8 @@ for sub in /proc/cm_mgr/* /proc/perfmgr/* /proc/perfmgr/boost_ctrl/* /proc/perfm
   [ -f "${'$'}sub" ] && [ -r "${'$'}sub" ] || continue
   is_unsafe_node "${'$'}sub" && continue
   m="RO"; [ -w "${'$'}sub" ] && m="RW"
-  v=$(safe_read "${'$'}sub" 220 | tr '\0\r\n' '   ' | sed 's/  */ /g; s/^ //; s/ $//')
-  [ -n "${'$'}v" ] && printf '%s\t%s\t%s\n' "${'$'}sub" "${'$'}m" "${'$'}v"
+  v=$(safe_read "${'$'}sub" 220)
+  norm_print "${'$'}sub" "${'$'}m" "${'$'}v"
 done
 """.trimIndent(),
 
@@ -248,7 +268,7 @@ $helper
 dump_f /proc/sys/net/ipv4/tcp_congestion_control /proc/sys/net/ipv4/tcp_available_congestion_control /proc/sys/net/ipv4/tcp_fastopen /proc/sys/net/ipv4/tcp_ecn /proc/sys/net/ipv4/tcp_low_latency /proc/sys/net/ipv4/tcp_timestamps /proc/sys/net/ipv4/tcp_sack /proc/sys/net/ipv4/tcp_tw_reuse /proc/sys/net/ipv4/tcp_rmem /proc/sys/net/ipv4/tcp_wmem /proc/sys/net/ipv4/tcp_slow_start_after_idle /proc/sys/net/core/default_qdisc /proc/sys/net/core/rmem_max /proc/sys/net/core/wmem_max /proc/sys/net/core/rmem_default /proc/sys/net/core/wmem_default /proc/sys/net/core/netdev_max_backlog /sys/module/wlan/parameters/* /sys/module/qca_cld3_wlan/parameters/* /sys/module/mtk_wmt_drv/parameters/*
 for wcfg in /vendor/firmware/wifi.cfg /vendor/etc/wifi/WCNSS_qcom_cfg.ini; do
   [ -r "${'$'}wcfg" ] || continue
-  flags=$(grep -E '^(gChannelBondingMode|gEnableBmps|gEnableImps|gEnableSuspend|BandWidth|TxPwr)' "${'$'}wcfg" 2>/dev/null | head -n 12 | tr '\r\n' ' ; ')
+  flags=$(grep -E '^(gChannelBondingMode|gEnableBmps|gEnableImps|gEnableSuspend|BandWidth|TxPwr)' "${'$'}wcfg" 2>/dev/null | head -n 12 | tr '\012\015' '; ')
   printf '%s\tRO\texists (%s)\n' "${'$'}wcfg" "${'$'}{flags:-readable}"
 done
 """.trimIndent(),
@@ -261,8 +281,8 @@ for psu in /sys/class/power_supply/*; do
     [ -f "${'$'}attr" ] && [ -r "${'$'}attr" ] || continue
     is_unsafe_node "${'$'}attr" && continue
     m="RO"; [ -w "${'$'}attr" ] && m="RW"
-    v=$(safe_read "${'$'}attr" 200 | tr '\0\r\n' '   ' | sed 's/  */ /g; s/^ //; s/ $//')
-    [ -n "${'$'}v" ] && printf '%s\t%s\t%s\n' "${'$'}attr" "${'$'}m" "${'$'}v"
+    v=$(safe_read "${'$'}attr" 200)
+    norm_print "${'$'}attr" "${'$'}m" "${'$'}v"
   done
 done
 """.trimIndent(),
@@ -272,8 +292,8 @@ $helper
 if [ -d /sys/kernel/debug/pmic-votable ]; then
   for vd in /sys/kernel/debug/pmic-votable/*; do
     [ -f "${'$'}vd/status" ] && [ -r "${'$'}vd/status" ] || continue
-    v=$(safe_read "${'$'}vd/status" 360 | tr '\0\r\n' '   ' | sed 's/  */ /g; s/^ //; s/ $//')
-    [ -n "${'$'}v" ] && printf '%s/status\tRO\t%s\n' "${'$'}vd" "${'$'}v"
+    v=$(safe_read "${'$'}vd/status" 360)
+    norm_print "${'$'}vd/status" "RO" "${'$'}v"
   done
 fi
 dump_f /sys/module/qti_battery_charger/parameters/* /sys/module/qpnp_smb5/parameters/* /sys/module/smb139x/parameters/* /sys/module/smb_lib/parameters/* /sys/module/mmi_charger/parameters/* /sys/class/thermal/thermal_message/*
@@ -294,7 +314,7 @@ for cd in /sys/class/*; do
     ;;
   esac
 done
-for kd in /sys/kernel/* /proc/*; do
+for kd in /sys/kernel/*; do
   [ -d "${'$'}kd" ] || continue
   bn=$(basename "${'$'}kd" | tr '[:upper:]' '[:lower:]')
   case "${'$'}bn" in
@@ -370,15 +390,15 @@ for th in /proc/driver/thermal/* /proc/mtktz/* /sys/module/msm_thermal/parameter
   [ -f "${'$'}th" ] && [ -r "${'$'}th" ] || continue
   is_unsafe_node "${'$'}th" && continue
   w="RO"; [ -w "${'$'}th" ] && w="RW"
-  v=$(safe_read "${'$'}th" 200 | tr '\0\r\n' '   ' | sed 's/  */ /g; s/^ //; s/ $//')
-  [ -n "${'$'}v" ] && printf '%s\t%s\t%s\n' "${'$'}th" "${'$'}w" "${'$'}v"
+  v=$(safe_read "${'$'}th" 200)
+  norm_print "${'$'}th" "${'$'}w" "${'$'}v"
 done
 # 5. Android ThermalService OS status & HAL VINTF
-dumpsys thermalservice 2>/dev/null | grep -iE 'ThermalStatus|Headroom|Temperature\{|CoolingDevice\{|HAL' | head -n 35 | while read -r l; do
+timeout 2 dumpsys thermalservice 2>/dev/null | grep -iE 'ThermalStatus|Headroom|Temperature\{|CoolingDevice\{|HAL' | head -n 35 | while read -r l; do
   [ -n "${'$'}l" ] && printf 'dumpsys:thermalservice\tRO\t%s\n' "${'$'}l"
 done
 grep -iE 'android\.hardware\.(power|thermal)' /vendor/etc/vintf/manifest*.xml /vendor/etc/vintf/manifest/*.xml 2>/dev/null | head -n 16 | while read -r l; do
-  hl=$(echo "${'$'}l" | tr -d ' \t\r\n' | head -c 180)
+  hl=$(echo "${'$'}l" | tr -d ' \t\012\015' | head -c 180)
   [ -n "${'$'}hl" ] && printf 'vintf:hal\tRO\t%s\n' "${'$'}hl"
 done
 """.trimIndent(),
@@ -397,10 +417,10 @@ for dd in /sys/class/leds/lcd-backlight /sys/class/backlight/* /sys/devices/plat
   [ -d "${'$'}dd" ] && dump_dir "${'$'}dd" 25
 done
 dump_f /proc/mtk_disp* /proc/mtk_fb* /sys/class/leds/vibrator/vmax_mv /sys/class/leds/vibrator/gain /sys/class/leds/vibrator/f0 /sys/class/leds/vibrator/rtp /sys/class/leds/vibrator/duration
-dumpsys SurfaceFlinger 2>/dev/null | grep -iE 'app phase|sf phase|VSYNC|refresh-rate|HWC|activeConfig|wide-color' | head -n 14 | while read -r l; do
+timeout 2 dumpsys SurfaceFlinger 2>/dev/null | grep -iE 'app phase|sf phase|VSYNC|refresh-rate|HWC|activeConfig|wide-color' | head -n 14 | while read -r l; do
   [ -n "${'$'}l" ] && printf 'dumpsys:SurfaceFlinger\tRO\t%s\n' "${'$'}l"
 done
-dumpsys game 2>/dev/null | head -n 20 | while read -r l; do
+timeout 2 dumpsys game 2>/dev/null | head -n 20 | while read -r l; do
   [ -n "${'$'}l" ] && printf 'dumpsys:game\tRO\t%s\n' "${'$'}l"
 done
 """.trimIndent(),
@@ -432,7 +452,7 @@ for k in peak_refresh_rate min_refresh_rate; do
   [ -n "${'$'}v" ] && [ "${'$'}v" != "null" ] && printf 'settings:system/%s\tRW\t%s\n' "${'$'}k" "${'$'}v"
 done
 for ns in runtime_native activity_manager game_overlay lmkd; do
-  device_config list "${'$'}ns" 2>/dev/null | head -n 18 | while read -r dc; do
+  timeout 2 device_config list "${'$'}ns" 2>/dev/null | head -n 18 | while read -r dc; do
     [ -n "${'$'}dc" ] && printf 'device_config:%s/%s\tRW\t%s\n' "${'$'}ns" "${'$'}{dc%%=*}" "${'$'}{dc#*=}"
   done
 done
@@ -442,7 +462,7 @@ done
 for cfg in /vendor/etc/thermal* /vendor/etc/.tp/* /odm/etc/thermal* /vendor/etc/powerhint* /vendor/etc/perf/* /vendor/etc/mtk_power_applist.xml /vendor/etc/power_app_cfg.xml /vendor/etc/powerscntbl.xml /vendor/etc/powercontable.xml; do
   [ -f "${'$'}cfg" ] || continue
   sz=$(wc -c < "${'$'}cfg" 2>/dev/null | tr -d ' ')
-  snip=$(grep -ivE '^[[:space:]]*(#|<!--|${'$'})' "${'$'}cfg" 2>/dev/null | head -n 4 | tr '\r\n' ' ; ' | head -c 200)
+  snip=$(grep -ivE '^[[:space:]]*(#|<!--|${'$'})' "${'$'}cfg" 2>/dev/null | head -n 4 | tr '\012\015' '; ' | head -c 200)
   printf '%s\tRO\t%s bytes | %s\n' "${'$'}cfg" "${'$'}{sz:-?}" "${'$'}{snip:-binary/empty}"
 done
 """.trimIndent(),
@@ -461,14 +481,8 @@ for kd in /sys/kernel/*; do
     [ -d "${'$'}sub" ] && dump_dir "${'$'}sub" 20
   done
 done
-for pd in /proc/*; do
-  [ -d "${'$'}pd" ] || continue
-  bn=$(basename "${'$'}pd" | tr '[:upper:]' '[:lower:]')
-  case "${'$'}bn" in
-    *ppm*|*cpufreq*|*gpufreq*|*ged*|*perfmgr*|*cm_mgr*|*mtk*|*tz*|*thermal*|*chg*|*batt*|*touch*|*tp_*|*disp*|*game*|*sched*|*walt*|*boost*|*lpm*|*tran*)
-      dump_dir "${'$'}pd" 30
-    ;;
-  esac
+for pd in /proc/lynx /proc/ppm /proc/cpufreq /proc/gpufreq /proc/gpufreqv2 /proc/ged /proc/perfmgr /proc/cm_mgr /proc/mtk_lpm; do
+  [ -d "${'$'}pd" ] && dump_dir "${'$'}pd" 30
 done
 for md in /sys/module/*; do
   [ -d "${'$'}md/parameters" ] || continue
