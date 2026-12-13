@@ -2692,9 +2692,20 @@ impl DaemonRunner {
             || lower.contains("bluetooth-service")
     }
 
+    pub(crate) fn is_bt_critical_audio_thread(comm: &str) -> bool {
+        let lower = comm.trim().to_ascii_lowercase();
+        lower.starts_with("bt_a2dp_")
+            || lower == "bt_main_thread"
+            || lower == "bt_stack_manage"
+            || lower.starts_with("bt_audio_")
+            || lower.starts_with("btif_a2dp")
+            || lower == "audioporteventh"
+            || lower.starts_with("media_worker")
+    }
+
     pub(crate) fn should_clamp_ble_scan_duty(window_ms: Option<u32>, interval_ms: Option<u32>) -> bool {
-        window_ms.map(|w| w > 60 || w < 35).unwrap_or(false)
-            || interval_ms.map(|i| i < 1800 || i > 2560).unwrap_or(false)
+        window_ms.map(|w| w > 40 || w < 35).unwrap_or(false)
+            || interval_ms.map(|i| i < 2400 || i > 2560).unwrap_or(false)
     }
 
     pub(crate) fn parse_bt_irq_ids_from_interrupts(interrupts_content: &str) -> Vec<u32> {
@@ -2741,7 +2752,11 @@ impl DaemonRunner {
                     continue;
                 };
                 let clean = cmd.replace('\0', " ");
-                if !Self::is_bt_hal_cmdline(&clean) {
+                let clean_trimmed = clean.trim();
+                let is_bt_hal = Self::is_bt_hal_cmdline(clean_trimmed);
+                let is_bt_app = clean_trimmed == "com.android.bluetooth"
+                    || clean_trimmed.starts_with("com.android.bluetooth ");
+                if !is_bt_hal && !is_bt_app {
                     continue;
                 }
 
@@ -2769,14 +2784,21 @@ impl DaemonRunner {
                         .and_then(|n| n.to_str())
                         .and_then(|s| s.parse::<u32>().ok())
                     {
+                        if is_bt_app {
+                            let comm = std::fs::read_to_string(t_path.join("comm")).unwrap_or_default();
+                            if !Self::is_bt_critical_audio_thread(&comm) {
+                                continue;
+                            }
+                        }
+                        let target_nice = if is_bt_app { -14 } else { -10 };
                         let cur_nice = std::fs::read_to_string(t_path.join("stat"))
                             .ok()
                             .and_then(|s| Self::parse_proc_stat_nice(&s))
                             .unwrap_or(0);
-                        if cur_nice > -10 {
+                        if cur_nice > target_nice {
                             #[cfg(unix)]
                             unsafe {
-                                setpriority(0, tid, -10);
+                                setpriority(0, tid, target_nice);
                             }
                         }
                     }
@@ -2838,12 +2860,12 @@ impl DaemonRunner {
                         let _ = std::process::Command::new("sh")
                             .args([
                                 "-c",
-                                "settings put global ble_scan_balanced_window_ms 50; settings put global ble_scan_balanced_interval_ms 2000; settings put global ble_scan_low_power_window_ms 50; settings put global ble_scan_low_power_interval_ms 2500",
+                                "settings put global ble_scan_balanced_window_ms 36; settings put global ble_scan_balanced_interval_ms 2500; settings put global ble_scan_low_power_window_ms 36; settings put global ble_scan_low_power_interval_ms 2560",
                             ])
                             .output();
                         Logger::info(ui(
-                            "[BT-SHIELD] Duty cycle BLE scan disetel aman ke 50/2000 ms (MT6631-safe) agar A2DP bebas putus-putus.",
-                            "[BT-SHIELD] Clamped BLE scan duty cycle to MT6631-safe 50/2000 ms to prevent A2DP dropouts.",
+                            "[BT-SHIELD] Duty cycle BLE scan disetel aman ke 36/2500 ms (MT6631-safe) agar A2DP bebas putus-putus.",
+                            "[BT-SHIELD] Clamped BLE scan duty cycle to MT6631-safe 36/2500 ms to prevent A2DP dropouts.",
                         ));
                     }
                 }
@@ -3399,13 +3421,22 @@ mod tests {
         assert!(!DaemonRunner::is_bt_hal_cmdline("com.android.bluetooth"));
         assert!(!DaemonRunner::is_bt_hal_cmdline(""));
 
+        assert!(DaemonRunner::is_bt_critical_audio_thread("bt_a2dp_source_"));
+        assert!(DaemonRunner::is_bt_critical_audio_thread("bt_main_thread"));
+        assert!(DaemonRunner::is_bt_critical_audio_thread("bt_stack_manage"));
+        assert!(DaemonRunner::is_bt_critical_audio_thread("AudioPortEventH"));
+        assert!(!DaemonRunner::is_bt_critical_audio_thread("Binder:4832_1"));
+        assert!(!DaemonRunner::is_bt_critical_audio_thread("GattService"));
+        assert!(!DaemonRunner::is_bt_critical_audio_thread(""));
+
         assert!(DaemonRunner::should_clamp_ble_scan_duty(Some(183), Some(730)));
         assert!(DaemonRunner::should_clamp_ble_scan_duty(Some(30), Some(4096)));
         assert!(DaemonRunner::should_clamp_ble_scan_duty(Some(30), Some(5120)));
         assert!(DaemonRunner::should_clamp_ble_scan_duty(Some(70), Some(2000)));
         assert!(DaemonRunner::should_clamp_ble_scan_duty(Some(50), Some(1400)));
-        assert!(!DaemonRunner::should_clamp_ble_scan_duty(Some(50), Some(2000)));
-        assert!(!DaemonRunner::should_clamp_ble_scan_duty(Some(50), Some(2500)));
+        assert!(DaemonRunner::should_clamp_ble_scan_duty(Some(50), Some(2000)));
+        assert!(!DaemonRunner::should_clamp_ble_scan_duty(Some(36), Some(2500)));
+        assert!(!DaemonRunner::should_clamp_ble_scan_duty(Some(36), Some(2560)));
         assert!(!DaemonRunner::should_clamp_ble_scan_duty(None, None));
 
         let sample_irqs = "\
