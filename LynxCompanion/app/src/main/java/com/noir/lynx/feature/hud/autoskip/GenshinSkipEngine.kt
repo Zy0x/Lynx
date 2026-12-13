@@ -368,10 +368,21 @@ object GenshinSkipEngine {
         val s = uiScaleH / 1080f
         val scaleSq = max(0.45f, s * s)
 
+        val hasBrightHeaderButtons = headerOpacity.autoCreamPixels >= (1000f * scaleSq).toInt() &&
+            headerOpacity.rightCreamPixels >= (1000f * scaleSq).toInt()
+        val hasBrightCorroboratedDiscs = headerMetrics.alignedPairCount >= 1 ||
+            headerMetrics.splitPairCount >= 1 ||
+            (headerMetrics.discCount >= 3 &&
+                bottomAnchor.speakerGoldRows in (25f * s).toInt()..(38f * s).toInt() &&
+                bottomAnchor.speakerGoldPixels >= (800f * scaleSq).toInt())
+        val hasConfirmedBrightDialogue = !bottomAnchor.isBrightFullscreenMenu &&
+            hasBrightHeaderButtons &&
+            hasBrightCorroboratedDiscs
+
         if (frameWidth < frameHeight) {
             return SceneClassification(SceneType.OPEN_WORLD, 0.95f, 0, 0, 0f, 0f)
         }
-        if (bottomMetrics.hasOpenWorldHpBar || headerOpacity.hasOpenWorldMinimap) {
+        if (bottomMetrics.hasOpenWorldHpBar || (headerOpacity.hasOpenWorldMinimap && !hasConfirmedBrightDialogue)) {
             return SceneClassification(
                 SceneType.OPEN_WORLD, 0.99f,
                 headerMetrics.peakDiscCreamMatches, bottomMetrics.promptGoldPixels,
@@ -432,15 +443,7 @@ object GenshinSkipEngine {
             )
         }
 
-        val hasBrightHeaderButtons = headerOpacity.autoCreamPixels >= (1000f * scaleSq).toInt() &&
-            headerOpacity.rightCreamPixels >= (1000f * scaleSq).toInt()
-        val hasBrightCorroboratedDiscs = headerMetrics.alignedPairCount >= 1 ||
-            headerMetrics.splitPairCount >= 1 ||
-            (headerMetrics.discCount >= 3 &&
-                bottomAnchor.speakerGoldRows in (25f * s).toInt()..(38f * s).toInt() &&
-                bottomAnchor.speakerGoldPixels >= (800f * scaleSq).toInt())
-
-        if (!bottomAnchor.isBrightFullscreenMenu && hasBrightHeaderButtons && hasBrightCorroboratedDiscs) {
+        if (hasConfirmedBrightDialogue) {
             return SceneClassification(
                 SceneType.STANDARD_DIALOGUE, 0.99f,
                 headerMetrics.peakDiscCreamMatches, bottomMetrics.diamondGoldPixels,

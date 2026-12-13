@@ -305,7 +305,7 @@ object GenshinChoiceAndPickupVision {
                             val idx = idxAt(mx + dx, py)
                             if (idx >= 0) {
                                 val r = chR(idx); val g = chG(idx); val b = chB(idx)
-                                if (r <= 145 && g >= 165 && b >= 210 && (b - r) >= 85) {
+                                if (r <= 95 && g >= 185 && b >= 225 && (b - r) >= 130 && (g - r) >= 90) {
                                     inCyan++
                                 }
                             }
@@ -327,7 +327,7 @@ object GenshinChoiceAndPickupVision {
                                 if (idx >= 0) {
                                     outTot++
                                     val r = chR(idx); val g = chG(idx); val b = chB(idx)
-                                    if (r <= 145 && g >= 165 && b >= 210 && (b - r) >= 85) {
+                                    if (r <= 95 && g >= 185 && b >= 225 && (b - r) >= 130 && (g - r) >= 90) {
                                         outCyan++
                                     }
                                 }
@@ -339,7 +339,7 @@ object GenshinChoiceAndPickupVision {
                     bestOutRatio = if (outTot > 0) outCyan.toFloat() / outTot.toFloat() else 1f
                 }
             }
-            hasOpenWorldMinimap = bestInCyan >= (55f * scaleSq).toInt().coerceAtLeast(25) && bestOutRatio < 0.22f
+            hasOpenWorldMinimap = bestInCyan >= (35f * scaleSq).toInt().coerceAtLeast(18) && bestOutRatio < 0.18f
         }
 
         return HeaderOpacityMetrics(

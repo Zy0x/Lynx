@@ -1199,6 +1199,57 @@ class GenshinSkipEngineTest {
         assertFalse(classified.sceneType.isSkippableDialogue)
     }
 
+    @Test
+    fun brightDialogueHeaderOverridesFalseMinimapCyanArtifact() {
+        val dummyHeader = GenshinSkipEngine.DialogueHeaderMetrics(
+            discCount = 3,
+            alignedPairCount = 2,
+            peakDiscCreamMatches = 160,
+            blackRatio = 0.10f,
+            whiteRatio = 0.02f
+        )
+        val noHpBottom = GenshinSkipEngine.BottomSceneMetrics(
+            hasOpenWorldHpBar = false,
+            hpBarPixels = 0,
+            maxHpRun = 0,
+            hasPromptText = false,
+            promptGoldPixels = 0,
+            promptTextRows = 0,
+            promptTextEdges = 0,
+            hasCenteredDiamond = true,
+            diamondGoldPixels = 180,
+            diamondRows = 16,
+            marginBlackRatio = 0.05f
+        )
+        val dialogueAnchor = GenshinChoiceAndPickupVision.BottomDialogueAnchorMetrics(
+            speakerGoldPixels = 1100,
+            speakerGoldRows = 30,
+            subtitleWhiteRows = 22,
+            darkBgFraction = 0.45f,
+            isBrightFullscreenMenu = false,
+            isDimmedDialogueConfirmed = true
+        )
+        val minimapAndBrightDialogue = GenshinChoiceAndPickupVision.HeaderOpacityMetrics(
+            autoCreamPixels = 1600,
+            rightCreamPixels = 1500,
+            dimmedDiscCount = 3,
+            isAsymmetricNpcServiceMenu = false,
+            hasOpenWorldMinimap = true
+        )
+
+        val classified = GenshinSkipEngine.classifySceneV5(
+            frameWidth = 2460,
+            frameHeight = 1080,
+            headerMetrics = dummyHeader,
+            headerOpacity = minimapAndBrightDialogue,
+            bottomMetrics = noHpBottom,
+            bottomAnchor = dialogueAnchor
+        )
+        assertEquals(GenshinSkipEngine.SceneType.STANDARD_DIALOGUE, classified.sceneType)
+        assertEquals(0.99f, classified.confidence, 0.001f)
+        assertTrue(classified.sceneType.isSkippableDialogue)
+    }
+
     private fun paintCreamRect(
         buf: ByteArray,
         w: Int,
