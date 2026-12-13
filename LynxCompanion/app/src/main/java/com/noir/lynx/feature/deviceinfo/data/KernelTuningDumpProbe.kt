@@ -163,13 +163,42 @@ for wcfg in /vendor/firmware/wifi.cfg /vendor/etc/wifi/WCNSS_qcom_cfg.ini; do
 done
 """.trimIndent(),
 
-            "power_charging_adv" to """
+            "power_supply_full" to """
 $helper
 for psu in /sys/class/power_supply/*; do
   [ -d "${'$'}psu" ] || continue
-  dump_f "${'$'}psu/status" "${'$'}psu/charging_enabled" "${'$'}psu/input_suspend" "${'$'}psu/battery_charging_enabled" "${'$'}psu/mmi_charging_enable" "${'$'}psu/constant_charge_current_max" "${'$'}psu/input_current_limit" "${'$'}psu/current_max" "${'$'}psu/voltage_max" "${'$'}psu/fastcharge_mode" "${'$'}psu/charge_control_limit" "${'$'}psu/pd_active" "${'$'}psu/pd_allowed" "${'$'}psu/real_type" "${'$'}psu/typec_mode"
+  for attr in "${'$'}psu"/*; do
+    [ -f "${'$'}attr" ] && [ -r "${'$'}attr" ] || continue
+    bn=$(basename "${'$'}attr")
+    case "${'$'}bn" in uevent|type|device|subsystem|power|wakeup*) [ "${'$'}bn" != "type" ] && continue ;; esac
+    m="RO"; [ -w "${'$'}attr" ] && m="RW"
+    v=$(head -c 200 "${'$'}attr" 2>/dev/null | tr '\0\r\n' '   ' | sed 's/  */ /g; s/^ //; s/ $//')
+    [ -n "${'$'}v" ] && printf '%s\t%s\t%s\n' "${'$'}attr" "${'$'}m" "${'$'}v"
+  done
 done
-dump_f /sys/class/qcom-battery/* /sys/class/oplus_chg/*/* /sys/module/qpnp_smb5/parameters/* /sys/kernel/fast_charge/force_fast_charge /proc/mtk_battery_cmd/current_cmd /proc/mtk_battery_cmd/en_power_path /sys/devices/platform/charger/bypass_charger /sys/devices/platform/charger/Charging_Enable /sys/devices/platform/mt-battery/Battery_Temperature /sys/class/power_supply/battery/charge_disable /sys/class/power_supply/mtk-master-charger/constant_charge_current_max /sys/class/power_supply/mtk-master-charger/input_current_limit
+""".trimIndent(),
+
+            "hyper_charge_deep" to """
+$helper
+dump_f /proc/mtk_battery_cmd/* /sys/devices/platform/charger/* /sys/devices/platform/mt-battery/* /sys/devices/platform/soc/*charger*/* /sys/class/typec/*/* /sys/class/qcom-battery/* /sys/class/oplus_chg/*/* /sys/class/tran_battery/* /proc/tran_chg/* /sys/kernel/tran_chg/* /sys/class/cms_class/* /sys/module/qpnp_smb5/parameters/* /sys/module/smb139x/parameters/* /sys/module/smb_lib/parameters/* /sys/module/qti_battery_charger/parameters/* /sys/kernel/fast_charge/* /proc/driver/thermal/clbcct* /proc/driver/thermal/clatm* /sys/class/thermal/thermal_message/sconfig /sys/class/thermal/thermal_message/board_sensor_temp
+for i2cd in /sys/bus/i2c/devices/*; do
+  [ -d "${'$'}i2cd" ] || continue
+  nm=$(cat "${'$'}i2cd/name" 2>/dev/null | tr '[:upper:]' '[:lower:]')
+  case "${'$'}nm" in
+    *chg*|*charger*|*rt94*|*rt97*|*mt637*|*mt636*|*bq25*|*sc85*|*sgm41*|*ln8000*|*nu21*|*smb*|*tcpc*|*type_c*|*fusb*|*hl713*|*upm6*)
+      printf '%s/name\tRO\t%s\n' "${'$'}i2cd" "${'$'}nm"
+      for f in "${'$'}i2cd"/*; do
+        [ -f "${'$'}f" ] && [ -r "${'$'}f" ] || continue
+        bn=$(basename "${'$'}f")
+        case "${'$'}bn" in uevent|modalias|name|driver|subsystem|power|of_node) continue ;; esac
+        m="RO"; [ -w "${'$'}f" ] && m="RW"
+        v=$(head -c 200 "${'$'}f" 2>/dev/null | tr '\0\r\n' '   ' | sed 's/  */ /g; s/^ //; s/ $//')
+        [ -n "${'$'}v" ] && printf '%s\t%s\t%s\n' "${'$'}f" "${'$'}m" "${'$'}v"
+      done
+    ;;
+  esac
+done
+getprop 2>/dev/null | grep -iE '^\[(persist\.vendor\.chg|ro\.vendor\.chg|vendor\.chg|persist\.sys\.chg|ro\.charger|ro\.product\.tran\.chg|persist\.sys\.tran\.chg|ro\.vendor\.mtk_pump_express|ro\.vendor\.mtk_pe|persist\.vendor\.mtk_pe|init\.svc\..*charg)' | head -n 60 | sed 's/^\[/prop:/; s/\]: \[/\tRO\t/; s/\]$//'
 """.trimIndent(),
 
             "thermal_cooling_hal" to """
@@ -259,7 +288,8 @@ done
             "qcom_mali_exynos_devfreq" to "Qualcomm KGSL/Bus-DCVS, ARM Mali, Exynos/EMS & Devfreq Buses",
             "storage_io_ufs_fs" to "Storage Block I/O, UFS, F2FS/EXT4 & /data Mount Flags",
             "network_tcp_wifi" to "Network, TCP Stack & Wi-Fi Low-Latency Configs",
-            "power_charging_adv" to "Power Supply, Fast-Charge, USB-PD & Bypass Nodes",
+            "power_supply_full" to "Power Supply Full Sysfs Matrix (/sys/class/power_supply/*)",
+            "hyper_charge_deep" to "Hyper Charge Architecture (AICR, MIVR, ICHG, Charge Pump I2C, BCCT, PD & OEM)",
             "thermal_cooling_hal" to "Thermal Zones, Cooling Actuators & Vendor Thermal/Perf HALs",
             "display_touch_haptic_sf" to "Display, Touch, Haptic Motor & SurfaceFlinger Pipeline",
             "irq_affinity" to "IRQ Affinity Map (GPU, Touch, UFS, Wi-Fi)",
