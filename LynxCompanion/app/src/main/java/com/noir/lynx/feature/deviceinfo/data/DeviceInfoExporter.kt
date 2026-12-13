@@ -1,0 +1,773 @@
+package com.noir.lynx.feature.deviceinfo.data
+
+import com.noir.lynx.feature.deviceinfo.model.DeviceInfoUiState
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+data class DeviceExportOptions(
+    val asJson: Boolean = false,
+    val includeSensitive: Boolean = false,
+    val includeApps: Boolean = false
+)
+
+/**
+ * Exhaustive, hardware-accurate 10-tab Device Passport exporter (Markdown & JSON)
+ * with explicit opt-in control for sensitive personal/device identifiers.
+ */
+object DeviceInfoExporter {
+
+    private const val REDACTED = "[DISENSOR]"
+
+    fun build(state: DeviceInfoUiState, options: DeviceExportOptions): String {
+        val ts = SimpleDateFormat("yyyy-MM-dd HH:mm:ss z", Locale.US).format(Date())
+        val sens: (String) -> String = { v ->
+            val trimmed = v.trim()
+            when {
+                trimmed.isEmpty() || trimmed == "—" -> "—"
+                options.includeSensitive -> trimmed
+                else -> REDACTED
+            }
+        }
+        return if (options.asJson) buildJson(state, options, ts, sens)
+        else buildMarkdown(state, options, ts, sens)
+    }
+
+    private fun buildJson(
+        s: DeviceInfoUiState,
+        opt: DeviceExportOptions,
+        ts: String,
+        sens: (String) -> String
+    ): String {
+        val id = s.identity
+        val sy = s.system
+        val sg = s.socGpu
+        val m = s.memory
+        val pm = s.partitionsMounts
+        val dr = s.driversHardware
+        val dm = s.displayMedia
+        val b = s.battery
+        val csc = s.cameraSensorsConn
+        val cn = csc.connectivity
+
+        return JSONObject().apply {
+            put("meta", JSONObject().apply {
+                put("generator", "Lynx Device Passport (Full 10-Tab Audit)")
+                put("exportedAt", ts)
+                put("includeSensitive", opt.includeSensitive)
+                put("includeApps", opt.includeApps)
+                put("loadedTabs", JSONArray(s.loadedTabs.map { it.name }))
+            })
+
+            put("identity", JSONObject().apply {
+                put("manufacturer", id.manufacturer)
+                put("brand", id.brand)
+                put("model", id.model)
+                put("codename", id.deviceCodename)
+                put("product", id.product)
+                put("board", id.board)
+                put("hardware", id.hardware)
+                put("socMarketing", id.socMarketing)
+                put("socGroundTruth", id.socGroundTruth)
+                put("socGroundTruthNode", id.socGroundTruthPath)
+                put("socReportedProp", id.socReportedProp)
+                put("isSpoofed", id.isSpoofed)
+                if (id.isSpoofed) {
+                    put("spoofReason", id.spoofReason)
+                    put("spoofSuspectModules", id.spoofSuspectModules)
+                }
+                put("initialAndroidRelease", id.firstApiLevel)
+                put("rootEnvironment", id.rootEnvironment)
+                put("selinuxMode", id.selinuxMode)
+                put("buildFingerprint", id.buildFingerprint)
+                put("sensitive", JSONObject().apply {
+                    put("imei1", sens(id.imei1))
+                    put("imei2", sens(id.imei2))
+                    put("imsi", sens(id.imsi))
+                    put("iccid", sens(id.iccid))
+                    put("msisdn", sens(id.phoneNumber))
+                    put("androidIdSsaid", sens(id.androidIdSsaid))
+                    put("gsfId", sens(id.gsfIdReal))
+                    put("hardwareSerial", sens(id.hardwareSerial))
+                    put("chipDieId", sens(id.chipDieId))
+                    put("bluetoothMac", sens(id.bluetoothMac))
+                    put("widevineUniqueId", sens(id.widevineDeviceId))
+                    if (id.publicIpInfo.isNotBlank()) put("publicIpWan", sens(id.publicIpInfo))
+                })
+            })
+
+            if (s.playIntegrity.isChecked) {
+                val ig = s.playIntegrity
+                put("keyAttestation", JSONObject().apply {
+                    put("securityLevel", ig.securityLevel)
+                    put("keybox", "${ig.keyboxState}: ${ig.keyboxLabel}")
+                    put("crlStatus", ig.crlStatus)
+                    if (ig.crlRevokedSerial.isNotBlank()) put("crlRevokedSerial", ig.crlRevokedSerial)
+                    put("rootOfTrust", "${ig.rootOfTrustState}: ${ig.rootOfTrustLabel}")
+                    put("deviceLocked", ig.deviceLocked ?: "—")
+                    put("verifiedBootState", ig.verifiedBootState)
+                    put("environment", "${ig.environmentState}: ${ig.environmentLabel}")
+                    put("environmentSignals", JSONArray(ig.environmentSignals))
+                    put("diagnosis", ig.diagnosis)
+                    put("forensics", JSONArray().apply {
+                        ig.forensicItems.forEach { fi ->
+                            put(JSONObject().put("label", fi.label).put("value", fi.value).put("tag", fi.tag))
+                        }
+                    })
+                })
+            }
+
+            put("system", JSONObject().apply {
+                put("androidVersion", sy.androidVersion)
+                put("apiLevel", sy.apiLevel)
+                put("securityPatch", sy.securityPatch)
+                put("buildId", sy.buildId)
+                put("buildType", sy.buildType)
+                put("buildTags", sy.buildTags)
+                put("buildIncremental", sy.buildIncremental)
+                put("buildDate", sy.buildDate)
+                put("baseband", sy.baseband)
+                put("bootloader", sy.bootloader)
+                put("activeSlot", sy.activeSlot)
+                put("dynamicPartitions", sy.dynamicPartitions)
+                put("trebleVndk", sy.trebleVndk)
+                put("encryptionState", sy.encryptionState)
+                put("languageTimezone", sy.languageTimezone)
+                put("kernelVersion", sy.kernelVersionFull)
+                put("selinuxMode", sy.selinuxMode)
+                put("verifiedBootState", sy.verifiedBootState)
+                put("dmVerityMode", sy.dmVerityMode)
+                put("vbmetaDigest", sy.vbmetaDigest)
+                put("bootloaderFrpStatus", sy.bootloaderFrpStatus)
+                put("debuggingRisk", sy.debuggingRiskSummary)
+                put("gkiKmiStatus", sy.gkiKmiStatus)
+                put("kernelPageSize", sy.kernelPageSize)
+                put("kernelMitigations", sy.kernelMitigations)
+                put("schedulerAndTcp", sy.schedulerAndTcp)
+                put("rootEnvironment", sy.rootEnvironment)
+                put("busybox", sy.busyboxInfo)
+                put("javaVm", sy.javaVm)
+                put("gmsVersion", sy.gmsVersion)
+                put("webviewVersion", sy.webviewVersion)
+                put("mainlineAndApex", sy.mainlineAndApex)
+                put("sslProvider", sy.sslVersion)
+                put("caCertificates", sy.caCertificatesSummary)
+                put("uptimeAndDeepSleep", sy.uptimeAndDeepSleep)
+                put("tzdataAndFonts", sy.tzdataAndFonts)
+                put("trebleGsiRecommendation", sy.trebleGsiRecommendation)
+                put("kernelCmdline", sy.kernelCmdline)
+                put("systemFeaturesCount", sy.systemFeatures.size)
+                put("systemPropertiesCount", sy.systemProperties.size)
+                put("kernelConfigHighlights", JSONArray().apply {
+                    sy.kernelConfigItems.forEach { put(JSONObject().put("key", it.label).put("value", it.value)) }
+                })
+                put("modulePropOverrides", JSONArray().apply {
+                    sy.modulePropOverrides.forEach { put(JSONObject().put("prop", it.label).put("value", it.value).put("module", it.tag)) }
+                })
+            })
+
+            put("socGpu", JSONObject().apply {
+                put("socName", sg.socName)
+                put("socVendor", sg.socVendor)
+                put("boardPlatform", sg.boardPlatform)
+                put("cpuCoresTotal", sg.cpuCoresTotal)
+                put("supportedAbis", JSONArray(sg.supportedAbis))
+                put("isaExtensions", JSONArray(sg.isaExtensions))
+                put("cpuClusters", JSONArray().apply {
+                    sg.clusters.forEach { cl ->
+                        put(JSONObject().apply {
+                            put("name", cl.name)
+                            put("policyId", cl.policyId)
+                            put("architecture", cl.coreArchitecture)
+                            put("affectedCpus", cl.affectedCpus)
+                            put("minMhz", cl.minMhz)
+                            put("maxMhz", cl.maxMhz)
+                            put("governor", cl.governor)
+                            put("cacheSummary", cl.cacheSummary)
+                            put("voltageSource", cl.voltageSource)
+                            put("oppSteps", JSONArray().apply {
+                                cl.steps.forEach { st ->
+                                    put(JSONObject().apply {
+                                        put("freqMhz", st.freqMhz)
+                                        put("voltageMv", st.voltageMv)
+                                        put("timeInState", st.timeInStateFormatted)
+                                        put("percent", st.percent)
+                                    })
+                                }
+                            })
+                        })
+                    }
+                })
+                if (sg.cciSteps.isNotEmpty()) {
+                    put("cciOppSteps", JSONArray().apply {
+                        sg.cciSteps.forEach { put(JSONObject().put("freqMhz", it.freqMhz).put("voltageMv", it.voltageMv)) }
+                    })
+                }
+                put("gpu", JSONObject().apply {
+                    put("renderer", sg.openGl.renderer)
+                    put("vendor", sg.openGl.vendor)
+                    put("driverPlatform", sg.gpuPlatform)
+                    put("driverNode", sg.gpuDriverNode)
+                    put("openGlVersion", sg.openGl.version)
+                    put("glslVersion", sg.openGl.glslVersion)
+                    put("eglVersion", sg.openGl.eglVersion)
+                    put("eglVendor", sg.openGl.eglVendor)
+                    put("maxTextureSize", sg.openGl.maxTextureSize)
+                    put("max3dTextureSize", sg.openGl.max3dTextureSize)
+                    put("maxViewportDims", sg.openGl.maxViewportDims)
+                    put("maxVertexAttribs", sg.openGl.maxVertexAttribs)
+                    put("maxTextureUnits", sg.openGl.maxTextureUnits)
+                    put("capabilities", JSONArray(sg.openGl.capabilities))
+                    put("extensionsCount", sg.openGl.extensions.size)
+                    put("oppSteps", JSONArray().apply {
+                        sg.gpuOppSteps.forEach { g ->
+                            put(JSONObject().put("opp", g.oppIndex).put("freqMhz", g.freqMhz).put("voltageMv", g.voltageMv).put("extra", g.extraInfo))
+                        }
+                    })
+                    put("vulkan", JSONObject().apply {
+                        put("apiVersion", sg.vulkan.apiVersion)
+                        put("hardwareLevel", sg.vulkan.hardwareLevel)
+                        put("deqpLevel", sg.vulkan.deqpLevel)
+                        put("driverHints", JSONArray().apply {
+                            sg.vulkan.driverHints.forEach { put(JSONObject().put("label", it.label).put("value", it.value)) }
+                        })
+                    })
+                })
+                put("pmicSummary", sg.pmicSummary)
+                put("npuDspHardware", sg.npuDspHardware)
+                put("nnapiAndOpenCl", sg.nnapiAndOpenCl)
+                put("cpuIdleStates", sg.cpuIdleSummary)
+                put("bogomipsAndRev", sg.bogomipsAndRev)
+                put("regulatorsCount", sg.regulators.size)
+                put("coolingDevicesCount", sg.coolingDevices.size)
+            })
+
+            put("memory", JSONObject().apply {
+                put("totalRamKernel", m.totalRamReadable)
+                put("usableRamOs", m.usableRamReadable)
+                put("availableRam", m.availableRamReadable)
+                put("dramChipInfo", m.dramTypeInfo)
+                put("dramProbeNode", m.dramProbeNode)
+                put("zramDisksize", m.zramDisksize)
+                put("zramAlgorithm", m.zramAlgorithm)
+                put("zramCompressionRatio", m.zramCompressionRatio)
+                put("swappiness", m.swappiness)
+                put("storageTotal", m.storageTotalReadable)
+                put("storageUsed", m.storageUsedReadable)
+                put("storageFree", m.storageFreeReadable)
+                put("flashInterface", m.flashInterface)
+                put("flashVendorModel", m.flashVendorModel)
+                put("flashId", m.flashId)
+                put("scsiInfo", m.scsiInfo)
+                put("ioScheduler", m.ioScheduler)
+                put("readAheadKb", m.readAheadKb)
+                put("storageLifeA", m.storageLifeA)
+                put("storageLifeB", m.storageLifeB)
+                put("storagePreEol", m.storagePreEol)
+                put("psiSummary", m.psiSummary)
+                put("vmTuningSummary", m.vmTuningSummary)
+                put("storageEncryptionDetail", m.storageEncryptionDetail)
+                put("dataInodesSummary", m.dataInodesSummary)
+                put("externalSdCard", m.externalSdCard)
+            })
+
+            put("partitionsMounts", JSONObject().apply {
+                put("blockPartitionsCount", pm.partitions.size)
+                put("mountsCount", pm.mounts.size)
+                put("superBreakdown", JSONArray().apply {
+                    pm.superBreakdown.forEach { put(JSONObject().put("name", it.label).put("detail", it.value).put("tag", it.tag)) }
+                })
+                put("partitions", JSONArray().apply {
+                    pm.partitions.forEach { pt ->
+                        put(JSONObject().put("name", pt.name).put("size", pt.sizeReadable).put("blockDevice", pt.blockDevice).put("byName", pt.byNamePath))
+                    }
+                })
+                put("physicalMounts", JSONArray().apply {
+                    pm.mounts.filter { it.isPhysical }.forEach { mt ->
+                        put(JSONObject().put("mountPoint", mt.mountPoint).put("fsType", mt.fsType).put("access", mt.accessMode).put("source", mt.source).put("flags", mt.flags))
+                    }
+                })
+            })
+
+            put("driversHardware", JSONObject().apply {
+                put("touchChip", dr.touchChip)
+                put("touchNode", dr.touchNode)
+                put("audioSoundCard", dr.audioSoundCard)
+                put("audioAmpChip", dr.audioAmpChip)
+                put("fingerprintChip", dr.fingerprintChip)
+                put("rtcChip", dr.rtcChip)
+                put("hapticChip", dr.hapticChip)
+                put("wlanBtChip", dr.wlanBtChip)
+                put("nfcChip", dr.nfcChip)
+                put("hasUwb", dr.hasUwb)
+                put("hasIrBlaster", dr.hasIrBlaster)
+                put("securityHal", dr.securityHalSummary)
+                put("biometricDetail", dr.biometricDetail)
+                put("usbTypeCPort", dr.usbTypeCPortInfo)
+                put("externalPeripherals", dr.externalPeripherals)
+                put("oemProjectInfo", dr.oemProjectInfo)
+                put("pmicChip", dr.pmicChip)
+                put("chargerChip", dr.chargerChip)
+                put("fuelGaugeChip", dr.fuelGaugeChip)
+                put("usbSummary", dr.usbSummary)
+                put("i2cDevices", JSONArray().apply { dr.i2cDevices.forEach { put("${it.busAddress}: ${it.name} (${it.detail})") } })
+                put("spiDevices", JSONArray().apply { dr.spiDevices.forEach { put("${it.busAddress}: ${it.name} (${it.detail})") } })
+                put("iioDevices", JSONArray().apply { dr.iioDevices.forEach { put("${it.busAddress}: ${it.name} (${it.detail})") } })
+                put("inputDevices", JSONArray().apply { dr.inputDevices.forEach { put("${it.name} (${it.detail})") } })
+                put("usbConnectedDevices", JSONArray().apply { dr.usbConnectedDevices.forEach { put("${it.name} (${it.detail})") } })
+                put("pcieSdioDevices", JSONArray().apply { dr.pcieSdioDevices.forEach { put("${it.busAddress}: ${it.name} (${it.detail})") } })
+                put("platformDriversCount", dr.platformDrivers.size)
+                put("kernelModules", JSONArray().apply { dr.kernelModules.forEach { put("${it.name} (${it.detail})") } })
+            })
+
+            put("displayMedia", JSONObject().apply {
+                put("panelName", dm.panelName)
+                put("panelNode", dm.panelNode)
+                put("resolutionPx", dm.resolutionPx)
+                put("resolutionDp", dm.resolutionDp)
+                put("diagonalAndMm", dm.diagonalAndMm)
+                put("density", dm.densityInfo)
+                put("aspectRatio", dm.aspectRatio)
+                put("currentRefreshHz", dm.currentRefreshHz)
+                put("supportedRefreshRates", JSONArray(dm.supportedRefreshChips))
+                put("hdrAndWideColor", JSONArray(dm.hdrAndColorChips))
+                put("cutout", dm.cutoutInfo)
+                put("luminanceHdr", dm.luminanceRange)
+                put("backlightNode", dm.backlightAndColorMode)
+                put("displayPipelineHwc", dm.displayPipelineHwc)
+                put("soundCardAlsa", dm.soundCard)
+                put("audioHardwareLatency", dm.audioHardwareLatency)
+                put("audioOutputRoutes", JSONArray(dm.audioOutputRoutes))
+                put("audioCapabilities", JSONArray(dm.audioCapabilities))
+                put("widevineLevel", dm.widevineLevel)
+                put("widevineVendorVersion", dm.widevineVendorVersion)
+                put("widevineHdcp", dm.widevineHdcp)
+                put("widevineSystemId", dm.widevineSystemId)
+                put("clearKey", dm.clearKeySupported)
+                put("extraDrm", dm.extraDrmSupport)
+                put("videoDecodeMatrix", JSONArray(dm.videoDecodeMatrix))
+                put("codecsTotal", dm.codecs.size)
+                put("hardwareCodecs", JSONArray().apply {
+                    dm.codecs.filter { it.isHardware }.forEach { c ->
+                        put("${c.name} [${if (c.isEncoder) "ENC" else "DEC"}]: ${c.mimeTypes}")
+                    }
+                })
+            })
+
+            put("battery", JSONObject().apply {
+                put("levelPercent", b.levelPercent)
+                put("status", b.status)
+                put("healthApi", b.health)
+                put("tempC", b.tempC)
+                put("voltageMv", b.voltageMv)
+                put("currentMa", b.currentMa)
+                put("livePowerWatts", b.livePowerWatts)
+                put("chargeSource", b.chargeSource)
+                put("fastChargeProtocol", b.fastChargeProtocol)
+                put("vbusIbusReading", b.vbusIbusReading)
+                put("designCapacityKernel", b.designCapacityKernel)
+                put("powerProfileCapacity", b.powerProfileCapacity)
+                put("actualFullCapacity", b.actualFullCapacity)
+                put("estimatedHealthPct", b.estimatedHealthPct)
+                put("cycleCount", b.cycleCount)
+                put("technology", b.technology)
+                put("powerSupplyNodes", JSONArray().apply {
+                    b.powerSupplyNodes.forEach { n ->
+                        put(JSONObject().put("name", n.name).put("attributesCount", n.attributes.size))
+                    }
+                })
+                put("topWakelocks", JSONArray().apply {
+                    b.topWakelocks.forEach { w -> put(JSONObject().put("name", w.label).put("detail", w.value).put("tag", w.tag)) }
+                })
+            })
+
+            put("cameraSensorsConnectivity", JSONObject().apply {
+                put("cameras", JSONArray().apply {
+                    csc.cameras.forEach { cam ->
+                        put(JSONObject().apply {
+                            put("title", cam.title)
+                            put("kernelSensorIc", cam.kernelSensorIc)
+                            put("aperture", cam.aperture)
+                            put("focalLength", cam.focalLength)
+                            put("focal35mm", cam.focal35mm)
+                            put("fovDegrees", cam.fovDegrees)
+                            put("opticalFormat", cam.opticalFormat)
+                            put("sensorSizeMm", cam.sensorSizeMm)
+                            put("pixelArray", cam.pixelArray)
+                            put("pixelPitchUm", cam.pixelPitchUm)
+                            put("cropFactor", cam.cropFactor)
+                            put("maxDigitalZoom", cam.maxDigitalZoom)
+                            put("colorFilter", cam.colorFilter)
+                            put("hardwareLevel", cam.hardwareLevel)
+                            put("isoRange", cam.isoRange)
+                            put("exposureRange", cam.exposureRange)
+                            put("videoStabilization", cam.videoStabilization)
+                            put("maxVideoResolution", cam.maxVideoResolution)
+                            put("fpsRanges", cam.fpsRanges)
+                            put("afModes", JSONArray(cam.afModes))
+                            put("capabilities", JSONArray(cam.capabilities))
+                        })
+                    }
+                })
+                put("sensors", JSONArray().apply {
+                    csc.sensors.forEach { sn ->
+                        put(JSONObject().apply {
+                            put("name", sn.name)
+                            put("vendor", sn.vendor)
+                            put("reportingMode", sn.reportingMode)
+                            put("isWakeUp", sn.isWakeUp)
+                            put("powerMa", sn.powerMa)
+                            put("resolution", sn.resolution)
+                            put("maxRange", sn.maxRange)
+                            put("delayRange", sn.delayRange)
+                        })
+                    }
+                })
+                put("thermalZones", JSONArray().apply {
+                    csc.thermalZones.forEach { tz -> put(JSONObject().put("zone", tz.label).put("temp", tz.value)) }
+                })
+                put("wifi", JSONObject().apply {
+                    put("status", cn.wifiStatus)
+                    put("ssid", sens(cn.wifiSsid))
+                    put("bssid", sens(cn.wifiBssid))
+                    put("standard", cn.wifiStandard)
+                    put("linkSpeed", cn.wifiLinkSpeed)
+                    put("channelDetail", cn.wifiChannelDetail)
+                    put("rssi", cn.wifiRssi)
+                    put("ipv4", sens(cn.wifiIpV4))
+                    put("ipv6", sens(cn.wifiIpV6))
+                    put("gateway", sens(cn.wifiGateway))
+                    put("dns", sens(cn.wifiDns))
+                    put("mac", sens(cn.wifiMac))
+                    put("vpnStatus", cn.wifiVpnStatus)
+                    put("features", JSONArray(cn.wifiFeatures))
+                })
+                put("cellular", JSONObject().apply {
+                    put("simSummary", cn.simSummary)
+                    put("operator", sens(cn.cellOperator))
+                    put("countryIso", cn.cellCountryIso)
+                    put("networkType", cn.cellNetworkType)
+                    put("radioDetail", cn.cellRadioDetail)
+                    put("volteVowifi", cn.volteVowifiStatus)
+                    put("signalStrength", cn.cellSignalStrength)
+                    put("simSlots", JSONArray(cn.simSlotsDetail.map { sens(it) }))
+                })
+                put("bluetooth", JSONObject().apply {
+                    put("state", cn.bluetoothState)
+                    put("features", JSONArray(cn.bluetoothFeatures))
+                    put("audioCodecs", JSONArray(cn.bluetoothAudioCodecs))
+                })
+                put("gnssFeatures", JSONArray(cn.gnssFeatures))
+                put("nfcCapabilities", JSONArray(cn.nfcCapabilities))
+                put("networkInterfaces", JSONArray().apply {
+                    cn.networkInterfaces.forEach { ni -> put(JSONObject().put("iface", ni.label).put("stats", ni.value).put("state", ni.tag)) }
+                })
+            })
+
+            put("apps", JSONObject().apply {
+                val userCnt = s.installedApps.count { !it.isSystem }
+                put("total", s.installedApps.size)
+                put("userApps", userCnt)
+                put("systemApps", s.installedApps.size - userCnt)
+                if (opt.includeApps) {
+                    put("list", JSONArray().apply {
+                        s.installedApps.forEach { a ->
+                            put(JSONObject().apply {
+                                put("name", a.appName)
+                                put("package", a.packageName)
+                                put("version", a.versionName)
+                                put("targetSdk", a.targetSdk)
+                                put("abi", a.primaryAbi)
+                                put("size", a.apkSizeReadable)
+                                put("isSystem", a.isSystem)
+                                put("isEnabled", a.isEnabled)
+                            })
+                        }
+                    })
+                }
+            })
+        }.toString(2)
+    }
+
+    private fun buildMarkdown(
+        s: DeviceInfoUiState,
+        opt: DeviceExportOptions,
+        ts: String,
+        sens: (String) -> String
+    ): String = buildString(16384) {
+        val id = s.identity
+        val sy = s.system
+        val sg = s.socGpu
+        val m = s.memory
+        val pm = s.partitionsMounts
+        val dr = s.driversHardware
+        val dm = s.displayMedia
+        val b = s.battery
+        val csc = s.cameraSensorsConn
+        val cn = csc.connectivity
+
+        fun kv(label: String, value: String, mono: Boolean = false) {
+            val v = value.trim()
+            if (v.isEmpty()) return
+            append("- **").append(label).append("**: ")
+            if (mono && v != "—" && v != REDACTED) append('`').append(v).append('`') else append(v)
+            append('\n')
+        }
+
+        appendLine("# Lynx Device Passport (Audit Lengkap 10-Tab)")
+        appendLine("> Diekspor: `$ts` · Data Sensitif: **${if (opt.includeSensitive) "DISERTAKAN (LENGKAP)" else "DISENSOR (AMAN)"}**")
+        appendLine()
+
+        // 1. IDENTITAS
+        appendLine("## 1. Identitas & Integritas Perangkat")
+        kv("Pabrikan / Merek", "${id.manufacturer} / ${id.brand}")
+        kv("Model & Kode Perangkat", "${id.model} (`${id.deviceCodename}` · `${id.product}`)")
+        kv("Board / Hardware", "${id.board} / ${id.hardware}")
+        kv("SoC Ground Truth", "${id.socGroundTruth}${if (id.isSpoofed) " ⚠️ SPOOF TERDETEKSI" else ""}", mono = true)
+        kv("Node Verifikasi Kernel", id.socGroundTruthPath, mono = true)
+        kv("SoC Properti Sistem", id.socReportedProp)
+        if (id.isSpoofed) {
+            kv("Alasan Spoof", id.spoofReason)
+            kv("Modul Terduga", id.spoofSuspectModules)
+        }
+        kv("Rilis Android Awal", id.firstApiLevel)
+        kv("Lingkungan Root", id.rootEnvironment)
+        kv("SELinux Mode", id.selinuxMode)
+        kv("Build Fingerprint", id.buildFingerprint, mono = true)
+
+        appendLine("\n### Data Pribadi & Identitas Sensitif")
+        kv("IMEI 1", sens(id.imei1), mono = true)
+        kv("IMEI 2", sens(id.imei2), mono = true)
+        kv("IMSI", sens(id.imsi), mono = true)
+        kv("ICCID (Serial SIM)", sens(id.iccid), mono = true)
+        kv("Nomor Telepon (MSISDN)", sens(id.phoneNumber), mono = true)
+        kv("Android ID (SSAID)", sens(id.androidIdSsaid), mono = true)
+        kv("GSF ID", sens(id.gsfIdReal), mono = true)
+        kv("Hardware Serial", sens(id.hardwareSerial), mono = true)
+        kv("SoC Chip Die ID", sens(id.chipDieId), mono = true)
+        kv("Bluetooth MAC", sens(id.bluetoothMac), mono = true)
+        kv("Widevine Unique ID", sens(id.widevineDeviceId), mono = true)
+        if (id.publicIpInfo.isNotBlank()) kv("IP Publik (WAN) & ISP", sens(id.publicIpInfo), mono = true)
+
+        if (s.playIntegrity.isChecked) {
+            val ig = s.playIntegrity
+            appendLine("\n### Key Attestation & Google CRL")
+            kv("Security Level", ig.securityLevel)
+            kv("Keybox / CRL", "${ig.keyboxState} (${ig.keyboxLabel}) · ${ig.crlStatus}")
+            kv("Root of Trust", "${ig.rootOfTrustState} (${ig.rootOfTrustLabel}) · locked=${ig.deviceLocked ?: "—"} · ${ig.verifiedBootState}")
+            kv("Lingkungan", "${ig.environmentState} (${ig.environmentLabel})")
+            if (ig.environmentSignals.isNotEmpty()) kv("Sinyal Stealth", ig.environmentSignals.joinToString(", "))
+            kv("Diagnosis", ig.diagnosis)
+        }
+
+        // 2. SISTEM
+        if (sy.androidVersion.isNotBlank()) {
+            appendLine("\n## 2. Sistem Operasi, Kernel & Runtime")
+            kv("Android / API", "${sy.androidVersion} (${sy.apiLevel})")
+            kv("Security Patch", sy.securityPatch)
+            kv("Build", "${sy.buildId} · ${sy.buildType} · ${sy.buildTags} · ${sy.buildIncremental} (${sy.buildDate})")
+            kv("Baseband / Modem", sy.baseband, mono = true)
+            kv("Bootloader", sy.bootloader, mono = true)
+            kv("Active Slot & Dynamic Partitions", "${sy.activeSlot} · ${sy.dynamicPartitions}")
+            kv("Project Treble / GSI", "${sy.trebleVndk} · ${sy.trebleGsiRecommendation}")
+            kv("Enkripsi Storage", sy.encryptionState)
+            kv("Bahasa & Zona Waktu", sy.languageTimezone)
+            kv("Kernel Linux", sy.kernelVersionFull, mono = true)
+            kv("Verified Boot / DM-Verity", "${sy.verifiedBootState} · ${sy.dmVerityMode}")
+            kv("AVB VBMeta Digest", sy.vbmetaDigest, mono = true)
+            kv("Bootloader & FRP", sy.bootloaderFrpStatus, mono = true)
+            kv("Audit Debugging", sy.debuggingRiskSummary)
+            kv("GKI / KMI & Page Size", "${sy.gkiKmiStatus} · ${sy.kernelPageSize}")
+            kv("Mitigasi Kernel", sy.kernelMitigations, mono = true)
+            kv("Scheduler & TCP", sy.schedulerAndTcp, mono = true)
+            kv("BusyBox / Java VM", "${sy.busyboxInfo} · ${sy.javaVm}")
+            kv("GMS / WebView", "${sy.gmsVersion} · ${sy.webviewVersion}")
+            kv("Mainline & APEX", sy.mainlineAndApex)
+            kv("SSL / CA Certs", "${sy.sslVersion} · ${sy.caCertificatesSummary}")
+            kv("Uptime & Deep Sleep", sy.uptimeAndDeepSleep)
+            kv("tzdata & Font Sistem", sy.tzdataAndFonts)
+            if (sy.modulePropOverrides.isNotEmpty()) {
+                appendLine("\n### Root Module system.prop Overrides (${sy.modulePropOverrides.size})")
+                sy.modulePropOverrides.forEach { appendLine("- `[${it.tag}]` `${it.label}=${it.value}`") }
+            }
+            if (sy.kernelConfigItems.isNotEmpty()) {
+                appendLine("\n### Kernel Config Highlights (${sy.kernelConfigItems.size})")
+                sy.kernelConfigItems.take(40).forEach { appendLine("- `${it.label}=${it.value}`") }
+            }
+        }
+
+        // 3. SoC & GPU
+        if (sg.socName.isNotBlank() || sg.clusters.isNotEmpty()) {
+            appendLine("\n## 3. SoC, CPU OPP & GPU Stack")
+            kv("Chipset / Vendor / Board", "${sg.socName} · ${sg.socVendor} · ${sg.boardPlatform}")
+            kv("Total Core & ABI", "${sg.cpuCoresTotal} Core · ${sg.supportedAbis.joinToString(", ")}")
+            if (sg.isaExtensions.isNotEmpty()) kv("ISA Extensions", sg.isaExtensions.joinToString(", "), mono = true)
+            sg.clusters.forEach { cl ->
+                appendLine("\n### ${cl.name} (${cl.coreArchitecture} · Core ${cl.affectedCpus})")
+                kv("Rentang & Governor", "${cl.minMhz}–${cl.maxMhz} MHz · Gov `${cl.governor}` · Cache: ${cl.cacheSummary}")
+                kv("Sumber Voltase", cl.voltageSource, mono = true)
+                if (cl.steps.isNotEmpty()) {
+                    appendLine("- **OPP Steps**: " + cl.steps.joinToString(" | ") { st ->
+                        val v = if (st.voltageMv != "—") " @ ${st.voltageMv}" else ""
+                        "${st.freqMhz}MHz$v (${st.percent})"
+                    })
+                }
+            }
+            if (sg.cciSteps.isNotEmpty()) {
+                kv("CCI Interconnect OPP", sg.cciSteps.joinToString(" | ") { "${it.freqMhz}MHz @ ${it.voltageMv}" }, mono = true)
+            }
+            appendLine("\n### GPU & Grafis")
+            kv("GPU Renderer & Vendor", "${sg.openGl.renderer} (${sg.openGl.vendor}) · Platform: ${sg.gpuPlatform}")
+            kv("OpenGL ES / GLSL / EGL", "${sg.openGl.version} · ${sg.openGl.glslVersion} · ${sg.openGl.eglVersion}")
+            kv("GL Limits", "MaxTex=${sg.openGl.maxTextureSize} · 3D=${sg.openGl.max3dTextureSize} · Viewport=${sg.openGl.maxViewportDims} · Ext=${sg.openGl.extensions.size}")
+            if (sg.gpuOppSteps.isNotEmpty()) {
+                kv("GPU OPP Steps (${sg.gpuDriverNode})", sg.gpuOppSteps.joinToString(" | ") { "${it.freqMhz}MHz @ ${it.voltageMv}" }, mono = true)
+            }
+            kv("Vulkan", "${sg.vulkan.apiVersion} · ${sg.vulkan.hardwareLevel} · dEQP ${sg.vulkan.deqpLevel}")
+            kv("PMIC / NPU / AI", "PMIC: ${sg.pmicSummary} · NPU/DSP: ${sg.npuDspHardware} · AI: ${sg.nnapiAndOpenCl}")
+            kv("CPUIdle & BogoMIPS", "${sg.cpuIdleSummary} · ${sg.bogomipsAndRev}", mono = true)
+            kv("Regulators & Cooling", "${sg.regulators.size} regulator rails · ${sg.coolingDevices.size} cooling devices")
+        }
+
+        // 4. MEMORI & STORAGE
+        if (m.totalRamReadable.isNotBlank()) {
+            appendLine("\n## 4. Memori (DRAM/ZRAM) & Penyimpanan (UFS/eMMC/SD)")
+            kv("RAM", "Kernel ${m.totalRamReadable} · Usable ${m.usableRamReadable} · Tersedia ${m.availableRamReadable}")
+            kv("DRAM Chip", "${m.dramTypeInfo} (${m.dramProbeNode})")
+            kv("ZRAM & Swappiness", "${m.zramDisksize} · Algo ${m.zramAlgorithm} · Rasio ${m.zramCompressionRatio} · swappiness=${m.swappiness}")
+            kv("Storage Internal (/data)", "Total ${m.storageTotalReadable} · Terpakai ${m.storageUsedReadable} · Bebas ${m.storageFreeReadable}")
+            kv("Flash IC & Interface", "${m.flashInterface} · ${m.flashVendorModel} · Flash ID: ${m.flashId}")
+            kv("SCSI Info", m.scsiInfo)
+            kv("I/O & Read-Ahead", "${m.ioScheduler} · Read-Ahead ${m.readAheadKb}")
+            kv("UFS/eMMC Health", "LifeTime A: ${m.storageLifeA} · LifeTime B: ${m.storageLifeB} · Pre-EOL: ${m.storagePreEol}")
+            kv("PSI & VM Tuning", "${m.psiSummary} · ${m.vmTuningSummary}", mono = true)
+            kv("Enkripsi / TRIM / Inodes", "${m.storageEncryptionDetail} · ${m.dataInodesSummary}")
+            kv("Kartu MicroSD Eksternal", m.externalSdCard)
+        }
+
+        // 5. PARTISI & MOUNT
+        if (pm.partitions.isNotEmpty() || pm.mounts.isNotEmpty()) {
+            appendLine("\n## 5. Partisi Blok & Mount Points")
+            kv("Ringkasan", "${pm.partitions.size} partisi blok · ${pm.mounts.size} mount points")
+            if (pm.superBreakdown.isNotEmpty()) {
+                appendLine("\n### Dynamic super Breakdown")
+                pm.superBreakdown.forEach { appendLine("- `${it.label}`: ${it.value} (${it.tag})") }
+            }
+            val physMounts = pm.mounts.filter { it.isPhysical }
+            if (physMounts.isNotEmpty()) {
+                appendLine("\n### Mount Points Fisik (${physMounts.size})")
+                physMounts.forEach { mt ->
+                    appendLine("- `${mt.mountPoint}` (${mt.fsType.uppercase()}, ${mt.accessMode}) ← `${mt.source}`")
+                }
+            }
+        }
+
+        // 6. DRIVERS & CHIP
+        if (dr.touchChip.isNotBlank()) {
+            appendLine("\n## 6. Drivers & Chip Hardware")
+            kv("Touchscreen IC", "${dr.touchChip} (${dr.touchNode})")
+            kv("Audio Card & Smart Amp", "${dr.audioSoundCard} · ${dr.audioAmpChip}")
+            kv("Fingerprint / Haptic / RTC", "${dr.fingerprintChip} · ${dr.hapticChip} · ${dr.rtcChip}")
+            kv("WLAN / BT / NFC / UWB / IR", "${dr.wlanBtChip} · NFC: ${dr.nfcChip} · UWB: ${if (dr.hasUwb) "Ya" else "Tidak"} · IR: ${if (dr.hasIrBlaster) "Ya" else "Tidak"}")
+            kv("Security HAL & Biometrik", "${dr.securityHalSummary} · ${dr.biometricDetail}")
+            kv("USB-C & HID", "${dr.usbTypeCPortInfo} · ${dr.externalPeripherals} · OEM: ${dr.oemProjectInfo}")
+            kv("PMIC & Sub-PMIC", dr.pmicChip)
+            kv("Charger / Charge Pump / PD", dr.chargerChip)
+            kv("Fuel Gauge & USB", "${dr.fuelGaugeChip} · ${dr.usbSummary}")
+            kv("Ringkasan Bus", "I2C=${dr.i2cDevices.size} · SPI=${dr.spiDevices.size} · IIO=${dr.iioDevices.size} · Platform=${dr.platformDrivers.size} · Input=${dr.inputDevices.size} · USB=${dr.usbConnectedDevices.size} · PCIe/SDIO=${dr.pcieSdioDevices.size} · Modules=${dr.kernelModules.size}")
+            if (dr.i2cDevices.isNotEmpty()) {
+                appendLine("\n### I2C Bus Devices (${dr.i2cDevices.size})")
+                dr.i2cDevices.forEach { appendLine("- `${it.busAddress}` **${it.name}** — ${it.detail}") }
+            }
+            if (dr.spiDevices.isNotEmpty()) {
+                appendLine("\n### SPI Bus Devices (${dr.spiDevices.size})")
+                dr.spiDevices.forEach { appendLine("- `${it.busAddress}` **${it.name}** — ${it.detail}") }
+            }
+            if (dr.kernelModules.isNotEmpty()) {
+                appendLine("\n### Loaded Kernel Modules (${dr.kernelModules.size})")
+                dr.kernelModules.forEach { appendLine("- `${it.name}` (${it.detail})") }
+            }
+        }
+
+        // 7. LAYAR & MEDIA
+        if (dm.panelName.isNotBlank()) {
+            appendLine("\n## 7. Layar, Audio, DRM & Media Codecs")
+            kv("Panel LCM", "${dm.panelName} (`${dm.panelNode}`)")
+            kv("Resolusi & Dimensi", "${dm.resolutionPx} (${dm.resolutionDp}) · ${dm.diagonalAndMm} · ${dm.densityInfo} · ${dm.aspectRatio}")
+            kv("Refresh Rate", "${dm.currentRefreshHz} · Didukung: ${dm.supportedRefreshChips.joinToString(", ")}")
+            kv("HDR & Gamut Warna", "${dm.hdrAndColorChips.joinToString(", ")} · Luminance: ${dm.luminanceRange}")
+            kv("Cutout / Backlight / HWC", "${dm.cutoutInfo} · `${dm.backlightAndColorMode}` · ${dm.displayPipelineHwc}")
+            kv("Audio ALSA & Latency", "${dm.soundCard} · ${dm.audioHardwareLatency}")
+            if (dm.audioOutputRoutes.isNotEmpty()) kv("Audio Routes", dm.audioOutputRoutes.joinToString(", "))
+            if (dm.audioCapabilities.isNotEmpty()) kv("Audio Caps", dm.audioCapabilities.joinToString(", "))
+            kv("Widevine DRM", "${dm.widevineLevel} · ${dm.widevineVendorVersion} · HDCP ${dm.widevineHdcp} · SysID `${dm.widevineSystemId}`")
+            kv("ClearKey & DRM Lain", "${dm.clearKeySupported} · ${dm.extraDrmSupport}")
+            if (dm.videoDecodeMatrix.isNotEmpty()) kv("Hardware Decode Matrix", dm.videoDecodeMatrix.joinToString(", "))
+            val hwCodecs = dm.codecs.filter { it.isHardware }
+            kv("Total MediaCodecs", "${dm.codecs.size} total (${hwCodecs.size} Hardware Accelerated)")
+        }
+
+        // 8. BATERAI
+        if (b.status.isNotBlank()) {
+            appendLine("\n## 8. Baterai & Telemetri Daya")
+            kv("Status & Level", "${b.levelPercent}% · ${b.status} · Kesehatan API: ${b.health}")
+            kv("Telemetri Live", "Suhu ${b.tempC} · Tegangan ${b.voltageMv} · Arus ${b.currentMa} · Daya ${b.livePowerWatts}")
+            kv("Pengisian & VBUS", "Sumber: ${b.chargeSource} · Protokol: ${b.fastChargeProtocol} · VBUS/IBUS: `${b.vbusIbusReading}`")
+            kv("Kapasitas", "Desain Kernel ${b.designCapacityKernel} · PowerProfile ${b.powerProfileCapacity} · Penuh Aktual ${b.actualFullCapacity} · Est. Health ${b.estimatedHealthPct}")
+            kv("Siklus & Teknologi", "${b.cycleCount} · ${b.technology}")
+            if (b.powerSupplyNodes.isNotEmpty()) {
+                kv("Power Supply Nodes", b.powerSupplyNodes.joinToString(", ") { "${it.name}(${it.attributes.size})" }, mono = true)
+            }
+            if (b.topWakelocks.isNotEmpty()) {
+                appendLine("\n### Top Kernel Wakelocks (${b.topWakelocks.size})")
+                b.topWakelocks.take(15).forEach { appendLine("- `${it.label}`: ${it.value}") }
+            }
+        }
+
+        // 9. KAMERA, SENSOR & KONEKSI
+        if (csc.cameras.isNotEmpty() || csc.sensors.isNotEmpty() || cn.wifiStatus.isNotBlank()) {
+            appendLine("\n## 9. Kamera, Sensor MEMS, Termal & Koneksi")
+            if (csc.cameras.isNotEmpty()) {
+                appendLine("\n### Kamera (${csc.cameras.size} modul)")
+                csc.cameras.forEach { cam ->
+                    appendLine("- **${cam.title}** (`${cam.kernelSensorIc}`): ${cam.aperture}, ${cam.focalLength} (${cam.focal35mm}), FOV ${cam.fovDegrees}, ${cam.opticalFormat} (${cam.sensorSizeMm}), ${cam.pixelArray} (${cam.pixelPitchUm}), ${cam.hardwareLevel}, ISO ${cam.isoRange}, MaxVideo ${cam.maxVideoResolution}")
+                }
+            }
+            if (csc.sensors.isNotEmpty()) {
+                appendLine("\n### Sensor MEMS (${csc.sensors.size} sensor)")
+                csc.sensors.forEach { sn ->
+                    appendLine("- **${sn.name}** (${sn.vendor}) · ${sn.reportingMode}${if (sn.isWakeUp) " · Wake-up" else ""} · ${sn.powerMa} · Max ${sn.maxRange}")
+                }
+            }
+            if (csc.thermalZones.isNotEmpty()) {
+                appendLine("\n### Thermal Zones (${csc.thermalZones.size} zona)")
+                appendLine(csc.thermalZones.joinToString(" | ") { "`${it.label}`=${it.value}" })
+            }
+            appendLine("\n### Wi-Fi, Seluler, Bluetooth & GNSS")
+            kv("Wi-Fi", "${cn.wifiStatus} · ${cn.wifiStandard} · ${cn.wifiLinkSpeed} · ${cn.wifiChannelDetail} · ${cn.wifiRssi} · VPN: ${cn.wifiVpnStatus}")
+            kv("Identitas Wi-Fi", "SSID=${sens(cn.wifiSsid)} · BSSID=${sens(cn.wifiBssid)} · IPv4=${sens(cn.wifiIpV4)} · IPv6=${sens(cn.wifiIpV6)} · GW=${sens(cn.wifiGateway)} · DNS=${sens(cn.wifiDns)} · MAC=${sens(cn.wifiMac)}", mono = true)
+            if (cn.wifiFeatures.isNotEmpty()) kv("Fitur Wi-Fi", cn.wifiFeatures.joinToString(", "))
+            kv("Seluler & SIM", "${cn.simSummary} · Operator: ${sens(cn.cellOperator)} · ISO: ${cn.cellCountryIso} · Data: ${cn.cellNetworkType} · Radio: ${cn.cellRadioDetail} · IMS: ${cn.volteVowifiStatus} · Sinyal: ${cn.cellSignalStrength}")
+            if (cn.simSlotsDetail.isNotEmpty()) kv("Slot SIM", cn.simSlotsDetail.joinToString(" | ") { sens(it) })
+            kv("Bluetooth", "${cn.bluetoothState} · Fitur: ${cn.bluetoothFeatures.joinToString(", ")} · Codecs: ${cn.bluetoothAudioCodecs.joinToString(", ")}")
+            if (cn.gnssFeatures.isNotEmpty()) kv("GNSS / Lokasi", cn.gnssFeatures.joinToString(", "))
+            if (cn.nfcCapabilities.isNotEmpty()) kv("NFC", cn.nfcCapabilities.joinToString(", "))
+            if (cn.networkInterfaces.isNotEmpty()) {
+                kv("Network Interfaces", cn.networkInterfaces.joinToString(" | ") { "${it.label}(${it.tag}): ${it.value}" }, mono = true)
+            }
+        }
+
+        // 10. APLIKASI
+        val userCnt = s.installedApps.count { !it.isSystem }
+        appendLine("\n## 10. Aplikasi Terpasang")
+        kv("Ringkasan Paket", "${s.installedApps.size} total ($userCnt Pengguna · ${s.installedApps.size - userCnt} Sistem)")
+        if (opt.includeApps && s.installedApps.isNotEmpty()) {
+            s.installedApps.forEach { a ->
+                val kind = if (a.isSystem) "SYS" else "USR"
+                appendLine("- [$kind] **${a.appName}** (`${a.packageName}`) · v${a.versionName} · API ${a.targetSdk} · ${a.primaryAbi} · ${a.apkSizeReadable}")
+            }
+        }
+    }
+}
