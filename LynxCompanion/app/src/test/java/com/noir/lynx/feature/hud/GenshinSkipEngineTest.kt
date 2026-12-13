@@ -1250,6 +1250,108 @@ class GenshinSkipEngineTest {
         assertTrue(classified.sceneType.isSkippableDialogue)
     }
 
+    @Test
+    fun bottomCrystalAndBrightTopLeftControlsConfirmStandardDialogue() {
+        val sparseHeader = GenshinSkipEngine.DialogueHeaderMetrics(
+            discCount = 1,
+            alignedPairCount = 0,
+            peakDiscCreamMatches = 90,
+            blackRatio = 0.08f,
+            whiteRatio = 0.04f
+        )
+        val diamondBottom = GenshinSkipEngine.BottomSceneMetrics(
+            hasOpenWorldHpBar = false,
+            hpBarPixels = 0,
+            maxHpRun = 0,
+            hasPromptText = false,
+            promptGoldPixels = 0,
+            promptTextRows = 0,
+            promptTextEdges = 0,
+            hasCenteredDiamond = true,
+            diamondGoldPixels = 160,
+            diamondRows = 14,
+            marginBlackRatio = 0.05f
+        )
+        val anchorNoSpeaker = GenshinChoiceAndPickupVision.BottomDialogueAnchorMetrics(
+            speakerGoldPixels = 0,
+            speakerGoldRows = 0,
+            subtitleWhiteRows = 8,
+            darkBgFraction = 0.20f,
+            isBrightFullscreenMenu = false,
+            isDimmedDialogueConfirmed = false
+        )
+        val brightControls = GenshinChoiceAndPickupVision.HeaderOpacityMetrics(
+            autoCreamPixels = 1400,
+            rightCreamPixels = 1400,
+            dimmedDiscCount = 1,
+            isAsymmetricNpcServiceMenu = false,
+            hasOpenWorldMinimap = false
+        )
+
+        val classified = GenshinSkipEngine.classifySceneV5(
+            frameWidth = 2460,
+            frameHeight = 1080,
+            headerMetrics = sparseHeader,
+            headerOpacity = brightControls,
+            bottomMetrics = diamondBottom,
+            bottomAnchor = anchorNoSpeaker
+        )
+        assertEquals(GenshinSkipEngine.SceneType.STANDARD_DIALOGUE, classified.sceneType)
+        assertEquals(0.99f, classified.confidence, 0.001f)
+        assertTrue(classified.sceneType.isSkippableDialogue)
+    }
+
+    @Test
+    fun bottomCrystalAndDimmedControlsWithSubtitleConfirmDialogueWithoutSpeaker() {
+        val dimHeader = GenshinSkipEngine.DialogueHeaderMetrics(
+            discCount = 0,
+            alignedPairCount = 0,
+            peakDiscCreamMatches = 20,
+            blackRatio = 0.12f,
+            whiteRatio = 0.01f
+        )
+        val diamondBottom = GenshinSkipEngine.BottomSceneMetrics(
+            hasOpenWorldHpBar = false,
+            hpBarPixels = 0,
+            maxHpRun = 0,
+            hasPromptText = false,
+            promptGoldPixels = 0,
+            promptTextRows = 0,
+            promptTextEdges = 0,
+            hasCenteredDiamond = true,
+            diamondGoldPixels = 150,
+            diamondRows = 14,
+            marginBlackRatio = 0.06f
+        )
+        val noSpeakerAnchor = GenshinChoiceAndPickupVision.BottomDialogueAnchorMetrics(
+            speakerGoldPixels = 0,
+            speakerGoldRows = 0,
+            subtitleWhiteRows = 12,
+            darkBgFraction = 0.35f,
+            isBrightFullscreenMenu = false,
+            isDimmedDialogueConfirmed = false
+        )
+        val dimControls = GenshinChoiceAndPickupVision.HeaderOpacityMetrics(
+            autoCreamPixels = 200,
+            rightCreamPixels = 200,
+            dimmedDiscCount = 3,
+            isAsymmetricNpcServiceMenu = false,
+            hasOpenWorldMinimap = false
+        )
+
+        val classified = GenshinSkipEngine.classifySceneV5(
+            frameWidth = 2460,
+            frameHeight = 1080,
+            headerMetrics = dimHeader,
+            headerOpacity = dimControls,
+            bottomMetrics = diamondBottom,
+            bottomAnchor = noSpeakerAnchor
+        )
+        assertEquals(GenshinSkipEngine.SceneType.STANDARD_DIALOGUE, classified.sceneType)
+        assertEquals(0.98f, classified.confidence, 0.001f)
+        assertTrue(classified.sceneType.isSkippableDialogue)
+    }
+
     private fun paintCreamRect(
         buf: ByteArray,
         w: Int,

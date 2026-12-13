@@ -372,6 +372,7 @@ object GenshinSkipEngine {
             headerOpacity.rightCreamPixels >= (1000f * scaleSq).toInt()
         val hasBrightCorroboratedDiscs = headerMetrics.alignedPairCount >= 1 ||
             headerMetrics.splitPairCount >= 1 ||
+            bottomMetrics.hasCenteredDiamond ||
             (headerMetrics.discCount >= 3 &&
                 bottomAnchor.speakerGoldRows in (25f * s).toInt()..(38f * s).toInt() &&
                 bottomAnchor.speakerGoldPixels >= (800f * scaleSq).toInt())
@@ -446,6 +447,20 @@ object GenshinSkipEngine {
         if (hasConfirmedBrightDialogue) {
             return SceneClassification(
                 SceneType.STANDARD_DIALOGUE, 0.99f,
+                headerMetrics.peakDiscCreamMatches, bottomMetrics.diamondGoldPixels,
+                headerMetrics.blackRatio, headerMetrics.whiteRatio
+            )
+        }
+
+        if (!bottomAnchor.isBrightFullscreenMenu &&
+            !bottomMetrics.hasOpenWorldHpBar &&
+            !headerOpacity.hasOpenWorldMinimap &&
+            bottomMetrics.hasCenteredDiamond &&
+            headerOpacity.dimmedDiscCount >= 3 &&
+            bottomAnchor.subtitleWhiteRows >= 6
+        ) {
+            return SceneClassification(
+                SceneType.STANDARD_DIALOGUE, 0.98f,
                 headerMetrics.peakDiscCreamMatches, bottomMetrics.diamondGoldPixels,
                 headerMetrics.blackRatio, headerMetrics.whiteRatio
             )

@@ -1815,15 +1815,26 @@ impl ChargingRegulator {
             return;
         }
 
-        if prev_layer == 1 || Path::new("/dev/lynx_bypass_active").exists() {
-            Self::clear_bypass_hardware_state();
-        }
-
         let effective_ichg_ma = if Self::is_laptop_port() {
             target_ichg_ma.min(1500)
         } else {
             target_ichg_ma.clamp(500, 3000)
         };
+        let ichg_ma_str = effective_ichg_ma.to_string();
+
+        // Arm kernel cap BEFORE lifting hardware bypass so CHG_EN=1 never flashes full 2200mA
+        Self::set_perm(LYNX_KERNEL_HYPER_CHARGE_NODE, 0o666);
+        Self::write_node(LYNX_KERNEL_HYPER_CHARGE_NODE, "0");
+
+        if Path::new(LYNX_KERNEL_CHARGE_LIMIT_NODE).exists() {
+            Self::set_perm(LYNX_KERNEL_CHARGE_LIMIT_NODE, 0o666);
+            Self::write_node(LYNX_KERNEL_CHARGE_LIMIT_NODE, &ichg_ma_str);
+        }
+
+        if prev_layer == 1 || Path::new("/dev/lynx_bypass_active").exists() {
+            Self::clear_bypass_hardware_state();
+        }
+
         let adpv = Self::read_i64(&format!("{}/ADC_Charger_Voltage", MTK_DIR))
             .or_else(|| Self::read_i64("/sys/devices/platform/odm/odm:tran_battery/Pump_Express_VCharger"))
             .or_else(|| Self::read_i64(&format!("{}/voltage_now", USB_DIR)))
@@ -1835,17 +1846,8 @@ impl ChargingRegulator {
             Self::is_laptop_port(),
         );
         let ichg_ua_str = (effective_ichg_ma as u64 * 1000).to_string();
-        let ichg_ma_str = effective_ichg_ma.to_string();
         let headroom_ua_str = (headroom_ma as u64 * 1000).to_string();
         let is_qcom = Self::is_qualcomm_soc();
-
-        Self::set_perm(LYNX_KERNEL_HYPER_CHARGE_NODE, 0o666);
-        Self::write_node(LYNX_KERNEL_HYPER_CHARGE_NODE, "0");
-
-        if Path::new(LYNX_KERNEL_CHARGE_LIMIT_NODE).exists() {
-            Self::set_perm(LYNX_KERNEL_CHARGE_LIMIT_NODE, 0o666);
-            Self::write_node(LYNX_KERNEL_CHARGE_LIMIT_NODE, &ichg_ma_str);
-        }
 
         Self::ensure_mtk_power_path_enabled();
         Self::write_node(&format!("{}/input_suspend", BATT_DIR), "0");
@@ -2541,10 +2543,12 @@ impl ChargingRegulator {
 
         Self::set_perm(LYNX_KERNEL_BYPASS_NODE, 0o666);
         if let Err(err) = fs::write(LYNX_KERNEL_BYPASS_NODE, "1") {
-            eprintln!(
-                "[LynxCharging] Kernel rejected manual bypass ({}): {}",
-                LYNX_KERNEL_BYPASS_NODE, err
-            );
+            if err.raw_os_error() != Some(19) {
+                eprintln!(
+                    "[LynxCharging] Kernel rejected manual bypass ({}): {}",
+                    LYNX_KERNEL_BYPASS_NODE, err
+                );
+            }
             let _ = fs::remove_file("/dev/lynx_bypass_active");
             return false;
         }
