@@ -353,14 +353,16 @@ object GenshinChoiceAndPickupVision {
         }
 
         val darkBgFrac = if (subTot > 0L) darkBgCount.toFloat() / subTot.toFloat() else 0f
-        val isBrightMenu = subWhiteRows >= (150f * s).toInt() || darkBgFrac < 0.30f
-
         val scaleSq = max(0.45f, s * s)
+        val hasGoldSpeakerName = spkRows in (25f * s).toInt()..(38f * s).toInt() &&
+            spkPx >= (800f * scaleSq).toInt()
+        val isBrightMenu = subWhiteRows >= (150f * s).toInt() ||
+            (darkBgFrac < 0.30f && !hasGoldSpeakerName)
+
         val isDimmedConfirmed = !isBrightMenu &&
-            spkRows in (25f * s).toInt()..(38f * s).toInt() &&
-            spkPx >= (800f * scaleSq).toInt() &&
+            hasGoldSpeakerName &&
             subWhiteRows >= (15f * s).toInt() &&
-            darkBgFrac >= 0.35f
+            darkBgFrac >= 0.10f
 
         return BottomDialogueAnchorMetrics(
             speakerGoldPixels = spkPx,
