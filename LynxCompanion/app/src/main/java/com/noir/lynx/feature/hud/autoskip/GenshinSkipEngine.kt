@@ -359,7 +359,8 @@ object GenshinSkipEngine {
         headerMetrics: DialogueHeaderMetrics,
         headerOpacity: GenshinChoiceAndPickupVision.HeaderOpacityMetrics,
         bottomMetrics: BottomSceneMetrics,
-        bottomAnchor: GenshinChoiceAndPickupVision.BottomDialogueAnchorMetrics
+        bottomAnchor: GenshinChoiceAndPickupVision.BottomDialogueAnchorMetrics,
+        choiceScan: GenshinChoiceAndPickupVision.ChoiceScanResult? = null
     ): SceneClassification {
         val w = max(frameWidth, frameHeight).coerceAtLeast(1280)
         val h = min(frameWidth, frameHeight).coerceAtLeast(720)
@@ -400,7 +401,30 @@ object GenshinSkipEngine {
                 headerMetrics.blackRatio, headerMetrics.whiteRatio
             )
         }
+
+        val hasServiceOrExitPill = choiceScan?.hasNpcServiceOrExitPill == true
+        val hasOnlySpeechChoicePills = choiceScan != null && choiceScan.pills.isNotEmpty() && !hasServiceOrExitPill
+
+        if (hasServiceOrExitPill && (headerOpacity.isAsymmetricNpcServiceMenu || headerOpacity.dimmedDiscCount >= 4)) {
+            return SceneClassification(
+                SceneType.NPC_SERVICE_MENU, 0.98f,
+                headerMetrics.peakDiscCreamMatches, 0,
+                headerMetrics.blackRatio, headerMetrics.whiteRatio
+            )
+        }
         if (headerOpacity.isAsymmetricNpcServiceMenu) {
+            if (hasOnlySpeechChoicePills &&
+                !bottomAnchor.isBrightFullscreenMenu &&
+                (bottomAnchor.isDimmedDialogueConfirmed ||
+                    headerMetrics.alignedPairCount >= 1 ||
+                    headerMetrics.splitPairCount >= 1)
+            ) {
+                return SceneClassification(
+                    SceneType.STANDARD_DIALOGUE, 0.98f,
+                    headerMetrics.peakDiscCreamMatches, bottomMetrics.diamondGoldPixels,
+                    headerMetrics.blackRatio, headerMetrics.whiteRatio
+                )
+            }
             return SceneClassification(
                 SceneType.NPC_SERVICE_MENU, 0.98f,
                 headerMetrics.peakDiscCreamMatches, 0,

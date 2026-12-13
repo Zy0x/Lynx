@@ -62,8 +62,11 @@ object GenshinChoiceAndPickupVision {
     )
 
     data class ChoiceScanResult(
-        val pills: List<DetectedChoicePill>
-    )
+        val pills: List<DetectedChoicePill>,
+        val serviceOrExitPillCount: Int = 0
+    ) {
+        val hasNpcServiceOrExitPill: Boolean get() = serviceOrExitPillCount > 0
+    }
 
     data class DetectedPickupPill(
         val cy: Int,
@@ -93,7 +96,7 @@ object GenshinChoiceAndPickupVision {
         val w = max(frameWidth, frameHeight).coerceAtLeast(1280)
         val h = min(frameWidth, frameHeight).coerceAtLeast(720)
         val yMin = ((h * 200L) / 1000L).toInt().coerceIn(0, h - 30)
-        val yMax = ((h * 740L) / 1000L).toInt().coerceIn(yMin + 20, h - 1)
+        val yMax = ((h * 760L) / 1000L).toInt().coerceIn(yMin + 20, h - 1)
         val startByte = 16L + yMin.toLong() * w.toLong() * 4L
         val endByte = 16L + (yMax.toLong() + 1L) * w.toLong() * 4L
         return MidSceneBandSpec(w, h, yMin, yMax, startByte, endByte)
@@ -370,8 +373,9 @@ object GenshinChoiceAndPickupVision {
     }
 
     /**
-     * Scans the right-hand dialogue choice column (x = 62.2%..82.0% W, y = 20%..73% H)
-     * ONLY when [SceneType.STANDARD_DIALOGUE] is active, returning vertical centers ordered top-to-bottom.
+     * Scans BOTH right-hand choice icon columns (notch-shifted `62.0%..64.6% W` and unshifted `66.3%..69.0% W`,
+     * `y = 20%..75% H`) so both dialogue choice pills (`[...]`) and NPC service/exit pills (`[<-]`, colored icons,
+     * gold text) are detected accurately without confusion.
      */
     fun evaluateDialogueChoices(
         midBytes: ByteArray,
@@ -381,7 +385,7 @@ object GenshinChoiceAndPickupVision {
         val bandH = (spec.yMax - spec.yMin) + 1
         val stride = spec.strideBytes
         if (midBytes.size < bandH * stride || bandH <= 0) {
-            return ChoiceScanResult(emptyList())
+            return ChoiceScanResult(emptyList(), 0)
         }
         val rOff = if (isBgra) 2 else 0
         val gOff = 1
@@ -402,122 +406,217 @@ object GenshinChoiceAndPickupVision {
         val uiScaleH = min(h.toFloat(), w.toFloat() * 9f / 16f)
         val s = uiScaleH / 1080f
         val scaleSq = max(0.45f, s * s)
-
-        val ix1 = (w * 0.622f).toInt().coerceIn(0, w - 1)
-        val ix2 = (w * 0.640f).toInt().coerceIn(ix1 + 1, w)
-        val tx1 = (w * 0.644f).toInt().coerceIn(0, w - 1)
-        val tx2 = (w * 0.820f).toInt().coerceIn(tx1 + 1, w)
-        val bgX1 = (w * 0.635f).toInt().coerceIn(0, w - 1)
-        val bgX2 = (w * 0.800f).toInt().coerceIn(bgX1 + 1, w)
         val cyTop = (h * 0.200f).toInt().coerceIn(spec.yMin, spec.yMax)
-        val cyBot = (h * 0.730f).toInt().coerceIn(cyTop, spec.yMax)
-
+        val cyBot = (h * 0.750f).toInt().coerceIn(cyTop, spec.yMax)
         val rowCount = (cyBot - cyTop).coerceAtLeast(0)
-        if (rowCount == 0) return ChoiceScanResult(emptyList())
+        if (rowCount == 0) return ChoiceScanResult(emptyList(), 0)
 
         val minRowIconPx = max(4, (5f * s).toInt())
-        val iconRowWhite = IntArray(rowCount)
-        val rowIsChoiceCandidate = BooleanArray(rowCount)
-
-        for (i in 0 until rowCount) {
-            val py = cyTop + i
-            var icW = 0
-            for (px in ix1 until ix2) {
-                val idx = idxAt(px, py)
-                if (idx >= 0) {
-                    val r = chR(idx); val g = chG(idx); val b = chB(idx)
-                    val mx = max(r, max(g, b))
-                    val mn = min(r, min(g, b))
-                    if (mx >= 195 && (mx - mn) <= 45) icW++
-                }
-            }
-            iconRowWhite[i] = icW
-            if (icW < minRowIconPx) continue
-
-            var darkBg = 0
-            var totBg = 0
-            for (px in bgX1 until bgX2 step 2) {
-                val idx = idxAt(px, py)
-                if (idx >= 0) {
-                    val luma = 0.299f * chR(idx) + 0.587f * chG(idx) + 0.114f * chB(idx)
-                    totBg++
-                    if (luma < 90f) darkBg++
-                }
-            }
-            if (totBg > 0 && darkBg.toFloat() / totBg.toFloat() >= 0.48f) {
-                rowIsChoiceCandidate[i] = true
-            }
-        }
-
         val minSpan = (9f * s).toInt().coerceAtLeast(5)
-        val maxSpan = (24f * s).toInt().coerceAtLeast(14)
+        val maxSpan = (52f * s).toInt().coerceAtLeast(28)
         val mergeGap = (14f * s).toInt().coerceAtLeast(6)
+        val halfWin = (20f * s).toInt().coerceAtLeast(12)
+        val edgeHalfWin = (16f * s).toInt().coerceAtLeast(10)
+        val minTextCombined = (450f * scaleSq).toInt()
+        val minEdges = (115f * s).toInt()
+        val minSpeechWhite = (500f * scaleSq).toInt()
+        val minSpeechDensityPerRow = 32f * s
+        val maxSpeechColor = (100f * scaleSq).toInt()
+        val maxSpeechGoldText = (250f * scaleSq).toInt()
+        val maxStackGap = (150f * s).toInt()
 
-        val rawBands = ArrayList<Pair<Int, Int>>()
-        var inBand = false
-        var startY = 0
-        for (i in 0 until rowCount) {
-            if (rowIsChoiceCandidate[i]) {
-                if (!inBand) {
-                    inBand = true
-                    startY = cyTop + i
-                }
-            } else if (inBand) {
-                inBand = false
-                if ((cyTop + i) - startY >= minSpan) {
-                    rawBands.add(startY to (cyTop + i))
-                }
-            }
-        }
-        if (inBand && (cyBot - startY) >= minSpan) {
-            rawBands.add(startY to cyBot)
-        }
+        fun scanColumn(
+            icX1Frac: Float,
+            icX2Frac: Float,
+            tx1Frac: Float,
+            tx2Frac: Float,
+            bgX1Frac: Float,
+            bgX2Frac: Float,
+            tapXFrac: Float
+        ): ChoiceScanResult {
+            val ix1 = (w * icX1Frac).toInt().coerceIn(0, w - 1)
+            val ix2 = (w * icX2Frac).toInt().coerceIn(ix1 + 1, w)
+            val tx1 = (w * tx1Frac).toInt().coerceIn(0, w - 1)
+            val tx2 = (w * tx2Frac).toInt().coerceIn(tx1 + 1, w)
+            val bgX1 = (w * bgX1Frac).toInt().coerceIn(0, w - 1)
+            val bgX2 = (w * bgX2Frac).toInt().coerceIn(bgX1 + 1, w)
 
-        val merged = ArrayList<Pair<Int, Int>>()
-        for ((a, b) in rawBands) {
-            val prev = merged.lastOrNull()
-            if (prev != null && a - prev.second <= mergeGap) {
-                merged[merged.lastIndex] = prev.first to b
-            } else {
-                merged.add(a to b)
-            }
-        }
+            val icW = IntArray(rowCount)
+            val icC = IntArray(rowCount)
+            val cand = BooleanArray(rowCount)
 
-        val pills = ArrayList<DetectedChoicePill>()
-        val tapX = (w * 0.72f).toInt()
-        val halfWin = (18f * s).toInt().coerceAtLeast(10)
-        val minTextWhite = (600f * scaleSq).toInt()
-        val minIconBox = (180f * scaleSq).toInt()
-
-        for ((a, b) in merged) {
-            val span = b - a
-            if (span !in minSpan..maxSpan) continue
-            val cy = (a + b) / 2
-            var icBox = 0
-            for (py in a until b) {
-                icBox += iconRowWhite[py - cyTop]
-            }
-            if (icBox < minIconBox) continue
-
-            var tw = 0
-            val wy1 = max(spec.yMin, cy - halfWin)
-            val wy2 = min(spec.yMax, cy + halfWin)
-            for (py in wy1 until wy2) {
-                for (px in tx1 until tx2) {
+            for (i in 0 until rowCount) {
+                val py = cyTop + i
+                var wCnt = 0
+                var cCnt = 0
+                for (px in ix1 until ix2) {
                     val idx = idxAt(px, py)
                     if (idx >= 0) {
-                        val r = chR(idx); val g = chG(idx); val bCh = chB(idx)
-                        val mx = max(r, max(g, bCh))
-                        val mn = min(r, min(g, bCh))
-                        if (mx >= 205 && (mx - mn) <= 35) tw++
+                        val r = chR(idx); val g = chG(idx); val b = chB(idx)
+                        val mx = max(r, max(g, b))
+                        val mn = min(r, min(g, b))
+                        if (mx >= 185 && (mx - mn) <= 45) wCnt++
+                        else if (mx >= 150 && (mx - mn) > 50) cCnt++
+                    }
+                }
+                icW[i] = wCnt
+                icC[i] = cCnt
+                if (wCnt < minRowIconPx && cCnt < minRowIconPx) continue
+
+                var darkBg = 0
+                var totBg = 0
+                for (px in bgX1 until bgX2) {
+                    val idx = idxAt(px, py)
+                    if (idx >= 0) {
+                        val luma = 0.299f * chR(idx) + 0.587f * chG(idx) + 0.114f * chB(idx)
+                        totBg++
+                        if (luma < 95f) darkBg++
+                    }
+                }
+                if (totBg > 0 && darkBg.toFloat() / totBg.toFloat() >= 0.55f) {
+                    cand[i] = true
+                }
+            }
+
+            val rawBands = ArrayList<Pair<Int, Int>>()
+            var inBand = false
+            var startY = 0
+            for (i in 0 until rowCount) {
+                if (cand[i]) {
+                    if (!inBand) {
+                        inBand = true
+                        startY = cyTop + i
+                    }
+                } else if (inBand) {
+                    inBand = false
+                    if ((cyTop + i) - startY >= minSpan) {
+                        rawBands.add(startY to (cyTop + i))
                     }
                 }
             }
-            if (tw >= minTextWhite) {
-                pills.add(DetectedChoicePill(rankIndex = pills.size + 1, cy = cy, tapX = tapX))
+            if (inBand && (cyBot - startY) >= minSpan) {
+                rawBands.add(startY to cyBot)
             }
+
+            val merged = ArrayList<Pair<Int, Int>>()
+            for ((a, b) in rawBands) {
+                val prev = merged.lastOrNull()
+                if (prev != null && a - prev.second <= mergeGap) {
+                    merged[merged.lastIndex] = prev.first to b
+                } else {
+                    merged.add(a to b)
+                }
+            }
+
+            data class CandidatePill(val cy: Int, val isSpeech: Boolean)
+            val candidates = ArrayList<CandidatePill>()
+
+            for ((a, b) in merged) {
+                val span = b - a
+                if (span !in minSpan..maxSpan) continue
+                val cy = (a + b) / 2
+                val iy1 = max(cyTop, cy - halfWin)
+                val iy2 = min(cyBot, cy + halfWin)
+                var iwSum = 0
+                var icSum = 0
+                for (py in iy1 until iy2) {
+                    val rowIdx = py - cyTop
+                    iwSum += icW[rowIdx]
+                    icSum += icC[rowIdx]
+                }
+
+                var pDark = 0
+                var pTot = 0
+                var tw = 0
+                var tg = 0
+                val wy1 = max(cyTop, cy - halfWin)
+                val wy2 = min(cyBot, cy + halfWin)
+                for (py in wy1 until wy2) {
+                    var px = tx1
+                    while (px < tx2) {
+                        val idx = idxAt(px, py)
+                        if (idx >= 0) {
+                            val r = chR(idx); val g = chG(idx); val bCh = chB(idx)
+                            pTot++
+                            val luma = 0.299f * r + 0.587f * g + 0.114f * bCh
+                            if (luma < 95f) pDark++
+                            val mx = max(r, max(g, bCh))
+                            val mn = min(r, min(g, bCh))
+                            if (mx >= 205 && (mx - mn) <= 35) tw += 2
+                            else if (r >= 200 && g >= 165 && bCh <= 115 && (r - bCh) >= 85) tg += 2
+                        }
+                        px += 2
+                    }
+                }
+                if ((tw + tg) < minTextCombined || pTot == 0 || pDark.toFloat() / pTot.toFloat() < 0.45f) {
+                    continue
+                }
+
+                var edges = 0
+                val ey1 = max(cyTop, cy - edgeHalfWin)
+                val ey2 = min(cyBot, cy + edgeHalfWin)
+                var py = ey1
+                while (py < ey2) {
+                    var prev = false
+                    for (px in tx1 until tx2) {
+                        val idx = idxAt(px, py)
+                        if (idx >= 0) {
+                            val r = chR(idx); val g = chG(idx); val bCh = chB(idx)
+                            val mx = max(r, max(g, bCh))
+                            val mn = min(r, min(g, bCh))
+                            val cur = (mx >= 200 && (mx - mn) <= 40) ||
+                                (r >= 200 && g >= 165 && bCh <= 115 && (r - bCh) >= 85)
+                            if (cur != prev) edges++
+                            prev = cur
+                        }
+                    }
+                    py += 2
+                }
+                if (edges < minEdges) continue
+
+                val isSpeech = iwSum >= minSpeechWhite &&
+                    (iwSum.toFloat() / span.coerceAtLeast(1).toFloat()) >= minSpeechDensityPerRow &&
+                    icSum < maxSpeechColor &&
+                    tg < maxSpeechGoldText
+                candidates.add(CandidatePill(cy = cy, isSpeech = isSpeech))
+            }
+
+            // Prune isolated background noise floating far above the bottommost pill stack
+            val stacked = if (candidates.size >= 2) {
+                val kept = ArrayList<CandidatePill>(candidates.size)
+                kept.add(candidates.last())
+                for (i in candidates.lastIndex - 1 downTo 0) {
+                    val c = candidates[i]
+                    if (kept.last().cy - c.cy <= maxStackGap) {
+                        kept.add(c)
+                    } else {
+                        break
+                    }
+                }
+                kept.reverse()
+                kept
+            } else {
+                candidates
+            }
+
+            val tapX = (w * tapXFrac).toInt()
+            val speechPills = ArrayList<DetectedChoicePill>()
+            var nonSpeechCount = 0
+            for (c in stacked) {
+                if (c.isSpeech) {
+                    speechPills.add(DetectedChoicePill(rankIndex = speechPills.size + 1, cy = c.cy, tapX = tapX))
+                } else {
+                    nonSpeechCount++
+                }
+            }
+            return ChoiceScanResult(speechPills, nonSpeechCount)
         }
-        return ChoiceScanResult(pills)
+
+        val notchResult = scanColumn(0.620f, 0.646f, 0.646f, 0.850f, 0.635f, 0.820f, 0.72f)
+        val unshiftedResult = scanColumn(0.663f, 0.690f, 0.690f, 0.880f, 0.680f, 0.860f, 0.76f)
+        val notchTotal = notchResult.pills.size + notchResult.serviceOrExitPillCount
+        val unshiftedTotal = unshiftedResult.pills.size + unshiftedResult.serviceOrExitPillCount
+        return if (unshiftedTotal > notchTotal) unshiftedResult else notchResult
     }
 
     /**

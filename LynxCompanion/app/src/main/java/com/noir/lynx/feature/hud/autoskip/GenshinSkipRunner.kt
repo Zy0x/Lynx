@@ -573,25 +573,12 @@ class GenshinSkipRunner(
                     )
                 }
 
-                // Early fast-exit NPC service menu detection before reading mid/bottom frame slices
-                if (headerOpacity.isAsymmetricNpcServiceMenu) {
-                    return@captureFrame GenshinSkipEngine.FrameVisionResult(
-                        GenshinSkipEngine.SceneClassification(
-                            GenshinSkipEngine.SceneType.NPC_SERVICE_MENU,
-                            0.98f,
-                            bandMetrics.peakDiscCreamMatches,
-                            0,
-                            bandMetrics.blackRatio,
-                            bandMetrics.whiteRatio
-                        )
-                    )
-                }
-
-                // Determine whether mid-band pixels are needed (dialogue choice scan OR stationary open-world pickup scan)
+                // Determine whether mid-band pixels are needed (dialogue choice/NPC scan OR open-world pickup scan)
                 val skipBuf = reusableSkipBuf ?: ByteArray(65536).also { reusableSkipBuf = it }
                 val uiScaleH = min(frameH.toFloat(), frameW.toFloat() * 9f / 16f)
                 val scaleSq = max(0.45f, (uiScaleH / 1080f) * (uiScaleH / 1080f))
                 val headerLooksDialogue = headerOpacity.dimmedDiscCount >= 4 ||
+                    headerOpacity.isAsymmetricNpcServiceMenu ||
                     (headerOpacity.autoCreamPixels >= (700f * scaleSq).toInt() &&
                         (bandMetrics.isConfirmedDialogue || bandMetrics.discCount >= 3))
 
@@ -619,7 +606,7 @@ class GenshinSkipRunner(
                     streamBytePos = midSpec.bandEndByte
                 }
 
-                // 3. Expanded bottom band (68%..97.2% H): reuses overlapping rows (68%..74%) from midBuf so stream never underflows
+                // 3. Expanded bottom band (68%..97.2% H): reuses overlapping rows (68%..76%) from midBuf so stream never underflows
                 val bottomBuf = reusableBottomBandBuf?.takeIf { it.size == bottomSpec.bandBytes }
                     ?: ByteArray(bottomSpec.bandBytes).also { reusableBottomBandBuf = it }
                 val bottomOk = GenshinSkipEngine.assembleBottomBandFromStream(
@@ -639,19 +626,25 @@ class GenshinSkipRunner(
 
                 val bottomMetrics = GenshinSkipEngine.evaluateBottomSceneBand(bottomBuf, bottomSpec, isBgra = isBgra)
                 val bottomAnchor = GenshinSkipEngine.evaluateBottomDialogueAnchor(bottomBuf, bottomSpec, isBgra = isBgra)
+                val scannedChoices = if (midBuf != null && headerLooksDialogue) {
+                    GenshinChoiceAndPickupVision.evaluateDialogueChoices(midBuf, midSpec, isBgra = isBgra)
+                } else {
+                    GenshinChoiceAndPickupVision.ChoiceScanResult(emptyList(), 0)
+                }
                 val classification = GenshinSkipEngine.classifySceneV5(
                     frameWidth = frameW,
                     frameHeight = frameH,
                     headerMetrics = bandMetrics,
                     headerOpacity = headerOpacity,
                     bottomMetrics = bottomMetrics,
-                    bottomAnchor = bottomAnchor
+                    bottomAnchor = bottomAnchor,
+                    choiceScan = scannedChoices
                 )
 
-                val choices = if (classification.sceneType == GenshinSkipEngine.SceneType.STANDARD_DIALOGUE && midBuf != null) {
-                    GenshinChoiceAndPickupVision.evaluateDialogueChoices(midBuf, midSpec, isBgra = isBgra)
+                val choices = if (classification.sceneType == GenshinSkipEngine.SceneType.STANDARD_DIALOGUE) {
+                    scannedChoices
                 } else {
-                    GenshinChoiceAndPickupVision.ChoiceScanResult(emptyList())
+                    GenshinChoiceAndPickupVision.ChoiceScanResult(emptyList(), 0)
                 }
 
                 val pickups = if (includeMidScan &&

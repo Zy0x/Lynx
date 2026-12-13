@@ -1,6 +1,11 @@
 package com.noir.lynx.feature.hud
 
+import com.noir.lynx.feature.hud.autoskip.GenshinChoiceAndPickupVision
 import com.noir.lynx.feature.hud.autoskip.GenshinSkipEngine
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.File
+import java.util.zip.Inflater
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -1197,5 +1202,213 @@ class GenshinSkipEngineTest {
         paintCreamRect(shiftedNpcBytes, w, spec.yMin, spec.yMax, 590, 680, 32, 78)
         val shiftedNpcOpacity = vision.evaluateHeaderOpacity(shiftedNpcBytes, spec, isBgra = false)
         assertTrue(shiftedNpcOpacity.isAsymmetricNpcServiceMenu)
+    }
+
+    @Test
+    fun realReferenceCorpusClassifiesAllDialogsMenusNpcAndPickupsAccurately() {
+        val archiveRoot = listOf(File("../../archive/scenes"), File("../archive/scenes"), File("archive/scenes"))
+            .firstOrNull { it.isDirectory }
+            ?: return
+
+        fun readPngRgba(file: File): Triple<Int, Int, ByteArray> {
+            val bytes = file.readBytes()
+            val dis = DataInputStream(bytes.inputStream())
+            dis.skipBytes(8) // PNG signature
+            var width = 0
+            var height = 0
+            var colorType = 6
+            val idatOut = ByteArrayOutputStream()
+            while (dis.available() >= 8) {
+                val len = dis.readInt()
+                val tag = ByteArray(4)
+                dis.readFully(tag)
+                val typeStr = String(tag, Charsets.US_ASCII)
+                val chunk = ByteArray(len)
+                dis.readFully(chunk)
+                dis.skipBytes(4) // CRC
+                when (typeStr) {
+                    "IHDR" -> {
+                        val c = DataInputStream(chunk.inputStream())
+                        width = c.readInt()
+                        height = c.readInt()
+                        val bitDepth = c.readUnsignedByte()
+                        colorType = c.readUnsignedByte()
+                        require(bitDepth == 8 && (colorType == 2 || colorType == 6)) {
+                            "Unsupported PNG format in ${file.name}: bitDepth=$bitDepth colorType=$colorType"
+                        }
+                    }
+                    "IDAT" -> idatOut.write(chunk)
+                    "IEND" -> break
+                }
+            }
+            val compressed = idatOut.toByteArray()
+            val bpp = if (colorType == 6) 4 else 3
+            val strideIn = width * bpp
+            val rawOut = ByteArray(height * (1 + strideIn))
+            val inflater = Inflater()
+            try {
+                inflater.setInput(compressed)
+                var total = 0
+                while (!inflater.finished() && total < rawOut.size) {
+                    val n = inflater.inflate(rawOut, total, rawOut.size - total)
+                    if (n == 0) break
+                    total += n
+                }
+            } finally {
+                inflater.end()
+            }
+            val rgba = ByteArray(width * height * 4)
+            var prev = ByteArray(strideIn)
+            var cur = ByteArray(strideIn)
+            var pos = 0
+            fun paeth(a: Int, b: Int, c: Int): Int {
+                val p = a + b - c
+                val pa = kotlin.math.abs(p - a)
+                val pb = kotlin.math.abs(p - b)
+                val pc = kotlin.math.abs(p - c)
+                return when {
+                    pa <= pb && pa <= pc -> a
+                    pb <= pc -> b
+                    else -> c
+                }
+            }
+            for (y in 0 until height) {
+                val filter = rawOut[pos++].toInt() and 0xFF
+                for (i in 0 until strideIn) {
+                    val x = rawOut[pos++].toInt() and 0xFF
+                    val a = if (i >= bpp) cur[i - bpp].toInt() and 0xFF else 0
+                    val b = if (y > 0) prev[i].toInt() and 0xFF else 0
+                    val c = if (y > 0 && i >= bpp) prev[i - bpp].toInt() and 0xFF else 0
+                    val recon = when (filter) {
+                        0 -> x
+                        1 -> (x + a) and 0xFF
+                        2 -> (x + b) and 0xFF
+                        3 -> (x + ((a + b) ushr 1)) and 0xFF
+                        4 -> (x + paeth(a, b, c)) and 0xFF
+                        else -> error("Unknown PNG filter $filter in ${file.name}")
+                    }
+                    cur[i] = recon.toByte()
+                }
+                val dstBase = y * width * 4
+                if (bpp == 4) {
+                    System.arraycopy(cur, 0, rgba, dstBase, width * 4)
+                } else {
+                    var sOff = 0
+                    var dOff = dstBase
+                    for (px in 0 until width) {
+                        rgba[dOff] = cur[sOff]
+                        rgba[dOff + 1] = cur[sOff + 1]
+                        rgba[dOff + 2] = cur[sOff + 2]
+                        rgba[dOff + 3] = 255.toByte()
+                        sOff += 3
+                        dOff += 4
+                    }
+                }
+                val tmp = prev; prev = cur; cur = tmp
+            }
+            return Triple(width, height, rgba)
+        }
+
+        val failures = ArrayList<String>()
+
+        fun evaluateFile(
+            file: File,
+            category: String
+        ): Pair<GenshinSkipEngine.SceneClassification, GenshinChoiceAndPickupVision.ChoiceScanResult> {
+            val (w, h, rgba) = readPngRgba(file)
+            if (w < h) {
+                return GenshinSkipEngine.SceneClassification(GenshinSkipEngine.SceneType.OPEN_WORLD, 0.95f, 0, 0, 0f, 0f) to
+                    GenshinChoiceAndPickupVision.ChoiceScanResult(emptyList(), 0)
+            }
+            val hdrOpSpec = GenshinSkipEngine.calculateHeaderOpacityBand(w, h)
+            val hdrBandSpec = GenshinSkipEngine.calculateDialogueHeaderBand(w, h)
+            val midSpec = GenshinSkipEngine.calculateMidSceneBand(w, h)
+            val botSpec = GenshinSkipEngine.calculateExpandedBottomSceneBand(w, h)
+
+            val hdrOpBytes = rgba.copyOfRange(hdrOpSpec.yMin * w * 4, (hdrOpSpec.yMax + 1) * w * 4)
+            val hdrBandBytes = rgba.copyOfRange(hdrBandSpec.yMin * w * 4, (hdrBandSpec.yMax + 1) * w * 4)
+            val midBytes = rgba.copyOfRange(midSpec.yMin * w * 4, (midSpec.yMax + 1) * w * 4)
+            val botBytes = rgba.copyOfRange(botSpec.yMin * w * 4, (botSpec.yMax + 1) * w * 4)
+
+            val headerMetrics = GenshinSkipEngine.evaluateDialogueHeaderBand(hdrBandBytes, hdrBandSpec, isBgra = false)
+            val headerOpacity = GenshinSkipEngine.evaluateHeaderOpacity(hdrOpBytes, hdrOpSpec, isBgra = false)
+            val bottomMetrics = GenshinSkipEngine.evaluateBottomSceneBand(botBytes, botSpec, isBgra = false)
+            val bottomAnchor = GenshinSkipEngine.evaluateBottomDialogueAnchor(botBytes, botSpec, isBgra = false)
+            val choiceScan = GenshinChoiceAndPickupVision.evaluateDialogueChoices(midBytes, midSpec, isBgra = false)
+
+            val scene = GenshinSkipEngine.classifySceneV5(
+                frameWidth = w,
+                frameHeight = h,
+                headerMetrics = headerMetrics,
+                headerOpacity = headerOpacity,
+                bottomMetrics = bottomMetrics,
+                bottomAnchor = bottomAnchor,
+                choiceScan = choiceScan
+            )
+            val tag = "${file.name} [$category]: type=${scene.sceneType} pills=${choiceScan.pills.size} svc=${choiceScan.serviceOrExitPillCount} asym=${headerOpacity.isAsymmetricNpcServiceMenu} auto=${headerOpacity.autoCreamPixels} right=${headerOpacity.rightCreamPixels} dim=${headerOpacity.dimmedDiscCount} brightMenu=${bottomAnchor.isBrightFullscreenMenu} dimAnchor=${bottomAnchor.isDimmedDialogueConfirmed} hp=${bottomMetrics.hasOpenWorldHpBar}"
+            return (scene to choiceScan).also {
+                when (category) {
+                    "dialog" -> if (!scene.sceneType.isSkippableDialogue) failures.add("EXPECTED SKIPPABLE: $tag")
+                    "non_dialog" -> if (scene.sceneType.isSkippableDialogue) failures.add("EXPECTED NON-DIALOG: $tag")
+                    "pickup" -> if (scene.sceneType != GenshinSkipEngine.SceneType.OPEN_WORLD) failures.add("EXPECTED OPEN_WORLD PICKUP: $tag")
+                }
+            }
+        }
+
+        val dialogFiles = File(archiveRoot, "dialog").listFiles { f -> f.extension.equals("png", ignoreCase = true) }?.sortedBy { it.name }.orEmpty()
+        val nonDialogFiles = File(archiveRoot, "non_dialog").listFiles { f -> f.extension.equals("png", ignoreCase = true) }?.sortedBy { it.name }.orEmpty()
+        val pickupFiles = File(archiveRoot, "pickup").listFiles { f -> f.extension.equals("png", ignoreCase = true) }?.sortedBy { it.name }.orEmpty()
+
+        assertTrue("Expected dialog reference scenes", dialogFiles.isNotEmpty())
+        assertTrue("Expected non_dialog reference scenes", nonDialogFiles.isNotEmpty())
+        assertTrue("Expected pickup reference scenes", pickupFiles.isNotEmpty())
+
+        for (f in dialogFiles) {
+            val (scene, scan) = evaluateFile(f, "dialog")
+            when (f.name) {
+                "scene_20261213_123000_choice2_notch.png" -> {
+                    if (scan.pills.size != 2 || scan.serviceOrExitPillCount != 0) {
+                        failures.add("CHOICE2 COUNT MISMATCH (${f.name}): type=${scene.sceneType} pills=${scan.pills} svc=${scan.serviceOrExitPillCount}")
+                    } else {
+                        val r1 = GenshinChoiceAndPickupVision.selectChoiceByRank(scan.pills, 1)!!
+                        val r2 = GenshinChoiceAndPickupVision.selectChoiceByRank(scan.pills, 2)!!
+                        val r0 = GenshinChoiceAndPickupVision.selectChoiceByRank(scan.pills, 0)!!
+                        if (kotlin.math.abs(r1.y - 626) > 8 || kotlin.math.abs(r2.y - 703) > 8 || r0.y != r2.y) {
+                            failures.add("CHOICE2 Y MISMATCH: r1=${r1.y} r2=${r2.y} r0=${r0.y}")
+                        }
+                    }
+                }
+                "scene_20261203_184943_full.png" -> {
+                    if (scan.pills.size != 2 || scan.serviceOrExitPillCount != 0) {
+                        failures.add("#35 CHOICE2 COUNT MISMATCH: pills=${scan.pills} svc=${scan.serviceOrExitPillCount}")
+                    }
+                }
+                "scene_20261129_115454_full.png",
+                "scene_20261129_214705_full.png",
+                "scene_20261209_163509_full.png" -> {
+                    if (scan.pills.size != 1 || scan.serviceOrExitPillCount != 0) {
+                        failures.add("SINGLE CHOICE COUNT MISMATCH (${f.name}): pills=${scan.pills} svc=${scan.serviceOrExitPillCount}")
+                    }
+                }
+            }
+        }
+
+        for (f in nonDialogFiles) {
+            val (scene, _) = evaluateFile(f, "non_dialog")
+            if (f.name == "scene_20261112_022431_full.png" || f.name == "scene_20261118_025335_full.png") {
+                if (scene.sceneType != GenshinSkipEngine.SceneType.NPC_SERVICE_MENU) {
+                    failures.add("EXPECTED NPC_SERVICE_MENU (${f.name}): got ${scene.sceneType}")
+                }
+            }
+        }
+
+        for (f in pickupFiles) {
+            evaluateFile(f, "pickup")
+        }
+
+        assertTrue(
+            "Corpus validation failed (${failures.size} issues):\n" + failures.joinToString("\n"),
+            failures.isEmpty()
+        )
     }
 }
