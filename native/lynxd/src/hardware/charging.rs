@@ -2520,8 +2520,30 @@ impl ChargingRegulator {
     pub(crate) fn should_respect_kernel_full_bypass(
         cfg_bypass_enabled: bool,
         kernel_full_latched: bool,
+        cur_cap: u32,
     ) -> bool {
-        !cfg_bypass_enabled && kernel_full_latched
+        !cfg_bypass_enabled && kernel_full_latched && cur_cap >= 98
+    }
+
+    /// Engages a gentle 2000mA regulated comfort step-down while Screen is ON (non-gaming)
+    /// in Hyper mode if real battery temperature reaches >= 44.0°C, preventing PCB/AP heat
+    /// from causing MTK `PPM_POLICY_THERMAL` to throttle Big Cores down to ~1169 MHz.
+    /// Releases once cooled <= 41.0°C (or immediately when screen turns OFF for full 33W).
+    pub(crate) fn evaluate_hyper_screen_on_thermal_cap(
+        is_hyper: bool,
+        screen_on: bool,
+        in_game: bool,
+        real_dc: i64,
+        was_latched: bool,
+    ) -> Option<u32> {
+        if !is_hyper || !screen_on || in_game {
+            return None;
+        }
+        if real_dc >= 440 || (was_latched && real_dc > 410) {
+            Some(2000)
+        } else {
+            None
+        }
     }
 
     /// Engages `/proc/lynx/bypass_charging = "1"` directly with brownout guard and kernel error checking.
@@ -3824,6 +3846,7 @@ impl ChargingRegulator {
 
         // 2. Clear lingering markers
         let _ = fs::remove_file("/dev/lynx_charging_guard");
+        let _ = fs::remove_file("/dev/lynx_hyper_warm_cap");
         let _ = fs::remove_file("/dev/lynx_extreme_charging");
         let _ = fs::remove_file("/dev/lynx_standard_charging");
         let _ = fs::remove_file("/dev/lynx_bypass_active");
@@ -5325,14 +5348,18 @@ impl ChargingRegulator {
 
         // Kernel Full-Charge Bypass Coordination:
         // Honor hardware-latched full-charge bypass across all charging modes (including Hyper mode)
-        // so 100% EOC AutoCut is never unlatched overnight.
+        // only when battery is truly near full (>= 98%), never on JEITA-voltage premature CHGDONE.
+        let kernel_full_latched = Self::is_lynx_kernel_full_bypass_latched();
         if Self::should_respect_kernel_full_bypass(
             cfg.bypass_enabled,
-            Self::is_lynx_kernel_full_bypass_latched(),
+            kernel_full_latched,
+            cur_cap,
         ) {
             let _ = fs::write("/dev/lynx_charging_state", format!("state=bypass_100 cap={}\n", cur_cap));
             Self::publish_bypass_telemetry();
             return;
+        } else if !cfg.bypass_enabled && kernel_full_latched && cur_cap < 98 {
+            Self::clear_bypass_hardware_state();
         }
 
         // Tier 3: AutoCut when 100% Full (Overnight / Safe Full AutoCut across all modes)
@@ -5521,6 +5548,37 @@ impl ChargingRegulator {
             }
             Self::apply_regulated_charging(effective_target);
             return;
+        }
+
+        let screen_on = Self::read_node("/dev/lynx_screen_state")
+            .map(|s| s.trim().eq_ignore_ascii_case("on"))
+            .unwrap_or(false);
+        let in_game = GAME_CHARGING_CONTEXT.load(Ordering::Acquire);
+        let was_warm_cap = Path::new("/dev/lynx_hyper_warm_cap").exists();
+        if let Some(cap_ma) = Self::evaluate_hyper_screen_on_thermal_cap(
+            is_hyper,
+            screen_on,
+            in_game,
+            real_dc,
+            was_warm_cap,
+        ) {
+            let _ = fs::write(
+                "/dev/lynx_hyper_warm_cap",
+                format!("temp={} cap_ma={}\n", real_dc, cap_ma),
+            );
+            let _ = fs::remove_file("/dev/lynx_extreme_charging");
+            let marker = Self::read_node("/dev/lynx_standard_charging").unwrap_or_default();
+            if marker.trim() != format!("regulated-{}", cap_ma) {
+                Self::apply_regulated_charging(cap_ma);
+            }
+            let _ = fs::write(
+                "/dev/lynx_charging_state",
+                format!("state=hyper_warm_cap cap={}\n", cur_cap),
+            );
+            return;
+        } else if was_warm_cap {
+            let _ = fs::remove_file("/dev/lynx_hyper_warm_cap");
+            let _ = fs::remove_file("/dev/lynx_standard_charging");
         }
 
         if is_hyper {
@@ -5917,6 +5975,7 @@ impl ChargingRegulator {
             || !previous_state.starts_with("state=discharging");
 
         let _ = fs::remove_file("/dev/lynx_charging_guard");
+        let _ = fs::remove_file("/dev/lynx_hyper_warm_cap");
         let _ = fs::remove_file("/dev/lynx_extreme_charging");
         let _ = fs::remove_file("/dev/lynx_orig_chg_max");
         let _ = fs::remove_file("/dev/lynx_soft_reconnect_done");
@@ -6577,7 +6636,10 @@ impl ChargingRegulator {
         let kernel_bypass_active = Self::is_flag_enabled(Self::read_node(LYNX_KERNEL_BYPASS_ACTIVE_NODE).as_deref());
         let kernel_full_bypass_latched = Self::is_lynx_kernel_full_bypass_latched();
         let bypass_requested = Path::new("/dev/lynx_bypass_active").exists() || kernel_manual_bypass || kernel_bypass_active;
-        let is_overnight_latch = kernel_full_bypass_latched || chg_state.contains("bypass_100") || (cap >= 100 && bypass_requested) || stat == "Full";
+        let is_overnight_latch = (kernel_full_bypass_latched && cap >= 98)
+            || chg_state.contains("bypass_100")
+            || (cap >= 100 && bypass_requested)
+            || (stat == "Full" && cap >= 98);
         let is_limit_latched = chg_state.contains("bypass_limit")
             && cfg.max_battery_percent > 0
             && cfg.max_battery_percent < 100
@@ -7343,10 +7405,30 @@ mod tests {
         ));
         assert!(!ChargingRegulator::is_full_bypass_latched_from_nodes(None, None, None));
 
-        // Respect policy: respect full-charge latch only when user didn't force manual bypass
-        assert!(ChargingRegulator::should_respect_kernel_full_bypass(false, true));
-        assert!(!ChargingRegulator::should_respect_kernel_full_bypass(true, true));
-        assert!(!ChargingRegulator::should_respect_kernel_full_bypass(false, false));
+        // Respect policy: respect full-charge latch only when user didn't force manual bypass AND SoC >= 98%
+        assert!(ChargingRegulator::should_respect_kernel_full_bypass(false, true, 98));
+        assert!(ChargingRegulator::should_respect_kernel_full_bypass(false, true, 100));
+        assert!(!ChargingRegulator::should_respect_kernel_full_bypass(false, true, 62));
+        assert!(!ChargingRegulator::should_respect_kernel_full_bypass(false, true, 97));
+        assert!(!ChargingRegulator::should_respect_kernel_full_bypass(true, true, 100));
+        assert!(!ChargingRegulator::should_respect_kernel_full_bypass(false, false, 100));
+    }
+
+    #[test]
+    fn test_hyper_screen_on_thermal_comfort_cap() {
+        // Inactive when not hyper, screen is OFF, or inside a game (handled by Gaming Charge Guard)
+        assert_eq!(ChargingRegulator::evaluate_hyper_screen_on_thermal_cap(false, true, false, 460, false), None);
+        assert_eq!(ChargingRegulator::evaluate_hyper_screen_on_thermal_cap(true, false, false, 460, true), None);
+        assert_eq!(ChargingRegulator::evaluate_hyper_screen_on_thermal_cap(true, true, true, 460, true), None);
+
+        // Cool below 44.0°C when unlatched -> full Hyper allowed
+        assert_eq!(ChargingRegulator::evaluate_hyper_screen_on_thermal_cap(true, true, false, 439, false), None);
+        // Engages 2000 mA comfort cap at >= 44.0°C while screen ON
+        assert_eq!(ChargingRegulator::evaluate_hyper_screen_on_thermal_cap(true, true, false, 440, false), Some(2000));
+        // Hysteresis holds between 41.1°C and 43.9°C once latched
+        assert_eq!(ChargingRegulator::evaluate_hyper_screen_on_thermal_cap(true, true, false, 420, true), Some(2000));
+        // Releases cleanly once cooled <= 41.0°C
+        assert_eq!(ChargingRegulator::evaluate_hyper_screen_on_thermal_cap(true, true, false, 410, true), None);
     }
 
     #[test]

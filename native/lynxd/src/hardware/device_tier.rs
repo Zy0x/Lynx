@@ -601,13 +601,13 @@ impl DeviceTier {
     pub fn balance_display_idle_windows_ms(&self, is_multitask: bool, is_social_feed: bool) -> (u64, u64) {
         let low_tier = self.is_low_end_ram || self.is_emmc_primary;
         if is_social_feed {
-            if low_tier { (5500, 1200) } else { (4500, 1200) }
+            if low_tier { (6000, 2000) } else { (5500, 1800) }
         } else if is_multitask {
-            (5500, 1500)
+            (9000, 3500)
         } else if low_tier {
-            (4500, 1200)
+            (7500, 2500)
         } else {
-            (3500, 1000)
+            (8000, 3000)
         }
     }
 
@@ -790,12 +790,12 @@ mod tests {
         assert_eq!(ufs_8g.background_uclamp_max_pct("powersave"), Some((30, 75)));
         assert_eq!(ufs_8g.background_uclamp_max_pct("extreme"), None);
 
-        // Display idle step-down gives Low-RAM/eMMC extra touch headroom
-        assert_eq!(low_emmc.balance_display_idle_windows_ms(false, false), (4500, 1200));
-        assert_eq!(ufs_8g.balance_display_idle_windows_ms(false, false), (3500, 1000));
-        assert_eq!(low_emmc.balance_display_idle_windows_ms(false, true), (5500, 1200));
-        assert_eq!(ufs_8g.balance_display_idle_windows_ms(false, true), (4500, 1200));
-        assert_eq!(ufs_8g.balance_display_idle_windows_ms(true, false), (5500, 1500));
+        // Display idle step-down gives Low-RAM/eMMC & interactive browsing extra touch headroom
+        assert_eq!(low_emmc.balance_display_idle_windows_ms(false, false), (7500, 2500));
+        assert_eq!(ufs_8g.balance_display_idle_windows_ms(false, false), (8000, 3000));
+        assert_eq!(low_emmc.balance_display_idle_windows_ms(false, true), (6000, 2000));
+        assert_eq!(ufs_8g.balance_display_idle_windows_ms(false, true), (5500, 1800));
+        assert_eq!(ufs_8g.balance_display_idle_windows_ms(true, false), (9000, 3500));
 
         // Daemon sleep cadence
         assert_eq!(low_emmc.balance_daemon_idle_sleep_secs(), 5);

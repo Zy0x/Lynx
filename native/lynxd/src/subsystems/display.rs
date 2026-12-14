@@ -26,6 +26,8 @@ static STEADY_SOCIAL_HZ_LOCKED: AtomicBool = AtomicBool::new(false);
 static LAST_ANDROID_HZ_KEY: AtomicU64 = AtomicU64::new(0);
 static LAST_NVT_GAMING_STATE: AtomicU32 = AtomicU32::new(0); // 0=unset, 1=off, 2=on
 static NVT_WRITE_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
+static LAST_DISPLAY_PKG_HASH: AtomicU64 = AtomicU64::new(0);
+static LAST_APP_SWITCH_MS: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone, Default)]
 pub struct DisplayModeTable {
@@ -698,6 +700,20 @@ impl DisplayController {
 
     /// Immediately restores high refresh rate on physical screen wake so post-deep-sleep gestures
     /// and Recents transitions never start stuck at 60Hz.
+    #[inline]
+    pub(crate) fn is_within_app_switch_grace(now_ms: u64, last_switch_ms: u64, grace_ms: u64) -> bool {
+        last_switch_ms > 0 && now_ms.saturating_sub(last_switch_ms) < grace_ms
+    }
+
+    fn fnv1a_pkg_hash(pkg: &str) -> u64 {
+        let mut hash: u64 = 0xcbf29ce484222325;
+        for &b in pkg.as_bytes() {
+            hash ^= b as u64;
+            hash = hash.wrapping_mul(0x100000001b3);
+        }
+        hash.max(1)
+    }
+
     pub fn on_screen_wake(active_profile: &str) {
         if active_profile == "powersave" || active_profile == "dormant" || !Self::has_multi_hz() {
             return;
@@ -776,6 +792,21 @@ impl DisplayController {
             .unwrap_or_default()
             .as_millis() as u64;
 
+        let cur_pkg_hash = fg_app
+            .map(|a| Self::fnv1a_pkg_hash(&a.package))
+            .unwrap_or(0);
+        if cur_pkg_hash != 0 {
+            let prev_hash = LAST_DISPLAY_PKG_HASH.swap(cur_pkg_hash, Ordering::Relaxed);
+            if prev_hash != cur_pkg_hash {
+                LAST_APP_SWITCH_MS.store(now_ms, Ordering::Relaxed);
+            }
+        }
+        let is_app_switch_grace = Self::is_within_app_switch_grace(
+            now_ms,
+            LAST_APP_SWITCH_MS.load(Ordering::Relaxed),
+            4500,
+        );
+
         let is_game = active_profile == "performance"
             || active_profile == "extreme"
             || fg_app.map(|a| a.category == AppCategory::Game).unwrap_or(false);
@@ -822,7 +853,8 @@ impl DisplayController {
 
         let is_kinetic_active = TouchDetector::is_touch_recent(kinetic_window_ms)
             || TouchDetector::is_touch_moving(kinetic_window_ms)
-            || TouchDetector::is_rapid_touch(150, 2);
+            || TouchDetector::is_rapid_touch(150, 2)
+            || is_app_switch_grace;
 
         let target_hz = if active_profile == "powersave" {
             // Powersave: Lock to Low Tier (60Hz) for maximum battery conservation
@@ -1108,5 +1140,13 @@ mod tests {
         assert!(!DisplayController::is_60fps_capped_game("com.activision.callofduty.shooter"));
         assert!(!DisplayController::is_60fps_capped_game("com.riotgames.league.wildrift"));
         assert!(!DisplayController::is_60fps_capped_game("com.google.android.youtube"));
+    }
+
+    #[test]
+    fn app_switch_grace_window_prevents_hz_ping_pong() {
+        assert!(!DisplayController::is_within_app_switch_grace(10_000, 0, 4500));
+        assert!(DisplayController::is_within_app_switch_grace(10_000, 8_000, 4500));
+        assert!(DisplayController::is_within_app_switch_grace(12_499, 8_000, 4500));
+        assert!(!DisplayController::is_within_app_switch_grace(12_500, 8_000, 4500));
     }
 }

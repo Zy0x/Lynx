@@ -2039,7 +2039,7 @@ impl DaemonRunner {
     }
 
     /// Evaluates background process quarantine across both AOSP `cpuset:/background` and GSI ROMs
-    /// that keep cached (`oom >= 700`) or game-background (`in_game && oom >= 500`) apps in `cpuset:/foreground`.
+    /// that keep cached (`oom >= 700`) or game-background / sandboxed renderer (`oom >= 500`) apps in `cpuset:/foreground`.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn evaluate_bg_quarantine_ex(
         oom_adj: i32,
@@ -2051,7 +2051,14 @@ impl DaemonRunner {
         is_low_end_or_emmc: bool,
         in_game: bool,
     ) -> (Option<i32>, bool, bool) {
-        let min_oom = if is_low_end_or_emmc || in_game { 500 } else { 700 };
+        let lower_cmd = cmdline.replace('\0', " ").to_ascii_lowercase();
+        let is_sandboxed_renderer =
+            lower_cmd.contains(":sandboxed_process") || lower_cmd.contains("webview_service");
+        let min_oom = if is_low_end_or_emmc || in_game || is_sandboxed_renderer {
+            500
+        } else {
+            700
+        };
         if oom_adj < min_oom {
             return (None, false, false);
         }
@@ -2075,23 +2082,32 @@ impl DaemonRunner {
                 }
             }
         }
-        let bg_eligible = in_bg_cpuset || oom_adj >= 700 || (in_game && oom_adj >= 500);
+        let bg_eligible =
+            in_bg_cpuset || oom_adj >= 700 || ((in_game || is_sandboxed_renderer) && oom_adj >= 500);
         if !bg_eligible {
             return (None, false, false);
         }
-        let lower_cmd = cmdline.replace('\0', " ").to_ascii_lowercase();
         if Self::is_bg_sanitizer_exempt(&lower_cmd, active_fg_pkg) {
             return (None, false, false);
         }
 
         let target_nice = if boot_window || in_game { 10 } else { 5 };
-        let nice_override = if nice < 0 || ((boot_window || in_game) && nice < 5) {
+        // Sandboxed browser renderers run main process at nice=0 while child threads (`CrRendererMain`) run at nice=-4,
+        // so return Some(target_nice) when nice < 5 so task/* thread walker normalizes any boosted child threads too.
+        let nice_override = if nice < 0
+            || ((boot_window || in_game) && nice < 5)
+            || (is_sandboxed_renderer && nice < target_nice)
+        {
             Some(target_nice)
         } else {
             None
         };
-        let move_cpuctl = if in_game { !in_bg_cpu_cg } else { in_root_cpu_cg };
-        let needs_ioprio = boot_window || nice < 0 || (in_game && nice < 5);
+        let move_cpuctl = if in_game || is_sandboxed_renderer {
+            !in_bg_cpu_cg
+        } else {
+            in_root_cpu_cg
+        };
+        let needs_ioprio = boot_window || nice < 0 || ((in_game || is_sandboxed_renderer) && nice < 5);
         (nice_override, move_cpuctl, needs_ioprio)
     }
 
@@ -2137,7 +2153,6 @@ impl DaemonRunner {
 
         let tier = crate::hardware::DeviceTier::cached_live();
         let low_tier = tier.is_low_end_ram || tier.is_emmc_primary;
-        let min_oom = if low_tier || in_game { 500 } else { 700 };
 
         let Ok(entries) = std::fs::read_dir("/proc") else {
             return (0, 0);
@@ -2160,7 +2175,7 @@ impl DaemonRunner {
             let Ok(oom_adj) = oom_raw.trim().parse::<i32>() else {
                 continue;
             };
-            if oom_adj < min_oom {
+            if oom_adj < 500 {
                 continue;
             }
 
@@ -3663,6 +3678,58 @@ mod tests {
         assert_eq!(DaemonRunner::state_capture_interval_secs(false, false, true, false), 6);
         assert_eq!(DaemonRunner::state_capture_interval_secs(false, false, false, true), 2);
         assert_eq!(DaemonRunner::state_capture_interval_secs(false, false, false, false), 4);
+    }
+
+    #[test]
+    fn test_sandboxed_renderer_background_quarantine() {
+        let fg_cg = "1:cpuset:/foreground\n2:cpu:/foreground\n";
+        let bg_cg = "1:cpuset:/background\n2:cpu:/background\n";
+        let cmd = "com.android.chrome:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:56";
+
+        // When user switched to TikTok (Chrome not foreground), sandboxed renderer at oom=700 & nice=0
+        // gets quarantined (target_nice=5 to clean NI=-4 CrRendererMain threads, moved to cpuctl/background).
+        let (nice, move_cg, ioprio) = DaemonRunner::evaluate_bg_quarantine_ex(
+            700,
+            fg_cg,
+            0,
+            cmd,
+            Some("com.ss.android.ugc.trill"),
+            false,
+            false,
+            false,
+        );
+        assert_eq!(nice, Some(5));
+        assert!(move_cg);
+        assert!(ioprio);
+
+        // Once already in cpuctl/background and normalized (nice=5), no redundant cgroup move
+        let (nice2, move_cg2, _) = DaemonRunner::evaluate_bg_quarantine_ex(
+            700,
+            bg_cg,
+            5,
+            cmd,
+            Some("com.ss.android.ugc.trill"),
+            false,
+            false,
+            false,
+        );
+        assert_eq!(nice2, None);
+        assert!(!move_cg2);
+
+        // When Chrome IS in foreground, its sandboxed renderer is strictly exempt
+        assert_eq!(
+            DaemonRunner::evaluate_bg_quarantine_ex(
+                500,
+                fg_cg,
+                0,
+                cmd,
+                Some("com.android.chrome"),
+                false,
+                false,
+                false,
+            ),
+            (None, false, false)
+        );
     }
 }
 
