@@ -424,6 +424,7 @@ internal fun LazyListScope.identityTabItems(
             SpecEntry("Kode Perangkat", id.deviceCodename),
             SpecEntry("Produk", id.product),
             SpecEntry("Board / Hardware", "${id.board} / ${id.hardware}"),
+            SpecEntry("Versi Kernel", id.kernelVersion, mono = true),
             SpecEntry("SoC Ground Truth", id.socGroundTruth),
             SpecEntry("Node Verifikasi Kernel", id.socGroundTruthPath, mono = true),
             SpecEntry("SoC Properti Sistem", id.socReportedProp, isDanger = id.isSpoofed),

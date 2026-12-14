@@ -73,6 +73,7 @@ data class IdentityInfo(
     val product: String = "",
     val board: String = "",
     val hardware: String = "",
+    val kernelVersion: String = "",
     val socMarketing: String = "",
     val socGroundTruth: String = "",
     val socGroundTruthPath: String = "",

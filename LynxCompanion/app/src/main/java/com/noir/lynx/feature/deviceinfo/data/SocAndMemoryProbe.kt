@@ -130,6 +130,11 @@ object SocAndMemoryProbe {
             else -> reported
         }
 
+        val kernelRelease = runCatching { android.system.Os.uname().release }
+            .getOrNull().orEmpty()
+            .ifBlank { System.getProperty("os.version").orEmpty() }
+            .ifBlank { "—" }
+
         val sens = DeepForensicsProbe.probeSensitiveIds(context)
         return IdentityInfo(
             manufacturer = Build.MANUFACTURER.orEmpty(),
@@ -139,6 +144,7 @@ object SocAndMemoryProbe {
             product = Build.PRODUCT.orEmpty(),
             board = Build.BOARD.orEmpty(),
             hardware = Build.HARDWARE.orEmpty(),
+            kernelVersion = kernelRelease,
             socMarketing = marketingSoc,
             socGroundTruth = groundTruth,
             socGroundTruthPath = gtPath,
