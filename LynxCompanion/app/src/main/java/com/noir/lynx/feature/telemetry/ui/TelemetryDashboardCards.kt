@@ -268,6 +268,7 @@ fun TelemetryGaugesCard(
     telemetry: TelemetryData?,
     cpuLoad: Int = 0,
     gpuLoad: Int = 0,
+    fallbackGpuFreqMhz: Int = 0,
     gpuArchLabel: String = "",
     clusters: List<CpuClusterInfo> = emptyList(),
     cpuCores: List<CpuCoreInfo> = emptyList(),
@@ -281,6 +282,7 @@ fun TelemetryGaugesCard(
     val (clusterSummaries, coreItems) = remember(tel.cpu, clusters, cpuCores, isDarkSurface, primaryAccent) {
         buildHardwareTelemetrySnapshot(tel, clusters, cpuCores, isDarkSurface, primaryAccent)
     }
+    val effectiveGpuFreqMhz = if (tel.gpuFreq > 0) tel.gpuFreq else fallbackGpuFreqMhz
     val effectiveGpuLoad = (if (gpuLoad > 0) gpuLoad else tel.gpuBusy).coerceIn(0, 100)
     val peakCpuKhz = (coreItems.maxOfOrNull { it.freqKhz } ?: tel.cpu.maxOrNull() ?: 0L)
     val onlineCount = coreItems.count { it.isOnline }
@@ -310,7 +312,7 @@ fun TelemetryGaugesCard(
             when (mode) {
                 TelemetryViewMode.RINGKAS -> {
                     HardwareMainHeroRow(
-                        gpuFreqMhz = tel.gpuFreq,
+                        gpuFreqMhz = effectiveGpuFreqMhz,
                         gpuLoad = effectiveGpuLoad,
                         gpuArchLabel = gpuArchLabel,
                         peakCpuKhz = peakCpuKhz,
@@ -324,7 +326,7 @@ fun TelemetryGaugesCard(
                 TelemetryViewMode.KLUSTER -> {
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         HardwareMainHeroRow(
-                            gpuFreqMhz = tel.gpuFreq,
+                            gpuFreqMhz = effectiveGpuFreqMhz,
                             gpuLoad = effectiveGpuLoad,
                             gpuArchLabel = gpuArchLabel,
                             peakCpuKhz = peakCpuKhz,
@@ -343,7 +345,7 @@ fun TelemetryGaugesCard(
                 TelemetryViewMode.INTI -> {
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         HardwareMainHeroRow(
-                            gpuFreqMhz = tel.gpuFreq,
+                            gpuFreqMhz = effectiveGpuFreqMhz,
                             gpuLoad = effectiveGpuLoad,
                             gpuArchLabel = gpuArchLabel,
                             peakCpuKhz = peakCpuKhz,

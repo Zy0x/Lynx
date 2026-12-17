@@ -18,6 +18,7 @@ fn gpu_clock(raw: &str, kind: &str, scale: f64) -> Option<f64> {
     match kind {
         "ged" => ged_mhz(raw),
         "real" => raw.find("(real) freq:").and_then(|pos| raw[pos+12..].split_whitespace().next()).and_then(number).map(|v| v * scale),
+        "opp" => raw.find("freq =").and_then(|pos| raw[pos+6..].split(|c: char| !c.is_ascii_digit()).find(|s| !s.is_empty())).and_then(number).map(|v| v * scale),
         _ => number(raw).map(|v| {
             if scale == 1.0 {
                 if v > 10_000_000.0 { v / 1_000_000.0 }
@@ -27,7 +28,7 @@ fn gpu_clock(raw: &str, kind: &str, scale: f64) -> Option<f64> {
                 v * scale
             }
         }),
-    }.filter(|v| *v >= 0.0)
+    }.filter(|v| *v > 0.0)
 }
 
 pub fn cpu_ticks(raw: &str) -> Option<(u64,u64)> {
@@ -70,6 +71,8 @@ impl Hardware {
             ("/sys/class/kgsl/kgsl-3d0/devfreq/cur_freq".into(), "plain", 1.0),
             ("/sys/kernel/ged/hal/current_freqency".into(), "ged", 1.0),
             ("/proc/gpufreq/gpufreq_var_dump".into(), "real", 0.001),
+            ("/proc/gpufreqv2/gpufreq_opp_freq".into(), "opp", 0.001),
+            ("/proc/gpufreq/gpufreq_opp_freq".into(), "opp", 0.001),
         ];
         if let Ok(entries) = fs::read_dir("/sys/class/devfreq") {
             for p in entries.flatten() {

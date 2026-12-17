@@ -202,6 +202,7 @@ fun DashboardTabContent(
                             telemetry = uiState.telemetry,
                             cpuLoad = uiState.totalCpuLoadPercent,
                             gpuLoad = if (uiState.gpuInfo.gpuLoadPercent > 0) uiState.gpuInfo.gpuLoadPercent else uiState.telemetry?.gpuBusy ?: 0,
+                            fallbackGpuFreqMhz = uiState.gpuInfo.curFreqMhz,
                             gpuArchLabel = archLabel,
                             clusters = uiState.clusters,
                             cpuCores = uiState.cpuCores,

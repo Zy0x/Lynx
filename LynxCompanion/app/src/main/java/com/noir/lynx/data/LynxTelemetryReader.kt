@@ -27,29 +27,42 @@ internal object LynxTelemetryReader {
                                 val text = f.readText().trim()
                                 if (text.startsWith("{")) {
                                     val parsed = LynxTelemetryMapper.parseTelemetryJson(text)
-                                    if (parsed != null) return@withContext correctMtkGedFrequencyIfMisread(parsed)
+                                    if (parsed != null && (parsed.gpuFreq > 0 || !LynxRepository.isRootAvailable())) {
+                                        return@withContext correctMtkGedFrequencyIfMisread(parsed)
+                                    }
                                 }
                             }
                         }
                     }
                 } catch (_: Exception) {
-                    // Fall through to direct sysfs sampling
+                    // Fall through
                 }
 
-                // Tier 0.5: Pure Kotlin Direct Sysfs Telemetry (<0.3ms, ZERO shell execution, ZERO lock contention)
-                val directSysfs = sampleSysfsTelemetryDirect()
-                if (directSysfs != null && directSysfs.cpu.isNotEmpty()) {
-                    return@withContext directSysfs
+                val hasRoot = LynxRepository.isRootAvailable()
+
+                // Tier 0.5 (Non-Root Fast-Path ONLY): Pure Kotlin Direct Sysfs Telemetry (<0.3ms).
+                // On Android 14/15 with SELinux enforcing, GPU sysfs nodes are 0440/0660 root:root,
+                // so running Tier 0.5 before root Tier 1 caused cpuList to succeed while gpuFreq/gpuBusy stayed 0.
+                if (!hasRoot) {
+                    val directSysfs = sampleSysfsTelemetryDirect()
+                    if (directSysfs != null && directSysfs.cpu.isNotEmpty()) {
+                        return@withContext directSysfs
+                    }
                 }
 
-                // Tier 1: Reading RAM snapshot via root shell cat (Fallback only if sysfs unavailable)
-                if (LynxRepository.isRootAvailable()) {
+                // Tier 1: Reading RAM snapshot via root shell cat (Fast <2ms, has full GPU/CPU/Battery/Thermal)
+                if (hasRoot) {
                     val catRes = Shell.cmd("cat /dev/lynxd_telemetry.json 2>/dev/null || cat /data/local/tmp/lynxd_telemetry.json 2>/dev/null").exec()
                     if (catRes.isSuccess && catRes.out.isNotEmpty()) {
                         val raw = catRes.out.joinToString("\n").trim()
                         if (raw.startsWith("{")) {
-                            val parsed = LynxTelemetryMapper.parseTelemetryJson(raw)
-                            if (parsed != null) return@withContext correctMtkGedFrequencyIfMisread(parsed)
+                            val tsSec = runCatching { org.json.JSONObject(raw).optLong("timestamp", 0L) }.getOrDefault(0L)
+                            val nowSec = System.currentTimeMillis() / 1000L
+                            val isFreshSnapshot = tsSec <= 0L || kotlin.math.abs(nowSec - tsSec) <= 15L
+                            if (isFreshSnapshot) {
+                                val parsed = LynxTelemetryMapper.parseTelemetryJson(raw)
+                                if (parsed != null) return@withContext correctMtkGedFrequencyIfMisread(parsed)
+                            }
                         }
                     }
 
@@ -85,24 +98,39 @@ internal object LynxTelemetryReader {
                     g_f=0
                     if [ -d /sys/class/kgsl/kgsl-3d0 ]; then
                         g_f=${'$'}(cat /sys/class/kgsl/kgsl-3d0/gpuclk /sys/class/kgsl/kgsl-3d0/devfreq/cur_freq 2>/dev/null | head -n1)
-                    elif [ -r /proc/gpufreq/gpufreq_var_dump ]; then
-                        g_f=${'$'}(grep -m1 -oE '\(real\) freq: [0-9]+' /proc/gpufreq/gpufreq_var_dump 2>/dev/null | awk '{print ${'$'}NF}')
-                    elif [ -r /proc/gpufreq/gpufreq_fixed_freq_volt ]; then
-                        g_f=${'$'}(grep -m1 -oE 'g_fixed_freq = [0-9]+' /proc/gpufreq/gpufreq_fixed_freq_volt 2>/dev/null | awk '{print ${'$'}NF}')
-                    elif [ -r /sys/kernel/ged/hal/current_freqency ]; then
-                        g_f=${'$'}(cat /sys/kernel/ged/hal/current_freqency 2>/dev/null | awk '{if(NF>=2) print int(${'$'}2/1000); else print int(${'$'}1/1000)}')
-                    elif [ -r /proc/gpufreq/gpufreq_opp_freq ]; then
-                        g_f=${'$'}(grep 'freq =' /proc/gpufreq/gpufreq_opp_freq 2>/dev/null | head -n1 | awk '{print ${'$'}4}' | tr -dc 0-9)
+                    else
+                        if [ -f /sys/kernel/ged/hal/current_freqency ]; then
+                            g_f=${'$'}(cat /sys/kernel/ged/hal/current_freqency 2>/dev/null | awk '{if(NF>=2) print int(${'$'}2/1000); else print int(${'$'}1/1000)}')
+                        fi
+                        if [ -z "${'$'}g_f" ] || [ "${'$'}g_f" = "0" ]; then
+                            [ -f /proc/gpufreq/gpufreq_var_dump ] && g_f=${'$'}(grep -m1 -oE '\(real\) freq: [0-9]+' /proc/gpufreq/gpufreq_var_dump 2>/dev/null | awk '{print ${'$'}NF}')
+                        fi
+                        if [ -z "${'$'}g_f" ] || [ "${'$'}g_f" = "0" ]; then
+                            [ -f /proc/gpufreq/gpufreq_fixed_freq_volt ] && g_f=${'$'}(grep -m1 -oE 'g_fixed_freq = [0-9]+' /proc/gpufreq/gpufreq_fixed_freq_volt 2>/dev/null | awk '{print ${'$'}NF}')
+                        fi
+                        if [ -z "${'$'}g_f" ] || [ "${'$'}g_f" = "0" ]; then
+                            [ -f /proc/gpufreq/gpufreq_opp_freq ] && g_f=${'$'}(grep 'freq =' /proc/gpufreq/gpufreq_opp_freq 2>/dev/null | head -n1 | awk '{print ${'$'}4}' | tr -dc 0-9)
+                        fi
+                        if [ -z "${'$'}g_f" ] || [ "${'$'}g_f" = "0" ]; then
+                            [ -f /proc/gpufreqv2/gpufreq_opp_freq ] && g_f=${'$'}(grep 'freq =' /proc/gpufreqv2/gpufreq_opp_freq 2>/dev/null | head -n1 | awk '{print ${'$'}4}' | tr -dc 0-9)
+                        fi
+                        if [ -z "${'$'}g_f" ] || [ "${'$'}g_f" = "0" ]; then
+                            for df in /sys/class/devfreq/*mali*/cur_freq /sys/class/devfreq/*gpu*/cur_freq; do
+                                [ -f "${'$'}df" ] && g_f=${'$'}(cat "${'$'}df" 2>/dev/null | tr -dc 0-9) && [ -n "${'$'}g_f" ] && [ "${'$'}g_f" != "0" ] && break
+                            done
+                        fi
                     fi
                     echo "gpu:${'$'}g_f"
 
                     g_l=0
-                    if [ -r /sys/kernel/ged/hal/gpu_utilization ]; then
+                    if [ -f /sys/kernel/ged/hal/gpu_utilization ]; then
                         g_l=${'$'}(cat /sys/kernel/ged/hal/gpu_utilization 2>/dev/null | awk '{print int(${'$'}1)}')
                     elif [ -f /sys/module/ged/parameters/gpu_loading ]; then
                         g_l=${'$'}(cat /sys/module/ged/parameters/gpu_loading 2>/dev/null | tr -dc 0-9)
                     elif [ -f /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage ]; then
                         g_l=${'$'}(cat /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage 2>/dev/null | tr -dc 0-9)
+                    elif [ -f /sys/class/kgsl/kgsl-3d0/gpubusy ]; then
+                        g_l=${'$'}(cat /sys/class/kgsl/kgsl-3d0/gpubusy 2>/dev/null | awk '{if(${'$'}2>0) print int(${'$'}1*100/${'$'}2); else print 0}')
                     fi
                     echo "gpuload:${'$'}g_l"
 
@@ -132,7 +160,9 @@ internal object LynxTelemetryReader {
                 """.trimIndent()
 
                 val fallbackRes = Shell.cmd(inlineScript).exec()
-                if (!fallbackRes.isSuccess || fallbackRes.out.isEmpty()) return@withContext null
+                if (!fallbackRes.isSuccess || fallbackRes.out.isEmpty()) {
+                    return@withContext sampleSysfsTelemetryDirect()
+                }
 
                 var cpuList = emptyList<Long>()
                 var gpuFreq = 0
