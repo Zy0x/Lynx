@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lynx TikTok GC Guard</string>
+    <string name="xposed_description">Menonaktifkan libjato.so GcBlocker pada TikTok untuk mencegah freeze, GC block, dan OutOfMemoryError di ART Android 15.</string>
+</resources>
