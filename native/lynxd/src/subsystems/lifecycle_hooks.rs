@@ -331,6 +331,15 @@ impl LifecycleHooks {
     pub fn run_uninstall() -> i32 {
         // 1. Terminate Background Daemons
         let _ = DaemonLifecycle::stop_running();
+        let hotcache_script = Path::new("/data/adb/modules/Lynx/core/ufs_hotcache.sh");
+        if hotcache_script.exists() {
+            let _ = Command::new("/system/bin/sh")
+                .args([
+                    hotcache_script.to_str().unwrap_or("/data/adb/modules/Lynx/core/ufs_hotcache.sh"),
+                    "--sync-back",
+                ])
+                .status();
+        }
         let _ = crate::subsystems::AdbController::disable();
         if let Err(error) = crate::subsystems::media::MediaController::restore_session() {
             Self::log_msg(&format!("media_uninstall_restore: {}", error));

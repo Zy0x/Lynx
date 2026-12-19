@@ -416,6 +416,49 @@ object GenshinSkipEngine {
 
         val hasServiceOrExitPill = choiceScan?.hasNpcServiceOrExitPill == true
         val hasOnlySpeechChoicePills = choiceScan != null && choiceScan.pills.isNotEmpty() && !hasServiceOrExitPill
+        val hasSpeakerStrokeAnchor = bottomAnchor.speakerGoldContiguousRows in (16f * s).toInt()..(44f * s).toInt() &&
+            bottomAnchor.speakerGoldPixels >= (1000f * scaleSq).toInt() &&
+            bottomAnchor.speakerGoldEdges >= (280f * s).toInt()
+        val hasPartiallyDimmedDiamondHeader = headerOpacity.autoCreamPixels >= (400f * scaleSq).toInt() &&
+            headerOpacity.rightCreamPixels >= (2200f * scaleSq).toInt() &&
+            headerOpacity.dimmedDiscCount >= 3 &&
+            hasSpeakerStrokeAnchor &&
+            bottomAnchor.subtitleStrokeRows >= (14f * s).toInt()
+        val hasBrightDiamondDialogue = !bottomMetrics.hasOpenWorldHpBar &&
+            !headerOpacity.hasOpenWorldMinimap &&
+            (hasBrightHeaderButtons || hasPartiallyDimmedDiamondHeader) &&
+            bottomMetrics.hasCenteredDiamond &&
+            (headerMetrics.alignedPairCount >= 1 || headerMetrics.splitPairCount >= 1)
+        val hasSingleAnchoredDiamondDialogue = !bottomMetrics.hasOpenWorldHpBar &&
+            !headerOpacity.hasOpenWorldMinimap &&
+            headerMetrics.singleAnchoredConfirmed &&
+            headerOpacity.dimmedDiscCount >= 3 &&
+            bottomMetrics.hasCenteredDiamond &&
+            bottomAnchor.subtitleStrokeRows >= (16f * s).toInt()
+        val hasDimmedTripleDiscDialogue = !bottomMetrics.hasOpenWorldHpBar &&
+            !headerOpacity.hasOpenWorldMinimap &&
+            headerMetrics.discCount >= 3 &&
+            headerMetrics.alignedPairCount >= 2 &&
+            headerMetrics.splitPairCount >= 1 &&
+            headerOpacity.rightCreamPixels < (2200f * scaleSq).toInt() &&
+            hasSpeakerStrokeAnchor &&
+            bottomAnchor.subtitleStrokeRows >= (14f * s).toInt() &&
+            (choiceScan?.serviceOrExitPillCount ?: 0) <= 2
+        val hasUltraDimmedDialogue = !bottomMetrics.hasOpenWorldHpBar &&
+            !headerOpacity.hasOpenWorldMinimap &&
+            !bottomAnchor.isBrightFullscreenMenu &&
+            headerOpacity.dimmedDiscCount >= 5 &&
+            headerOpacity.rightCreamPixels < (500f * scaleSq).toInt() &&
+            hasSpeakerStrokeAnchor &&
+            bottomAnchor.subtitleStrokeRows >= (32f * s).toInt()
+
+        if (hasSingleAnchoredDiamondDialogue || hasDimmedTripleDiscDialogue || hasUltraDimmedDialogue) {
+            return SceneClassification(
+                SceneType.STANDARD_DIALOGUE, 0.98f,
+                headerMetrics.peakDiscCreamMatches, bottomMetrics.diamondGoldPixels,
+                headerMetrics.blackRatio, headerMetrics.whiteRatio
+            )
+        }
 
         if (hasServiceOrExitPill && headerOpacity.isAsymmetricNpcServiceMenu) {
             return SceneClassification(
@@ -444,7 +487,7 @@ object GenshinSkipEngine {
             )
         }
 
-        if (hasConfirmedBrightDialogue) {
+        if (hasConfirmedBrightDialogue || hasBrightDiamondDialogue) {
             return SceneClassification(
                 SceneType.STANDARD_DIALOGUE, 0.99f,
                 headerMetrics.peakDiscCreamMatches, bottomMetrics.diamondGoldPixels,

@@ -432,7 +432,10 @@ impl DaemonRunner {
                             }
                             Self::shield_systemui();
                             Self::shield_launcher();
-                            if crate::subsystems::DisplayController::current_active_hz_fast() < 90 {
+                            if !matches!(prof_for_screen.as_str(), "performance" | "extreme")
+                                && !std::path::Path::new("/dev/lynx_active_game").exists()
+                                && crate::subsystems::DisplayController::current_active_hz_fast() < 90
+                            {
                                 crate::subsystems::GameController::prioritize_surfaceflinger(-10);
                             }
                             crate::subsystems::NetworkController::on_screen_state_changed(true, &prof_for_screen);
@@ -673,7 +676,33 @@ impl DaemonRunner {
                         } else if let Some(pid) = game_boost_pid {
                             crate::subsystems::GameController::optimize_pid(pid);
                         }
-                        // Keep periodic thread quarantine, SystemUI priority yield, & child promotion sweeps lightweight
+                        // Keep periodic thread quarantine, IRQ offload, adaptive pacing & SystemUI yield lightweight
+                        let sweep_cap = crate::hardware::capability::HardwareCapability::resolve_cpu();
+                        let sweep_topo = crate::subsystems::game::TopologyMasks::from_policies(
+                            &sweep_cap.policies,
+                            sweep_cap.total_cores,
+                        );
+                        crate::subsystems::GameController::offload_heavy_irqs(&sweep_topo);
+                        let cpu_temp_c = state
+                            .raw
+                            .thermal_zones
+                            .iter()
+                            .filter(|z| {
+                                let t = z.zone_type.to_ascii_lowercase();
+                                !t.contains("batt")
+                                    && (t.contains("cpu")
+                                        || t.contains("soc")
+                                        || t.contains("cpuss")
+                                        || t.contains("tsens")
+                                        || t.contains("big"))
+                            })
+                            .map(|z| z.temp_c)
+                            .fold(0.0f32, f32::max);
+                        crate::subsystems::GameController::apply_adaptive_game_pacing(
+                            &active_prof,
+                            state.derived.temp_celsius_float,
+                            cpu_temp_c,
+                        );
                         Self::relax_systemui_for_game();
                         Self::sanitize_background_priorities_ex(false, game_boost_pkg.as_deref(), true);
                         game_boost_recheck_at = Some(now + 10);
@@ -1614,7 +1643,7 @@ impl DaemonRunner {
     }
 
     fn maybe_refresh_ufs_hotcache_on_game_exit(last_refresh_at: &mut u64, now: u64) {
-        if now.saturating_sub(*last_refresh_at) < 1800 {
+        if now.saturating_sub(*last_refresh_at) < 300 {
             return;
         }
         let tier = crate::hardware::DeviceTier::cached_live();
@@ -1915,7 +1944,7 @@ impl DaemonRunner {
             let _ = std::process::Command::new("sh")
                 .args([
                     "-c",
-                    "setprop debug.sf.latch_unsignaled 1; setprop debug.sf.auto_latch_unsignaled 1",
+                    "setprop debug.sf.latch_unsignaled 1",
                 ])
                 .output();
             Logger::info(ui(

@@ -5,8 +5,8 @@ param(
 $PSScriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Definition
 Set-Location $PSScriptRoot
 
-$env:JAVA_HOME = "F:\AutoGram\.toolchains\jdk-17"
-$env:ANDROID_HOME = "F:\AutoGram\.toolchains\android-sdk"
+$env:JAVA_HOME = "F:\Dev\toolchains\jdk-17"
+$env:ANDROID_HOME = "F:\Dev\toolchains\android-sdk"
 $env:Path = "$env:JAVA_HOME\bin;" + $env:Path
 
 Write-Host "Building LynxCompanion APK ($Target)..." -ForegroundColor Cyan

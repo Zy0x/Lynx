@@ -321,6 +321,10 @@ internal object LynxDisplayRepository {
             val dir = "/sys/devices/platform/kcal_ctrl.0"
             if (Shell.cmd("[ -d '$dir' ] && echo 1").exec().out.firstOrNull() != "1") return@withContext false
 
+            val resetDe = if (enabled && (r != 256 || g != 256 || b != 256 || sat != 256 || v != 256 || cont != 256 || hue != 0)) {
+                "settings put secure display_engine_mode 0 2>/dev/null || true"
+            } else ""
+
             val cmd = """
                 echo "${if (enabled) 1 else 0}" > $dir/kcal_enable 2>/dev/null
                 echo "$r $g $b" > $dir/kcal 2>/dev/null
@@ -328,6 +332,8 @@ internal object LynxDisplayRepository {
                 echo "$v" > $dir/kcal_val 2>/dev/null
                 echo "$cont" > $dir/kcal_cont 2>/dev/null
                 echo "$hue" > $dir/kcal_hue 2>/dev/null
+                echo "0" > $dir/kcal_invert 2>/dev/null
+                $resetDe
             """.trimIndent()
             Shell.cmd(cmd).exec().isSuccess
         } catch (e: Exception) {

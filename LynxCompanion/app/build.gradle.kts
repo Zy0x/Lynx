@@ -48,8 +48,8 @@ android {
         applicationId = "com.noir.lynx"
         minSdk = 26
         targetSdk = 34
-        versionCode = 20261673
-        versionName = "3.4.227"
+        versionCode = 20261674
+        versionName = "3.4.228"
         buildConfigField("String", "MODULE_VERSION_NAME", "\"$moduleVersionName\"")
         buildConfigField("int", "BUNDLED_LYNXD_REV", bundledLynxdRev.toString())
 
@@ -59,7 +59,8 @@ android {
         }
     }
 
-    val permanentKeystore = rootProject.file("lynx.keystore")
+    val centralKeystore = file("E:/Data/GitHub/_Signing/Lynx/lynx.keystore")
+    val permanentKeystore = if (centralKeystore.exists()) centralKeystore else rootProject.file("lynx.keystore")
     signingConfigs {
         create("lynxKey") {
             if (permanentKeystore.exists()) {

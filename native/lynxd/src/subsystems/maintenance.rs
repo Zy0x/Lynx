@@ -70,6 +70,18 @@ impl MaintenanceController {
         } else {
             false
         };
+        let hotcache_script = Path::new("/data/adb/modules/Lynx/core/ufs_hotcache.sh");
+        if !Self::is_device_busy() && hotcache_script.exists() {
+            let _ = Command::new("/system/bin/sh")
+                .args([
+                    hotcache_script.to_str().unwrap_or("/data/adb/modules/Lynx/core/ufs_hotcache.sh"),
+                    "--sync-back",
+                ])
+                .status();
+        }
+        if !Self::is_device_busy() {
+            crate::subsystems::GameController::drain_deferred_aot_packages();
+        }
         Self::save_last_idle_maint_ts(now_secs);
         format!(
             "{{\"status\":\"success\",\"trim_reports\":[{}],\"ram_compacted\":{},\"f2fs_defragged\":{}}}",

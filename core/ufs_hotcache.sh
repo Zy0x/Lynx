@@ -8,6 +8,7 @@
 MODE="boot"
 case "$1" in
   --refresh) MODE="refresh" ;;
+  --sync-back) MODE="sync_back" ;;
   --repair-owners) MODE="repair_owners" ;;
   --boot|"") MODE="boot" ;;
 esac
@@ -15,9 +16,11 @@ esac
 LOG="/dev/lynx_ufs_hotcache.log"
 LOCKDIR="/dev/lynx_ufs_hotcache.lock"
 HOT_ROOT="/data/media/0/.lynx_ufs_hot"
+STAMP_ROOT="/data/adb/lynx/hotcache_sync_stamps"
 MAX_DIR_KB=524288       # 512 MB cap per subdir
 MAX_PKG_KB=1048576      # 1024 MB cap per package
 MIN_FREE_KB=5242880     # 5 GB minimum free floor on /data
+SD_MIN_FREE_KB=524288   # 512 MB minimum free floor on MicroSD
 
 log_msg() {
   echo "[$(date '+%H:%M:%S')] $1" >> "$LOG" 2>/dev/null
@@ -95,8 +98,148 @@ resolve_pkg_owner() {
       *) uid="$cand" ;;
     esac
   fi
-  [ -z "$uid" ] && uid="1023"
+  [ -n "$uid" ] || uid="1023"
   echo "${uid}:1023"
+}
+
+resolve_sd_pkg_dir() {
+  pkg="$1"
+  awk -v p="$pkg" '
+    {
+      sep = 0
+      for (i = 1; i <= NF; i++) {
+        if ($i == "-") { sep = i; break }
+      }
+      if (sep == 0) next
+      src = $(sep + 2)
+      if (src !~ /^\/dev\/block\/mmcblk/) next
+      dev = $3
+      rel_root = $4
+      mnt = $5
+      if (rel_root == "/" && mnt !~ /^\/(mnt\/runtime|storage)/) {
+        if (!(dev in root_by_dev)) root_by_dev[dev] = mnt
+      }
+      if (mnt == "/mnt/runtime/full/emulated/0/Android/data/" p) {
+        pkg_dev = dev
+        pkg_rel = rel_root
+      }
+    }
+    END {
+      if (pkg_dev != "" && (pkg_dev in root_by_dev) && pkg_rel != "") {
+        base = root_by_dev[pkg_dev]
+        sub(/\/+$/, "", base)
+        print base pkg_rel
+      }
+    }
+  ' /proc/1/mountinfo 2>/dev/null
+}
+
+check_sd_free_floor() {
+  sd_target="$1"
+  avail_kb=$(df -k "$sd_target" 2>/dev/null | awk 'NR==2 {print $4}')
+  case "$avail_kb" in ''|*[!0-9]*) return 1 ;; esac
+  [ "$avail_kb" -ge "$SD_MIN_FREE_KB" ]
+}
+
+sync_back_dir() {
+  ufs_dir="$1"
+  sd_dir="$2"
+  rel_tag="$3"
+  pkg_owner="$4"
+  stamp_key="$5"
+
+  [ -d "$ufs_dir" ] || return 0
+  [ -n "$(ls -A "$ufs_dir" 2>/dev/null)" ] || return 0
+
+  stamp="$STAMP_ROOT/$stamp_key"
+  if [ -f "$stamp" ] && [ -d "$sd_dir" ] && [ -n "$(ls -A "$sd_dir" 2>/dev/null)" ]; then
+    changed=$(find "$ufs_dir" -newer "$stamp" 2>/dev/null | head -n 1)
+    [ -z "$changed" ] && return 0
+  fi
+
+  sd_parent=${sd_dir%/*}
+  [ -d "$sd_parent" ] || mkdir -p "$sd_parent" 2>>"$LOG" || return 1
+  if ! check_sd_free_floor "$sd_parent"; then
+    log_msg "SKIP sync-back $rel_tag (MicroSD free floor guard)"
+    return 1
+  fi
+
+  mkdir -p "$sd_dir" 2>>"$LOG" || return 1
+  rc=1
+  if command -v rsync >/dev/null 2>&1; then
+    if command -v ionice >/dev/null 2>&1; then
+      ionice -c 3 rsync -rlptD --delete "$ufs_dir/" "$sd_dir/" 2>>"$LOG"
+      rc=$?
+    else
+      nice -n 19 rsync -rlptD --delete "$ufs_dir/" "$sd_dir/" 2>>"$LOG"
+      rc=$?
+    fi
+  fi
+
+  if [ "$rc" -ne 0 ]; then
+    if command -v ionice >/dev/null 2>&1; then
+      ionice -c 3 cp -af -u "$ufs_dir/." "$sd_dir/" 2>>"$LOG"
+      rc=$?
+    else
+      nice -n 19 cp -af -u "$ufs_dir/." "$sd_dir/" 2>>"$LOG"
+      rc=$?
+    fi
+  fi
+
+  if [ "$rc" -eq 0 ]; then
+    ensure_hot_dir_owner "$sd_dir" "$pkg_owner" "sd:$rel_tag" 0
+    mkdir -p "$STAMP_ROOT" 2>/dev/null
+    touch "$stamp" 2>/dev/null
+    log_msg "SYNCED-BACK $rel_tag -> MicroSD"
+    return 0
+  fi
+
+  log_msg "WARN: sync-back failed for $rel_tag (rc=$rc)"
+  return 1
+}
+
+sync_back_pkg() {
+  pkg="$1"
+  [ -n "$pkg" ] || return 0
+  if pidof "$pkg" >/dev/null 2>&1; then
+    log_msg "SKIP sync-back $pkg (app active)"
+    return 0
+  fi
+
+  sd_pkg_dir=$(resolve_sd_pkg_dir "$pkg")
+  [ -n "$sd_pkg_dir" ] && [ -d "$sd_pkg_dir/files" ] || return 0
+
+  ufs_dev=$(stat -c '%d' "$HOT_ROOT" 2>/dev/null)
+  sd_dev=$(stat -c '%d' "$sd_pkg_dir" 2>/dev/null)
+  [ -n "$ufs_dev" ] && [ -n "$sd_dev" ] && [ "$ufs_dev" != "$sd_dev" ] || {
+    log_msg "SKIP sync-back $pkg (block device mismatch or same dev: $ufs_dev vs $sd_dev)"
+    return 1
+  }
+
+  pkg_owner=$(resolve_pkg_owner "$pkg" "$sd_pkg_dir/files")
+  ufs_base="$HOT_ROOT/$pkg/files"
+  sd_base="$sd_pkg_dir/files"
+  [ -d "$ufs_base" ] || return 0
+
+  for sub in "$ufs_base"/*; do
+    [ -d "$sub" ] || continue
+    sub_name=${sub##*/}
+    case "$sub_name" in
+      UE4Game|UnrealGame) continue ;;
+    esac
+    s_key=$(printf '%s__%s' "$pkg" "$sub_name" | tr '/' '_')
+    sync_back_dir "$sub" "$sd_base/$sub_name" "$pkg/$sub_name" "$pkg_owner" "$s_key"
+  done
+
+  for eng in UE4Game UnrealGame; do
+    [ -d "$ufs_base/$eng" ] || continue
+    for saved_sub in "$ufs_base/$eng"/*/*/Saved/*; do
+      [ -d "$saved_sub" ] || continue
+      rel=${saved_sub#"$ufs_base"/}
+      s_key=$(printf '%s__%s' "$pkg" "$rel" | tr '/' '_')
+      sync_back_dir "$saved_sub" "$sd_base/$rel" "$pkg/$rel" "$pkg_owner" "$s_key"
+    done
+  done
 }
 
 ensure_hot_dir_owner() {
@@ -112,6 +255,20 @@ ensure_hot_dir_owner() {
     log_msg "REPAIRED owner $tag ($cur_owner -> $target_owner)"
   fi
 }
+
+if [ "$MODE" = "sync_back" ]; then
+  log_msg "Syncing dirty Lynx UFS Hot-Cache back to MicroSD (--sync-back)..."
+  if [ -d "$HOT_ROOT" ]; then
+    for pkg_dir in "$HOT_ROOT"/*; do
+      [ -d "$pkg_dir" ] || continue
+      PKG=${pkg_dir##*/}
+      case "$PKG" in .*|"") continue ;; esac
+      sync_back_pkg "$PKG"
+    done
+  fi
+  log_msg "Sync-back pass complete."
+  exit 0
+fi
 
 if [ "$MODE" = "repair_owners" ]; then
   log_msg "Repairing hot-cache UID ownership (--repair-owners)..."
@@ -416,6 +573,9 @@ for PKG in $PKGS; do
     done
   done
   IFS="$OLD_IFS"
+  if [ "$MODE" = "refresh" ]; then
+    sync_back_pkg "$PKG"
+  fi
 done
 
 if [ -d "$HOT_ROOT" ]; then

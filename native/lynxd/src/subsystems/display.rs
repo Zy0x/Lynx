@@ -28,6 +28,9 @@ static LAST_NVT_GAMING_STATE: AtomicU32 = AtomicU32::new(0); // 0=unset, 1=off, 
 static NVT_WRITE_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
 static LAST_DISPLAY_PKG_HASH: AtomicU64 = AtomicU64::new(0);
 static LAST_APP_SWITCH_MS: AtomicU64 = AtomicU64::new(0);
+static LAST_GAME_FPS_PROBE_MS: AtomicU64 = AtomicU64::new(0);
+static GAME_LOW_FPS_STREAK: AtomicU32 = AtomicU32::new(0);
+static GAME_DYNAMIC_HZ_CACHED: AtomicU32 = AtomicU32::new(0);
 
 #[derive(Debug, Clone, Default)]
 pub struct DisplayModeTable {
@@ -325,8 +328,47 @@ impl DisplayController {
     ///   120Hz ~6.25ms, 144Hz ~5.2ms) without locking Novatek touch game mode during desktop Auto idle.
     /// - Standard 60Hz (16.67ms/frame): preserves 60Hz cache-affinity tuning (8ms / 1.5ms / 1.5ms / 1.5ms)
     ///   and explicitly releases Novatek game mode when not actively gaming.
+    pub(crate) fn resolve_dynamic_game_hz(
+        measured_fps: Option<f64>,
+        _current_hz: u32,
+        supported_rates: &[u32],
+        low_fps_streak: u8,
+    ) -> Option<u32> {
+        if supported_rates.is_empty() {
+            return None;
+        }
+        let fps = measured_fps?;
+        if fps < 18.0 {
+            return None;
+        }
+        let low_hz = *supported_rates.first()?;
+        let high_hz = *supported_rates.last()?;
+        if fps > 94.0 {
+            Some(high_hz)
+        } else if fps > 66.0 {
+            supported_rates
+                .iter()
+                .copied()
+                .find(|&r| r >= 90)
+                .or(Some(high_hz))
+        } else if fps <= 62.5 && low_fps_streak >= 3 {
+            Some(low_hz)
+        } else {
+            None
+        }
+    }
+
+    pub(crate) fn resolve_surfaceflinger_nice(target_hz: u32, is_gaming_or_perf: bool) -> i32 {
+        if target_hz >= 90 || is_gaming_or_perf {
+            -20
+        } else {
+            -10
+        }
+    }
+
     fn sync_cfs_and_hwc_for_hz(target_hz: u32, is_gaming_or_perf: bool) {
         Self::sync_nvt_game_mode(is_gaming_or_perf);
+        let active_game = is_gaming_or_perf || Path::new("/dev/lynx_active_game").exists();
         if target_hz >= 90 {
             let frame_ns = 1_000_000_000u32 / target_hz.max(60);
             let latency_ns = ((frame_ns * 3) / 4).clamp(5_000_000, 7_500_000);
@@ -341,14 +383,16 @@ impl DisplayController {
                 Self::write_opt("/proc/nvt_spi_speed", "15000000");
             }
             let _ = Self::run_cmd("setprop", &["persist.sys.sf.disable_hwc_overlays", "0"]);
-            // Un-trap HWC composer@2.1 across all non-prime cores & elevate VSyncThread_0 to SCHED_FIFO
+            // Keep SurfaceFlinger & HWC composer in top-app & elevate VSyncThread_0 to SCHED_FIFO
             crate::subsystems::game::GameController::prioritize_surfaceflinger(-20);
         } else {
             Self::write_opt("/proc/sys/kernel/sched_latency_ns", "8000000");
             Self::write_opt("/proc/sys/kernel/sched_min_granularity_ns", "1500000");
             Self::write_opt("/proc/sys/kernel/sched_wakeup_granularity_ns", "1500000");
             Self::write_opt("/proc/sys/kernel/sched_migration_cost_ns", "1500000");
-            crate::subsystems::game::GameController::prioritize_surfaceflinger(-10);
+            crate::subsystems::game::GameController::prioritize_surfaceflinger(
+                Self::resolve_surfaceflinger_nice(target_hz, active_game),
+            );
         }
     }
 
@@ -851,6 +895,46 @@ impl DisplayController {
                 .map(|a| Self::is_60fps_capped_game(&a.package))
                 .unwrap_or(false);
 
+        let mut dynamic_game_hz: Option<u32> = None;
+        if is_game && app_rule_hz.is_none() && lock_cfg == 0 && active_profile != "powersave" {
+            let last_probe = LAST_GAME_FPS_PROBE_MS.load(Ordering::Relaxed);
+            if now_ms.saturating_sub(last_probe) >= 3_000 {
+                LAST_GAME_FPS_PROBE_MS.store(now_ms, Ordering::Relaxed);
+                let measured = Self::run_cmd("dumpsys", &["SurfaceFlinger"])
+                    .ok()
+                    .and_then(|o| {
+                        let s = String::from_utf8_lossy(&o.stdout);
+                        crate::hud::frames::parse_hwc_fps_ring_buffer(&s).map(|(fps, _, _)| fps)
+                    });
+                if let Some(fps) = measured {
+                    let prev_streak = GAME_LOW_FPS_STREAK.load(Ordering::Relaxed);
+                    let next_streak = if fps >= 18.0 && fps <= 62.5 {
+                        prev_streak.saturating_add(1).min(10)
+                    } else if fps > 62.5 {
+                        0
+                    } else {
+                        prev_streak
+                    };
+                    GAME_LOW_FPS_STREAK.store(next_streak, Ordering::Relaxed);
+                    if let Some(chosen) = Self::resolve_dynamic_game_hz(
+                        Some(fps),
+                        CURRENT_DISPLAY_HZ.load(Ordering::Relaxed),
+                        &modes.supported_rates,
+                        next_streak as u8,
+                    ) {
+                        GAME_DYNAMIC_HZ_CACHED.store(chosen, Ordering::Relaxed);
+                    }
+                }
+            }
+            let cached = GAME_DYNAMIC_HZ_CACHED.load(Ordering::Relaxed);
+            if cached > 0 {
+                dynamic_game_hz = Some(cached);
+            }
+        } else {
+            GAME_LOW_FPS_STREAK.store(0, Ordering::Relaxed);
+            GAME_DYNAMIC_HZ_CACHED.store(0, Ordering::Relaxed);
+        }
+
         let is_kinetic_active = TouchDetector::is_touch_recent(kinetic_window_ms)
             || TouchDetector::is_touch_moving(kinetic_window_ms)
             || TouchDetector::is_rapid_touch(150, 2)
@@ -862,8 +946,11 @@ impl DisplayController {
         } else if let Some(rule_hz) = app_rule_hz {
             // Per-App explicit targetRefreshRate rule (e.g. Genshin 60Hz, MLBB 120Hz) takes priority over generic high_hz
             rule_hz
+        } else if let Some(dyn_hz) = dynamic_game_hz {
+            // Universal closed-loop FPS-driven cadence matcher for ANY game (no package hardcode needed)
+            dyn_hz
         } else if is_capped_60_game {
-            // Heavy 3D 30/60FPS-capped RPGs: hold steady 60Hz to avoid wasted 120Hz SF/SystemUI churn & heat
+            // Fallback before first FPS probe completes for known 60FPS-capped RPGs
             low_hz
         } else if is_game {
             // Gaming without explicit Hz rule: Lock to High Tier continuously to eliminate panel switching flicker
@@ -918,6 +1005,10 @@ impl DisplayController {
             {
                 let sf_id = modes.sf_modes.iter().find(|(h, _)| *h == target_hz).map(|(_, id)| *id);
                 Self::apply_hz_auto_state(target_hz, sf_id, lock_gaming_bounds, is_social_feed);
+                if is_game {
+                    let t_cpu = Self::ged_target_cpu_remained_ns(target_hz, true);
+                    Self::write_opt("/sys/module/ged/parameters/target_t_cpu_remained", t_cpu.to_string());
+                }
                 CURRENT_DISPLAY_HZ.store(target_hz, Ordering::Relaxed);
                 LAST_HZ_CHANGE_MS.store(now_ms, Ordering::Relaxed);
                 LAST_GAME_HZ_VERIFY_MS.store(now_ms, Ordering::Relaxed);
@@ -1148,5 +1239,25 @@ mod tests {
         assert!(DisplayController::is_within_app_switch_grace(10_000, 8_000, 4500));
         assert!(DisplayController::is_within_app_switch_grace(12_499, 8_000, 4500));
         assert!(!DisplayController::is_within_app_switch_grace(12_500, 8_000, 4500));
+    }
+
+    #[test]
+    fn resolve_surfaceflinger_nice_preserves_top_app_for_60hz_gaming() {
+        assert_eq!(DisplayController::resolve_surfaceflinger_nice(120, false), -20);
+        assert_eq!(DisplayController::resolve_surfaceflinger_nice(60, true), -20);
+        assert_eq!(DisplayController::resolve_surfaceflinger_nice(60, false), -10);
+    }
+
+    #[test]
+    fn resolve_dynamic_game_hz_matches_any_game_cadence_with_hysteresis() {
+        let rates = [60, 90, 120];
+        assert_eq!(DisplayController::resolve_dynamic_game_hz(None, 120, &rates, 5), None);
+        assert_eq!(DisplayController::resolve_dynamic_game_hz(Some(12.0), 120, &rates, 5), None);
+        assert_eq!(DisplayController::resolve_dynamic_game_hz(Some(59.8), 120, &rates, 2), None);
+        assert_eq!(DisplayController::resolve_dynamic_game_hz(Some(59.8), 120, &rates, 3), Some(60));
+        assert_eq!(DisplayController::resolve_dynamic_game_hz(Some(64.0), 60, &rates, 0), None);
+        assert_eq!(DisplayController::resolve_dynamic_game_hz(Some(88.0), 60, &rates, 0), Some(90));
+        assert_eq!(DisplayController::resolve_dynamic_game_hz(Some(118.0), 60, &rates, 0), Some(120));
+        assert_eq!(DisplayController::resolve_dynamic_game_hz(Some(88.0), 60, &[60, 120], 0), Some(120));
     }
 }

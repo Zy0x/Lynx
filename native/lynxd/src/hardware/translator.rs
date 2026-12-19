@@ -1847,6 +1847,7 @@ impl HardwareTranslator {
                         if entry_name == "features" {
                             continue;
                         }
+                        let is_ext_sd = entry_name.starts_with("mmcblk0");
                         let ipu_node = p.join("ipu_policy");
                         if ipu_node.exists() {
                             Self::push_op(
@@ -1854,7 +1855,7 @@ impl HardwareTranslator {
                                 "Storage",
                                 format!("F2FS {} in-place updates (anti-gc stutter)", entry_name),
                                 ipu_node,
-                                ipu_target,
+                                if is_ext_sd { "0" } else { ipu_target },
                                 false,
                             );
                         }

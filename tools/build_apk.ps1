@@ -5,17 +5,17 @@ param(
     [switch]$RunUnitTests
 )
 
-if (Test-Path "F:\AutoGram\.toolchains\jdk-17") {
-    $env:JAVA_HOME = "F:\AutoGram\.toolchains\jdk-17"
-    $env:PATH = "F:\AutoGram\.toolchains\jdk-17\bin;" + $env:PATH
+if (Test-Path "F:\Dev\toolchains\jdk-17") {
+    $env:JAVA_HOME = "F:\Dev\toolchains\jdk-17"
+    $env:PATH = "F:\Dev\toolchains\jdk-17\bin;" + $env:PATH
 } elseif (Test-Path "D:\temp\jdk-17") {
     $env:JAVA_HOME = "D:\temp\jdk-17"
     $env:PATH = "D:\temp\jdk-17\bin;" + $env:PATH
 }
 
-if (Test-Path "F:\AutoGram\.toolchains\android-sdk") {
-    $env:ANDROID_HOME = "F:\AutoGram\.toolchains\android-sdk"
-    $env:ANDROID_SDK_ROOT = "F:\AutoGram\.toolchains\android-sdk"
+if (Test-Path "F:\Dev\toolchains\android-sdk") {
+    $env:ANDROID_HOME = "F:\Dev\toolchains\android-sdk"
+    $env:ANDROID_SDK_ROOT = "F:\Dev\toolchains\android-sdk"
 } elseif (Test-Path "D:\temp\android-sdk") {
     $env:ANDROID_HOME = "D:\temp\android-sdk"
     $env:ANDROID_SDK_ROOT = "D:\temp\android-sdk"

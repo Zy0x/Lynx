@@ -1729,4 +1729,99 @@ class GenshinSkipEngineTest {
         assertEquals(1, doorScan.serviceOrExitPillCount)
         assertTrue(doorScan.hasNpcServiceOrExitPill)
     }
+
+    @Test
+    fun classifySceneV5HandlesBrightSnowDimmedTripleAndUltraDimmedDialogues() {
+        val w = 2460
+        val h = 1080
+        val noChoices = GenshinChoiceAndPickupVision.ChoiceScanResult(emptyList(), 0)
+        val speakerAnchor = GenshinChoiceAndPickupVision.BottomDialogueAnchorMetrics(
+            speakerGoldPixels = 2293,
+            speakerGoldRows = 39,
+            subtitleWhiteRows = 85,
+            darkBgFraction = 0.05f,
+            isBrightFullscreenMenu = true,
+            isDimmedDialogueConfirmed = false,
+            speakerGoldContiguousRows = 39,
+            speakerGoldEdges = 612,
+            subtitleStrokeRows = 60
+        )
+
+        // 1a. Bright-snow diamond dialogue (bright header buttons)
+        val brightSnowFull = GenshinSkipEngine.classifySceneV5(
+            w, h,
+            GenshinSkipEngine.DialogueHeaderMetrics(discCount = 4, alignedPairCount = 2, peakDiscCreamMatches = 1200, blackRatio = 0.02f, whiteRatio = 0.0f, splitPairCount = 4),
+            GenshinChoiceAndPickupVision.HeaderOpacityMetrics(autoCreamPixels = 1550, rightCreamPixels = 4100, dimmedDiscCount = 5, isAsymmetricNpcServiceMenu = false),
+            GenshinSkipEngine.BottomSceneMetrics(hasOpenWorldHpBar = false, hpBarPixels = 0, maxHpRun = 0, hasPromptText = false, promptGoldPixels = 0, promptTextRows = 0, promptTextEdges = 0, hasCenteredDiamond = true, diamondGoldPixels = 128, diamondRows = 10, marginBlackRatio = 0.08f),
+            speakerAnchor,
+            noChoices
+        )
+        assertEquals(GenshinSkipEngine.SceneType.STANDARD_DIALOGUE, brightSnowFull.sceneType)
+
+        // 1b. Bright-snow diamond dialogue (partially dimmed Auto, opA=612 like 224503)
+        val brightSnowPartial = GenshinSkipEngine.classifySceneV5(
+            w, h,
+            GenshinSkipEngine.DialogueHeaderMetrics(discCount = 4, alignedPairCount = 2, peakDiscCreamMatches = 1000, blackRatio = 0.01f, whiteRatio = 0.0f, splitPairCount = 4),
+            GenshinChoiceAndPickupVision.HeaderOpacityMetrics(autoCreamPixels = 612, rightCreamPixels = 3634, dimmedDiscCount = 6, isAsymmetricNpcServiceMenu = false),
+            GenshinSkipEngine.BottomSceneMetrics(hasOpenWorldHpBar = false, hpBarPixels = 0, maxHpRun = 0, hasPromptText = false, promptGoldPixels = 0, promptTextRows = 0, promptTextEdges = 0, hasCenteredDiamond = true, diamondGoldPixels = 174, diamondRows = 11, marginBlackRatio = 0.05f),
+            speakerAnchor,
+            noChoices
+        )
+        assertEquals(GenshinSkipEngine.SceneType.STANDARD_DIALOGUE, brightSnowPartial.sceneType)
+
+        // 2. Single-anchored hologram + diamond dialogue
+        val singleAnchoredHologram = GenshinSkipEngine.classifySceneV5(
+            w, h,
+            GenshinSkipEngine.DialogueHeaderMetrics(discCount = 1, alignedPairCount = 0, peakDiscCreamMatches = 900, blackRatio = 0.02f, whiteRatio = 0.0f, splitPairCount = 0, singleAnchoredConfirmed = true),
+            GenshinChoiceAndPickupVision.HeaderOpacityMetrics(autoCreamPixels = 0, rightCreamPixels = 1518, dimmedDiscCount = 4, isAsymmetricNpcServiceMenu = true),
+            GenshinSkipEngine.BottomSceneMetrics(hasOpenWorldHpBar = false, hpBarPixels = 0, maxHpRun = 0, hasPromptText = false, promptGoldPixels = 0, promptTextRows = 0, promptTextEdges = 0, hasCenteredDiamond = true, diamondGoldPixels = 86, diamondRows = 9, marginBlackRatio = 0.20f),
+            GenshinChoiceAndPickupVision.BottomDialogueAnchorMetrics(speakerGoldPixels = 0, speakerGoldRows = 0, subtitleWhiteRows = 216, darkBgFraction = 0.20f, isBrightFullscreenMenu = true, isDimmedDialogueConfirmed = false, subtitleStrokeRows = 144),
+            noChoices
+        )
+        assertEquals(GenshinSkipEngine.SceneType.STANDARD_DIALOGUE, singleAnchoredHologram.sceneType)
+
+        // 3. Notch-shifted dimmed triple-disc dialogue (opA=0, opR=1400, s<=2)
+        val dimmedTriple = GenshinSkipEngine.classifySceneV5(
+            w, h,
+            GenshinSkipEngine.DialogueHeaderMetrics(discCount = 3, alignedPairCount = 2, peakDiscCreamMatches = 800, blackRatio = 0.04f, whiteRatio = 0.0f, splitPairCount = 1),
+            GenshinChoiceAndPickupVision.HeaderOpacityMetrics(autoCreamPixels = 0, rightCreamPixels = 1400, dimmedDiscCount = 5, isAsymmetricNpcServiceMenu = true),
+            GenshinSkipEngine.BottomSceneMetrics(hasOpenWorldHpBar = false, hpBarPixels = 0, maxHpRun = 0, hasPromptText = false, promptGoldPixels = 0, promptTextRows = 0, promptTextEdges = 0, hasCenteredDiamond = false, diamondGoldPixels = 0, diamondRows = 0, marginBlackRatio = 0.46f),
+            GenshinChoiceAndPickupVision.BottomDialogueAnchorMetrics(speakerGoldPixels = 1628, speakerGoldRows = 31, subtitleWhiteRows = 98, darkBgFraction = 0.46f, isBrightFullscreenMenu = false, isDimmedDialogueConfirmed = true, speakerGoldContiguousRows = 31, speakerGoldEdges = 458, subtitleStrokeRows = 80),
+            GenshinChoiceAndPickupVision.ChoiceScanResult(emptyList(), serviceOrExitPillCount = 2)
+        )
+        assertEquals(GenshinSkipEngine.SceneType.STANDARD_DIALOGUE, dimmedTriple.sceneType)
+
+        // 4. Ultra-dimmed dialogue (dim=6, opR=0, bm=false)
+        val ultraDimmed = GenshinSkipEngine.classifySceneV5(
+            w, h,
+            GenshinSkipEngine.DialogueHeaderMetrics(discCount = 1, alignedPairCount = 0, peakDiscCreamMatches = 700, blackRatio = 0.05f, whiteRatio = 0.0f, splitPairCount = 0),
+            GenshinChoiceAndPickupVision.HeaderOpacityMetrics(autoCreamPixels = 0, rightCreamPixels = 0, dimmedDiscCount = 6, isAsymmetricNpcServiceMenu = true),
+            GenshinSkipEngine.BottomSceneMetrics(hasOpenWorldHpBar = false, hpBarPixels = 0, maxHpRun = 0, hasPromptText = false, promptGoldPixels = 0, promptTextRows = 0, promptTextEdges = 0, hasCenteredDiamond = false, diamondGoldPixels = 0, diamondRows = 0, marginBlackRatio = 0.63f),
+            GenshinChoiceAndPickupVision.BottomDialogueAnchorMetrics(speakerGoldPixels = 1304, speakerGoldRows = 19, subtitleWhiteRows = 133, darkBgFraction = 0.63f, isBrightFullscreenMenu = false, isDimmedDialogueConfirmed = false, speakerGoldContiguousRows = 19, speakerGoldEdges = 414, subtitleStrokeRows = 94),
+            GenshinChoiceAndPickupVision.ChoiceScanResult(emptyList(), serviceOrExitPillCount = 1)
+        )
+        assertEquals(GenshinSkipEngine.SceneType.STANDARD_DIALOGUE, ultraDimmed.sceneType)
+
+        // 5a. Negative guard: NPC service menu (022431 pattern: opR=4125, strk=0)
+        val npc022431 = GenshinSkipEngine.classifySceneV5(
+            w, h,
+            GenshinSkipEngine.DialogueHeaderMetrics(discCount = 3, alignedPairCount = 2, peakDiscCreamMatches = 900, blackRatio = 0.10f, whiteRatio = 0.0f, splitPairCount = 1),
+            GenshinChoiceAndPickupVision.HeaderOpacityMetrics(autoCreamPixels = 0, rightCreamPixels = 4125, dimmedDiscCount = 4, isAsymmetricNpcServiceMenu = true),
+            GenshinSkipEngine.BottomSceneMetrics(hasOpenWorldHpBar = false, hpBarPixels = 0, maxHpRun = 0, hasPromptText = false, promptGoldPixels = 0, promptTextRows = 0, promptTextEdges = 0, hasCenteredDiamond = false, diamondGoldPixels = 0, diamondRows = 0, marginBlackRatio = 0.83f),
+            GenshinChoiceAndPickupVision.BottomDialogueAnchorMetrics(speakerGoldPixels = 3920, speakerGoldRows = 42, subtitleWhiteRows = 0, darkBgFraction = 0.83f, isBrightFullscreenMenu = false, isDimmedDialogueConfirmed = false, speakerGoldContiguousRows = 41, speakerGoldEdges = 1086, subtitleStrokeRows = 0),
+            GenshinChoiceAndPickupVision.ChoiceScanResult(emptyList(), serviceOrExitPillCount = 1)
+        )
+        assertEquals(GenshinSkipEngine.SceneType.NPC_SERVICE_MENU, npc022431.sceneType)
+
+        // 5b. Negative guard: NPC service menu (025335 pattern: opR=4095, s=5)
+        val npc025335 = GenshinSkipEngine.classifySceneV5(
+            w, h,
+            GenshinSkipEngine.DialogueHeaderMetrics(discCount = 3, alignedPairCount = 2, peakDiscCreamMatches = 900, blackRatio = 0.10f, whiteRatio = 0.0f, splitPairCount = 1),
+            GenshinChoiceAndPickupVision.HeaderOpacityMetrics(autoCreamPixels = 0, rightCreamPixels = 4095, dimmedDiscCount = 4, isAsymmetricNpcServiceMenu = true),
+            GenshinSkipEngine.BottomSceneMetrics(hasOpenWorldHpBar = false, hpBarPixels = 0, maxHpRun = 0, hasPromptText = false, promptGoldPixels = 0, promptTextRows = 0, promptTextEdges = 0, hasCenteredDiamond = false, diamondGoldPixels = 0, diamondRows = 0, marginBlackRatio = 0.92f),
+            GenshinChoiceAndPickupVision.BottomDialogueAnchorMetrics(speakerGoldPixels = 2344, speakerGoldRows = 31, subtitleWhiteRows = 58, darkBgFraction = 0.92f, isBrightFullscreenMenu = false, isDimmedDialogueConfirmed = true, speakerGoldContiguousRows = 31, speakerGoldEdges = 688, subtitleStrokeRows = 49),
+            GenshinChoiceAndPickupVision.ChoiceScanResult(emptyList(), serviceOrExitPillCount = 5)
+        )
+        assertEquals(GenshinSkipEngine.SceneType.NPC_SERVICE_MENU, npc025335.sceneType)
+    }
 }

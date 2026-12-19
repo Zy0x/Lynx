@@ -22,6 +22,11 @@ static LAST_GX_TOP_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::Atomic
 static LAST_SOL_GAME_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 static PREV_THREAD_TICKS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<(u32, u32), u64>>> =
     std::sync::OnceLock::new();
+static DEFERRED_AOT_QUEUE: std::sync::OnceLock<std::sync::Mutex<Vec<String>>> =
+    std::sync::OnceLock::new();
+static LIGHT_LOAD_STREAK: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+static THERMAL_STEP_ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static ADAPTIVE_LAST_FLOOR_PCT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 const GAME_LIBS: &str = "com.HoYoverse., com.HoYoverse.hkrpgoversea, com.miHoYo., com.miHoYo.GenshinImpact, com.activision., com.epicgames, com.dts., UnityMain, libunity.so, libil2cpp.so, libmain.so, libcri_vip_unity.so, libopus.so, libxlua.so, libUE4.so, libAsphalt9.so, libnative-lib.so, libRiotGamesApi.so, libResources.so, libagame.so, libapp.so, libflutter.so, libMSDKCore.so, libFIFAMobileNeon.so, libUnreal.so, libEOSSDK.so, libcocos2dcpp.so, libfb.so";
 
@@ -492,9 +497,10 @@ impl GameController {
             for entry in entries.flatten() {
                 let p = entry.path();
                 if p.is_dir() && entry.file_name() != "features" {
+                    let is_ext_sd = entry.file_name().to_string_lossy().starts_with("mmcblk0");
                     Self::write_opt(p.join("ram_thresh"), "20");
                     Self::write_opt(p.join("readdir_ra"), "1");
-                    Self::write_opt(p.join("ipu_policy"), "3");
+                    Self::write_opt(p.join("ipu_policy"), if is_ext_sd { "0" } else { "3" });
                     Self::write_opt(p.join("discard_granularity"), "512");
                     Self::write_opt(p.join("max_victim_search"), "512");
                 }
@@ -548,8 +554,7 @@ impl GameController {
             Self::write_opt("/proc/sys/kernel/sched_wakeup_granularity_ns", "1500000");
             Self::write_opt("/proc/sys/kernel/sched_migration_cost_ns", "1500000");
         }
-        // Prevent SurfaceFlinger from skipping an entire VSync when GPU render fence completes near latch deadline
-        let _ = Command::new("setprop").args(&["debug.sf.auto_latch_unsignaled", "1"]).output();
+        // Keep SurfaceFlinger auto_latch_unsignaled untouched (0) so Mali-G57 + ADPF HintSession pace frames without premature fence latches.
         Self::write_opt("/proc/sys/vm/watermark_boost_factor", "0");
         let extfrag_target = if !tier.is_low_end_ram && !tier.is_emmc_primary {
             "350"
@@ -1087,8 +1092,9 @@ impl GameController {
             for entry in entries.flatten() {
                 let p = entry.path();
                 if p.is_dir() && entry.file_name() != "features" {
+                    let is_ext_sd = entry.file_name().to_string_lossy().starts_with("mmcblk0");
                     Self::write_opt(p.join("ram_thresh"), "10");
-                    Self::write_opt(p.join("ipu_policy"), "2");
+                    Self::write_opt(p.join("ipu_policy"), if is_ext_sd { "0" } else { "2" });
                     Self::write_opt(p.join("max_victim_search"), "16");
                     Self::write_opt(
                         p.join("discard_granularity"),
@@ -1196,11 +1202,17 @@ impl GameController {
         Self::write_opt("/sys/module/page_writeback/parameters/dirty_background_ratio", vm.dirty_background_ratio.to_string());
         Self::write_opt("/sys/module/page_writeback/parameters/vm_dirty_ratio", vm.dirty_ratio.to_string());
 
-        // 8. Remove Active Game Flag
+        // 8. Remove Active Game Flag & reset adaptive pacing state
         let _ = fs::remove_file("/dev/lynx_active_game");
+        LIGHT_LOAD_STREAK.store(0, std::sync::atomic::Ordering::Relaxed);
+        THERMAL_STEP_ACTIVE.store(false, std::sync::atomic::Ordering::Relaxed);
+        ADAPTIVE_LAST_FLOOR_PCT.store(0, std::sync::atomic::Ordering::Relaxed);
 
         // 9. Restore Dynamic Balanced Network & Standard Wi-Fi Power Save
         crate::subsystems::NetworkController::apply_balance();
+
+        // 10. Drain any deferred AOT game compilations safely in the background now that gameplay ended
+        Self::drain_deferred_aot_packages();
 
         "Game Mode disengaged (Restored Balanced EAS, Network, and Audio profiles).".to_string()
     }
@@ -1391,6 +1403,20 @@ impl GameController {
         }
     }
 
+    pub(crate) fn is_hwc_composer_process(comm: &str, cmdline: &str) -> bool {
+        if comm.starts_with("composer@")
+            || comm.contains("hwcomposer")
+            || comm.starts_with("composer3")
+        {
+            return true;
+        }
+        let argv0 = cmdline.split('\0').next().unwrap_or("").trim();
+        argv0.contains("graphics.composer")
+            || argv0.contains("composer3-service")
+            || argv0.contains("hwcomposer")
+            || argv0.contains("composer@")
+    }
+
     pub(crate) fn prioritize_surfaceflinger(nice: i32) {
         let cap = HardwareCapability::resolve();
         let topo = TopologyMasks::from_policies(&cap.cpu.policies, cap.cpu.total_cores);
@@ -1433,7 +1459,21 @@ impl GameController {
                             }
                         }
                     }
-                } else if cname.starts_with("composer@") || cname.contains("hwcomposer") {
+                } else if cname.starts_with("composer@")
+                    || cname.contains("hwcomposer")
+                    || cname.starts_with("composer3")
+                    || ((cname.starts_with("binder:")
+                        || cname.starts_with("Binder:")
+                        || cname.starts_with("HwBinder:")
+                        || cname.starts_with("android.hardwar")
+                        || cname.starts_with("vendor."))
+                        && fs::read(entry.path().join("cmdline"))
+                            .map(|raw| {
+                                let cmdline = String::from_utf8_lossy(&raw);
+                                Self::is_hwc_composer_process(cname, &cmdline)
+                            })
+                            .unwrap_or(false))
+                {
                     if is_gaming {
                         Self::write_opt("/dev/cpuset/top-app/cgroup.procs", &pid_str);
                         Self::write_opt("/dev/cpuctl/top-app/cgroup.procs", &pid_str);
@@ -1635,9 +1675,11 @@ impl GameController {
             }
 
             let (mask, nice, rt_io, idle_io) = match t.role {
-                ThreadRole::RenderBackend | ThreadRole::MainGameLoop => (worker_mask, -16, true, false),
+                // Allow a 3rd+ critical Render/Main thread (e.g. UE4/5 RHIThread on 2x Big core SoCs)
+                // to spill onto idle Big cores without ever preempting nice -20 slots #1/#2.
+                ThreadRole::RenderBackend | ThreadRole::MainGameLoop => (topo.all_mask, -14, true, false),
                 ThreadRole::GpuShaderCompiler => (shader_compiler_mask, shader_compiler_nice, true, false),
-                ThreadRole::AssetStreamLoader => (worker_mask, -11, true, false),
+                ThreadRole::AssetStreamLoader => (topo.all_mask, -11, true, false),
                 ThreadRole::EngineHeavyWorker => (worker_mask, -12, true, false),
                 ThreadRole::GpuDriverWorker => (worker_mask, -12, false, false),
                 ThreadRole::AudioRealtime => (topo.little_mask.max(1), -12, false, false),
@@ -1664,24 +1706,15 @@ impl GameController {
             Self::offload_kswapd_kcompactd(&topo, true);
             Self::pin_self_to_little(topo.little_mask);
 
-            // Trigger asynchronous Ahead-Of-Time (AOT) machine code compilation ONCE per PID only on
-            // higher-RAM/UFS devices so mid-game dex2oat never starves 2-4GB RAM or half-duplex eMMC I/O.
+            // Defer Ahead-Of-Time (AOT) machine code compilation until AFTER gameplay ends
+            // (or idle charging maintenance) so mid-game dex2oat never causes CPU/UFS stutter.
             let tier = crate::hardware::DeviceTier::cached_live();
             if !tier.is_low_end_ram && !tier.is_emmc_primary {
                 if let Ok(cmd_bytes) = fs::read(format!("/proc/{}/cmdline", pid)) {
                     let cmd_str = String::from_utf8_lossy(&cmd_bytes);
                     let pkg = cmd_str.split('\0').next().unwrap_or("").trim().to_string();
                     if !pkg.is_empty() && !pkg.starts_with('/') && pkg.contains('.') {
-                        std::thread::spawn(move || {
-                            let dump = Command::new("dumpsys").args(&["package", &pkg]).output().ok();
-                            let already_speed = dump.map(|d| {
-                                let s = String::from_utf8_lossy(&d.stdout);
-                                s.contains("status=speed]")
-                            }).unwrap_or(false);
-                            if !already_speed {
-                                let _ = Command::new("cmd").args(&["package", "compile", "-m", "speed", &pkg]).output();
-                            }
-                        });
+                        Self::queue_deferred_aot_package(&pkg);
                     }
                 }
             }
@@ -1886,7 +1919,225 @@ impl GameController {
         let _ = fs::remove_file(eas_save);
     }
 
-    fn offload_heavy_irqs(topo: &TopologyMasks) {
+    fn enqueue_aot_package(queue: &mut Vec<String>, pkg: &str) -> bool {
+        let p = pkg.trim();
+        if p.is_empty() || p.starts_with('/') || !p.contains('.') {
+            return false;
+        }
+        if queue.iter().any(|existing| existing == p) {
+            return false;
+        }
+        if queue.len() >= 16 {
+            queue.remove(0);
+        }
+        queue.push(p.to_string());
+        true
+    }
+
+    pub(crate) fn queue_deferred_aot_package(pkg: &str) {
+        let q = DEFERRED_AOT_QUEUE.get_or_init(|| std::sync::Mutex::new(Vec::new()));
+        if let Ok(mut guard) = q.lock() {
+            if Self::enqueue_aot_package(&mut guard, pkg) {
+                Logger::info(format!(
+                    "[GAME-AOT] Queued '{}' for post-game AOT speed compile (zero mid-game dex2oat).",
+                    pkg
+                ));
+            }
+        }
+    }
+
+    pub fn drain_deferred_aot_packages() {
+        if Path::new("/dev/lynx_active_game").exists() {
+            return;
+        }
+        let pkgs: Vec<String> = {
+            let q = DEFERRED_AOT_QUEUE.get_or_init(|| std::sync::Mutex::new(Vec::new()));
+            let Ok(mut guard) = q.lock() else { return };
+            if guard.is_empty() {
+                return;
+            }
+            guard.drain(..).collect()
+        };
+        std::thread::spawn(move || {
+            for pkg in pkgs {
+                if Path::new("/dev/lynx_active_game").exists() {
+                    Self::queue_deferred_aot_package(&pkg);
+                    return;
+                }
+                let dump = Command::new("dumpsys").args(&["package", &pkg]).output().ok();
+                let already_speed = dump
+                    .map(|d| String::from_utf8_lossy(&d.stdout).contains("status=speed]"))
+                    .unwrap_or(false);
+                if !already_speed {
+                    Logger::info(format!("[GAME-AOT] Running deferred speed compile for '{}'.", pkg));
+                    let _ = Command::new("cmd")
+                        .args(&["package", "compile", "-m", "speed", &pkg])
+                        .output();
+                }
+            }
+        });
+    }
+
+    pub(crate) fn compute_adaptive_game_gpu_floor_pct(
+        profile: &str,
+        tier_floor_pct: u64,
+        gpu_busy_pct: u32,
+        batt_temp_c: f32,
+        cpu_temp_c: f32,
+        light_load_streak: u8,
+    ) -> (u64, bool) {
+        if profile.eq_ignore_ascii_case("extreme") {
+            return (100, false);
+        }
+        if batt_temp_c >= 41.5 || cpu_temp_c >= 76.0 {
+            return (80, true);
+        }
+        if gpu_busy_pct < 45 && light_load_streak >= 2 {
+            return (65, false);
+        }
+        (tier_floor_pct.clamp(75, 100), false)
+    }
+
+    fn read_live_gpu_busy_pct() -> Option<u32> {
+        if let Some(raw) = Self::read_trimmed(MtkHardware::GED_HAL_UTIL) {
+            if let Some(v) = raw.split_whitespace().next().and_then(|t| t.parse::<u32>().ok()) {
+                return Some(v.min(100));
+            }
+        }
+        if let Some(raw) = Self::read_trimmed("/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage") {
+            let digits: String = raw.chars().filter(|c| c.is_ascii_digit()).collect();
+            if let Ok(v) = digits.parse::<u32>() {
+                return Some(v.min(100));
+            }
+        }
+        None
+    }
+
+    /// Closed-loop GPU load & smooth thermal sustainability for `performance` gaming sessions.
+    /// Strictly leaves `extreme` unrestricted for users running external phone coolers.
+    pub(crate) fn apply_adaptive_game_pacing(profile: &str, batt_temp_c: f32, cpu_temp_c: f32) {
+        if !profile.eq_ignore_ascii_case("performance") {
+            LIGHT_LOAD_STREAK.store(0, std::sync::atomic::Ordering::Relaxed);
+            THERMAL_STEP_ACTIVE.store(false, std::sync::atomic::Ordering::Relaxed);
+            return;
+        }
+        let Some(gpu_busy) = Self::read_live_gpu_busy_pct() else { return };
+        let prev_streak = LIGHT_LOAD_STREAK.load(std::sync::atomic::Ordering::Relaxed);
+        let new_streak = if gpu_busy < 45 {
+            prev_streak.saturating_add(1).min(10)
+        } else {
+            0
+        };
+        LIGHT_LOAD_STREAK.store(new_streak, std::sync::atomic::Ordering::Relaxed);
+
+        let was_thermal = THERMAL_STEP_ACTIVE.load(std::sync::atomic::Ordering::Relaxed);
+        let eff_batt = if was_thermal && batt_temp_c > 39.5 { 42.0 } else { batt_temp_c };
+        let eff_cpu = if was_thermal && cpu_temp_c > 71.0 { 77.0 } else { cpu_temp_c };
+
+        let tier = crate::hardware::DeviceTier::cached_live();
+        let (target_floor_pct, is_thermal_step) = Self::compute_adaptive_game_gpu_floor_pct(
+            profile,
+            tier.gpu_high_floor_percent(),
+            gpu_busy,
+            eff_batt,
+            eff_cpu,
+            new_streak,
+        );
+        THERMAL_STEP_ACTIVE.store(is_thermal_step, std::sync::atomic::Ordering::Relaxed);
+
+        let prev_pct = ADAPTIVE_LAST_FLOOR_PCT.load(std::sync::atomic::Ordering::Relaxed);
+        if prev_pct == target_floor_pct && was_thermal == is_thermal_step {
+            return;
+        }
+        ADAPTIVE_LAST_FLOOR_PCT.store(target_floor_pct, std::sync::atomic::Ordering::Relaxed);
+
+        let (vendor, _) = crate::hardware::detector::ScoreBoard::evaluate();
+        let gpu = HardwareCapability::resolve_gpu(vendor);
+        let peak_mhz = MtkHardware::resolve_verified_peak_opp(&gpu)
+            .map(|e| e.freq_mhz)
+            .unwrap_or_else(|| gpu.available_freqs_mhz.last().copied().unwrap_or(gpu.max_freq_mhz));
+        if peak_mhz > 0 {
+            let target_mhz = (peak_mhz * target_floor_pct) / 100;
+            let snapped_mhz = gpu
+                .available_freqs_mhz
+                .iter()
+                .copied()
+                .filter(|&f| f >= target_mhz && f <= peak_mhz)
+                .min()
+                .unwrap_or(peak_mhz);
+            let ceil_mhz = if is_thermal_step && gpu.available_freqs_mhz.len() >= 2 {
+                // Smooth 1-step ceiling drop (~90-95% of peak) to avoid abrupt PMIC thermal cliffs
+                let target_ceil = (peak_mhz * 90) / 100;
+                gpu.available_freqs_mhz
+                    .iter()
+                    .copied()
+                    .filter(|&f| f >= target_ceil && f < peak_mhz)
+                    .min()
+                    .unwrap_or(peak_mhz)
+            } else {
+                peak_mhz
+            };
+            let floor_khz = snapped_mhz * 1000;
+            crate::subsystems::GpuController::apply_freq_ephemeral(snapped_mhz, Some(ceil_mhz));
+            Self::write_opt(MtkHardware::GED_GPU_BOTTOM_FREQ, floor_khz.to_string());
+            Self::write_opt("/sys/module/ged/parameters/gpu_bottom_freq", floor_khz.to_string());
+            Logger::info(format!(
+                "[GAME-PACING] GPU floor {}% ({}MHz, ceil {}MHz) | busy={}% batt={:.1}°C cpu={:.1}°C thermal_step={}",
+                target_floor_pct, snapped_mhz, ceil_mhz, gpu_busy, batt_temp_c, cpu_temp_c, is_thermal_step
+            ));
+        }
+    }
+
+    /// Maps a heavy peripheral IRQ line to a SINGLE non-prime CPU core bitmask (`cpumask_weight == 1`)
+    /// so ARM64 GICv3 (`CONFIG_MTK_GIC_TARGET_ALL`) actually pins the IRQ off Big/Prime cores instead
+    /// of collapsing multi-bit masks back into `GICD_IROUTER_SPI_MODE_ANY` (all cores).
+    pub(crate) fn resolve_single_core_irq_mask(
+        irq_line_lower: &str,
+        non_prime_cpus: &[usize],
+        gpu_idx: usize,
+    ) -> u64 {
+        let n = non_prime_cpus.len();
+        if n == 0 {
+            return 0;
+        }
+        let cpu = if irq_line_lower.contains("wlan")
+            || irq_line_lower.contains("wifi")
+            || irq_line_lower.contains("cnss")
+            || irq_line_lower.contains("wmt")
+            || irq_line_lower.contains("ccci")
+            || irq_line_lower.contains("dpmaif")
+        {
+            non_prime_cpus[0]
+        } else if irq_line_lower.contains("novatek")
+            || irq_line_lower.contains("nvt-ts")
+            || irq_line_lower.contains("ts-spi")
+            || irq_line_lower.contains(".spi")
+            || irq_line_lower.contains("mt65xx-spi")
+        {
+            non_prime_cpus[1 % n]
+        } else if irq_line_lower.contains("ufshcd")
+            || irq_line_lower.contains("msdc")
+            || irq_line_lower.contains("mmc")
+        {
+            non_prime_cpus[2 % n]
+        } else if irq_line_lower.contains("disp")
+            || irq_line_lower.contains("dsi")
+            || irq_line_lower.contains("mdss")
+            || irq_line_lower.contains("cmdq")
+        {
+            non_prime_cpus[3 % n]
+        } else if irq_line_lower.contains("mali")
+            || irq_line_lower.contains("kgsl")
+            || irq_line_lower.contains("adreno")
+        {
+            non_prime_cpus[(4 + gpu_idx) % n]
+        } else {
+            non_prime_cpus[0]
+        };
+        if cpu < 64 { 1u64 << cpu } else { 0 }
+    }
+
+    pub(crate) fn offload_heavy_irqs(topo: &TopologyMasks) {
         let worker_mask = if !topo.prime_cores.is_empty() && topo.all_mask != 0 {
             let prime_mask: u64 = topo.prime_cores.iter().fold(0u64, |acc, &c| if c < 64 { acc | (1u64 << c) } else { acc });
             let non_prime = topo.all_mask & !prime_mask;
@@ -1897,16 +2148,21 @@ impl GameController {
         if worker_mask == 0 || worker_mask == topo.all_mask {
             return;
         }
+        let non_prime_cpus: Vec<usize> = (0..64).filter(|&c| (worker_mask & (1u64 << c)) != 0).collect();
+        if non_prime_cpus.is_empty() {
+            return;
+        }
         let Ok(interrupts) = fs::read_to_string("/proc/interrupts") else { return };
-        let mask_hex = format!("{:x}", worker_mask);
         let save_file = Path::new("/dev/lynx_orig_irq_aff");
         let should_save = !save_file.exists();
         let mut saved_lines: Vec<String> = Vec::new();
+        let mut gpu_rr: usize = 0;
         for line in interrupts.lines() {
             let lower = line.to_ascii_lowercase();
-            let is_heavy_irq = lower.contains("mali")
+            let is_gpu_irq = lower.contains("mali")
                 || lower.contains("kgsl")
-                || lower.contains("adreno")
+                || lower.contains("adreno");
+            let is_heavy_irq = is_gpu_irq
                 || lower.contains("ufshcd")
                 || lower.contains("msdc")
                 || lower.contains("mmc")
@@ -1933,14 +2189,25 @@ impl GameController {
             if irq_str.is_empty() || !irq_str.chars().all(|c| c.is_ascii_digit()) {
                 continue;
             }
+            let target_mask = Self::resolve_single_core_irq_mask(&lower, &non_prime_cpus, gpu_rr);
+            if is_gpu_irq {
+                gpu_rr = gpu_rr.wrapping_add(1);
+            }
+            if target_mask == 0 {
+                continue;
+            }
+            let mask_hex = format!("{:x}", target_mask);
             let aff_path = format!("/proc/irq/{}/smp_affinity", irq_str);
             if Path::new(&aff_path).exists() {
-                if should_save {
-                    if let Ok(orig) = fs::read_to_string(&aff_path) {
-                        saved_lines.push(format!("{}:{}", aff_path, orig.trim()));
-                    }
+                let cur_raw = fs::read_to_string(&aff_path).unwrap_or_default();
+                let cur_trimmed = cur_raw.trim();
+                if should_save && !cur_trimmed.is_empty() {
+                    saved_lines.push(format!("{}:{}", aff_path, cur_trimmed));
                 }
-                let _ = fs::write(&aff_path, &mask_hex);
+                let cur_mask = u64::from_str_radix(&cur_trimmed.replace(',', ""), 16).ok();
+                if cur_mask != Some(target_mask) {
+                    let _ = fs::write(&aff_path, &mask_hex);
+                }
             }
         }
         if should_save && !saved_lines.is_empty() {
@@ -2578,7 +2845,14 @@ pub(crate) fn classify_thread_role(comm: &str, ticks: u64, proc_comm: &str) -> T
     {
         return ThreadRole::GpuDriverWorker;
     }
-    if lower.contains("audio") || lower.contains("sound") || lower.contains("fmod") || lower.starts_with("ak::") {
+    if lower.contains("audio")
+        || lower.contains("sound")
+        || lower.contains("fmod")
+        || lower.contains("wwise")
+        || lower.contains("criware")
+        || lower.starts_with("cri_")
+        || lower.starts_with("ak::")
+    {
         return ThreadRole::AudioRealtime;
     }
     // Burst asset/bundle streaming & decompression loaders (Unity AsyncReadManager / Loading.AsyncRe /
@@ -2650,8 +2924,46 @@ pub(crate) fn classify_thread_role(comm: &str, ticks: u64, proc_comm: &str) -> T
         return ThreadRole::QuarantineLow;
     }
 
+    // Primary render backend MUST be evaluated BEFORE generic worker patterns so
+    // VkWorker / GLWorker / RenderWorker are never misclassified as BackgroundHelper.
+    if lower.contains("unitygfx")
+        || lower.contains("rhithread")
+        || lower.contains("rhi_thread")
+        || lower.contains("rhiinterrupt")
+        || lower.contains("renderthread")
+        || lower.contains("renderworker")
+        || lower.contains("gfxworker")
+        || lower.contains("vkworker")
+        || lower.contains("vksubmit")
+        || lower.contains("glworker")
+        || lower.contains("glthread")
+        || lower.contains("vulkanthread")
+        || lower.contains("gputhread")
+        || lower.contains("gfxthread")
+        || lower.contains("videothread")
+        || lower == "gs thread"
+        || lower.contains("gs_thread")
+    {
+        return ThreadRole::RenderBackend;
+    }
+
+    // Primary game/main loop thread (Unity, Unreal, SDL, Emulators CPU/EE)
+    if lower.contains("unitymain")
+        || lower.contains("gamethread")
+        || lower.contains("sdlthread")
+        || lower.contains("emuthread")
+        || lower.contains("cputhread")
+        || lower.contains("game_main")
+        || lower == "ee thread"
+        || lower.contains("ee_thread")
+        || lower == "mainthread"
+        || (!proc_comm.is_empty() && lower == proc_comm)
+    {
+        return ThreadRole::MainGameLoop;
+    }
+
     // Continuous per-frame workers (UnityMultiRende, UnityChoreograp, NativeThread, Job.Worker,
-    // Unreal TaskGraph / PoolThread / FGWorker / RenderGraph) get all_mask at nice -12 + RT I/O.
+    // Unreal TaskGraph / PoolThread / FGWorker / RenderGraph / Chaos / PhysX / Havok)
     if lower.contains("multirend")
         || lower.contains("choreogra")
         || lower.contains("nativethread")
@@ -2660,7 +2972,12 @@ pub(crate) fn classify_thread_role(comm: &str, ticks: u64, proc_comm: &str) -> T
         || lower.contains("taskgraph")
         || lower.contains("poolthread")
         || lower.contains("fgworker")
+        || lower.contains("foregroundworke")
+        || lower.contains("fasync")
         || lower.contains("rendergraph")
+        || lower.contains("chaos")
+        || lower.contains("physx")
+        || lower.contains("havok")
     {
         return ThreadRole::EngineHeavyWorker;
     }
@@ -2690,39 +3007,6 @@ pub(crate) fn classify_thread_role(comm: &str, ticks: u64, proc_comm: &str) -> T
         || lower.contains("gcd")
     {
         return ThreadRole::BackgroundHelper;
-    }
-
-    // Primary render backend (Unity, Unreal RHI/RenderThread/RHIInterrupt, Cocos/Godot GLThread, Emulators)
-    if lower.contains("unitygfx")
-        || lower.contains("rhithread")
-        || lower.contains("rhiinterrupt")
-        || lower.contains("renderthread")
-        || lower.contains("vkworker")
-        || lower.contains("glworker")
-        || lower.contains("glthread")
-        || lower.contains("vulkanthread")
-        || lower.contains("gputhread")
-        || lower.contains("gfxthread")
-        || lower.contains("videothread")
-        || lower == "gs thread"
-        || lower.contains("gs_thread")
-    {
-        return ThreadRole::RenderBackend;
-    }
-
-    // Primary game/main loop thread (Unity, Unreal, SDL, Emulators CPU/EE)
-    if lower.contains("unitymain")
-        || lower.contains("gamethread")
-        || lower.contains("sdlthread")
-        || lower.contains("emuthread")
-        || lower.contains("cputhread")
-        || lower.contains("game_main")
-        || lower == "ee thread"
-        || lower.contains("ee_thread")
-        || lower == "mainthread"
-        || (!proc_comm.is_empty() && lower == proc_comm)
-    {
-        return ThreadRole::MainGameLoop;
     }
 
     if ticks > 0 {
@@ -3112,5 +3396,104 @@ mod tests {
         let topo_sym = TopologyMasks::from_policies(&[mock_policy(0, "0 1 2 3", 1_800_000)], 4);
         assert_eq!(GameController::resolve_kswapd_policy(&topo_sym, true), (0x0f, -10));
         assert_eq!(GameController::resolve_kswapd_policy(&topo_sym, false), (0x0f, -5));
+    }
+
+    #[test]
+    fn is_hwc_composer_process_matches_hidl_and_aidl_hwc3() {
+        assert!(GameController::is_hwc_composer_process("composer@2.1-se", ""));
+        assert!(GameController::is_hwc_composer_process(
+            "binder:816_2",
+            "/vendor/bin/hw/android.hardware.graphics.composer3-service.mtk\0"
+        ));
+        assert!(GameController::is_hwc_composer_process(
+            "android.hardwar",
+            "/vendor/bin/hw/android.hardware.graphics.composer3-service.default\0"
+        ));
+        assert!(!GameController::is_hwc_composer_process(
+            "binder:500_1",
+            "/vendor/bin/hw/android.hardware.graphics.allocator@4.0-service-mediatek\0"
+        ));
+        assert!(!GameController::is_hwc_composer_process(
+            "surfaceflinger",
+            "/system/bin/surfaceflinger\0"
+        ));
+    }
+
+    #[test]
+    fn classify_thread_role_prioritizes_render_and_unreal_over_generic_worker() {
+        assert_eq!(classify_thread_role("VkWorker", 10, "com.example.game"), ThreadRole::RenderBackend);
+        assert_eq!(classify_thread_role("GLWorker", 10, "com.example.game"), ThreadRole::RenderBackend);
+        assert_eq!(classify_thread_role("RenderWorker", 10, "com.example.game"), ThreadRole::RenderBackend);
+        assert_eq!(classify_thread_role("RHIThread", 10, "com.example.game"), ThreadRole::RenderBackend);
+        assert_eq!(classify_thread_role("UnityGfxDeviceW", 10, "com.example.game"), ThreadRole::RenderBackend);
+        assert_eq!(classify_thread_role("GameThread", 10, "com.example.game"), ThreadRole::MainGameLoop);
+        assert_eq!(classify_thread_role("UnityMain", 10, "com.example.game"), ThreadRole::MainGameLoop);
+        assert_eq!(classify_thread_role("WwiseSoundEngin", 5, "com.example.game"), ThreadRole::AudioRealtime);
+        assert_eq!(classify_thread_role("ChaosPhysics", 5, "com.example.game"), ThreadRole::EngineHeavyWorker);
+        assert_eq!(classify_thread_role("BuglyThread", 5, "com.example.game"), ThreadRole::QuarantineLow);
+    }
+
+    #[test]
+    fn adaptive_game_gpu_floor_respects_extreme_and_scales_performance_load_thermal() {
+        assert_eq!(
+            GameController::compute_adaptive_game_gpu_floor_pct("extreme", 95, 20, 45.0, 82.0, 5),
+            (100, false)
+        );
+        assert_eq!(
+            GameController::compute_adaptive_game_gpu_floor_pct("performance", 95, 85, 42.0, 68.0, 0),
+            (80, true)
+        );
+        assert_eq!(
+            GameController::compute_adaptive_game_gpu_floor_pct("performance", 95, 85, 38.0, 77.0, 0),
+            (80, true)
+        );
+        assert_eq!(
+            GameController::compute_adaptive_game_gpu_floor_pct("performance", 95, 30, 37.0, 60.0, 2),
+            (65, false)
+        );
+        assert_eq!(
+            GameController::compute_adaptive_game_gpu_floor_pct("performance", 95, 30, 37.0, 60.0, 1),
+            (95, false)
+        );
+        assert_eq!(
+            GameController::compute_adaptive_game_gpu_floor_pct("performance", 95, 72, 37.0, 60.0, 5),
+            (95, false)
+        );
+    }
+
+    #[test]
+    fn deferred_aot_queue_deduplicates_without_blocking() {
+        let mut q = Vec::new();
+        assert!(GameController::enqueue_aot_package(&mut q, "com.example.game1"));
+        assert!(!GameController::enqueue_aot_package(&mut q, "com.example.game1"));
+        assert!(!GameController::enqueue_aot_package(&mut q, "/system/bin/app"));
+        assert!(GameController::enqueue_aot_package(&mut q, "com.example.game2"));
+        assert_eq!(q.len(), 2);
+    }
+
+    #[test]
+    fn resolve_single_core_irq_mask_spreads_single_bit_masks_off_big_cores() {
+        let np_6_2 = [0, 1, 2, 3, 4, 5];
+        let big_6_2 = 0b1100_0000u64;
+        assert_eq!(GameController::resolve_single_core_irq_mask("wlan0", &np_6_2, 0), 1 << 0);
+        assert_eq!(GameController::resolve_single_core_irq_mask("11013000.spi3", &np_6_2, 0), 1 << 1);
+        assert_eq!(GameController::resolve_single_core_irq_mask("ufshcd", &np_6_2, 0), 1 << 2);
+        assert_eq!(GameController::resolve_single_core_irq_mask("14007000.disp_rdma0", &np_6_2, 0), 1 << 3);
+        assert_eq!(GameController::resolve_single_core_irq_mask("13000000.mali", &np_6_2, 0), 1 << 4);
+        assert_eq!(GameController::resolve_single_core_irq_mask("13000000.mali", &np_6_2, 1), 1 << 5);
+        for line in ["wlan0", "11013000.spi3", "ufshcd", "14013000.dsi", "13000000.mali"] {
+            let m = GameController::resolve_single_core_irq_mask(line, &np_6_2, 0);
+            assert_eq!(m.count_ones(), 1, "IRQ {} must be single-core mask", line);
+            assert_eq!(m & big_6_2, 0, "IRQ {} must stay off Big cores", line);
+        }
+
+        let np_4_4 = [0, 1, 2, 3];
+        let big_4_4 = 0b1111_0000u64;
+        for (idx, line) in ["wlan0", "nvt-ts", "ufshcd", "disp_ovl0", "kgsl-3d0"].iter().enumerate() {
+            let m = GameController::resolve_single_core_irq_mask(line, &np_4_4, idx);
+            assert_eq!(m.count_ones(), 1);
+            assert_eq!(m & big_4_4, 0);
+        }
+        assert_eq!(GameController::resolve_single_core_irq_mask("ufshcd", &[], 0), 0);
     }
 }
