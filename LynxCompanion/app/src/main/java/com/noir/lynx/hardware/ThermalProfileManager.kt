@@ -230,7 +230,9 @@ object ThermalProfileManager {
 
         // 4. Samsung Exynos verification
         if (signals.contains("exynos") || signals.contains("universal") || signals.contains("samsung") ||
-            java.io.File("/sys/class/power_supply/sec-battery").exists() && !signals.contains("qcom")
+            (com.topjohnwu.superuser.Shell.isAppGrantedRoot() == true &&
+                com.topjohnwu.superuser.Shell.cmd("[ -e /sys/class/power_supply/sec-battery ]").exec().isSuccess &&
+                !signals.contains("qcom"))
         ) {
             Log.i(TAG, "Resolved profile: Samsung Exynos")
             return PROFILES.first { it.profileId == "generic_samsung_exynos" }

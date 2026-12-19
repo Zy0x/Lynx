@@ -14,30 +14,6 @@ internal object LynxTelemetryReader {
 
     suspend fun readTelemetry(): TelemetryData? = withContext(Dispatchers.IO) {
             try {
-                // Tier 0: Direct RAM Tmpfs / Local Tmp File Read (<0.05ms, ZERO subprocesses, ZERO root IPC)
-                try {
-                    val candidates = listOf(
-                        java.io.File("/dev/lynxd_telemetry.json"),
-                        java.io.File("/data/local/tmp/lynxd_telemetry.json")
-                    )
-                    for (f in candidates) {
-                        if (f.exists() && f.canRead()) {
-                            val age = System.currentTimeMillis() - f.lastModified()
-                            if (age in 0..8000) {
-                                val text = f.readText().trim()
-                                if (text.startsWith("{")) {
-                                    val parsed = LynxTelemetryMapper.parseTelemetryJson(text)
-                                    if (parsed != null && (parsed.gpuFreq > 0 || !LynxRepository.isRootAvailable())) {
-                                        return@withContext correctMtkGedFrequencyIfMisread(parsed)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } catch (_: Exception) {
-                    // Fall through
-                }
-
                 val hasRoot = LynxRepository.isRootAvailable()
 
                 // Tier 0.5 (Non-Root Fast-Path ONLY): Pure Kotlin Direct Sysfs Telemetry (<0.3ms).
@@ -383,8 +359,7 @@ internal object LynxTelemetryReader {
             val tempCandidates = listOf(
                 File("/sys/class/power_supply/battery/temp"),
                 File("/sys/class/power_supply/bms/temp"),
-                File("/sys/devices/platform/battery/Battery_Temperature"),
-                File("/dev/lynx_spoofed_batt_temp")
+                File("/sys/devices/platform/battery/Battery_Temperature")
             )
             for (tf in tempCandidates) {
                 if (tf.exists() && tf.canRead()) {

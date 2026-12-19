@@ -169,54 +169,56 @@ fun ChargingHeroDisplayCard(
 
     LaunchedEffect(lifecycleOwner) {
         val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
-        val currentNodes = listOf(
-            File("/sys/class/power_supply/battery/current_now"),
-            File("/sys/class/power_supply/bms/current_now"),
-            File("/sys/class/power_supply/battery/BatteryAverageCurrent")
-        )
-        val voltageNodes = listOf(
-            File("/sys/class/power_supply/battery/voltage_now"),
-            File("/sys/class/power_supply/bms/voltage_now")
-        )
-        val tempNodes = listOf(
-            File("/sys/class/power_supply/battery/temp"),
-            File("/sys/class/power_supply/bms/temp")
-        )
-        val capacityNodes = listOf(
-            File("/sys/class/power_supply/battery/capacity"),
-            File("/sys/class/power_supply/bms/capacity")
-        )
-        val chargeCounterNodes = listOf(
-            File("/sys/class/power_supply/battery/charge_counter"),
-            File("/sys/class/power_supply/bms/charge_counter")
-        )
-        val fullChargeNodes = listOf(
-            File("/sys/class/power_supply/battery/charge_full"),
-            File("/sys/class/power_supply/bms/charge_full")
-        )
-        val onlineNodes = listOf(
-            File("/sys/class/power_supply/usb/online"),
-            File("/sys/class/power_supply/ac/online"),
-            File("/sys/class/power_supply/charger/online")
-        )
-        val adapterVoltageNodes = listOf(
-            File("/sys/devices/platform/charger/ADC_Charger_Voltage"),
-            File("/sys/devices/platform/odm/odm:tran_battery/Pump_Express_VCharger"),
-            File("/sys/class/power_supply/usb/voltage_now"),
-            File("/sys/class/power_supply/battery/charger_voltage")
-        )
-        val busCurrentNodes = listOf(
-            File("/sys/class/power_supply/usb/current_now"),
-            File("/sys/class/power_supply/usb/input_current_now"),
-            File("/sys/class/power_supply/main/current_now")
-        )
-        val socCentiNode = File("/proc/lynx/soc_centi")
-        val lynxHyperNode = File("/proc/lynx/hyper_charge")
-        val lynxStatusNode = File("/proc/lynx/status")
-        val statusNodes = listOf(
-            File("/sys/class/power_supply/battery/status"),
-            File("/sys/class/power_supply/bms/status")
-        )
+        val hasRoot = com.noir.lynx.data.LynxRepository.isRootAvailable()
+        if (hasRoot) {
+            withContext(Dispatchers.IO) {
+                com.noir.lynx.data.LynxBatteryTelemetryRepository.probeOemChargingHwFlags()
+            }
+        }
+        val batchedRootPollCmd = """
+            read_first() {
+                for p in "${'$'}@"; do
+                    if [ -r "${'$'}p" ]; then
+                        read -r v < "${'$'}p" 2>/dev/null || continue
+                        [ -n "${'$'}v" ] && { echo "${'$'}v"; return 0; }
+                    fi
+                done
+                return 1
+            }
+            echo "cur=${'$'}(read_first /sys/class/power_supply/battery/current_now /sys/class/power_supply/bms/current_now /sys/class/power_supply/battery/BatteryAverageCurrent)"
+            echo "volt=${'$'}(read_first /sys/class/power_supply/battery/voltage_now /sys/class/power_supply/bms/voltage_now)"
+            echo "temp=${'$'}(read_first /sys/class/power_supply/battery/temp /sys/class/power_supply/bms/temp)"
+            echo "cap=${'$'}(read_first /sys/class/power_supply/battery/capacity /sys/class/power_supply/bms/capacity)"
+            echo "cc=${'$'}(read_first /sys/class/power_supply/battery/charge_counter /sys/class/power_supply/bms/charge_counter)"
+            echo "cf=${'$'}(read_first /sys/class/power_supply/battery/charge_full /sys/class/power_supply/bms/charge_full)"
+            onl=0
+            for p in /sys/class/power_supply/usb/online /sys/class/power_supply/ac/online /sys/class/power_supply/charger/online; do
+                if [ -r "${'$'}p" ]; then read -r v < "${'$'}p" 2>/dev/null; [ "${'$'}v" = "1" ] && { onl=1; break; }; fi
+            done
+            echo "online=${'$'}onl"
+            echo "status=${'$'}(read_first /sys/class/power_supply/battery/status /sys/class/power_supply/bms/status)"
+            echo "mtk_chg=${'$'}(read_first /sys/devices/platform/charger/Charger_Type)"
+            echo "pe=${'$'}(read_first /sys/devices/platform/charger/Pump_Express)"
+            echo "usb_type=${'$'}(read_first /sys/class/power_supply/usb/type)"
+            echo "usb_real=${'$'}(read_first /sys/class/power_supply/usb/real_type)"
+            echo "qc=${'$'}(read_first /sys/class/power_supply/usb/quick_charge_type)"
+            echo "qcom_qc=${'$'}(read_first /sys/class/qcom-battery/qc_type)"
+            echo "pd=${'$'}(read_first /sys/class/power_supply/usb/pd_active)"
+            echo "typec_pd=${'$'}(read_first /sys/class/typec/pd_active)"
+            echo "partner_pd=${'$'}(read_first /sys/class/typec/port0-partner/supports_usb_power_delivery)"
+            echo "usb_details=${'$'}(read_first /sys/class/power_supply/usb/usb_type)"
+            echo "vooc=${'$'}(read_first /sys/class/power_supply/battery/vooc_charging)"
+            echo "mi_fast=${'$'}(read_first /sys/class/power_supply/battery/fastcharge_mode)"
+            echo "adp_mv=${'$'}(read_first /sys/devices/platform/charger/ADC_Charger_Voltage /sys/devices/platform/odm/odm:tran_battery/Pump_Express_VCharger /sys/class/power_supply/usb/voltage_now /sys/class/power_supply/battery/charger_voltage)"
+            echo "ibus=${'$'}(read_first /sys/class/power_supply/usb/current_now /sys/class/power_supply/usb/input_current_now /sys/class/power_supply/main/current_now)"
+            ta=0; [ -r /proc/lynx/status ] && grep -q "Transsion RFC Fast TA.*: 1" /proc/lynx/status 2>/dev/null && ta=1
+            echo "ta=${'$'}ta"
+            echo "hyper=${'$'}(read_first /proc/lynx/hyper_charge)"
+            echo "soc_centi=${'$'}(read_first /proc/lynx/soc_centi)"
+            echo "chg_state=${'$'}(read_first /dev/lynx_charging_state)"
+            byp=0; [ -e /dev/lynx_bypass_active ] && byp=1
+            echo "bypass=${'$'}byp"
+        """.trimIndent()
 
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             withContext(Dispatchers.IO) {
@@ -233,154 +235,71 @@ fun ChargingHeroDisplayCard(
             var sampledChargeCounterUah = liveHardwareChargeCounterUah
             var sampledFullChargeUah = liveHardwareFullChargeUah
             var sampledProtocol = liveHardwareProtocol
-            var sampledSocCentiRaw: String
-            var sampledKernelHyper: Boolean
+            var sampledSocCentiRaw = liveHardwareSocCentiRaw
+            var sampledKernelHyper = liveKernelHyperCharge
             var sampledKernelTa = liveKernelRfcFastTa
             var sampledAdpMv = liveHardwareAdapterMv
             var sampledIbusMa = liveMeasuredIbusMa
             var sampledPdActive = liveHardwarePdActive
-
-            // 1. Direct read of current (<0.05ms)
-            var readCurrentUa: Long? = null
-            for (node in currentNodes) {
-                try {
-                    if (node.exists() && node.canRead()) {
-                        val raw = node.readText().trim().toLongOrNull()
-                        if (raw != null && raw != 0L) {
-                            readCurrentUa = if (kotlin.math.abs(raw) > 10_000L) raw else raw * 1000L
-                            break
-                        }
-                    }
-                } catch (_: Exception) {}
-            }
-            if (readCurrentUa == null && bm != null) {
-                try {
-                    val prop = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
-                    if (prop != Int.MIN_VALUE && prop != 0) {
-                        readCurrentUa = if (kotlin.math.abs(prop) > 10_000) prop.toLong() else prop * 1000L
-                    }
-                } catch (_: Exception) {}
-            }
-            if (readCurrentUa != null && readCurrentUa != 0L) {
-                sampledCurrentUa = readCurrentUa
-                sampledCurrentMa = (readCurrentUa / 1000L).toInt()
-            }
-
-            // 2. Direct read of voltage
-            for (node in voltageNodes) {
-                try {
-                    if (node.exists() && node.canRead()) {
-                        val raw = node.readText().trim().toIntOrNull()
-                        if (raw != null && raw > 0) {
-                            sampledVoltageMv = if (raw > 100_000) raw / 1000 else raw
-                            break
-                        }
-                    }
-                } catch (_: Exception) {}
-            }
-
-            // 3. Direct read of temp
-            for (node in tempNodes) {
-                try {
-                    if (node.exists() && node.canRead()) {
-                        val raw = node.readText().trim().toFloatOrNull()
-                        if (raw != null && raw > 0f) {
-                            sampledTempC = if (raw > 1000f) raw / 1000f else if (raw > 100f) raw / 10f else raw
-                            break
-                        }
-                    }
-                } catch (_: Exception) {}
-            }
-
-            // Direct read of live hardware capacity (0..100)
-            for (node in capacityNodes) {
-                try {
-                    if (node.exists() && node.canRead()) {
-                        val cap = node.readText().trim().toIntOrNull()
-                        if (cap != null && cap in 0..100) {
-                            sampledCapacity = cap
-                            break
-                        }
-                    }
-                } catch (_: Exception) {}
-            }
-
-            // Keep the fuel-gauge's native µAh resolution for SOC interpolation.
-            for (node in chargeCounterNodes) {
-                try {
-                    if (node.exists() && node.canRead()) {
-                        val raw = node.readText().trim().toLongOrNull()
-                        if (raw != null && raw > 0L) {
-                            val uah = if (raw > 100_000L) raw else raw * 1000L
-                            if (uah in 10_000L..30_000_000L) {
-                                sampledChargeCounterUah = uah
-                                break
-                            }
-                        }
-                    }
-                } catch (_: Exception) {}
-            }
-            for (node in fullChargeNodes) {
-                try {
-                    if (node.exists() && node.canRead()) {
-                        val raw = node.readText().trim().toLongOrNull()
-                        if (raw != null && raw > 0L) {
-                            val uah = if (raw > 100_000L) raw else raw * 1000L
-                            if (uah in 100_000L..30_000_000L) {
-                                sampledFullChargeUah = uah
-                                break
-                            }
-                        }
-                    }
-                } catch (_: Exception) {}
-            }
-
-            // 4. Direct read of online & hardware status
             var anyOnline = 0
-            for (node in onlineNodes) {
-                try {
-                    if (node.exists() && node.canRead()) {
-                        if (node.readText().trim() == "1") {
-                            anyOnline = 1
-                            break
-                        }
-                    }
-                } catch (_: Exception) {}
-            }
-
             var sampledStatus = liveHardwareStatus
-            for (node in statusNodes) {
-                try {
-                    if (node.exists() && node.canRead()) {
-                        val st = node.readText().trim()
-                        if (st.isNotBlank()) {
-                            sampledStatus = st
-                            break
-                        }
+            var sampledMode = liveChargingStateMode
+            var sampledBypass = liveBypassActive
+
+            if (hasRoot) {
+                // Single batched zero-fork root shell poll (ZERO untrusted_app SELinux AVC denials)
+                val kv = runCatching {
+                    val out = com.topjohnwu.superuser.Shell.cmd(batchedRootPollCmd).exec().out
+                    val map = HashMap<String, String>(out.size)
+                    for (line in out) {
+                        val eq = line.indexOf('=')
+                        if (eq > 0) map[line.substring(0, eq).trim()] = line.substring(eq + 1).trim()
                     }
-                } catch (_: Exception) {}
-            }
+                    map
+                }.getOrDefault(emptyMap())
 
-            // 5. Direct resolution of physical charger protocol
-            if (anyOnline == 1 || sampledStatus.equals("Charging", ignoreCase = true)) {
-                try {
-                    fun safeRead(path: String): String = runCatching {
-                        val f = File(path)
-                        if (f.exists() && f.canRead()) f.readText().trim() else ""
-                    }.getOrDefault("")
+                val rawCur = kv["cur"]?.toLongOrNull()
+                val readCurrentUa = if (rawCur != null && rawCur != 0L) {
+                    if (kotlin.math.abs(rawCur) > 10_000L) rawCur else rawCur * 1000L
+                } else bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)?.takeIf {
+                    it != Int.MIN_VALUE && it != 0
+                }?.let { if (kotlin.math.abs(it) > 10_000) it.toLong() else it * 1000L }
+                if (readCurrentUa != null && readCurrentUa != 0L) {
+                    sampledCurrentUa = readCurrentUa
+                    sampledCurrentMa = (readCurrentUa / 1000L).toInt()
+                }
 
-                    val mtkChgType = safeRead("/sys/devices/platform/charger/Charger_Type")
-                    val peNode = safeRead("/sys/devices/platform/charger/Pump_Express")
-                    val usbType = safeRead("/sys/class/power_supply/usb/type")
-                    val usbRealType = safeRead("/sys/class/power_supply/usb/real_type")
-                    val qcType = safeRead("/sys/class/power_supply/usb/quick_charge_type")
-                    val qcomQc = safeRead("/sys/class/qcom-battery/qc_type")
-                    val pdActive = safeRead("/sys/class/power_supply/usb/pd_active")
-                    val typecPd = safeRead("/sys/class/typec/pd_active")
-                    val typecPartnerPd = safeRead("/sys/class/typec/port0-partner/supports_usb_power_delivery")
-                    val usbTypeDetails = safeRead("/sys/class/power_supply/usb/usb_type")
-                    val vooc = safeRead("/sys/class/power_supply/battery/vooc_charging")
-                    val miFast = safeRead("/sys/class/power_supply/battery/fastcharge_mode")
+                kv["volt"]?.toIntOrNull()?.takeIf { it > 0 }?.let { raw ->
+                    sampledVoltageMv = if (raw > 100_000) raw / 1000 else raw
+                }
+                kv["temp"]?.toFloatOrNull()?.takeIf { it > 0f }?.let { raw ->
+                    sampledTempC = if (raw > 1000f) raw / 1000f else if (raw > 100f) raw / 10f else raw
+                }
+                kv["cap"]?.toIntOrNull()?.takeIf { it in 0..100 }?.let { sampledCapacity = it }
+                kv["cc"]?.toLongOrNull()?.takeIf { it > 0L }?.let { raw ->
+                    val uah = if (raw > 100_000L) raw else raw * 1000L
+                    if (uah in 10_000L..30_000_000L) sampledChargeCounterUah = uah
+                }
+                kv["cf"]?.toLongOrNull()?.takeIf { it > 0L }?.let { raw ->
+                    val uah = if (raw > 100_000L) raw else raw * 1000L
+                    if (uah in 100_000L..30_000_000L) sampledFullChargeUah = uah
+                }
+                anyOnline = if (kv["online"] == "1") 1 else 0
+                kv["status"]?.takeIf { it.isNotBlank() }?.let { sampledStatus = it }
+
+                if (anyOnline == 1 || sampledStatus.equals("Charging", ignoreCase = true)) {
+                    val mtkChgType = kv["mtk_chg"].orEmpty()
+                    val peNode = kv["pe"].orEmpty()
+                    val usbType = kv["usb_type"].orEmpty()
+                    val usbRealType = kv["usb_real"].orEmpty()
+                    val qcType = kv["qc"].orEmpty()
+                    val qcomQc = kv["qcom_qc"].orEmpty()
+                    val pdActive = kv["pd"].orEmpty()
+                    val typecPd = kv["typec_pd"].orEmpty()
+                    val typecPartnerPd = kv["partner_pd"].orEmpty()
+                    val usbTypeDetails = kv["usb_details"].orEmpty()
+                    val vooc = kv["vooc"].orEmpty()
+                    val miFast = kv["mi_fast"].orEmpty()
 
                     val ptyp = (usbRealType.ifBlank { usbType }).ifBlank { mtkChgType }
                     val qcSig = qcType.ifBlank { qcomQc }
@@ -391,34 +310,15 @@ fun ChargingHeroDisplayCard(
                         ptyp.contains("PD", ignoreCase = true))
 
                     sampledAdpMv = 0
-                    for (node in adapterVoltageNodes) {
-                        val rawAdp = runCatching { if (node.exists() && node.canRead()) node.readText().trim().toIntOrNull() else null }.getOrNull()
-                        if (rawAdp != null && rawAdp > 100) {
-                            sampledAdpMv = if (rawAdp > 100_000) rawAdp / 1000 else rawAdp
-                            if (sampledAdpMv >= 3500) break
-                        }
+                    kv["adp_mv"]?.toIntOrNull()?.takeIf { it > 100 }?.let { rawAdp ->
+                        sampledAdpMv = if (rawAdp > 100_000) rawAdp / 1000 else rawAdp
                     }
-
                     sampledIbusMa = 0
-                    for (node in busCurrentNodes) {
-                        val rawIbus = runCatching { if (node.exists() && node.canRead()) node.readText().trim().toLongOrNull() else null }.getOrNull()
-                        if (rawIbus != null && rawIbus > 0L) {
-                            val normMa = if (rawIbus > 10_000L) rawIbus / 1000L else rawIbus
-                            if (normMa in 21L..15_000L) {
-                                sampledIbusMa = normMa.toInt()
-                                break
-                            }
-                        }
+                    kv["ibus"]?.toLongOrNull()?.takeIf { it > 0L }?.let { rawIbus ->
+                        val normMa = if (rawIbus > 10_000L) rawIbus / 1000L else rawIbus
+                        if (normMa in 21L..15_000L) sampledIbusMa = normMa.toInt()
                     }
-
-                    sampledKernelTa = runCatching {
-                        if (lynxStatusNode.exists() && lynxStatusNode.canRead()) {
-                            lynxStatusNode.readText().lineSequence().any {
-                                it.contains("Transsion RFC Fast TA") && it.trimEnd().endsWith(": 1")
-                            }
-                        } else false
-                    }.getOrDefault(false)
-
+                    sampledKernelTa = kv["ta"] == "1"
                     sampledProtocol = resolveHardwareProtocolDirect(
                         rawPtyp = ptyp,
                         qcSig = qcSig,
@@ -430,21 +330,60 @@ fun ChargingHeroDisplayCard(
                         typecPartnerPd = typecPartnerPd,
                         usbTypeDetails = usbTypeDetails
                     )
-                } catch (_: Exception) {}
-            } else {
-                sampledProtocol = ""
-                sampledKernelTa = false
-                sampledAdpMv = 0
-                sampledIbusMa = 0
-                sampledPdActive = false
-            }
+                } else {
+                    sampledProtocol = ""
+                    sampledKernelTa = false
+                    sampledAdpMv = 0
+                    sampledIbusMa = 0
+                    sampledPdActive = false
+                }
 
-            sampledKernelHyper = runCatching {
-                lynxHyperNode.exists() && lynxHyperNode.canRead() && lynxHyperNode.readText().trim() == "1"
-            }.getOrDefault(false)
-            sampledSocCentiRaw = runCatching {
-                if (socCentiNode.exists() && socCentiNode.canRead()) socCentiNode.readText().trim() else ""
-            }.getOrDefault("")
+                sampledKernelHyper = kv["hyper"] == "1"
+                sampledSocCentiRaw = kv["soc_centi"].orEmpty()
+
+                val chgStateLine = kv["chg_state"].orEmpty()
+                val bypassFlag = kv["bypass"] == "1"
+                val rawMode = chgStateLine.substringBefore(" ").substringAfter("state=").trim()
+                if (rawMode.isNotBlank()) {
+                    sampledMode = when {
+                        rawMode.startsWith("cool") -> "cool"
+                        rawMode.startsWith("hyper") -> "hyper"
+                        rawMode.startsWith("custom") -> "custom"
+                        rawMode.startsWith("standard") -> "standard"
+                        else -> ""
+                    }
+                    sampledBypass = rawMode.startsWith("bypass") || bypassFlag
+                } else {
+                    sampledBypass = bypassFlag
+                }
+            } else {
+                // Non-root safe fallback using Android BatteryManager APIs only (no sysfs AVC denials)
+                val propCur = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: 0
+                if (propCur != Int.MIN_VALUE && propCur != 0) {
+                    val ua = if (kotlin.math.abs(propCur) > 10_000) propCur.toLong() else propCur * 1000L
+                    sampledCurrentUa = ua
+                    sampledCurrentMa = (ua / 1000L).toInt()
+                }
+                val bIntent = runCatching {
+                    context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+                }.getOrNull()
+                if (bIntent != null) {
+                    val mv = bIntent.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1)
+                    if (mv > 0) sampledVoltageMv = mv
+                    val tTenths = bIntent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1)
+                    if (tTenths > 0) sampledTempC = tTenths / 10f
+                    val lvl = bIntent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+                    if (lvl in 0..100) sampledCapacity = lvl
+                    anyOnline = if (bIntent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) > 0) 1 else 0
+                    sampledStatus = when (bIntent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)) {
+                        BatteryManager.BATTERY_STATUS_CHARGING -> "Charging"
+                        BatteryManager.BATTERY_STATUS_FULL -> "Full"
+                        BatteryManager.BATTERY_STATUS_NOT_CHARGING -> "Not charging"
+                        else -> "Discharging"
+                    }
+                }
+                sampledBypass = false
+            }
 
             if (liveHardwareCurrentUa != sampledCurrentUa ||
                 liveHardwareCurrentMa != sampledCurrentMa ||
@@ -461,7 +400,9 @@ fun ChargingHeroDisplayCard(
                 liveKernelRfcFastTa != sampledKernelTa ||
                 liveHardwareAdapterMv != sampledAdpMv ||
                 liveMeasuredIbusMa != sampledIbusMa ||
-                liveHardwarePdActive != sampledPdActive
+                liveHardwarePdActive != sampledPdActive ||
+                liveChargingStateMode != sampledMode ||
+                liveBypassActive != sampledBypass
             ) {
                 androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
                     if (liveHardwareCurrentUa != sampledCurrentUa) liveHardwareCurrentUa = sampledCurrentUa
@@ -480,39 +421,10 @@ fun ChargingHeroDisplayCard(
                     if (liveHardwareAdapterMv != sampledAdpMv) liveHardwareAdapterMv = sampledAdpMv
                     if (liveMeasuredIbusMa != sampledIbusMa) liveMeasuredIbusMa = sampledIbusMa
                     if (liveHardwarePdActive != sampledPdActive) liveHardwarePdActive = sampledPdActive
+                    if (liveChargingStateMode != sampledMode) liveChargingStateMode = sampledMode
+                    if (liveBypassActive != sampledBypass) liveBypassActive = sampledBypass
                 }
             }
-
-            // 6. Direct sample of native lynxd charging state file (/dev/lynx_charging_state)
-            try {
-                var sampledMode = liveChargingStateMode
-                val sampledBypass: Boolean
-                val chgStateFile = File("/dev/lynx_charging_state")
-                if (chgStateFile.exists() && chgStateFile.canRead()) {
-                    val line = chgStateFile.readText().trim()
-                    val rawMode = line.substringBefore(" ").substringAfter("state=").trim()
-                    if (rawMode.isNotBlank()) {
-                        sampledMode = when {
-                            rawMode.startsWith("cool") -> "cool"
-                            rawMode.startsWith("hyper") -> "hyper"
-                            rawMode.startsWith("custom") -> "custom"
-                            rawMode.startsWith("standard") -> "standard"
-                            else -> ""
-                        }
-                        sampledBypass = rawMode.startsWith("bypass")
-                    } else {
-                        sampledBypass = File("/dev/lynx_bypass_active").exists()
-                    }
-                } else {
-                    sampledBypass = File("/dev/lynx_bypass_active").exists()
-                }
-                if (liveChargingStateMode != sampledMode || liveBypassActive != sampledBypass) {
-                    androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
-                        if (liveChargingStateMode != sampledMode) liveChargingStateMode = sampledMode
-                        if (liveBypassActive != sampledBypass) liveBypassActive = sampledBypass
-                    }
-                }
-            } catch (_: Exception) {}
 
                     delay(if (sampledStatus.equals("Charging", ignoreCase = true) || anyOnline == 1) 1000L else 2000L) // Fast 1.0s cadence while charging, calm 2.0s idle
                 }
@@ -700,38 +612,12 @@ fun ChargingHeroDisplayCard(
         else -> SemanticSafe
     }
 
-    val hasTranHw = remember {
-        File("/sys/devices/platform/odm/odm:tran_battery").exists() ||
-        File("/sys/devices/platform/tran_battery").exists() ||
-        File("/sys/bus/i2c/drivers/rt9759").exists() ||
-        File("/sys/devices/platform/charger/BN_TestMode").exists()
-    }
-
-    val hasXiaomiHw = remember {
-        File("/sys/class/power_supply/battery/fastcharge_mode").exists() ||
-        File("/sys/class/thermal/thermal_message").exists() ||
-        File("/sys/class/power_supply/battery/turbo_power").exists() ||
-        File("/sys/bus/i2c/drivers/ln8000").exists() ||
-        File("/sys/bus/i2c/drivers/sc8551").exists()
-    }
-
-    val hasOplusHw = remember {
-        File("/sys/class/power_supply/battery/vooc_charging").exists() ||
-        File("/sys/class/oplus_chg").exists()
-    }
-
-    val hasSamsungHw = remember {
-        File("/sys/class/power_supply/sec-battery").exists() ||
-        File("/sys/class/sec/sec-battery").exists()
-    }
-
-    val hasQcomHw = remember {
-        File("/sys/class/qcom-battery").exists() ||
-        File("/sys/class/power_supply/bms").exists() ||
-        File("/sys/devices/soc0").exists() ||
-        File("/sys/class/kgsl").exists() ||
-        File("/sys/bus/platform/drivers/pm8150b_charger").exists()
-    }
+    val oemHwFlags = remember { com.noir.lynx.data.LynxBatteryTelemetryRepository.getCachedOemChargingHwFlags() }
+    val hasTranHw = oemHwFlags.hasTran
+    val hasXiaomiHw = oemHwFlags.hasXiaomi
+    val hasOplusHw = oemHwFlags.hasOplus
+    val hasSamsungHw = oemHwFlags.hasSamsung
+    val hasQcomHw = oemHwFlags.hasQcom
 
     val isTranssionBrand = remember(hasTranHw, hasXiaomiHw, hasOplusHw, hasSamsungHw, hasQcomHw) {
         val m = android.os.Build.MANUFACTURER.uppercase(Locale.US)
@@ -1883,29 +1769,13 @@ private fun resolveHardwareProtocolDirect(
     val mfgUpper = android.os.Build.MANUFACTURER.uppercase(Locale.US)
     val brandUpper = android.os.Build.BRAND.uppercase(Locale.US)
 
-    // Hardware Ground Truth Tier 1: Hardware physical nodes ALWAYS override software props
-    val hasTranHw = File("/sys/devices/platform/odm/odm:tran_battery").exists() ||
-            File("/sys/devices/platform/tran_battery").exists() ||
-            File("/sys/bus/i2c/drivers/rt9759").exists() ||
-            File("/sys/devices/platform/charger/BN_TestMode").exists()
-
-    val hasXiaomiHw = File("/sys/class/power_supply/battery/fastcharge_mode").exists() ||
-            File("/sys/class/thermal/thermal_message").exists() ||
-            File("/sys/class/power_supply/battery/turbo_power").exists() ||
-            File("/sys/bus/i2c/drivers/ln8000").exists() ||
-            File("/sys/bus/i2c/drivers/sc8551").exists()
-
-    val hasOplusHw = File("/sys/class/power_supply/battery/vooc_charging").exists() ||
-            File("/sys/class/oplus_chg").exists()
-
-    val hasSamsungHw = File("/sys/class/power_supply/sec-battery").exists() ||
-            File("/sys/class/sec/sec-battery").exists()
-
-    val hasQcomHw = File("/sys/class/qcom-battery").exists() ||
-            File("/sys/class/power_supply/bms").exists() ||
-            File("/sys/devices/soc0").exists() ||
-            File("/sys/class/kgsl").exists() ||
-            File("/sys/bus/platform/drivers/pm8150b_charger").exists()
+    // Hardware Ground Truth Tier 1: cached root-probed hardware flags (zero untrusted_app SELinux AVC denials)
+    val oemHwFlags = com.noir.lynx.data.LynxBatteryTelemetryRepository.probeOemChargingHwFlags()
+    val hasTranHw = oemHwFlags.hasTran
+    val hasXiaomiHw = oemHwFlags.hasXiaomi
+    val hasOplusHw = oemHwFlags.hasOplus
+    val hasSamsungHw = oemHwFlags.hasSamsung
+    val hasQcomHw = oemHwFlags.hasQcom
 
     val isTranssion = hasTranHw || (!hasXiaomiHw && !hasOplusHw && !hasSamsungHw && !hasQcomHw &&
             (mfgUpper.contains("INFINIX") || mfgUpper.contains("TECNO") || mfgUpper.contains("TRANSSION") ||

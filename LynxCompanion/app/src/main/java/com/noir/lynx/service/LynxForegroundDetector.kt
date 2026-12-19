@@ -145,11 +145,11 @@ class LynxForegroundDetector(private val context: Context) {
     }
 
     private fun getTopPackageFromDaemonSnapshot(): ForegroundAppInfo? {
+        if (Shell.isAppGrantedRoot() == false) return null
         return try {
-            val file = File("/dev/lynxd_status.json").takeIf { it.exists() && it.canRead() }
-                ?: File("/data/local/tmp/lynxd_status.json").takeIf { it.exists() && it.canRead() }
-                ?: return null
-            val raw = file.readText()
+            val raw = Shell.cmd("cat /dev/lynxd_status.json 2>/dev/null || cat /data/local/tmp/lynxd_status.json 2>/dev/null")
+                .exec().out.joinToString("\n").trim()
+            if (raw.isBlank()) return null
             val match = Regex(""""app"\s*:\s*"([^"\s(]+)""").find(raw) ?: return null
             val pkg = match.groupValues[1].trim()
             if (pkg.contains('.') && pkg != "null" && !pkg.startsWith("${context.packageName}:")) {

@@ -72,10 +72,12 @@ internal object LynxCpuSetsRepository {
             return@withContext cachedCpuSets!!
         }
         try {
-            val direct = readCpuSetsInfoDirect(context)
-            if (direct != null) {
-                cachedCpuSets = direct
-                return@withContext direct
+            if (!LynxRepository.isRootAvailable()) {
+                val direct = readCpuSetsInfoDirect(context)
+                if (direct != null) {
+                    cachedCpuSets = direct
+                    return@withContext direct
+                }
             }
             // Tier 0: lynxd Native Fast-Path (<1ms, single native binary call)
             if (LynxRepository.isModuleInstalled()) {

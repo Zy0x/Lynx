@@ -86,16 +86,17 @@ object ThermalCapabilityDetector {
                                 val tpId = tp.optInt("id", j)
                                 val tpTemp = tp.optLong("temp", 0L)
                                 val tpPath = "/sys/class/thermal/thermal_zone$id/trip_point_${tpId}_temp"
+                                val tpWritable = false
                                 tripList.add(
                                     DetailedTripPoint(
                                         index = tpId,
                                         path = tpPath,
                                         tempMilliC = tpTemp,
-                                        isWritable = java.io.File(tpPath).canWrite()
+                                        isWritable = tpWritable
                                     )
                                 )
                                 totalTripPoints++
-                                if (java.io.File(tpPath).canWrite()) writableTripPoints++
+                                if (tpWritable) writableTripPoints++
                             }
 
                             val modePath = "/sys/class/thermal/thermal_zone$id/mode"
@@ -106,21 +107,22 @@ object ThermalCapabilityDetector {
                                     type = type,
                                     tempC = tempC,
                                     mode = mode,
-                                    isModeWritable = java.io.File(modePath).canWrite(),
+                                    isModeWritable = false,
                                     policy = "unknown",
-                                    isPolicyWritable = java.io.File(policyPath).canWrite(),
+                                    isPolicyWritable = false,
                                     tripPoints = tripList
                                 )
                             )
                         }
 
                         val vendor = com.noir.lynx.data.LynxRepository.getSocPlatformName().lowercase()
-                        val hasPpm = java.io.File("/proc/ppm").isDirectory
-                        val hasEara = java.io.File("/sys/kernel/eara_thermal").isDirectory
-                        val hasClatm = java.io.File("/proc/driver/thermal/clatm_gpu_threshold").exists()
-                        val hasMsm = java.io.File("/sys/module/msm_thermal").isDirectory
-                        val hasBcl = java.io.File("/sys/devices/soc/soc:qcom,bcl").isDirectory || java.io.File("/sys/devices/virtual/qcom-bcl").isDirectory
-                        val hasSconfig = java.io.File("/sys/class/thermal/thermal_message/sconfig").exists() || java.io.File("/sys/devices/virtual/thermal/thermal_message/sconfig").exists()
+                        val capFlags = probeThermalPlatformFlags()
+                        val hasPpm = capFlags.contains("ppm=1")
+                        val hasEara = capFlags.contains("eara=1")
+                        val hasClatm = capFlags.contains("clatm=1")
+                        val hasMsm = capFlags.contains("msm=1")
+                        val hasBcl = capFlags.contains("bcl=1")
+                        val hasSconfig = capFlags.contains("sconfig=1")
 
                         val writableZones = zonesList.count { it.isAnyWritable }
                         val modes = mutableListOf("default", "stable")
@@ -155,12 +157,13 @@ object ThermalCapabilityDetector {
 
             // Fallback: POSIX fast shell scan with parameter expansion (no sed/basename fork loops)
             val vendor = com.noir.lynx.data.LynxRepository.getSocPlatformName().lowercase()
-            val hasPpm = java.io.File("/proc/ppm").isDirectory
-            val hasEara = java.io.File("/sys/kernel/eara_thermal").isDirectory
-            val hasClatm = java.io.File("/proc/driver/thermal/clatm_gpu_threshold").exists()
-            val hasMsm = java.io.File("/sys/module/msm_thermal").isDirectory
-            val hasBcl = java.io.File("/sys/devices/soc/soc:qcom,bcl").isDirectory || java.io.File("/sys/devices/virtual/qcom-bcl").isDirectory
-            val hasSconfig = java.io.File("/sys/class/thermal/thermal_message/sconfig").exists() || java.io.File("/sys/devices/virtual/thermal/thermal_message/sconfig").exists()
+            val capFlags = probeThermalPlatformFlags()
+            val hasPpm = capFlags.contains("ppm=1")
+            val hasEara = capFlags.contains("eara=1")
+            val hasClatm = capFlags.contains("clatm=1")
+            val hasMsm = capFlags.contains("msm=1")
+            val hasBcl = capFlags.contains("bcl=1")
+            val hasSconfig = capFlags.contains("sconfig=1")
             val hasJoyose = false
             val hasGos = false
             val totalTripPoints = 0
@@ -237,5 +240,28 @@ object ThermalCapabilityDetector {
                 rawReport = "Discovery error: ${e.message}"
             )
         }
+    }
+
+    @Volatile
+    private var cachedPlatformFlags: String? = null
+
+    private fun probeThermalPlatformFlags(): String {
+        cachedPlatformFlags?.let { return it }
+        val flags = if (com.topjohnwu.superuser.Shell.isAppGrantedRoot() != false) {
+            runCatching {
+                com.topjohnwu.superuser.Shell.cmd(
+                    "[ -d /proc/ppm ] && echo ppm=1; " +
+                        "[ -d /sys/kernel/eara_thermal ] && echo eara=1; " +
+                        "[ -e /proc/driver/thermal/clatm_gpu_threshold ] && echo clatm=1; " +
+                        "[ -d /sys/module/msm_thermal ] && echo msm=1; " +
+                        "{ [ -d /sys/devices/soc/soc:qcom,bcl ] || [ -d /sys/devices/virtual/qcom-bcl ]; } && echo bcl=1; " +
+                        "{ [ -e /sys/class/thermal/thermal_message/sconfig ] || [ -e /sys/devices/virtual/thermal/thermal_message/sconfig ]; } && echo sconfig=1"
+                ).exec().out.joinToString(" ")
+            }.getOrDefault("")
+        } else {
+            ""
+        }
+        cachedPlatformFlags = flags
+        return flags
     }
 }

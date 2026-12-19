@@ -321,6 +321,9 @@ internal object LynxThermalControlRepository {
 
     suspend fun readThermalZones(): List<ThermalZoneInfo> = withContext(Dispatchers.IO) {
         try {
+            val hasRoot = LynxRepository.isRootAvailable()
+            // Non-root direct fast-paths ONLY (avoids untrusted_app SELinux AVC denials on sysfs_therm)
+            if (!hasRoot) {
             // Fast-path: If static metadata is already discovered, sample temp files directly (<0.2ms, 0 shell commands)
             val cached = cachedZonesMeta
             if (cached != null && cached.isNotEmpty()) {
@@ -414,6 +417,7 @@ internal object LynxThermalControlRepository {
                     return@withContext sorted
                 }
             }
+            } // end if (!hasRoot)
 
             // Tier 1: Ultra-fast zero-fork Shell Script (<30ms, builtin read -r, zero process forks)
             val script = """

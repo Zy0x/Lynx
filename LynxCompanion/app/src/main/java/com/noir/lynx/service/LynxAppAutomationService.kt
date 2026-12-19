@@ -49,10 +49,7 @@ class LynxAppAutomationService : Service() {
     }
 
     private fun restoreSessionDisplay() {
-        val hadSessionOverrideFile = runCatching {
-            java.io.File("/dev/lynx_session_hz_override").exists()
-        }.getOrDefault(false)
-        val shouldRestore = appliedGameHzOverride || hadSessionOverrideFile
+        val wasApplied = appliedGameHzOverride
         appliedGameHzOverride = false
 
         if (LynxFloatingHudService.isHudProcessAlive(this@LynxAppAutomationService)) {
@@ -64,10 +61,13 @@ class LynxAppAutomationService : Service() {
             }
         }
 
-        if (shouldRestore) {
-            val restoreHz = baselineRefreshRate ?: 120
-            val restoreAuto = baselineIsAutoRefreshRate
-            serviceScope.launch(Dispatchers.IO) {
+        val restoreHz = baselineRefreshRate ?: 120
+        val restoreAuto = baselineIsAutoRefreshRate
+        serviceScope.launch(Dispatchers.IO) {
+            val shouldRestore = wasApplied || runCatching {
+                com.topjohnwu.superuser.Shell.cmd("[ -e /dev/lynx_session_hz_override ]").exec().isSuccess
+            }.getOrDefault(false)
+            if (shouldRestore) {
                 LynxRepository.setDisplayRefreshRate(restoreHz, isAuto = restoreAuto, persistConfig = false)
             }
         }

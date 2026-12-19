@@ -14,7 +14,9 @@ object LynxKernelCapabilityRepository {
     suspend fun scanKernelCapabilities(): KernelCapabilityReport = withContext(Dispatchers.IO) {
         cachedReport?.let { return@withContext it }
         try {
-            // Direct pure Kotlin Sysfs Fast-Path (<0.2ms)
+            val hasRoot = LynxRepository.isRootAvailable()
+            // Direct pure Kotlin Sysfs Fast-Path (non-root only; avoids untrusted_app SELinux AVC denials)
+            if (!hasRoot) {
             val relDirect = System.getProperty("os.version") ?: ""
             val easDirect = File("/sys/devices/system/cpu/eas").exists() ||
                 runCatching { File("/sys/devices/system/cpu/cpu0/cpufreq/scaling_available_governors").readText().contains("schedutil") }.getOrDefault(false)
@@ -96,6 +98,7 @@ object LynxKernelCapabilityRepository {
                 cachedReport = report
                 return@withContext report
             }
+            } // end if (!hasRoot)
 
             val script = """
                 echo "rel:${'$'}(uname -r 2>/dev/null)"

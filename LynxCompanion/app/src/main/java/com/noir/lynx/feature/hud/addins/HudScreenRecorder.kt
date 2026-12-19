@@ -233,7 +233,10 @@ class HudScreenRecorder(private val context: Context) {
                                 }
                             }
                             if (pid <= 1) {
-                                val filePid = runCatching { java.io.File("/data/local/tmp/lynx_rec.pid").readText().trim().toIntOrNull() }.getOrNull()
+                                val filePid = runCatching {
+                                    com.topjohnwu.superuser.Shell.cmd("cat /data/local/tmp/lynx_rec.pid 2>/dev/null")
+                                        .exec().out.firstOrNull()?.trim()?.toIntOrNull()
+                                }.getOrNull()
                                 if (filePid != null && filePid > 1) {
                                     pid = filePid
                                     break

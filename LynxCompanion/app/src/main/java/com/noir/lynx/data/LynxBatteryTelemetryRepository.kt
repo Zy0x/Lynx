@@ -25,6 +25,45 @@ import org.json.JSONObject
 import kotlin.math.abs
 
 internal object LynxBatteryTelemetryRepository {
+    data class OemChargingHwFlags(
+        val hasTran: Boolean = false,
+        val hasXiaomi: Boolean = false,
+        val hasOplus: Boolean = false,
+        val hasSamsung: Boolean = false,
+        val hasQcom: Boolean = false
+    )
+
+    @Volatile
+    private var cachedOemHwFlags: OemChargingHwFlags? = null
+
+    fun getCachedOemChargingHwFlags(): OemChargingHwFlags = cachedOemHwFlags ?: OemChargingHwFlags()
+
+    fun probeOemChargingHwFlags(): OemChargingHwFlags {
+        cachedOemHwFlags?.let { return it }
+        val flags = if (Shell.isAppGrantedRoot() != false) {
+            runCatching {
+                val out = Shell.cmd(
+                    "{ [ -d /sys/devices/platform/odm/odm:tran_battery ] || [ -d /sys/devices/platform/tran_battery ] || [ -d /sys/bus/i2c/drivers/rt9759 ] || [ -e /sys/devices/platform/charger/BN_TestMode ]; } && echo tran=1; " +
+                        "{ [ -e /sys/class/power_supply/battery/fastcharge_mode ] || [ -e /sys/class/thermal/thermal_message ] || [ -e /sys/class/power_supply/battery/turbo_power ] || [ -d /sys/bus/i2c/drivers/ln8000 ] || [ -d /sys/bus/i2c/drivers/sc8551 ]; } && echo xiaomi=1; " +
+                        "{ [ -e /sys/class/power_supply/battery/vooc_charging ] || [ -d /sys/class/oplus_chg ]; } && echo oplus=1; " +
+                        "{ [ -e /sys/class/power_supply/sec-battery ] || [ -e /sys/class/sec/sec-battery ]; } && echo samsung=1; " +
+                        "{ [ -e /sys/class/qcom-battery ] || [ -e /sys/class/power_supply/bms ] || [ -d /sys/devices/soc0 ] || [ -d /sys/class/kgsl ] || [ -d /sys/bus/platform/drivers/pm8150b_charger ]; } && echo qcom=1"
+                ).exec().out.joinToString(" ")
+                OemChargingHwFlags(
+                    hasTran = out.contains("tran=1"),
+                    hasXiaomi = out.contains("xiaomi=1"),
+                    hasOplus = out.contains("oplus=1"),
+                    hasSamsung = out.contains("samsung=1"),
+                    hasQcom = out.contains("qcom=1")
+                )
+            }.getOrDefault(OemChargingHwFlags())
+        } else {
+            OemChargingHwFlags()
+        }
+        cachedOemHwFlags = flags
+        return flags
+    }
+
         suspend fun readBatteryDetails(includeDeepAdcAndTz: Boolean = false): BatteryDetails? = withContext(Dispatchers.IO) {
             try {
                 val deepFlag = if (includeDeepAdcAndTz) "1" else "0"
@@ -395,33 +434,12 @@ internal object LynxBatteryTelemetryRepository {
                     val ptypUpper = rawPtyp.uppercase(java.util.Locale.US)
                     val qcUpper = qcSig.uppercase(java.util.Locale.US)
 
-                    val hasTranHw = pmicSig == "rt9759" ||
-                            File("/sys/devices/platform/odm/odm:tran_battery").exists() ||
-                            File("/sys/devices/platform/tran_battery").exists() ||
-                            File("/sys/bus/i2c/drivers/rt9759").exists() ||
-                            File("/sys/devices/platform/charger/BN_TestMode").exists()
-
-                    val hasXiaomiHw = pmicSig == "mi_pump" ||
-                            File("/sys/class/power_supply/battery/fastcharge_mode").exists() ||
-                            File("/sys/class/thermal/thermal_message").exists() ||
-                            File("/sys/class/power_supply/battery/turbo_power").exists() ||
-                            File("/sys/bus/i2c/drivers/ln8000").exists() ||
-                            File("/sys/bus/i2c/drivers/sc8551").exists()
-
-                    val hasOplusHw = pmicSig == "vooc_pump" ||
-                            File("/sys/class/power_supply/battery/vooc_charging").exists() ||
-                            File("/sys/class/oplus_chg").exists()
-
-                    val hasSamsungHw = pmicSig == "sec_direct" || pmicSig == "sec_max" ||
-                            File("/sys/class/power_supply/sec-battery").exists() ||
-                            File("/sys/class/sec/sec-battery").exists()
-
-                    val hasQcomHw = pmicSig == "smb1390" || pmicSig == "smb1355" || pmicSig == "qcom_pmic" ||
-                            File("/sys/class/qcom-battery").exists() ||
-                            File("/sys/class/power_supply/bms").exists() ||
-                            File("/sys/devices/soc0").exists() ||
-                            File("/sys/class/kgsl").exists() ||
-                            File("/sys/bus/platform/drivers/pm8150b_charger").exists()
+                    val oemFlags = probeOemChargingHwFlags()
+                    val hasTranHw = pmicSig == "rt9759" || oemFlags.hasTran
+                    val hasXiaomiHw = pmicSig == "mi_pump" || oemFlags.hasXiaomi
+                    val hasOplusHw = pmicSig == "vooc_pump" || oemFlags.hasOplus
+                    val hasSamsungHw = pmicSig == "sec_direct" || pmicSig == "sec_max" || oemFlags.hasSamsung
+                    val hasQcomHw = pmicSig == "smb1390" || pmicSig == "smb1355" || pmicSig == "qcom_pmic" || oemFlags.hasQcom
 
                     val mfgUpper = android.os.Build.MANUFACTURER.uppercase(java.util.Locale.US)
                     val brandUpper = android.os.Build.BRAND.uppercase(java.util.Locale.US)

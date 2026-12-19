@@ -287,18 +287,8 @@ class HudController(private val context: Context, private val scope: CoroutineSc
     }
 
     private fun readActiveAppFromDaemonStatus(): String? {
-        val statusPaths = arrayOf("/dev/lynxd_status.json", "/data/local/tmp/lynxd_status.json")
-        for (path in statusPaths) {
-            val content = runCatching {
-                val f = File(path)
-                if (f.canRead()) f.readText() else null
-            }.getOrNull() ?: continue
-            val candidate = parseDaemonStatusApp(content)
-            if (candidate != null && !isNonTargetHudPackage(candidate)) {
-                return candidate
-            }
-        }
-        // Root fallback if unprivileged process lacks direct read permissions on /dev or /data/local/tmp
+        if (Shell.isAppGrantedRoot() == false) return null
+        // Read via persistent root shell to avoid untrusted_app SELinux avc audit denials on /dev or /data/local/tmp
         val rootText = runCatching {
             Shell.cmd("cat /dev/lynxd_status.json 2>/dev/null || cat /data/local/tmp/lynxd_status.json 2>/dev/null").exec().out.joinToString("\n").trim()
         }.getOrNull()
