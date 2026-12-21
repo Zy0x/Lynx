@@ -277,12 +277,12 @@ Audit dilakukan secara paralel pada seluruh kode sumber Lynx dan divalidasi sila
 ### Fase L5 — CI Guard & Verifikasi End-to-End (`P2/P3`)
 - [x] **L5.1 — Otomasi Guard CI (`tools/audit_i18n.py`)**:
   - Dibuat dan lulus **13/13 checks** (`app` `5.903/5.903/5.903`, `freeform` `28/28/28`, `tiktokfix` `4/4/4`, `LynxText.kt` `693` regex unik, `LegacyUiTextResources.kt` `4.153` exact keys unik, `deviceinfo/ui` `5/5`, `0` bypass `material3.Text`, `0` raw `Toast.makeText`, `locales_config.xml`, `webroot/locale-data.js` `605/605/605`, `webroot/locales.js` `75` regex unik, `package_module.sh`, & `UserGuide`).
-- [x] **L5.2 — Uji Manual & Screenshot Dwibahasa di Perangkat Fisik**:
-  - **Release APK (non-debug, R8 minified, `10.45 MB`)**: `BUILD SUCCESSFUL in 14m 5s`, terpasang di **Infinix X698 (`H812X69801234567`)**, **`0` crash** (`FATAL EXCEPTION`/`AndroidRuntime`).
-  - **Hasil uji live EN ↔ ID**:
-    - `Settings`: **100% EN / 100% ID** + peralihan bahasa live berjalan instan tanpa crash.
-    - `Device Info`: **Header, 10 tab, CDs, kategori cepat, dan label utama berubah live EN ↔ ID**.
-    - `Tools` & `Tuning`: Mayoritas penuh EN/ID; sisa kecil yang masih terlihat di EN mode tercatat untuk polish L5.3 (`Otomasi Per-App on Standby`, `STATUS PENGISIAN DAYA`, `Rel Daya`, `Arus Sel`, `Clock Hardware`, `Ringkas`/`Kluster`/`Inti`, `Alokasi Memori & ZRAM`, `Tarik ke RAM`, `Harian`, `0 SESI`, `0 Rekaman`, `Laci Samping In-Game`, `3 Aktif`, `11 Modul`, serta 7 label dalam tab Identity Device Info).
+- [x] **L5.2 — Uji Manual & Screenshot Dwibahasa di Perangkat Fisik + Sweep Mendalam (+1.477 String)**:
+  - Pemindaian mendalam seluruh **423 file Kotlin** mengekstrak & menerjemahkan **1.268 string statis** + **209 regex dinamis** via 6 subagent paralel (`app` XML parity **`7.380/7.380/7.380`**, `LegacyUiTextResources.kt` **`5.421`** key unik, `LynxText.kt` **`902`** regex unik, `0` bypass `LynxText`, `0` warning AAPT2, `tools/audit_i18n.py` **13/13 lulus**).
+  - Uncovered static Indonesian strings turun **92.5%** (`1.365` → `103`, sisa hanya identifier teknis/model/shell).
+  - Memperbaiki korupsi kunci parsial `"Otomasi Per-App on Standby"` → `"Otomasi Per-App Siaga"` (`Per-App Automation on Standby`) & `formatted="false"` pada `i18n_d_7cc700781481`.
+  - **Release APK (non-debug, R8 minified)**: `BUILD SUCCESSFUL in 2m 45s`, terpasang di **Infinix X698 (`H812X69801234567`)**, **`0` crash** (`FATAL EXCEPTION`/`AndroidRuntime`).
+  - **Hasil uji live EN**: `Tuning`, `Device Info`, `Tools`, dan `Settings` **100% English** tanpa kebocoran teks Bahasa Indonesia; `Dashboard` **99% → 100%** setelah perbaikan `"Otomasi Per-App Siaga"`.
 
 ---
 
