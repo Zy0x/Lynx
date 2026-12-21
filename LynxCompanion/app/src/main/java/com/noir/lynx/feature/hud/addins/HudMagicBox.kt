@@ -76,8 +76,8 @@ class HudMagicBox(private val context: Context, private val scope: CoroutineScop
     val points = mutablePoints.asStateFlow()
     private val mutableComboName = MutableStateFlow(
         sharedHudPrefs.getString("hud_magic_name", null)
-            ?: prefs.getString("magic_name", "Kombo Cepat1")
-            ?: "Kombo Cepat1"
+            ?: prefs.getString("magic_name", "Kombo Cepat 1")
+            ?: "Kombo Cepat 1"
     )
     val comboName = mutableComboName.asStateFlow()
     private val mutableInterval = MutableStateFlow(
@@ -104,7 +104,7 @@ class HudMagicBox(private val context: Context, private val scope: CoroutineScop
                 mutableInterval.value = sp.getInt("hud_magic_interval", 1000).coerceIn(100, 5000)
             }
             "hud_magic_name" -> {
-                mutableComboName.value = sp.getString("hud_magic_name", "Kombo Cepat1") ?: "Kombo Cepat1"
+                mutableComboName.value = sp.getString("hud_magic_name", "Kombo Cepat 1") ?: "Kombo Cepat 1"
             }
         }
     }
@@ -128,7 +128,7 @@ class HudMagicBox(private val context: Context, private val scope: CoroutineScop
     }
 
     fun setComboName(value: String) {
-        val clean = value.trim().take(30).ifBlank { "Kombo Cepat1" }
+        val clean = value.trim().take(30).ifBlank { "Kombo Cepat 1" }
         mutableComboName.value = clean
         prefs.edit().putString("magic_name", clean).apply()
         sharedHudPrefs.edit().putString("hud_magic_name", clean).apply()

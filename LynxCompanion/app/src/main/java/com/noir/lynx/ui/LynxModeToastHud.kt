@@ -69,7 +69,9 @@ fun LynxModeToastHud(
     // ── Dispatch System Toast reliably when feedbackStyle is "system_toast" ──
     LaunchedEffect(toastData?.timestamp) {
         if (toastData != null && feedbackStyle == "system_toast") {
-            val cleanText = com.noir.lynx.core.locale.localizeUiText(context, formatCleanSystemToast(toastData))
+            val cleanText = com.noir.lynx.data.ModeFeedbackCatalog.formatSystemToastText(toastData) {
+                com.noir.lynx.core.locale.localizeUiText(context, it)
+            }
             android.widget.Toast.makeText(context, cleanText, android.widget.Toast.LENGTH_SHORT).show()
         }
     }

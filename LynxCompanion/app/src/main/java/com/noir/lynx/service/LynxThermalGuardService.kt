@@ -47,8 +47,22 @@ class LynxThermalGuardService : Service() {
                     isScreenOn = true
                     Log.d(TAG, "Screen ON: Resuming active thermal watchdog polling")
                 }
+                AppLocale.ACTION_LOCALE_CHANGED -> {
+                    createNotificationChannel()
+                    val nm = getSystemService(NotificationManager::class.java)
+                    nm?.notify(
+                        NOTIFICATION_ID,
+                        buildForegroundNotification(
+                            AppLocale.getString(this@LynxThermalGuardService, R.string.thermal_guard_notification_status)
+                        )
+                    )
+                }
             }
         }
+    }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase))
     }
 
     override fun onCreate() {
@@ -56,6 +70,7 @@ class LynxThermalGuardService : Service() {
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
+            addAction(AppLocale.ACTION_LOCALE_CHANGED)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(screenReceiver, filter, Context.RECEIVER_NOT_EXPORTED)

@@ -43,6 +43,10 @@ class LynxAppAutomationService : Service() {
     private var autoHudAttemptedPkg: String? = null
     private var previousHudMode: Int? = null
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase))
+    }
+
     private suspend fun captureDisplayBaseline() {
         baselineIsAutoRefreshRate = LynxRepository.readIsAutoRefreshRate()
         baselineRefreshRate = LynxRepository.readDisplayRefreshRate()
@@ -113,6 +117,18 @@ class LynxAppAutomationService : Service() {
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
+                AppLocale.ACTION_LOCALE_CHANGED -> {
+                    if (::notificationHelper.isInitialized) {
+                        notificationHelper.createNotificationChannel()
+                        val target = (sessionOverrideProfile ?: baselineProfile).ifBlank { "balance" }
+                        val (pct, tempC) = notificationHelper.getLiveBatteryTelemetry()
+                        notificationHelper.updateNotification(
+                            notificationHelper.formatModeTitle(target),
+                            notificationHelper.getStandbySubtitle(target, pct, tempC),
+                            target
+                        )
+                    }
+                }
                 Intent.ACTION_SCREEN_OFF -> {
                     isScreenOn = false
                     screenOnFlow.value = false
@@ -374,6 +390,7 @@ class LynxAppAutomationService : Service() {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
+            addAction(AppLocale.ACTION_LOCALE_CHANGED)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(screenReceiver, filter, Context.RECEIVER_NOT_EXPORTED)

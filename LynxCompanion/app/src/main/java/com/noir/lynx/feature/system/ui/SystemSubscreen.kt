@@ -658,6 +658,7 @@ fun DozePowerDiagnosticCard(
     onTriggerDoze: () -> Unit,
     onUnforceDoze: () -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val snackbarHostState = LocalLynxSnackbar.current
     val scope = rememberCoroutineScope()
     val primary = MaterialTheme.colorScheme.primary
@@ -692,7 +693,7 @@ fun DozePowerDiagnosticCard(
                     lastStatusMessage = feedback
                     lastStatusIsIdle = true
                     scope.launch {
-                        snackbarHostState?.showSnackbar(feedback)
+                        snackbarHostState?.showSnackbar(com.noir.lynx.core.locale.localizeUiText(context, feedback))
                     }
                 },
                 shape = RoundedCornerShape(10.dp),
@@ -726,7 +727,7 @@ fun DozePowerDiagnosticCard(
                     lastStatusMessage = feedback
                     lastStatusIsIdle = false
                     scope.launch {
-                        snackbarHostState?.showSnackbar(feedback)
+                        snackbarHostState?.showSnackbar(com.noir.lynx.core.locale.localizeUiText(context, feedback))
                     }
                 },
                 shape = RoundedCornerShape(10.dp),

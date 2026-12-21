@@ -490,7 +490,7 @@ internal fun ComboAddonDetailContent(
                         context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
                             ClipData.newPlainText("Lynx Combo", exported)
                         )
-                        Toast.makeText(context, "Kode ${activeCombo.displayBadge} disalin", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Kode ${activeCombo.displayBadge} disalin"), Toast.LENGTH_SHORT).show()
                     },
                     enabled = activeCombo.taps.isNotEmpty(),
                     shape = CircleShape,
@@ -516,9 +516,9 @@ internal fun ComboAddonDetailContent(
                         if (imported != null) {
                             updateActive(imported)
                             shareInput = ""
-                            Toast.makeText(context, "Kombo berhasil diimpor", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Kombo berhasil diimpor"), Toast.LENGTH_SHORT).show()
                         } else {
-                            Toast.makeText(context, "Kode TouchShare tidak valid", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Kode TouchShare tidak valid"), Toast.LENGTH_SHORT).show()
                         }
                     },
                     enabled = shareInput.isNotBlank(),
@@ -1325,9 +1325,9 @@ internal fun FocusAddonDetailContent(
                                     withContext(Dispatchers.IO) { session.restore() }
                                     testCountdownSec = 0
                                     refreshProbe()
-                                    Toast.makeText(context, "Uji selesai • Status notifikasi dipulihkan", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Uji selesai • Status notifikasi dipulihkan"), Toast.LENGTH_SHORT).show()
                                 } else {
-                                    Toast.makeText(context, "Gagal menulis setelan DND (periksa akses root)", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Gagal menulis setelan DND (periksa akses root)"), Toast.LENGTH_SHORT).show()
                                 }
                             }
                         }
@@ -1470,9 +1470,9 @@ internal fun AwakeAddonDetailContent(
                                     }
                                     withContext(Dispatchers.IO) { console.restore() }
                                     testCountdownSec = 0
-                                    Toast.makeText(context, "Jurnal layar diverifikasi & dipulihkan", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Jurnal layar diverifikasi & dipulihkan"), Toast.LENGTH_SHORT).show()
                                 } else {
-                                    Toast.makeText(context, "Gagal menguji write timeout (perlu akses root)", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Gagal menguji write timeout (perlu akses root)"), Toast.LENGTH_SHORT).show()
                                 }
                             }
                         }
@@ -1524,9 +1524,9 @@ internal fun TimerAddonDetailContent(
                     @Suppress("DEPRECATION")
                     vibrator.vibrate(timings, -1)
                 }
-                Toast.makeText(context, "Pola getar peringatan dipicu", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Pola getar peringatan dipicu"), Toast.LENGTH_SHORT).show()
             } else {
-                Toast.makeText(context, "Motor getar tidak tersedia di perangkat", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Motor getar tidak tersedia di perangkat"), Toast.LENGTH_SHORT).show()
             }
         }
     }

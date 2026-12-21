@@ -12,6 +12,9 @@ import android.view.*
 import android.widget.FrameLayout
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import com.noir.lynx.core.locale.AppLocale
 import androidx.lifecycle.*
 import androidx.savedstate.*
 import com.noir.lynx.feature.floating.LynxFreeformManager
@@ -52,6 +55,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
     private val foregroundPkg = MutableStateFlow("")
     private val viewport = MutableStateFlow(HudViewport())
     private val open = MutableStateFlow(false)
+    private val localeVersion = MutableStateFlow(0)
     private val dockRight = MutableStateFlow(false)
     private val hz = MutableStateFlow(HudReading(unit = "Hz"))
     private val rates = MutableStateFlow<List<Float>>(emptyList())
@@ -166,11 +170,25 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         }
     }
     private var windowControlRegistered = false
+    private val localeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != AppLocale.ACTION_LOCALE_CHANGED) return
+            val tag = intent.getStringExtra(AppLocale.EXTRA_LANGUAGE_OVERRIDE) ?: return
+            AppLocale.setSelected(this@LynxFloatingHudService, tag)
+            localeVersion.value += 1
+            startNotification()
+        }
+    }
+    private var localeReceiverRegistered = false
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(id: Int) = updateDisplay()
         override fun onDisplayChanged(id: Int) { updateDisplay(); updateBounds() }
         override fun onDisplayRemoved(id: Int) = updateDisplay()
     }
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase))
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -234,6 +252,13 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
             registerReceiver(windowControlReceiver, windowControlFilter)
         }
         windowControlRegistered = true
+        val localeFilter = IntentFilter(AppLocale.ACTION_LOCALE_CHANGED)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(localeReceiver, localeFilter, RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(localeReceiver, localeFilter)
+        }
+        localeReceiverRegistered = true
         displays.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
         updateBounds()
         updateDisplay()
@@ -686,7 +711,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
             }
             y = safeTop + (safeHeight * initial).roundToInt()
         }
-        val cv = ComposeView(this).also { composeView = it }
+        val cv = ComposeView(AppLocale.wrap(this)).also { composeView = it }
         val host = HudSidebarHostView(
             context = this,
             sidebar = { activeModeFlow.value == 0 }, expanded = { open.value }, right = { dockRight.value },
@@ -819,6 +844,13 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
             setOnApplyWindowInsetsListener { _, insets -> post { updateBounds() }; insets }
         }
         cv.setContent {
+            val locVer by localeVersion.collectAsState()
+            val localizedContext = remember(locVer) { AppLocale.wrap(this@LynxFloatingHudService) }
+            val localizedConfig = remember(locVer, localizedContext) { localizedContext.resources.configuration }
+            CompositionLocalProvider(
+                LocalContext provides localizedContext,
+                LocalConfiguration provides localizedConfig
+            ) {
             val mode by activeModeFlow.collectAsState()
             val expanded by open.collectAsState()
             val pinned by pinMiniFpsFlow.collectAsState()
@@ -829,8 +861,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                 HudTheme {
                     SidekickEdgeTab(dockRight = isDockRight)
                 }
-                return@setContent
-            }
+            } else {
 
             val sample by rendered.collectAsState()
             val size by viewport.collectAsState()
@@ -941,6 +972,8 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                     onDrag = ::dragClassic
                 )
             }
+            }
+            }
         }
         view = host
         runCatching { windows.addView(host, params); updateDisplay() }.onFailure { stopSelf() }
@@ -966,7 +999,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
     }
 
     private fun startNotification() {
-        startForeground(8801, hudForegroundNotification(this, CHANNEL, Intent(this, javaClass).setAction(ACTION_STOP)))
+        startForeground(8801, hudForegroundNotification(AppLocale.wrap(this), CHANNEL, Intent(this, javaClass).setAction(ACTION_STOP)))
     }
 
     override fun onDestroy() {
@@ -979,6 +1012,10 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         if (windowControlRegistered) {
             runCatching { unregisterReceiver(windowControlReceiver) }
             windowControlRegistered = false
+        }
+        if (localeReceiverRegistered) {
+            runCatching { unregisterReceiver(localeReceiver) }
+            localeReceiverRegistered = false
         }
         if (::displays.isInitialized) displays.unregisterDisplayListener(displayListener)
         com.noir.lynx.feature.floating.StandaloneApps.destroy()

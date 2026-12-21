@@ -168,7 +168,8 @@ fun LynxAppContent(uiState: LynxUiState, viewModel: LynxViewModel) {
         LaunchedEffect(uiState.successMessage) {
             val msg = uiState.successMessage
             if (!msg.isNullOrBlank()) {
-                val isProfileSwitch = (msg.contains("Profil", ignoreCase = true) || msg.contains("Mode", ignoreCase = true)) && msg.contains("diterapkan", ignoreCase = true)
+                val isProfileSwitch = (msg.contains("Profil", ignoreCase = true) || msg.contains("Profile", ignoreCase = true) || msg.contains("Mode", ignoreCase = true)) &&
+                    (msg.contains("diterapkan", ignoreCase = true) || msg.contains("applied", ignoreCase = true))
                 if (!isProfileSwitch) {
                     viewModel.triggerUniversalToast(
                         title = msg,

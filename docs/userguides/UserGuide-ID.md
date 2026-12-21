@@ -46,7 +46,7 @@ contoh:
   su -c setprop lynx.fcc 3
   ```
 
-    <sub>_Catatan: Apabila ingin mengaturnya secara permanen, buka file  ``` /data/adb/modules/Lynx/system.prop  ``` dan ubah nilai ```lynx.fcc``` menjadi ```lynx.cc={nilai kecepatan}```, lalu restart sistem._</sub>
+    <sub>_Catatan: Apabila ingin mengaturnya secara permanen, buka file  ``` /data/adb/modules/Lynx/system.prop  ``` dan ubah nilai ```lynx.fcc``` menjadi ```lynx.fcc={nilai kecepatan}```, lalu restart sistem._</sub>
 
 ### Mengatur Batas Kecepatan Pengisian Daya Saat Mode Performa
 Gunakan perintah berikut tanpa melakukan restart sistem:

@@ -107,7 +107,7 @@ internal class HudAutoSkipWindow(
             setViewTreeSavedStateRegistryOwner(savedState)
             setOnClickListener { onToggle() }
         }
-        val newCompose = ComposeView(context).apply {
+        val newCompose = ComposeView(com.noir.lynx.core.locale.AppLocale.wrap(context)).apply {
             setContent {
                 val modeState = mode?.collectAsState()?.value
                 val tapping = executing?.collectAsState()?.value ?: false

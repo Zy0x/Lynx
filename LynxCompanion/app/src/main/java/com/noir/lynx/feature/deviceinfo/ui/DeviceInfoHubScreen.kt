@@ -16,6 +16,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import com.noir.lynx.core.locale.LynxText as Text
+import com.noir.lynx.core.locale.localizeUiText
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -103,7 +105,7 @@ fun DeviceInfoHubScreen(
         { msg ->
             scope.launch {
                 snackbarHost?.currentSnackbarData?.dismiss()
-                snackbarHost?.showSnackbar(msg, duration = SnackbarDuration.Short)
+                snackbarHost?.showSnackbar(localizeUiText(context, msg), duration = SnackbarDuration.Short)
             }
         }
     }

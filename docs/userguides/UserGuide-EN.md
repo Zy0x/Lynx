@@ -46,7 +46,7 @@ example:
   su -c setprop lynx.fcc 3
   ```
 
-    <sub>_Note: If you want to set it permanently, open the file  ``` /data/adb/modules/Lynx/system.prop  ``` and change the value of ```lynx.fcc``` to ```lynx.cc={speed value}```, then restart the system._</sub>
+    <sub>_Note: If you want to set it permanently, open the file  ``` /data/adb/modules/Lynx/system.prop  ``` and change the value of ```lynx.fcc``` to ```lynx.fcc={speed value}```, then restart the system._</sub>
 
 ### Setting Charging Speed Limit When in Performance Mode
 Use the following command without restarting the system:

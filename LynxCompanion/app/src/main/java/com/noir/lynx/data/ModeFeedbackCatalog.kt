@@ -95,17 +95,24 @@ object ModeFeedbackCatalog {
     }
 
     /** Clean OS toast string without emojis or redundant branding repetition. */
-    fun formatSystemToastText(profile: String, cleanReason: String = ""): String {
+    fun formatSystemToastText(
+        profile: String,
+        cleanReason: String = "",
+        localize: (String) -> String = { it }
+    ): String {
         val shortName = resolveProfileShortName(profile)
         val trimmedReason = cleanReason.trim()
         return if (trimmedReason.isNotEmpty()) {
-            "Lynx • $shortName ($trimmedReason)"
+            "Lynx • ${localize(shortName)} (${localize(trimmedReason)})"
         } else {
-            "Lynx • Mode $shortName Aktif"
+            "Lynx • ${localize("Mode $shortName Aktif")}"
         }
     }
 
-    fun formatSystemToastText(toast: ModeToastData): String {
+    fun formatSystemToastText(
+        toast: ModeToastData,
+        localize: (String) -> String = { it }
+    ): String {
         val cleanLabel = toast.modeLabel
             .replace(Regex("\\s*\\([^)]*\\)"), "")
             .trim()
@@ -121,15 +128,15 @@ object ModeFeedbackCatalog {
                     .takeIf { it.isNotEmpty() && !it.equals("aktif", ignoreCase = true) }
                     .orEmpty()
                 if (toast.modeId.isNotBlank()) {
-                    formatSystemToastText(toast.modeId, reason)
+                    formatSystemToastText(toast.modeId, reason, localize)
                 } else if (reason.isNotEmpty()) {
-                    "Lynx • $cleanLabel ($reason)"
+                    "Lynx • ${localize(cleanLabel)} (${localize(reason)})"
                 } else {
-                    "Lynx • Mode $cleanLabel Aktif"
+                    "Lynx • ${localize("Mode $cleanLabel Aktif")}"
                 }
             }
-            ToastType.SUCCESS, ToastType.ERROR, ToastType.WARNING -> "Lynx • $cleanLabel"
-            else -> "Lynx • $cleanLabel"
+            ToastType.SUCCESS, ToastType.ERROR, ToastType.WARNING -> "Lynx • ${localize(cleanLabel)}"
+            else -> "Lynx • ${localize(cleanLabel)}"
         }
     }
 

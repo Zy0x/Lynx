@@ -81,6 +81,10 @@ class LynxToastOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwn
         internal const val STATUS_NOTIF_ID = 8806
     }
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase))
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -235,7 +239,7 @@ class LynxToastOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwn
             }
         }
 
-        val composeView = ComposeView(this).apply {
+        val composeView = ComposeView(AppLocale.wrap(this)).apply {
             setViewTreeLifecycleOwner(this@LynxToastOverlayService)
             setViewTreeSavedStateRegistryOwner(this@LynxToastOverlayService)
             setContent {
@@ -388,10 +392,10 @@ fun showStatusBarNotification(context: Context, profile: String, reason: String 
             nm.deleteNotificationChannel("lynx_mode_status_channel")
             val channel = NotificationChannel(
                 LynxToastOverlayService.STATUS_NOTIF_CHANNEL_ID,
-                "Status Profil Lynx",
+                com.noir.lynx.core.locale.localizeUiText(context, "Status Profil Lynx"),
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Pemberitahuan senyap di bilah status saat profil performa beralih"
+                description = com.noir.lynx.core.locale.localizeUiText(context, "Pemberitahuan senyap di bilah status saat profil performa beralih")
                 setShowBadge(false)
                 setSound(null, null)
                 enableVibration(false)
@@ -455,10 +459,9 @@ fun showStatusBarNotification(context: Context, profile: String, reason: String 
 fun showReliableSystemToast(context: Context, profile: String, reason: String = "") {
     val shortName = ModeFeedbackCatalog.resolveProfileShortName(profile)
     val cleanReason = sanitizeReason(reason, shortName, "Mode $shortName")
-    val text = com.noir.lynx.core.locale.localizeUiText(
-        context,
-        ModeFeedbackCatalog.formatSystemToastText(profile, cleanReason)
-    )
+    val text = ModeFeedbackCatalog.formatSystemToastText(profile, cleanReason) {
+        com.noir.lynx.core.locale.localizeUiText(context, it)
+    }
 
     try {
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {

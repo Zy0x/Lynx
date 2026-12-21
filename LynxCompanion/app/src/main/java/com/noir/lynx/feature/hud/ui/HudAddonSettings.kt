@@ -1071,7 +1071,7 @@ private fun NotificationGlowDetailContent(
                         if (Settings.canDrawOverlays(context)) {
                             HudNotificationGlow(context).pulse(prefs.glowColorIndex)
                         } else {
-                            Toast.makeText(context, "Pratinjau kartu dipicu • Aktifkan izin overlay untuk pendaran bezel penuh", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Pratinjau kartu dipicu • Aktifkan izin overlay untuk pendaran bezel penuh"), Toast.LENGTH_SHORT).show()
                         }
                     },
                     shape = CircleShape,

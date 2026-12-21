@@ -31,7 +31,7 @@ elif [ -f "$SCRIPT_DIR/LynxCompanion/app/build/outputs/apk/debug/app-debug.apk" 
     echo "  [*] Bundled debug LynxKernelManager.apk staged for auto-install."
 fi
 
-INCLUDE_ITEMS="META-INF addon core platforms system webroot action.sh changelog.md config.json credit.md customize.sh LICENSE module.prop README.md sepolicy.rule service.sh system.prop uninstall.sh update.json UserGuide-EN.html UserGuide-EN.md UserGuide-ID.html UserGuide-ID.md"
+INCLUDE_ITEMS="META-INF addon core platforms system webroot action.sh changelog.md config.json credit.md customize.sh LICENSE module.prop README.md sepolicy.rule service.sh system.prop uninstall.sh update.json UserGuide-EN.html UserGuide-ID.html docs/userguides/UserGuide-EN.md docs/userguides/UserGuide-ID.md"
 [ -f "$SCRIPT_DIR/LynxKernelManager.apk" ] && INCLUDE_ITEMS="$INCLUDE_ITEMS LynxKernelManager.apk"
 
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"

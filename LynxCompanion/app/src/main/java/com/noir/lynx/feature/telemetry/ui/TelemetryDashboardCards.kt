@@ -1106,7 +1106,7 @@ private fun TelemetryIntiCoreGrid(
                                             color = TextTertiary
                                         )
                                     ) {
-                                        append("OFF")
+                                        append(localizedUiText("OFF"))
                                     }
                                 }
                             }
@@ -1505,7 +1505,7 @@ private fun MemoryBentoTile(
                             color = TextSecondary
                         )
                     ) {
-                        append(totalSuffix)
+                        append(localizedUiText(totalSuffix))
                     }
                 }
             }

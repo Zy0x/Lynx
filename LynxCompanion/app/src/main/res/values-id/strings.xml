@@ -116,14 +116,14 @@
     <string name="battery_hyper_dialog_title">Konfirmasi Mode Hyper</string>
     <string name="battery_hyper_dialog_desc">Mode Hyper akan membuka batas regulasi arus dan meminta potensi daya tertinggi hardware (%1$s). Suhu perangkat dapat meningkat lebih cepat saat pengisian daya tinggi.\n\nPastikan adaptor dan kabel dalam kondisi baik. Lanjutkan?</string>
     <string name="battery_status_disconnected">Terputus • Menggunakan Daya Baterai</string>
-    <string name="battery_status_full_autocut">Baterai Penuh 100% • Arus Diputus (AutoCut Aktif)</string>
+    <string name="battery_status_full_autocut" formatted="false">Baterai Penuh 100% • Arus Diputus (AutoCut Aktif)</string>
     <string name="battery_status_smart_limit_reached">Batas Cerdas %1$d%% Tercapai (Baterai %2$d%%) • Arus Diputus (Bypass Aktif)</string>
     <string name="battery_status_smart_limit_unapplied">Batas %1$d%% terlewati (Baterai %2$d%%) • Kontrol belum aktif</string>
     <string name="battery_status_smart_limit_unconfirmed">Batas Cerdas %1$d%% Terlewati (Baterai %2$d%%) • Bypass Belum Terkonfirmasi</string>
     <string name="battery_status_smart_limit_unconfirmed_detail">Perangkat masih melaporkan arus masuk; perlindungan batas belum terverifikasi aktif.</string>
     <string name="battery_status_manual_bypass">Bypass Manual Aktif • Baterai Dilewati</string>
     <string name="battery_status_night_gentle">Pengisian Sejuk Malam Hari (1.5A • Mode Dingin)</string>
-    <string name="battery_status_smart_tapering">Pendinginan Aktif • Arus Diturunkan (&gt;90%)</string>
+    <string name="battery_status_smart_tapering" formatted="false">Pendinginan Aktif • Arus Diturunkan (&gt;90%)</string>
     <string name="battery_status_fast_charging_max">Mode Cepat Maksimal OEM Aktif</string>
     <string name="battery_status_fast_charging_ma">Pengisian cepat OEM aktif</string>
     <string name="battery_status_oem_fast_charge_still_active">Toggle Lynx nonaktif • fast charge OEM terdeteksi</string>
@@ -139,7 +139,7 @@
     <string name="battery_power_supply_status">Status Suplai Daya</string>
     <string name="battery_cable_not_connected">Kabel tidak terhubung</string>
     <string name="battery_discharging_status">Daya Baterai (Discharging)</string>
-    <string name="battery_direct_power_100">100% (Daya Langsung)</string>
+    <string name="battery_direct_power_100" formatted="false">100% (Daya Langsung)</string>
     <string name="battery_current_limit_options">PILIHAN BATAS ARUS</string>
     <string name="label_standard">Standar</string>
     <string name="label_fast">Cepat</string>
@@ -153,13 +153,13 @@
     <string name="battery_bypass_unplugged_sublabel">⚠️ Hubungkan kabel charger untuk mengaktifkan Bypass</string>
     <string name="battery_smart_charge_limit">Batas Pengisian Cerdas</string>
     <string name="battery_smart_limit_switch_desc">Batasi pengisian daya baterai pada persentase tertentu untuk memperpanjang usia baterai.</string>
-    <string name="battery_smart_limit_disabled_note">Nonaktif (Pengisian normal hingga 100%)</string>
+    <string name="battery_smart_limit_disabled_note" formatted="false">Nonaktif (Pengisian normal hingga 100%)</string>
     <string name="battery_smart_limit_dialog_title">Konfirmasi Batas Pengisian Cerdas</string>
     <string name="battery_smart_limit_dialog_desc" formatted="false">Fitur Batas Pengisian Cerdas membatasi pengisian baterai pada persentase tertentu untuk memperpanjang usia pakai baterai.\n\n⚠️ Catatan Kompatibilitas Hardware:\n\n• Perangkat Dual-Path (IC Bypass Khusus / ROG Phone, Infinix Bypass, Black Shark, Sony): Memiliki saklar fisik hardware yang menyalurkan daya charger langsung ke motherboard tanpa mengisi sel baterai (0 mA ke baterai, persentase baterai tidak berkurang).\n\n• Perangkat Single-Path (Redmi Note 7, Xiaomi/POCO standar, &amp; mayoritas ponsel): Menggunakan satu jalur PMIC bersama tanpa saklar fisik bypass.\n- Saat ponsel aktif digunakan (layar ON / gaming / multitasking), konsumsi daya mesin (350–700mA) melebihi arus charger yang dibatasi. Baterai akan tetap tekor tersedot, persentase baterai turun, lalu charger aktif kembali (siklus histeresis mati-nyala berulang).\n\n💡 Rekomendasi untuk Perangkat Single-Path:\n• Pengecasan Semalaman / Saat Tidur: Atur slider ke 100% (AutoCut) agar arus terputus secara alami dan aman saat layar mati tanpa siklus mati-nyala.\n• Bermain Game Sambil Mengisi Daya: Disarankan menggunakan Mode Dingin (~1200–1500mA) pada tab Mode Pengisian Cepat agar suhu adem tanpa membuat baterai tekor.\n\nApakah Anda memahami perilaku hardware ini dan ingin melanjutkannya?</string>
     <string name="battery_bypass_dialog_title">Konfirmasi Bypass Motherboard</string>
     <string name="battery_bypass_dialog_desc" formatted="false">Fitur Bypass Motherboard memaksa penghentian pengisian sel baterai dan mengalirkan daya langsung ke mesin ponsel.\n\n⚠️ Perhatian Hardware Single-Path:\nPerangkat tanpa IC bypass fisik khusus (seperti Redmi Note 7) tidak dapat memisahkan jalur daya. Mengaktifkan bypass akan memutus total arus masuk dari adaptor, sehingga ponsel berjalan murni menggunakan daya baterai sepenuhnya (Discharging).\n\nApakah Anda memahami hal ini dan ingin melanjutkan?</string>
     <string name="action_understand_activate">Pahami &amp; Aktifkan</string>
-    <string name="battery_smart_limit_full">100% (Penuh &amp; AutoCut)</string>
+    <string name="battery_smart_limit_full" formatted="false">100% (Penuh &amp; AutoCut)</string>
     <string name="battery_smart_limit_bypass">%1$d%% (Bypass Langsung)</string>
     <string name="battery_smart_charge_limit_desc" formatted="false">Menghentikan pengisian sel baterai pada persentase pilihan Anda (50% - 100%) dan mengalirkan daya langsung ke mesin. Dilengkapi buffer histeresis 3% pintar (contoh: batas 80% akan berhenti di 80% dan hanya melanjutkan pengisian saat turun ke 77%) untuk mencegah siklus colok-cabut berulang.</string>
     <string name="battery_night_sleep_guard">Pengisian Sejuk Malam Hari (23:00 - 06:00)</string>
@@ -215,8 +215,8 @@
     <string name="battery_screen_on_tag">Layar Aktif</string>
     <string name="battery_screen_off_tag">Layar Mati</string>
     <string name="battery_deep_doze_tag">Deep Doze</string>
-    <string name="battery_no_discharge_recorded">Belum ada penurunan 1% yang tercatat pada siklus ini sejak charger dilepas.</string>
-    <string name="battery_log_duration_per_drop">Log Durasi per 1% Penurunan</string>
+    <string name="battery_no_discharge_recorded" formatted="false">Belum ada penurunan 1% yang tercatat pada siklus ini sejak charger dilepas.</string>
+    <string name="battery_log_duration_per_drop" formatted="false">Log Durasi per 1% Penurunan</string>
     <string name="battery_no_app_drain_recorded">Belum ada rincian penggunaan aplikasi yang tercatat pada siklus ini sejak charger dilepas.</string>
     <string name="battery_show_less">Tampilkan Lebih Sedikit</string>
     <string name="battery_show_more_apps">Lihat %1$d Aplikasi Lainnya</string>
@@ -386,7 +386,7 @@
     <string name="legacy_ui_2161e92f882f0c" formatted="false">Core 0 Dilindungi</string>
     <string name="legacy_ui_6c8ca9f27ea85f" formatted="false">Core 0 adalah Master Core sistem operasi Android yang menjalankan bootloader dan init daemon utama. Mematikan Core 0 akan memicu kernel panic seketika.</string>
     <string name="legacy_ui_58e105d0ea1f50" formatted="false">DIBLOKIR</string>
-    <string name="legacy_ui_fc400f45a40ee1" formatted="false">DRIVER &amp; IDLE STATE</string>
+    <string name="legacy_ui_fc400f45a40ee1" formatted="false">DRIVER &amp; STATUS SIAGA</string>
     <string name="legacy_ui_22a20d420fd0e0" formatted="false">Daemon OEM seperti Xiaomi Joyose sering membatasi refresh rate ke 60Hz dan menurunkan resolusi saat suhu mencapai 40°C. Menetralkan daemon mengembalikan kendali grafis penuh ke pengguna.</string>
     <string name="legacy_ui_7e027eb954ed78" formatted="false">Deep Sleep</string>
     <string name="legacy_ui_bbec05c187926b" formatted="false">Devfreq Governor</string>
@@ -431,7 +431,7 @@
     <string name="legacy_ui_352b5905e31ced" formatted="false">Hapus profil?</string>
     <string name="legacy_ui_c16dfd68850467" formatted="false">Hapus seluruh modifikasi Lynx dan serahkan kontrol ke OEM.</string>
     <string name="legacy_ui_6756bc506121e6" formatted="false">Hardware Control</string>
-    <string name="legacy_ui_01e7e4dd1f669b" formatted="false">Hardware Frame Pacing (SurfaceFlinger)</string>
+    <string name="legacy_ui_01e7e4dd1f669b" formatted="false">Penyelarasan Frame Hardware (SurfaceFlinger)</string>
     <string name="legacy_ui_5ae93290bcf77e" formatted="false">Hardware Safety</string>
     <string name="legacy_ui_55898449eb74fb" formatted="false">Health</string>
     <string name="legacy_ui_1ac3ce17318c62" formatted="false">High Performance Audio DAC</string>
@@ -452,7 +452,7 @@
     <string name="legacy_ui_cf4af6eaa94465" formatted="false">Kembalikan ke Default Pabrik (OEM)</string>
     <string name="legacy_ui_59af1199bdc78c" formatted="false">Kembalikan ke checkpoint profil stabil yang terakhir tersimpan.</string>
     <string name="legacy_ui_bda2f09a4e91bb" formatted="false">Kernel Asli (Fisik)</string>
-    <string name="legacy_ui_5adefdbc268c7a" formatted="false">Kernel KCAL Hardware Engine</string>
+    <string name="legacy_ui_5adefdbc268c7a" formatted="false">Mesin Hardware KCAL Kernel</string>
     <string name="legacy_ui_f9c1daad3333eb" formatted="false">Kernel Same-page Merging</string>
     <string name="legacy_ui_d299974289bf34" formatted="false">Kernel perangkat ini tidak mengekspos pemilihan algoritma TCP dinamis via sysfs.</string>
     <string name="legacy_ui_0856793b2e8028" formatted="false">Kernel stock OEM ini tidak memiliki driver Boeffla Wakelock Blocker. Pemantauan wakeup sources tetap aktif 100%, dan penghematan daya dilakukan via Aggressive Doze.</string>
@@ -547,7 +547,7 @@
     <string name="legacy_ui_0c7694e7af7a4c" formatted="false">Preset Rekomendasi Virtual Memory</string>
     <string name="legacy_ui_11b5f816cdce7e" formatted="false">Prioritas (Nice)</string>
     <string name="legacy_ui_936aefa4ab2f22" formatted="false">Prioritas Frekuensi Minimum (Top-App Boost)</string>
-    <string name="legacy_ui_5cf46598b6e8a7" formatted="false">Production Game Driver (AOSP)</string>
+    <string name="legacy_ui_5cf46598b6e8a7" formatted="false">Driver Game Produksi (AOSP)</string>
     <string name="legacy_ui_6bbc83c0c44dbe" formatted="false">Profil Performa Kernel</string>
     <string name="legacy_ui_9086fc68a23c65" formatted="false">Profil Terakhir:</string>
     <string name="legacy_ui_78aef2f65580d6" formatted="false">Profil dasar Extreme</string>
@@ -670,7 +670,7 @@
     <string name="legacy_ui_b24985aed62433" formatted="false">ANGLE Vulkan</string>
     <string name="legacy_ui_6ef0e30638ab3b" formatted="false">API OPENGL ES</string>
     <string name="legacy_ui_2b23b5fa2166da" formatted="false">API VULKAN</string>
-    <string name="legacy_ui_c3c4c57865ff2f" formatted="false">ARM PLL Hardware Power-Down</string>
+    <string name="legacy_ui_c3c4c57865ff2f" formatted="false">Penghematan Daya Hardware ARM PLL</string>
     <string name="legacy_ui_5fda56e3db9e53" formatted="false">ARMv8.2-A</string>
     <string name="legacy_ui_09febade9331ae" formatted="false">ARSITEKTUR SOC</string>
     <string name="legacy_ui_2ae8c06530843c" formatted="false">Abaikan pembatasan pwrlevel &amp; throttling termal driver KGSL Qualcomm</string>
@@ -712,7 +712,7 @@
     <string name="legacy_ui_d6867f5640c7fc" formatted="false">Buat Backup Boot Baru</string>
     <string name="legacy_ui_4478bc7de67a4a" formatted="false">Buka Profil Kustom</string>
     <string name="legacy_ui_a24bb342267faa" formatted="false">Bypass Baterai</string>
-    <string name="legacy_ui_ea98f60ff40d78" formatted="false">Bypass GPU Thermal Throttling</string>
+    <string name="legacy_ui_ea98f60ff40d78" formatted="false">Bypass Pembatasan Termal GPU</string>
     <string name="legacy_ui_8e9c95bf445d90" formatted="false">Bypass SurfaceFlinger Backpressure</string>
     <string name="legacy_ui_51843d0426d9a9" formatted="false">C-States</string>
     <string name="legacy_ui_88f358aa4720ea" formatted="false">CPU (Prosesor)</string>
@@ -735,10 +735,10 @@
     <string name="legacy_ui_8ea39cf81d0c57" formatted="false">Daftar dipotret saat Monitor dibuka; grafik CPU tetap live</string>
     <string name="legacy_ui_cd847c02ec3f4a" formatted="false">Daftar histori benchmark frame pacing yang tersimpan secara lokal</string>
     <string name="legacy_ui_f65142bc9c74e5" formatted="false">Daya ke motherboard (0 mA)</string>
-    <string name="legacy_ui_6717f5529455c0" formatted="false">Deep Kernel &amp; System Tunables</string>
+    <string name="legacy_ui_6717f5529455c0" formatted="false">Tunable Kernel &amp; Sistem Mendalam</string>
     <string name="legacy_ui_1fe9e0317f3144" formatted="false">Discharging</string>
     <string name="legacy_ui_973b32667ce77f" formatted="false">Disimpan dari konfigurasi Lynx</string>
-    <string name="legacy_ui_5da3844178cc9f" formatted="false">Display Refresh Rate &amp; Touch</string>
+    <string name="legacy_ui_5da3844178cc9f" formatted="false">Refresh Rate Layar &amp; Sentuh</string>
     <string name="legacy_ui_ef4e9e3f43d29f" formatted="false">Distribusi SurfaceFlinger dan HWUI Canvas</string>
     <string name="legacy_ui_d3bb00f0b01019" formatted="false">Diterapkan langsung ke kernel tanpa restart</string>
     <string name="legacy_ui_ddb9712f719c26" formatted="false">Driver Grafis &amp; HWUI Engine</string>
@@ -754,7 +754,7 @@
     <string name="legacy_ui_45c16378a66ef5" formatted="false">Flash kernel kustom (ZIP) langsung dari sistem. Kernel lama akan otomatis dicadangkan sebelum proses penulisan.</string>
     <string name="legacy_ui_47389b24691e6a" formatted="false">Lynx Engine (In-Game OSD)</string>
     <string name="legacy_ui_1ddf10bdc368c9" formatted="false">Frekuensi Bus Memori &amp; Interkoneksi</string>
-    <string name="legacy_ui_de187d5dfc6800" formatted="false">Full Thermal Bypass (Hardware Safety Dominant)</string>
+    <string name="legacy_ui_de187d5dfc6800" formatted="false">Bypass Termal Penuh (Keamanan Hardware Dominan)</string>
     <string name="legacy_ui_655de2e95b8e63" formatted="false">GAMUT &amp; RUANG WARNA</string>
     <string name="legacy_ui_4d1fab2c9edd8f" formatted="false">GPU (Grafis)</string>
     <string name="legacy_ui_0fadfa22881467" formatted="false">Gaming</string>
@@ -782,7 +782,7 @@
     <string name="legacy_ui_eeb014aa80d9b8" formatted="false">KESEHATAN BUFFER FRAME</string>
     <string name="legacy_ui_1ac59ab29d3923" formatted="false">KGSL Memory Bus Always-On</string>
     <string name="legacy_ui_cc27ae0d49b8ea" formatted="false">KONTROL KLUSTER CPU</string>
-    <string name="legacy_ui_ecb41acbd4eff8" formatted="false">KSM — Kernel Memory Merging</string>
+    <string name="legacy_ui_ecb41acbd4eff8" formatted="false">KSM — Penggabungan Memori Kernel</string>
     <string name="legacy_ui_65fdd8c99d040b" formatted="false">Kalibrasi Warna Layar (Universal RGB)</string>
     <string name="legacy_ui_08b7863c781726" formatted="false">Karakteristik fisik panel, resolusi, dan gamut warna</string>
     <string name="legacy_ui_cddfe3ffb4f7da" formatted="false">Katalog &amp; Editor Preset Performa</string>
@@ -791,7 +791,7 @@
     <string name="legacy_ui_50186d1f9cc3ba" formatted="false">Kecepatan refresh layar dinamis, sentuhan touchboost, dan panel</string>
     <string name="legacy_ui_5663420ab034bf" formatted="false">Kembali ke Pusat Tuning</string>
     <string name="legacy_ui_b6ea647a156af9" formatted="false">Kernel Capability Matrix &amp; Node Inspector</string>
-    <string name="legacy_ui_dfc7144003c972" formatted="false">Kernel Printk Silent Mode (Zero Overhead)</string>
+    <string name="legacy_ui_dfc7144003c972" formatted="false">Mode Senyap Printk Kernel (Tanpa Overhead)</string>
     <string name="legacy_ui_cac647e72b86a8" formatted="false">Kernel dmesg Ring Buffer Viewer</string>
     <string name="legacy_ui_01279482df25e7" formatted="false">Keseimbangan cerdas kecepatan dan suhu perangkat</string>
     <string name="legacy_ui_189f46178aaec6" formatted="false">Kluster 1: Performa (2x Cortex-A76)</string>
@@ -815,8 +815,8 @@
     <string name="legacy_ui_bfc160483cb0e2" formatted="false">LOCKED</string>
     <string name="legacy_ui_fba3e2dcfd9f0f" formatted="false">Layar utama perangkat. Diizinkan tuning dengan peringatan stabilitas.</string>
     <string name="legacy_ui_d25f8d1510a838" formatted="false">Level akselerasi driver GED: 0=Mati (Hemat), 1=Normal Boost, 2=Hardcore Boost</string>
-    <string name="legacy_ui_71f877a462792c" formatted="false">Live Benchmark &amp; Hardware Frame Profiler</string>
-    <string name="legacy_ui_84b4a6bf814133" formatted="false">Live Hardware Benchmark &amp; Frame Pacing</string>
+    <string name="legacy_ui_71f877a462792c" formatted="false">Benchmark Langsung &amp; Profiler Frame Hardware</string>
+    <string name="legacy_ui_84b4a6bf814133" formatted="false">Benchmark Hardware Langsung &amp; Frame Pacing</string>
     <string name="legacy_ui_7975f2a611d0a2" formatted="false">Live Stream</string>
     <string name="legacy_ui_772988171935ff" formatted="false">Low-Latency Audio MMAP</string>
     <string name="legacy_ui_ef7e5c6f054db6" formatted="false">Lumpuhkan software throttling • Proteksi silikon &amp; baterai tetap aktif (Phone Cooler Disarankan)</string>
@@ -840,7 +840,7 @@
     <string name="legacy_ui_61ff98848cb850" formatted="false">MediaTek FPSGO Frame Pacing</string>
     <string name="legacy_ui_ff683e5cb4c7d5" formatted="false">Memindai thread render SurfaceFlinger &amp; HWUI...</string>
     <string name="legacy_ui_f04412dd8723d6" formatted="false">Memori Fisik Utama</string>
-    <string name="legacy_ui_da1186f803010d" formatted="false">Memory &amp; Swappiness Cache</string>
+    <string name="legacy_ui_da1186f803010d" formatted="false">Memori &amp; Cache Swappiness</string>
     <string name="legacy_ui_48d7b0f8ca5b29" formatted="false">Menahan frekuensi CPU agar tidak drop di bawah persentase ini saat game aktif</string>
     <string name="legacy_ui_d2a4256ac8e2e5" formatted="false">Menahan frekuensi CPU agar tidak turun di bawah persentase ini saat aplikasi atau game sedang berjalan di foreground.</string>
     <string name="legacy_ui_d868f0e770d430" formatted="false">Menaikkan sensitivitas GPU agar instan melompat ke clock tinggi saat beban naik</string>
@@ -956,7 +956,7 @@
     <string name="legacy_ui_188d1e31a3b6f2" formatted="false">Sinkronisasi Morpher Header Bersamaan</string>
     <string name="legacy_ui_4bfa6d7ea6fb30" formatted="false">Sinkronisasi Thermal Policy Hardware</string>
     <string name="legacy_ui_0267f52f89df1e" formatted="false">Sinkronisasi buffer frame real-time untuk frametime gameplay datar</string>
-    <string name="legacy_ui_c2a099f2f0e21f" formatted="false">Sound Control (Audio Gain Booster)</string>
+    <string name="legacy_ui_c2a099f2f0e21f" formatted="false">Kontrol Suara (Penguat Gain Audio)</string>
     <string name="legacy_ui_91eeb4246a8f5d" formatted="false">Spoofer Terdeteksi</string>
     <string name="legacy_ui_e1abbb50567f09" formatted="false">Status CPU:</string>
     <string name="legacy_ui_042c860cbc8454" formatted="false">Status profil performa aktif Lynx Universal</string>
@@ -991,9 +991,9 @@
     <string name="legacy_ui_4420671513be1b" formatted="false">Trip 58°C • Floor 80% OPP • Kunci Clock Maksimal • Anti-Joyose</string>
     <string name="legacy_ui_5db9d6c9b1ef66" formatted="false">TuningHubTransition</string>
     <string name="legacy_ui_ddb8d357485edb" formatted="false">Uji Coba Animasi Toast (Live Test)</string>
-    <string name="legacy_ui_a1280beea8bd77" formatted="false">Ultra-Low Touch Latency (VSync Early Offset)</string>
+    <string name="legacy_ui_a1280beea8bd77" formatted="false">Latensi Sentuh Ultra-Rendah (VSync Early Offset)</string>
     <string name="legacy_ui_57d46564a86eed" formatted="false">Unmask Semua Shader Cores</string>
-    <string name="legacy_ui_8667fe3ea5622d" formatted="false">VFS Cache Pressure (Reclaim Rate)</string>
+    <string name="legacy_ui_8667fe3ea5622d" formatted="false">Tekanan Cache VFS (Laju Reklaim)</string>
     <string name="legacy_ui_8d1af397169b13" formatted="false">VM Dirty Background Ratio</string>
     <string name="legacy_ui_2a7fbea36fbf40" formatted="false">VM Dirty Expire Time</string>
     <string name="legacy_ui_6dce8fa9ac9201" formatted="false">VM Dirty Ratio (Batas Writeback)</string>
@@ -1002,7 +1002,7 @@
     <string name="legacy_ui_9e02fb2c27ac02" formatted="false">Verifikasi ground truth kernel dan subsistem grafis</string>
     <string name="legacy_ui_b1637d6ca38fbe" formatted="false">Virtual Memory Swappiness</string>
     <string name="legacy_ui_22558ed5931a31" formatted="false">Voltage Control (Undervolting)</string>
-    <string name="legacy_ui_e04bfe6df5e530" formatted="false">Wakelock Blocker &amp; Deep Sleep Audit</string>
+    <string name="legacy_ui_e04bfe6df5e530" formatted="false">Pemblokir Wakelock &amp; Audit Deep Sleep</string>
     <string name="legacy_ui_7d22d33d664eb5" formatted="false">Wi-Fi Ping Stabilizer &amp; FQ-CoDel</string>
     <string name="legacy_ui_fce48fec2d7da4" formatted="false">ZRAM Swap</string>
     <string name="legacy_ui_b4bb58b7242863" formatted="false">battery_soc_ring</string>
@@ -1070,7 +1070,7 @@
     <string name="dynamic_gpu_event_conditions">Kondisi: %1$s MHz • %2$s%% Load • %3$s°C</string>
     <string name="dynamic_recorded_session_history">Riwayat Sesi Rekaman (%1$s/20)</string>
     <string name="dynamic_session_metrics">Metrik Sesi: %1$s</string>
-    <string name="dynamic_session_time_summary">Pukul %1$s • Durasi %2$ss • %3$s Frame</string>
+    <string name="dynamic_session_time_summary">Pukul %1$s • Durasi %2$s s • %3$s Frame</string>
     <string name="dynamic_reset_to_label">Reset ke %1$s</string>
     <string name="dynamic_apply_voltage_offset">Terapkan Offset Voltase (%1$s mV)</string>
     <string name="dynamic_profile_customize_title">Kustomisasi %1$s</string>
@@ -1247,7 +1247,7 @@
     <string name="dynamic_feedback_graphics_rule_saved" formatted="false">Aturan grafis untuk %1$s disimpan</string>
     <string name="dynamic_feedback_color_calibration_enabled" formatted="false">Kalibrasi warna diaktifkan (%1$s)</string>
     <string name="dynamic_feedback_color_profile_applied" formatted="false">Profil warna \'%1$s\' diterapkan</string>
-    <string name="dynamic_feedback_session_saved" formatted="false">Sesi %1$s tersimpan (%2$ss, %3$s frames)</string>
+    <string name="dynamic_feedback_session_saved" formatted="false">Sesi %1$s tersimpan (%2$s s, %3$s frame)</string>
     <string name="dynamic_feedback_report_exported" formatted="false">Laporan berhasil diekspor ke: %1$s</string>
     <string name="dynamic_feedback_kernel_profile_saved" formatted="false">Profil %1$s tersimpan</string>
     <string name="dynamic_feedback_kernel_profile_apply_failed" formatted="false">Profil dasar %1$s gagal diterapkan. Mengembalikan ke mode %2$s.</string>
@@ -1290,14 +1290,14 @@
     <string name="dynamic_feedback_vm_dirty_ratio" formatted="false">VM Dirty Ratio diatur ke %1$s%%</string>
     <string name="dynamic_feedback_vm_dirty_background" formatted="false">VM Dirty Background: %1$s%%</string>
     <string name="dynamic_feedback_vfs_cache_pressure" formatted="false">VFS Cache Pressure diatur ke %1$s</string>
-    <string name="dynamic_feedback_vm_expire_time" formatted="false">VM Expire Time: %1$ss</string>
-    <string name="dynamic_feedback_vm_writeback_interval" formatted="false">VM Writeback Interval: %1$ss</string>
-    <string name="dynamic_feedback_vm_stat_interval" formatted="false">VM Stat Interval: %1$ss</string>
+    <string name="dynamic_feedback_vm_expire_time" formatted="false">VM Expire Time: %1$s s</string>
+    <string name="dynamic_feedback_vm_writeback_interval" formatted="false">VM Writeback Interval: %1$s s</string>
+    <string name="dynamic_feedback_vm_stat_interval" formatted="false">VM Stat Interval: %1$s s</string>
     <string name="dynamic_feedback_vm_preset_applied" formatted="false">Preset VM \'%1$s\' berhasil diterapkan</string>
     <string name="dynamic_feedback_vm_preset_failed" formatted="false">Gagal menerapkan preset VM \'%1$s\'</string>
-    <string name="dynamic_feedback_refresh_rate_set" formatted="false">Refresh rate diatur ke %1$sHz</string>
+    <string name="dynamic_feedback_refresh_rate_set" formatted="false">Refresh rate diatur ke %1$s Hz</string>
     <string name="dynamic_feedback_soc_engine_set" formatted="false">Engine SoC diubah ke: %1$s</string>
-    <string name="dynamic_feedback_voltage_offset" formatted="false">Offset voltase %1$smV diaplikasikan</string>
+    <string name="dynamic_feedback_voltage_offset" formatted="false">Offset voltase %1$s mV diaplikasikan</string>
     <string name="dynamic_feedback_entropy_threshold" formatted="false">Threshold entropi disimpan (%1$s / %2$s)</string>
     <string name="dynamic_feedback_selinux_mode" formatted="false">SELinux diubah ke %1$s</string>
     <string name="dynamic_feedback_adb_port_locked" formatted="false">Port ADB berhasil dikunci ke %1$s</string>
@@ -1313,7 +1313,7 @@
     <string name="dynamic_kernel_compatibility_score" formatted="false">Skor Kompatibilitas Kernel: %1$s%%</string>
     <string name="dynamic_thermal_sensor_count" formatted="false">%1$s Sensor Thermal Hardware Aktif</string>
     <string name="dynamic_top_wakeup_source_count" formatted="false">Sumber Wakeup Tertinggi (%1$s)</string>
-    <string name="dynamic_wakeup_count" formatted="false">%1$sx bangun</string>
+    <string name="dynamic_wakeup_count" formatted="false">%1$s kali bangun</string>
     <string name="dynamic_script_library_count" formatted="false">Pustaka Skrip Kernel &amp; Sistem (%1$s)</string>
     <string name="dynamic_tunable_active_value" formatted="false">Aktif: %1$s</string>
     <string name="dynamic_tunable_min_value" formatted="false">Min: %1$s</string>
@@ -1504,7 +1504,7 @@
     <string name="legacy_ui_a30bae895ed560" formatted="false">Persentase maksimal RAM yang menampung dirty data sebelum kernel memaksa proses menulis ke storage.</string>
     <string name="legacy_ui_f3c3b80be8ad46" formatted="false">Daya &amp; Termal</string>
     <string name="legacy_ui_ae7fb8868c0c01" formatted="false">Antrean Kerja Hemat Daya</string>
-    <string name="legacy_ui_ac6a795b58e69f" formatted="false">Power-Thermal Prediction On Demand CPU policy.</string>
+    <string name="legacy_ui_ac6a795b58e69f" formatted="false">Kebijakan CPU On-Demand prediksi daya &amp; termal.</string>
     <string name="legacy_ui_bd8135e57c11db" formatted="false">Profil mode daya GPU MediaTek driver.</string>
     <string name="legacy_ui_86419538e852fb" formatted="false">Proteksi termal charging berbasis standar baterai JEITA.</string>
     <string name="legacy_ui_f796d0f5531542" formatted="false">Protokol fast charging MediaTek Pump Express.</string>
@@ -2461,7 +2461,7 @@
     <string name="hud_cockpit_power_title">Daya &amp; Efisiensi Baterai</string>
     <string name="hud_cockpit_mem_temp_title">Memori RAM &amp; Termal Hardware</string>
     <string name="hud_info_fps_title">Stabilitas FPS &amp; Frame Time</string>
-    <string name="hud_info_fps_desc">Memantau kelancaran frame per detik (FPS), variasi waktu render (frame time jitter), dan persentil 1% Low secara real-time. Grafik frame time yang datar dan FPS yang stabil menjamin visual game berjalan mulus tanpa stuttering.</string>
+    <string name="hud_info_fps_desc" formatted="false">Memantau kelancaran frame per detik (FPS), variasi waktu render (frame time jitter), dan persentil 1% Low secara real-time. Grafik frame time yang datar dan FPS yang stabil menjamin visual game berjalan mulus tanpa stuttering.</string>
     <string name="hud_info_cpu_title">Kluster Komputasi CPU &amp; GPU</string>
     <string name="hud_info_cpu_desc">Menampilkan utilisasi beban CPU dan frekuensi dinamis per kluster inti (LITTLE untuk efisiensi daya, BIG/Prime untuk performa tinggi). Governor kernel secara cerdas menyesuaikan clock frekuensi secara real-time.</string>
     <string name="hud_info_gpu_title">Akselerasi Grafis (GPU)</string>
@@ -2475,7 +2475,7 @@
     <string name="hud_cockpit_idle">IDLE</string>
     <string name="hud_cockpit_load">LOAD</string>
     <string name="hud_cockpit_avg">Rata-rata</string>
-    <string name="hud_cockpit_low">1% Low</string>
+    <string name="hud_cockpit_low" formatted="false">1% Low</string>
     <string name="hud_cockpit_target">Target</string>
     <string name="hud_cockpit_frametime">Frame Time</string>
     <string name="hud_cockpit_bypass_active">Bypass Aktif</string>
@@ -2492,7 +2492,7 @@
     <string name="hud_subpage_refresh_rate">Refresh Rate Layar</string>
     <string name="hud_subpage_collector_latency">Latensi Daemon</string>
     <string name="hud_subpage_pacing_title">Stabilitas &amp; Ritme Render</string>
-    <string name="hud_subpage_edu_fps_title">Panduan Stabilitas Frame (1% Low)</string>
+    <string name="hud_subpage_edu_fps_title" formatted="false">Panduan Stabilitas Frame (1% Low)</string>
     <string name="hud_subpage_edu_cpu_title">Panduan Kluster CPU &amp; Akselerasi GPU</string>
     <string name="hud_subpage_edu_power_title">Panduan Manajemen Daya Baterai</string>
     <string name="hud_subpage_edu_mem_title">Panduan Memori ZRAM &amp; Sensor Termal</string>
@@ -2593,7 +2593,7 @@
     <string name="panel_hw_esd_section_title">Interval Polling ESD Display</string>
     <string name="panel_hw_esd_section_sub">Perpanjang interval untuk memangkas micro-jank pengecekan register 0x0A, atau Jeda saat gaming</string>
     <string name="panel_hw_esd_val_paused">Dijeda (0 ms)</string>
-    <string name="panel_hw_esd_val_seconds">%1$d dtk (%2$d ms)</string>
+    <string name="panel_hw_esd_val_seconds">%1$d s (%2$d ms)</string>
     <string name="panel_hw_esd_preset_pause">Jeda</string>
     <string name="panel_hw_esd_preset_5s">5dtk Pabrik</string>
     <string name="panel_hw_esd_preset_15s">15dtk Arise</string>
@@ -3087,7 +3087,7 @@
     <string name="legacy_ext_4fea65892f84ce">Disk Writeback &amp; Dirty Pages (Tunda Tulis)</string>
     <string name="legacy_ext_35966110823507">Disk dikelola MountX. Aktifkan Override Lanjutan terlebih dahulu untuk mengubah dari Lynx.</string>
     <string name="legacy_ext_708880c9a3a059">Disk target dikunci kembali dan dikembalikan ke MountX</string>
-    <string name="legacy_ext_ccd4badd0f55b9">Display refresh rate restored to OEM/Auto baseline.</string>
+    <string name="legacy_ext_ccd4badd0f55b9">Refresh rate layar dipulihkan ke baseline OEM/Otomatis.</string>
     <string name="legacy_ext_9b04785df8cda9">Ditemukan log ramoops/last_kmsg di pstore. Periksa dmesg untuk analisis.</string>
     <string name="legacy_ext_db44f74cec0700">Dock tersembunyi di sisi layar</string>
     <string name="legacy_ext_5a324a2ce8f5f7">Download selesai (server kustom menolak Upload POST)</string>
@@ -3306,7 +3306,7 @@
     <string name="legacy_ext_6c9c23db866726">Hening total — tanpa notifikasi atau pop-up visual</string>
     <string name="legacy_ext_c2ded498c23818">Hi-Res 990 kbps (Audio Quality)</string>
     <string name="legacy_ext_038fb98f65488a">Hi-Res Audio</string>
-    <string name="legacy_ext_0597c7ca289565">High-Performance Class-AB DAC Mode</string>
+    <string name="legacy_ext_0597c7ca289565">Mode DAC Kelas-AB Performa Tinggi</string>
     <string name="legacy_ext_f92e0b2e23c11e">Host target tidak merespons ICMP saat uji latensi</string>
     <string name="legacy_ext_d8d163f7eb8bfc">Hostname Kosong</string>
     <string name="legacy_ext_24f7224ff76480">Hubungkan charger dan mulai pengujian lab</string>
@@ -3527,7 +3527,7 @@
     <string name="legacy_ext_0f784ef2c1e199">Limit Arus ~1.0A</string>
     <string name="legacy_ext_a47a57a781bf65">"Live Latensi: "</string>
     <string name="legacy_ext_9c7224b43aaea1">Live bind mount dibatalkan. Daemon kembali ke konfigurasi normal.</string>
-    <string name="legacy_ext_c922fd5f23d293">Low-Latency Gaming Audio (MMAP)</string>
+    <string name="legacy_ext_c922fd5f23d293">Audio Gaming Latensi Rendah (MMAP)</string>
     <string name="legacy_ext_1213f9e49a1f4a">Lynx mengunci pengubahan otomatis agar pengaturan I/O MountX tidak tertimpa. Anda tetap bisa membuka override manual jika ingin menguji dari Lynx.</string>
     <string name="legacy_ext_f2d5fcb1a79e4a">Lynx: Mode Seimbang</string>
     <string name="legacy_ext_b5d231b2cb0341">MANAJEMEN PENYIMPANAN</string>
@@ -4057,7 +4057,7 @@
     <string name="legacy_ext_15cd9ba68a26a2">Qdisc &amp; RPS dikembalikan ke baseline</string>
     <string name="legacy_ext_15f02832c3cd56">Qualcomm Fluence Dual-Mic diaktifkan kembali</string>
     <string name="legacy_ext_664bd77bc978fb">Qualcomm aptX Adaptive R2.2 &amp; TWS+ Low-Latency Mode diaktifkan</string>
-    <string name="legacy_ext_4776e99f834f5e">Quick Audio Profile (1-Tap Preset)</string>
+    <string name="legacy_ext_4776e99f834f5e">Profil Audio Cepat (Preset 1-Ketuk)</string>
     <string name="legacy_ext_df4db7fa6f1d94">REKAMAN TERSIMPAN</string>
     <string name="legacy_ext_299fb6e9f7f1d3">RESOLUSI VIDEO</string>
     <string name="legacy_ext_892eb774d522a3">RESPON DAYA &amp; GUBERNUR</string>
@@ -4171,7 +4171,7 @@
     <string name="legacy_ext_0231b384711b5b">Salin profil aktif, SoC, versi modul &amp; status sistem ke papan klip</string>
     <string name="legacy_ext_3005eed9c3be90">Salin ringkasan daya, tegangan &amp; audit kapasitas ke clipboard (format Markdown rapi)</string>
     <string name="legacy_ext_201727e2b94a52">Samsung Exynos MFC Video Engine</string>
-    <string name="legacy_ext_db34597c53c13f">Samsung Store Mode Bypass</string>
+    <string name="legacy_ext_db34597c53c13f">Bypass Mode Toko Samsung</string>
     <string name="legacy_ext_2d53cdf8ff56a1">Sangat Baik — Stabilitas Tinggi</string>
     <string name="legacy_ext_31454964b0c0b2">Sangat Kuat</string>
     <string name="legacy_ext_1ea0f5ad5575f0" formatted="false">Sangat Sehat (Sisa 90–100%)</string>
@@ -4291,7 +4291,7 @@
     <string name="legacy_ext_73fab68202c60e">Socket Buffers dipulihkan ke baseline OEM</string>
     <string name="legacy_ext_4005f170102e2f">Software throttling OEM dinonaktifkan untuk menjaga stabilitas FPS. Batas proteksi termal silikon kernel dan cutoff pengisian daya tetap aktif menjaga hardware.</string>
     <string name="legacy_ext_98b7abf55c878c">Software throttling dinonaktifkan • Proteksi silikon &amp; baterai aktif</string>
-    <string name="legacy_ext_424edf2b8c5459">Sound &amp; Audio DAC</string>
+    <string name="legacy_ext_424edf2b8c5459">Suara &amp; DAC Audio</string>
     <string name="legacy_ext_8ed33634614203">SoundFX &amp; Audio Effects Offload dinonaktifkan (ro.audio.ignore_effects=true)</string>
     <string name="legacy_ext_b3f6723db10df3">SoundFX &amp; Audio Effects dikembalikan ke standar</string>
     <string name="legacy_ext_d563cc698c9f2b">SoundVolume Effect Listener diaktifkan kembali</string>
@@ -4355,7 +4355,7 @@
     <string name="legacy_ext_5b532fd69a4ab5">Susunan Inti &amp; ISA</string>
     <string name="legacy_ext_8e6281afc081b5">Swap ZRAM dimatikan (0 GB); halaman swap aktif akan dipindahkan ke RAM.</string>
     <string name="legacy_ext_dd6c4291891406">System Bluetooth Audio HAL (GSI A2DP Fix) diaktifkan &amp; AudioServer dimuat ulang</string>
-    <string name="legacy_ext_acb8a0c3dca288">System Bluetooth Audio HAL (GSI A2DP)</string>
+    <string name="legacy_ext_acb8a0c3dca288">Audio HAL Bluetooth Sistem (GSI A2DP)</string>
     <string name="legacy_ext_dd27733deae606">System Bluetooth Audio HAL dikembalikan ke Vendor HAL</string>
     <string name="legacy_ext_aa6ca2d36ad523">System Property Status</string>
     <string name="legacy_ext_bfc7a635988f78">TCP Fast Open dipulihkan ke baseline OEM</string>
@@ -4418,7 +4418,7 @@
     <string name="legacy_ext_cadb5cebb3efb6">Thermal Stabil</string>
     <string name="legacy_ext_6716fb38481458" formatted="false">Thermal Throttling Aktif (Suhu %.1f°C memicu penurunan clock GPU)</string>
     <string name="legacy_ext_20965ca65b4b7a">Thermal governor mengatur clock dinamis sesuai kurva OPP secara otomatis.</string>
-    <string name="legacy_ext_eb5601c4516bf8">Thermal mode restored to OEM Baseline / Balanced.</string>
+    <string name="legacy_ext_eb5601c4516bf8">Mode termal dipulihkan ke Baseline OEM / Seimbang.</string>
     <string name="legacy_ext_6e2d8e40926666">Thread kernel kgsl_worker diprioritaskan di atas background tasks saat render frame berat.</string>
     <string name="legacy_ext_01cb2952b177b5">Throughput bandwidth tinggi</string>
     <string name="legacy_ext_d08d05700a88a8">Tidak Ada Hasil</string>
@@ -4673,7 +4673,6 @@
     <string name="dynamic_ext_44999b65e404e0">HWUI Texture Cache diatur ke %1$sMB — restart app untuk efek penuh</string>
     <string name="dynamic_ext_383f40b74e5eb1">Cache pagecache, dentries &amp; inodes berhasil dibersihkan (%1$sms).</string>
     <string name="dynamic_ext_a6111e696c9234">Kapasitas data yang disiapkan lebih awal saat membaca file (%1$s)</string>
-    <string name="dynamic_ext_412575761e6ec7">if [ -x \'%1$s\' ]; then \'%2$s\' charging mode %3$s %4$s &amp;&amp; echo ok; fi</string>
     <string name="dynamic_ext_a31c5f7136b234">⚠️ Peringatan: Auto-backup gagal (%1$s). Melanjutkan penulisan...</string>
     <string name="dynamic_ext_7d2b164800f9d6">Arsitektur %1$s tidak mendukung konfigurasi file thermal vendor.</string>
     <string name="dynamic_ext_8f53080630f47c">Kompaksi memori fisik (RAM compaction) berhasil dipicu (%1$sms).</string>
@@ -5385,15 +5384,14 @@
     <string name="legacy_ext2_24eb98299a19a0">⚡ Optimalkan Storage (FSTRIM)</string>
     <string name="legacy_ext2_c3d85b4dfa2344">✓ Sukses (Exit: 0)</string>
     <string name="legacy_ext2_2790450c183168">⭐ REKOMENDASI LYNX</string>
-    <string name="dynamic_ext2_75e1908dc26048">"MTU %1$s • Antrean %2$s RX / %3$s TX • RPS ${if (iface.rpsWritable) "</string>
-    <string name="dynamic_ext2_4aebf83c2c0d1e">"Catatan pengujian sesi #%1$s (%2$s, ${String.format(Locale.US, "</string>
+    <string name="dynamic_ext2_75e1908dc26048">MTU %1$s • Antrean %2$s RX / %3$s TX • RPS %4$s</string>
+    <string name="dynamic_ext2_4aebf83c2c0d1e">Catatan sesi #%1$s (%2$s, %3$s FPS, %4$s) akan dihapus permanen.</string>
     <string name="dynamic_ext2_84cacdda375d83">Blok %1$s dikelola MountX. Aktifkan Override terlebih dahulu.</string>
     <string name="dynamic_ext2_020ddf54b333d7">Setelah pembersihan, MemAvailable naik +%1$s MB sementara.</string>
-    <string name="dynamic_ext2_e0cd2cd6697510">"Kalibrasi Sel Baterai: %1$sx (${if (multiplier == 2) "</string>
-    <string name="dynamic_ext2_ea493da6b0e083">"Rentang %1$s – %2$s${if (tunable.unit.isNotEmpty()) "</string>
-    <string name="dynamic_ext2_8592034b389c51">" } }}) saat ini dikelola aktif oleh MountX (%1$s)."</string>
-    <string name="dynamic_ext2_28fba4cefbae12">, s.averageFps)} FPS, %1$s) akan dihapus permanen.</string>
-    <string name="dynamic_ext2_d146bdf58f7a46">" else formatZramGb(stagedZramMb)} (aktif: %1$s)"</string>
+    <string name="dynamic_ext2_e0cd2cd6697510">Kalibrasi Sel Baterai: %1$sx (%2$s)</string>
+    <string name="dynamic_ext2_ea493da6b0e083">Rentang %1$s – %2$s</string>
+    <string name="dynamic_ext2_8592034b389c51">Disk target (%1$s) saat ini dikelola aktif oleh MountX (%2$s).</string>
+    <string name="dynamic_ext2_d146bdf58f7a46">Target baru: %1$s (aktif: %2$s)</string>
     <string name="dynamic_ext2_0e8234b5c17697">EGL Multi-File Shader Cache (%1$sMB) diaktifkan</string>
     <string name="dynamic_ext2_946322af448814">Kapasitas Desain: %1$s mAh • Aktual: %2$s mAh</string>
     <string name="dynamic_ext2_319d492466aa6c">• Setting MountX: RA %1$s KB | Scheduler %2$s</string>
@@ -5401,12 +5399,12 @@
     <string name="dynamic_ext2_b5c6020ff7707a">Bias Kapasitas Tugas: Little %1$s / Big %2$s</string>
     <string name="dynamic_ext2_029b56dd408e7e">Parameter KSM disimpan (%1$s hal • %2$s ms)</string>
     <string name="dynamic_ext2_30fa2841209b90">Masukkan angka valid antara %1$s – %2$s%3$s</string>
-    <string name="dynamic_ext2_24bc07f120c8ee">"Progres: %1$s%% → %2$s%% (${if (delta &gt;= 0) "</string>
+    <string name="dynamic_ext2_24bc07f120c8ee">Progres: %1$s%% → %2$s%% (%3$s%%)</string>
     <string name="dynamic_ext2_95a67f90187107">Pustaka Skrip Kernel &amp; Otomatisasi (%1$s)</string>
     <string name="dynamic_ext2_2f61e866acd817">Ambang entropi disimpan (%1$s / %2$s bit)</string>
     <string name="dynamic_ext2_1941801f3b718c">Refresh Rate Terkunci • %1$sHz Konsisten</string>
     <string name="dynamic_ext2_79f4118cfa5537">Buka Katalog DNS (%1$s Server) &amp; Custom</string>
-    <string name="dynamic_ext2_4617c8ca13a4fd">"Header Magic: \'%1$s\' (${if (isMagicOk) "</string>
+    <string name="dynamic_ext2_4617c8ca13a4fd">Header Magic: \'%1$s\' (%2$s)</string>
     <string name="dynamic_ext2_5631f0c5c05df8">Masukkan angka antara %1$s dan %2$s %3$s</string>
     <string name="dynamic_ext2_29744fecebb2db">Awal siklus: %1$s • Terkuras: %2$s mAh</string>
     <string name="dynamic_ext2_df9855eff48e43">Perlindungan Throttling Vendor (%1$s)</string>
@@ -5420,14 +5418,14 @@
     <string name="dynamic_ext2_a9f774c9cf0b23">Kernel menolak qdisc \'%1$s\'</string>
     <string name="dynamic_ext2_a4eac01d060d2e">Usia pakai sel &gt;100%% (%1$s)</string>
     <string name="dynamic_ext2_0984f73dbd0de0">%1$s (Terkunci oleh Kernel)</string>
-    <string name="dynamic_ext2_970183c2812e04">Berkas cadangan \'%1$s\' (${</string>
+    <string name="dynamic_ext2_970183c2812e04">Berkas cadangan \'%1$s\' (%2$s MB) akan dihapus permanen dari penyimpanan.</string>
     <string name="dynamic_ext2_0d56acef8557f5">Ciutkan Tabel (%1$s Level)</string>
     <string name="dynamic_ext2_e92df560665977">Terapkan ZRAM (%1$s • %2$s)</string>
     <string name="dynamic_ext2_ec697266bdbdca">Capaian Milestone (%1$s)</string>
     <string name="dynamic_ext2_c5236dda6657c8">Kapasitas Antrean (%1$s)</string>
     <string name="dynamic_ext2_1d6e081eae9d69">Saturasi Hardware: %1$s</string>
     <string name="dynamic_ext2_7d27db8d9fa1a6">%1$s–%2$s req (Campuran)</string>
-    <string name="dynamic_ext2_a42f0b25d20c29">DNS tercepat: %1$s (${</string>
+    <string name="dynamic_ext2_a42f0b25d20c29">DNS tercepat: %1$s (%2$s ms)</string>
     <string name="dynamic_ext2_ee1d0b132d38f0">Kesehatan Kernel: %1$s</string>
     <string name="dynamic_ext2_1786aed7312032">Kontras Hardware: %1$s</string>
     <string name="dynamic_ext2_11739644809b71">Sehat (Sisa %1$s–%2$s%%)</string>
@@ -5545,7 +5543,7 @@
     <string name="legacy_deep_45138734beee8b">• Rekaman otomatis dipecah menjadi beberapa segmen jika batas waktu 3 menit tercapai (pembatasan AOSP).\n• Rekaman yang dihentikan mendadak saat game force-close akan secara otomatis dipulihkan saat Lynx Companion dibuka kembali.</string>
     <string name="legacy_deep_3bd477e483400d" formatted="false">• Seimbang (16-40%): Menghilangkan touch latency &amp; stutter animasi.\n</string>
     <string name="legacy_deep_e595320d5b14b2">🛡️ Memverifikasi integritas dan batasan ukuran...</string>
-    <string name="dynamic_deep_65b96ad8b7aed4">, current.peakWatt)}W (%1$s mA). Total Terserap: %2$s mAh.</string>
+    <string name="dynamic_deep_65b96ad8b7aed4">Sesi Selesai: %1$s%% → %2$s%% (%3$s%%) dalam %4$s. Daya Puncak: %5$sW (%6$s mA). Total Terserap: %7$s mAh.</string>
     <string name="dynamic_deep_6e0217d634f08d">- **Kapasitas Fisik Nyata (Kernel Fuel Gauge)**: %1$s mAh</string>
     <string name="dynamic_deep_8980f8dcd33835">Telah melewati %1$s siklus pengisian</string>
     <string name="dynamic_deep_fa91084365e424">Kernel melaporkan kesehatan: %1$s</string>

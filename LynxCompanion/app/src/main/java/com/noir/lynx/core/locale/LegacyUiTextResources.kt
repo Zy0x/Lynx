@@ -34,7 +34,6 @@ private fun putLegacyUiChunk0(target: MutableMap<String, Int>) {
     target["0 = Nonaktif saat gaming (latensi konsisten), 1 = Hemat baterai"] = R.string.legacy_ui_5073908655329f
     target["0 = Nonaktif saat gaming (performa maksimal), 1 = Hemat baterai"] = R.string.legacy_ui_bfc0626d48228d
     target["0 atau 3 untuk mengurangi CPU overhead"] = R.string.legacy_ui_1d20ac70db63db
-    target["0 • Mati"] = R.string.legacy_ui_4913ab108c476d
     target["0% (Std)"] = R.string.legacy_ui_3d9b76a6219729
     target["0.1% LOW FPS"] = R.string.legacy_ui_daf4a2d0387050
     target["1 - Aktif"] = R.string.legacy_ui_9b1b895e923eda
@@ -50,7 +49,6 @@ private fun putLegacyUiChunk0(target: MutableMap<String, Int>) {
     target["1 atau 2 untuk gaming kompetitif"] = R.string.legacy_ui_e3720d423016dd
     target["1 atau 2 untuk mengurangi packet drop pada game online"] = R.string.legacy_ui_f916a76366b96b
     target["1 • Normal"] = R.string.legacy_ui_fb06db6a048c20
-    target["1 • Rendah"] = R.string.legacy_ui_66a576f78cb09c
     target["1% LOW FPS"] = R.string.legacy_ui_81d15aa18fa325
     target["100% Akurat Kernel"] = R.string.legacy_ui_5a27cb0237fde3
     target["128-512 KB optimal untuk game & aplikasi"] = R.string.legacy_ui_e5367483e57550
@@ -61,8 +59,6 @@ private fun putLegacyUiChunk0(target: MutableMap<String, Int>) {
     target["2 - Penuh (Default OEM)"] = R.string.legacy_ui_512b697295d2af
     target["2 - Server Only"] = R.string.legacy_ui_1c8852bfa5ca24
     target["2 - Sport"] = R.string.legacy_ui_6e0284e2ee1d1a
-    target["2 • Ekstrem"] = R.string.legacy_ui_11a3c167089b11
-    target["2 • Sedang"] = R.string.legacy_ui_96b52df072290a
     target["3 (Turbo Boost) untuk frame rate stabil"] = R.string.legacy_ui_2b4c457caeddac
     target["3 - Hanya Error Kritis"] = R.string.legacy_ui_eb547be203345b
     target["3 - Keduanya (Client & Server)"] = R.string.legacy_ui_21a74181b37d19
@@ -195,7 +191,6 @@ private fun putLegacyUiChunk0(target: MutableMap<String, Int>) {
     target["Batas utilitas minimum penjadwal task CPU (Uclamp). Nilai lebih tinggi memaksa CPU berjalan pada frekuensi lebih tinggi."] = R.string.legacy_ui_69f28690073128
     target["Batas utilitas minimum universal untuk seluruh task penjadwal kernel."] = R.string.legacy_ui_d473d838fa5f6a
     target["Batas waktu eksekusi minimum sebelum sebuah task CPU dapat di-preempt oleh task lain."] = R.string.legacy_ui_0d8ff3cfcfc3a6
-    target["Baterai"] = R.string.legacy_ui_8ac27c7c7a9aac
     target["Battery Guard"] = R.string.legacy_ui_2ba5d6c74e9ab0
     target["Beban Komputasi GPU"] = R.string.legacy_ui_7ef17ae0476f67
     target["Beban Sistem Total"] = R.string.legacy_ui_9a92110efb7fbc
@@ -438,12 +433,10 @@ private fun putLegacyUiChunk0(target: MutableMap<String, Int>) {
     target["Gaming"] = R.string.legacy_ui_0fadfa22881467
     target["Gaming & Emulator: 262144 s/d 1048576"] = R.string.legacy_ui_06fb4d8fe7b5a0
     target["Gaming: 'bbr' atau 'cubic' untuk ping terendah"] = R.string.legacy_ui_7f46edce571949
-    target["Gaming: 0-500 µs (respon instan), Baterai: 1000 µs"] = R.string.legacy_ui_d50ff093103909
     target["Gaming: 100-200"] = R.string.legacy_ui_3a063a7e0e574d
     target["Gaming: 1000000-2000000 ns"] = R.string.legacy_ui_8cbeb953516a1a
     target["Gaming: 1000000-3000000 ns"] = R.string.legacy_ui_350a69ae56aaf0
     target["Gaming: 20-50% untuk respon clock GPU instan"] = R.string.legacy_ui_8d08c465c4052c
-    target["Gaming: 20000-40000 µs (tahan clock tinggi), Baterai: 5000 µs"] = R.string.legacy_ui_6146eac5b314bf
     target["Gaming: 24576 - 65536 KB untuk menghindari freeze mendadak"] = R.string.legacy_ui_f16d02a3aa0c1e
     target["Gaming: 300-600, Baterai: 0"] = R.string.legacy_ui_5c21eb05039fb4
     target["Gaming: 300-600, Normal: 0"] = R.string.legacy_ui_95728ebadb06be
@@ -619,7 +612,6 @@ private fun putLegacyUiChunk0(target: MutableMap<String, Int>) {
     target["LIVE BENCHMARK STUDIO"] = R.string.legacy_ui_bcc82bea8c8410
     target["LIVE PRECISION"] = R.string.legacy_ui_e169522d058357
     target["LMK Minfree & Entropy Tuner"] = R.string.legacy_ui_e7fc8c74ef76b9
-    target["LMK tidak didukung — kernel ini menggunakan LMKD userspace"] = R.string.legacy_ui_e044623497bfbc
     target["LMK — Low Memory Killer"] = R.string.legacy_ui_45b3ae4638a29e
     target["LOCKED"] = R.string.legacy_ui_bfc160483cb0e2
     target["LOG EKSEKUSI TERAKHIR:"] = R.string.legacy_ui_853a5e48e1c83a
@@ -725,7 +717,6 @@ private fun putLegacyUiChunk0(target: MutableMap<String, Int>) {
     target["Mengatur kebijakan bandwidth interkoneksi antara GPU Adreno dan RAM LPDDR"] = R.string.legacy_ui_7db77a9dbe12e7
     target["Mengerti"] = R.string.legacy_ui_662f5fa229a91d
     target["Menggabungkan perlindungan plafon frekuensi silikon secara menyeluruh: menonaktifkan Dynamic Low Power Throttling (PPM_POLICY_DLPT [2]), Power Throttling baterai lemah (PPM_POLICY_PWR_THRO [3]), Force Limit [5], CPU Ceiling Frequency Protection (/proc/perfmgr/boost_ctrl/cpu_ctrl/cfp_enable), Syslimiter, dan pembatas arus puncak Imax, sekaligus mengaktifkan SYS_BOOST [9]."] = R.string.legacy_ui_ad3e48a261ce0b
-    target["Menggunakan daya baterai"] = R.string.legacy_ui_47216f64453609
     target["Menginisialisasi Kernel Root Engine..."] = R.string.legacy_ui_d5494ad46f2986
     target["Mengontrol integrasi sensor suhu terhadap tabel frekuensi di tiga titik kernel sekaligus: PPM_POLICY_THERMAL [4], EARA Thermal AI (/sys/kernel/eara_thermal/enable), serta batas suhu CPU pada FPSGO (/sys/kernel/fpsgo/fbt/thrm_limit_cpu)."] = R.string.legacy_ui_ab46a155f58d1c
     target["Mengontrol modul pembatas suhu kernel Qualcomm secara langsung (/sys/module/msm_thermal/parameters/enabled [Y/N], /sys/module/msm_thermal/core_control/enabled [1/0], dan /sys/module/msm_thermal/vdd_restriction/enabled)."] = R.string.legacy_ui_03686dcc0eb5b2
@@ -751,7 +742,6 @@ private fun putLegacyUiChunk0(target: MutableMap<String, Int>) {
     target["Mode Ekstrem akan mengunci seluruh core CPU pada frekuensi clock tertinggi dan menonaktifkan idle downclock. Suhu baterai dan SoC akan meningkat cepat. Disarankan menggunakan pendingin eksternal (phone cooler). Apakah Anda yakin?"] = R.string.legacy_ui_ffedeb36596ad6
     target["Mode Ekstrem aktif: Seluruh core terkunci pada frekuensi puncak 100% tanpa batas daya OEM. Disarankan memakai cooler eksternal."] = R.string.legacy_ui_6d4981952176a7
     target["Mode Extreme mengunci CPU & GPU pada frekuensi maksimum mutlak dan menonaktifkan "] = R.string.legacy_ui_078b1d2b0e4c9f
-    target["Mode Extreme — Peringatan Bahaya"] = R.string.legacy_ui_dd3bf35370433e
     target["Mode Hardware Safety Dominant: Seluruh software throttling OEM dinonaktifkan. Proteksi kritis baterai (cutoff 45°C) & PMIC tetap aktif. Gunakan pendingin eksternal saat gaming berat!"] = R.string.legacy_ui_6d19aabea89bb3
     target["Mode Hyper"] = R.string.legacy_ui_fb2381592c0624
     target["Mode Hyper Aktif • Daya Penuh"] = R.string.legacy_ui_7785aedfa8d663
@@ -770,7 +760,6 @@ private fun putLegacyUiChunk1(target: MutableMap<String, Int>) {
     target["Mode Seimbang (Optimal)"] = R.string.legacy_ui_9de44bea1a7d04
     target["Mode Sejuk"] = R.string.legacy_ui_a4c3761e5e39d8
     target["Mode Sejuk Aktif • Dibatasi ~2.0A"] = R.string.legacy_ui_e81f63907b2378
-    target["Mode Standar"] = R.string.legacy_ui_65a0a326112e17
     target["Mode Standar Aktif • Regulasi OEM"] = R.string.legacy_ui_f48432320e0218
     target["Mode Tidur Daya"] = R.string.legacy_ui_7221cd57c20908
     target["Mode arus maksimum OEM dipilih; proteksi perangkat tetap aktif."] = R.string.legacy_ui_097a72267d3c5b
@@ -1760,7 +1749,6 @@ private fun putLegacyUiChunk2(target: MutableMap<String, Int>) {
     target["Deep Buffer Media dipulihkan ke standar"] = R.string.legacy_ext_dbfbce7aa1fdb9
     target["Default Linux seimbang"] = R.string.legacy_ext_c865c52172a370
     target["Degradasi sel: 0% (Kapasitas penuh)"] = R.string.legacy_ext_a724264001c574
-    target["Detail"] = R.string.legacy_ext_7c9a7c0610c1bc
     target["Detail CPU & GPU"] = R.string.legacy_ext_60c2e5df9d6bc6
     target["Detail Daya & Baterai"] = R.string.legacy_ext_dd8df4b87de8b2
     target["Detail FPS"] = R.string.legacy_ext_4202640c7a5a4f

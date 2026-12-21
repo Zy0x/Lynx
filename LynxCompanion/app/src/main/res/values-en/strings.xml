@@ -2437,7 +2437,7 @@
     <string name="hud_cockpit_power_title">Power &amp; Battery System</string>
     <string name="hud_cockpit_mem_temp_title">System Memory &amp; Hardware Thermals</string>
     <string name="hud_info_fps_title">FPS &amp; Frame Time Stability</string>
-    <string name="hud_info_fps_desc">Monitors real-time frames per second (FPS), frame render latency variance (jitter), and 1% Low drop percentiles. Flat frame time pacing and stable FPS guarantee a fluid gaming experience without micro-stutters.</string>
+    <string name="hud_info_fps_desc" formatted="false">Monitors real-time frames per second (FPS), frame render latency variance (jitter), and 1% Low drop percentiles. Flat frame time pacing and stable FPS guarantee a fluid gaming experience without micro-stutters.</string>
     <string name="hud_info_cpu_title">CPU &amp; GPU Compute Architecture</string>
     <string name="hud_info_cpu_desc">Displays real-time CPU utilization and dynamic clock frequencies across core clusters (LITTLE efficiency cores, BIG/Prime performance cores). The kernel governor adaptively scales clocks based on workload.</string>
     <string name="hud_info_gpu_title">GPU Graphics Acceleration</string>
@@ -2451,7 +2451,7 @@
     <string name="hud_cockpit_idle">IDLE</string>
     <string name="hud_cockpit_load">LOAD</string>
     <string name="hud_cockpit_avg">Average</string>
-    <string name="hud_cockpit_low">1% Low</string>
+    <string name="hud_cockpit_low" formatted="false">1% Low</string>
     <string name="hud_cockpit_target">Target</string>
     <string name="hud_cockpit_frametime">Frame Time</string>
     <string name="hud_cockpit_bypass_active">Bypass Active</string>
@@ -2468,7 +2468,7 @@
     <string name="hud_subpage_refresh_rate">Display Refresh Rate</string>
     <string name="hud_subpage_collector_latency">Daemon Latency</string>
     <string name="hud_subpage_pacing_title">Render Pacing &amp; Stability</string>
-    <string name="hud_subpage_edu_fps_title">Frame Stability Guide (1% Low)</string>
+    <string name="hud_subpage_edu_fps_title" formatted="false">Frame Stability Guide (1% Low)</string>
     <string name="hud_subpage_edu_cpu_title">CPU Cluster &amp; GPU Acceleration Guide</string>
     <string name="hud_subpage_edu_power_title">Battery Power Management Guide</string>
     <string name="hud_subpage_edu_mem_title">ZRAM Memory &amp; Thermal Sensors Guide</string>
@@ -2569,7 +2569,7 @@
     <string name="panel_hw_esd_section_title">Display ESD Polling Interval</string>
     <string name="panel_hw_esd_section_sub">Increase interval to eliminate periodic 0x0A polling micro-jank, or Pause during intense gaming</string>
     <string name="panel_hw_esd_val_paused">Paused (0 ms)</string>
-    <string name="panel_hw_esd_val_seconds">%1$ds (%2$d ms)</string>
+    <string name="panel_hw_esd_val_seconds">%1$d s (%2$d ms)</string>
     <string name="panel_hw_esd_preset_pause">Pause</string>
     <string name="panel_hw_esd_preset_5s">5s Stock</string>
     <string name="panel_hw_esd_preset_15s">15s Arise</string>
@@ -4649,7 +4649,6 @@
     <string name="dynamic_ext_44999b65e404e0">HWUI Texture Cache set to %1$sMB — restart app for full effect</string>
     <string name="dynamic_ext_383f40b74e5eb1">Pagecache, dentries &amp; inodes cache cleared (%1$sms).</string>
     <string name="dynamic_ext_a6111e696c9234">Data capacity prefetched ahead when reading files (%1$s)</string>
-    <string name="dynamic_ext_412575761e6ec7">if [ -x \'%1$s\' ]; then \'%2$s\' charging mode %3$s %4$s &amp;&amp; echo ok; fi</string>
     <string name="dynamic_ext_a31c5f7136b234">⚠️ Warning: Auto-backup failed (%1$s). Proceeding with write...</string>
     <string name="dynamic_ext_7d2b164800f9d6">%1$s architecture does not support vendor thermal config files.</string>
     <string name="dynamic_ext_8f53080630f47c">Physical memory compaction (RAM compaction) triggered (%1$sms).</string>
@@ -5361,15 +5360,14 @@
     <string name="legacy_ext2_24eb98299a19a0">⚡ Optimize Storage (FSTRIM)</string>
     <string name="legacy_ext2_c3d85b4dfa2344">✓ Success (Exit: 0)</string>
     <string name="legacy_ext2_2790450c183168">⭐ LYNX RECOMMENDED</string>
-    <string name="dynamic_ext2_75e1908dc26048">"MTU %1$s • Queues %2$s RX / %3$s TX • RPS ${if (iface.rpsWritable) "</string>
-    <string name="dynamic_ext2_4aebf83c2c0d1e">"Session benchmark log #%1$s (%2$s, ${String.format(Locale.US, "</string>
+    <string name="dynamic_ext2_75e1908dc26048">MTU %1$s • Queues %2$s RX / %3$s TX • RPS %4$s</string>
+    <string name="dynamic_ext2_4aebf83c2c0d1e">Session #%1$s record (%2$s, %3$s FPS, %4$s) will be permanently deleted.</string>
     <string name="dynamic_ext2_84cacdda375d83">Block %1$s is managed by MountX. Enable Override first.</string>
     <string name="dynamic_ext2_020ddf54b333d7">After cleanup, MemAvailable temporarily increased by +%1$s MB.</string>
-    <string name="dynamic_ext2_e0cd2cd6697510">"Battery Cell Calibration: %1$sx (${if (multiplier == 2) "</string>
-    <string name="dynamic_ext2_ea493da6b0e083">"Range %1$s – %2$s${if (tunable.unit.isNotEmpty()) "</string>
-    <string name="dynamic_ext2_8592034b389c51">" } }}) is currently actively managed by MountX (%1$s)."</string>
-    <string name="dynamic_ext2_28fba4cefbae12">, s.averageFps)} FPS, %1$s) will be permanently deleted.</string>
-    <string name="dynamic_ext2_d146bdf58f7a46">" else formatZramGb(stagedZramMb)} (active: %1$s)"</string>
+    <string name="dynamic_ext2_e0cd2cd6697510">Battery Cell Calibration: %1$sx (%2$s)</string>
+    <string name="dynamic_ext2_ea493da6b0e083">Range %1$s – %2$s</string>
+    <string name="dynamic_ext2_8592034b389c51">Target disk (%1$s) is currently actively managed by MountX (%2$s).</string>
+    <string name="dynamic_ext2_d146bdf58f7a46">New target: %1$s (active: %2$s)</string>
     <string name="dynamic_ext2_0e8234b5c17697">EGL Multi-File Shader Cache (%1$sMB) enabled</string>
     <string name="dynamic_ext2_946322af448814">Design Capacity: %1$s mAh • Actual: %2$s mAh</string>
     <string name="dynamic_ext2_319d492466aa6c">• MountX Settings: RA %1$s KB | Scheduler %2$s</string>
@@ -5377,12 +5375,12 @@
     <string name="dynamic_ext2_b5c6020ff7707a">Task Capacity Bias: Little %1$s / Big %2$s</string>
     <string name="dynamic_ext2_029b56dd408e7e">KSM parameters saved (%1$s pages • %2$s ms)</string>
     <string name="dynamic_ext2_30fa2841209b90">Enter a valid number between %1$s – %2$s%3$s</string>
-    <string name="dynamic_ext2_24bc07f120c8ee">"Progress: %1$s%% → %2$s%% (${if (delta &gt;= 0) "</string>
+    <string name="dynamic_ext2_24bc07f120c8ee">Progress: %1$s%% → %2$s%% (%3$s%%)</string>
     <string name="dynamic_ext2_95a67f90187107">Kernel &amp; Automation Script Library (%1$s)</string>
     <string name="dynamic_ext2_2f61e866acd817">Entropy threshold saved (%1$s / %2$s bit)</string>
     <string name="dynamic_ext2_1941801f3b718c">Refresh Rate Locked • Consistent %1$sHz</string>
     <string name="dynamic_ext2_79f4118cfa5537">Open DNS Catalog (%1$s Servers) &amp; Custom</string>
-    <string name="dynamic_ext2_4617c8ca13a4fd">"Magic Header: \'%1$s\' (${if (isMagicOk) "</string>
+    <string name="dynamic_ext2_4617c8ca13a4fd">Magic Header: \'%1$s\' (%2$s)</string>
     <string name="dynamic_ext2_5631f0c5c05df8">Enter a number between %1$s and %2$s %3$s</string>
     <string name="dynamic_ext2_29744fecebb2db">Cycle start: %1$s • Drained: %2$s mAh</string>
     <string name="dynamic_ext2_df9855eff48e43">Vendor Throttling Protection (%1$s)</string>
@@ -5396,14 +5394,14 @@
     <string name="dynamic_ext2_a9f774c9cf0b23">Kernel rejected qdisc \'%1$s\'</string>
     <string name="dynamic_ext2_a4eac01d060d2e">Cell wear &gt;100%% (%1$s)</string>
     <string name="dynamic_ext2_0984f73dbd0de0">%1$s (Locked by Kernel)</string>
-    <string name="dynamic_ext2_970183c2812e04">Backup file \'%1$s\' (${</string>
+    <string name="dynamic_ext2_970183c2812e04">Backup file \'%1$s\' (%2$s MB) will be permanently deleted from storage.</string>
     <string name="dynamic_ext2_0d56acef8557f5">Collapse Table (%1$s Levels)</string>
     <string name="dynamic_ext2_e92df560665977">Apply ZRAM (%1$s • %2$s)</string>
     <string name="dynamic_ext2_ec697266bdbdca">Milestones Reached (%1$s)</string>
     <string name="dynamic_ext2_c5236dda6657c8">Queue Capacity (%1$s)</string>
     <string name="dynamic_ext2_1d6e081eae9d69">Hardware Saturation: %1$s</string>
     <string name="dynamic_ext2_7d27db8d9fa1a6">%1$s–%2$s req (Mixed)</string>
-    <string name="dynamic_ext2_a42f0b25d20c29">Fastest DNS: %1$s (${</string>
+    <string name="dynamic_ext2_a42f0b25d20c29">Fastest DNS: %1$s (%2$s ms)</string>
     <string name="dynamic_ext2_ee1d0b132d38f0">Kernel Health: %1$s</string>
     <string name="dynamic_ext2_1786aed7312032">Hardware Contrast: %1$s</string>
     <string name="dynamic_ext2_11739644809b71">Healthy (%1$s–%2$s%% left)</string>
@@ -5521,7 +5519,7 @@
     <string name="legacy_deep_45138734beee8b">• Recordings are automatically split into segments if the 3-minute limit is reached (AOSP limitation).\n• Recordings interrupted by a game force-close are automatically recovered when Lynx Companion is reopened.</string>
     <string name="legacy_deep_3bd477e483400d" formatted="false">• Balanced (16-40%): Eliminates touch latency &amp; animation stutter.\n</string>
     <string name="legacy_deep_e595320d5b14b2">🛡️ Verifying integrity and size limits...</string>
-    <string name="dynamic_deep_65b96ad8b7aed4">, current.peakWatt)}W (%1$s mA). Total Absorbed: %2$s mAh.</string>
+    <string name="dynamic_deep_65b96ad8b7aed4">Session Completed: %1$s%% → %2$s%% (%3$s%%) in %4$s. Peak Power: %5$sW (%6$s mA). Total Absorbed: %7$s mAh.</string>
     <string name="dynamic_deep_6e0217d634f08d">- **Actual Physical Capacity (Kernel Fuel Gauge)**: %1$s mAh</string>
     <string name="dynamic_deep_8980f8dcd33835">Completed %1$s charge cycles</string>
     <string name="dynamic_deep_fa91084365e424">Kernel reports health: %1$s</string>

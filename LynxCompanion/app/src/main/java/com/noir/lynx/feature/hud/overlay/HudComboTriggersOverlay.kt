@@ -103,7 +103,7 @@ internal class HudComboTriggersOverlay(
         insetsSupported = false
         setupTouchableInsets(newHost)
         if (!insetsSupported) return
-        val newCompose = ComposeView(context).apply {
+        val newCompose = ComposeView(com.noir.lynx.core.locale.AppLocale.wrap(context)).apply {
             setContent {
                 ComboTriggersContent(comboManager = comboManager)
             }

@@ -543,7 +543,7 @@ fun CustomSeedColorDialog(
                                             .clip(CircleShape)
                                             .background(seedColor)
                                     )
-                                    androidx.compose.material3.Text(
+                                    Text(
                                         text = "Seed: $seedHex",
                                         color = previewScheme.onSurface,
                                         fontSize = 11.5.sp,
@@ -647,7 +647,7 @@ fun CustomSeedColorDialog(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium
                         )
-                        androidx.compose.material3.Text(
+                        Text(
                             text = "${hue.roundToInt()}°",
                             color = previewScheme.primary,
                             fontSize = 12.sp,
@@ -679,7 +679,7 @@ fun CustomSeedColorDialog(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium
                         )
-                        androidx.compose.material3.Text(
+                        Text(
                             text = "${saturation.roundToInt()}%",
                             color = previewScheme.primary,
                             fontSize = 12.sp,

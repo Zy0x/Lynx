@@ -402,7 +402,7 @@ fun SettingsTabContent(
                                 onClick = {
                                     if (currentLanguage != tag) {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        AppLocale.setSelected(context, tag)
+                                        AppLocale.notifyLocaleChanged(context, tag)
                                         (context as? ComponentActivity)?.recreate()
                                     }
                                 },

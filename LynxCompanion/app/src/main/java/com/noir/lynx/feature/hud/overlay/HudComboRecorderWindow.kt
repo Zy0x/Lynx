@@ -124,7 +124,7 @@ internal class HudComboRecorderWindow(
             setViewTreeLifecycleOwner(lifecycle)
             setViewTreeSavedStateRegistryOwner(savedState)
         }
-        val newCompose = ComposeView(context).apply {
+        val newCompose = ComposeView(com.noir.lynx.core.locale.AppLocale.wrap(context)).apply {
             setContent {
                 ComboRecorderContent(
                     comboManager = comboManager,

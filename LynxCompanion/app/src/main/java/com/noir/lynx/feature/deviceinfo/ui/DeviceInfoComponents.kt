@@ -20,6 +20,8 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
+import com.noir.lynx.core.locale.LynxText as Text
+import com.noir.lynx.core.locale.localizeUiText
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,7 +58,7 @@ fun m3RowShape(pos: M3GroupPosition): Shape = when (pos) {
 fun copyToClipboard(context: Context, label: String, value: String, onCopied: (String) -> Unit) {
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     cm?.setPrimaryClip(ClipData.newPlainText(label, value))
-    onCopied("Disalin: $label")
+    onCopied(localizeUiText(context, "Disalin: $label"))
 }
 
 @Composable
@@ -138,7 +140,7 @@ fun M3AtomicSpecRow(
                     if (isSensitiveValue) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         if (globalPrivacyShield) {
-                            onCopied("Nonaktifkan Privacy Shield (ikon perisai) untuk melihat")
+                            onCopied(localizeUiText(context, "Nonaktifkan Privacy Shield (ikon perisai) untuk melihat"))
                         } else {
                             revealed = !revealed
                         }
@@ -147,7 +149,7 @@ fun M3AtomicSpecRow(
                 onLongClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     if (isMasked) {
-                        onCopied("Ketuk dulu untuk membuka data sebelum menyalin")
+                        onCopied(localizeUiText(context, "Ketuk dulu untuk membuka data sebelum menyalin"))
                     } else {
                         copyToClipboard(context, label, safeVal, onCopied)
                     }

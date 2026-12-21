@@ -1,6 +1,6 @@
 # 🌐 Roadmap Perbaikan Lokalisasi Total (Bahasa Indonesia ↔ English)
 
-> **Status**: `[📋 AUDIT PARALEL 5-SUBAGENT SELESAI — SIAP EKSEKUSI BERTAHAP]`  
+> **Status**: `[🚀 FASE L1 (P0) SELESAI — L2–L5 SIAP EKSEKUSI BERTAHAP]`  
 > **Tanggal Audit**: `2026-12-21`  
 > **Cakupan Total**: Seluruh halaman, subhalaman, tab, overlay, tombol, chip/pill, popup, dialog, bottom sheet, slider, toast, snackbar, notifikasi, Quick Settings tile, `contentDescription`, ViewModel, data/hardware layer, `freeform/`, `webroot/`, `native/lynxd/`, shell scripts, `LynxTikTokFix/`, dan dokumentasi pengguna.  
 > **Prinsip Utama**: *Zero Untranslated Leak, Single Source of Truth Resource, Full EN/ID Parity, Multi-Process Locale Sync (`:hud`), & Android 13+ Per-App Language Ready.*
@@ -228,20 +228,20 @@ Audit dilakukan secara paralel pada seluruh kode sumber Lynx dan divalidasi sila
 ## 🗺️ 3. Roadmap Perbaikan Bertahap (Fase L1 – L5)
 
 ### Fase L1 — Bug Kritis Engine Locale, Multi-Proses `:hud` & Quick Fixes (`P0`)
-- [ ] **L1.1 — Tutup Seluruh Bypass `LynxText` & `AnnotatedString`**:
-  - Tambahkan `import com.noir.lynx.core.locale.LynxText as Text` di 5 file `feature/deviceinfo/ui/`.
+- [x] **L1.1 — Tutup Seluruh Bypass `LynxText` & `AnnotatedString`**:
+  - Tambahkan `import com.noir.lynx.core.locale.LynxText as Text` di 5 file `feature/deviceinfo/ui/` (serta `localizeUiText` pada pesan salin/privacy di `DeviceInfoComponents.kt:59,141,150` & snackbar `DeviceInfoHubScreen.kt:108`).
   - Ganti 3 `androidx.compose.material3.Text(...)` di `designsystem/controls/LynxDialogsAndSheets.kt:546,650,682` ke `LynxText`.
-  - Perbaiki atau gantikan 2 `LynxText(AnnotatedString)` di `TelemetryDashboardCards.kt:1081,1490`.
-- [ ] **L1.2 — Perbaiki Double Breakage Multi-Proses `:hud`, Services & Android 13+ Language**:
-  - Override `attachBaseContext(AppLocale.wrap(newBase))` dan bungkus `ComposeView(AppLocale.wrap(this))` di `LynxFloatingHudService.kt` & `LynxToastOverlayService.kt` (serta `HudAutoSkipWindow`, `HudComboRecorderWindow`, `HudComboTriggersOverlay`).
-  - Sinkronkan `language_override` lewat `HudPreferenceSync.kt` + broadcast internal `ACTION_LOCALE_CHANGED` saat ganti bahasa di `SettingsTabContent.kt:405` untuk me-refresh channel notifikasi (`HudForegroundNotification`, `LynxToastOverlayService`, `LynxThermalGuardService`, `LynxAutomationNotificationHelper`) & memanggil `TileService.requestListeningState(...)`.
-  - Tambahkan `res/xml/locales_config.xml` + `android:localeConfig="@xml/locales_config"` di `AndroidManifest.xml`, serta evaluasi alias `values-in/` untuk kompatibilitas API 26–30.
-  - Opsional: tulis `/data/adb/lynx/locale` agar `lynxd` & `notify_profile_transition()` mengikuti pilihan bahasa Companion.
-- [ ] **L1.3 — Perbaiki Regex Rusak, Duplikat, `Toast` Wrapper & `strings.xml` Defects**:
-  - Perbaiki **12 regex terpotong** di `LynxText.kt` (termasuk `DNS tercepat:`).
-  - Perbaiki `formatCleanSystemToast()` (`LynxModeToastHud.kt:72` / `LynxToastOverlayService.kt:457`) agar `localizeUiText()` dijalankan **sebelum** prepend `"Lynx • "`, dan hapus cek `"diterapkan"` ID-only di `LynxAppShell.kt:171`.
-  - Hapus **12 key duplikat** di `LegacyUiTextResources.kt` & **15 regex duplikat** di `LynxText.kt`.
-  - Hapus/bersihkan `dynamic_ext_412575761e6ec7` (shell command bocor), selaraskan 3 drift `values/` vs `values-id/`, terjemahkan **32 prosa EN** di `values-id/`, tambahkan `formatted="false"` pada `%` mentah (`10` ID / `3` EN), seragamkan spasi unit (9 key).
+  - Bungkus string non-numerik pada 2 `LynxText(AnnotatedString)` di `TelemetryDashboardCards.kt:1109,1508` dengan `localizedUiText(...)`.
+- [x] **L1.2 — Perbaiki Double Breakage Multi-Proses `:hud`, Services & Android 13+ Language**:
+  - Override `attachBaseContext(AppLocale.wrap(newBase))` dan bungkus `ComposeView(AppLocale.wrap(this))` di `LynxFloatingHudService.kt` & `LynxToastOverlayService.kt` (serta `HudAutoSkipWindow`, `HudComboRecorderWindow`, `HudComboTriggersOverlay`), plus `CompositionLocalProvider(LocalContext, LocalConfiguration)` reaktif berbasis `localeVersion` di `:hud`.
+  - Tambahkan `AppLocale.notifyLocaleChanged(...)` (commit prefs, mirror `hud_language_override`, broadcast internal `ACTION_LOCALE_CHANGED`, & `TileService.requestListeningState(...)`) dari `SettingsTabContent.kt:405` untuk me-refresh channel notifikasi (`HudForegroundNotification`, `LynxToastOverlayService`, `LynxThermalGuardService`, `LynxAppAutomationService`) dan QS tiles.
+  - Tambahkan `res/xml/locales_config.xml` + `android:localeConfig="@xml/locales_config"` di `AndroidManifest.xml`.
+  - *(Opsional tertunda ke L4.1)*: tulis `/data/adb/lynx/locale` agar `lynxd` & `notify_profile_transition()` mengikuti pilihan bahasa Companion, serta evaluasi alias `values-in/` untuk API 26–30.
+- [x] **L1.3 — Perbaiki Regex Rusak, Duplikat, `Toast` Wrapper & `strings.xml` Defects**:
+  - Perbaiki **11 regex terpotong** di `LynxText.kt` (dan hapus fragmen ekor `dynamic_ext2_28fba4cefbae12` yang kini tercakup penuh oleh `dynamic_ext2_4aebf83c2c0d1e`, termasuk `DNS tercepat:`). Total: **670** regex unik, `0` duplikat, `0` terpotong.
+  - Perbaiki `ModeFeedbackCatalog.formatSystemToastText()` (`LynxModeToastHud.kt:72` & `LynxToastOverlayService.kt:462`) agar `localizeUiText()` dijalankan **sebelum** prepend `"Lynx • "`, dan perluas filter `LynxAppShell.kt:171` agar mengenali `"Profile"` / `"applied"`.
+  - Hapus **12 key duplikat** di `LegacyUiTextResources.kt` (`4013` unik) & **15 regex duplikat** di `LynxText.kt`.
+  - Hapus `dynamic_ext_412575761e6ec7` (shell command bocor), selaraskan 3 drift `values/` vs `values-id/`, terjemahkan **27 prosa EN** di `values/` & `values-id/`, tambahkan `formatted="false"` pada `%` mentah (`10` ID/default / `3` EN), seragamkan spasi unit (9 key). Total XML: **5.736 / 5.736 / 5.736**, `0` drift, `0` raw `%`.
   - Bungkus 10 `Toast.makeText` hardcoded (`HudAddonExtendedDetails.kt`, `HudAddonSettings.kt`), `SystemSubscreen.kt:691,695,725,729` (`showSnackbar`), dan perbaiki typo `"Kombo Cepat1"` → `"Kombo Cepat 1"` (7 lokasi).
   - Perbaiki URL redirect & `lang="id"` di `UserGuide-EN.html`/`UserGuide-ID.html`, `package_module.sh:34`, dan typo `lynx.cc` → `lynx.fcc` di `UserGuide-*.md:49`.
 

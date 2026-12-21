@@ -59,7 +59,7 @@ data class HudPreferences(
     val netCellularStandby: Boolean = true,
     val netTcpTuning: Boolean = true,
     val macroCombosRaw: String? = null,
-    val magicComboName: String = "Kombo Cepat1",
+    val magicComboName: String = "Kombo Cepat 1",
     val magicIntervalMs: Int = 1000,
     val magicPointsRaw: String? = null,
     val focusAutoSession: Boolean = false,
@@ -121,7 +121,7 @@ class HudPreferencesStore(context: Context) {
         val netCellular = prefs.getBoolean("hud_net_cellular_standby", true)
         val netTcp = prefs.getBoolean("hud_net_tcp_tuning", true)
         val macroCombos = prefs.getString("hud_macro_combos_v2", null)
-        val magicName = prefs.getString("hud_magic_name", "Kombo Cepat1") ?: "Kombo Cepat1"
+        val magicName = prefs.getString("hud_magic_name", "Kombo Cepat 1") ?: "Kombo Cepat 1"
         val magicInterval = prefs.getInt("hud_magic_interval", 1000).coerceIn(100, 5000)
         val magicPoints = prefs.getString("hud_magic_points", null)
         val focusAutoSession = prefs.getBoolean("hud_focus_auto_session", false)
@@ -322,7 +322,7 @@ class HudPreferencesStore(context: Context) {
     }
 
     fun setMagicComboName(name: String) {
-        prefs.edit().putString("hud_magic_name", name.trim().take(30).ifBlank { "Kombo Cepat1" }).apply()
+        prefs.edit().putString("hud_magic_name", name.trim().take(30).ifBlank { "Kombo Cepat 1" }).apply()
     }
 
     fun setMagicIntervalMs(intervalMs: Int) {
