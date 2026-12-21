@@ -73,6 +73,7 @@ This documentation suite provides deep engineering specifications, kernel sysfs/
 | **14** | [`14_CUSTOM_KERNEL_DRIVER_DEVELOPMENT_GUIDE.md`](./14_CUSTOM_KERNEL_DRIVER_DEVELOPMENT_GUIDE.md) | Panduan komprehensif penyediaan driver Sound Control (ALSA codec), Undervolt/Overvolt (VDD table), Overclock (DTS OPP), dan pengemasan AnyKernel3. |
 | **15** | [`15_UNIVERSAL_STORAGE_AND_IO_ARCHITECTURE.md`](./15_UNIVERSAL_STORAGE_AND_IO_ARCHITECTURE.md) | Universal Tri-Tier Storage Matrix (UFS vs eMMC 5.1 vs MicroSD), Device-Mapper encryption tunneling, F2FS dynamic IPU, and multi-vendor host controller tuning. |
 | **16** | [`ROADMAP_UNIVERSAL_GAME_ENGINE.md`](./ROADMAP_UNIVERSAL_GAME_ENGINE.md) | Roadmap 6-Pilar Universal Game Engine: Auto-discovery (`category=GAME` & `/proc/<pid>/maps`), Multi-Engine/Emulator Classifier + Anti-Cheat Safe Tier + Delta-Tick Pinning, Multi-SoC WiFi, Kernel `sol_game_pid`, Add-On Modular Per-App (`wuwa`/`genshin`/`mlbb`/`emulators`), dan Zero-Leak Bank/E-Wallet & Anti-Cheat Stealth. |
+| **17** | [`ROADMAP_LOCALIZATION_EN_ID.md`](./ROADMAP_LOCALIZATION_EN_ID.md) | Roadmap Perbaikan Lokalisasi Total (ID ↔ EN): audit menyeluruh `LynxCompanion`, `freeform`, `webroot/`, `native/lynxd/`, shell scripts, `LynxTikTokFix`, dan panduan pengguna beserta rencana eksekusi bertahap Fase L1–L5. |
 
 ---
 
