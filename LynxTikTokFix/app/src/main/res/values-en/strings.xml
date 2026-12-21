@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lynx TikTok GC Guard</string>
+    <string name="xposed_description">Disables libjato.so GcBlocker in TikTok to prevent freezes, GC blocking, and OutOfMemoryError on Android 15 ART.</string>
+    <string name="status_title">Lynx TikTok GC Guard</string>
+    <string name="status_body">Dedicated LSPosed module fixing TikTok freeze &amp; OutOfMemoryError bugs on Android 15 ART.\n\nRecommended Target Scope:\n• com.zhiliaoapp.musically\n• com.ss.android.ttmd.video\n• com.ss.android.ugc.trill\n\nActive Runtime Patches:\n1. Forces JatoXL.sDisableGcBlocker = true &amp; disables ART/Dalvik GcBlocker in JatoXLConfig.\n2. Neutralizes native &amp; Java hooks in GcBlocker / DvmGcBlocker (libjato.so) so HeapTaskDaemon is never blocked and cannot trigger negative heap size overflow.\n3. Suppresses GC thread priority manipulation in GCThreadOpt &amp; GC-block triggers in HeapLargeObjectExclusion.\n\nUsage:\nEnable this module in LSPosed Manager, check TikTok in Scope, then Force Stop / reopen TikTok.</string>
+</resources>

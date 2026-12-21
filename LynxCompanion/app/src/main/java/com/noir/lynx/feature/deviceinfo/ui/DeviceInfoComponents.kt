@@ -486,7 +486,7 @@ fun M3DetailBottomSheet(
                     trailingIcon = if (query.isNotEmpty()) {
                         {
                             IconButton(onClick = { query = "" }) {
-                                Icon(Icons.Default.Close, contentDescription = "Hapus", modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.Close, contentDescription = com.noir.lynx.core.locale.localizedUiText("Hapus"), modifier = Modifier.size(18.dp))
                             }
                         }
                     } else null,

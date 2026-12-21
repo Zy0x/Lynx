@@ -27,4 +27,5 @@
     <string name="lynx_freeform_error_android_version">Jendela aplikasi virtual memerlukan Android 10 atau lebih baru.</string>
     <string name="lynx_freeform_error_overlay_permission">Izinkan tampil di atas aplikasi lain sebelum membuka jendela.</string>
     <string name="lynx_freeform_error_window_limit">Batas jendela aktif tercapai. Tutup salah satu jendela terlebih dahulu.</string>
+    <string name="lynx_freeform_floating_apps_count">✦  %1$d Aplikasi Mengambang</string>
 </resources>

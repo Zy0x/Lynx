@@ -769,7 +769,7 @@ private fun AddonCatalogInteractiveCard(
 
             Icon(
                 imageVector = Icons.Default.ChevronRight,
-                contentDescription = "Buka pengaturan ${item.title}",
+                contentDescription = com.noir.lynx.core.locale.localizedUiText("Buka pengaturan ${item.title}"),
                 tint = colorScheme.primary,
                 modifier = Modifier.size(20.dp)
             )
@@ -975,7 +975,7 @@ private fun NotificationGlowDetailContent(
                     ) {
                         Icon(
                             imageVector = Icons.Default.NotificationsActive,
-                            contentDescription = "Kilau Notifikasi",
+                            contentDescription = com.noir.lynx.core.locale.localizedUiText("Kilau Notifikasi"),
                             tint = if (prefs.glowEnabled) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(22.dp)
                         )
@@ -1136,7 +1136,7 @@ private fun NotificationGlowDetailContent(
 
                 Icon(
                     imageVector = Icons.Default.ChevronRight,
-                    contentDescription = "Buka Setelan",
+                    contentDescription = com.noir.lynx.core.locale.localizedUiText("Buka Setelan"),
                     tint = colorScheme.onSurfaceVariant
                 )
             }
@@ -1202,7 +1202,7 @@ private fun AutoSkipHeroCard(
                     ) {
                         Icon(
                             imageVector = Icons.Default.FastForward,
-                            contentDescription = "Auto-Skip Dialog",
+                            contentDescription = com.noir.lynx.core.locale.localizedUiText("Auto-Skip Dialog"),
                             tint = if (enabled) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(22.dp)
                         )
@@ -1682,7 +1682,7 @@ private fun AutoSkipGamesCard(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
-                                    contentDescription = "Hapus game",
+                                    contentDescription = com.noir.lynx.core.locale.localizedUiText("Hapus game"),
                                     tint = colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -1889,7 +1889,7 @@ private fun AddCustomAutoSkipGameDialog(
                                     }
                                     Icon(
                                         imageVector = Icons.Default.AddCircleOutline,
-                                        contentDescription = "Pilih",
+                                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Pilih"),
                                         tint = colorScheme.primary,
                                         modifier = Modifier.size(18.dp)
                                     )

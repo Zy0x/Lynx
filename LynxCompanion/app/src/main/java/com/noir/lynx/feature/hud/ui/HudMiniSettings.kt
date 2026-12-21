@@ -171,7 +171,7 @@ internal fun HudMetricSelection(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.PushPin,
-                                contentDescription = "Pin Kapsul Mini",
+                                contentDescription = com.noir.lynx.core.locale.localizedUiText("Pin Kapsul Mini"),
                                 tint = if (prefs.pinned) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp)
                             )

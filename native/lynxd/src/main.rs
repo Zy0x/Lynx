@@ -147,6 +147,7 @@ fn print_usage() {
     println!("  media status|set <mode> <true|false> [--restart-player]|restore  Decoder preferences and boot persistence");
     println!("  zygote-guard status|reconcile|reset|enable|disable|restore    Dynamic Zygote & USAP POLLHUP integrity guard");
     println!("  network apply|game|balance|set-algo|info");
+    println!("  devopts status|set <k> <v>|restore|boot-apply");
     println!("  adb status|enable|disable|set-port Manage wireless ADB keep-alive & persistent port lock");
     println!("  inspect scan|node <path>          Deep sysfs/procfs hardware tunable introspection (<40ms)");
     println!("  tunable set|apply|list|reset      Declarative user kernel tunable store with auto-rollback");

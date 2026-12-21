@@ -1113,7 +1113,7 @@ internal fun MagicBoxAddonDetailContent(
                                         onClick = { savePoints(points.filterIndexed { i, _ -> i != index }) },
                                         modifier = Modifier.size(40.dp)
                                     ) {
-                                        Icon(Icons.Default.Close, contentDescription = "Hapus titik", modifier = Modifier.size(16.dp))
+                                        Icon(Icons.Default.Close, contentDescription = com.noir.lynx.core.locale.localizedUiText("Hapus titik"), modifier = Modifier.size(16.dp))
                                     }
                                 }
                             }

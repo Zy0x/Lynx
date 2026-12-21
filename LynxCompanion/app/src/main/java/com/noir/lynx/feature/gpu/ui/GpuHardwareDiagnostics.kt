@@ -317,7 +317,7 @@ fun GpuSiliconIdentityCard(
                         clipboard.setText(AnnotatedString(caps.gpuDriverPath))
                         val msg = AppLocale.getString(context, R.string.toast_driver_path_copied)
                         if (snackbarHostState != null) {
-                            scope.launch { snackbarHostState.showSnackbar(msg) }
+                            scope.launch { snackbarHostState.showSnackbar(com.noir.lynx.core.locale.localizeUiText(context, msg)) }
                         } else {
                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                         }

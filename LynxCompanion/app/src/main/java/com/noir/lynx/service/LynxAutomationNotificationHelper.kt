@@ -152,7 +152,7 @@ class LynxAutomationNotificationHelper(private val context: Context) {
     fun getStandbySubtitle(base: String, pct: Int, tempC: Float): String {
         val tele = formatTelemetry(pct, tempC)
         val baseName = getProfileDisplayName(base)
-        return "Otomasi Siaga • Profil Dasar: $baseName$tele"
+        return AppLocale.getString(context, R.string.automation_standby_subtitle, baseName, tele)
     }
 
     fun formatModeTitle(profile: String): String {

@@ -50,10 +50,10 @@ internal object LynxBatteryInfoStatsRepository {
             val mins = (totalSeconds % 3600L) / 60L
             val secs = totalSeconds % 60L
             return when {
-                days > 0L -> "${days}h ${hours}j ${mins}m"
-                hours > 0L -> "${hours}j ${mins}m"
-                mins > 0L -> if (secs > 0L) "${mins}m ${secs}d" else "${mins}m"
-                else -> "${secs}d"
+                days > 0L -> "${days}d ${hours}h ${mins}m"
+                hours > 0L -> "${hours}h ${mins}m"
+                mins > 0L -> if (secs > 0L) "${mins}m ${secs}s" else "${mins}m"
+                else -> "${secs}s"
             }
         }
 
@@ -712,8 +712,8 @@ internal object LynxBatteryInfoStatsRepository {
                     screenOnRatioPercent = screenOnRatioPct,
                     deepSleepRatioPercent = deepSleepRatioPct,
                     screenOffAwakeRatioPercent = screenOffAwakeRatioPct,
-                    deepSleepTimeText = formatDurationMs(deepSleepMs, "0d"),
-                    screenOffAwakeTimeText = formatDurationMs(screenOffAwakeMs, "0d"),
+                    deepSleepTimeText = formatDurationMs(deepSleepMs, "0s"),
+                    screenOffAwakeTimeText = formatDurationMs(screenOffAwakeMs, "0s"),
                     technology = tech,
                     kernelHealthText = hlthSys,
                     designCapacityMah = designMah,
@@ -734,9 +734,9 @@ internal object LynxBatteryInfoStatsRepository {
                     remainingCycleEstimateText = cycleText,
                     isSessionCharging = isCharging,
                     timeToFullEstimatedText = etaText,
-                    timeSinceUnpluggedText = formatDurationMs(effectiveTotalMs, "0d"),
-                    screenOnTimeText = formatDurationMs(screenOnMs, "0d"),
-                    screenOffTimeText = formatDurationMs(screenOffTotalMs, "0d"),
+                    timeSinceUnpluggedText = formatDurationMs(effectiveTotalMs, "0s"),
+                    screenOnTimeText = formatDurationMs(screenOnMs, "0s"),
+                    screenOffTimeText = formatDurationMs(screenOffTotalMs, "0s"),
                     activeDrainRatePerHour = activeDrainRate,
                     idleDrainRatePerHour = idleDrainRate,
                     estimatedScreenRemainingText = formatDurationMs(computedScreenRemMs, "-"),

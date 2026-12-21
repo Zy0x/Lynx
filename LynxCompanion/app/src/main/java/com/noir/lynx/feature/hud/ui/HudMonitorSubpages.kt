@@ -366,7 +366,7 @@ private fun HudCpuGpuDetailSubpage(snapshot: HudSnapshot) {
         title = hudString(R.string.hud_subpage_edu_cpu_title),
         description = "• Kluster LITTLE: Inti CPU hemat daya yang menangani thread latar belakang sistem operasi dan aplikasi chat.\n\n" +
             "• Kluster BIG / Prime: Inti berperforma tinggi dengan clock frekuensi puncak untuk rendering frame game dan kalkulasi fisika 3D.\n\n" +
-            "• Dynamic Zero-Latch Downclocking: Lynx secara cerdas menaikkan clock GPU ke $631 - 950 MHz saat terjadi interaksi sentuh dan langsung menurunkannya ke $300 MHz saat idle demi menghemat baterai."
+            "• Dynamic Zero-Latch Downclocking: Lynx secara cerdas menaikkan clock GPU ke 631 - 950 MHz saat terjadi interaksi sentuh dan langsung menurunkannya ke 300 MHz saat idle demi menghemat baterai."
     )
 }
 
@@ -491,7 +491,7 @@ private fun HudPowerDetailSubpage(snapshot: HudSnapshot) {
     // 3. Educational Guide Card
     SubpageGuideCard(
         title = hudString(R.string.hud_subpage_edu_power_title),
-        description = "• Aliran Arus Fisik: Arus bernilai negatif ($-mA$) menandakan baterai sedang mengalirkan daya keluar ke sistem. Arus bernilai positif ($+mA$) menandakan daya sedang masuk dari charger ke sel baterai.\n\n" +
+        description = "• Aliran Arus Fisik: Arus bernilai negatif (-mA) menandakan baterai sedang mengalirkan daya keluar ke sistem. Arus bernilai positif (+mA) menandakan daya sedang masuk dari charger ke sel baterai.\n\n" +
             "• Motherboard Bypass Charging: Fitur yang menyalurkan listrik dari kabel langsung ke motherboard ponsel saat bermain game, mencegah siklus pengisian baterai berulang dan menjaga suhu tetap dingin."
     )
 }
@@ -584,10 +584,10 @@ private fun HudMemoryThermalDetailSubpage(snapshot: HudSnapshot) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                CockpitMetricCell(label = "SoC Temp", value = if (soc.status == "valid") "${soc.text()}°C" else "—", color = Color(0xFFE879F9))
-                CockpitMetricCell(label = "CPU Temp", value = if (cpu.status == "valid") "${cpu.text()}°C" else "—", color = Color(0xFF90CAF9))
-                CockpitMetricCell(label = "GPU Temp", value = if (gpu.status == "valid") "${gpu.text()}°C" else "—", color = Color(0xFF80DEEA))
-                CockpitMetricCell(label = "Baterai", value = if (batt.status == "valid") "${batt.text()}°C" else "—", color = Color(0xFF00E676))
+                CockpitMetricCell(label = "Suhu SoC", value = if (soc.status == "valid") "${soc.text()}°C" else "—", color = Color(0xFFE879F9))
+                CockpitMetricCell(label = "Suhu CPU", value = if (cpu.status == "valid") "${cpu.text()}°C" else "—", color = Color(0xFF90CAF9))
+                CockpitMetricCell(label = "Suhu GPU", value = if (gpu.status == "valid") "${gpu.text()}°C" else "—", color = Color(0xFF80DEEA))
+                CockpitMetricCell(label = "Suhu Baterai", value = if (batt.status == "valid") "${batt.text()}°C" else "—", color = Color(0xFF00E676))
             }
         }
     }

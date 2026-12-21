@@ -27,4 +27,5 @@
     <string name="lynx_freeform_error_android_version">Virtual app windows require Android 10 or later.</string>
     <string name="lynx_freeform_error_overlay_permission">Allow display over other apps before opening a window.</string>
     <string name="lynx_freeform_error_window_limit">The active window limit was reached. Close a window first.</string>
+    <string name="lynx_freeform_floating_apps_count">✦  %1$d Floating Apps</string>
 </resources>

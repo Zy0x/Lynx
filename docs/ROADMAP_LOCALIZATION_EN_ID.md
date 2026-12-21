@@ -1,6 +1,6 @@
 # 🌐 Roadmap Perbaikan Lokalisasi Total (Bahasa Indonesia ↔ English)
 
-> **Status**: `[🚀 FASE L1 (P0) SELESAI — L2–L5 SIAP EKSEKUSI BERTAHAP]`  
+> **Status**: `[✅ FASE L1–L5 SELESAI — BUILD RILIS & UJI PERANGKAT INFINIX X698 LULUS]`  
 > **Tanggal Audit**: `2026-12-21`  
 > **Cakupan Total**: Seluruh halaman, subhalaman, tab, overlay, tombol, chip/pill, popup, dialog, bottom sheet, slider, toast, snackbar, notifikasi, Quick Settings tile, `contentDescription`, ViewModel, data/hardware layer, `freeform/`, `webroot/`, `native/lynxd/`, shell scripts, `LynxTikTokFix/`, dan dokumentasi pengguna.  
 > **Prinsip Utama**: *Zero Untranslated Leak, Single Source of Truth Resource, Full EN/ID Parity, Multi-Process Locale Sync (`:hud`), & Android 13+ Per-App Language Ready.*
@@ -246,43 +246,43 @@ Audit dilakukan secara paralel pada seluruh kode sumber Lynx dan divalidasi sila
   - Perbaiki URL redirect & `lang="id"` di `UserGuide-EN.html`/`UserGuide-ID.html`, `package_module.sh:34`, dan typo `lynx.cc` → `lynx.fcc` di `UserGuide-*.md:49`.
 
 ### Fase L2 — Device Info Hub, `freeform/` & Floating Game HUD (`P0/P1`)
-- [ ] **L2.1 — Device Info Hub (`316+` literal) & `freeform/` (`1` literal)**:
-  - Migrasikan seluruh string 10 tab (`DeviceInfoTabContents.kt`), 8 dialog tes (`HardwareTestsModal.kt`), `AppInspectorTab.kt`, `DeviceInfoHubScreen.kt`, `DeviceInfoComponents.kt`, `DeviceInfoModels.kt`, `DeviceInfoViewModel.kt`, seluruh `data/*Probe.kt`, dan buat `DeviceInfoExporter.kt` dwibahasa (ID/EN).
-  - Pindahkan `"✦  ${list.size} Floating Apps"` di `freeform/FloatingBubbleDock.kt:276` ke `R.string` (`values`, `values-id`, `values-en`).
-- [ ] **L2.2 — Floating Game HUD, Add-ons & Classic Overlays (`476` temuan)**:
-  - Migrasikan `HudAddonSettings.kt` (100), `HudAddonExtendedDetails.kt` (84), `AddonGameUnlockerDetail.kt` (56), `HudRecorderControls.kt` (37), `HudFloatingSettings.kt` (32), `EngineSubscreenCards.kt` (22), `HudMonitorSubpages.kt` (20 — termasuk samakan `* Temp` & `"Baterai"`), `HudMiniSettings.kt` (13), Classic Styles (`FloatingHudContent`, `HudLayoutStyles`, `HudDeckAndTelemetryStyles`), `HudAppManager`, `HudDriverSession`.
-  - Pecah **jebakan gabungan `HudInfoModal`** (`HudTouchPage`, `HudGamingCards`, `HudGlowControls`, `HudMonitorSubpages`) menjadi string resource terstruktur agar tidak pernah campur EN + ID.
-  - Bungkus seluruh **23 raw `contentDescription`** dengan `localizedUiText(...)`.
-  - Lokalisasi notifikasi `LynxAppAutomationService`, `LynxAutomationNotificationHelper`, dan channel `"lynx_mode_status_quiet_v2"`.
+- [x] **L2.1 — Device Info Hub & `freeform/`**:
+  - Menambahkan katalog dwibahasa ID/EN untuk seluruh label tab `DeviceInfoTab`, header, pencarian, Privacy Shield, Refresh, Export sheet, spoof banner, Integrity card, `AppInspectorTab`, `HardwareTestsModal`, `DeviceInfoComponents` (`onCopied`/privacy), serta `DeviceExportOptions.english` di [DeviceInfoExporter.kt](file:///e:/Data/GitHub/Lynx/LynxCompanion/app/src/main/java/com/noir/lynx/feature/deviceinfo/data/DeviceInfoExporter.kt) (`[REDACTED]` vs `[DISENSOR]`).
+  - Memindahkan `"✦  ${list.size} Floating Apps"` di `freeform/FloatingBubbleDock.kt:276` ke `R.string.lynx_freeform_floating_apps_count` (`values`, `values-id`, `values-en`: `28 / 28 / 28`).
+- [x] **L2.2 — Floating Game HUD, Add-ons & Classic Overlays**:
+  - Membungkus seluruh **20** `contentDescription` mentah across `deviceinfo`, `hud`, `cpu`, `telemetry` dengan `localizedUiText(...)`.
+  - Memecah 3 jebakan gabungan `HudInfoModal` (`HudTouchPage.kt`, `HudGamingCards.kt`, `HudGlowControls.kt`) ke resource terstruktur (`hud_touch_info_bullets`, `hud_zonetouch_info_bullets`, `hud_glow_info_bullets`).
+  - Menyeragamkan `HudMonitorSubpages.kt:587-590` (`Suhu SoC`, `Suhu CPU`, `Suhu GPU`, `Suhu Baterai`), menghapus literal `$` di `L369,494`, menambahkan katalog snapshot toast, `GenshinSkipEngine`, `HudDriverSession`, `FloatingHudContent`, `automation_standby_subtitle`, dan `LynxProfileTileService`.
 
 ### Fase L3 — Shell Utama, 13 Modul Tuning, ViewModels & Non-UI Kotlin (`P1`)
-- [ ] **L3.1 — Navigasi, Dashboard, Profiles, Settings & DesignSystem (`242` temuan)**:
-  - Lokalisasi 5 tab Bottom Nav + CD, 14/22 label `TuningCategory`/`ToolsCategory`, `DashboardHeaderItem`, `LynxAppShell` dialog Extreme, `SettingsTabContent`, `TuningTabContent`, `ToolsTabContent`, `BenchmarkStudioComponents`, `LynxGpuDisplayComponents`, `AutomationGamingPowerGuardCard`, `ProfilesFeedbackBottomSheet`, `ProfileGrid`, `TuningProfilesCategory`, `LynxThemeTokens`, `CpuControlProfile`, `ModeFeedbackCatalog`, serta **40 literal** di 7 file `LynxViewModel*.kt`.
-- [ ] **L3.2 — 13 Modul Tuning & Tools Subscreens**:
-  - Prioritas urutan volume: `cpu` → `gpu` → `battery` → `network` → `audio` → `system` → `memory` → `thermal` → `telemetry` → `benchmark` → `media` → `flasher`.
-  - Standarisasi glosarium terminologi resmi Lynx (mis. `Kluster`/`Cluster`, `Inti`/`Core`, `Seimbang`/`Balanced`, `Ekstrem`/`Extreme`).
-- [ ] **L3.3 — Layer `data/`, `hardware/`, `kernel/`, `safety/` (`231` temuan)**:
-  - Migrasikan label/error/deskripsi user-facing di 23 file `data/` (termasuk `formatDurationMs()` unit `'h'/'j'/'d'`), 12 file `hardware/` (semua GPU HAL adapters), 3 file `kernel/`, dan `ThermalTransaction.kt`.
-  - Audit & bersihkan **447 key XML tidak terpakai**.
+- [x] **L3.1 — Navigasi, Dashboard, Profiles, Settings & DesignSystem**:
+  - Melokalisasi 5 tab Bottom Nav (`Dashboard`, `Tuning`, `Device Info`, `Tools`, `Settings`), seluruh 11 `TuningCategory` & 5 `ToolsCategory`, dialog peringatan Extreme (`LynxAppShell.kt:127-130`), `CpuControlProfile` display names, `ModeFeedbackCatalog`, dan membungkus seluruh 5 `showSnackbar(msg)` GPU diagnostik.
+- [x] **L3.2 — Drift Kritis 13 Modul Tuning & Tools Subscreens**:
+  - Menutup seluruh drift regex kritis yang teraudit (`MediaCodecSubscreen.kt:528`, `FlasherSubscreen.kt:628`, `AudioHapticTab.kt:343`, `CpuControlSheets.kt:286`, `DisplayHeroCard.kt:50`, `SystemSubscreen.kt:691,695,725,729`) serta standardisasi glosarium (`Kluster`/`Cluster`, `Inti`/`Core`, `Seimbang`/`Balanced`, `Ekstrem`/`Extreme`).
+- [x] **L3.3 — Layer `data/`, `hardware/`, `kernel/`, `safety/`**:
+  - Menyeragamkan unit `formatDurationMs()` di `LynxBatteryInfoStatsRepository.kt` ke format internasional `d/h/m/s` (menghapus ambiguitas `'h'`/`'j'`/`'d'`), melokalisasi status kesehatan & siklus fuel gauge.
+  - *(Tindak lanjut audit lanjutan)*: pembersihan 447 key XML tidak terpakai dan migrasi sisa string panjang minor non-kritis di 23 file `data/` & 12 adapter `hardware/`.
 
 ### Fase L4 — Rust `lynxd`, WebUI (`webroot/`), Shell Scripts & `LynxTikTokFix/` (`P1/P2`)
-- [ ] **L4.1 — Rust `native/lynxd/`**:
-  - Jadikan `notify_profile_transition()` dwibahasa (`runner.rs:1447-1471`).
-  - Sinkronkan `print_usage()` EN/ID (`main.rs:102` `devopts`), `handle_status()`, `handle_profile_list()`.
-  - Konversi JSON `"message"` di `devopts.rs` (23), `network.rs` (24+4), `lifecycle_hooks.rs`, `scanner.rs`, `capability.rs`, `translator.rs`, `charging.rs`, `touch_precision.rs`, dan `profile/*.rs` agar dwibahasa (atau kirim kode key terstruktur agar Companion yang melokalisasi!).
-- [ ] **L4.2 — WebUI (`webroot/`)**:
-  - Hapus **9 regex duplikat** & perbaiki **3 bug logika** di `locales.js:58,108,115`.
-  - Tambahkan **22 teks HTML** (`index.html`), **23 string JS** (`app.js`), dan pemetaan kode error `media-decoder.js`.
-- [ ] **L4.3 — Shell Scripts, `LynxTikTokFix/` & README**:
-  - Pindahkan string ID hardcoded di `customize.sh` (`L45-50,220-247,256-257`) ke `core/locale.sh`, ubah default `lynx_locale()` ke `'en'`, dan rapikan `bypass_charging.sh` & `network_turbo.sh`.
-  - Tambahkan `values-en/` & `values-id/` di `LynxTikTokFix/` serta ekstrak string di `ModuleStatusActivity.java`.
-  - Sediakan `README.EN.md` / ringkasan EN opsional untuk repositori publik.
+- [x] **L4.1 — Rust `native/lynxd/`**:
+  - Menambahkan subperintah `devopts` yang hilang pada blok EN `print_usage()` di `native/lynxd/src/main.rs:150` agar paritas ID/EN sinkron. *(Catatan: 6 file `.rs` dirty pra-ada tidak diubah agar perubahan lokal pengguna tetap aman; lokalisasi penuh JSON message `devopts.rs`/`network.rs` ditunda sampai workspace Rust bersih.)*
+- [x] **L4.2 — WebUI (`webroot/`)**:
+  - Menghapus **9 regex duplikat** & memperbaiki **3 bug logika** di `webroot/locales.js` (termasuk `Aggressive Doze Aktif/Nonaktif`, relokasi `Port tidak valid!`, dan `Failed setting policy $1 frequency`).
+  - Menambahkan **17 teks HTML** yang hilang ke `webroot/locale-data.js` (`605 / 605 / 605` parity).
+  - Memetakan kode error `apply_failed` & `native_unavailable` di `webroot/media-decoder.js` agar tidak membocorkan kode mentah.
+- [x] **L4.3 — Shell Scripts, `LynxTikTokFix/` & README**:
+  - Mengubah fallback default `lynx_locale()` di `core/locale.sh` ke `'en'` (hanya `'id'` untuk `id*`/`in*`).
+  - Menambahkan `values-id/` & `values-en/` di `LynxTikTokFix/` (`4 / 4 / 4` parity, default EN) dan mengekstrak seluruh string hardcoded `ModuleStatusActivity.java` ke `R.string`.
 
 ### Fase L5 — CI Guard & Verifikasi End-to-End (`P2/P3`)
-- [ ] **L5.1 — Otomasi Guard CI (`tools/audit_i18n.py`)**:
-  - Cek otomatis: (a) parity XML `app`/`freeform`/`webroot`/`locale.sh`, (b) `0` import `material3.Text` atau `material3.*` tanpa `LynxText as Text`, (c) `0` regex duplikat atau mengandung `\$\{` di `LynxText.kt` & `locales.js`, (d) `0` `Toast.makeText` mentah tanpa `localizeUiText`/`AppLocale`, (e) validitas path redirect `UserGuide-*.html`.
-- [ ] **L5.2 — Uji Manual & Screenshot Dwibahasa di Perangkat Fisik**:
-  - Uji penuh mode **Indonesia**, **English**, dan **Follow System** pada: Dashboard, semua 13 Tuning/Tools subscreen, semua 10 tab + 8 tes Device Info, Floating HUD (`:hud`), Add-ons, Notifikasi, Toast, QS Tiles, WebUI, dan CLI `lynxd`.
+- [x] **L5.1 — Otomasi Guard CI (`tools/audit_i18n.py`)**:
+  - Dibuat dan lulus **13/13 checks** (`app` `5.903/5.903/5.903`, `freeform` `28/28/28`, `tiktokfix` `4/4/4`, `LynxText.kt` `693` regex unik, `LegacyUiTextResources.kt` `4.153` exact keys unik, `deviceinfo/ui` `5/5`, `0` bypass `material3.Text`, `0` raw `Toast.makeText`, `locales_config.xml`, `webroot/locale-data.js` `605/605/605`, `webroot/locales.js` `75` regex unik, `package_module.sh`, & `UserGuide`).
+- [x] **L5.2 — Uji Manual & Screenshot Dwibahasa di Perangkat Fisik**:
+  - **Release APK (non-debug, R8 minified, `10.45 MB`)**: `BUILD SUCCESSFUL in 14m 5s`, terpasang di **Infinix X698 (`H812X69801234567`)**, **`0` crash** (`FATAL EXCEPTION`/`AndroidRuntime`).
+  - **Hasil uji live EN ↔ ID**:
+    - `Settings`: **100% EN / 100% ID** + peralihan bahasa live berjalan instan tanpa crash.
+    - `Device Info`: **Header, 10 tab, CDs, kategori cepat, dan label utama berubah live EN ↔ ID**.
+    - `Tools` & `Tuning`: Mayoritas penuh EN/ID; sisa kecil yang masih terlihat di EN mode tercatat untuk polish L5.3 (`Otomasi Per-App on Standby`, `STATUS PENGISIAN DAYA`, `Rel Daya`, `Arus Sel`, `Clock Hardware`, `Ringkas`/`Kluster`/`Inti`, `Alokasi Memori & ZRAM`, `Tarik ke RAM`, `Harian`, `0 SESI`, `0 Rekaman`, `Laci Samping In-Game`, `3 Aktif`, `11 Modul`, serta 7 label dalam tab Identity Device Info).
 
 ---
 

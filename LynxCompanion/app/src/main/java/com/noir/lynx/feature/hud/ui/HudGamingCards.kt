@@ -48,9 +48,11 @@ internal fun HudZoneTouchControls() {
     val esportsEnabled by zoneTouch.esportsEnabled.collectAsState()
     val samplingBoost by zoneTouch.samplingBoost.collectAsState()
 
-    val zoneTouchInfo = "${hudString(R.string.hud_zonetouch_desc)}\n\n" +
-    "• Esports Low-Latency Touch: Memaksa responsivitas touch event ke prioritas tertinggi di subsistem Android InputReader.\n\n" +
-    "• Sampling Rate Boost: Meningkatkan touch report rate hingga batas maksimal hardware digitizer (240Hz - 480Hz)."
+    val zoneTouchInfo = buildString {
+        append(hudString(R.string.hud_zonetouch_desc))
+        append("\n\n")
+        append(hudString(R.string.hud_zonetouch_info_bullets))
+    }
 
     HudSection(
         title = hudString(R.string.hud_zonetouch_title),

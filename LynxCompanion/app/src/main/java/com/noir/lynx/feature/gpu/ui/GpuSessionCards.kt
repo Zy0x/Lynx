@@ -158,7 +158,7 @@ fun LabRecordCard(
                     onStopRecording()
                     val msg = AppLocale.getString(context, R.string.toast_session_analyzing)
                     if (snackbarHostState != null) {
-                        scope.launch { snackbarHostState.showSnackbar(msg) }
+                        scope.launch { snackbarHostState.showSnackbar(com.noir.lynx.core.locale.localizeUiText(context, msg)) }
                     } else {
                         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                     }
@@ -166,7 +166,7 @@ fun LabRecordCard(
                     onStartRecording(null)
                     val msg = AppLocale.getString(context, R.string.toast_recording_started)
                     if (snackbarHostState != null) {
-                        scope.launch { snackbarHostState.showSnackbar(msg) }
+                        scope.launch { snackbarHostState.showSnackbar(com.noir.lynx.core.locale.localizeUiText(context, msg)) }
                     } else {
                         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                     }

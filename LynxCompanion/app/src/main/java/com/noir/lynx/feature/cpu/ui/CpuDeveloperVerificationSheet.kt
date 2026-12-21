@@ -149,7 +149,7 @@ fun CpuDeveloperVerificationSheet(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Refresh,
-                                contentDescription = "Uji Ulang",
+                                contentDescription = com.noir.lynx.core.locale.localizedUiText("Uji Ulang"),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(15.dp)
                             )

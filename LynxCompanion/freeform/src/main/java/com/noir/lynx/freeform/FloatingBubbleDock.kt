@@ -273,7 +273,7 @@ internal class FloatingBubbleDock(
             setPadding(dp(4), dp(2), dp(2), dp(8))
         }
         val pill = TextView(context).apply {
-            text = "✦  ${list.size} Floating Apps"
+            text = context.getString(R.string.lynx_freeform_floating_apps_count, list.size)
             textSize = 11f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(Color.WHITE)

@@ -5,10 +5,10 @@ lynx_locale() {
     local tag
     tag="$(getprop persist.sys.locale 2>/dev/null)"
     [ -z "$tag" ] && tag="$(getprop ro.product.locale 2>/dev/null)"
-    [ -z "$tag" ] && tag="${LANG:-id}"
+    [ -z "$tag" ] && tag="${LANG:-en}"
     case "$(printf '%s' "$tag" | tr '[:upper:]' '[:lower:]')" in
-        en|en_*|en-*) printf 'en' ;;
-        *) printf 'id' ;;
+        id|id_*|id-*|in|in_*|in-*) printf 'id' ;;
+        *) printf 'en' ;;
     esac
 }
 

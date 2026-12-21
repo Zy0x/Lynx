@@ -11,7 +11,8 @@ data class DeviceExportOptions(
     val asJson: Boolean = false,
     val includeSensitive: Boolean = false,
     val includeApps: Boolean = false,
-    val includeKernelTuningDump: Boolean = true
+    val includeKernelTuningDump: Boolean = true,
+    val english: Boolean = false
 )
 
 /**
@@ -23,13 +24,14 @@ object DeviceInfoExporter {
     private const val REDACTED = "[DISENSOR]"
 
     fun build(state: DeviceInfoUiState, options: DeviceExportOptions): String {
+        val redacted = if (options.english) "[REDACTED]" else REDACTED
         val ts = SimpleDateFormat("yyyy-MM-dd HH:mm:ss z", Locale.US).format(Date())
         val sens: (String) -> String = { v ->
             val trimmed = v.trim()
             when {
                 trimmed.isEmpty() || trimmed == "—" -> "—"
                 options.includeSensitive -> trimmed
-                else -> REDACTED
+                else -> redacted
             }
         }
         return if (options.asJson) buildJson(state, options, ts, sens)

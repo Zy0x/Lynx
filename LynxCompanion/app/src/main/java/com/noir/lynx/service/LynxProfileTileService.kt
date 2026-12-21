@@ -40,7 +40,7 @@ class LynxProfileTileService : TileService() {
             val toastIntent = android.content.Intent("com.noir.lynx.PROFILE_CHANGED").apply {
                 setPackage(packageName)
                 putExtra("profile", nextProfile)
-                putExtra("reason", "Quick Settings Tile")
+                putExtra("reason", AppLocale.getString(this@LynxProfileTileService, R.string.tile_profile_label))
             }
             sendBroadcast(toastIntent)
             launch(Dispatchers.Main) {

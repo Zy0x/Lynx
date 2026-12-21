@@ -439,7 +439,7 @@ fun KernelNodesInspectorCard(
                                 clipboard.setText(AnnotatedString(node.path))
                                 val msg = AppLocale.getString(context, R.string.toast_path_copied, node.path)
                                 if (snackbarHostState != null) {
-                                    scope.launch { snackbarHostState.showSnackbar(msg) }
+                                    scope.launch { snackbarHostState.showSnackbar(com.noir.lynx.core.locale.localizeUiText(context, msg)) }
                                 } else {
                                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                 }

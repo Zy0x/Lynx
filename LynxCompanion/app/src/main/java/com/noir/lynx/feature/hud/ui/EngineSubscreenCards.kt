@@ -128,7 +128,7 @@ fun EngineHeroMasterCard(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Tune,
-                            contentDescription = "Lynx Engine",
+                            contentDescription = com.noir.lynx.core.locale.localizedUiText("Lynx Engine"),
                             tint = if (isActive) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(24.dp)
                         )

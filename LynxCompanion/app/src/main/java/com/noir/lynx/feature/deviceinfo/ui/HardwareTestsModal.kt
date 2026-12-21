@@ -146,7 +146,7 @@ fun DeadPixelTestDialog(onDismiss: () -> Unit) {
                     )
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Tutup",
+                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup"),
                         tint = Color.White,
                         modifier = Modifier
                             .size(20.dp)

@@ -1782,7 +1782,7 @@ private fun ZramFlushProgressPillButton(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Stop,
-                            contentDescription = "Hentikan Penarikan",
+                            contentDescription = com.noir.lynx.core.locale.localizedUiText("Hentikan Penarikan"),
                             tint = SemanticDanger,
                             modifier = Modifier.size(11.dp)
                         )

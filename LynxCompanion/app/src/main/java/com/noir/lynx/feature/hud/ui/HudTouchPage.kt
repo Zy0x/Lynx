@@ -120,10 +120,11 @@ internal fun HudTouchPage(
         HudCapability.CHECKING -> HudBlue
     }
 
-    val touchInfo = "${hudString(R.string.hud_lab_touch_desc)}\n\n" +
-        "• Kernel CPU Touch Boost: Memaksa governor CPU melompat ke frekuensi tertinggi seketika jari menyentuh layar.\n\n" +
-        "• Esports Low-Latency: Prioritas real-time SCHED_FIFO pada thread InputReader & InputDispatcher Android.\n\n" +
-        "• Sampling Rate Boost: Memaksa digitizer IC hardware ke kecepatan baca maksimal (hingga 240Hz/480Hz)."
+    val touchInfo = buildString {
+        append(hudString(R.string.hud_lab_touch_desc))
+        append("\n\n")
+        append(hudString(R.string.hud_touch_info_bullets))
+    }
 
     // 2 Subpages: 0 = Setelan (Controls & Fine Tuning), 1 = Uji Sentuh (Spacious Test Pad)
     HudSubpages(listOf(R.string.hud_detail_controls, R.string.hud_detail_test)) { section ->

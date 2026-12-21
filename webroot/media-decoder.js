@@ -45,8 +45,19 @@
         if (status?.pending_restart) card.append(node('p', 'media_pending_restart'));
         if (status) card.append(node('p', 'media_saved_profile', { mode: tr(titles[status.configured_mode] || titles.system) }));
         if (status) card.append(node('p', status.session_property_verified ? 'media_properties_verified' : 'media_properties_unmanaged'));
-        if (feedback) card.append(node('p', feedback.startsWith('error:') ? 'media_action_failed' : feedback,
-            { code: feedback.slice(6) }));
+        const errorLabels = {
+            apply_failed: 'media_mode_unavailable',
+            native_unavailable: 'media_native_unavailable',
+        };
+        if (feedback) {
+            if (feedback.startsWith('error:')) {
+                const rawCode = feedback.slice(6);
+                const mappedKey = errorLabels[rawCode];
+                card.append(node('p', mappedKey || 'media_action_failed', mappedKey ? undefined : { code: rawCode }));
+            } else {
+                card.append(node('p', feedback));
+            }
+        }
         const apply = node('button', busy ? 'media_busy' : 'media_apply'); apply.className = 'btn btn-accent';
         apply.style.minHeight = '48px'; apply.disabled = busy || !status;
         apply.onclick = async () => {

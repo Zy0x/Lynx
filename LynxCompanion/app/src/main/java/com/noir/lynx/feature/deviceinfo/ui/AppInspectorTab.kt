@@ -124,7 +124,7 @@ internal fun LazyListScope.appsInspectorTabItems(
                 trailingIcon = if (appSearchQuery.isNotEmpty()) {
                     {
                         IconButton(onClick = { onAppSearchChange("") }) {
-                            Icon(Icons.Default.Close, contentDescription = "Hapus", modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Close, contentDescription = com.noir.lynx.core.locale.localizedUiText("Hapus"), modifier = Modifier.size(18.dp))
                         }
                     }
                 } else null,

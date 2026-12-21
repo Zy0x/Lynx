@@ -157,7 +157,7 @@ fun DeviceInfoHubScreen(
                 IconButton(onClick = { deviceInfoViewModel.toggleSearch() }) {
                     Icon(
                         imageVector = Icons.Default.Search,
-                        contentDescription = "Cari spesifikasi",
+                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Cari spesifikasi"),
                         tint = if (state.isSearchOpen || state.searchQuery.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -167,7 +167,7 @@ fun DeviceInfoHubScreen(
                 }) {
                     Icon(
                         imageVector = Icons.Default.Shield,
-                        contentDescription = "Privacy Shield",
+                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Privacy Shield"),
                         tint = if (state.privacyShield) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -178,14 +178,14 @@ fun DeviceInfoHubScreen(
                 }) {
                     Icon(
                         imageVector = Icons.Default.Refresh,
-                        contentDescription = "Segarkan",
+                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Segarkan"),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 IconButton(onClick = { showExportSheet = true }) {
                     Icon(
                         imageVector = Icons.Default.Share,
-                        contentDescription = "Ekspor laporan",
+                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Ekspor laporan"),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -202,7 +202,7 @@ fun DeviceInfoHubScreen(
                 trailingIcon = if (state.searchQuery.isNotEmpty()) {
                     {
                         IconButton(onClick = { deviceInfoViewModel.setSearchQuery("", context) }) {
-                            Icon(Icons.Default.Close, contentDescription = "Hapus", modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Close, contentDescription = com.noir.lynx.core.locale.localizedUiText("Hapus"), modifier = Modifier.size(18.dp))
                         }
                     }
                 } else null,
@@ -410,12 +410,19 @@ fun DeviceInfoHubScreen(
                 includeKernelDump = exportIncludeKernelDump
             )
         }
-        val exportOptions = remember(exportAsJson, exportIncludeSensitive, exportIncludeApps, exportIncludeKernelDump) {
+        val isEnglishExport = remember(context) {
+            val selected = com.noir.lynx.core.locale.AppLocale.selected(context)
+            selected == com.noir.lynx.core.locale.AppLocale.ENGLISH ||
+                (selected == com.noir.lynx.core.locale.AppLocale.SYSTEM &&
+                    context.resources.configuration.locales[0]?.language == "en")
+        }
+        val exportOptions = remember(exportAsJson, exportIncludeSensitive, exportIncludeApps, exportIncludeKernelDump, isEnglishExport) {
             DeviceExportOptions(
                 asJson = exportAsJson,
                 includeSensitive = exportIncludeSensitive,
                 includeApps = exportIncludeApps,
-                includeKernelTuningDump = exportIncludeKernelDump
+                includeKernelTuningDump = exportIncludeKernelDump,
+                english = isEnglishExport
             )
         }
         val requiredTabsCount = if (exportIncludeApps) 10 else 9

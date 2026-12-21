@@ -52,9 +52,11 @@ internal fun HudGlowControls() {
     val enabled by runtime.glow.collectAsState()
     val color by runtime.color.collectAsState()
     val connected by runtime.listenerConnected.collectAsState()
-    val glowInfo = "${hudString(R.string.hud_glow_description)}\n\n" +
-        "• Animasi Kilau Tepi: Menampilkan garis cahaya animasi di sekeliling bezel layar saat ada notifikasi masuk saat bermain game.\n\n" +
-        "• Akses Notifikasi: Memerlukan izin Notification Listener agar dapat mendeteksi pesan masuk dari aplikasi chat/pesan."
+    val glowInfo = buildString {
+        append(hudString(R.string.hud_glow_description))
+        append("\n\n")
+        append(hudString(R.string.hud_glow_info_bullets))
+    }
 
     AddinToggle(
         label = hudString(R.string.hud_glow_toggle),

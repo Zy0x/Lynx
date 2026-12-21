@@ -185,7 +185,7 @@ internal fun HudInfoButton(
     ) {
         Icon(
             Icons.Outlined.Info,
-            contentDescription = "Info $title",
+            contentDescription = com.noir.lynx.core.locale.localizedUiText("Info $title"),
             tint = accentColor.copy(alpha = 0.85f),
             modifier = Modifier.size(16.dp)
         )
