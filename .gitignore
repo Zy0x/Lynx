@@ -30,8 +30,11 @@ captures/
 .cxx/
 .externalNativeBuild/
 LynxCompanion/app/build/
+LynxCompanion/freeform/build/
 LynxCompanion/.gradle/
 LynxCompanion/local.properties
+LynxCompanion/app/src/main/assets/module/
+module_manifest.json
 *.jks
 *.keystore
 keystore.properties

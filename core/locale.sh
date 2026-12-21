@@ -52,6 +52,7 @@ lynx_t() {
             collisions_purged) printf '  [*] Shielded stock system binaries (%s collisions purged)' "$2" ;;
             install_companion) printf '  [*] Installing Lynx Kernel Manager Companion app…' ;;
             companion_installed) printf '  [+] Lynx Kernel Manager app installed successfully!' ;;
+            companion_up_to_date) printf '  [+] Lynx Companion app is already up to date (code %s).' "$2" ;;
             companion_staged) printf '  [*] APK staged for manual install if package installation is restricted.' ;;
             initialize_engine) printf '  [*] Initializing state engine (dormant safe mode)…' ;;
             baseline_restore) printf '  [*] Creating stock baseline restore point…' ;;
@@ -94,6 +95,7 @@ lynx_t() {
             collisions_purged) printf '  [*] Biner sistem bawaan dilindungi (%s konflik dibersihkan)' "$2" ;;
             install_companion) printf '  [*] Memasang aplikasi Lynx Kernel Manager Companion…' ;;
             companion_installed) printf '  [+] Aplikasi Lynx Kernel Manager berhasil dipasang!' ;;
+            companion_up_to_date) printf '  [+] Aplikasi Lynx Companion sudah versi terbaru (kode %s).' "$2" ;;
             companion_staged) printf '  [*] APK disiapkan untuk pemasangan manual jika instalasi paket dibatasi.' ;;
             initialize_engine) printf '  [*] Menginisialisasi state engine (mode aman dormant)…' ;;
             baseline_restore) printf '  [*] Membuat titik pemulihan baseline bawaan…' ;;

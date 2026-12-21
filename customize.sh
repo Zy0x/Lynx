@@ -340,36 +340,50 @@ if pm path bellavita.toast >/dev/null 2>&1; then
     (pm uninstall bellavita.toast >/dev/null 2>&1 &)
 fi
 
-# ── 6.5 Lynx Kernel Manager Companion App Staging ──────────────────
+# ── 6.5 Lynx Kernel Manager Companion App Sync (2-Way Anti-Downgrade) ──
 APK_INSTALL_DONE=0
+BUNDLED_APP_VC=""
+if [ -f "$MODPATH/module_manifest.json" ]; then
+    BUNDLED_APP_VC=$(grep -o '"appVersionCode"[[:space:]]*:[[:space:]]*[0-9]*' "$MODPATH/module_manifest.json" 2>/dev/null | head -n 1 | tr -dc '0-9')
+fi
+CUR_APP_VC=""
+if command -v dumpsys >/dev/null 2>&1; then
+    CUR_APP_VC=$(dumpsys package com.noir.lynx 2>/dev/null | sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' | head -n 1)
+fi
 if [ -f "$MODPATH/LynxKernelManager.apk" ]; then
-    ui_print "$(lynx_t install_companion)"
-    cp -af "$MODPATH/LynxKernelManager.apk" /data/local/tmp/LynxKernelManager.apk 2>/dev/null
-    chmod 644 /data/local/tmp/LynxKernelManager.apk 2>/dev/null
-    if [ -n "$BOOTMODE" ] && command -v pm >/dev/null 2>&1; then
-        # Wait up to 15s for pm install -r so BOOTMODE upgrades finish & report accurately without hanging
-        pm_rc_file="/data/local/tmp/.lynx_pm_rc.$$"
-        rm -f "$pm_rc_file"
-        (
-            pm install -r /data/local/tmp/LynxKernelManager.apk >/dev/null 2>&1
-            echo $? > "$pm_rc_file"
-            rm -f /data/local/tmp/LynxKernelManager.apk 2>/dev/null
-        ) &
-        waited=0
-        while [ ! -f "$pm_rc_file" ] && [ "$waited" -lt 15 ]; do
-            sleep 1
-            waited=$((waited + 1))
-        done
-        if [ -f "$pm_rc_file" ] && [ "$(cat "$pm_rc_file" 2>/dev/null)" = "0" ]; then
-            APK_INSTALL_DONE=1
-            rm -f "$MODPATH/LynxKernelManager.apk" 2>/dev/null
-            ui_print "$(lynx_t companion_installed)"
+    if [ -n "$CUR_APP_VC" ] && [ -n "$BUNDLED_APP_VC" ] && [ "$CUR_APP_VC" -ge "$BUNDLED_APP_VC" ] 2>/dev/null; then
+        APK_INSTALL_DONE=1
+        rm -f "$MODPATH/LynxKernelManager.apk" 2>/dev/null
+        ui_print "$(lynx_t companion_up_to_date "$CUR_APP_VC")"
+    else
+        ui_print "$(lynx_t install_companion)"
+        cp -af "$MODPATH/LynxKernelManager.apk" /data/local/tmp/LynxKernelManager.apk 2>/dev/null
+        chmod 644 /data/local/tmp/LynxKernelManager.apk 2>/dev/null
+        if [ -n "$BOOTMODE" ] && command -v pm >/dev/null 2>&1; then
+            # Wait up to 20s for pm install -r so BOOTMODE upgrades finish & report accurately without hanging
+            pm_rc_file="/data/local/tmp/.lynx_pm_rc.$$"
+            rm -f "$pm_rc_file"
+            (
+                pm install -r /data/local/tmp/LynxKernelManager.apk >/dev/null 2>&1
+                echo $? > "$pm_rc_file"
+                rm -f /data/local/tmp/LynxKernelManager.apk 2>/dev/null
+            ) &
+            waited=0
+            while [ ! -f "$pm_rc_file" ] && [ "$waited" -lt 20 ]; do
+                sleep 1
+                waited=$((waited + 1))
+            done
+            if [ -f "$pm_rc_file" ] && [ "$(cat "$pm_rc_file" 2>/dev/null)" = "0" ]; then
+                APK_INSTALL_DONE=1
+                rm -f "$MODPATH/LynxKernelManager.apk" 2>/dev/null
+                ui_print "$(lynx_t companion_installed)"
+            else
+                ui_print "$(lynx_t companion_staged)"
+            fi
+            rm -f "$pm_rc_file" 2>/dev/null
         else
             ui_print "$(lynx_t companion_staged)"
         fi
-        rm -f "$pm_rc_file" 2>/dev/null
-    else
-        ui_print "$(lynx_t companion_staged)"
     fi
 fi
 
@@ -474,8 +488,8 @@ rm -rf "$MODPATH/archive" "$MODPATH/docs" "$MODPATH/references" "$MODPATH/tests"
 # - core/Charging-Controller.sh is a legacy shell fallback fully superseded by native lynxd charging.
 rm -rf "$MODPATH/addon" 2>/dev/null
 rm -f "$MODPATH/core/locale.sh" "$MODPATH/core/Charging-Controller.sh" 2>/dev/null
-rm -f "$MODPATH/changelog.md" "$MODPATH/UserGuide-EN.html" "$MODPATH/UserGuide-ID.html" "$MODPATH/README.md" 2>/dev/null
-# Keep the bundled APK unless pm install -r strictly succeeded during flash
+rm -f "$MODPATH/changelog.md" "$MODPATH/UserGuide-EN.html" "$MODPATH/UserGuide-ID.html" "$MODPATH/README.md" "$MODPATH/module_manifest.json" 2>/dev/null
+# Keep the bundled APK unless pm install -r strictly succeeded or installed app is already >= bundled version
 # (service.sh will finish installing & pruning any leftover APK cleanly on first boot).
 if [ "$APK_INSTALL_DONE" = "1" ]; then
     rm -f "$MODPATH/LynxKernelManager.apk" 2>/dev/null

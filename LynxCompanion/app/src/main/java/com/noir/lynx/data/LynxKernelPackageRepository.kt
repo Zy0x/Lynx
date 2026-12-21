@@ -108,6 +108,19 @@ object LynxKernelPackageRepository {
 
     suspend fun installLynxModule(zipPath: String = ""): String = withContext(Dispatchers.IO) {
         try {
+            // Fast path: when no explicit ZIP is supplied, install/sync directly from bundled
+            // APK module assets (MountX-style self-contained zero-reboot installation).
+            if (zipPath.isBlank()) {
+                val ctx = LynxRepository.appContext ?: runCatching { LynxApp.instance }.getOrNull()
+                if (ctx != null && LynxModuleManager.hasBundledModule(ctx)) {
+                    val directResult = LynxModuleManager.installModuleDirectly(ctx)
+                    if (directResult.isSuccess) {
+                        return@withContext directResult.getOrNull().orEmpty()
+                    }
+                    Log.w(TAG, "Direct bundled module install failed, falling back to ZIP: ${directResult.exceptionOrNull()?.message}")
+                }
+            }
+
             val targetPath = resolveModuleZip(zipPath)
                 ?: return@withContext "Error: Berkas modul Lynx.zip tidak ditemukan. Salin ZIP modul ke /sdcard/Download/ atau /data/local/tmp/Lynx.zip terlebih dahulu."
 

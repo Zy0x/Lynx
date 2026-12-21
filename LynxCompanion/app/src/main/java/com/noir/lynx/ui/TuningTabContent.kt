@@ -166,7 +166,7 @@ fun TuningTabContent(
                                     if (!uiState.isModuleInstalled) {
                                         StandaloneModuleBanner(
                                             onInstallModule = {
-                                                viewModel.installLynxModule("/data/local/tmp/Lynx.zip")
+                                                viewModel.installLynxModule("")
                                             }
                                         )
                                     }

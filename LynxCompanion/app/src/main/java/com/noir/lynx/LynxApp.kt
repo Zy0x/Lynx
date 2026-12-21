@@ -63,6 +63,7 @@ class LynxApp : Application() {
                 com.noir.lynx.data.LynxRepository.grantOverlayPermission()
                 com.noir.lynx.data.LynxRepository.grantUsageStatsPermission()
                 com.noir.lynx.data.LynxRepository.grantBackgroundKeepAlive()
+                com.noir.lynx.data.LynxModuleManager.checkAndSyncModuleSilently(this@LynxApp)
                 com.noir.lynx.data.LynxRepository.ensureDaemonRunning()
             }
         }

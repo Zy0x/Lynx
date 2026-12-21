@@ -299,6 +299,11 @@ object LynxRepository {
         cachedModuleInstalled = null
     }
 
+    fun resetLynxdCache() {
+        resolvedLynxdPath = null
+        lynxdBinarySyncedThisSession = false
+    }
+
     fun getLocalConfigPath(): String = LynxAppStateRepository.getLocalConfigPath()
     private suspend fun getActiveConfigPath(): String = LynxAppStateRepository.getActiveConfigPath()
     internal suspend fun getActiveConfigPathForFeature(): String = LynxAppStateRepository.getActiveConfigPath()
