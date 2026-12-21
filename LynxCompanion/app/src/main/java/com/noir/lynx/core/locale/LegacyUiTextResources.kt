@@ -5449,4 +5449,8 @@ private fun putLegacyUiChunk5(target: MutableMap<String, Int>) {
     target["Memori & Daya"] = R.string.i18n_d_2dbc0328be07
     target["Clock Hardware"] = R.string.i18n_d_a06be31607d6
     target["Panel CABC & Watchdog ESD"] = R.string.i18n_d_c7d6dd54b18b
+    target["Error: Berkas modul Lynx.zip tidak ditemukan. Salin ZIP modul ke /sdcard/Download/ atau /data/local/tmp/Lynx.zip terlebih dahulu."] = R.string.i18n_inst_3f318451b23d
+    target["Instalasi modul berhasil! Reboot perangkat untuk mengaktifkan."] = R.string.i18n_inst_547e5b635857
+    target["Modul berhasil dipasang! Reboot perangkat untuk mengaktifkan."] = R.string.i18n_inst_5b6ae38ce268
+    target["Instalasi modul belum terverifikasi. Periksa log pemasangan."] = R.string.i18n_inst_fa12c530c6c4
 }

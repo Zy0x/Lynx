@@ -21,6 +21,18 @@ internal object LynxAppProfileRepository {
         } catch (e: Exception) { false }
     }
 
+    suspend fun grantBackgroundKeepAlive(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val r = Shell.cmd(
+                "dumpsys deviceidle whitelist +com.noir.lynx 2>/dev/null || true",
+                "cmd appops set com.noir.lynx RUN_IN_BACKGROUND allow 2>/dev/null || true",
+                "cmd appops set com.noir.lynx RUN_ANY_IN_BACKGROUND allow 2>/dev/null || true",
+                "am set-standby-bucket com.noir.lynx active 2>/dev/null || true"
+            ).exec()
+            r.isSuccess
+        } catch (e: Exception) { false }
+    }
+
     suspend fun grantUsageStatsPermission(): Boolean = withContext(Dispatchers.IO) {
         try {
             val r = Shell.cmd(
@@ -123,7 +135,7 @@ internal object LynxAppProfileRepository {
     }
 
     suspend fun isWatcherDaemonAlive(): Boolean = withContext(Dispatchers.IO) {
-        val check = Shell.cmd("pgrep -f 'lynxd daemon' || pgrep -f lynx_watcher.sh").exec()
+        val check = Shell.cmd("pgrep -f '[l]ynxd daemon' || pgrep -f '[l]ynx_watcher.sh'").exec()
         check.isSuccess && check.out.any { it.trim().isNotEmpty() }
     }
 }

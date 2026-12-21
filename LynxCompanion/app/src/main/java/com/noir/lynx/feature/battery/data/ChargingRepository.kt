@@ -472,7 +472,7 @@ class ChargingRepository(
             repository.writeStateKey("charging.high_current_target_percent", percent.toString(), "val")
             // Native lynxd owns sc_tuisoc; only write directly when the daemon is unavailable.
             if (LynxRepository.isLynxdAvailable()) {
-                Shell.cmd("'$LYNXD_PATH' charging apply 2>/dev/null").exec()
+                Shell.cmd("if [ -x '$LYNXD_PATH' ]; then '$LYNXD_PATH' charging apply 2>/dev/null; fi").exec()
             } else {
                 Shell.cmd("echo $percent > /sys/devices/platform/charger/sc_tuisoc 2>/dev/null").exec()
             }
@@ -499,7 +499,7 @@ class ChargingRepository(
     suspend fun setSmartTapering(enabled: Boolean): Boolean = withContext(Dispatchers.IO) {
         try {
             repository.writeStateKey("charging.smart_tapering_enabled", enabled.toString(), "bool")
-            Shell.cmd("'$LYNXD_PATH' charging apply 2>/dev/null").exec()
+            Shell.cmd("if [ -x '$LYNXD_PATH' ]; then '$LYNXD_PATH' charging apply 2>/dev/null; fi").exec()
             true
         } catch (e: Exception) { false }
     }

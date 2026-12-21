@@ -7458,4 +7458,8 @@
     <string name="dyn_d_3ac2cd01a5ba">Sisa %1$s</string>
     <string name="dyn_d_93865a85e397">%1$s SESI</string>
     <string name="dyn_d_992a561882a7">%1$s dtk</string>
+    <string name="i18n_inst_3f318451b23d">Error: Berkas modul Lynx.zip tidak ditemukan. Salin ZIP modul ke /sdcard/Download/ atau /data/local/tmp/Lynx.zip terlebih dahulu.</string>
+    <string name="i18n_inst_547e5b635857">Instalasi modul berhasil! Reboot perangkat untuk mengaktifkan.</string>
+    <string name="i18n_inst_5b6ae38ce268">Modul berhasil dipasang! Reboot perangkat untuk mengaktifkan.</string>
+    <string name="i18n_inst_fa12c530c6c4">Instalasi modul belum terverifikasi. Periksa log pemasangan.</string>
 </resources>

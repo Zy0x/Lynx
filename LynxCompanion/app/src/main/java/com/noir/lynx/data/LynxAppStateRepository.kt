@@ -25,6 +25,7 @@ import org.json.JSONObject
 import kotlin.math.abs
 
 private const val CONFIG_PATH = "/data/adb/modules/Lynx/config.json"
+private const val STANDALONE_CONFIG_PATH = "/data/adb/lynx/config.json"
 private const val LOCAL_CONFIG_PATH = "/data/user/0/com.noir.lynx/files/config.json"
 private const val LOCAL_CONFIG_PATH_DEBUG = "/data/user/0/com.noir.lynx.debug/files/config.json"
 private const val TARGET_SOC_PATH = "/data/adb/modules/Lynx/target_soc"
@@ -60,10 +61,10 @@ internal object LynxAppStateRepository {
     }
 
     internal suspend fun getActiveConfigPath(): String {
-        return if (LynxRepository.isModuleInstalled()) {
-            CONFIG_PATH
-        } else {
-            getLocalConfigPath()
+        return when {
+            LynxRepository.isModuleInstalled() -> CONFIG_PATH
+            getLynxdBinaryPath() != null -> STANDALONE_CONFIG_PATH
+            else -> getLocalConfigPath()
         }
     }
 
@@ -273,15 +274,19 @@ internal object LynxAppStateRepository {
     suspend fun writeStateKey(key: String, value: String, type: String = "str"): Boolean =
         withContext(Dispatchers.IO) {
             try {
-                if (LynxRepository.isModuleInstalled()) {
+                val lynxdBin = getLynxdBinaryPath()
+                if (LynxRepository.isModuleInstalled() || lynxdBin != null) {
                     val safeKey = key.replace(Regex("[^a-zA-Z0-9._\\-]"), "")
                     val safeVal = value.replace("\"", "\\\"")
-                    val cmd = "'$LYNXD_PATH' state set '$safeKey' '$safeVal' $type"
+                    val bin = lynxdBin ?: LYNXD_PATH
+                    val cmd = "'$bin' state set '$safeKey' '$safeVal' $type"
                     val result = Shell.cmd(cmd).exec()
-                    if (!result.isSuccess) {
-                        Log.w(STATE_TAG, "writeStateKey failed for $key: ${result.out}")
+                    if (result.isSuccess) {
+                        true
+                    } else {
+                        Log.w(STATE_TAG, "writeStateKey failed for $key via lynxd: ${result.out}; falling back to direct JSON write")
+                        writeLocalStateKey(key, value, type)
                     }
-                    result.isSuccess
                 } else {
                     writeLocalStateKey(key, value, type)
                 }

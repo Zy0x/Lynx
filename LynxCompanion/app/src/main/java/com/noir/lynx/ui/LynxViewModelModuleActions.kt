@@ -238,13 +238,30 @@ fun LynxViewModel.installLynxModule(zipPath: String) {
     viewModelScope.launch(Dispatchers.IO) {
         _uiState.update { it.copy(isFlashing = true, flashLog = "Menginstal modul Lynx Deity...\n") }
         val result = LynxRepository.installLynxModule(zipPath)
+        LynxRepository.invalidateModuleInstalledCache()
         val installed = LynxRepository.isModuleInstalled()
+        val pendingReboot = !installed && com.topjohnwu.superuser.Shell.cmd(
+            "[ -f /data/adb/modules_update/Lynx/module.prop ] && echo 1 || echo 0"
+        ).exec().out.firstOrNull()?.trim() == "1"
+        val isFailed = result.startsWith("Error", ignoreCase = true)
+        val successMsg = when {
+            isFailed -> null
+            installed -> "Modul Lynx Deity berhasil diinstal!"
+            pendingReboot -> "Modul berhasil dipasang! Reboot perangkat untuk mengaktifkan."
+            else -> null
+        }
+        val errorMsg = when {
+            isFailed -> result
+            !installed && !pendingReboot -> "Instalasi modul belum terverifikasi. Periksa log pemasangan."
+            else -> null
+        }
         _uiState.update {
             it.copy(
                 isFlashing = false,
                 isModuleInstalled = installed,
                 flashLog = it.flashLog + "\n" + result,
-                successMessage = if (installed) "Modul Lynx Deity berhasil diinstal!" else null
+                successMessage = successMsg,
+                errorMessage = errorMsg
             )
         }
         if (installed) {

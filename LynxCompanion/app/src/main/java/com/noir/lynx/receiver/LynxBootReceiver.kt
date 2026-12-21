@@ -90,12 +90,13 @@ class LynxBootReceiver : BroadcastReceiver() {
                 // Fast batched appops grant + daemon sync
                 LynxRepository.grantOverlayPermission()
                 LynxRepository.grantUsageStatsPermission()
+                LynxRepository.grantBackgroundKeepAlive()
                 LynxRepository.ensureDaemonRunning()
 
                 if (!isPackageReplaced) {
                     val baseline = LynxRepository.readBaselineProfile()
                     val bootProbe = Shell.cmd(
-                        "cat /dev/lynx_boot_applied 2>/dev/null; echo '---'; pgrep -f 'lynxd daemon' >/dev/null 2>&1 && echo 1 || echo 0"
+                        "cat /dev/lynx_boot_applied 2>/dev/null; echo '---'; pgrep -f '[l]ynxd daemon run' >/dev/null 2>&1 && echo 1 || echo 0"
                     ).exec().out.joinToString("\n")
                     val markerRaw = bootProbe.substringBefore("---").trim()
                     val daemonAlive = bootProbe.substringAfter("---", "").trim() == "1"

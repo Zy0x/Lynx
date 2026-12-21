@@ -1086,6 +1086,7 @@ object LynxRepository {
     suspend fun clearAllAppProfileRules(): Boolean = LynxAppProfileRulesRepository.clearAllAppProfileRules()
     suspend fun autoDetectAndSyncInstalledRules(): Pair<Int, List<AppProfileRule>> = LynxAppProfileRulesRepository.autoDetectAndSyncInstalledRules()
     suspend fun grantOverlayPermission(): Boolean = LynxAppProfileRepository.grantOverlayPermission()
+    suspend fun grantBackgroundKeepAlive(): Boolean = LynxAppProfileRepository.grantBackgroundKeepAlive()
     suspend fun grantUsageStatsPermission(): Boolean = LynxAppProfileRepository.grantUsageStatsPermission()
     suspend fun deployWatcherScripts(): Boolean = LynxAppProfileRepository.deployWatcherScripts()
     suspend fun startAppAutomation(context: Context): Boolean = LynxAppProfileRepository.startAppAutomation(context)

@@ -325,7 +325,7 @@ class HudController(private val context: Context, private val scope: CoroutineSc
             displaySession.restore()
             com.noir.lynx.service.LynxAppAutomationService.notifyHudSessionOverride(context, "", "")
             val appliedAuto = LynxRepository.setProfile("auto", caller = "user")
-            val daemonRunning = Shell.cmd("pgrep -f 'lynxd daemon' >/dev/null 2>&1").exec().isSuccess
+            val daemonRunning = Shell.cmd("pgrep -f '[l]ynxd daemon run' >/dev/null 2>&1").exec().isSuccess
             if (daemonRunning) {
                 delay(1150)
             }

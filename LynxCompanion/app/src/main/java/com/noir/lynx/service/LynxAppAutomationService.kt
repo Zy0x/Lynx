@@ -706,7 +706,7 @@ class LynxAppAutomationService : Service() {
             return lastDaemonAlive
         }
         val alive = withContext(Dispatchers.IO) {
-            Shell.cmd("pgrep -f 'lynxd daemon'").exec().isSuccess
+            Shell.cmd("pgrep -f '[l]ynxd daemon run'").exec().isSuccess
         }
         lastDaemonAlive = alive
         lastDaemonCheckMs = now

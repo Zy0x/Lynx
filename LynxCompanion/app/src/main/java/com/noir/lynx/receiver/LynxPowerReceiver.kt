@@ -39,7 +39,7 @@ class LynxPowerReceiver : BroadcastReceiver() {
             val pendingResult = goAsync()
             CoroutineScope(Dispatchers.IO).launch {
                 try {
-                    val daemonAlive = com.topjohnwu.superuser.Shell.cmd("pgrep -f 'lynxd daemon' >/dev/null 2>&1 && echo 1 || echo 0")
+                    val daemonAlive = com.topjohnwu.superuser.Shell.cmd("pgrep -f '[l]ynxd daemon run' >/dev/null 2>&1 && echo 1 || echo 0")
                         .exec().out.firstOrNull()?.trim() == "1"
                     if (action == Intent.ACTION_POWER_CONNECTED && daemonAlive) {
                         Log.i("LynxPowerReceiver", "Native lynxd daemon already running; letting daemon handle cold-plug handshake without race.")
@@ -66,7 +66,7 @@ class LynxPowerReceiver : BroadcastReceiver() {
             val pendingResult = goAsync()
             CoroutineScope(Dispatchers.IO).launch {
                 try {
-                    val daemonAlive = com.topjohnwu.superuser.Shell.cmd("pgrep -f 'lynxd daemon' >/dev/null 2>&1 && echo 1 || echo 0")
+                    val daemonAlive = com.topjohnwu.superuser.Shell.cmd("pgrep -f '[l]ynxd daemon run' >/dev/null 2>&1 && echo 1 || echo 0")
                         .exec().out.firstOrNull()?.trim() == "1"
                     if (daemonAlive) {
                         Log.i("LynxPowerReceiver", "Native lynxd daemon already running; skipping duplicate disconnect cleanup.")
