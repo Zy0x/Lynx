@@ -538,6 +538,104 @@ fun SettingsTabContent(
                 }
             }
 
+            // ── C1. SKALA TAMPILAN & INDEPENDENSI DPI ────────────────────────
+            item(key = "display_scale_card") {
+                LynxDisplayScale.ensureLoaded(context)
+                val activeScaleMode by LynxDisplayScale.modeFlow.collectAsState()
+                val scaleTitle = androidx.compose.ui.res.stringResource(com.noir.lynx.R.string.display_scale_title)
+                val scaleSubtitle = androidx.compose.ui.res.stringResource(com.noir.lynx.R.string.display_scale_subtitle)
+                val scaleOptions = listOf(
+                    Triple(
+                        LynxDisplayScale.MODE_STABILIZED,
+                        androidx.compose.ui.res.stringResource(com.noir.lynx.R.string.display_scale_stabilized),
+                        androidx.compose.ui.res.stringResource(com.noir.lynx.R.string.display_scale_stabilized_desc)
+                    ),
+                    Triple(
+                        LynxDisplayScale.MODE_COMPACT,
+                        androidx.compose.ui.res.stringResource(com.noir.lynx.R.string.display_scale_compact),
+                        androidx.compose.ui.res.stringResource(com.noir.lynx.R.string.display_scale_compact_desc)
+                    ),
+                    Triple(
+                        LynxDisplayScale.MODE_LARGE,
+                        androidx.compose.ui.res.stringResource(com.noir.lynx.R.string.display_scale_large),
+                        androidx.compose.ui.res.stringResource(com.noir.lynx.R.string.display_scale_large_desc)
+                    ),
+                    Triple(
+                        LynxDisplayScale.MODE_SYSTEM,
+                        androidx.compose.ui.res.stringResource(com.noir.lynx.R.string.display_scale_system),
+                        androidx.compose.ui.res.stringResource(com.noir.lynx.R.string.display_scale_system_desc)
+                    )
+                )
+
+                SettingsSectionCard(
+                    title = scaleTitle,
+                    subtitle = scaleSubtitle,
+                    icon = Icons.Default.AspectRatio,
+                    accent = currentAccent
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        scaleOptions.forEach { (scaleKey, scaleLabel, scaleDesc) ->
+                            val selected = activeScaleMode == scaleKey
+                            Surface(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    LynxDisplayScale.setMode(context, scaleKey)
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(
+                                    if (selected) 1.2.dp else 0.8.dp,
+                                    if (selected) MaterialTheme.colorScheme.primary else BorderSubtle
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 52.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = when (scaleKey) {
+                                            LynxDisplayScale.MODE_COMPACT -> Icons.Default.ZoomInMap
+                                            LynxDisplayScale.MODE_LARGE -> Icons.Default.ZoomOutMap
+                                            LynxDisplayScale.MODE_SYSTEM -> Icons.Default.SettingsOverscan
+                                            else -> Icons.Default.AspectRatio
+                                        },
+                                        contentDescription = null,
+                                        tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else currentAccent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            text = scaleLabel,
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else TextPrimary,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                        )
+                                        Text(
+                                            text = scaleDesc,
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f) else TextSecondary,
+                                            fontSize = 11.sp,
+                                            lineHeight = 14.sp
+                                        )
+                                    }
+                                    if (selected) {
+                                        Icon(
+                                            imageVector = Icons.Default.CheckCircle,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // ── C2. TEMA ANTARMUKA MD3 (8 PALET + CUSTOM SEED) ───────────────
             item(key = "accent_card") {
                 val activeKey = normalizePaletteKey(uiState.selectedAccent)

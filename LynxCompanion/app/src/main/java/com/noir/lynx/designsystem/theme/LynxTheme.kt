@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -189,7 +190,10 @@ fun LynxTheme(
         )
     }
 
+    val normalizedDensity = rememberLynxNormalizedDensity()
+
     CompositionLocalProvider(
+        LocalDensity provides normalizedDensity,
         LocalLynxAccent provides scheme.primary,
         LocalLynxPalette provides palette,
         LocalLynxSemanticColors provides semanticColors,

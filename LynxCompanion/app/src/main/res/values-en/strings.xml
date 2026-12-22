@@ -7438,4 +7438,14 @@
     <string name="i18n_inst_547e5b635857">Module installed successfully! Reboot your device to activate.</string>
     <string name="i18n_inst_5b6ae38ce268">Module installed successfully! Reboot your device to activate.</string>
     <string name="i18n_inst_fa12c530c6c4">Module installation could not be verified. Check the install log.</string>
+    <string name="display_scale_title">Display Scale &amp; DPI</string>
+    <string name="display_scale_subtitle">Keep layouts crisp and stable even when system DPI is set very high or low</string>
+    <string name="display_scale_stabilized">Stabilized (Recommended)</string>
+    <string name="display_scale_stabilized_desc">Independent from system DPI — keeps spacing and proportions consistent</string>
+    <string name="display_scale_compact">Compact</string>
+    <string name="display_scale_compact_desc" formatted="false">Denser layout (92%) to show more telemetry at once</string>
+    <string name="display_scale_large">Large</string>
+    <string name="display_scale_large_desc" formatted="false">Roomier layout (108%) for extra readability</string>
+    <string name="display_scale_system">Follow System (Safe Clamp)</string>
+    <string name="display_scale_system_desc">Follows device DPI with safety bounds to prevent clipped elements</string>
 </resources>

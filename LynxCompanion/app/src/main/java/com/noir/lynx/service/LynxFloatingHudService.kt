@@ -847,9 +847,18 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
             val locVer by localeVersion.collectAsState()
             val localizedContext = remember(locVer) { AppLocale.wrap(this@LynxFloatingHudService) }
             val localizedConfig = remember(locVer, localizedContext) { localizedContext.resources.configuration }
+            val baseDensity = androidx.compose.ui.platform.LocalDensity.current
+            val hudDensity = remember(localizedContext, baseDensity.density, baseDensity.fontScale, localizedConfig.densityDpi, localizedConfig.orientation) {
+                com.noir.lynx.designsystem.theme.LynxDisplayScale.computeDensity(
+                    context = localizedContext,
+                    systemDensity = baseDensity,
+                    mode = com.noir.lynx.designsystem.theme.LynxDisplayScale.MODE_STABILIZED
+                )
+            }
             CompositionLocalProvider(
                 LocalContext provides localizedContext,
-                LocalConfiguration provides localizedConfig
+                LocalConfiguration provides localizedConfig,
+                androidx.compose.ui.platform.LocalDensity provides hudDensity
             ) {
             val mode by activeModeFlow.collectAsState()
             val expanded by open.collectAsState()

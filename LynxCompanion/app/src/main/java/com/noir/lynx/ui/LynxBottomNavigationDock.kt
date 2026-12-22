@@ -71,6 +71,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
@@ -114,14 +115,32 @@ internal fun BoxScope.LynxBottomNavigationDock(
             Triple("Settings", Icons.Default.Settings, 4),
         )
 
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .fillMaxWidth()
                 .displayCutoutPadding()
                 .navigationBarsPadding()
+                .padding(horizontal = 8.dp)
                 .padding(bottom = 14.dp),
             contentAlignment = Alignment.Center
         ) {
+            val isTightWidth = maxWidth < 375.dp
+            val isCompactWidth = maxWidth < 400.dp
+            val dockContainerPadH = if (isTightWidth) 4.dp else 6.dp
+            val dockItemGap = if (isTightWidth) 2.dp else 4.dp
+            val unselectedMinWidth = if (isTightWidth) 44.dp else 48.dp
+            val selectedPadHTarget = when {
+                isTightWidth -> 10.dp
+                isCompactWidth -> 12.dp
+                else -> 14.dp
+            }
+            val unselectedPadHTarget = if (isTightWidth) 8.dp else 10.dp
+            val iconSize = if (isTightWidth) 19.dp else 21.dp
+            val labelSize = if (isTightWidth) 11.sp else 12.sp
+            val maxLabelWidth = (maxWidth - (unselectedMinWidth * 4) - (dockItemGap * 4) - (dockContainerPadH * 2) - iconSize - (selectedPadHTarget * 2) - 12.dp)
+                .coerceAtLeast(48.dp)
+
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.94f),
@@ -133,7 +152,7 @@ internal fun BoxScope.LynxBottomNavigationDock(
             ) {
                 Row(
                     modifier = Modifier
-                        .padding(horizontal = 6.dp, vertical = 6.dp)
+                        .padding(horizontal = dockContainerPadH, vertical = 6.dp)
                         .animateContentSize(
                             animationSpec = spring(
                                 dampingRatio = 0.76f,
@@ -141,7 +160,7 @@ internal fun BoxScope.LynxBottomNavigationDock(
                             )
                         ),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(dockItemGap)
                 ) {
                     navItems.forEach { (label, icon, index) ->
                         val isSelected = currentTab == index
@@ -167,7 +186,7 @@ internal fun BoxScope.LynxBottomNavigationDock(
                             label = "nav_scale_$index"
                         )
                         val horizontalPadding by animateDpAsState(
-                            targetValue = if (isSelected) 14.dp else 10.dp,
+                            targetValue = if (isSelected) selectedPadHTarget else unselectedPadHTarget,
                             animationSpec = spring(dampingRatio = 0.76f, stiffness = Spring.StiffnessMediumLow),
                             label = "nav_pad_$index"
                         )
@@ -175,7 +194,7 @@ internal fun BoxScope.LynxBottomNavigationDock(
                         Surface(
                             modifier = Modifier
                                 .height(48.dp)
-                                .defaultMinSize(minWidth = 48.dp)
+                                .defaultMinSize(minWidth = unselectedMinWidth)
                                 .clip(CircleShape)
                                 .selectable(
                                     selected = isSelected,
@@ -205,7 +224,7 @@ internal fun BoxScope.LynxBottomNavigationDock(
                                     contentDescription = localizedUiText(label),
                                     tint = animatedIconTint,
                                     modifier = Modifier
-                                        .size(21.dp)
+                                        .size(iconSize)
                                         .scale(iconScale)
                                 )
                                 AnimatedVisibility(
@@ -228,14 +247,16 @@ internal fun BoxScope.LynxBottomNavigationDock(
                                             )
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Spacer(modifier = Modifier.width(if (isTightWidth) 5.dp else 8.dp))
                                         Text(
                                             text = label,
                                             color = currentAccent,
-                                            fontSize = 12.sp,
+                                            fontSize = labelSize,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,
-                                            softWrap = false
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.widthIn(max = maxLabelWidth)
                                         )
                                     }
                                 }
