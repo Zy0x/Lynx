@@ -892,6 +892,7 @@ private val dynamicUiTextResources = listOf(
     DynamicUiText(Regex("^(.+?) MB tersisa$"), R.string.dyn_d_0c9302457ee3),
     DynamicUiText(Regex("^Baterai: (.+?)°C$"), R.string.dyn_d_3e0e0d3dcfef),
     DynamicUiText(Regex("^~(.+?) jam (.+?) mnt$"), R.string.dyn_d_6ea34e91a60f),
+    DynamicUiText(Regex("^~(.+?) mnt$"), R.string.dyn_eta_mins_approx),
     DynamicUiText(Regex("^Level (.+?)% • (.+?)$"), R.string.dyn_d_378d54acd230),
     DynamicUiText(Regex("^Normal \\((.+?)%\\)$"), R.string.dyn_d_68a1a42530ad),
     DynamicUiText(Regex("^Mengunci: (.+?)$"), R.string.dyn_d_3f459f00c18a),

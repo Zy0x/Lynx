@@ -7448,4 +7448,5 @@
     <string name="display_scale_large_desc" formatted="false">Roomier layout (108%) for extra readability</string>
     <string name="display_scale_system">Follow System (Safe Clamp)</string>
     <string name="display_scale_system_desc">Follows device DPI with safety bounds to prevent clipped elements</string>
+    <string name="dyn_eta_mins_approx">~%1$s min</string>
 </resources>

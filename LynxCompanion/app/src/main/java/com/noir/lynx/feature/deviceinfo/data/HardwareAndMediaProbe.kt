@@ -113,7 +113,7 @@ object HardwareAndMediaProbe {
                 "sound" to "cat /proc/asound/cards 2>/dev/null; cat /proc/asound/card0/id 2>/dev/null",
                 "rtc" to "cat /sys/class/rtc/rtc0/name 2>/dev/null",
                 "fp" to "cat /proc/fp_id 2>/dev/null",
-                "touch" to "for p in /proc/driver/tp_info /proc/tp_info /proc/hw_info/tp_info /proc/AEON_TPD /proc/touchpanel/tp_info /proc/nvt_fw_version /proc/nvt_touch_stats; do [ -e \"\$p\" ] && v=\$(head -n 2 \"\$p\" 2>/dev/null | tr '\\0\\n' '  ') && echo \"\$p|\$v\" && break; done"
+                "touch" to "for p in /proc/driver/tp_info /proc/tp_info /proc/hw_info/tp_info /proc/AEON_TPD /proc/touchpanel/tp_info /proc/nvt_fw_version /proc/nvt_touch_stats; do [ -e \"\$p\" ] && v=\$(head -n 2 \"\$p\" 2>/dev/null | tr '\\000\\012' '  ') && echo \"\$p|\$v\" && break; done"
             )
         )
 

@@ -7472,4 +7472,5 @@
     <string name="display_scale_large_desc" formatted="false">Skala lebih lega (108%) untuk keterbacaan ekstra</string>
     <string name="display_scale_system">Ikuti Sistem (Terbatas Aman)</string>
     <string name="display_scale_system_desc">Mengikuti DPI perangkat dengan batas aman agar elemen tidak terpotong</string>
+    <string name="dyn_eta_mins_approx">~%1$s mnt</string>
 </resources>

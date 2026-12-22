@@ -156,7 +156,8 @@ private fun HubCategoryCard(
                         color = TextPrimary,
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
+                        lineHeight = 18.sp,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )

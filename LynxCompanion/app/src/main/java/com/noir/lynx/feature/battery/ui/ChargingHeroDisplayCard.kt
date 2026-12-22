@@ -741,39 +741,64 @@ fun ChargingHeroDisplayCard(
         etaMinutes in 60..600 -> "~${etaMinutes / 60} jam ${etaMinutes % 60} mnt"
         else -> ""
     }
-    val modeInfo = remember(isPlugged, isBypass, isCharging, bypassBusMa, detectedProtocolName, baseLevel, batt.isSmartLimitLatched, etaDuration, activeChargingMode, isPropsSpoofed, chargingConfig.limitCurrentMa, chargingConfig.autoCutEnabled, targetSoc, primaryAccent, secondaryAccent, tertiaryAccent, hyperAccent, bypassAccent) {
+    val localizedEtaDuration = if (etaDuration.isNotEmpty()) localizedUiText(etaDuration) else ""
+    val localizedChargingBaseDesc = when {
+        !isPlugged -> {
+            val standbyRaw = if (chargingConfig.autoCutEnabled && targetSoc < 100) {
+                "Aktif saat charger dicolok • Cutoff $targetSoc%"
+            } else {
+                "Aktif saat charger dicolok"
+            }
+            localizedUiText(standbyRaw)
+        }
+        isBypass -> localizedUiText(if (bypassBusMa > 20) "Daya langsung ke mesin • 0 mA ke sel" else "VSYS aktif dari adaptor (0 mA ke sel)")
+        else -> {
+            val isSmartCutLatched = chargingConfig.autoCutEnabled && targetSoc < 100 && batt.isSmartLimitLatched
+            val rawBase = when {
+                isSmartCutLatched -> "Auto-Cut $targetSoc% aktif"
+                !isCharging && baseLevel >= 100 -> "Baterai penuh 100%"
+                localizedEtaDuration.isNotEmpty() -> {
+                    val etaLabel = if (targetSoc < 100) {
+                        localizedUiText("Estimasi $targetSoc%: $localizedEtaDuration")
+                    } else {
+                        localizedUiText("Estimasi penuh: $localizedEtaDuration")
+                    }
+                    etaLabel
+                }
+                isCharging -> localizedUiText("Menghitung estimasi charging...")
+                else -> localizedUiText("Daya terhubung")
+            }
+            if (isPropsSpoofed) "$rawBase • 🛡️ Anti-Spoof" else rawBase
+        }
+    }
+    val modeInfo = remember(isPlugged, isBypass, isCharging, bypassBusMa, detectedProtocolName, baseLevel, batt.isSmartLimitLatched, localizedChargingBaseDesc, activeChargingMode, chargingConfig.limitCurrentMa, chargingConfig.autoCutEnabled, targetSoc, primaryAccent, secondaryAccent, tertiaryAccent, hyperAccent, bypassAccent) {
         when {
             !isPlugged -> {
-                val standbyDesc = if (chargingConfig.autoCutEnabled && targetSoc < 100) {
-                    "Aktif saat charger dicolok • Cutoff $targetSoc%"
-                } else {
-                    "Aktif saat charger dicolok"
-                }
                 when (activeChargingMode) {
                     "hyper" -> ChargingDisplayMode(
                         title = "Pengisian Hyper",
-                        description = standbyDesc,
+                        description = localizedChargingBaseDesc,
                         badgeColor = hyperAccent,
                         badgeBg = hyperAccent.copy(alpha = 0.14f),
                         icon = Icons.Default.Bolt
                     )
                     "cool" -> ChargingDisplayMode(
                         title = "Pengisian Sejuk",
-                        description = standbyDesc,
+                        description = localizedChargingBaseDesc,
                         badgeColor = secondaryAccent,
                         badgeBg = secondaryAccent.copy(alpha = 0.14f),
                         icon = Icons.Default.AcUnit
                     )
                     "custom" -> ChargingDisplayMode(
                         title = "Pengisian Kustom",
-                        description = standbyDesc,
+                        description = localizedChargingBaseDesc,
                         badgeColor = tertiaryAccent,
                         badgeBg = tertiaryAccent.copy(alpha = 0.14f),
                         icon = Icons.Default.Tune
                     )
                     else -> ChargingDisplayMode(
                         title = "Pengisian Standar",
-                        description = standbyDesc,
+                        description = localizedChargingBaseDesc,
                         badgeColor = primaryAccent,
                         badgeBg = primaryAccent.copy(alpha = 0.14f),
                         icon = Icons.Default.BatteryStd
@@ -782,7 +807,7 @@ fun ChargingHeroDisplayCard(
             }
             isBypass -> ChargingDisplayMode(
                 title = "Bypass Charging",
-                description = if (bypassBusMa > 20) "Daya langsung ke mesin • 0 mA ke sel" else "VSYS aktif dari adaptor (0 mA ke sel)",
+                description = localizedChargingBaseDesc,
                 badgeColor = bypassAccent,
                 badgeBg = bypassAccent.copy(alpha = 0.14f),
                 icon = Icons.Default.Shield
@@ -795,18 +820,9 @@ fun ChargingHeroDisplayCard(
                     else -> primaryAccent
                 }
                 val badgeB = badgeCol.copy(alpha = 0.14f)
-                val isSmartCutLatched = chargingConfig.autoCutEnabled && targetSoc < 100 && batt.isSmartLimitLatched
-                val baseDesc = when {
-                    isSmartCutLatched -> "Auto-Cut $targetSoc% aktif"
-                    !isCharging && baseLevel >= 100 -> "Baterai penuh 100%"
-                    etaDuration.isNotEmpty() -> if (targetSoc < 100) "Estimasi $targetSoc%: $etaDuration" else "Estimasi penuh: $etaDuration"
-                    isCharging -> "Menghitung estimasi charging..."
-                    else -> "Daya terhubung"
-                }
-                val desc = if (isPropsSpoofed) "$baseDesc • 🛡️ Anti-Spoof" else baseDesc
                 ChargingDisplayMode(
                     title = detectedProtocolName,
-                    description = desc,
+                    description = localizedChargingBaseDesc,
                     badgeColor = badgeCol,
                     badgeBg = badgeB,
                     icon = Icons.Default.Bolt
