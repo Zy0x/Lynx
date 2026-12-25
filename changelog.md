@@ -1,3 +1,13 @@
+# Lynx [Universal UE4/5 Multi-Threaded Fix: 30s Startup Grace & No 1-Core GameThread Pinning] 7.0.0-RC631
+Released on: 2026-12-26
+> Bundled `lynxd v0.5.0 (7.0.0-RC631 rev=1323)` — V7 Locked (`SHA-256: 8e1a116dcb765c04bd4438cc85b909d8667f673253a0b8f561812ccec4060621`)
+
+### Perbaikan & Optimasi Terbaru
+- **Pencegahan Pinning 1-Core `MainGameLoop` & Startup Grace `30s` (`game.rs`)**:
+  - Memperbaiki bug universal di mana `GameOptimizer::optimize_pid()` langsung mengunci `GameThread` ke 1 core tunggal saat cold start sehingga game Unreal Engine 4/5 yang memanggil `sched_getaffinity()` (`FAndroidMisc::NumberOfCores()`) mendeteksi `1 assignable core` lalu mematikan `RHIThread`/`RenderThread 0` (memicu layar blank hitam pada GLES 3.2 dan crash `TsAnimNotifyStateRoleRotate → __K2_KuroSetActorRotation_Internal` pada Vulkan).
+  - Menambahkan `parse_proc_starttime_ticks()`, `parse_uptime_secs()`, `is_process_in_startup_grace(pid, 30.0)`, dan `resolve_exclusive_slot_mask()`: menjaga mask `all_mask` selama `30 dtk` pertama untuk seluruh thread game, serta melarang penguncian `MainGameLoop` (`GameThread`/`UnityMain`) ke 1-bit mask setelah masa grace (menggunakan `reserved_mask` jika `>= 2` core prime, atau fallback `all_mask`).
+  - Menambahkan guard `worker_mask.count_ones() >= 2` dan `is_process_in_startup_grace(pid, 30.0)` pada `promote_package_to_top_app()` untuk proses sekunder.
+
 # Lynx [Battery µA/Polarity Normalization, Universal Thermal Charging Taper, Build Guard & Zero-Fork Status] 7.0.0-RC630
 Released on: 2026-12-26
 > Bundled `lynxd v0.5.0 (7.0.0-RC630 rev=1322)` — V7 Locked (`SHA-256: e580b9166fbb49c4e26bbe6a33841053ad8652e74853dfe6d6dfc04f309c55a6`)

@@ -1702,9 +1702,16 @@ impl GameController {
         }
 
         let mut hot_tids: Vec<(u32, i32, u64)> = Vec::new();
+        let in_startup_grace = Self::is_process_in_startup_grace(pid, 30.0);
         for (idx, t) in threads.iter().enumerate() {
             if let Some(core) = assigned_core_by_idx[idx] {
-                let core_mask = if core < 64 { 1u64 << core } else { topo.all_mask };
+                let core_mask = resolve_exclusive_slot_mask(
+                    t.role,
+                    core,
+                    reserved_mask,
+                    topo.all_mask,
+                    in_startup_grace,
+                );
                 Self::set_thread_affinity_and_nice(t.tid, core_mask, -20);
                 Self::set_tid_ioprio_rt(t.tid, 0);
                 hot_tids.push((t.tid, -20, t.ticks.saturating_add(1_000_000)));
@@ -1717,7 +1724,7 @@ impl GameController {
                 t.ticks,
                 shader_compiler_nice,
             );
-            let (mask, rt_io, idle_io) = match t.role {
+            let (base_mask, rt_io, idle_io) = match t.role {
                 // Allow a 3rd+ critical Render/Main thread (e.g. UE4/5 RHIThread on 2x Big core SoCs)
                 // to spill onto idle Big cores without ever preempting nice -20 slots #1/#2.
                 ThreadRole::RenderBackend | ThreadRole::MainGameLoop => (topo.all_mask, true, false),
@@ -1733,6 +1740,10 @@ impl GameController {
                 ThreadRole::BackgroundHelper => (worker_mask, false, false),
                 ThreadRole::QuarantineLow => (low_little_mask, false, true),
             };
+            // Never shrink any thread's affinity mask during the 30s startup grace window so
+            // engines probing sched_getaffinity() (e.g. UE4/5 FAndroidMisc::NumberOfCores) keep
+            // full multi-threaded rendering (RHIThread / RenderThread 0) and worker pools enabled.
+            let mask = if in_startup_grace { topo.all_mask } else { base_mask };
             Self::set_thread_affinity_and_nice(t.tid, mask, nice);
             if nice < 0 {
                 hot_tids.push((t.tid, nice, t.ticks));
@@ -2571,13 +2582,16 @@ impl GameController {
                 .iter()
                 .fold(0u64, |acc, &c| if c < 64 { acc | (1u64 << c) } else { acc });
             let m = topo.all_mask & !prime_mask;
-            if m != 0 { m } else { topo.all_mask }
+            if m.count_ones() >= 2 { m } else { topo.all_mask }
         } else {
             topo.all_mask
         };
 
         for &pid in &pids {
             if pid == primary_pid {
+                continue;
+            }
+            if Self::is_process_in_startup_grace(pid, 30.0) {
                 continue;
             }
             if let Ok(tasks) = fs::read_dir(format!("/proc/{}/task", pid)) {
@@ -2620,6 +2634,68 @@ impl GameController {
             "{{\"game_mode_active\":{},\"uclamp_min\":\"{}\",\"sched_lib_injected\":{},\"sol_game_pid\":{}}}",
             is_active, uclamp_val, has_sched_lib, sol_game_pid
         )
+    }
+
+    /// Returns true while a game process is still inside its startup grace window so engines
+    /// querying `sched_getaffinity()` during initialization (e.g. UE4/5 `NumberOfCores()`)
+    /// never see a 1-core mask and disable `RHIThread`/`RenderThread`.
+    fn is_process_in_startup_grace(pid: u32, grace_secs: f64) -> bool {
+        let Ok(stat) = fs::read_to_string(format!("/proc/{}/stat", pid)) else {
+            return true;
+        };
+        let Ok(uptime_txt) = fs::read_to_string("/proc/uptime") else {
+            return true;
+        };
+        let (Some(start_ticks), Some(uptime_secs)) = (
+            parse_proc_starttime_ticks(&stat),
+            parse_uptime_secs(&uptime_txt),
+        ) else {
+            return true;
+        };
+        let age_secs = (uptime_secs - (start_ticks as f64 / 100.0)).max(0.0);
+        age_secs < grace_secs
+    }
+}
+
+/// Parses Linux `/proc/<pid>/stat` field 22 (`starttime` in clock ticks since boot),
+/// safely handling spaces and parentheses inside the process `comm` field.
+pub(crate) fn parse_proc_starttime_ticks(stat_line: &str) -> Option<u64> {
+    let close_paren = stat_line.rfind(')')?;
+    let after_comm = stat_line.get(close_paren + 1..)?;
+    after_comm.split_whitespace().nth(19)?.parse::<u64>().ok()
+}
+
+/// Parses system uptime in seconds from the first token of `/proc/uptime`.
+pub(crate) fn parse_uptime_secs(uptime_line: &str) -> Option<f64> {
+    uptime_line.split_whitespace().next()?.parse::<f64>().ok()
+}
+
+/// Resolves the CPU affinity mask for an exclusive big-core slot:
+/// - During startup grace, keeps `all_mask` so engines detect full core count.
+/// - For `MainGameLoop` (`GameThread`/`UnityMain`), never pins to a 1-bit mask even after
+///   startup so mid-session/level-stream affinity queries never see `1 core`.
+/// - For mature `RenderBackend` threads after startup, pins to the dedicated prime core.
+pub(crate) fn resolve_exclusive_slot_mask(
+    role: ThreadRole,
+    assigned_core: usize,
+    reserved_mask: u64,
+    all_mask: u64,
+    in_startup_grace: bool,
+) -> u64 {
+    if in_startup_grace {
+        return all_mask;
+    }
+    if role == ThreadRole::MainGameLoop {
+        return if reserved_mask.count_ones() >= 2 {
+            reserved_mask
+        } else {
+            all_mask
+        };
+    }
+    if assigned_core < 64 {
+        1u64 << assigned_core
+    } else {
+        all_mask
     }
 }
 
@@ -3667,5 +3743,50 @@ mod tests {
         let s2 = "17459 (UnityGfx (Main)) R 17130 850 0 0 -1 1077936192 10 0 0 0 100 50 0 0 0 -20 90 0 12345 0 0";
         assert_eq!(GameController::parse_stat_nice(s2), Some(-20));
         assert_eq!(GameController::parse_stat_nice("malformed"), None);
+    }
+
+    #[test]
+    fn parse_proc_starttime_handles_spaces_and_parens_in_comm() {
+        let s1 = "32721 (ingwaves.global) R 889 889 0 0 -1 1077936192 10 0 0 0 100 50 0 0 20 0 90 0 2676123 0 0";
+        assert_eq!(parse_proc_starttime_ticks(s1), Some(2676123));
+        let s2 = "32722 (Game (Main) Loop) S 889 889 0 0 -1 1077936192 10 0 0 0 100 50 0 0 20 0 90 0 9876543 0 0";
+        assert_eq!(parse_proc_starttime_ticks(s2), Some(9876543));
+        assert_eq!(parse_proc_starttime_ticks("malformed"), None);
+        assert_eq!(parse_uptime_secs("26791.42 98123.11\n"), Some(26791.42));
+        assert_eq!(parse_uptime_secs(""), None);
+    }
+
+    #[test]
+    fn exclusive_slot_mask_keeps_all_cores_during_startup_grace() {
+        let all_mask = 0xFFu64;
+        let reserved = 0xC0u64;
+        assert_eq!(
+            resolve_exclusive_slot_mask(ThreadRole::MainGameLoop, 6, reserved, all_mask, true),
+            all_mask
+        );
+        assert_eq!(
+            resolve_exclusive_slot_mask(ThreadRole::RenderBackend, 7, reserved, all_mask, true),
+            all_mask
+        );
+    }
+
+    #[test]
+    fn exclusive_slot_mask_never_pins_main_game_loop_to_single_core() {
+        let all_mask = 0xFFu64;
+        // 2-prime-core SoC (e.g. 6+2 MT6781 / SD660): MainGameLoop gets both Big cores (0xC0)
+        assert_eq!(
+            resolve_exclusive_slot_mask(ThreadRole::MainGameLoop, 6, 0xC0u64, all_mask, false),
+            0xC0u64
+        );
+        // 1-prime-core SoC (e.g. 1+3+4): MainGameLoop falls back to all_mask rather than 1-bit mask
+        assert_eq!(
+            resolve_exclusive_slot_mask(ThreadRole::MainGameLoop, 7, 0x80u64, all_mask, false),
+            all_mask
+        );
+        // Mature RenderBackend after startup grace still gets dedicated prime core 7
+        assert_eq!(
+            resolve_exclusive_slot_mask(ThreadRole::RenderBackend, 7, 0xC0u64, all_mask, false),
+            1u64 << 7
+        );
     }
 }

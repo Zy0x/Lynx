@@ -18,6 +18,20 @@
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
 
+### `7.0.0-RC631` (`versionCode: 1323`) — *2026-12-26*
+- **Daemon Native `lynxd`**: `aarch64-linux-android` release (`1,857,040 B`, `SHA256: 8e1a116dcb765c04bd4438cc85b909d8667f673253a0b8f561812ccec4060621`)
+- **Commit Induk**: Branch `main` (`ca20ab37`, `7.0.0-RC630`)
+- **Ringkasan Perubahan (Universal Fix 1-Core `GameThread` Pinning & Startup Grace `30s` untuk UE4/5)**:
+  - **`native/lynxd/src/subsystems/game.rs`**: Menambahkan `parse_proc_starttime_ticks()`, `parse_uptime_secs()`, `is_process_in_startup_grace(pid, 30.0)`, dan `resolve_exclusive_slot_mask()` agar `GameOptimizer::optimize_pid()` mempertahankan `all_mask` selama `30 dtk` pertama (sehingga `FAndroidMisc::NumberOfCores()` UE4/5 membaca `8 assignable cores` dan mengaktifkan `RHIThread`/`RenderThread 0`) serta tidak pernah mengunci `MainGameLoop` ke 1-bit mask setelah masa grace (`reserved_mask` jika `>= 2` core prime, atau `all_mask`), sambil tetap membiarkan `RenderBackend` matang memakai 1 core prime eksklusif pasca-grace. Menambahkan guard `worker_mask.count_ones() >= 2` dan grace check pada `promote_package_to_top_app()`.
+  - Menambahkan 3 unit test baru: `parse_proc_starttime_handles_spaces_and_parens_in_comm`, `exclusive_slot_mask_keeps_all_cores_during_startup_grace`, dan `exclusive_slot_mask_never_pins_main_game_loop_to_single_core`.
+  - Menyinkronkan biner `lynxd` ke `system/bin/lynxd`, `LynxCompanion/app/src/main/assets/lynxd`, dan `LynxCompanion/app/src/main/assets/bin/lynxd`.
+- **Verifikasi**:
+  - **Build ARM64 Release (`aarch64-linux-android`)**: `0` warning, `0` error (`1,857,040 B`).
+  - **Rust ARM64 Unit Tests (on-device `H812X69801234567`, root)**: `subsystems::game::tests` → `23 passed; 0 failed; 0 ignored` (`0.02s`).
+  - **Live Verification `Infinix Note 11S` (`H812X69801234567`, `lynxd PID 8717`)**:
+    - **Proof A (Wuthering Waves Clean GLES 3.2)**: `8 cores and 8 assignable cores`, `RHIThread=True`, `FAuxRHIThread=True`, `RenderThread 0=True`, `GameThread mask=c0 (6-7)`, `RHIThread mask=80 (7)`, layar login tajam penuh (`2,054,331 B`, blank hitam hilang total).
+    - **Proof B (Wuthering Waves Vulkan 1.3.219 + 45-round `ev_jflip` direction-flip double-dash)**: `8 cores and 8 assignable cores`, `VulkanRHI will be used!`, `RHIThread=True`, `RenderThread 0=True`, `GameThread mask=c0 (6-7)`, `RenderThread mask=80 (7)`, **lulus 45/45 putaran** (`FINAL_PID=13468`, `100001=64`, `QIC_100001=18`, `ROT_ERR=0`, `VK_ERR=0`, `0` CVar `ConfigMonitor` ditolak; sebelumnya crash di putaran 34 saat `1 assignable core`).
+
 ### `7.0.0-RC608` (`versionCode: 1300`) & `LynxCompanion v3.4.211` — *2026-12-10*
 - **Daemon Native `lynxd`**: `aarch64-linux-android` release (`1,737,544 B`, `SHA256: A919CB0DDA49A0E065E952AF0D30DAC9F478E32675F9B12A8C6D88883B68F958`)
 - **APK Companion**: `LynxCompanion v3.4.211` (`versionCode: 20261657`, `app-release.apk` / `LynxKernelManager.apk` `10,838,059 B`, `SHA256: E70A10D036E0E808E9D0130F1FBE8CC48091A3CCDAD1E00164BFCD0F940C9558`)
