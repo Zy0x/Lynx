@@ -42,7 +42,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalClipboardManager
+import android.content.ClipData
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -111,7 +113,7 @@ fun GpuSiliconIdentityCard(
 ) {
     val cardAccent = MaterialTheme.colorScheme.primary
     val context = LocalContext.current
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
     val snackbarHostState = LocalLynxSnackbar.current
     val scope = rememberCoroutineScope()
 
@@ -314,12 +316,14 @@ fun GpuSiliconIdentityCard(
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
                     .clickable {
-                        clipboard.setText(AnnotatedString(caps.gpuDriverPath))
-                        val msg = AppLocale.getString(context, R.string.toast_driver_path_copied)
-                        if (snackbarHostState != null) {
-                            scope.launch { snackbarHostState.showSnackbar(com.noir.lynx.core.locale.localizeUiText(context, msg)) }
-                        } else {
-                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                        scope.launch {
+                            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("driver_path", caps.gpuDriverPath)))
+                            val msg = AppLocale.getString(context, R.string.toast_driver_path_copied)
+                            if (snackbarHostState != null) {
+                                snackbarHostState.showSnackbar(com.noir.lynx.core.locale.localizeUiText(context, msg))
+                            } else {
+                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                            }
                         }
                     }
             ) {

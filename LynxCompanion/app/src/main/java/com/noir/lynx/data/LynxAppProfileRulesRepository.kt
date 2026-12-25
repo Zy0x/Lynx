@@ -430,6 +430,7 @@ internal object LynxAppProfileRulesRepository {
                     } catch (_: Exception) {
                         pkg
                     }
+                    @Suppress("DEPRECATION")
                     val isGame = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                         app.category == android.content.pm.ApplicationInfo.CATEGORY_GAME ||
                         (app.flags and android.content.pm.ApplicationInfo.FLAG_IS_GAME) != 0

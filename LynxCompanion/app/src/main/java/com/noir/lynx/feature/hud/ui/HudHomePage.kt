@@ -85,9 +85,7 @@ internal fun HudHomePage(
                         }
                         isHudBenchmarking = false
                         hudBenchmarkResult = res
-                        if (res != null) {
-                            BenchmarkSessionManager.saveSession(context, res)
-                        }
+                        BenchmarkSessionManager.saveSession(context, res)
                     }
                 }
             )

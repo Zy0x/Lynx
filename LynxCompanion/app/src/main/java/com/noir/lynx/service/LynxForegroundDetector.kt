@@ -198,6 +198,7 @@ class LynxForegroundDetector(private val context: Context) {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val appInfo = context.packageManager.getApplicationInfo(pkg, 0)
+                @Suppress("DEPRECATION")
                 val resolved = if (appInfo.category == ApplicationInfo.CATEGORY_GAME ||
                     (appInfo.flags and ApplicationInfo.FLAG_IS_GAME) != 0) {
                     "performance"

@@ -36,11 +36,12 @@ class LynxApp : Application() {
         super.onCreate()
         instance = this
 
-        // Initialize TopJohnWu LibSU with mount master, stderr redirect and 20s timeout.
+        // Initialize TopJohnWu LibSU with mount master and 20s timeout.
         // FLAG_MOUNT_MASTER ensures all root operations and bind mounts execute in the global mount namespace.
+        // Note: FLAG_REDIRECT_STDERR was removed/deprecated in libsu 6.0.0; scripts use `2>&1` explicitly where needed.
         Shell.setDefaultBuilder(
             Shell.Builder.create()
-                .setFlags(Shell.FLAG_REDIRECT_STDERR or Shell.FLAG_MOUNT_MASTER)
+                .setFlags(Shell.FLAG_MOUNT_MASTER)
                 .setTimeout(20)
         )
         com.noir.lynx.data.LynxRepository.appContext = this

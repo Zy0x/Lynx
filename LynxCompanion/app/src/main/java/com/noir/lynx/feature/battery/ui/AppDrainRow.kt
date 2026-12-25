@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -131,7 +132,7 @@ fun BatteryConsumerIcon(
             "screen" -> Icons.Default.StayCurrentPortrait
             "idle" -> Icons.Default.Bedtime
             "wakelock" -> Icons.Default.Timer
-            "audio", "audioserver" -> Icons.Default.VolumeUp
+            "audio", "audioserver" -> Icons.AutoMirrored.Filled.VolumeUp
             "wifi" -> Icons.Default.Wifi
             "cell", "cellular" -> Icons.Default.SignalCellularAlt
             "kernel" -> Icons.Default.Memory

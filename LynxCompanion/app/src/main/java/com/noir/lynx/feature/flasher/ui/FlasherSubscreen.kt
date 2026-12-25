@@ -1,5 +1,6 @@
 package com.noir.lynx.feature.flasher.ui
 
+import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -20,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -28,7 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -936,7 +939,8 @@ private fun UniversalFlasherStudioCard(
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val haptic = LocalHapticFeedback.current
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val clipboardScope = rememberCoroutineScope()
 
     Surface(
         shape = RoundedCornerShape(20.dp),
@@ -1032,7 +1036,7 @@ private fun UniversalFlasherStudioCard(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
-                                            if (f.isImg) Icons.Default.InsertDriveFile else Icons.Default.FolderZip,
+                                            if (f.isImg) Icons.AutoMirrored.Filled.InsertDriveFile else Icons.Default.FolderZip,
                                             null,
                                             tint = primary,
                                             modifier = Modifier.size(16.dp)
@@ -1169,7 +1173,9 @@ private fun UniversalFlasherStudioCard(
                                     )
                                     TextButton(
                                         onClick = {
-                                            clipboard.setText(AnnotatedString(v.sha256))
+                                            clipboardScope.launch {
+                                                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("sha256", v.sha256)))
+                                            }
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                             onCopyHashFeedback()
                                         },

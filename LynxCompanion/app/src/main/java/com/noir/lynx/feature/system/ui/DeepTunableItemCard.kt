@@ -1,5 +1,6 @@
 package com.noir.lynx.feature.system.ui
 
+import android.content.ClipData
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -24,7 +25,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -54,7 +57,8 @@ fun DeepTunableItemCard(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val clipboardManager = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val clipboardScope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     val primary = MaterialTheme.colorScheme.primary
 
@@ -727,7 +731,9 @@ fun DeepTunableItemCard(
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
                             .clickable {
-                                clipboardManager.setText(AnnotatedString(tunable.path))
+                                clipboardScope.launch {
+                                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("tunable_path", tunable.path)))
+                                }
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Path disalin ke clipboard"), Toast.LENGTH_SHORT).show()
                             }

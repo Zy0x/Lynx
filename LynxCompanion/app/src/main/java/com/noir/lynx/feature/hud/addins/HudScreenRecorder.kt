@@ -341,7 +341,10 @@ class HudScreenRecorder(private val context: Context) {
     private fun dimensions(): Pair<Int, Int> {
         val windows = context.getSystemService(WindowManager::class.java)
         return if (Build.VERSION.SDK_INT >= 30) windows.maximumWindowMetrics.bounds.let { it.width() to it.height() }
-        else android.util.DisplayMetrics().also { windows.defaultDisplay.getRealMetrics(it) }.let { it.widthPixels to it.heightPixels }
+        else {
+            @Suppress("DEPRECATION")
+            android.util.DisplayMetrics().also { windows.defaultDisplay.getRealMetrics(it) }.let { it.widthPixels to it.heightPixels }
+        }
     }
 
     private fun createOutput(): Output {

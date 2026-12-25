@@ -793,7 +793,7 @@ private fun DashboardHeaderCard(
                 // Active custom profile badge.
                 val activeProfileObj = kernelProfileCatalog.profiles.firstOrNull { it.id == activeProfile }
                 val isCustomActive = activeProfileObj != null && !activeProfileObj.builtIn
-                if (isCustomActive && activeProfileObj != null) {
+                if (isCustomActive) {
                     Spacer(Modifier.height(8.dp))
                     Surface(
                         shape = RoundedCornerShape(10.dp),

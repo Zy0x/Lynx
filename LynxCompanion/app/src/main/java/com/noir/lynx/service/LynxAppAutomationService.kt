@@ -446,12 +446,12 @@ class LynxAppAutomationService : Service() {
                 reloadRulesInternal()
             }
             ACTION_UPDATE_BASELINE -> {
-                val newBase = intent?.getStringExtra("baseline") ?: "balance"
+                val newBase = intent.getStringExtra("baseline") ?: "balance"
                 onManualProfileChanged(newBase)
             }
             ACTION_HUD_SESSION_OVERRIDE -> {
-                val pkg = intent?.getStringExtra("package").orEmpty().trim()
-                val prof = intent?.getStringExtra("profile").orEmpty().trim()
+                val pkg = intent.getStringExtra("package").orEmpty().trim()
+                val prof = intent.getStringExtra("profile").orEmpty().trim()
                 onHudSessionOverrideInternal(pkg, prof)
             }
         }

@@ -13,7 +13,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalClipboardManager
+import android.content.ClipData
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -54,7 +56,7 @@ fun DmesgViewerCard(
     onExport: () -> Unit,
 ) {
     val context = LocalContext.current
-    val clipboardManager = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
     val snackbarHostState = LocalLynxSnackbar.current
     val coroutineScope = rememberCoroutineScope()
     var searchFilter by remember { mutableStateOf(dmesgState.filter) }
@@ -274,8 +276,8 @@ fun DmesgViewerCard(
                     onClick = {
                         if (dmesgState.logs.isNotEmpty()) {
                             val allText = dmesgState.logs.joinToString("\n")
-                            clipboardManager.setText(AnnotatedString(allText))
                             coroutineScope.launch {
+                                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("dmesg", allText)))
                                 snackbarHostState?.showSnackbar(
                                     localizeUiText(context, "${dmesgState.logs.size} baris log disalin ke papan klip")
                                 )

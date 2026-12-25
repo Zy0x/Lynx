@@ -67,7 +67,7 @@ import kotlinx.coroutines.launch
                     // Zero-IO Fast-Path: Map directly from native lynxd telemetry payload without subshells
                     val cores: List<CpuCoreInfo>
                     val batt: BatteryDetails?
-                    val gpu: GpuInfo?
+                    val gpu: GpuInfo
 
                     if (tel != null && tel.cpu.isNotEmpty()) {
                         val livePerCoreMap = if (!isMonitorTabActive && (counter % 2 == 0 || LynxRepository.latestPerCoreLoads.isEmpty())) {
@@ -175,49 +175,47 @@ import kotlinx.coroutines.launch
                         }
                     }
 
-                    if (tel != null || cores.isNotEmpty() || batt != null || gpu != null || therm != null || procs.isNotEmpty() || (freshClusters != null && freshClusters.isNotEmpty())) {
-                        _uiState.update { current ->
-                            val newHistory = if (isMonitorTabActive) {
-                                current.cpuLoadHistory
-                            } else if (current.cpuLoadHistory.isEmpty()) {
-                                List(15) { totalLoad }
-                            } else {
-                                (current.cpuLoadHistory + totalLoad).takeLast(30)
-                            }
-                            val rawClusters = if (freshClusters != null && freshClusters.isNotEmpty()) freshClusters else current.clusters
-                            val activeClusters = mergeClustersWithActiveIntents(rawClusters)
-                            val rawCoresList: List<CpuCoreInfo> = if (cores.isNotEmpty()) cores else current.cpuCores
-                            val syncedCores: List<CpuCoreInfo> = rawCoresList.map { core: CpuCoreInfo ->
-                                val parent = activeClusters.find { it.containsCore(core.coreId) }
-                                if (parent != null) {
-                                    core.copy(
-                                        minFreqKhz = parent.curMin,
-                                        maxFreqKhz = parent.curMax,
-                                        isLocked = parent.isLocked
-                                    )
-                                } else core
-                            }
-                            val recentToggle = System.currentTimeMillis() - lastStateMutationTime < 3000L
-                            val liveAutoActive = com.noir.lynx.service.LynxAppAutomationService.isRunning ||
-                                (current.isAppAutomationActive && recentToggle)
-                            current.copy(
-                                telemetry = tel ?: current.telemetry,
-                                nativeStatus = freshNatStatus ?: current.nativeStatus,
-                                cpuCores = syncedCores,
-                                topCpuProcesses = if (procs.isNotEmpty()) procs else current.topCpuProcesses,
-                                totalCpuLoadPercent = if (isMonitorTabActive) current.totalCpuLoadPercent else totalLoad,
-                                cpuLoadHistory = newHistory,
-                                batteryDetails = batt ?: current.batteryDetails,
-                                gpuInfo = gpu ?: current.gpuInfo,
-                                thermalZones = therm?.takeIf { it.isNotEmpty() }
-                                    ?: tel?.thermalZones?.filter { it.tempC in 10f..120f }?.takeIf { it.isNotEmpty() }
-                                    ?: current.thermalZones,
-                                clusters = activeClusters,
-                                isAppAutomationActive = liveAutoActive,
-                                automationActiveGameName = com.noir.lynx.service.LynxAppAutomationService.activeGameName,
-                                automationBaselineProfile = com.noir.lynx.service.LynxAppAutomationService.currentBaseline,
-                            )
+                    _uiState.update { current ->
+                        val newHistory = if (isMonitorTabActive) {
+                            current.cpuLoadHistory
+                        } else if (current.cpuLoadHistory.isEmpty()) {
+                            List(15) { totalLoad }
+                        } else {
+                            (current.cpuLoadHistory + totalLoad).takeLast(30)
                         }
+                        val rawClusters = if (freshClusters != null && freshClusters.isNotEmpty()) freshClusters else current.clusters
+                        val activeClusters = mergeClustersWithActiveIntents(rawClusters)
+                        val rawCoresList: List<CpuCoreInfo> = if (cores.isNotEmpty()) cores else current.cpuCores
+                        val syncedCores: List<CpuCoreInfo> = rawCoresList.map { core: CpuCoreInfo ->
+                            val parent = activeClusters.find { it.containsCore(core.coreId) }
+                            if (parent != null) {
+                                core.copy(
+                                    minFreqKhz = parent.curMin,
+                                    maxFreqKhz = parent.curMax,
+                                    isLocked = parent.isLocked
+                                )
+                            } else core
+                        }
+                        val recentToggle = System.currentTimeMillis() - lastStateMutationTime < 3000L
+                        val liveAutoActive = com.noir.lynx.service.LynxAppAutomationService.isRunning ||
+                            (current.isAppAutomationActive && recentToggle)
+                        current.copy(
+                            telemetry = tel ?: current.telemetry,
+                            nativeStatus = freshNatStatus ?: current.nativeStatus,
+                            cpuCores = syncedCores,
+                            topCpuProcesses = if (procs.isNotEmpty()) procs else current.topCpuProcesses,
+                            totalCpuLoadPercent = if (isMonitorTabActive) current.totalCpuLoadPercent else totalLoad,
+                            cpuLoadHistory = newHistory,
+                            batteryDetails = batt ?: current.batteryDetails,
+                            gpuInfo = gpu,
+                            thermalZones = therm?.takeIf { it.isNotEmpty() }
+                                ?: tel?.thermalZones?.filter { it.tempC in 10f..120f }?.takeIf { it.isNotEmpty() }
+                                ?: current.thermalZones,
+                            clusters = activeClusters,
+                            isAppAutomationActive = liveAutoActive,
+                            automationActiveGameName = com.noir.lynx.service.LynxAppAutomationService.activeGameName,
+                            automationBaselineProfile = com.noir.lynx.service.LynxAppAutomationService.currentBaseline,
+                        )
                     }
                 } catch (e: Exception) {
                     // Ignore transient read errors

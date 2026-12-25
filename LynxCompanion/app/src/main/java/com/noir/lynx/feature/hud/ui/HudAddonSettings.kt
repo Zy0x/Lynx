@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -31,7 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -853,7 +854,7 @@ private fun AddonCatalogDetailCard(
             }
 
             Icon(
-                imageVector = if (isShortcut) Icons.Default.OpenInNew else Icons.Default.ChevronRight,
+                imageVector = if (isShortcut) Icons.AutoMirrored.Filled.OpenInNew else Icons.Default.ChevronRight,
                 contentDescription = item.title,
                 tint = colorScheme.primary,
                 modifier = Modifier.size(20.dp)

@@ -505,7 +505,7 @@ object FlasherManager {
     suspend fun listBackups(): List<SavedBootBackup> = withContext(Dispatchers.IO) {
         val list = mutableListOf<SavedBootBackup>()
         val seenPaths = mutableSetOf<String>()
-        val sdf = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale("id", "ID"))
+        val sdf = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.forLanguageTag("id-ID"))
 
         // 1. Coba via Java File dengan FilenameFilter agar hemat memori & I/O
         val dir = File(BACKUP_DIR)

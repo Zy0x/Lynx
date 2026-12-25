@@ -244,7 +244,7 @@ object BatteryLabSessionManager {
 
         // Archive into persistent saved sessions
         if (context != null) {
-            val dateFormat = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale("id", "ID"))
+            val dateFormat = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.forLanguageTag("id-ID"))
             val dateStr = dateFormat.format(Date(if (current.startTimestampMs > 0) current.startTimestampMs else now))
             val nextNumber = (_savedSessions.value.maxOfOrNull { it.sessionNumber } ?: 0) + 1
 
@@ -353,7 +353,7 @@ object BatteryLabSessionManager {
 
         // If auto-finished and context available, archive to persistent storage
         if (shouldAutoFinish && context != null) {
-            val dateFormat = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale("id", "ID"))
+            val dateFormat = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.forLanguageTag("id-ID"))
             val dateStr = dateFormat.format(Date(now))
             val nextNumber = (_savedSessions.value.maxOfOrNull { it.sessionNumber } ?: 0) + 1
 

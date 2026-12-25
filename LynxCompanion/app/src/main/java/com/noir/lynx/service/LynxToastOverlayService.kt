@@ -374,7 +374,12 @@ class LynxToastOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwn
             .setContentTitle("Lynx")
             .setContentText(AppLocale.getString(this@LynxToastOverlayService, R.string.transient_feedback_notification_text))
             .setSmallIcon(R.drawable.ic_mode_balance)
-            .setPriority(Notification.PRIORITY_MIN)
+            .apply {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                    @Suppress("DEPRECATION")
+                    setPriority(Notification.PRIORITY_MIN)
+                }
+            }
             .build()
     }
 }

@@ -41,7 +41,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.repeatOnLifecycle
@@ -426,7 +426,7 @@ fun ChargingHeroDisplayCard(
                 }
             }
 
-                    delay(if (sampledStatus.equals("Charging", ignoreCase = true) || anyOnline == 1) 1000L else 2000L) // Fast 1.0s cadence while charging, calm 2.0s idle
+                    delay(if (sampledStatus.equals("Charging", ignoreCase = true) || anyOnline == 1) 1200L else 3000L) // Smooth 1.2s charging cadence, calm 3.0s idle to cut root contention on mid-range SoCs
                 }
             }
         }

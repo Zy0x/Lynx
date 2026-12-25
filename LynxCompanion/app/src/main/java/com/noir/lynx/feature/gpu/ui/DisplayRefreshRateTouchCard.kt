@@ -231,13 +231,12 @@ fun DisplayRefreshRateTouchCard(
                                     onLiveRateChanged?.invoke(maxHz)
                                     onSetRefreshRate(maxHz, true)
                                 } else {
-                                    hzOpt?.let { targetHz ->
-                                        targetHzLock = targetHz
-                                        targetHzTime = System.currentTimeMillis()
-                                        liveHz = targetHz
-                                        onLiveRateChanged?.invoke(targetHz)
-                                        onSetRefreshRate(targetHz, false)
-                                    }
+                                    val targetHz = hzOpt
+                                    targetHzLock = targetHz
+                                    targetHzTime = System.currentTimeMillis()
+                                    liveHz = targetHz
+                                    onLiveRateChanged?.invoke(targetHz)
+                                    onSetRefreshRate(targetHz, false)
                                 }
                             },
                             shape = RoundedCornerShape(10.dp),

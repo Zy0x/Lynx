@@ -623,7 +623,7 @@ internal object LynxBatteryInfoStatsRepository {
                     currentDetails?.isSmartLimitLatched == true ||
                     currentDetails?.isOvernightBypassLatched == true ||
                     currentDetails?.status?.contains("bypass", ignoreCase = true) == true ||
-                    (isCharging && (currentDetails?.currentMa ?: -999) in -50..50))
+                    (isCharging && currentDetails.currentMa in -50..50))
 
                 val powerSource = when {
                     isAc -> "Adaptor Dinding (AC)"
@@ -645,7 +645,7 @@ internal object LynxBatteryInfoStatsRepository {
                     !isCharging || isBypass -> "-"
                     ttfSec > 0 -> formatDurationMs(ttfSec * 1000L, "-")
                     bsChargeEtaMs > 0L -> formatDurationMs(bsChargeEtaMs, "-")
-                    currentDetails != null && currentDetails.currentMa > 200 && curLvl < 100 && fullChargeMah > 0 -> {
+                    currentDetails.currentMa > 200 && curLvl < 100 && fullChargeMah > 0 -> {
                         val remMah = ((100 - curLvl).toFloat() / 100f) * fullChargeMah.toFloat()
                         val estMs = ((remMah / currentDetails.currentMa.toFloat()) * 3_600_000f).toLong().coerceAtLeast(60_000L)
                         formatDurationMs(estMs, "-")

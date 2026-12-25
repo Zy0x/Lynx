@@ -23,7 +23,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
+import android.content.ClipData
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -62,7 +64,7 @@ fun LogDiagnosticsSubscreen(
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val context = LocalContext.current
-    val clipboardManager = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
     val snackbarHostState = LocalLynxSnackbar.current
     val coroutineScope = rememberCoroutineScope()
     val diagState = uiState.diagnosticHubState
@@ -75,8 +77,8 @@ fun LogDiagnosticsSubscreen(
             }
             return
         }
-        clipboardManager.setText(AnnotatedString(text))
         coroutineScope.launch {
+            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("diagnostics_log", text)))
             snackbarHostState?.showSnackbar(localizeUiText(context, feedbackMsg))
         }
     }

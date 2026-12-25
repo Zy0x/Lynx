@@ -168,7 +168,7 @@ object BenchmarkSessionManager {
 
     fun saveSession(context: Context, result: LynxBenchmarkResult): SavedBenchmarkSession {
         val now = System.currentTimeMillis()
-        val dateFormat = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale("id", "ID"))
+        val dateFormat = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.forLanguageTag("id-ID"))
         val dateStr = dateFormat.format(Date(now))
         val nextNumber = (_savedSessions.value.maxOfOrNull { it.sessionNumber } ?: 0) + 1
 

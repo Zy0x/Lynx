@@ -473,7 +473,7 @@ import kotlinx.coroutines.flow.update
             val message = when {
                 !ok -> AppLocale.getString(context, R.string.storage_policy_failed)
                 !boost -> AppLocale.getString(context, R.string.storage_policy_restored)
-                result?.optInt("changed", 0) == 0 -> AppLocale.getString(context, R.string.storage_policy_unchanged)
+                result.optInt("changed", 0) == 0 -> AppLocale.getString(context, R.string.storage_policy_unchanged)
                 else -> AppLocale.getString(context, R.string.storage_policy_applied)
             }
             refreshMountXStorageInfo()

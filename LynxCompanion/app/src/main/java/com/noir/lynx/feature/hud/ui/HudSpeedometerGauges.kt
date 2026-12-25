@@ -399,8 +399,8 @@ internal fun HudWaveformCanvas(
             val p0 = points[i]
             val p1 = points[i + 1]
             val midX = (p0.x + p1.x) / 2f
-            path.quadraticBezierTo(p0.x, p0.y, midX, (p0.y + p1.y) / 2f)
-            fillPath.quadraticBezierTo(p0.x, p0.y, midX, (p0.y + p1.y) / 2f)
+            path.quadraticTo(p0.x, p0.y, midX, (p0.y + p1.y) / 2f)
+            fillPath.quadraticTo(p0.x, p0.y, midX, (p0.y + p1.y) / 2f)
         }
         val lastPoint = points.last()
         path.lineTo(lastPoint.x, lastPoint.y)

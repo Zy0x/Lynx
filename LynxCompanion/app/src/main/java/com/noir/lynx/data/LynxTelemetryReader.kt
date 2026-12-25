@@ -343,13 +343,13 @@ internal object LynxTelemetryReader {
             } catch (_: Exception) {}
 
             val ctx = LynxRepository.appContext ?: com.noir.lynx.LynxApp.instance
-            val bm = ctx?.getSystemService(android.content.Context.BATTERY_SERVICE) as? android.os.BatteryManager
+            val bm = ctx.getSystemService(android.content.Context.BATTERY_SERVICE) as? android.os.BatteryManager
             val battLevel = (bm?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: 50).coerceIn(0, 100)
             val rawCurrentNow = bm?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: 0
             val battCurrentMa = if (Math.abs(rawCurrentNow) > 10000) rawCurrentNow / 1000 else rawCurrentNow
             val battStatus = bm?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_STATUS) ?: android.os.BatteryManager.BATTERY_STATUS_UNKNOWN
             val battIntent = try {
-                ctx?.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+                ctx.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
             } catch (_: Exception) { null }
             val osPlugged = (battIntent?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0) > 0
             val osCharging = battStatus == android.os.BatteryManager.BATTERY_STATUS_CHARGING

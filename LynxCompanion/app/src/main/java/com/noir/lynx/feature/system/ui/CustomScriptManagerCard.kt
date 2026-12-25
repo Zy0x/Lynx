@@ -1,5 +1,6 @@
 package com.noir.lynx.feature.system.ui
 
+import android.content.ClipData
 import android.widget.Toast
 import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
@@ -17,7 +18,9 @@ import com.noir.lynx.core.locale.localizedUiText
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -48,7 +51,8 @@ fun CustomScriptManagerCard(
     onDelete: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    val clipboardManager = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val clipboardScope = rememberCoroutineScope()
     val primary = MaterialTheme.colorScheme.primary
 
     var showAddDialog by remember { mutableStateOf(false) }
@@ -653,7 +657,9 @@ fun CustomScriptManagerCard(
                                                     if (item.lastOutput.isNotBlank()) append(item.lastOutput)
                                                     if (item.lastErrorOutput.isNotBlank()) append("\n[STDERR]\n").append(item.lastErrorOutput)
                                                 }
-                                                clipboardManager.setText(AnnotatedString(combined))
+                                                clipboardScope.launch {
+                                                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("script_output", combined)))
+                                                }
                                                 Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Output skrip disalin ke papan klip"), Toast.LENGTH_SHORT).show()
                                             }
                                         ) {

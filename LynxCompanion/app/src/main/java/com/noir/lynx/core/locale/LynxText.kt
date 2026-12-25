@@ -944,26 +944,87 @@ private val recommendationUiTextResources = mapOf(
 private data class MatchResolution(val resourceId: Int, val rawArguments: List<String>)
 
 private val NO_MATCH_SENTINEL = MatchResolution(-1, emptyList())
-private val dynamicResolutionCache = java.util.concurrent.ConcurrentHashMap<String, MatchResolution>()
+private const val DYNAMIC_CACHE_MAX_ENTRIES = 4096
+private val dynamicCacheLock = Any()
+private val dynamicResolutionCache = object : LinkedHashMap<String, MatchResolution>(512, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, MatchResolution>?): Boolean {
+        return size > DYNAMIC_CACHE_MAX_ENTRIES
+    }
+}
+
+private class IndexedDynamicPatterns(
+    val byFirstChar: Map<Char, List<DynamicUiText>>,
+    val fallback: List<DynamicUiText>
+)
+
+private val indexedDynamicPatterns: IndexedDynamicPatterns by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    val buckets = HashMap<Char, MutableList<DynamicUiText>>(64)
+    val fallback = ArrayList<DynamicUiText>(256)
+    for (entry in dynamicUiTextResources) {
+        val pat = entry.pattern.pattern
+        val isFixedFirst = pat.length >= 3 &&
+            pat[0] == '^' &&
+            pat[1].isLetterOrDigit() &&
+            pat[2] != '?' && pat[2] != '+' && pat[2] != '*' && pat[2] != '|'
+        if (isFixedFirst) {
+            buckets.getOrPut(pat[1]) { ArrayList() }.add(entry)
+        } else {
+            fallback.add(entry)
+        }
+    }
+    IndexedDynamicPatterns(buckets, fallback)
+}
+
+/** Fast-path skip for bare telemetry numbers/clocks/voltages that can never match a sentence pattern. */
+private fun isBareTelemetryLiteral(source: String): Boolean {
+    var hasSpace = false
+    for (i in source.indices) {
+        val c = source[i]
+        if (c == '%') return false
+        if (c == ' ') {
+            hasSpace = true
+            continue
+        }
+        if (c.isLetter()) {
+            // Allow bare single unit letters like 'V', 'W', 'G', 'C' when accompanied by digits (e.g. "3.78 V", "42.1°C")
+            if (c !in "VWCGmAkBhHdbBs") return false
+            if (hasSpace && (c == 'M' || c == 'k' || c == 'G' || c == 'H' || c == 's' || c == 'B')) return false
+        }
+    }
+    return true
+}
 
 private fun resolveMatchResolution(source: String): MatchResolution? {
-    val cached = dynamicResolutionCache[source]
-    if (cached != null) {
-        return if (cached === NO_MATCH_SENTINEL) null else cached
+    if (source.isEmpty() || isBareTelemetryLiteral(source)) return null
+    synchronized(dynamicCacheLock) {
+        val cached = dynamicResolutionCache[source]
+        if (cached != null) {
+            return if (cached === NO_MATCH_SENTINEL) null else cached
+        }
     }
 
-    for (entry in dynamicUiTextResources) {
-        val match = entry.pattern.matchEntire(source) ?: continue
-        val rawArgs = match.groupValues.drop(1)
-        val resolution = MatchResolution(entry.resource, rawArgs)
-        if (dynamicResolutionCache.size > 1024) dynamicResolutionCache.clear()
-        dynamicResolutionCache.putIfAbsent(source, resolution)
-        return resolution
+    val index = indexedDynamicPatterns
+    val bucket = index.byFirstChar[source[0]]
+    var resolution: MatchResolution? = null
+    if (bucket != null) {
+        for (entry in bucket) {
+            val match = entry.pattern.matchEntire(source) ?: continue
+            resolution = MatchResolution(entry.resource, match.groupValues.drop(1))
+            break
+        }
+    }
+    if (resolution == null) {
+        for (entry in index.fallback) {
+            val match = entry.pattern.matchEntire(source) ?: continue
+            resolution = MatchResolution(entry.resource, match.groupValues.drop(1))
+            break
+        }
     }
 
-    if (dynamicResolutionCache.size > 1024) dynamicResolutionCache.clear()
-    dynamicResolutionCache.putIfAbsent(source, NO_MATCH_SENTINEL)
-    return null
+    synchronized(dynamicCacheLock) {
+        dynamicResolutionCache[source] = resolution ?: NO_MATCH_SENTINEL
+    }
+    return resolution
 }
 
 /** Non-Composable runtime localizer for Toasts, Notifications, and WindowManager overlays. */

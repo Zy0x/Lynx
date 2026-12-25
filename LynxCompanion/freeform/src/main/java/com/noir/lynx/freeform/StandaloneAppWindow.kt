@@ -276,7 +276,7 @@ internal class StandaloneAppWindow(
         render = initial
         surface.setDefaultBufferSize(initial.width, initial.height)
         val output = Surface(surface)
-        scope.launch(NonCancellable) {
+        scope.launch {
             val result = withContext(NonCancellable + Dispatchers.IO) {
                 runCatching {
                     remote.open(

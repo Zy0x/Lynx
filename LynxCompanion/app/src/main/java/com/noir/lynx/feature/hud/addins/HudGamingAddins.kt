@@ -181,6 +181,7 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
     fun network(): HudGameNetwork {
         val manager = context.getSystemService(ConnectivityManager::class.java) ?: return HudGameNetwork()
         return runCatching {
+            @Suppress("DEPRECATION")
             val all = manager.allNetworks.mapNotNull { manager.getNetworkCapabilities(it) }
             val active = manager.getNetworkCapabilities(manager.activeNetwork)
             HudGameNetwork(
@@ -206,7 +207,10 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
         val windows = context.getSystemService(WindowManager::class.java)
         val dimensions = runCatching {
             if (Build.VERSION.SDK_INT >= 30) windows.maximumWindowMetrics.bounds.let { it.width() to it.height() }
-            else DisplayMetrics().also { windows.defaultDisplay.getRealMetrics(it) }.let { it.widthPixels to it.heightPixels }
+            else {
+                @Suppress("DEPRECATION")
+                DisplayMetrics().also { windows.defaultDisplay.getRealMetrics(it) }.let { it.widthPixels to it.heightPixels }
+            }
         }.getOrDefault(width to height)
         if (previousDimensions != null && previousDimensions != dimensions && recorder.state.value.busy) recorder.stop()
         previousDimensions = dimensions

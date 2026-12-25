@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -559,9 +561,9 @@ private fun RecorderAudioCard(
     val primary = colorScheme.primary
 
     val audioOptions = listOf(
-        Triple(0, "Tanpa Suara", Icons.Default.VolumeOff),
+        Triple(0, "Tanpa Suara", Icons.AutoMirrored.Filled.VolumeOff),
         Triple(1, "Mikrofon", Icons.Default.Mic),
-        Triple(2, "Audio Game", Icons.Default.VolumeUp),
+        Triple(2, "Audio Game", Icons.AutoMirrored.Filled.VolumeUp),
         Triple(3, "Game + Mic", Icons.Default.Headphones)
     )
     val audioDesc = when (audio) {

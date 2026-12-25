@@ -410,6 +410,7 @@ object HardwareAndMediaProbe {
         var luminance = "—"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             val hdr = display?.hdrCapabilities
+            @Suppress("DEPRECATION")
             hdr?.supportedHdrTypes?.forEach { t ->
                 when (t) {
                     android.view.Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION -> hdrChips += "Dolby Vision"

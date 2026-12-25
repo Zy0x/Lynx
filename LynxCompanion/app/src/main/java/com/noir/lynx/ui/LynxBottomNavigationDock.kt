@@ -104,13 +104,15 @@ internal fun BoxScope.LynxBottomNavigationDock(
     onSelectTab: (Int) -> Unit
 ) {
         val haptic = LocalHapticFeedback.current
-        val navItems = listOf(
-            Triple("Dashboard", Icons.Default.Speed, 0),
-            Triple("Tuning", Icons.Default.Tune, 1),
-            Triple("Device Info", Icons.Default.Smartphone, 2),
-            Triple("Tools", Icons.Default.Build, 3),
-            Triple("Settings", Icons.Default.Settings, 4),
-        )
+        val navItems = remember {
+            listOf(
+                Triple("Dashboard", Icons.Default.Speed, 0),
+                Triple("Tuning", Icons.Default.Tune, 1),
+                Triple("Device Info", Icons.Default.Smartphone, 2),
+                Triple("Tools", Icons.Default.Build, 3),
+                Triple("Settings", Icons.Default.Settings, 4),
+            )
+        }
 
         BoxWithConstraints(
             modifier = Modifier

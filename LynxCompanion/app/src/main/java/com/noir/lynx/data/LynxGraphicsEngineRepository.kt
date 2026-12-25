@@ -667,28 +667,28 @@ internal object LynxGraphicsEngineRepository {
 
     internal fun formatUnlockerConfLine(rule: PerAppGraphicsRule, preset: GameUnlockPreset?): String {
         val isCustom = rule.fpsUnlockPreset == "custom" || preset == null
-        val presetId = if (isCustom) "custom" else sanitizeConfField(preset!!.id)
-        val manufacturer = sanitizeConfField(if (isCustom) rule.customManufacturer.ifBlank { "ASUS" } else preset!!.manufacturer)
-        val brand = sanitizeConfField(if (isCustom) rule.customBrand.ifBlank { manufacturer } else preset!!.brand)
-        val model = sanitizeConfField(if (isCustom) rule.customModel else preset!!.model)
-        val device = sanitizeConfField(if (isCustom) rule.customDevice.ifBlank { model } else preset!!.device)
-        val product = sanitizeConfField(if (isCustom) device else preset!!.product)
-        val board = sanitizeConfField(if (isCustom) rule.customSocModel.ifBlank { "pineapple" } else preset!!.board)
-        val hardware = sanitizeConfField(if (isCustom) "qcom" else preset!!.hardware)
+        val presetId = if (isCustom) "custom" else sanitizeConfField(preset.id)
+        val manufacturer = sanitizeConfField(if (isCustom) rule.customManufacturer.ifBlank { "ASUS" } else preset.manufacturer)
+        val brand = sanitizeConfField(if (isCustom) rule.customBrand.ifBlank { manufacturer } else preset.brand)
+        val model = sanitizeConfField(if (isCustom) rule.customModel else preset.model)
+        val device = sanitizeConfField(if (isCustom) rule.customDevice.ifBlank { model } else preset.device)
+        val product = sanitizeConfField(if (isCustom) device else preset.product)
+        val board = sanitizeConfField(if (isCustom) rule.customSocModel.ifBlank { "pineapple" } else preset.board)
+        val hardware = sanitizeConfField(if (isCustom) "qcom" else preset.hardware)
         val socManuf = sanitizeConfField(
             if (isCustom) {
                 val s = rule.customSocModel.lowercase()
                 if (s.startsWith("mt") || s.contains("dimensity")) "MediaTek" else "Qualcomm"
             } else {
-                preset!!.socManufacturer
+                preset.socManufacturer
             }
         )
-        val socModel = sanitizeConfField(if (isCustom) rule.customSocModel else preset!!.socModel)
+        val socModel = sanitizeConfField(if (isCustom) rule.customSocModel else preset.socModel)
         val fingerprint = sanitizeConfField(
             if (isCustom) {
                 "${brand.ifBlank { "generic" }}/${product.ifBlank { "device" }}/${device.ifBlank { "device" }}:14/UKQ1.230917.001/1:user/release-keys"
             } else {
-                preset!!.fingerprint
+                preset.fingerprint
             }
         )
 

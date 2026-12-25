@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -100,7 +101,7 @@ fun ProcessIcon(
         val primaryAccent = MaterialTheme.colorScheme.primary
         val (fallbackIcon, fallbackTint) = when {
             processName.contains("media", ignoreCase = true) || processName.contains("codec", ignoreCase = true) || processName.contains("audio", ignoreCase = true) ->
-                Pair(Icons.Default.VolumeUp, TextSecondary)
+                Pair(Icons.AutoMirrored.Filled.VolumeUp, TextSecondary)
             processName.contains("surfaceflinger", ignoreCase = true) || processName.contains("render", ignoreCase = true) || processName.contains("composer", ignoreCase = true) ->
                 Pair(Icons.Default.Layers, TextSecondary)
             processName.contains("camera", ignoreCase = true) ->

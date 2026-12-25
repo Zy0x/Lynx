@@ -343,7 +343,7 @@ class HudController(private val context: Context, private val scope: CoroutineSc
         com.noir.lynx.core.sync.LynxProfileSyncBus.broadcastProfileChange(context, profile, "hud")
 
         val applied = if (isTargetGame) {
-            val pkg = activePkg!!
+            val pkg = activePkg
             val safePayload = buildHudOverridePayload(pkg, profile)
             // 1. Write RAM & persistent session override BEFORE updating active_profile so lynxd never reverts mid-session
             if (safePayload != null) {

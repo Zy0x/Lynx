@@ -464,7 +464,7 @@ object LynxModuleManager {
 
             if (needsSync) {
                 Log.i(TAG, "Auto-syncing Lynx module (installed=$installedVc, bundled=$bundledVc, missing=$hasMissingCore)")
-                installModuleDirectly(context).getOrThrow()
+                val _unused = installModuleDirectly(context).getOrThrow()
                 true
             } else {
                 hasResidue

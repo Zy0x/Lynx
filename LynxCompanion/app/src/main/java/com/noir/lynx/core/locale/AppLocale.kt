@@ -88,7 +88,7 @@ object AppLocale {
         if (languageTag == SYSTEM) {
             val systemLocale = context.resources.configuration.locales[0]
                 ?: LocaleList.getDefault().get(0)
-                ?: Locale("id")
+                ?: Locale.forLanguageTag("id")
             Locale.setDefault(systemLocale)
             return context
         }
