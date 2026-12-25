@@ -1,3 +1,17 @@
+# Lynx [Battery µA/Polarity Normalization, Universal Thermal Charging Taper, Build Guard & Zero-Fork Status] 7.0.0-RC630
+Released on: 2026-12-26
+> Bundled `lynxd v0.5.0 (7.0.0-RC630 rev=1322)` — V7 Locked (`SHA-256: e580b9166fbb49c4e26bbe6a33841053ad8652e74853dfe6d6dfc04f309c55a6`)
+
+### Perbaikan & Optimasi Terbaru
+- **Normalisasi Skala µA & Polaritas Arus Baterai Frame 1 (`device_state.rs`, `charging.rs`, `LynxBatteryTelemetryRepository.kt`, `LynxTelemetryMapper.kt`)**:
+  - Memperbaiki pembacaan arus mentah saat `voltage_now >= 100.000 µV` agar nilai seperti `-7324 µA` langsung dikonversi ke mA (bukan `-7324 mA / 28,6 W`) dan menormalisasi polaritas negatif-saat-cas pada Qualcomm QPNP (`pm660`/`qpnp-smb2`/`smb5`/`pm8150b`).
+- **Taper Termal Baterai Universal (`charging.rs`)**:
+  - Menambahkan perlindungan progresif lintas mode saat baterai panas (tanpa mengurangi kecepatan di bawah `45 °C` dan tetap menghormati bypass manual pengguna): `>= 45 °C → 1500 mA` (lepas `<= 42,5 °C`), `>= 48 °C → 1000 mA` (lepas `<= 45 °C`), dan `>= 51 °C → 500 mA` darurat (lepas `<= 47 °C`).
+- **Guard Anti-Drift Build, Nol Warning Rust & Status Zero-Fork (`build_apk.ps1`, `runner.rs`, `game.rs`, `LynxNativeStatusRepository.kt`)**:
+  - Menambahkan validasi otomatis SHA-256 dan revisi `module.prop` tertanam di `lynxd` sebelum pengemasan APK.
+  - Memindahkan helper khusus uji ke `#[cfg(test)]` (0 compiler warning di `lynxd`).
+  - Memprioritaskan pembacaan snapshot RAM `/dev/lynxd_status.json` segar (`<= 15 dtk`) sebelum fallback `lynxd status --json`.
+
 # Lynx [Daily Balance Responsiveness, Stuck Thermal Recovery, Scroll Isolation & lynxd Sync] 7.0.0-RC629
 Released on: 2026-12-26
 > Bundled `lynxd v0.5.0 (7.0.0-RC629 rev=1321)` — V7 Locked (`SHA-256: 5dae317d0eb7fcf1346aaee3a26ee5c2e088fa05312ef1b721ae4b8a0828f22c`)

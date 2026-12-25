@@ -74,6 +74,41 @@ if ($freeRam -lt $lowRamWarnGb) {
 }
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
+
+# Guard anti-drift: pastikan biner lynxd sinkron di 3 lokasi & selaras dengan module.prop sebelum membungkus APK.
+$modPropPath = Join-Path $repoRoot "module.prop"
+if (Test-Path $modPropPath) {
+    $modLines = Get-Content $modPropPath
+    $modVer = ($modLines | Where-Object { $_ -like "version=*" } | Select-Object -First 1) -replace "^version=", ""
+    $modCode = ($modLines | Where-Object { $_ -like "versionCode=*" } | Select-Object -First 1) -replace "^versionCode=", ""
+    $expectedBanner = "lynxd v"
+    $expectedSuffix = "($($modVer.Trim()) rev=$($modCode.Trim()))"
+    $lynxdPaths = @(
+        (Join-Path $repoRoot "system\bin\lynxd"),
+        (Join-Path $repoRoot "LynxCompanion\app\src\main\assets\bin\lynxd"),
+        (Join-Path $repoRoot "LynxCompanion\app\src\main\assets\lynxd")
+    )
+    $hashes = @()
+    foreach ($lp in $lynxdPaths) {
+        if (-not (Test-Path $lp)) {
+            throw "[GUARD] Biner lynxd hilang: $lp. Build dan sinkronkan lynxd terlebih dahulu."
+        }
+        $hashes += (Get-FileHash $lp -Algorithm SHA256).Hash.ToLower()
+    }
+    if (($hashes | Select-Object -Unique).Count -ne 1) {
+        throw "[GUARD] Hash SHA-256 biner lynxd tidak identik di 3 lokasi: $($hashes -join ', ')"
+    }
+    $bytes = [System.IO.File]::ReadAllBytes($lynxdPaths[1])
+    $ascii = [System.Text.Encoding]::ASCII.GetString($bytes)
+    $verPat = "version=$([regex]::Escape($modVer.Trim()))(?:\r|\n|$)"
+    $codePat = "versionCode=$([regex]::Escape($modCode.Trim()))(?:\r|\n|$)"
+    $verOk = ($ascii -match $verPat) -and ($ascii -match $codePat)
+    if (-not $verOk) {
+        throw "[GUARD] module.prop tertanam di assets/bin/lynxd TIDAK cocok dengan $expectedSuffix! Rebuild lynxd setelah update module.prop."
+    }
+    Write-Host "[GUARD] lynxd sinkron & cocok dengan module.prop $expectedSuffix (SHA-256: $($hashes[0].Substring(0,12))...)" -ForegroundColor Green
+}
+
 Set-Location "$repoRoot\LynxCompanion"
 $buildOptions = @("--no-daemon", "--no-configuration-cache", "--max-workers=$workers")
 if ($DisableBuildCache) { $buildOptions += "--no-build-cache" }

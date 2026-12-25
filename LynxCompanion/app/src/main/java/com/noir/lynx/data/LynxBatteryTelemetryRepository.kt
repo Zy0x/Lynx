@@ -297,7 +297,7 @@ internal object LynxBatteryTelemetryRepository {
                     val rawVolt = parts[4].toIntOrNull() ?: 0
                     val voltMv = if (rawVolt > 100000) rawVolt / 1000 else rawVolt
                     val rawCur = parts[5].toIntOrNull() ?: 0
-                    val curMa = if (Math.abs(rawCur) > 10000) rawCur / 1000 else rawCur
+                    val curMa = if (Math.abs(rawVolt) >= 100000 || Math.abs(rawCur) >= 10000) rawCur / 1000 else rawCur
                     val cyc = parts[6].toIntOrNull() ?: -1
                     val rawCnt = parts[7].toIntOrNull() ?: 0
                     val cntMah = if (rawCnt > 100000) rawCnt / 1000 else rawCnt

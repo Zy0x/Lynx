@@ -436,21 +436,6 @@ impl DeviceState {
             }
         }
 
-        let cur_raw = SysfsReader::read_int::<i32>("/sys/class/power_supply/battery/current_now")
-            .or_else(|_| SysfsReader::read_int::<i32>("/sys/class/power_supply/battery/BatteryAverageCurrent"))
-            .or_else(|_| SysfsReader::read_int::<i32>("/sys/class/power_supply/bms/current_now"))
-            .map(|c| {
-                found_any = true;
-                c
-            })
-            .unwrap_or(0);
-
-        let current_ma = if cur_raw.abs() > 10_000 {
-            cur_raw / 1000
-        } else {
-            cur_raw
-        };
-
         let volt_raw = SysfsReader::read_int::<u32>("/sys/class/power_supply/battery/voltage_now")
             .or_else(|_| SysfsReader::read_int::<u32>("/sys/class/power_supply/bms/voltage_now"))
             .map(|v| {
@@ -472,6 +457,22 @@ impl DeviceState {
                 s
             })
             .unwrap_or_else(|_| "Discharging".to_string());
+
+        let cur_raw = SysfsReader::read_int::<i64>("/sys/class/power_supply/battery/current_now")
+            .or_else(|_| SysfsReader::read_int::<i64>("/sys/class/power_supply/battery/BatteryAverageCurrent"))
+            .or_else(|_| SysfsReader::read_int::<i64>("/sys/class/power_supply/bms/current_now"))
+            .map(|c| {
+                found_any = true;
+                c
+            })
+            .unwrap_or(0);
+
+        let current_ma = crate::hardware::charging::ChargingRegulator::normalize_battery_current_ma_from_raw(
+            cur_raw,
+            volt_raw as i64,
+            &status,
+            crate::hardware::charging::ChargingRegulator::is_qcom_qpnp_neg_chg(),
+        ) as i32;
 
         (
             BatteryRaw {

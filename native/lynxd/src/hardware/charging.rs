@@ -1721,20 +1721,39 @@ impl ChargingRegulator {
         }
     }
 
-    fn read_signed_battery_current_ma() -> i64 {
-        let volt_raw = Self::read_i64(&format!("{}/voltage_now", BATT_DIR)).unwrap_or(0);
-        let cur_raw = Self::read_i64(&format!("{}/current_now", BATT_DIR)).unwrap_or(0);
+    pub(crate) fn is_qcom_qpnp_neg_chg() -> bool {
+        Self::is_qualcomm_soc()
+            && (Path::new("/sys/class/power_supply/bms").exists()
+                || Path::new("/sys/bus/platform/drivers/qcom,qpnp-smb2").exists()
+                || Path::new("/sys/bus/platform/drivers/pm660_charger").exists()
+                || Path::new("/sys/bus/platform/drivers/qpnp-smb5").exists()
+                || Path::new("/sys/bus/platform/drivers/pm8150b_charger").exists())
+    }
+
+    pub(crate) fn normalize_battery_current_ma_from_raw(
+        cur_raw: i64,
+        volt_raw: i64,
+        status: &str,
+        is_qcom_qpnp_neg_chg: bool,
+    ) -> i64 {
         let raw_ma = if volt_raw.abs() >= 100_000 || cur_raw.abs() >= 10_000 {
             cur_raw / 1000
         } else {
             cur_raw
         };
+        Self::normalize_signed_battery_current_ma(raw_ma, status, is_qcom_qpnp_neg_chg)
+    }
+
+    fn read_signed_battery_current_ma() -> i64 {
+        let volt_raw = Self::read_i64(&format!("{}/voltage_now", BATT_DIR)).unwrap_or(0);
+        let cur_raw = Self::read_i64(&format!("{}/current_now", BATT_DIR)).unwrap_or(0);
         let status = Self::read_node(&format!("{}/status", BATT_DIR)).unwrap_or_default();
-        let is_qcom_qpnp = Self::is_qualcomm_soc()
-            && (Path::new("/sys/class/power_supply/bms").exists()
-                || Path::new("/sys/bus/platform/drivers/qcom,qpnp-smb2").exists()
-                || Path::new("/sys/bus/platform/drivers/pm660_charger").exists());
-        Self::normalize_signed_battery_current_ma(raw_ma, &status, is_qcom_qpnp)
+        Self::normalize_battery_current_ma_from_raw(
+            cur_raw,
+            volt_raw,
+            &status,
+            Self::is_qcom_qpnp_neg_chg(),
+        )
     }
 
     pub(crate) fn parse_game_charge_guard_marker(raw: &str) -> (&'static str, u32) {
@@ -2600,6 +2619,27 @@ impl ChargingRegulator {
     /// in Hyper mode if real battery temperature reaches >= 44.0°C, preventing PCB/AP heat
     /// from causing MTK `PPM_POLICY_THERMAL` to throttle Big Cores down to ~1169 MHz.
     /// Releases once cooled <= 41.0°C (or immediately when screen turns OFF for full 33W).
+    pub(crate) fn evaluate_universal_thermal_cap_ma(
+        real_dc: i64,
+        was_emergency_latched: bool,
+        was_taper_latched: bool,
+    ) -> Option<(u32, bool)> {
+        // Ignore missing/invalid sensors so a broken read never locks charging at 500 mA.
+        if real_dc <= 0 || real_dc > 1200 {
+            return None;
+        }
+        if real_dc >= 510 || (was_emergency_latched && real_dc > 470) {
+            return Some((500, true));
+        }
+        if real_dc >= 480 || (was_taper_latched && real_dc > 450) {
+            return Some((1000, false));
+        }
+        if real_dc >= 450 || (was_taper_latched && real_dc > 425) {
+            return Some((1500, false));
+        }
+        None
+    }
+
     pub(crate) fn evaluate_hyper_screen_on_thermal_cap(
         is_hyper: bool,
         screen_on: bool,
@@ -5442,30 +5482,58 @@ impl ChargingRegulator {
 
         let is_hyper = cfg.charging_mode == "hyper" || cfg.extreme_charging_enabled;
 
-        // Tier 1: Critical Hardware Thermal Guard (Always active against PMIC Thermal_reboot >= 52°C in Hyper).
-        if cfg.emergency_temp_guard_enabled {
-            let emergency_cutoff_dc = if is_hyper { 520 } else { 550 };
-            const EMERGENCY_RECOVERY_DC: i64 = 480; // 48.0°C hysteresis buffer
-
+        // Tier 1: Universal Battery Thermal Taper & Emergency Guard (protects Li-ion cells across all modes).
+        // Zero throttling below 45.0°C (Hyper screen-on cap at 44.0°C still applies below).
+        // Skip forcing current regulation when user explicitly requested bypass (bypass cools faster).
+        if cfg.emergency_temp_guard_enabled && !cfg.bypass_enabled {
             let is_emergency_latched = Path::new("/dev/lynx_charging_guard").exists();
-
-            if real_dc >= emergency_cutoff_dc || (is_emergency_latched && real_dc > EMERGENCY_RECOVERY_DC) {
-                let _ = fs::write(
-                    "/dev/lynx_charging_guard",
-                    format!("guard_active=true emergency_cutoff=true temp={}\n", real_dc),
-                );
+            let is_taper_latched = Path::new("/dev/lynx_thermal_taper").exists();
+            if let Some((cap_ma, is_emergency)) = Self::evaluate_universal_thermal_cap_ma(
+                real_dc,
+                is_emergency_latched,
+                is_taper_latched,
+            ) {
                 let _ = fs::remove_file("/dev/lynx_extreme_charging");
                 Self::write_node(LYNX_KERNEL_HYPER_CHARGE_NODE, "0");
-                // Safe gentle cooling level (keep at least 1500–2200mA for smooth charging)
-                let fallback_ma = cfg.limit_current_ma.clamp(1500, 2200) as u32;
-                Self::apply_regulated_charging(fallback_ma);
+                if is_emergency {
+                    let _ = fs::write(
+                        "/dev/lynx_charging_guard",
+                        format!("guard_active=true emergency_cutoff=true temp={} cap_ma={}\n", real_dc, cap_ma),
+                    );
+                    let _ = fs::write(
+                        "/dev/lynx_thermal_taper",
+                        format!("temp={} cap_ma={}\n", real_dc, cap_ma),
+                    );
+                    let _ = fs::write(
+                        "/dev/lynx_charging_state",
+                        format!("state=emergency_thermal cap={} temp={} cap_ma={}\n", cur_cap, real_dc, cap_ma),
+                    );
+                } else {
+                    if is_emergency_latched {
+                        let _ = fs::remove_file("/dev/lynx_charging_guard");
+                    }
+                    let _ = fs::write(
+                        "/dev/lynx_thermal_taper",
+                        format!("temp={} cap_ma={}\n", real_dc, cap_ma),
+                    );
+                    let _ = fs::write(
+                        "/dev/lynx_charging_state",
+                        format!("state=tapering cap={} temp={} cap_ma={}\n", cur_cap, real_dc, cap_ma),
+                    );
+                }
+                let marker = Self::read_node("/dev/lynx_standard_charging").unwrap_or_default();
+                if marker.trim() != format!("regulated-{}", cap_ma) {
+                    Self::apply_regulated_charging(cap_ma);
+                }
                 return;
-            } else if is_emergency_latched && real_dc <= EMERGENCY_RECOVERY_DC {
-                // Temperature safely recovered below 48.0°C: clear emergency latch
+            } else if is_emergency_latched || is_taper_latched {
                 let _ = fs::remove_file("/dev/lynx_charging_guard");
+                let _ = fs::remove_file("/dev/lynx_thermal_taper");
+                let _ = fs::remove_file("/dev/lynx_standard_charging");
             }
         } else {
             let _ = fs::remove_file("/dev/lynx_charging_guard");
+            let _ = fs::remove_file("/dev/lynx_thermal_taper");
         }
 
         // Cold Battery (< 15.0°C) Lithium Plating Guard (for non-hyper modes)
@@ -8437,6 +8505,42 @@ mod tests {
             ChargingRegulator::parse_game_charge_guard_marker(""),
             ("none", 0)
         );
+    }
+
+    #[test]
+    fn test_normalize_battery_current_ma_from_raw_microamps_and_qcom_polarity() {
+        // Qualcomm microamp voltage_now (>=100000) forces microamp scaling even when |cur_raw| < 10000
+        assert_eq!(
+            ChargingRegulator::normalize_battery_current_ma_from_raw(-7324, 3_900_000, "Charging", true),
+            7
+        );
+        assert_eq!(
+            ChargingRegulator::normalize_battery_current_ma_from_raw(-2_145_000, 3_890_000, "Charging", true),
+            2145
+        );
+        assert_eq!(
+            ChargingRegulator::normalize_battery_current_ma_from_raw(1_200_000, 3_890_000, "Discharging", true),
+            -1200
+        );
+        // Millivolt / milliamp devices keep raw mA untouched
+        assert_eq!(
+            ChargingRegulator::normalize_battery_current_ma_from_raw(2145, 3900, "Charging", false),
+            2145
+        );
+    }
+
+    #[test]
+    fn test_universal_thermal_cap_thresholds_and_hysteresis() {
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma(0, false, false), None);
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma(440, false, false), None);
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma(450, false, false), Some((1500, false)));
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma(440, false, true), Some((1500, false)));
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma(425, false, true), None);
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma(480, false, false), Some((1000, false)));
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma(460, false, true), Some((1000, false)));
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma(510, false, false), Some((500, true)));
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma(485, true, true), Some((500, true)));
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma(470, true, true), Some((1000, false)));
     }
 }
 

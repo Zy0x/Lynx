@@ -204,7 +204,7 @@ internal object LynxTelemetryMapper {
                 else -> 0f
             }
 
-            val isDischargingHardware = tel.battCurrentMa < -50 || !tel.isCharging
+            val isDischargingHardware = !tel.isCharging && tel.battCurrentMa < -50
             val isBypass = existingBatt?.isBypassActive == true
             val isPlugged = when {
                 tel.isCharging -> true

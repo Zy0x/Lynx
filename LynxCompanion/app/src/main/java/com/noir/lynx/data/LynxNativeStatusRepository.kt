@@ -29,6 +29,20 @@ private const val NATIVE_STATUS_TAG = "LynxRepository"
 internal object LynxNativeStatusRepository {
     suspend fun readNativeStatus(): NativeEngineStatus? = withContext(Dispatchers.IO) {
         try {
+            // Zero-fork fast-path: read daemon RAM snapshot directly when fresh (<= 15s)
+            val snapRes = Shell.cmd("cat /dev/lynxd_status.json 2>/dev/null || cat /data/local/tmp/lynxd_status.json 2>/dev/null").exec()
+            if (snapRes.isSuccess && snapRes.out.isNotEmpty()) {
+                val rawSnap = snapRes.out.joinToString("\n").trim()
+                if (rawSnap.startsWith("{")) {
+                    val tsSec = runCatching { JSONObject(rawSnap).optLong("timestamp", 0L) }.getOrDefault(0L)
+                    val nowSec = System.currentTimeMillis() / 1000L
+                    if (tsSec <= 0L || abs(nowSec - tsSec) <= 15L) {
+                        val parsed = parseNativeStatusJson(rawSnap)
+                        if (parsed != null) return@withContext parsed
+                    }
+                }
+            }
+
             val moduleInstalled = LynxRepository.isModuleInstalled()
             val lynxdPath = LynxRepository.getLynxdPath()
             if (moduleInstalled) {

@@ -1812,6 +1812,7 @@ impl DaemonRunner {
 
     /// Rate-limits heavy `am kill-all` JVM spawns during gameplay: syncs AMS at most once/60s after
     /// real native eviction, or at most once/120s under critical exhaustion when 0 cached apps remain.
+    #[cfg(test)]
     pub(crate) fn should_invoke_am_kill_all(
         native_evicted: usize,
         now: u64,
@@ -2106,6 +2107,7 @@ impl DaemonRunner {
     /// Evaluates whether a background process inside `cpuset:/background` should have its nice value
     /// normalized, moved out of root `2:cpu:/` into `/dev/cpuctl/background`, or I/O lowered to BE/7.
     /// High-RAM UFS targets `oom_adj >= 700` (cached); Low-RAM/eMMC also covers `oom_adj >= 500` services.
+    #[cfg(test)]
     pub(crate) fn evaluate_bg_quarantine(
         oom_adj: i32,
         cgroup_content: &str,
@@ -2125,6 +2127,7 @@ impl DaemonRunner {
         )
     }
 
+    #[cfg(test)]
     pub(crate) fn evaluate_bg_quarantine_for_tier(
         oom_adj: i32,
         cgroup_content: &str,

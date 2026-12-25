@@ -821,6 +821,7 @@ impl GameController {
     }
 
     /// Pure policy decision for whether to reprobe external MicroSD back to 96MHz SDR104.
+    #[cfg(test)]
     pub(crate) fn should_reprobe_sd_uhs(
         state_str: &str,
         bat_temp_decideg: i32,
