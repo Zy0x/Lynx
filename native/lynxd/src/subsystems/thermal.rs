@@ -626,10 +626,12 @@ impl ThermalController {
                     // CRITICAL: NEVER set mode to "disabled"! Setting mode to "disabled" causes the kernel
                     // to read -274000 (-274°C), which trips JEITA cold charging protection and locks charging to 500mA!
                     // Keep mode "enabled" and elevate trip points to 75°C instead.
+                    // Keep mode "enabled" and elevate trip points BEFORE switching policy to step_wise
+                    // so step_wise releases any stale instance->target instead of freezing user_space at state 3+.
                     let _ = Self::write_opt(format!("{}/mode", tz_dir), "enabled");
-                    let _ = Self::write_opt(format!("{}/policy", tz_dir), "user_space");
                     let _ = Self::write_opt(format!("{}/trip_point_0_temp", tz_dir), "75000");
                     let _ = Self::write_opt(format!("{}/trip_point_1_temp", tz_dir), "75000");
+                    let _ = Self::write_opt(format!("{}/policy", tz_dir), "step_wise");
                 } else if lower.contains("quiet-therm") || lower.contains("skin-therm") {
                     let _ = Self::write_opt(format!("{}/mode", tz_dir), "enabled");
                 }

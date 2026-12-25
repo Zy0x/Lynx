@@ -587,7 +587,7 @@ LYNX_EOF
                 """
                 p=/sys/kernel/mm/lru_gen/enabled
                 [ -e "${'$'}p" ] || exit 1
-                (echo y > "${'$'}p" 2>/dev/null || echo 7 > "${'$'}p" 2>/dev/null || echo 1 > "${'$'}p" 2>/dev/null) && cat "${'$'}p" 2>/dev/null
+                (echo 7 > "${'$'}p" 2>/dev/null || echo 3 > "${'$'}p" 2>/dev/null || echo y > "${'$'}p" 2>/dev/null || echo 1 > "${'$'}p" 2>/dev/null) && cat "${'$'}p" 2>/dev/null
                 """.trimIndent()
             } else {
                 """

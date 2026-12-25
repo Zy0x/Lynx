@@ -48,7 +48,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerSnapDistance
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import kotlin.math.abs
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -125,8 +130,17 @@ fun MainDashboard(
     val toolsHubFling = rememberFluidFlingBehavior()
     val toolsSubscreenFling = rememberFluidFlingBehavior()
 
+    val isSubscreenOpen = (uiState.currentTab == 1 && uiState.selectedTuningCategory != null) ||
+        (uiState.currentTab == 3 && selectedToolsCategory != null)
+    val mainPagerState = rememberPagerState(
+        initialPage = uiState.currentTab.coerceIn(0, 4),
+        pageCount = { 5 },
+    )
+    var programmaticTargetTab by remember { mutableStateOf<Int?>(null) }
+
     val isAnyScrollInProgress by remember {
         derivedStateOf {
+            mainPagerState.isScrollInProgress ||
             dashboardLazyState.isScrollInProgress ||
             toolsLazyState.isScrollInProgress ||
             tuningHubLazyState.isScrollInProgress ||
@@ -137,6 +151,36 @@ fun MainDashboard(
     }
     LaunchedEffect(isAnyScrollInProgress) {
         viewModel.isUserScrolling = isAnyScrollInProgress
+    }
+
+    LaunchedEffect(uiState.currentTab, isSubscreenOpen) {
+        val target = uiState.currentTab.coerceIn(0, 4)
+        if (target != mainPagerState.currentPage) {
+            programmaticTargetTab = target
+            try {
+                if (isSubscreenOpen || abs(target - mainPagerState.currentPage) > 1) {
+                    mainPagerState.scrollToPage(target)
+                } else {
+                    mainPagerState.animateScrollToPage(
+                        page = target,
+                        animationSpec = tween(durationMillis = 220),
+                    )
+                }
+            } finally {
+                programmaticTargetTab = null
+            }
+        }
+    }
+
+    LaunchedEffect(mainPagerState.settledPage, mainPagerState.isScrollInProgress) {
+        val settled = mainPagerState.settledPage.coerceIn(0, 4)
+        if (!mainPagerState.isScrollInProgress &&
+            programmaticTargetTab == null &&
+            settled != uiState.currentTab
+        ) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            viewModel.switchTab(settled)
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -173,8 +217,7 @@ fun MainDashboard(
     var selectedTargetProfile by remember { mutableStateOf("performance") }
 
     val currentAccent = MaterialTheme.colorScheme.primary
-    val showBottomDock = !(uiState.currentTab == 1 && uiState.selectedTuningCategory != null) &&
-        !(uiState.currentTab == 3 && selectedToolsCategory != null)
+    val showBottomDock = !isSubscreenOpen
     val snackbarHostState = LocalLynxSnackbar.current
 
     // ── Edit App Profile Rule Dialog (Modular Zen) ──────────
@@ -219,8 +262,19 @@ fun MainDashboard(
             .fillMaxSize()
             .background(BgDeepOled)
     ) {
-        // ── 1. Full Edge-to-Edge Virtualized Content (Glides behind Navbar) ────
-        when (uiState.currentTab) {
+        // ── 1. Full Edge-to-Edge Swipeable Top-Level Tabs (Glides behind Navbar) ────
+        HorizontalPager(
+            state = mainPagerState,
+            beyondViewportPageCount = 0,
+            userScrollEnabled = !isSubscreenOpen,
+            key = { page -> page },
+            flingBehavior = PagerDefaults.flingBehavior(
+                state = mainPagerState,
+                pagerSnapDistance = PagerSnapDistance.atMost(1),
+            ),
+            modifier = Modifier.fillMaxSize(),
+        ) { page ->
+            when (page) {
             // ── TAB 0: DASHBOARD ────────────────────────────────────────
             0 -> DashboardTabContent(
                 uiState = uiState,
@@ -298,6 +352,7 @@ fun MainDashboard(
                 viewModel = viewModel,
                 currentAccent = currentAccent
             )
+            }
         }
 
         // ── 2. Bottom Vignette & Capsule Dock ONLY on Top-Level Hub Tabs ──────
@@ -318,7 +373,12 @@ fun MainDashboard(
                         )
                     )
             )
-            LynxBottomNavigationDock(uiState.currentTab, currentAccent) { index -> viewModel.switchTab(index) }
+            val dockTab = if (mainPagerState.isScrollInProgress) {
+                mainPagerState.currentPage.coerceIn(0, 4)
+            } else {
+                uiState.currentTab
+            }
+            LynxBottomNavigationDock(dockTab, currentAccent) { index -> viewModel.switchTab(index) }
         }
 
         // ── 3. Material Design 3 SnackbarHost ──────────────────────────

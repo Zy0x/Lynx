@@ -517,12 +517,68 @@ impl ClusterController {
         let clusters = Self::cached_touch_clusters();
         let has_ppm_min = Path::new("/proc/ppm/policy/hard_userlimit_min_cpu_freq").exists();
         let has_ppm_max = Path::new("/proc/ppm/policy/hard_userlimit_max_cpu_freq").exists();
+        let has_ppm_user_max = Path::new("/proc/ppm/policy/userlimit_max_cpu_freq").exists();
+        let is_boost_profile = matches!(current_profile, "performance" | "extreme");
+        let is_daily_auto_heal = matches!(current_profile, "balance" | "balanced" | "auto");
+        let thermal_throttled = std::fs::read_to_string("/dev/lynxd_status.json")
+            .map(|s| s.contains("ThermalCooling") || s.contains("ThermalThrottled"))
+            .unwrap_or(false);
         let mut neutralized = false;
+        let mut cached_temps: Option<(f32, f32)> = None;
         for pol in clusters {
+            if !is_screen_on {
+                break;
+            }
+            if is_daily_auto_heal && !thermal_throttled {
+                if let Ok(cur_max) = SysfsReader::read_int::<u64>(&pol.max_path) {
+                    if cur_max > 0 && cur_max < pol.max_freq {
+                        let is_locked = std::fs::metadata(&pol.max_path)
+                            .map(|m| m.permissions().readonly())
+                            .unwrap_or(false);
+                        if !is_locked {
+                            let (silicon_c, batt_c) = *cached_temps.get_or_insert_with(|| {
+                                (
+                                    crate::subsystems::ThermalController::max_silicon_temp_c(),
+                                    Self::read_battery_temp_c(),
+                                )
+                            });
+                            if Self::is_anomalous_max_cap(
+                                pol.max_freq,
+                                cur_max,
+                                current_profile,
+                                silicon_c,
+                                batt_c,
+                            ) {
+                                Self::reset_policy_cooling_devices(&pol.max_path);
+                                let _ = SysfsWriter::write(
+                                    &pol.max_path,
+                                    pol.max_freq.to_string(),
+                                    WriteMode::ForcePermission,
+                                );
+                                if has_ppm_max {
+                                    let _ = SysfsWriter::write(
+                                        "/proc/ppm/policy/hard_userlimit_max_cpu_freq",
+                                        format!("{} {}", pol.mtk_cluster_index, pol.max_freq),
+                                        WriteMode::Direct,
+                                    );
+                                }
+                                if has_ppm_user_max {
+                                    let _ = SysfsWriter::write(
+                                        "/proc/ppm/policy/userlimit_max_cpu_freq",
+                                        format!("{} {}", pol.mtk_cluster_index, pol.max_freq),
+                                        WriteMode::Direct,
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+                continue;
+            }
             if !pol.is_big_cluster && current_profile != "extreme" {
                 continue;
             }
-            if is_screen_on && (current_profile == "performance" || current_profile == "extreme") {
+            if is_boost_profile {
                 if let Ok(cur_max) = SysfsReader::read_int::<u64>(&pol.max_path) {
                     if cur_max < pol.max_freq {
                         if !neutralized {
@@ -545,9 +601,6 @@ impl ClusterController {
                     }
                 }
                 // In Extreme mode with screen ON (and NOT thermally throttled), keep every cluster pinned flat at ceiling
-                let thermal_throttled = std::fs::read_to_string("/dev/lynxd_status.json")
-                    .map(|s| s.contains("ThermalCooling") || s.contains("ThermalThrottled"))
-                    .unwrap_or(false);
                 if current_profile == "extreme" && !thermal_throttled {
                     if SysfsReader::read_trimmed(&pol.gov_path).ok().as_deref() != Some("performance") {
                         let _ = SysfsWriter::write(&pol.gov_path, "performance", WriteMode::ForcePermission);
@@ -616,6 +669,104 @@ impl ClusterController {
                 Self::restore_baseline_floor(cpu, current_profile);
             }
         }
+    }
+
+    pub(crate) fn matches_policy_cooling_device(cdev_type: &str, related_cpus: &[u32]) -> bool {
+        let low = cdev_type.trim().to_ascii_lowercase();
+        if low.is_empty() || related_cpus.is_empty() {
+            return false;
+        }
+        const FORBIDDEN: &[&str] = &[
+            "sysrst", "shutdown", "rst", "battery", "chg", "charger",
+            "gpu", "devfreq", "isolate", "backlight", "panel", "modem",
+        ];
+        if FORBIDDEN.iter().any(|tok| low.contains(tok)) {
+            return false;
+        }
+        if let Some(cpu) = low.strip_prefix("thermal-cpufreq-").and_then(|s| s.parse::<u32>().ok()) {
+            return related_cpus.contains(&cpu);
+        }
+        if let Some(cpu) = low.strip_prefix("cpufreq-cpu").and_then(|s| s.parse::<u32>().ok()) {
+            return related_cpus.contains(&cpu);
+        }
+        if let Some(cpu) = low.strip_prefix("cpufreq-").and_then(|s| s.parse::<u32>().ok()) {
+            return related_cpus.contains(&cpu);
+        }
+        if low == "cpu_adaptive" || low == "cpu-adaptive" {
+            return true;
+        }
+        if let Some(rest) = low.strip_prefix("cpu") {
+            if !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit()) {
+                if let Ok(cpu) = rest.parse::<u32>() {
+                    return related_cpus.contains(&cpu);
+                }
+            }
+        }
+        false
+    }
+
+    fn reset_policy_cooling_devices(max_path: &Path) {
+        let Some(policy_dir) = max_path.parent() else { return };
+        let related: Vec<u32> = SysfsReader::read_trimmed(policy_dir.join("related_cpus"))
+            .unwrap_or_default()
+            .split_whitespace()
+            .filter_map(|s| s.parse::<u32>().ok())
+            .collect();
+        if related.is_empty() {
+            return;
+        }
+        for id in 0..128 {
+            let cdev_dir = format!("/sys/class/thermal/cooling_device{}", id);
+            let type_path = format!("{}/type", cdev_dir);
+            let Ok(c_type) = SysfsReader::read_trimmed(&type_path) else {
+                continue;
+            };
+            if !Self::matches_policy_cooling_device(&c_type, &related) {
+                continue;
+            }
+            let min_path = format!("{}/min_state", cdev_dir);
+            if SysfsReader::read_int::<i64>(&min_path).unwrap_or(0) > 0 {
+                let _ = SysfsWriter::write(&min_path, "0", WriteMode::Direct);
+            }
+            let cur_path = format!("{}/cur_state", cdev_dir);
+            if SysfsReader::read_int::<i64>(&cur_path).unwrap_or(0) > 0 {
+                let _ = SysfsWriter::write(&cur_path, "0", WriteMode::Direct);
+            }
+        }
+    }
+
+    pub(crate) fn is_anomalous_max_cap(
+        hw_max_khz: u64,
+        cur_max_khz: u64,
+        profile: &str,
+        silicon_temp_c: f32,
+        batt_temp_c: f32,
+    ) -> bool {
+        if hw_max_khz == 0 || cur_max_khz == 0 || cur_max_khz >= hw_max_khz {
+            return false;
+        }
+        if matches!(profile, "powersave" | "battery" | "dormant") {
+            return false;
+        }
+        if silicon_temp_c >= 75.0 || batt_temp_c >= 44.0 {
+            return false;
+        }
+        let threshold = 200_000u64.max(hw_max_khz / 10);
+        hw_max_khz.saturating_sub(cur_max_khz) >= threshold
+    }
+
+    fn read_battery_temp_c() -> f32 {
+        SysfsReader::read_int::<i64>("/sys/class/power_supply/battery/temp")
+            .ok()
+            .filter(|&v| v > 0 && v < 150_000)
+            .map(|v| {
+                if v >= 1000 {
+                    v as f32 / 1000.0
+                } else {
+                    v as f32 / 10.0
+                }
+            })
+            .unwrap_or(0.0)
     }
 
     pub(crate) fn should_keep_max_floor_on_restore(
@@ -789,6 +940,39 @@ mod tests {
         assert_eq!(ClusterController::format_ppm_min_payload(1, 774_000, 774_000), "1 -1");
         assert_eq!(ClusterController::format_ppm_min_payload(0, 400_000, 500_000), "0 -1");
         assert_eq!(ClusterController::format_ppm_min_payload(1, 1_169_000, 774_000), "1 1169000");
+    }
+
+    #[test]
+    fn test_is_anomalous_max_cap_universal_guards() {
+        // RN7 SDM660 big cluster capped at 1.747 GHz vs 2.457 GHz hardware ceiling
+        assert!(ClusterController::is_anomalous_max_cap(2_457_600, 1_747_200, "balance", 42.0, 34.0));
+        assert!(ClusterController::is_anomalous_max_cap(2_457_600, 1_747_200, "auto", 42.0, 34.0));
+        // Small delta (< 10% and < 200 MHz) ignored
+        assert!(!ClusterController::is_anomalous_max_cap(2_000_000, 1_900_000, "balance", 42.0, 34.0));
+        assert!(!ClusterController::is_anomalous_max_cap(3_200_000, 2_950_000, "balance", 42.0, 34.0));
+        // Protected profiles and critical thermals respected
+        assert!(!ClusterController::is_anomalous_max_cap(2_457_600, 1_747_200, "powersave", 42.0, 34.0));
+        assert!(!ClusterController::is_anomalous_max_cap(2_457_600, 1_747_200, "battery", 42.0, 34.0));
+        assert!(!ClusterController::is_anomalous_max_cap(2_457_600, 1_747_200, "dormant", 42.0, 34.0));
+        assert!(!ClusterController::is_anomalous_max_cap(2_457_600, 1_747_200, "balance", 75.0, 34.0));
+        assert!(!ClusterController::is_anomalous_max_cap(2_457_600, 1_747_200, "balance", 42.0, 44.0));
+        // Invalid/equal readings rejected
+        assert!(!ClusterController::is_anomalous_max_cap(0, 1_747_200, "balance", 42.0, 34.0));
+        assert!(!ClusterController::is_anomalous_max_cap(2_457_600, 0, "balance", 42.0, 34.0));
+        assert!(!ClusterController::is_anomalous_max_cap(2_457_600, 2_457_600, "balance", 42.0, 34.0));
+    }
+
+    #[test]
+    fn test_matches_policy_cooling_device_safety() {
+        assert!(ClusterController::matches_policy_cooling_device("thermal-cpufreq-4", &[4, 5, 6, 7]));
+        assert!(ClusterController::matches_policy_cooling_device("cpufreq-cpu4", &[4, 5, 6, 7]));
+        assert!(ClusterController::matches_policy_cooling_device("cpu4", &[4, 5, 6, 7]));
+        assert!(ClusterController::matches_policy_cooling_device("cpu_adaptive", &[4, 5, 6, 7]));
+        assert!(!ClusterController::matches_policy_cooling_device("thermal-cpufreq-0", &[4, 5, 6, 7]));
+        assert!(!ClusterController::matches_policy_cooling_device("cpu-isolate4", &[4, 5, 6, 7]));
+        assert!(!ClusterController::matches_policy_cooling_device("thermal-devfreq-0", &[0, 1, 2, 3]));
+        assert!(!ClusterController::matches_policy_cooling_device("battery", &[4, 5, 6, 7]));
+        assert!(!ClusterController::matches_policy_cooling_device("sysrst", &[4, 5, 6, 7]));
     }
 }
 

@@ -85,6 +85,20 @@ object LynxMemoryShield {
                     echo 30 > /proc/sys/vm/watermark_scale_factor 2>/dev/null
                 fi
                 echo 850 > /proc/sys/vm/extfrag_threshold 2>/dev/null
+                # Enable full MGLRU feature bits (0x0007 = LRU gen + mm_walk + nonleaf_young) when supported
+                if [ -e /sys/kernel/mm/lru_gen/enabled ]; then
+                    (echo 7 > /sys/kernel/mm/lru_gen/enabled 2>/dev/null || echo 3 > /sys/kernel/mm/lru_gen/enabled 2>/dev/null || echo y > /sys/kernel/mm/lru_gen/enabled 2>/dev/null || echo 1 > /sys/kernel/mm/lru_gen/enabled 2>/dev/null)
+                fi
+                # Eliminate swap read-ahead amplification when ZRAM is active (string check avoids 32-bit mksh overflow on >=4GB ZRAM)
+                zram_sz=0
+                [ -r /sys/block/zram0/disksize ] && read -r zram_sz < /sys/block/zram0/disksize 2>/dev/null
+                zram_active=0
+                case "${'$'}zram_sz" in ''|0|*[!0-9]*) ;; *) zram_active=1 ;; esac
+                if [ "${'$'}zram_active" = "1" ]; then
+                    [ -e /proc/sys/vm/page-cluster ] && echo 0 > /proc/sys/vm/page-cluster 2>/dev/null
+                    [ -e /sys/block/zram0/queue/read_ahead_kb ] && echo 0 > /sys/block/zram0/queue/read_ahead_kb 2>/dev/null
+                    [ -e /sys/class/block/zram0/bdi/read_ahead_kb ] && echo 0 > /sys/class/block/zram0/bdi/read_ahead_kb 2>/dev/null
+                fi
                 cur_sw=$(cat /proc/sys/vm/swappiness 2>/dev/null)
                 if [ -n "${'$'}cur_sw" ] && [ "${'$'}cur_sw" -le 20 ] 2>/dev/null; then
                     [ -e /proc/sys/vm/direct_swappiness ] && echo 5 > /proc/sys/vm/direct_swappiness 2>/dev/null

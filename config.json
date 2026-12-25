@@ -72,7 +72,7 @@
     "wifi_power_save_in_game": false
   },
   "adb_keepalive": {
-    "enabled": true,
+    "enabled": false,
     "port": 5555
   },
   "audio": {

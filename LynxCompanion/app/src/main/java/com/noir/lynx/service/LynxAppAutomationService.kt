@@ -362,15 +362,23 @@ class LynxAppAutomationService : Service() {
 
         // 2. Kill any rogue shell watcher to guarantee mutual exclusion & apply VM parameters
         serviceScope.launch(Dispatchers.IO) {
+            val state = runCatching { LynxRepository.readState() }.getOrNull()
+            val rawProfile = state?.activeProfile.orEmpty()
             try {
                 Shell.cmd("pkill -f lynx_watcher.sh 2>/dev/null").exec()
                 if (!isNativeDaemonHandlingProfiles()) {
                     LynxMemoryShield.applyOptimalVmParameters()
                 }
+                com.noir.lynx.safety.CpuCeilingAndVmGuard.reconcileIfNeeded(
+                    activeProfile = if (rawProfile.isNotBlank()) rawProfile else "balance",
+                    lockedPolicyIds = LynxRepository.lockedClusterBounds.keys.toSet(),
+                    desiredMglruEnabled = state?.memory?.mglruEnabled ?: true,
+                    force = true,
+                )
             } catch (_: Exception) {}
 
             val initialProfile = LynxRepository.readBaselineProfile().ifBlank {
-                LynxRepository.readState().activeProfile
+                rawProfile
             }.ifBlank { "balance" }
             val safeProfile = if (initialProfile.isBlank() || initialProfile == "dormant") "balance" else initialProfile
             baselineProfile = safeProfile
@@ -642,6 +650,23 @@ class LynxAppAutomationService : Service() {
                 try {
                     if (!isNativeDaemonHandlingProfiles()) {
                         LynxMemoryShield.checkAndProtectMemory()
+                    }
+                    if (com.noir.lynx.safety.CpuCeilingAndVmGuard.canReconcileNow()) {
+                        val activeProf = if (activeCustomPkg != null) {
+                            val rule = rulesCache.firstOrNull { it.packageName.equals(activeCustomPkg, ignoreCase = true) }
+                            val overrideProf = if (sessionOverridePkg.equals(activeCustomPkg, ignoreCase = true)) {
+                                sessionOverrideProfile?.takeIf { it.isNotBlank() }
+                            } else null
+                            overrideProf ?: rule?.targetProfile ?: baselineProfile
+                        } else {
+                            baselineProfile
+                        }
+                        val desiredMglru = runCatching { LynxRepository.readState().memory.mglruEnabled }.getOrDefault(true)
+                        com.noir.lynx.safety.CpuCeilingAndVmGuard.reconcileIfNeeded(
+                            activeProfile = activeProf,
+                            lockedPolicyIds = LynxRepository.lockedClusterBounds.keys.toSet(),
+                            desiredMglruEnabled = desiredMglru,
+                        )
                     }
 
                     val (pct, tempC) = notificationHelper.getLiveBatteryTelemetry()
