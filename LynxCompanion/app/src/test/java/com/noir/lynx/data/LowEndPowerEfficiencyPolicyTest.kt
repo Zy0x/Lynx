@@ -127,6 +127,15 @@ class LowEndPowerEfficiencyPolicyTest {
     }
 
     @Test
+    fun daemonRestartCooldownPreventsDuplicateColdStartKills() {
+        assertFalse(LynxRepository.isInDaemonRestartCooldown(lastRestartElapsedMs = 0L, nowElapsedMs = 5_000L))
+        assertTrue(LynxRepository.isInDaemonRestartCooldown(lastRestartElapsedMs = 10_000L, nowElapsedMs = 10_600L))
+        assertTrue(LynxRepository.isInDaemonRestartCooldown(lastRestartElapsedMs = 10_000L, nowElapsedMs = 19_999L))
+        assertFalse(LynxRepository.isInDaemonRestartCooldown(lastRestartElapsedMs = 10_000L, nowElapsedMs = 20_000L))
+        assertFalse(LynxRepository.isInDaemonRestartCooldown(lastRestartElapsedMs = 10_000L, nowElapsedMs = 9_500L))
+    }
+
+    @Test
     fun fastGpuDetectorNormalizesGlesAndKgslModels() {
         assertEquals(
             "ARM" to "Mali-G57 MC2",

@@ -1,8 +1,12 @@
 # Lynx [Daily Balance Responsiveness, Stuck Thermal Recovery, Scroll Isolation & lynxd Sync] 7.0.0-RC629
 Released on: 2026-12-26
-> Bundled `lynxd v0.5.0 (7.0.0-RC629 rev=1321)` — V7 Locked (`SHA-256: e1ce8ba45030afc7e0cd8ccd3f81d19fac1016449460c85229ba5359e1170e79`)
+> Bundled `lynxd v0.5.0 (7.0.0-RC629 rev=1321)` — V7 Locked (`SHA-256: 5dae317d0eb7fcf1346aaee3a26ee5c2e088fa05312ef1b721ae4b8a0828f22c`)
 
 ### Perbaikan & Optimasi Terbaru
+- **Sinkronisasi `lynxd` rev=1321 & Akselerasi Startup Monitor (`LynxRepository.kt`, `LynxViewModel.kt`, `lynxd`)**:
+  - Mengompilasi ulang `lynxd` agar string versi internal selaras `7.0.0-RC629 rev=1321` (menghentikan loop restart `lynxd` ganda pada setiap cold start).
+  - Menambahkan `Mutex` + cooldown restart/verifikasi 10 dtk dan menggabungkan probe `module.prop` + status proses `lynxd` ke 1 pemanggilan shell.
+  - Menghapus penghalang `withTimeoutOrNull(2500L)` serba-atau-kosong pada inisialisasi `LynxViewModel` menjadi hidrasi progresif (jalur cepat Monitor: `telemetry` + `state` + `/proc/stat`, detail perangkat keras paralel, dan metadata berat ditunda tanpa membuang hasil yang sudah selesai).
 - **Auto-Heal Batas Maksimum CPU & `thermal_zone` Macet (`cluster.rs`, `thermal.rs`, `CpuCeilingAndVmGuard.kt`)**:
   - Mendeteksi anomali `scaling_max_freq < cpuinfo_max_freq` (>= max(200 MHz, 10%)) pada mode harian `balance`/`auto` tanpa mengganggu profil hemat daya, kunci pengguna (`0444`), maupun batas suhu aman (`CPU < 75 °C`, `Baterai < 44 °C`).
   - Menaikkan trip pasif kulit prematur (< 55 °C → 60 °C/75 °C) terlebih dahulu lalu mengembalikan `policy=step_wise` (menjaga `mode=enabled` agar JEITA tetap aman) sehingga kernel melepas `instance->target` yang tertahan.

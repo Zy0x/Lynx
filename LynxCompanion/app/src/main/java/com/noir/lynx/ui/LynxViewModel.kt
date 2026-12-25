@@ -195,7 +195,80 @@ class LynxViewModel : ViewModel() {
                         }
                     }
 
-                    // Daemon background verification and KGSL permissions ran concurrently without blocking initial UI
+                    // Phase 1A (Critical Monitor Fast-Lane): fetch telemetry, state, and /proc/stat first
+                    // without contending against daemon verification or heavy subsystem probes on libsu's single shell.
+                    // Each lane writes directly to _uiState on completion so slow jobs NEVER discard fast results.
+                    val statJob = viewModelScope.launch(Dispatchers.IO) {
+                        val statLoads = safeInitStep(0 to emptyMap<Int, Int>()) { LynxRepository.readCpuStatLoads() }
+                        _uiState.update { cur ->
+                            cur.copy(
+                                totalCpuLoadPercent = statLoads.first,
+                                cpuLoadHistory = if (cur.cpuLoadHistory.isEmpty()) listOf(statLoads.first) else cur.cpuLoadHistory
+                            )
+                        }
+                    }
+                    val stateJob = viewModelScope.launch(Dispatchers.IO) {
+                        val state = safeInitStep(LynxState()) { LynxRepository.readState() }
+                        _uiState.update { cur ->
+                            cur.copy(
+                                isRootAvailable = true,
+                                isModuleInstalled = moduleInstalled,
+                                state = state,
+                                cpuComprehensiveProfile = resolveCpuProfileForState(state, cur.kernelProfileCatalog),
+                                isCpuModified = state.profileOverrides.containsKey(ProfileDomain.CPU),
+                                lastSyncedAt = System.currentTimeMillis()
+                            )
+                        }
+                    }
+                    val telJob = viewModelScope.launch(Dispatchers.IO) {
+                        val tel = safeInitStep<TelemetryData?>(null) { LynxRepository.readTelemetry() }
+                        if (tel != null) {
+                            _uiState.update { cur ->
+                                val mappedCores = if (tel.cpu.isNotEmpty()) {
+                                    LynxRepository.mapTelemetryToCpuCores(
+                                        tel = tel,
+                                        currentClusters = cur.clusters,
+                                        existingCores = cur.cpuCores,
+                                        perCoreLoads = LynxRepository.latestPerCoreLoads
+                                    )
+                                } else cur.cpuCores
+                                val mappedBatt = LynxRepository.mapTelemetryToBatteryDetails(tel, cur.batteryDetails)
+                                val mappedGpu = LynxRepository.mapTelemetryToGpuInfo(tel, cur.gpuInfo)
+                                val mappedTherm = tel.thermalZones.filter { it.tempC in 10f..120f }.ifEmpty { cur.thermalZones }
+                                cur.copy(
+                                    isLoading = false,
+                                    isRootAvailable = true,
+                                    isModuleInstalled = moduleInstalled,
+                                    telemetry = tel,
+                                    cpuCores = mappedCores,
+                                    batteryDetails = mappedBatt,
+                                    gpuInfo = mappedGpu,
+                                    thermalZones = mappedTherm,
+                                    socTopology = if (mappedCores.isNotEmpty()) LynxRepository.getSocTopology(cur.clusters, mappedCores.size.coerceAtLeast(8)) else cur.socTopology,
+                                    lastSyncedAt = System.currentTimeMillis()
+                                )
+                            }
+                        }
+                    }
+
+                    // Release LoadingScreen as soon as Phase 1A completes or after 1200ms (zero result discard!).
+                    withTimeoutOrNull(1200L) {
+                        statJob.join()
+                        telJob.join()
+                        stateJob.join()
+                    }
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            isRootAvailable = true,
+                            isModuleInstalled = moduleInstalled,
+                            isAppRulesLoading = true,
+                            lastSyncedAt = System.currentTimeMillis()
+                        )
+                    }
+                    ensureRootObserversStarted()
+
+                    // Daemon verification & KGSL permissions run after Phase 1A releases the root shell
                     viewModelScope.launch(Dispatchers.IO) {
                         try {
                             LynxRepository.ensureDaemonRunning()
@@ -203,87 +276,105 @@ class LynxViewModel : ViewModel() {
                         } catch (_: Exception) {}
                     }
 
-                    // Stage 1: Isolated parallelized core state hydration with resilient safety timeout (<2500ms max)
-                    val hydrated = withTimeoutOrNull(2500L) {
+                    // Phase 1B (Monitor Detail Hydration): independent concurrent updates, never all-or-nothing
+                    viewModelScope.launch(Dispatchers.IO) {
                         supervisorScope {
-                            val stateDeferred = async { safeInitStep(LynxState()) { LynxRepository.readState() } }
-                            val kernelProfilesDeferred = async {
-                                safeInitStep(com.noir.lynx.profiles.KernelProfileCatalog()) { LynxRepository.readKernelProfileCatalog() }
-                            }
-                            val clustersDeferred = async { safeInitStep(emptyList()) { LynxRepository.readClusters() } }
-                            val telemetryDeferred = async { safeInitStep<TelemetryData?>(null) { LynxRepository.readTelemetry() } }
-                            val nativeStatusDeferred = async { safeInitStep<NativeEngineStatus?>(null) { LynxRepository.readNativeStatus() } }
-                            val gpuInfoDeferred = async { safeInitStep(GpuInfo()) { LynxRepository.readGpuInfo() } }
-                            val cpuCoresDeferred = async { safeInitStep(emptyList()) { LynxRepository.readCpuCores() } }
-                            val statLoadsDeferred = async { safeInitStep(0 to emptyMap<Int, Int>()) { LynxRepository.readCpuStatLoads() } }
-                            val socPlatformNameDeferred = async { safeInitStep("Unknown") { LynxRepository.getSocPlatformName() } }
-                            val batteryDetailsDeferred = async { safeInitStep<BatteryDetails?>(null) { LynxRepository.readBatteryDetails() } }
-                            val chargingCapsDeferred = async {
-                                safeInitStep<com.noir.lynx.hardware.ChargingCapabilities?>(null) {
-                                    com.noir.lynx.hardware.ChargingCapabilityDetector.detect()
+                            launch {
+                                val clusters = safeInitStep(emptyList()) { LynxRepository.readClusters() }
+                                if (clusters.isNotEmpty()) {
+                                    _uiState.update { cur ->
+                                        cur.copy(
+                                            clusters = clusters,
+                                            socTopology = LynxRepository.getSocTopology(clusters, cur.cpuCores.size.coerceAtLeast(8))
+                                        )
+                                    }
                                 }
                             }
-                            val thermalZonesDeferred = async { safeInitStep(emptyList()) { LynxRepository.readThermalZones() } }
-                            val cachedTunablesDeferred = async { safeInitStep(emptyList()) { LynxRepository.loadCachedDeepTunables() } }
-
-                            val state = stateDeferred.await()
-                            val kernelProfiles = kernelProfilesDeferred.await()
-                            val clusters = clustersDeferred.await()
-                            val telemetry = telemetryDeferred.await()
-                            val nativeStatus = nativeStatusDeferred.await()
-                            val gpuInfo = gpuInfoDeferred.await()
-                            val cpuCores = cpuCoresDeferred.await()
-                            val statLoads = statLoadsDeferred.await()
-                            val socPlatformName = socPlatformNameDeferred.await()
-                            val batteryDetails = batteryDetailsDeferred.await()
-                            val chargingCaps = chargingCapsDeferred.await()
-                            val thermalZones = thermalZonesDeferred.await()
-                            val cachedTunables = cachedTunablesDeferred.await()
-
-                            val socTopology = LynxRepository.getSocTopology(clusters, cpuCores.size.coerceAtLeast(8))
-
-                            _uiState.update {
-                                it.copy(
-                                    isLoading = false,
-                                    isRootAvailable = true,
-                                    isModuleInstalled = moduleInstalled,
-                                    state = state,
-                                    kernelProfileCatalog = kernelProfiles,
-                                    nativeStatus = nativeStatus,
-                                    cpuComprehensiveProfile = resolveCpuProfileForState(state, kernelProfiles),
-                                    isCpuModified = state.profileOverrides.containsKey(ProfileDomain.CPU),
-                                    clusters = clusters,
-                                    telemetry = telemetry,
-                                    gpuInfo = gpuInfo,
-                                    cpuCores = cpuCores,
-                                    thermalZones = thermalZones.ifEmpty { it.thermalZones },
-                                    chargingCapabilities = chargingCaps ?: it.chargingCapabilities,
-                                    totalCpuLoadPercent = statLoads.first,
-                                    cpuLoadHistory = listOf(statLoads.first),
-                                    socPlatformName = socPlatformName,
-                                    socTopology = socTopology,
-                                    batteryDetails = batteryDetails,
-                                    deepTunables = cachedTunables,
-                                    isAppRulesLoading = true,
-                                    lastSyncedAt = System.currentTimeMillis(),
-                                )
+                            launch {
+                                val cpuCores = safeInitStep(emptyList()) { LynxRepository.readCpuCores() }
+                                if (cpuCores.isNotEmpty()) {
+                                    _uiState.update { cur ->
+                                        cur.copy(
+                                            cpuCores = cpuCores,
+                                            socTopology = LynxRepository.getSocTopology(cur.clusters, cpuCores.size.coerceAtLeast(8))
+                                        )
+                                    }
+                                }
                             }
-                            true
+                            launch {
+                                val gpuInfo = safeInitStep(GpuInfo()) { LynxRepository.readGpuInfo() }
+                                _uiState.update { cur ->
+                                    val merged = gpuInfo.copy(
+                                        curFreqMhz = if (gpuInfo.curFreqMhz > 0) gpuInfo.curFreqMhz else cur.gpuInfo.curFreqMhz,
+                                        gpuLoadPercent = if (gpuInfo.gpuLoadPercent > 0) gpuInfo.gpuLoadPercent else cur.gpuInfo.gpuLoadPercent,
+                                        gpuTempC = if (gpuInfo.gpuTempC > 0f) gpuInfo.gpuTempC else cur.gpuInfo.gpuTempC,
+                                        gpuLoadHistory = gpuInfo.gpuLoadHistory.ifEmpty { cur.gpuInfo.gpuLoadHistory }
+                                    )
+                                    cur.copy(gpuInfo = merged)
+                                }
+                            }
+                            launch {
+                                val batteryDetails = safeInitStep<BatteryDetails?>(null) { LynxRepository.readBatteryDetails() }
+                                if (batteryDetails != null) {
+                                    _uiState.update { cur ->
+                                        val existingSamples = cur.batteryDetails?.currentHistorySamples.orEmpty()
+                                        cur.copy(
+                                            batteryDetails = batteryDetails.copy(
+                                                currentHistorySamples = batteryDetails.currentHistorySamples.ifEmpty { existingSamples }
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                            launch {
+                                val thermalZones = safeInitStep(emptyList()) { LynxRepository.readThermalZones() }
+                                if (thermalZones.isNotEmpty()) {
+                                    _uiState.update { cur -> cur.copy(thermalZones = thermalZones) }
+                                }
+                            }
+                            launch {
+                                val nativeStatus = safeInitStep<NativeEngineStatus?>(null) { LynxRepository.readNativeStatus() }
+                                if (nativeStatus != null) {
+                                    _uiState.update { cur -> cur.copy(nativeStatus = nativeStatus) }
+                                }
+                            }
+                            launch {
+                                val socPlatformName = safeInitStep("Unknown") { LynxRepository.getSocPlatformName() }
+                                if (socPlatformName != "Unknown" && socPlatformName.isNotBlank()) {
+                                    _uiState.update { cur -> cur.copy(socPlatformName = socPlatformName) }
+                                }
+                            }
+                            launch {
+                                val kernelProfiles = safeInitStep(com.noir.lynx.profiles.KernelProfileCatalog()) { LynxRepository.readKernelProfileCatalog() }
+                                _uiState.update { cur ->
+                                    cur.copy(
+                                        kernelProfileCatalog = kernelProfiles,
+                                        cpuComprehensiveProfile = resolveCpuProfileForState(cur.state, kernelProfiles)
+                                    )
+                                }
+                            }
                         }
                     }
 
-                    if (hydrated == null) {
-                        // Resilient Fallback: Dismiss loading screen instantly so user never gets stuck!
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                isRootAvailable = true,
-                                isModuleInstalled = moduleInstalled,
-                                lastSyncedAt = System.currentTimeMillis()
-                            )
+                    // Phase 1C (Deferred Heavy Metadata): never delays Dashboard Monitor or libsu startup lane
+                    viewModelScope.launch(Dispatchers.IO) {
+                        supervisorScope {
+                            launch {
+                                val chargingCaps = safeInitStep<com.noir.lynx.hardware.ChargingCapabilities?>(null) {
+                                    com.noir.lynx.hardware.ChargingCapabilityDetector.detect()
+                                }
+                                if (chargingCaps != null) {
+                                    _uiState.update { cur -> cur.copy(chargingCapabilities = chargingCaps) }
+                                }
+                            }
+                            launch {
+                                val cachedTunables = safeInitStep(emptyList()) { LynxRepository.loadCachedDeepTunables() }
+                                if (cachedTunables.isNotEmpty()) {
+                                    _uiState.update { cur -> cur.copy(deepTunables = cachedTunables) }
+                                }
+                            }
                         }
                     }
-                    ensureRootObserversStarted()
 
                     // Concurrently load app automation profile rules immediately (<30ms, zero lag)
                     viewModelScope.launch(Dispatchers.IO) {
