@@ -1,3 +1,22 @@
+# Lynx [Mode Revert Overhaul, Per-Game HUD Sidebar Config, Dormant Isolation & QPNP Polarity Fix] 7.0.0-RC632
+Released on: 2026-12-26
+> Bundled `lynxd v0.5.0 (7.0.0-RC632 rev=1324)` — V7 Locked (`SHA-256: 7927da96f720aea2c333b9cfe0e84d94e7820eff8bbd34449cb705fd88e490b1`)
+
+### Perbaikan & Optimasi Terbaru
+- **Isolasi Konfigurasi Lynx HUD Sidebar Per-Game (`HudPerGameConfigStore.kt`, `HudGamingAddins.kt`, `HudController.kt`, `HudZoneTouchManager.kt`, `HudNetworkStabilizer.kt`, `HudComboManager.kt`)**:
+  - Setiap paket game kini menyimpan pengaturannya secara terpisah (`profile`, `targetRefreshRate`, `kernelTouchBoost`, `touchEsports`, `touchSampling`, `netTurbo`, `netCellular`, `netTcp`, `bypassCharging`, `focus/DND`, `awake`, `brightnessLock`, `autoSkip`, `autoPickup`, dan `macroCombosRaw`) sehingga tuning Game A tidak pernah bocor ke Game B maupun ke layar utama.
+  - Memperbaiki urutan `HudTouchSession.restore()`, mencegah `HudBypassSession.restore()` mematikan bypass global dari aplikasi utama, memperbaiki `HudGameConsole.setBrightnessLock(false)`, menambahkan tombol reset **`Auto`** di sidebar, default aman `false` untuk ZoneTouch/Network di launcher, serta tunggu sinkron terbatas (`1200 ms`) saat `onDestroy()` agar pemulihan tidak terpotong kill proses.
+- **Perbaikan Revert Lintas Mode & Kebocoran Kernel (`translator.rs`, `executor.rs`, `runner.rs`, `game.rs`, `thermal.rs`, `display.rs`, `cluster.rs`, `cpuset.rs`, `lifecycle_hooks.rs`)**:
+  - Menyintesis path `schedutil`/`walt`/`sugov_ext` saat keluar dari governor `performance`/`powersave` agar `up_rate_limit_us` tidak macet di `0`.
+  - Memanggil `GameController::game_off()` **sebelum** `ProfileExecutor` pada pergantian eksternal `/data/adb/lynx/active_profile`, mengembalikan `GED_BOOST_AMP=0`, `lru_gen/min_ttl_ms=1000`, `iostats=1`, `max_sectors_kb`, `rq_affinity`, `kcompactd`/bg thread affinity, serta menjaga `dirty_*_bytes` agar tidak di-nolkan penulisan rasio.
+  - Menambahkan backup/restore asli `thermal_zone*/{mode,policy,trip_point_0/1_temp}` (`/dev/lynx_thermal_zone_baseline/`), menuntaskan `boost_ddr_peak(false)`/`restore_block_runtime_pm()`/`KGSL_PMQOS_ACTIVE_LATENCY=100` pada `extreme → performance`, dan memperbaiki `/proc/nvt_game_mode` di panel 60 Hz serta `powersave` di boot-burst/TCP.
+  - Mengisolasi penuh mode `dormant` di `gpu.rs`, `cluster.rs`, `display.rs`, `service.sh`, `LynxBootReceiver.kt`, dan `LynxAppAutomationService.kt`, serta melengkapi `uninstall.sh` (`stock_state`, `network oem`, `display`, dan `umount` bind-mount).
+- **Perbaikan Polaritas Arus Qualcomm & Lifecycle Charging (`charging.rs`)**:
+  - Deteksi polaritas dinamis pada `qcom,qpnp-smb2` agar pembacaan positif `+922 mA` saat charging tidak terbalik menjadi negatif.
+  - Menghapus `/dev/lynx_extreme_charging` pada `standard`/`regulated`, menghapus kunci `0o444` pada node QCOM di mode `standard`/`regulated`, mempertahankan nilai baseline OEM saat kabel dicabut, menjaga `custom >= 5000 mA` tetap berstatus `custom`, serta short-circuit `smart_limit` & pembersihan `thermal_message/*`.
+- **Sinkronisasi WebUI, Shell & Kotlin (`LynxThermalControlRepository.kt`, `LynxStateParser.kt`, `LynxRepository.kt`, `LynxAppStateRepository.kt`, `LynxProfileTileService.kt`, `service.sh`, `core/bypass_charging.sh`, `webroot/app.js`, `config.json`)**:
+  - Memperbaiki fallback terbalik `LynxThermalControlRepository`, invalidasi `lastActiveProfile`, `StateFileObserver` dinamis (standalone/modul), mencegah QS Tile masuk `extreme` tanpa konfirmasi, memperbaiki bug `1000x` satuan µA & `restricted_charging=0` di `core/bypass_charging.sh`, menambahkan guard `SAFE_MODE`/`.disable`/`dormant` di `service.sh`, serta hoisting `formatWebGpuGovLabel` dan live-apply toggle di `webroot/app.js`.
+
 # Lynx [Universal UE4/5 Multi-Threaded Fix: 30s Startup Grace & No 1-Core GameThread Pinning] 7.0.0-RC631
 Released on: 2026-12-26
 > Bundled `lynxd v0.5.0 (7.0.0-RC631 rev=1323)` — V7 Locked (`SHA-256: 8e1a116dcb765c04bd4438cc85b909d8667f673253a0b8f561812ccec4060621`)

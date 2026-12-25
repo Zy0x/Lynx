@@ -580,12 +580,16 @@ impl GpuController {
         ACTIVE_PROFILE_IS_EXTREME.store(active_profile == "extreme", Ordering::Relaxed);
         ACTIVE_WORKLOAD_IS_HEAVY.store(workload == WorkloadLevel::Heavy, Ordering::Relaxed);
         let tier_code = match active_profile {
+            "dormant" => 0,
             "powersave" | "battery" => 0,
             "performance" => 2,
             "extreme" => 3,
             _ => 1,
         };
         ACTIVE_GPU_PROFILE_TIER.store(tier_code, Ordering::Relaxed);
+        if active_profile == "dormant" {
+            return;
+        }
 
         // When screen is OFF, drop directly to Idle BEFORE reading flash ConfigStore or probing GPUs.
         if !is_screen_on {

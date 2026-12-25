@@ -3,10 +3,17 @@
 MODPATH=${0%/*}
 [ -d "$MODPATH" ] || MODPATH="/data/adb/modules/Lynx"
 
-# VMA Limit Expansion Shield (RAM-Proportional Anti-Scudo NO MEMORY Abort)
-if [ -f /proc/sys/vm/max_map_count ]; then
+# Guard against safe-mode / module-disabled states (aligns with lynxd lifecycle_hooks.rs)
+if [ -f "/cache/.disable_magisk" ] || [ -f "/data/adb/apatch/.disable" ] || [ -f "$MODPATH/disable" ] || [ -f "/sdcard/Debug/SAFE_MODE" ]; then
+    exit 0
+fi
+
+ACTIVE_PROF_EARLY=$(grep -o '"active_profile"[[:space:]]*:[[:space:]]*"[^"]*"' "$MODPATH/config.json" 2>/dev/null | head -n1 | cut -d'"' -f4)
+
+# VMA Limit Expansion Shield (RAM-Proportional Anti-Scudo NO MEMORY Abort, matches memory.rs 4500MB threshold)
+if [ "$ACTIVE_PROF_EARLY" != "dormant" ] && [ -f /proc/sys/vm/max_map_count ]; then
     TOTAL_RAM_KB=$(grep MemTotal /proc/meminfo | awk '{print $2}')
-    if [ -n "$TOTAL_RAM_KB" ] && [ "$TOTAL_RAM_KB" -gt 6000000 ]; then
+    if [ -n "$TOTAL_RAM_KB" ] && [ "$TOTAL_RAM_KB" -gt 4608000 ]; then
         echo 1048576 > /proc/sys/vm/max_map_count 2>/dev/null
     else
         echo 524288 > /proc/sys/vm/max_map_count 2>/dev/null
@@ -48,14 +55,15 @@ fi
         done
     done
 
-    # Respect Dormant first-boot safety & user DevOpts Window Blurs preference
+    # Respect Dormant first-boot safety: do not apply tuning overlays, WLAN params, or RPS/XPS in standby
     ACTIVE_PROF=$(grep -o '"active_profile"[[:space:]]*:[[:space:]]*"[^"]*"' "$MODPATH/config.json" 2>/dev/null | head -n1 | cut -d'"' -f4)
-    if [ "$ACTIVE_PROF" != "dormant" ]; then
-        BLURS_MODE=$(cat /data/adb/lynx/devopts_blurs_mode 2>/dev/null | tr -d '\r\n ')
-        if [ "$BLURS_MODE" = "off" ]; then
-            [ "$(settings get global disable_window_blurs 2>/dev/null)" != "1" ] && settings put global disable_window_blurs 1 2>/dev/null
-            setprop persist.sys.sf.disable_blurs 1 2>/dev/null
-        fi
+    if [ "$ACTIVE_PROF" = "dormant" ]; then
+        exit 0
+    fi
+    BLURS_MODE=$(cat /data/adb/lynx/devopts_blurs_mode 2>/dev/null | tr -d '\r\n ')
+    if [ "$BLURS_MODE" = "off" ]; then
+        [ "$(settings get global disable_window_blurs 2>/dev/null)" != "1" ] && settings put global disable_window_blurs 1 2>/dev/null
+        setprop persist.sys.sf.disable_blurs 1 2>/dev/null
     fi
 
     # Universal Haptic & Vibrator strength restore (opt-in via Lynx Companion)
@@ -82,13 +90,17 @@ fi
 
     # Qualcomm thermal-engine override relies on KSU/Magisk/APatch native module overlay (no raw bind-mount leaks)
 
-    # Dynamic Multi-Vendor Kernel Module Parameter Discovery (Safe Baseline)
-    for mod_dir in /sys/module/*wlan*/parameters /sys/module/*qca*/parameters /sys/module/*cnss*/parameters /sys/module/dhd/parameters /sys/module/bcmdhd/parameters /sys/module/scsc_wlan/parameters /sys/module/sprdwl*/parameters; do
-        [ -d "$mod_dir" ] || continue
-        for p_one in dynamic_ps auto_power packet_filter gEnablePacketFilter dhd_slpauto dhd_pkt_filter_enable slp_enable; do
-            [ -f "$mod_dir/$p_one" ] && echo 1 > "$mod_dir/$p_one" 2>/dev/null
+    # Dynamic Multi-Vendor Kernel Module Parameter Discovery (skip in performance/extreme to avoid racing lynxd)
+    LIVE_MODE=$(getprop lynx.mode 2>/dev/null | tr -d '\r\n ')
+    [ -z "$LIVE_MODE" ] && LIVE_MODE="$ACTIVE_PROF"
+    if [ "$LIVE_MODE" != "performance" ] && [ "$LIVE_MODE" != "extreme" ]; then
+        for mod_dir in /sys/module/*wlan*/parameters /sys/module/*qca*/parameters /sys/module/*cnss*/parameters /sys/module/dhd/parameters /sys/module/bcmdhd/parameters /sys/module/scsc_wlan/parameters /sys/module/sprdwl*/parameters; do
+            [ -d "$mod_dir" ] || continue
+            for p_one in dynamic_ps auto_power packet_filter gEnablePacketFilter dhd_slpauto dhd_pkt_filter_enable slp_enable; do
+                [ -f "$mod_dir/$p_one" ] && echo 1 > "$mod_dir/$p_one" 2>/dev/null
+            done
         done
-    done
+    fi
 
     # Dynamic CPU Bitmask Discovery (4, 6, 8, 10, 12+ Cores) for RPS/XPS queue steering
     CPU_MASK=0
@@ -165,6 +177,12 @@ fi
         iface=${if_path##*/}
         case "$iface" in
             lo|dummy*|sit*|ip6tnl*|bond*|tun*|tap*|ifb*|veth*|docker*|br-*|p2p*) continue ;;
+            wlan*|swlan*|wlp*|mlan*)
+                # Avoid overwriting lynxd gaming Wi-Fi rps_cpus=0 when performance/extreme is active
+                if [ "$LIVE_MODE" = "performance" ] || [ "$LIVE_MODE" = "extreme" ]; then
+                    continue
+                fi
+                ;;
         esac
         RX_CNT=0
         for rx in "$if_path"/queues/rx-*; do

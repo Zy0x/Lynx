@@ -1196,9 +1196,11 @@ object LynxRepository {
         return try {
             val direct = Shell.cmd("cat /data/adb/lynx/baseline_profile 2>/dev/null").exec()
             val directProf = direct.out.firstOrNull()?.trim()?.lowercase() ?: ""
-            if (directProf.isNotBlank() && directProf != "auto" && directProf != "dormant") {
+            if (directProf.isNotBlank() && directProf != "auto") {
                 cachedBaselineProfile = directProf
-                LynxAppAutomationService.cachedBaseline = directProf
+                if (directProf != "dormant") {
+                    LynxAppAutomationService.cachedBaseline = directProf
+                }
                 return directProf
             }
             val activePath = runCatching { getLocalConfigPath() }.getOrDefault(LOCAL_CONFIG_PATH_DEBUG)
@@ -1206,12 +1208,14 @@ object LynxRepository {
             val text = r.out.joinToString("\n")
             if (text.contains("\"active_profile\"")) {
                 val match = Regex("\"active_profile\"\\s*:\\s*\"([^\"]+)\"").find(text)
-                val p = match?.groupValues?.get(1)?.lowercase() ?: "balance"
-                val res = if (p.isNotBlank() && p != "auto" && p != "dormant") p else "balance"
+                val p = match?.groupValues?.get(1)?.lowercase() ?: "dormant"
+                val res = if (p.isNotBlank() && p != "auto") p else "balance"
                 cachedBaselineProfile = res
-                LynxAppAutomationService.cachedBaseline = res
+                if (res != "dormant") {
+                    LynxAppAutomationService.cachedBaseline = res
+                }
                 res
-            } else "balance"
+            } else "dormant"
         } catch (e: Exception) { "balance" }
     }
 
@@ -1240,7 +1244,7 @@ object LynxRepository {
         "balance", "balanced", "seimbang", "normal" -> "balance"
         "auto" -> "auto"
         "dormant" -> "dormant"
-        else -> "balance"
+        else -> p?.trim()?.takeIf { com.noir.lynx.profiles.KernelPerformanceProfile.ID_PATTERN.matches(it) } ?: "balance"
     }
 
     fun getSystemProp(key: String, default: String = ""): String {

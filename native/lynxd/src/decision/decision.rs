@@ -304,6 +304,12 @@ impl DecisionEngine {
 
             // If device woke from Screen OFF (parked in balance) without exiting a game, restore baseline immediately
             if self.last_target_app.is_none() {
+                if let Err(inhibit_reason) = self.policy.can_boost_profile(fallback, telemetry) {
+                    return DecisionAction::Inhibited {
+                        target_profile: fallback,
+                        reason: inhibit_reason,
+                    };
+                }
                 self.adaptive.reset();
                 self.session_override = None;
                 return DecisionAction::ApplyProfile {

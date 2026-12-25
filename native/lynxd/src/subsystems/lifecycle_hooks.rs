@@ -368,11 +368,11 @@ impl LifecycleHooks {
             ChargingRegulator::write_node(bypass, "0");
         }
 
-        // 4. Restore CPU Frequency & Capacity Permissions
+        // 4. Restore CPU Frequency & Capacity Permissions across all detected CPUs (0..16)
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            for cpu in 0..8 {
+            for cpu in 0..16 {
                 for suffix in &["cpufreq/cpuinfo_max_freq", "cpu_capacity"] {
                     let p = format!("/sys/devices/system/cpu/cpu{}/{}", cpu, suffix);
                     if let Ok(meta) = fs::metadata(&p) {
@@ -387,7 +387,7 @@ impl LifecycleHooks {
         // 5. Remove SWAP file if present
         let _ = SwapController::remove();
 
-        // 6. Reset Android Framework Services & Thermal Baseline
+        // 6. Reset Android Framework Services, Display, Network & Thermal Baseline
         let _ = Command::new("cmd")
             .args(["thermalservice", "reset"])
             .stdin(Stdio::null())
@@ -400,27 +400,53 @@ impl LifecycleHooks {
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status();
+        let _ = crate::subsystems::DisplayController::restore_refresh_rate();
+        let _ = crate::subsystems::NetworkController::apply_preset("oem");
         let _ = ThermalController::set_mode("restore");
         let _ = fs::remove_file(format!("{}/thermal_boot_mode.json", MODPATH));
         let _ = fs::remove_file(format!("{}/thermal_baseline.json", MODPATH));
 
+        // 6b. Cleanly unmount tmpfs bind-mounts created by core/* guards
+        for target in &[
+            "/vendor/etc/audio_policy_configuration.xml",
+            "/vendor/etc/task_profiles.json",
+        ] {
+            let _ = Command::new("umount")
+                .args(["-l", target])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+        }
+        let _ = fs::remove_file("/dev/.lynx_vendor_audio_policy.xml");
+        let _ = fs::remove_file("/dev/.lynx_vendor_task_profiles.json");
+
         crate::subsystems::DevOptsController::restore_baseline_on_uninstall();
 
-        // 7. Restore Core Kernel & VM Tunables to Baseline Snapshot / Stock Defaults
+        // 7. Restore Core Kernel & VM Tunables to stock_state backup (fallback to ProfileStateManager / defaults)
         let _ = ProfileStateManager::revert();
         let _ = TunableStore::reset("all");
 
-        for (node, val) in &[
-            ("/proc/sys/vm/dirty_ratio", "20"),
-            ("/proc/sys/vm/dirty_background_ratio", "10"),
-            ("/proc/sys/vm/vfs_cache_pressure", "100"),
-            ("/proc/sys/vm/swappiness", "60"),
-            ("/proc/sys/kernel/sched_util_clamp_min", "0"),
-            ("/proc/sys/kernel/sched_util_clamp_max", "1024"),
+        let stock_dir = format!("{}/stock_state", MODPATH);
+        for (key, node, fallback) in &[
+            ("dirty_ratio", "/proc/sys/vm/dirty_ratio", "20"),
+            ("dirty_background_ratio", "/proc/sys/vm/dirty_background_ratio", "10"),
+            ("vfs_cache_pressure", "/proc/sys/vm/vfs_cache_pressure", "100"),
+            ("swappiness", "/proc/sys/vm/swappiness", "60"),
+            ("sched_util_clamp_min", "/proc/sys/kernel/sched_util_clamp_min", "0"),
+            ("sched_util_clamp_max", "/proc/sys/kernel/sched_util_clamp_max", "1024"),
         ] {
             let p = Path::new(node);
             if p.exists() {
-                let _ = SysfsWriter::write(p, val, WriteMode::ForcePermission);
+                let saved = fs::read_to_string(format!("{}/{}", stock_dir, key))
+                    .ok()
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty());
+                if let Some(val) = saved {
+                    let _ = SysfsWriter::write(p, &val, WriteMode::ForcePermission);
+                } else if !Path::new("/data/adb/modules/Lynx/state/profile_baseline.json").exists() {
+                    let _ = SysfsWriter::write(p, fallback, WriteMode::ForcePermission);
+                }
             }
         }
 

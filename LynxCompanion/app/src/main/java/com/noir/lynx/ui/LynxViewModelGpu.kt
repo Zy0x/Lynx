@@ -410,7 +410,9 @@ fun LynxViewModel.applyGpuProfile(profile: String, context: android.content.Cont
         )
     }
     gpuProfileJob = viewModelScope.launch(Dispatchers.IO) {
-        val ok = if (fromMasterProfile && LynxRepository.isModuleInstalled()) {
+        val ok = if (fromMasterProfile && LynxRepository.isModuleInstalled() && profile == _uiState.value.state.activeProfile.let {
+                when (it) { "powersave" -> "battery"; "balance", "balanced" -> "balanced"; "performance" -> "esports"; "extreme" -> "extreme"; else -> "" }
+            }) {
             true // Already applied natively by lynxd profile apply (<5ms)
         } else {
             LynxRepository.applyGpuProfile(profile, curGpu)

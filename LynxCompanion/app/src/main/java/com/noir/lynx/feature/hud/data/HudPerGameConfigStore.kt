@@ -1,0 +1,162 @@
+package com.noir.lynx.feature.hud.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.compose.runtime.Immutable
+import org.json.JSONObject
+
+/**
+ * Isolated per-app / per-game Lynx HUD Sidebar configuration.
+ *
+ * Every game package gets its own independent config slot keyed by [packageName]
+ * so settings tuned in Game A (profile, refresh rate, touch boost, ZoneTouch,
+ * network turbo, bypass, focus/DND, keep-awake, brightness lock, auto-skip,
+ * and combo macros) NEVER leak into Game B or onto the desktop/launcher.
+ */
+@Immutable
+data class HudPerGameConfig(
+    val packageName: String = "",
+    val profile: String? = null,
+    val targetRefreshRate: Float? = null,
+    val kernelTouchBoost: Boolean = false,
+    val touchEsportsEnabled: Boolean = false,
+    val touchSamplingBoost: Boolean = false,
+    val netTurboEnabled: Boolean = false,
+    val netCellularStandby: Boolean = false,
+    val netTcpTuning: Boolean = false,
+    val bypassChargingEnabled: Boolean = false,
+    val focusAutoSession: Boolean = false,
+    val focusAutoLevel: Int = 2,
+    val focusBlockHeadsUp: Boolean = true,
+    val awakeAutoSession: Boolean = false,
+    val brightnessLockAutoSession: Boolean = false,
+    val autoSkipEnabled: Boolean = false,
+    val autoSkipSpeedMs: Long = 200L,
+    val autoSkipChoiceRank: Int = 1,
+    val autoPickupEnabled: Boolean = false,
+    val macroCombosRaw: String? = null,
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("pkg", packageName)
+        if (profile != null) put("profile", profile)
+        if (targetRefreshRate != null && targetRefreshRate > 0f) put("hz", targetRefreshRate.toDouble())
+        put("kernel_touch", kernelTouchBoost)
+        put("touch_esports", touchEsportsEnabled)
+        put("touch_sampling", touchSamplingBoost)
+        put("net_turbo", netTurboEnabled)
+        put("net_cellular", netCellularStandby)
+        put("net_tcp", netTcpTuning)
+        put("bypass_chg", bypassChargingEnabled)
+        put("focus_auto", focusAutoSession)
+        put("focus_level", focusAutoLevel.coerceIn(1, 3))
+        put("focus_block_hu", focusBlockHeadsUp)
+        put("awake_auto", awakeAutoSession)
+        put("bright_lock_auto", brightnessLockAutoSession)
+        put("autoskip_en", autoSkipEnabled)
+        put("autoskip_spd", autoSkipSpeedMs.coerceIn(45L, 600L))
+        put("autoskip_rank", autoSkipChoiceRank.coerceIn(0, 5))
+        put("autopickup_en", autoPickupEnabled)
+        if (macroCombosRaw != null) put("combos_v2", macroCombosRaw)
+    }
+
+    companion object {
+        fun fromJson(pkg: String, json: JSONObject): HudPerGameConfig = HudPerGameConfig(
+            packageName = pkg,
+            profile = json.optString("profile", "").takeIf { it in setOf("powersave", "balance", "performance", "extreme") },
+            targetRefreshRate = if (json.has("hz")) json.optDouble("hz", 0.0).toFloat().takeIf { it > 0f } else null,
+            kernelTouchBoost = json.optBoolean("kernel_touch", false),
+            touchEsportsEnabled = json.optBoolean("touch_esports", false),
+            touchSamplingBoost = json.optBoolean("touch_sampling", false),
+            netTurboEnabled = json.optBoolean("net_turbo", false),
+            netCellularStandby = json.optBoolean("net_cellular", false),
+            netTcpTuning = json.optBoolean("net_tcp", false),
+            bypassChargingEnabled = json.optBoolean("bypass_chg", false),
+            focusAutoSession = json.optBoolean("focus_auto", false),
+            focusAutoLevel = json.optInt("focus_level", 2).coerceIn(1, 3),
+            focusBlockHeadsUp = json.optBoolean("focus_block_hu", true),
+            awakeAutoSession = json.optBoolean("awake_auto", false),
+            brightnessLockAutoSession = json.optBoolean("bright_lock_auto", false),
+            autoSkipEnabled = json.optBoolean("autoskip_en", false),
+            autoSkipSpeedMs = json.optLong("autoskip_spd", 200L).coerceIn(45L, 600L),
+            autoSkipChoiceRank = json.optInt("autoskip_rank", 1).coerceIn(0, 5),
+            autoPickupEnabled = json.optBoolean("autopickup_en", false),
+            macroCombosRaw = if (json.has("combos_v2") && !json.isNull("combos_v2")) json.optString("combos_v2") else null,
+        )
+
+        fun normalizePkgKey(pkg: String?): String? {
+            val clean = pkg?.trim()?.lowercase().orEmpty()
+            if (clean.isBlank() || clean.length > 200) return null
+            if (!Regex("^[a-z0-9_]+(\\.[a-z0-9_]+)+$").matches(clean)) return null
+            return clean
+        }
+
+        /** Pure transition decision when foreground package changes between launcher and games. */
+        enum class ScopeTransition {
+            NONE,
+            ENTER_GAME,
+            SWITCH_GAME,
+            EXIT_GAME,
+        }
+
+        fun resolveScopeTransition(prevScopedPkg: String?, nextTargetGamePkg: String?): ScopeTransition {
+            val prev = normalizePkgKey(prevScopedPkg)
+            val next = normalizePkgKey(nextTargetGamePkg)
+            return when {
+                prev == next -> ScopeTransition.NONE
+                prev == null && next != null -> ScopeTransition.ENTER_GAME
+                prev != null && next == null -> ScopeTransition.EXIT_GAME
+                else -> ScopeTransition.SWITCH_GAME
+            }
+        }
+    }
+}
+
+class HudPerGameConfigStore(context: Context) {
+    private val prefs: SharedPreferences =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    @Volatile
+    private var activePackageKey: String? = null
+
+    fun setActivePackage(pkg: String?) {
+        activePackageKey = HudPerGameConfig.normalizePkgKey(pkg)
+    }
+
+    fun getActivePackage(): String? = activePackageKey
+
+    fun hasCustomConfig(pkg: String?): Boolean {
+        val key = HudPerGameConfig.normalizePkgKey(pkg) ?: return false
+        return prefs.contains(key)
+    }
+
+    fun load(pkg: String?): HudPerGameConfig {
+        val key = HudPerGameConfig.normalizePkgKey(pkg) ?: return HudPerGameConfig()
+        val raw = prefs.getString(key, null) ?: return HudPerGameConfig(packageName = key)
+        return runCatching {
+            HudPerGameConfig.fromJson(key, JSONObject(raw))
+        }.getOrElse {
+            HudPerGameConfig(packageName = key)
+        }
+    }
+
+    fun save(config: HudPerGameConfig) {
+        val key = HudPerGameConfig.normalizePkgKey(config.packageName) ?: return
+        prefs.edit().putString(key, config.copy(packageName = key).toJson().toString()).apply()
+    }
+
+    fun update(pkg: String?, transform: (HudPerGameConfig) -> HudPerGameConfig): HudPerGameConfig? {
+        val key = HudPerGameConfig.normalizePkgKey(pkg ?: activePackageKey) ?: return null
+        val updated = transform(load(key)).copy(packageName = key)
+        save(updated)
+        return updated
+    }
+
+    fun clear(pkg: String?) {
+        val key = HudPerGameConfig.normalizePkgKey(pkg) ?: return
+        prefs.edit().remove(key).apply()
+    }
+
+    companion object {
+        const val PREFS_NAME = "lynx_hud_per_game_v1"
+    }
+}

@@ -30,8 +30,11 @@ internal object LynxThermalControlRepository {
                 "default", "default_oem" -> {
                     com.noir.lynx.safety.OEMRestoreManager.restoreCapturedBaseline()
                 }
-                "hardware_safety_dominant", "unrestricted", "dominant", "performance" -> {
+                "hardware_safety_dominant", "unrestricted", "dominant", "extreme", "bypass" -> {
                     applyHardwareSafetyDominantEngine()
+                }
+                "performance", "gaming" -> {
+                    applyThermalStableEngine(customTempLimit.coerceIn(48, 60))
                 }
                 "stable", "thermal_stable" -> {
                     applyThermalStableEngine(customTempLimit)

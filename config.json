@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "module_version": "3.0.0",
-  "release_type": "beta",
+  "module_version": "7.0.0",
+  "release_type": "rc",
   "active_profile": "dormant",
   "setup_pending": true,
   "media": {
@@ -56,7 +56,7 @@
   },
   "display_touch": {
     "touchboost": true,
-    "refresh_rate_lock": 120,
+    "refresh_rate_lock": 0,
     "surfaceflinger_offset_ns": 2000000,
     "skia_vulkan_enabled": false
   },

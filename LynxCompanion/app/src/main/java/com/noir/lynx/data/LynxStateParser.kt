@@ -9,13 +9,17 @@ internal object LynxStateParser {
             return try {
                 val root = JSONObject(raw)
                 val customProfile = root.optString("kernel_profile_id", "")
-                val resolvedActiveProfile = if (com.noir.lynx.profiles.KernelPerformanceProfile.ID_PATTERN.matches(customProfile)) {
+                val configProfile = root.optString("active_profile", "")
+                val resolvedActiveProfile = if (com.noir.lynx.profiles.KernelPerformanceProfile.ID_PATTERN.matches(customProfile) && customProfile !in setOf("auto", "balance", "balanced", "performance", "extreme", "powersave", "dormant")) {
                     customProfile
+                } else if (configProfile in listOf("auto", "balance", "performance", "extreme", "powersave", "dormant")) {
+                    configProfile
+                } else if (configProfile == "balanced") {
+                    "balance"
                 } else if (currentActiveProf in listOf("auto", "balance", "performance", "extreme", "powersave", "dormant")) {
                     currentActiveProf
                 } else {
-                    val p = root.optString("active_profile", "balance")
-                    if (p in listOf("auto", "balance", "performance", "extreme", "powersave", "dormant")) p else "balance"
+                    "balance"
                 }
 
                 LynxState(

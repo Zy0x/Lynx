@@ -74,10 +74,14 @@ enable_bypass() {
         return 0
     fi
 
-    # 2. Fallback Legacy / Non-Direct-Kernel: Pastikan izin sysfs terbuka
-    chmod 666 /sys/devices/platform/charger/* 2>/dev/null
-    chmod 666 /sys/devices/platform/odm/odm:tran_battery/* 2>/dev/null
-    chmod 666 /proc/mtk_battery_cmd/* 2>/dev/null
+    # 0. Prefer native lynxd charging engine whenever available (avoids legacy shell unit/permission drift)
+    for _lynxd_bin in "/data/adb/modules/Lynx/system/bin/lynxd" "/data/local/tmp/lynxd"; do
+        if [ -x "$_lynxd_bin" ]; then
+            "$_lynxd_bin" charging bypass && return 0
+        fi
+    done
+
+    # 2. Fallback Legacy / Non-Direct-Kernel: Only open individual nodes we write (no wildcard chmod 666)
 
     # Layer 1 Fallback: APatch KPM ctl0 jika ada
     if command -v kpm >/dev/null 2>&1; then
@@ -94,19 +98,17 @@ enable_bypass() {
         echo "0 1" > /proc/mtk_battery_cmd/current_cmd 2>/dev/null
     fi
 
-    # Keep Input Current Rail alive at 2.5A for Motherboard Load (Anti-Brownout)
+    # Keep Input Current Rail alive at 2.5A (uA) for Motherboard Load (Anti-Brownout)
     if [ -f "/sys/devices/platform/charger/input_current" ]; then
-        echo 2500000 > /sys/devices/platform/charger/input_current 2>/dev/null || \
-        echo 25000 > /sys/devices/platform/charger/input_current 2>/dev/null
+        echo 2500000 > /sys/devices/platform/charger/input_current 2>/dev/null
     fi
 
-    # Keep Switching Buck Converter (RT9471) active to feed Motherboard Vsys directly
-    # CRITICAL: Setting chg1_current to 0 turns off the buck converter, cutting all power to Vsys!
+    # Keep Switching Buck Converter (RT9471) active in uA to feed Motherboard Vsys directly
     if [ -f "/sys/devices/platform/charger/chg1_current" ]; then
-        echo 24576 > /sys/devices/platform/charger/chg1_current 2>/dev/null
+        echo 2500000 > /sys/devices/platform/charger/chg1_current 2>/dev/null
     fi
     if [ -f "/sys/devices/platform/charger/chg2_current" ]; then
-        echo 24576 > /sys/devices/platform/charger/chg2_current 2>/dev/null
+        echo 2500000 > /sys/devices/platform/charger/chg2_current 2>/dev/null
     fi
 
     # Transsion Direct Pump Current Limit to 0 mA
@@ -137,9 +139,9 @@ enable_bypass() {
         echo 3 > /proc/driver/thermal/clbcct 2>/dev/null
     fi
 
-    # Qualcomm Snapdragon Direct Power Path
+    # Qualcomm Snapdragon Direct Power Path (NEVER set restricted_charging=1: drops FV to 4.20V Store Demo Mode!)
     if [ -d "/sys/class/qcom-battery" ]; then
-        echo 1 > /sys/class/qcom-battery/restricted_charging 2>/dev/null
+        echo 0 > /sys/class/qcom-battery/restricted_charging 2>/dev/null
         echo 0 > /sys/class/qcom-battery/restrict_cur 2>/dev/null
         echo 0 > /sys/class/qcom-battery/direct_charging 2>/dev/null
     fi
@@ -155,9 +157,7 @@ enable_bypass() {
     for node in /sys/class/power_supply/battery/charging_enabled \
                  /sys/class/power_supply/charger/charging_enabled \
                  /sys/devices/platform/charger/charging_enabled \
-                 /sys/class/power_supply/battery/battery_charging_enabled \
-                 /sys/class/power_supply/battery/charge_control_limit \
-                 /sys/class/power_supply/battery/charge_control_limit_max; do
+                 /sys/class/power_supply/battery/battery_charging_enabled; do
         if [ -w "$node" ]; then
             echo 0 > "$node" 2>/dev/null
         fi
@@ -208,10 +208,13 @@ disable_bypass() {
         echo 2000 > /sys/devices/platform/charger/sc_ibat_limit 2>/dev/null
     fi
     if [ -f "/sys/devices/platform/charger/chg1_current" ]; then
-        echo 3000 > /sys/devices/platform/charger/chg1_current 2>/dev/null
+        echo 3000000 > /sys/devices/platform/charger/chg1_current 2>/dev/null
+    fi
+    if [ -f "/sys/devices/platform/charger/chg2_current" ]; then
+        echo 3000000 > /sys/devices/platform/charger/chg2_current 2>/dev/null
     fi
     if [ -f "/sys/devices/platform/charger/input_current" ]; then
-        echo 3000 > /sys/devices/platform/charger/input_current 2>/dev/null
+        echo 3000000 > /sys/devices/platform/charger/input_current 2>/dev/null
     fi
     if [ -f "/proc/mtk_battery_cmd/current_cmd" ]; then
         echo "1 0" > /proc/mtk_battery_cmd/current_cmd 2>/dev/null

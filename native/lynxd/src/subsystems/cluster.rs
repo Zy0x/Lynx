@@ -501,6 +501,9 @@ impl ClusterController {
     /// 1. Un-clamps performance cluster scaling_max_freq only if restricted below hardware capability.
     /// 2. Decays touch boost cleanly via motion-adaptive hysteresis back to tier-appropriate baseline.
     pub fn tick_dynamic_scaler(is_screen_on: bool, current_profile: &str) {
+        if current_profile == "dormant" {
+            return;
+        }
         let tier_code = match current_profile {
             "powersave" | "battery" => 0,
             "performance" => 2,
@@ -638,13 +641,27 @@ impl ClusterController {
                 if is_locked {
                     continue;
                 }
-                let live_gov = SysfsReader::read_trimmed(&pol.gov_path).unwrap_or_default();
-                if live_gov == "performance" {
-                    continue;
-                }
                 let cur_min = SysfsReader::read_int::<u64>(&pol.min_path).unwrap_or(0);
-                if pol.max_freq > 0 && cur_min >= pol.max_freq {
+                let live_gov = SysfsReader::read_trimmed(&pol.gov_path).unwrap_or_default();
+                if live_gov == "performance" || (pol.max_freq > 0 && cur_min >= pol.max_freq) {
                     let cpu = CACHED_CPU_CAP.get_or_init(HardwareCapability::resolve_cpu);
+                    if live_gov == "performance" {
+                        let avail_govs = pol
+                            .gov_path
+                            .parent()
+                            .and_then(|p| SysfsReader::read_trimmed(p.join("scaling_available_governors")).ok())
+                            .unwrap_or_default();
+                        let target_gov = if avail_govs.split_whitespace().any(|g| g == "schedutil") {
+                            "schedutil"
+                        } else if avail_govs.split_whitespace().any(|g| g == "walt") {
+                            "walt"
+                        } else {
+                            ""
+                        };
+                        if !target_gov.is_empty() {
+                            let _ = SysfsWriter::write(&pol.gov_path, target_gov, WriteMode::ForcePermission);
+                        }
+                    }
                     Self::restore_baseline_floor(cpu, current_profile);
                     break;
                 }

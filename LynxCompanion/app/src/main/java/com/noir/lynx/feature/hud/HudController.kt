@@ -115,6 +115,35 @@ class HudController(private val context: Context, private val scope: CoroutineSc
 
     init {
         gaming.beforeMagicStart = { syncSkipRunner(forceDisabled = true) }
+        gaming.onScopeExitOrSwitch = { _, nextPkg ->
+            scope.launch(Dispatchers.IO) {
+                displaySession.restore()
+                mutable.value = mutable.value.copy(requestedHz = null)
+                if (nextPkg == null) {
+                    Shell.cmd("rm -f /dev/lynx_hud_override /data/adb/lynx/hud_override 2>/dev/null").exec()
+                    com.noir.lynx.service.LynxAppAutomationService.notifyHudSessionOverride(context, "", "")
+                } else {
+                    val savedCfg = gaming.perGameStore.load(nextPkg)
+                    val savedProf = savedCfg.profile
+                    if (savedProf != null) {
+                        val payload = buildHudOverridePayload(nextPkg, savedProf)
+                        if (payload != null) {
+                            Shell.cmd(
+                                "printf '%s' '$payload' > /dev/lynx_hud_override 2>/dev/null; " +
+                                    "chmod 666 /dev/lynx_hud_override 2>/dev/null; " +
+                                    "printf '%s' '$payload' > /data/adb/lynx/hud_override 2>/dev/null; " +
+                                    "chmod 666 /data/adb/lynx/hud_override 2>/dev/null"
+                            ).exec()
+                            com.noir.lynx.service.LynxAppAutomationService.notifyHudSessionOverride(context, nextPkg, savedProf)
+                            LynxRepository.setProfile(savedProf, caller = "hud_game")
+                        }
+                    } else {
+                        Shell.cmd("rm -f /dev/lynx_hud_override /data/adb/lynx/hud_override 2>/dev/null").exec()
+                        com.noir.lynx.service.LynxAppAutomationService.notifyHudSessionOverride(context, "", "")
+                    }
+                }
+            }
+        }
         scope.launch { gaming.magic.running.collect { syncSkipRunner() } }
         scope.launch(Dispatchers.IO) {
             gaming.setRootAvailable(runCatching { Shell.getShell().isRoot }.getOrDefault(false))
@@ -127,19 +156,8 @@ class HudController(private val context: Context, private val scope: CoroutineSc
             gaming.console.restore()
             gaming.console.refreshSettings()
             val prefStore = HudPreferencesStore(context)
-            val initAddonPrefs = prefStore.read()
-            if (initAddonPrefs.focusAutoSession) {
-                gaming.focus.set("zen_mode", initAddonPrefs.focusAutoLevel.coerceIn(1, 3))
-                if (initAddonPrefs.focusBlockHeadsUp) {
-                    gaming.focus.set("heads_up_notifications_enabled", 0)
-                }
-            }
-            if (initAddonPrefs.awakeAutoSession) {
-                gaming.console.setAwake(true)
-            }
-            if (initAddonPrefs.brightnessLockAutoSession) {
-                gaming.console.setBrightnessLock(true)
-            }
+            // Focus, keep-awake, and brightness lock are applied ONLY per-game when entering a scoped game
+            // inside HudGamingAddins.update() — never unconditionally on the launcher during init!
             bypassState.value = runCatching { labRepository.probeBypass() }.getOrDefault(HudBypassStatus())
             touchState.value = runCatching { labRepository.probeTouchBoost() }.getOrDefault(HudTouchStatus())
             val shield = runCatching { labRepository.probeShield() }.getOrDefault(HudShieldStatus())
@@ -173,6 +191,11 @@ class HudController(private val context: Context, private val scope: CoroutineSc
     fun setBypass(enabled: Boolean) = perform {
         val status = labRepository.setBypass(enabled)
         bypassState.value = status
+        val activeGame = gaming.activeScopedPackage
+        val applied = (enabled && (status.enabled || status.active)) || (!enabled && !status.enabled && !status.active)
+        if (applied && activeGame != null) {
+            gaming.perGameStore.update(activeGame) { it.copy(bypassChargingEnabled = enabled) }
+        }
         when {
             enabled && (status.enabled || status.active) -> R.string.hud_bypass_on_verified
             !enabled && !status.enabled && !status.active -> R.string.hud_bypass_off_verified
@@ -189,6 +212,10 @@ class HudController(private val context: Context, private val scope: CoroutineSc
     fun setTouchBoost(enabled: Boolean) = perform {
         val status = labRepository.setTouchBoost(enabled)
         touchState.value = status
+        val activeGame = gaming.activeScopedPackage
+        if (activeGame != null && status.enabled == enabled) {
+            gaming.perGameStore.update(activeGame) { it.copy(kernelTouchBoost = enabled) }
+        }
         when {
             enabled && status.enabled -> R.string.hud_touch_on_verified
             !enabled && !status.enabled -> R.string.hud_touch_off_verified
@@ -202,6 +229,10 @@ class HudController(private val context: Context, private val scope: CoroutineSc
         val shield = labRepository.probeShield()
         shieldState.value = shield
         gaming.focused = shield.headsUpBlocked || shield.zenMode > 0
+        val activeGame = gaming.activeScopedPackage
+        if (applied && shield.headsUpBlocked == blocked && activeGame != null) {
+            gaming.perGameStore.update(activeGame) { it.copy(focusBlockHeadsUp = blocked, focusAutoSession = blocked || shield.zenMode > 0) }
+        }
         if (applied && shield.headsUpBlocked == blocked) {
             if (blocked) R.string.hud_shield_on_verified else R.string.hud_shield_off_verified
         } else {
@@ -216,13 +247,21 @@ class HudController(private val context: Context, private val scope: CoroutineSc
         shieldState.value = shield
         focusState.value = shield.zenMode > 0
         gaming.focused = shield.headsUpBlocked || shield.zenMode > 0
+        val activeGame = gaming.activeScopedPackage
         val verified = applied && shield.zenMode == zenTarget
+        if (verified && activeGame != null) {
+            gaming.perGameStore.update(activeGame) { it.copy(focusAutoSession = zenTarget > 0, focusAutoLevel = if (zenTarget > 0) zenTarget else it.focusAutoLevel) }
+        }
         if (!verified) R.string.hud_failed else if (zenTarget > 0) R.string.hud_focus_on else R.string.hud_focus_off
     }
 
     fun setBrightnessLock(locked: Boolean) = perform {
         val applied = gaming.console.setBrightnessLock(locked)
         brightnessLockState.value = gaming.console.state.value.brightnessLocked
+        val activeGame = gaming.activeScopedPackage
+        if (applied && brightnessLockState.value == locked && activeGame != null) {
+            gaming.perGameStore.update(activeGame) { it.copy(brightnessLockAutoSession = locked) }
+        }
         if (applied && brightnessLockState.value == locked) {
             if (locked) R.string.hud_brightness_on_verified else R.string.hud_brightness_off_verified
         } else R.string.hud_failed
@@ -236,6 +275,10 @@ class HudController(private val context: Context, private val scope: CoroutineSc
         shieldState.value = shield
         focusState.value = shield.zenMode > 0
         gaming.focused = shield.zenMode > 0 || shield.headsUpBlocked
+        val activeGame = gaming.activeScopedPackage
+        if (zen && heads && activeGame != null) {
+            gaming.perGameStore.update(activeGame) { it.copy(focusAutoSession = enabled, focusAutoLevel = 2, focusBlockHeadsUp = enabled) }
+        }
         if (zen && heads) {
             if (enabled) R.string.hud_focus_on else R.string.hud_focus_off
         } else R.string.hud_failed
@@ -321,6 +364,7 @@ class HudController(private val context: Context, private val scope: CoroutineSc
 
         if (profile == "auto") {
             // Returning control to Smart-AI per-app/baseline automation clears any active HUD session override
+            activePkg?.let { pkg -> gaming.perGameStore.update(pkg) { it.copy(profile = null) } }
             Shell.cmd("rm -f /dev/lynx_hud_override /data/adb/lynx/hud_override 2>/dev/null").exec()
             displaySession.restore()
             com.noir.lynx.service.LynxAppAutomationService.notifyHudSessionOverride(context, "", "")
@@ -356,6 +400,7 @@ class HudController(private val context: Context, private val scope: CoroutineSc
             }
             // 2. Notify companion automation service across processes so notifications & standalone fallback stay synced
             val cleanPkg = safePayload?.substringBefore('|') ?: pkg
+            gaming.perGameStore.update(cleanPkg) { it.copy(profile = profile) }
             com.noir.lynx.service.LynxAppAutomationService.notifyHudSessionOverride(context, cleanPkg, profile)
             // 3. Apply transient profile with caller = "hud_game" (preserves user baseline_profile & app rules)
             LynxRepository.setProfile(profile, caller = "hud_game")
@@ -395,6 +440,11 @@ class HudController(private val context: Context, private val scope: CoroutineSc
         if (supported.none { kotlin.math.abs(it - hz) < 0.2f }) return@perform R.string.hud_failed
         mutable.value = mutable.value.copy(requestedHz = hz)
         val applied = display?.let { displaySession.apply(it, hz) } == true
+        if (applied) {
+            gaming.activeScopedPackage?.let { activeGame ->
+                gaming.perGameStore.update(activeGame) { it.copy(targetRefreshRate = hz) }
+            }
+        }
         delay(1200)
         if (applied && current()?.let { kotlin.math.abs(it - hz) < 0.6f } == true) R.string.hud_verified else R.string.hud_failed
     }
@@ -448,20 +498,21 @@ class HudController(private val context: Context, private val scope: CoroutineSc
 
     private fun syncSkipRunner(forceDisabled: Boolean = false) {
         val state = skipContext ?: return
+        val gameCfg = gaming.activeScopedPackage?.let { gaming.perGameStore.load(it) }
         skipRunner.syncState(
             pkg = state.pkg,
             isHudOpen = state.open,
             width = state.width,
             height = state.height,
-            enabled = state.prefs.autoSkipEnabled && !gaming.magic.running.value && !forceDisabled,
-            speedMs = state.prefs.autoSkipSpeedMs,
+            enabled = (gameCfg?.autoSkipEnabled ?: state.prefs.autoSkipEnabled) && !gaming.magic.running.value && !forceDisabled,
+            speedMs = gameCfg?.autoSkipSpeedMs ?: state.prefs.autoSkipSpeedMs,
             targetChoiceBottom = state.prefs.autoSkipChoiceBottom,
             skipNarrationScreens = state.prefs.autoSkipNarration,
             hapticEnabled = state.prefs.autoSkipHaptic,
             manualTimeoutSec = state.prefs.autoSkipManualTimeoutSec,
             customPackages = state.prefs.autoSkipCustomPackages,
-            choiceRank = state.prefs.autoSkipChoiceRank,
-            autoPickupEnabled = state.prefs.autoPickupEnabled,
+            choiceRank = gameCfg?.autoSkipChoiceRank ?: state.prefs.autoSkipChoiceRank,
+            autoPickupEnabled = gameCfg?.autoPickupEnabled ?: state.prefs.autoPickupEnabled,
             autoPickupCollectAll = state.prefs.autoPickupCollectAll,
             autoPickupTouchYield = state.prefs.autoPickupTouchYield,
             autoPickupPauseWithOverlay = state.prefs.autoPickupPauseWithOverlay

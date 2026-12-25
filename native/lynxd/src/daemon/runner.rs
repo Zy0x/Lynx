@@ -396,11 +396,38 @@ impl DaemonRunner {
                         && matches!(active_str, "performance" | "extreme"))
                 {
                     if matches!(active_str, "powersave" | "balance" | "performance" | "extreme" | "dormant") {
+                        // Disengage Game Mode BEFORE committing Balance/Powersave/Dormant so game_off()
+                        // never overwrites the newly applied profile (e.g. powersave -> balance 100%).
+                        if game_boost_active && !matches!(active_str, "performance" | "extreme") {
+                            Self::throttle_noisy_helpers_for_game(None, false);
+                            Self::shield_systemui();
+                            crate::subsystems::GameController::game_off();
+                            game_boost_active = false;
+                            game_boost_pkg = None;
+                            game_boost_pid = None;
+                            game_boost_recheck_at = None;
+                            game_worker_guard_at = None;
+                            game_notif_quarantine_at = None;
+                            game_mem_guard_at = None;
+                            game_proactive_reclaim_at = None;
+                            last_bg_reclaim_at = 0;
+                            Self::maybe_refresh_ufs_hotcache_on_game_exit(&mut last_hotcache_refresh_at, now);
+                            ChargingRegulator::set_game_charging_context(false);
+                            ChargingRegulator::apply_from_config();
+                        }
                         decision_engine.notify_applied(active_str);
                         crate::state::ConfigStore::sync_profile_markers(active_str, true);
-                        if let Some(target_prof) = get_profile_by_name(active_str) {
-                            let plan = ExecutionPlan::build(&target_prof);
-                            let _ = ProfileExecutor::execute(&plan, false);
+                        if active_str != "dormant" {
+                            if let Some(target_prof) = get_profile_by_name(active_str) {
+                                let plan = ExecutionPlan::build(&target_prof);
+                                let _ = ProfileExecutor::execute(&plan, false);
+                            }
+                            if current_screen == ScreenState::On {
+                                crate::subsystems::NetworkController::on_screen_state_changed(
+                                    matches!(active_str, "performance" | "extreme"),
+                                    active_str,
+                                );
+                            }
                         }
                         // External active_profile sync intentionally preserves user baseline_profile
                     }

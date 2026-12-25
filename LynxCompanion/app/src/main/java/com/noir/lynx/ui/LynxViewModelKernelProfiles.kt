@@ -273,7 +273,8 @@ internal fun LynxViewModel.selectKernelPerformanceProfile(
             }
             val gpuPreset = (gpuOverride ?: profile.domainProfiles[ProfileDomain.GPU])?.let(::normalizeGpuPreset)
                 ?: when (base) { "powersave" -> "battery"; "performance" -> "esports"; "extreme" -> "extreme"; else -> "balanced" }
-            applyGpuProfile(gpuPreset, context, fromMasterProfile = true)
+            val delegateGpuToLynxd = _uiState.value.isModuleInstalled && gpuOverride == null && id == base
+            applyGpuProfile(gpuPreset, context, fromMasterProfile = delegateGpuToLynxd)
             // Non-blocking: gpuProfileJob executes in background without stalling UI transition
         }
 
@@ -286,6 +287,21 @@ internal fun LynxViewModel.selectKernelPerformanceProfile(
             "charging" to ProfileDomain.BATTERY,
             "thermal" to ProfileDomain.THERMAL,
         )
+        // Switching away from extreme clears stale thermal bypass flags so Thermal UI never stays stuck on Safety Dominant
+        if (base != "extreme" && ProfileDomain.THERMAL !in overrides) {
+            LynxRepository.writeStateKey("thermal.full_bypass", "false", "bool")
+            LynxRepository.writeStateKey("thermal.hardware_safety_dominant", "false", "bool")
+            _uiState.update { cur ->
+                cur.copy(
+                    state = cur.state.copy(
+                        thermal = cur.state.thermal.copy(
+                            fullBypass = false,
+                            hardwareSafetyDominant = false
+                        )
+                    )
+                )
+            }
+        }
         if (profile.settings.isNotEmpty()) {
             profile.settings.forEach { (key, value) ->
                 val permitted = key in KernelPerformanceProfile.SAFE_SETTING_KEYS &&

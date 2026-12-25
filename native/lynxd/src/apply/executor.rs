@@ -282,6 +282,8 @@ impl ProfileExecutor {
                 crate::subsystems::cpuidle::CpuIdleController::apply_preset("gaming");
             }
             "performance" => {
+                crate::hardware::mtk::MtkHardware::boost_ddr_peak(false);
+                crate::subsystems::game::GameController::restore_block_runtime_pm();
                 crate::subsystems::thermal::ThermalController::set_mode("gaming");
                 crate::subsystems::cpuset::CpusetController::apply_preset("gaming");
                 // Performance: keep deep C-states active so CPU idles properly between

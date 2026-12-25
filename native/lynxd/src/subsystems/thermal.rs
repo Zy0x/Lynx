@@ -233,22 +233,26 @@ impl ThermalController {
                 Self::write_opt("/proc/ppm/policy_status", format!("{} 1", idx));
             }
         }
-        // Release cold-boot background/dex2oat CFS shares & restore normal Balanced cpuset cleanly
-        for grp in &["background", "dex2oat"] {
-            let shares = format!("/dev/cpuctl/{}/cpu.shares", grp);
-            if Path::new(&shares).exists() {
-                Self::write_opt(&shares, "128");
+        let active_prof = ConfigStore::get("active_profile").unwrap_or_default().to_ascii_lowercase();
+        let is_low_power_or_dormant = matches!(active_prof.as_str(), "dormant" | "powersave" | "battery");
+        // Release cold-boot background/dex2oat CFS shares & restore normal cpuset only when not in powersave/dormant
+        if !is_low_power_or_dormant {
+            for grp in &["background", "dex2oat"] {
+                let shares = format!("/dev/cpuctl/{}/cpu.shares", grp);
+                if Path::new(&shares).exists() {
+                    Self::write_opt(&shares, "128");
+                }
             }
+            let tier = crate::hardware::DeviceTier::cached_live();
+            crate::subsystems::MemoryController::sync_swappiness_controls(
+                tier.vm_profile_targets("balance").swappiness,
+            );
+            let _ = crate::subsystems::cpuset::CpusetController::apply_preset("balanced");
         }
-        let tier = crate::hardware::DeviceTier::cached_live();
-        crate::subsystems::MemoryController::sync_swappiness_controls(
-            tier.vm_profile_targets("balance").swappiness,
-        );
         // Never enable KSM in daily/balance mode: ksmd background scanning drains battery & weak A53/A73 CPUs.
         if Path::new("/sys/kernel/mm/ksm/run").exists() {
             Self::write_opt("/sys/kernel/mm/ksm/run", "0");
         }
-        let _ = crate::subsystems::cpuset::CpusetController::apply_preset("balanced");
     }
 
     /// Starts (or refreshes) the universal 60-second cold-boot Big-Core thermal burst window.
@@ -750,6 +754,58 @@ impl ThermalController {
                 || name_lower.contains("chg"))
     }
 
+    const TZ_BASELINE_DIR: &'static str = "/dev/lynx_thermal_zone_baseline";
+
+    fn capture_thermal_zone_baseline_once() {
+        let base = Path::new(Self::TZ_BASELINE_DIR);
+        if base.exists() || std::fs::create_dir_all(base).is_err() {
+            return;
+        }
+        for id in 0..128 {
+            let tz_dir = format!("/sys/class/thermal/thermal_zone{}", id);
+            if !Path::new(&tz_dir).exists() {
+                continue;
+            }
+            for attr in &["mode", "policy", "trip_point_0_temp", "trip_point_1_temp"] {
+                let src = format!("{}/{}", tz_dir, attr);
+                if let Some(val) = Self::read_trimmed(&src) {
+                    let _ = std::fs::write(base.join(format!("tz{}.{}", id, attr)), val);
+                }
+            }
+        }
+    }
+
+    fn restore_thermal_zone_baseline_if_saved(hyper_charging: bool) -> bool {
+        let base = Path::new(Self::TZ_BASELINE_DIR);
+        if !base.exists() {
+            return false;
+        }
+        let mut restored_any = false;
+        for id in 0..128 {
+            let tz_dir = format!("/sys/class/thermal/thermal_zone{}", id);
+            if !Path::new(&tz_dir).exists() {
+                continue;
+            }
+            let skip = Self::read_trimmed(format!("{}/type", tz_dir))
+                .map(|t| Self::should_skip_restore_during_hyper(&t.to_lowercase(), hyper_charging))
+                .unwrap_or(false);
+            if skip {
+                continue;
+            }
+            for attr in &["trip_point_0_temp", "trip_point_1_temp", "policy", "mode"] {
+                let saved_path = base.join(format!("tz{}.{}", id, attr));
+                if let Ok(val) = std::fs::read_to_string(&saved_path) {
+                    let v = val.trim();
+                    if !v.is_empty() {
+                        let _ = Self::write_opt(format!("{}/{}", tz_dir, attr), v);
+                        restored_any = true;
+                    }
+                }
+            }
+        }
+        restored_any
+    }
+
     fn restore_thermal_protections(hyper_charging: bool, restore_fmax: bool) {
         if hyper_charging {
             // Keep charging throttlers (mi_thermald, joyose, ituxd, thermalloadalgod) paused
@@ -758,6 +814,12 @@ impl ThermalController {
                 &["thermal-engine", "thermal-engine-v2", "iomanager"],
                 false,
             );
+            let _ = std::process::Command::new("cmd")
+                .args(["thermalservice", "reset"])
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status();
             Self::un_isolate_all_cpus_opt(restore_fmax);
         } else {
             Self::unfreeze_oem_throttlers_opt(restore_fmax);
@@ -828,21 +890,25 @@ impl ThermalController {
                 let restore_fmax = m != "conservative";
                 Self::restore_thermal_protections(hyper_charging, restore_fmax);
 
-                // Lower non-battery skin zones back from Extreme/Gaming elevated trips (75-85C)
-                let fallback_limit = if m == "conservative" {
-                    46
+                if m == "conservative" {
+                    Self::capture_thermal_zone_baseline_once();
+                    Self::set_limit_raw(46_000);
                 } else {
-                    ConfigStore::get("thermal.custom_temp_limit_c")
-                        .and_then(|s| s.parse::<i32>().ok())
-                        .unwrap_or(52)
-                        .clamp(40, 65)
-                };
-                Self::set_limit_raw((fallback_limit as i64) * 1000);
+                    let restored_baseline = Self::restore_thermal_zone_baseline_if_saved(hyper_charging);
+                    if !restored_baseline {
+                        let fallback_limit = ConfigStore::get("thermal.custom_temp_limit_c")
+                            .and_then(|s| s.parse::<i32>().ok())
+                            .unwrap_or(52)
+                            .clamp(40, 65);
+                        Self::set_limit_raw((fallback_limit as i64) * 1000);
+                    }
+                }
 
                 "Thermal mode restored to OEM Baseline / Balanced.".to_string()
             }
 
             "stable" | "thermal_stable" => {
+                Self::capture_thermal_zone_baseline_once();
                 let hyper_charging = crate::hardware::ChargingRegulator::is_hyper_charging_active();
                 Self::restore_thermal_protections(hyper_charging, true);
 
@@ -857,6 +923,7 @@ impl ThermalController {
             }
 
             "gaming" | "hardware_safety_dominant" | "dominant" | "performance" => {
+                Self::capture_thermal_zone_baseline_once();
                 Self::freeze_oem_throttlers();
 
                 // Software Throttling Stripped (MTK)
@@ -934,6 +1001,7 @@ impl ThermalController {
                 Self::write_opt("/sys/module/msm_thermal/core_control/enabled", "0");
 
                 // Elevate non-battery trip points to 85°C (85000)
+                Self::capture_thermal_zone_baseline_once();
                 Self::set_limit_raw(85000);
                 Self::neutralize_quiet_therm();
 

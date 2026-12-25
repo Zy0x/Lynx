@@ -1722,12 +1722,31 @@ impl ChargingRegulator {
     }
 
     pub(crate) fn is_qcom_qpnp_neg_chg() -> bool {
-        Self::is_qualcomm_soc()
+        // Check dynamically observed polarity first (RN7 4.19 qcom,qpnp-smb2 reports POSITIVE while Charging,
+        // whereas some older QPNP kernels report NEGATIVE while Charging).
+        static OBSERVED_NEG: std::sync::atomic::AtomicI8 = std::sync::atomic::AtomicI8::new(-1);
+        let cur_raw = Self::read_i64(&format!("{}/current_now", BATT_DIR)).unwrap_or(0);
+        let status = Self::read_node(&format!("{}/status", BATT_DIR)).unwrap_or_default();
+        let is_qcom = Self::is_qualcomm_soc()
             && (Path::new("/sys/class/power_supply/bms").exists()
                 || Path::new("/sys/bus/platform/drivers/qcom,qpnp-smb2").exists()
                 || Path::new("/sys/bus/platform/drivers/pm660_charger").exists()
                 || Path::new("/sys/bus/platform/drivers/qpnp-smb5").exists()
-                || Path::new("/sys/bus/platform/drivers/pm8150b_charger").exists())
+                || Path::new("/sys/bus/platform/drivers/pm8150b_charger").exists());
+        if !is_qcom {
+            return false;
+        }
+        if status.trim().eq_ignore_ascii_case("Charging") {
+            if cur_raw > 300_000 || (cur_raw > 300 && cur_raw < 10_000) {
+                OBSERVED_NEG.store(0, Ordering::Relaxed);
+            } else if cur_raw < -300_000 || (cur_raw < -300 && cur_raw > -10_000) {
+                OBSERVED_NEG.store(1, Ordering::Relaxed);
+            }
+        }
+        match OBSERVED_NEG.load(Ordering::Relaxed) {
+            1 => true,
+            _ => false,
+        }
     }
 
     pub(crate) fn normalize_battery_current_ma_from_raw(
@@ -3221,8 +3240,9 @@ impl ChargingRegulator {
         // 1. Direct kernel bypass clear + unlatch (clear_lynx_kernel_manual_bypass already clears g_lynx_full_bypass_latched)
         Self::clear_lynx_kernel_manual_bypass();
         if Path::new(LYNX_KERNEL_FULL_BYPASS_NODE).exists() {
+            let auto_cut = ConfigStore::load_charging_config().auto_cut_enabled;
             Self::set_perm(LYNX_KERNEL_FULL_BYPASS_NODE, 0o666);
-            Self::write_node(LYNX_KERNEL_FULL_BYPASS_NODE, "1");
+            Self::write_node(LYNX_KERNEL_FULL_BYPASS_NODE, if auto_cut { "1" } else { "0" });
         }
         Self::ensure_mtk_power_path_enabled();
 
@@ -3253,13 +3273,17 @@ impl ChargingRegulator {
             }
         }
         let max_hex = Self::format_mtk_charger_hex_ua(7000);
-        Self::write_node(&format!("{}/input_current", MTK_DIR), &max_hex);
-        Self::write_node(&format!("{}/chg1_current", MTK_DIR), &max_hex);
-        Self::write_node(&format!("{}/chg2_current", MTK_DIR), &max_hex);
-        Self::write_node(&format!("{}/sc_ibat_limit", MTK_DIR), "7000");
+        if was_bypass {
+            Self::write_node(&format!("{}/input_current", MTK_DIR), &max_hex);
+            Self::write_node(&format!("{}/chg1_current", MTK_DIR), &max_hex);
+            Self::write_node(&format!("{}/chg2_current", MTK_DIR), &max_hex);
+            Self::write_node(&format!("{}/sc_ibat_limit", MTK_DIR), "7000");
+        }
         Self::write_node(&format!("{}/bypass_charger", MTK_DIR), "0");
-        Self::write_node(&format!("{}/pe20", MTK_DIR), "1");
-        Self::write_node(&format!("{}/pe40", MTK_DIR), "1");
+        if was_bypass {
+            Self::write_node(&format!("{}/pe20", MTK_DIR), "1");
+            Self::write_node(&format!("{}/pe40", MTK_DIR), "1");
+        }
 
         // 4. Reset hardware bypass OEM nodes (ROG, Sony, Pixel, Samsung, MediaTek, etc.)
         if let Some(byp_node) = Self::detect_hw_bypass_node() {
@@ -3427,7 +3451,16 @@ impl ChargingRegulator {
 
     /// Mode: request the fastest charging mode supported by hardware without arbitrary limits.
     /// Supports up to 240W, dual-cell 2S, and un-caps third-party USB-PD / PPS chargers (Ugreen, Anker, etc.).
-    pub fn apply_extreme_charging(target_soc: u32, _allow_lockout_bypass: bool, requested_ma: u32) {
+    pub fn apply_extreme_charging(target_soc: u32, allow_lockout_bypass: bool, requested_ma: u32) {
+        Self::apply_extreme_charging_inner(target_soc, allow_lockout_bypass, requested_ma, true);
+    }
+
+    fn apply_extreme_charging_inner(
+        target_soc: u32,
+        _allow_lockout_bypass: bool,
+        requested_ma: u32,
+        persist_as_hyper: bool,
+    ) {
         let cfg_before = ConfigStore::load_charging_config();
         let cur_cap = Self::read_i64(&format!("{}/capacity", BATT_DIR)).unwrap_or(50) as u32;
         if cfg_before.auto_cut_enabled && cur_cap >= 99 && Self::is_lynx_kernel_full_bypass_latched() {
@@ -3443,13 +3476,23 @@ impl ChargingRegulator {
         // 1. Completely clear bypass hardware state & markers
         Self::clear_bypass_hardware_state();
 
-        let _ = ConfigStore::set_batch(&[
-            ("charging.charging_mode".to_string(), "hyper".to_string(), Some("str".to_string())),
-            ("charging.bypass_enabled".to_string(), "false".to_string(), Some("bool".to_string())),
-            ("charging.extreme_charging_enabled".to_string(), "true".to_string(), Some("bool".to_string())),
-            ("charging.limit_current_ma".to_string(), "12000".to_string(), Some("val".to_string())),
-            ("charging.is_unconstrained_max_hw".to_string(), "true".to_string(), Some("bool".to_string())),
-        ]);
+        if persist_as_hyper {
+            let _ = ConfigStore::set_batch(&[
+                ("charging.charging_mode".to_string(), "hyper".to_string(), Some("str".to_string())),
+                ("charging.bypass_enabled".to_string(), "false".to_string(), Some("bool".to_string())),
+                ("charging.extreme_charging_enabled".to_string(), "true".to_string(), Some("bool".to_string())),
+                ("charging.limit_current_ma".to_string(), "12000".to_string(), Some("val".to_string())),
+                ("charging.is_unconstrained_max_hw".to_string(), "true".to_string(), Some("bool".to_string())),
+            ]);
+        } else {
+            let _ = ConfigStore::set_batch(&[
+                ("charging.charging_mode".to_string(), "custom".to_string(), Some("str".to_string())),
+                ("charging.bypass_enabled".to_string(), "false".to_string(), Some("bool".to_string())),
+                ("charging.extreme_charging_enabled".to_string(), "false".to_string(), Some("bool".to_string())),
+                ("charging.limit_current_ma".to_string(), requested_ma.to_string(), Some("val".to_string())),
+                ("charging.is_unconstrained_max_hw".to_string(), "false".to_string(), Some("bool".to_string())),
+            ]);
+        }
         let _ = fs::remove_file("/dev/lynx_standard_charging");
 
         let volt_raw = Self::read_i64(&format!("{}/voltage_now", BATT_DIR)).unwrap_or(0);
@@ -3473,6 +3516,9 @@ impl ChargingRegulator {
             } else {
                 silicon_cap_ma
             }
+        } else if !persist_as_hyper {
+            // Custom mode: honor user's requested cap clamped to hardware ceiling instead of forcing max
+            requested_ma.min(hw_ceiling.max(requested_ma))
         } else if requested_ma >= 2000 {
             requested_ma.max(hw_ceiling)
         } else {
@@ -4055,6 +4101,7 @@ impl ChargingRegulator {
 
     /// Regulated charging with active requested current limit.
     pub fn apply_regulated_charging(requested_ma: u32) {
+        let _ = fs::remove_file("/dev/lynx_extreme_charging");
         Self::clear_bypass_hardware_state();
         let _ = fs::write("/dev/lynx_standard_charging", format!("regulated-{}", requested_ma));
 
@@ -4150,13 +4197,13 @@ impl ChargingRegulator {
             Self::write_node(&format!("{}/current_max", MAIN_DIR), &effective_ua_str);
             Self::write_node(&format!("{}/input_current_limit", BATT_DIR), &input_limit_ua_str);
             Self::write_node(&format!("{}/restrict_cur", QC_DIR), &qc_restrict_str);
-            Self::write_node_lock(&format!("{}/restricted_charging", QC_DIR), "0");
-            Self::write_node_lock(&format!("{}/restricted_charging", BATT_DIR), "0");
-            Self::write_node_lock(&format!("{}/system_temp_level", QC_DIR), "0");
-            Self::write_node_lock(&format!("{}/system_temp_level", BATT_DIR), "0");
-            Self::write_node_lock(&format!("{}/thermal_input_current_limit", BATT_DIR), "-1");
-            Self::write_node_lock(&format!("{}/step_charging_enabled", BATT_DIR), "0");
-            Self::write_node_lock(&format!("{}/sw_jeita_enabled", BATT_DIR), "0");
+            Self::write_node(&format!("{}/restricted_charging", QC_DIR), "0");
+            Self::write_node(&format!("{}/restricted_charging", BATT_DIR), "0");
+            Self::write_node(&format!("{}/system_temp_level", QC_DIR), "0");
+            Self::write_node(&format!("{}/system_temp_level", BATT_DIR), "0");
+            Self::write_node(&format!("{}/thermal_input_current_limit", BATT_DIR), "-1");
+            Self::write_node(&format!("{}/step_charging_enabled", BATT_DIR), "0");
+            Self::write_node(&format!("{}/sw_jeita_enabled", BATT_DIR), "0");
             Self::write_node("/sys/class/thermal/thermal_message/boost", "1");
             Self::write_node("/sys/class/thermal/thermal_message/sconfig", "0");
             Self::write_node("/sys/class/thermal/thermal_message/temp_state", "0");
@@ -4246,6 +4293,7 @@ impl ChargingRegulator {
 
     /// Mode 2: Standard Mode (OEM adaptive normal fast charging)
     pub fn apply_standard_mode() {
+        let _ = fs::remove_file("/dev/lynx_extreme_charging");
         Self::clear_bypass_hardware_state();
         let _ = fs::write("/dev/lynx_standard_charging", "standard\n");
         Self::write_node("/proc/lynx/hyper_charge", "0");
@@ -4288,13 +4336,13 @@ impl ChargingRegulator {
             Self::write_node(&format!("{}/direct_charging", QC_DIR), direct_val);
             Self::write_node(&format!("{}/restricted_charging", QC_DIR), "0");
             Self::write_node(&format!("{}/restrict_cur", QC_DIR), "3000");
-            Self::write_node_lock(&format!("{}/restricted_charging", QC_DIR), "0");
-            Self::write_node_lock(&format!("{}/restricted_charging", BATT_DIR), "0");
-            Self::write_node_lock(&format!("{}/system_temp_level", QC_DIR), "0");
-            Self::write_node_lock(&format!("{}/system_temp_level", BATT_DIR), "0");
-            Self::write_node_lock(&format!("{}/thermal_input_current_limit", BATT_DIR), "-1");
-            Self::write_node_lock(&format!("{}/step_charging_enabled", BATT_DIR), "0");
-            Self::write_node_lock(&format!("{}/sw_jeita_enabled", BATT_DIR), "0");
+            Self::write_node(&format!("{}/restricted_charging", QC_DIR), "0");
+            Self::write_node(&format!("{}/restricted_charging", BATT_DIR), "0");
+            Self::write_node(&format!("{}/system_temp_level", QC_DIR), "0");
+            Self::write_node(&format!("{}/system_temp_level", BATT_DIR), "0");
+            Self::write_node(&format!("{}/thermal_input_current_limit", BATT_DIR), "-1");
+            Self::write_node(&format!("{}/step_charging_enabled", BATT_DIR), "0");
+            Self::write_node(&format!("{}/sw_jeita_enabled", BATT_DIR), "0");
             Self::write_node("/sys/class/thermal/thermal_message/boost", "1");
             Self::write_node("/sys/class/thermal/thermal_message/sconfig", "0");
             Self::write_node("/sys/class/thermal/thermal_message/temp_state", "0");
@@ -4398,7 +4446,7 @@ impl ChargingRegulator {
         let _ = fs::write("/dev/lynx_charging_state", format!("state=custom_{} cap={}\n", clamped, cur_cap));
         Self::uncap_usb_pd_protocol(clamped);
         if clamped >= 5000 {
-            Self::apply_extreme_charging(100, true, clamped);
+            Self::apply_extreme_charging_inner(100, true, clamped, false);
         } else {
             Self::apply_regulated_charging(clamped);
         }
@@ -4759,6 +4807,30 @@ impl ChargingRegulator {
 
         // 7. Resume suspended userspace thermal daemons via SIGCONT
         Self::signal_processes(Self::THERMAL_PROCESS_NAMES, false);
+
+        // 7c. Unlock & restore Xiaomi thermal_message nodes + thermal_zone policies modified during hyper
+        for tm in &[
+            "/sys/class/thermal/thermal_message/sconfig",
+            "/sys/class/thermal/thermal_message/boost",
+            "/sys/class/thermal/thermal_message/temp_state",
+        ] {
+            if Path::new(tm).exists() {
+                Self::set_perm(tm, 0o644);
+                let _ = fs::write(tm, "0");
+            }
+        }
+        if let Ok(entries) = fs::read_dir("/sys/class/thermal") {
+            for entry in entries.flatten() {
+                let name = entry.file_name();
+                let name_str = name.to_string_lossy();
+                if name_str.starts_with("thermal_zone") {
+                    let policy_path = format!("/sys/class/thermal/{}/policy", name_str);
+                    if Path::new(&policy_path).exists() {
+                        Self::set_perm(&policy_path, 0o644);
+                    }
+                }
+            }
+        }
 
         // 7b. Restore Qualcomm BMS / Battery JEITA temperature thresholds
         let bms_dir = "/sys/class/power_supply/bms";
@@ -5534,6 +5606,7 @@ impl ChargingRegulator {
         } else {
             let _ = fs::remove_file("/dev/lynx_charging_guard");
             let _ = fs::remove_file("/dev/lynx_thermal_taper");
+            let _ = fs::remove_file("/dev/lynx_standard_charging");
         }
 
         // Cold Battery (< 15.0°C) Lithium Plating Guard (for non-hyper modes)
@@ -5703,7 +5776,9 @@ impl ChargingRegulator {
                         "/dev/lynx_charging_state",
                         format!("state=bypass_limit cap={} limit={} hyst={}\n", cur_cap, smart_limit, lower_hysteresis_bound),
                     );
-                    Self::apply_bypass_charging_internal(false);
+                    if !Path::new("/dev/lynx_bypass_active").exists() {
+                        Self::apply_bypass_charging_internal(false);
+                    }
                     return;
                 } else {
                     // Battery dropped below lower bound: drop bypass lock so charging can top it back up to limit
@@ -5719,7 +5794,9 @@ impl ChargingRegulator {
                         Self::write_node(&format!("{}/input_suspend", BATT_DIR), "0");
                     }
                     Self::unlock_extreme_nodes();
-                    Self::apply_standard_mode();
+                    if cfg.charging_mode == "standard" {
+                        Self::apply_standard_mode();
+                    }
                 }
             } else if cur_cap >= smart_limit {
                 // Battery is at or above limit (e.g. limit=90, battery=92): immediately engage hardware bypass!
@@ -6268,14 +6345,15 @@ impl ChargingRegulator {
         let cap_now = Self::read_i64(&format!("{}/capacity", BATT_DIR)).unwrap_or(50);
         let _ = fs::write("/dev/lynx_charging_state", format!("state=discharging cap={}\n", cap_now));
 
-        // 1. Restore captured session baseline FIRST
-        Self::restore_charging_session_baseline();
-
-        // 2. Enforce deterministic fail-safe resets LAST (ensuring fail-safe resets prevail over stale session entries)
+        // 1. Apply fail-safe resets only for nodes not captured in session baseline,
+        //    then restore exact captured session values & permissions LAST so genuine OEM state wins.
         for (node, value) in DISCONNECT_CHARGING_RESETS {
-            Self::set_perm(node, 0o666);
-            Self::write_node(node, value);
+            if !CHARGING_SESSION_NODES.contains(node) {
+                Self::set_perm(node, 0o666);
+                Self::write_node(node, value);
+            }
         }
+        Self::restore_charging_session_baseline();
 
         Self::restore_charger_thermal_safety();
         Self::signal_processes(Self::THERMAL_PROCESS_NAMES, false);

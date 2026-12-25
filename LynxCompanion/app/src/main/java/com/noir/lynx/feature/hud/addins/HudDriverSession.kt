@@ -207,6 +207,8 @@ class HudTouchSession(context: Context) : HudDriverSession(context, "touch", lis
 
     @Synchronized
     override fun restore(): Boolean {
+        // Restore original journaled node value FIRST before clearing journal!
+        super.restore()
         journal.edit().clear().commit()
         val script = """
             if [ -f /proc/perfmgr/tchbst/user/usrtch ]; then
@@ -219,13 +221,15 @@ class HudTouchSession(context: Context) : HudDriverSession(context, "touch", lis
             [ -f /sys/devices/system/cpu_boost/input_boost_ms ] && echo 0 > /sys/devices/system/cpu/cpu_boost/input_boost_ms 2>/dev/null
             for d in /proc/touchpanel/game_switch_enable \
                      /sys/devices/platform/goodix_ts.0/game_mode \
-                     /sys/class/touch/touch_dev/game_mode; do
+                     /sys/devices/virtual/touch/touch_dev/bump_sample_rate \
+                     /sys/class/touch/touch_dev/game_mode \
+                     /proc/touchscreen/game_mode; do
                 [ -e "${'$'}d" ] && echo 0 > "${'$'}d" 2>/dev/null
             done
+            setprop vendor.perf.gestureFlingBoost.enable 0 2>/dev/null
             rm -f /data/adb/lynx/hud_touch_active 2>/dev/null
         """.trimIndent()
         Shell.cmd(script).exec()
-        super.restore()
         return true
     }
 }
@@ -442,10 +446,10 @@ class HudBypassSession(context: Context) : HudDriverSession(context, "bypass", l
 
     @Synchronized
     override fun restore(): Boolean {
+        // Only disable bypass when THIS HUD session turned it on!
+        // Never kill a global bypass charging setting that the user enabled in the main app.
         val wasEnabledInJournal = journal.getBoolean("enabled", false) || journal.getBoolean("active", false)
-        val markerActive = Shell.cmd("[ -e /dev/lynx_bypass_active ] && echo 1 || echo 0").exec().out.firstOrNull()?.trim() == "1"
-        val kernelManualActive = Shell.cmd("[ -e /proc/lynx/bypass_charging ] && grep -q '^1' /proc/lynx/bypass_charging 2>/dev/null && echo 1 || echo 0").exec().out.firstOrNull()?.trim() == "1"
-        if (!wasEnabledInJournal && !markerActive && !kernelManualActive) {
+        if (!wasEnabledInJournal) {
             return true
         }
         journal.edit().clear().commit()

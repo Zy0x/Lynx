@@ -42,11 +42,14 @@ class HudComboManager(
     private val runToken = AtomicLong(0)
 
     private val sharedListener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
-        if (key == "hud_macro_combos_v2") {
+        if (key == "hud_macro_combos_v2" && activeComboPackage == null) {
             val parsed = MacroComboCodec.parseList(sp.getString("hud_macro_combos_v2", null))
             mutableCombos.value = parsed
         }
     }
+
+    private val perGameStore by lazy { com.noir.lynx.feature.hud.data.HudPerGameConfigStore(context) }
+    @Volatile private var activeComboPackage: String? = null
 
     init {
         runCatching {
@@ -58,6 +61,11 @@ class HudComboManager(
     }
 
     private fun loadCombos(): List<MacroCombo> {
+        val pkg = activeComboPackage
+        if (pkg != null) {
+            val perGameRaw = perGameStore.load(pkg).macroCombosRaw
+            return MacroComboCodec.parseList(perGameRaw)
+        }
         val raw = sharedHudPrefs.getString("hud_macro_combos_v2", null)
             ?: prefs.getString("macro_combos_v2", null)
         return MacroComboCodec.parseList(raw)
@@ -66,8 +74,13 @@ class HudComboManager(
     fun saveCombos(updated: List<MacroCombo>) {
         mutableCombos.value = updated
         val encoded = MacroComboCodec.encodeList(updated)
-        prefs.edit().putString("macro_combos_v2", encoded).apply()
-        sharedHudPrefs.edit().putString("hud_macro_combos_v2", encoded).apply()
+        val pkg = activeComboPackage
+        if (pkg != null) {
+            perGameStore.update(pkg) { it.copy(macroCombosRaw = encoded) }
+        } else {
+            prefs.edit().putString("macro_combos_v2", encoded).apply()
+            sharedHudPrefs.edit().putString("hud_macro_combos_v2", encoded).apply()
+        }
     }
 
     fun updateCombo(combo: MacroCombo) {
@@ -101,7 +114,12 @@ class HudComboManager(
     }
 
     fun updateDimensions(pkg: String, isHudOpen: Boolean, w: Int, h: Int) {
-        if (mutableActiveRunning.value != null && (pkg != mutableForeground.value || w != screenWidth || h != screenHeight)) {
+        val normPkg = com.noir.lynx.feature.hud.data.HudPerGameConfig.normalizePkgKey(pkg)
+        if (normPkg != activeComboPackage) {
+            stopExecution()
+            activeComboPackage = normPkg
+            mutableCombos.value = loadCombos()
+        } else if (mutableActiveRunning.value != null && (pkg != mutableForeground.value || w != screenWidth || h != screenHeight)) {
             stopExecution()
         }
         mutableForeground.value = pkg

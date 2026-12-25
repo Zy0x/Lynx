@@ -54,7 +54,7 @@ class HudGameConsole(context: Context) {
         return false
     }
     fun setBrightnessLock(locked: Boolean): Boolean {
-        val result = write("screen_brightness_mode", if (locked) 0 else 1)
+        val result = if (locked) write("screen_brightness_mode", 0) else restoreKey("screen_brightness_mode")
         refreshSettings(); return result
     }
     fun setAwake(enabled: Boolean): Boolean {

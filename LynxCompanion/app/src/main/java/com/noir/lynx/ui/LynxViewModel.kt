@@ -1022,10 +1022,16 @@ class LynxViewModel : ViewModel() {
 
     internal fun startFileObserver() {
         if (fileObserver != null) return
-        fileObserver = StateFileObserver {
+        val observedConfigPath = if (_uiState.value.isModuleInstalled) {
+            "/data/adb/modules/Lynx/config.json"
+        } else {
+            "/data/adb/lynx/config.json"
+        }
+        fileObserver = StateFileObserver(configPath = observedConfigPath) {
             viewModelScope.launch(Dispatchers.IO) {
                 delay(300L)
                 if (!isBatteryInformationScreenActive && System.currentTimeMillis() - lastStateMutationTime >= 4000L) {
+                    LynxRepository.invalidateCurrentProfileCache()
                     refreshState()
                 }
             }
@@ -1039,6 +1045,9 @@ class LynxViewModel : ViewModel() {
             while (true) {
                 delay(if (isForeground) 8000L else 30000L)
                 if (isForeground) {
+                    if (System.currentTimeMillis() - lastStateMutationTime >= 4000L) {
+                        LynxRepository.invalidateCurrentProfileCache()
+                    }
                     val liveProp = LynxRepository.readCurrentProfileFast()
                     if (liveProp.isNotBlank() && !liveProp.equals(_uiState.value.state.activeProfile, ignoreCase = true)) {
                         syncProfileFromExternal(liveProp)

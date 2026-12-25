@@ -101,18 +101,24 @@ class LynxBootReceiver : BroadcastReceiver() {
                     val markerRaw = bootProbe.substringBefore("---").trim()
                     val daemonAlive = bootProbe.substringAfter("---", "").trim() == "1"
 
-                    if (shouldApplyBootProfile(markerRaw, daemonAlive, baseline)) {
-                        Log.i("LynxBootReceiver", "Applying baseline profile on boot: $baseline")
-                        LynxRepository.setProfile(baseline, "boot")
+                    if (baseline == "dormant") {
+                        Log.i("LynxBootReceiver", "Dormant first-boot standby active; skipping boot profile/scheduler/charging writes.")
                     } else {
-                        Log.i("LynxBootReceiver", "Native lynxd already applied '$baseline' on boot; skipping duplicate apply.")
+                        if (shouldApplyBootProfile(markerRaw, daemonAlive, baseline)) {
+                            Log.i("LynxBootReceiver", "Applying baseline profile on boot: $baseline")
+                            LynxRepository.setProfile(baseline, "boot")
+                        } else {
+                            Log.i("LynxBootReceiver", "Native lynxd already applied '$baseline' on boot; skipping duplicate apply.")
+                        }
+
+                        if (!daemonAlive) {
+                            // Restore custom kernel scheduler / HMP / EAS settings if apply_on_boot is enabled
+                            LynxRepository.applySavedSchedulerConfig(appCtx)
+
+                            // Restore charging config (extreme charging / bypass if active)
+                            LynxRepository.applySavedChargingConfig()
+                        }
                     }
-
-                    // Restore custom kernel scheduler / HMP / EAS settings if apply_on_boot is enabled
-                    LynxRepository.applySavedSchedulerConfig(appCtx)
-
-                    // Restore charging config (extreme charging / bypass if active)
-                    LynxRepository.applySavedChargingConfig()
                 }
 
                 val enabledResult = Shell.cmd("cat /data/adb/lynx/automation_enabled 2>/dev/null").exec()

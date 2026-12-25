@@ -135,6 +135,25 @@ internal fun HudSummaryProfileCards(
                     fontSize = 11.sp,
                     color = animatedPillColor
                 )
+            } else {
+                // Quick reset pill to clear any per-game HUD override and hand control back to Auto (Smart-AI)
+                Surface(
+                    onClick = {
+                        selectedPending = "auto"
+                        onProfile("auto")
+                    },
+                    shape = RoundedCornerShape(6.dp),
+                    color = HudCard,
+                    border = BorderStroke(0.8.dp, HudBorder),
+                ) {
+                    Text(
+                        text = "Auto",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = HudMuted,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                    )
+                }
             }
         }
 

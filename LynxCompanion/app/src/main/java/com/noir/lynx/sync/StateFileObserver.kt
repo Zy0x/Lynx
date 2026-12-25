@@ -23,7 +23,7 @@ class StateFileObserver(
     private val targetFileName = File(configPath).name
 
     override fun onEvent(event: Int, path: String?) {
-        // Only react to changes on config.json itself, not other files in the dir
+        // Only react to changes on the target config file itself, not other files in the dir
         if (path != null && path == targetFileName) {
             onStateChanged()
         }

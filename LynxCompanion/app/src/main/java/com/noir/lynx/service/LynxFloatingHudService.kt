@@ -1029,7 +1029,18 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         if (::displays.isInitialized) displays.unregisterDisplayListener(displayListener)
         com.noir.lynx.feature.floating.StandaloneApps.destroy()
         scope.cancel()
-        if (::controller.isInitialized) CoroutineScope(Dispatchers.IO).launch { controller.restoreDisplay() }
+        if (::controller.isInitialized) {
+            // Wait (bounded) for session restores to commit before Process.killProcess terminates :hud
+            runCatching {
+                kotlinx.coroutines.runBlocking {
+                    kotlinx.coroutines.withTimeoutOrNull(1200L) {
+                        kotlinx.coroutines.withContext(Dispatchers.IO) {
+                            controller.restoreDisplay()
+                        }
+                    }
+                }
+            }
+        }
         LynxFreeformManager.destroy()
         view?.let {
             runCatching { windows.removeView(it) }

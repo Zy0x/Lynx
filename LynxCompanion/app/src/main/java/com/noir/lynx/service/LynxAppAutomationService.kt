@@ -741,14 +741,23 @@ class LynxAppAutomationService : Service() {
     private suspend fun handleForegroundPackage(pkg: String, pid: Int?) {
         if (pkg == packageName || pkg.startsWith("$packageName:") || com.noir.lynx.LynxApp.isAppForeground) {
             // Lynx Companion itself is currently active in foreground:
-            // Stand down watcher automation, cancel pending cooldowns, and NEVER show visual toast over the app
+            // Stand down watcher automation, restore baseline cleanly, and NEVER show visual toast over the app
             if (activeCustomPkg != null) {
                 cooldownJob?.cancel()
                 cooldownJob = null
+                val restoreTarget = baselineProfile.ifBlank { "balance" }
                 activeCustomPkg = null
                 activeCustomPid = null
+                sessionOverridePkg = null
+                sessionOverrideProfile = null
                 restoreOrStopAutoHud()
                 restoreSessionDisplay()
+                if (!isNativeDaemonHandlingProfiles() && restoreTarget != "dormant") {
+                    serviceScope.launch(Dispatchers.IO) {
+                        Shell.cmd("rm -f /dev/lynx_hud_override /data/adb/lynx/hud_override 2>/dev/null").exec()
+                        LynxRepository.setProfile(restoreTarget, caller = "watcher")
+                    }
+                }
             }
             return
         }
@@ -912,7 +921,7 @@ class LynxAppAutomationService : Service() {
                 if (!isAlive) {
                     cooldownJob?.cancel()
                     cooldownJob = null
-                    val restoreTarget = if (baselineProfile.isBlank() || baselineProfile == "dormant") "balance" else baselineProfile
+                    val restoreTarget = baselineProfile.ifBlank { "balance" }
                     Log.i(TAG, "Target app [$targetPkg] closed: immediate restoration to baseline [$restoreTarget]")
 
                     restoreOrStopAutoHud()
@@ -920,8 +929,10 @@ class LynxAppAutomationService : Service() {
                     val baseDisplayName = notificationHelper.getProfileDisplayName(restoreTarget)
                     if (!isNativeDaemonHandlingProfiles()) {
                         serviceScope.launch(Dispatchers.IO) {
-                            Shell.cmd("rm -f /dev/lynx_hud_override 2>/dev/null").exec()
-                            LynxRepository.setProfile(restoreTarget, caller = "watcher")
+                            Shell.cmd("rm -f /dev/lynx_hud_override /data/adb/lynx/hud_override 2>/dev/null").exec()
+                            if (restoreTarget != "dormant") {
+                                LynxRepository.setProfile(restoreTarget, caller = "watcher")
+                            }
                         }
                         triggerProfileFeedback(restoreTarget, "Kembali ke $baseDisplayName")
                     }
@@ -948,7 +959,7 @@ class LynxAppAutomationService : Service() {
                             }
                         }
 
-                        val restoreTarget = if (baselineProfile.isBlank() || baselineProfile == "dormant") "balance" else baselineProfile
+                        val restoreTarget = baselineProfile.ifBlank { "balance" }
                         Log.i(TAG, "Cooldown finished (${elapsed}ms), restoring baseline [$restoreTarget]")
 
                         restoreOrStopAutoHud()
@@ -956,8 +967,10 @@ class LynxAppAutomationService : Service() {
                         val baseDisplayName = notificationHelper.getProfileDisplayName(restoreTarget)
                         if (!isNativeDaemonHandlingProfiles()) {
                             serviceScope.launch(Dispatchers.IO) {
-                                Shell.cmd("rm -f /dev/lynx_hud_override 2>/dev/null").exec()
-                                LynxRepository.setProfile(restoreTarget, caller = "watcher")
+                                Shell.cmd("rm -f /dev/lynx_hud_override /data/adb/lynx/hud_override 2>/dev/null").exec()
+                                if (restoreTarget != "dormant") {
+                                    LynxRepository.setProfile(restoreTarget, caller = "watcher")
+                                }
                             }
                             triggerProfileFeedback(restoreTarget, "Kembali ke $baseDisplayName")
                         }

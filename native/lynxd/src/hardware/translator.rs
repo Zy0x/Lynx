@@ -314,11 +314,21 @@ impl HardwareTranslator {
 
             // Skip schedutil rate-limit nodes when switching into performance/powersave
             // because kernels remove `schedutil/` sysfs once governor changes away from schedutil.
+            // Conversely, when leaving `performance`/`powersave` back INTO `schedutil`/`walt`/`sugov_ext`,
+            // the tunable subdirectory does not exist yet at planning time — synthesize it so the executor
+            // applies rate limits right after phase 1 writes `scaling_governor`.
             if target_gov != "performance" && target_gov != "powersave" {
                 let is_interactive = target_gov == "interactive" || target_gov == "ondemand";
                 let go_hispeed = if is_perf_or_ext { "75" } else if is_powersave { "95" } else { "90" };
                 let timer_rate = if is_perf_or_ext { "20000" } else if is_powersave { "40000" } else { "20000" };
-                for gdir in &pol.gov_tunable_dirs {
+                let mut gdirs = pol.gov_tunable_dirs.clone();
+                if !is_interactive && matches!(target_gov, "schedutil" | "walt" | "sugov_ext") {
+                    let synthesized = pol.path.join(target_gov);
+                    if !gdirs.iter().any(|d| d == &synthesized) {
+                        gdirs.push(synthesized);
+                    }
+                }
+                for gdir in &gdirs {
                     let dir_name = gdir.file_name().and_then(|s| s.to_str()).unwrap_or("");
                     if dir_name == "interactive" {
                         if !is_interactive {
@@ -336,22 +346,41 @@ impl HardwareTranslator {
                         Self::push_op(&mut ops, "CPU", format!("Policy {} ondemand up_threshold", pol.index), gdir.join("up_threshold"), go_hispeed, false);
                         continue;
                     }
-                    Self::push_op(
-                        &mut ops,
-                        "CPU",
-                        format!("Policy {} governor up_rate_limit_us", pol.index),
-                        gdir.join("up_rate_limit_us"),
-                        up_rate,
-                        false,
-                    );
-                    Self::push_op(
-                        &mut ops,
-                        "CPU",
-                        format!("Policy {} governor down_rate_limit_us", pol.index),
-                        gdir.join("down_rate_limit_us"),
-                        down_rate,
-                        false,
-                    );
+                    if gdir.exists() {
+                        Self::push_op(
+                            &mut ops,
+                            "CPU",
+                            format!("Policy {} governor up_rate_limit_us", pol.index),
+                            gdir.join("up_rate_limit_us"),
+                            up_rate,
+                            false,
+                        );
+                        Self::push_op(
+                            &mut ops,
+                            "CPU",
+                            format!("Policy {} governor down_rate_limit_us", pol.index),
+                            gdir.join("down_rate_limit_us"),
+                            down_rate,
+                            false,
+                        );
+                    } else if matches!(dir_name, "schedutil" | "walt" | "sugov_ext") && dir_name == target_gov {
+                        ops.push(PlannedOperation {
+                            subsystem: "CPU",
+                            description: format!("Policy {} governor up_rate_limit_us", pol.index),
+                            path: gdir.join("up_rate_limit_us"),
+                            current_value: String::new(),
+                            target_value: up_rate.to_string(),
+                            critical: false,
+                        });
+                        ops.push(PlannedOperation {
+                            subsystem: "CPU",
+                            description: format!("Policy {} governor down_rate_limit_us", pol.index),
+                            path: gdir.join("down_rate_limit_us"),
+                            current_value: String::new(),
+                            target_value: down_rate.to_string(),
+                            critical: false,
+                        });
+                    }
                 }
             }
 
@@ -1148,6 +1177,7 @@ impl HardwareTranslator {
                         Self::push_op(&mut ops, "GPU", "Adreno KGSL force bus auto restore", QcomHardware::KGSL_FORCE_BUS_ON, "0", false);
                         Self::push_op(&mut ops, "GPU", "Adreno KGSL force clk auto restore", QcomHardware::KGSL_FORCE_CLK_ON, "0", false);
                         Self::push_op(&mut ops, "GPU", "Adreno KGSL force power rail auto restore", QcomHardware::KGSL_FORCE_RAIL_ON, "0", false);
+                        Self::push_op(&mut ops, "GPU", "Adreno KGSL restore active latency PMQoS", QcomHardware::KGSL_PMQOS_ACTIVE_LATENCY, "100", false);
                         Self::push_op(&mut ops, "GPU", "Adreno KGSL restore SPTP PC", QcomHardware::KGSL_SPTP_PC, "1", false);
                         Self::push_op(&mut ops, "GPU", "Adreno KGSL restore save restore", QcomHardware::KGSL_SKIPSAVERESTORE, "0", false);
                         Self::push_op(&mut ops, "GPU", "Adreno KGSL performance wake nice", QcomHardware::KGSL_WAKE_NICE, "-10", false);

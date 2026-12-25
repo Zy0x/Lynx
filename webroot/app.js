@@ -261,7 +261,25 @@ async function updateStateKey(key, value, isString = false) {
     if (res.errno === 0) {
         logToConsole(`Set ${key} = ${value} success`, 'success');
         if (key.startsWith('charging.')) {
-            await execCmd(`${LYNXD} charging apply >/dev/null 2>&1`);
+            if (key === 'charging.bypass_enabled') {
+                if (value === true || value === 'true') {
+                    await execCmd(`${LYNXD} charging bypass >/dev/null 2>&1`);
+                } else {
+                    await execCmd(`${LYNXD} charging apply >/dev/null 2>&1`);
+                }
+            } else {
+                await execCmd(`${LYNXD} charging apply >/dev/null 2>&1`);
+            }
+        } else if (key === 'thermal.full_bypass' || key === 'thermal.custom_temp_limit_c') {
+            const tMode = (key === 'thermal.full_bypass' && (value === true || value === 'true')) ? 'extreme' : 'stable';
+            await execCmd(`${LYNXD} thermal mode ${tMode} >/dev/null 2>&1`);
+        } else if (key === 'memory.swappiness') {
+            await execCmd(`${LYNXD} memory vm-set swappiness "${value}" >/dev/null 2>&1`);
+        } else if (key === 'memory.zram_size_mb') {
+            await execCmd(`${LYNXD} memory zram-set "${value}" >/dev/null 2>&1`);
+        } else if (key === 'network.wifi_ping_stabilizer') {
+            const nMode = (value === true || value === 'true') ? 'gaming' : 'oem';
+            await execCmd(`${LYNXD} network preset ${nMode} >/dev/null 2>&1`);
         }
     } else {
         logToConsole(`Failed setting ${key}: ${res.stderr}`, 'error');
@@ -306,22 +324,41 @@ async function applyAdbPort() {
     await syncState();
 }
 
+// Hoisted helper so both pollTelemetry() and pollGpuInfo() can call it safely
+function formatWebGpuGovLabel(g, vendor) {
+    if (!g) return '';
+    const clean = g.trim();
+    if (clean.startsWith('ged_mode_')) {
+        const m = clean.replace('ged_mode_', '');
+        return `GED Mode ${m} (dvfs_loading_mode)`;
+    }
+    const isMtk = (vendor && (vendor.toLowerCase().includes('mali') || vendor.toLowerCase().includes('mediatek'))) || ['0','1','2'].includes(clean);
+    if (isMtk && ['0','1','2'].includes(clean)) {
+        return `GED Mode ${clean} (dvfs_loading_mode)`;
+    }
+    return clean;
+}
+
 // 5. User Interaction Handlers
 async function setProfile(profile) {
     if (profile === 'extreme') {
         const confirmExtreme = confirm("PERINGATAN MODE EXTREME:\nMode ini membuka batas termal dan mengunci frekuensi CPU/GPU 100%. Disarankan menggunakan cooler pendingin eksternal untuk menjaga suhu silikon SoC. Lanjutkan?");
         if (!confirmExtreme) return;
     }
-    if (profile === 'auto') {
-        await execCmd(`${LYNXD} daemon status >/dev/null 2>&1 || nohup ${LYNXD} daemon run >/dev/null 2>&1 &`);
-    } else if (profile === 'dormant') {
+    const mapped = profile === 'high' ? 'performance' : profile === 'aggressive' ? 'extreme' : profile;
+    const baseline = mapped === 'auto' ? 'balance' : mapped;
+    await updateStateKey('active_profile', mapped, true);
+    await updateStateKey('baseline_profile', baseline, true);
+    await updateStateKey('kernel_profile_id', mapped, true);
+    await updateStateKey('profile_overrides', '', true);
+    await updateStateKey('setup_pending', 'false');
+    if (mapped === 'auto') {
+        await execCmd(`${LYNXD} daemon status >/dev/null 2>&1 || nohup ${LYNXD} daemon run </dev/null >/dev/null 2>&1 &`);
+    } else if (mapped === 'dormant') {
         await execCmd(`${LYNXD} daemon stop >/dev/null 2>&1; ${LYNXD} profile revert`);
     } else {
-        const mapped = profile === 'high' ? 'performance' : profile === 'aggressive' ? 'extreme' : profile;
         await execCmd(`${LYNXD} profile apply "${mapped}"`);
     }
-    await updateStateKey('active_profile', profile, true);
-    await updateStateKey('setup_pending', 'false');
     pollNativeStatus();
 }
 
@@ -390,20 +427,6 @@ async function pollTelemetry() {
                     }
                 });
             }
-
-function formatWebGpuGovLabel(g, vendor) {
-    if (!g) return '';
-    const clean = g.trim();
-    if (clean.startsWith('ged_mode_')) {
-        const m = clean.replace('ged_mode_', '');
-        return `GED Mode ${m} (dvfs_loading_mode)`;
-    }
-    const isMtk = (vendor && (vendor.toLowerCase().includes('mali') || vendor.toLowerCase().includes('mediatek'))) || ['0','1','2'].includes(clean);
-    if (isMtk && ['0','1','2'].includes(clean)) {
-        return `GED Mode ${clean} (dvfs_loading_mode)`;
-    }
-    return clean;
-}
 
             const govSel = document.getElementById('web-gpu-gov-select');
             if (govSel && data.gpu_avail_govs && data.gpu_avail_govs.length > 0) {

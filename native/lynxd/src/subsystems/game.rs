@@ -1025,7 +1025,7 @@ impl GameController {
         Self::write_opt(MtkHardware::GED_GX_BOOST_ON, "0");
         Self::write_opt(MtkHardware::GED_GX_FORCE_CPU_BOOST, "0");
         Self::write_opt(MtkHardware::GED_FB_DVFS_THRESHOLD, "80");
-        Self::write_opt(MtkHardware::GED_BOOST_AMP, "3");
+        Self::write_opt(MtkHardware::GED_BOOST_AMP, "0");
         Self::write_opt(MtkHardware::GED_BOOST_EXTRA, "0");
         Self::write_opt(MtkHardware::GED_GPU_IDLE, "100");
         Self::write_opt(MtkHardware::GED_MONITOR_3D_FENCE_DISABLE, "0");
@@ -1100,6 +1100,12 @@ impl GameController {
                     if let Some(nr) = params.nr_requests {
                         Self::write_opt(dev.queue_path.join("nr_requests"), nr.to_string());
                     }
+                    if let Some(msk) = params.max_sectors_kb {
+                        Self::write_opt(dev.queue_path.join("max_sectors_kb"), msk.to_string());
+                    }
+                    let target_iostats = if dev.name.starts_with("zram") { "0" } else { "1" };
+                    Self::write_opt(dev.queue_path.join("iostats"), target_iostats);
+                    Self::write_opt(dev.queue_path.join("rq_affinity"), params.rq_affinity.to_string());
                 }
             }
         }
@@ -1135,13 +1141,16 @@ impl GameController {
         let _ = fs::remove_file("/dev/lynx_orig_game_swappiness");
         crate::subsystems::MemoryController::sync_swappiness_controls(restored_swap);
         if Path::new("/sys/kernel/mm/lru_gen/min_ttl_ms").exists() {
-            Self::write_opt("/sys/kernel/mm/lru_gen/min_ttl_ms", "0");
+            Self::write_opt("/sys/kernel/mm/lru_gen/min_ttl_ms", "1000");
         }
         Self::write_opt("/proc/sys/vm/min_free_kbytes", eff_min_free.to_string());
-        if let Some((bg_b, fg_b)) = tier.dirty_bytes_caps("balance") {
+        let has_dirty_bytes_caps = if let Some((bg_b, fg_b)) = tier.dirty_bytes_caps("balance") {
             Self::write_opt("/proc/sys/vm/dirty_background_bytes", bg_b.to_string());
             Self::write_opt("/proc/sys/vm/dirty_bytes", fg_b.to_string());
-        }
+            true
+        } else {
+            false
+        };
         Self::write_opt("/proc/sys/vm/stat_interval", "1");
         Self::write_opt("/proc/sys/vm/extra_free_kbytes", vm.extra_free_kbytes.to_string());
         Self::write_opt("/proc/sys/vm/watermark_scale_factor", vm.watermark_scale_factor.to_string());
@@ -1213,10 +1222,16 @@ impl GameController {
         }
         Self::write_opt("/proc/sys/vm/dirty_writeback_centisecs", vm.dirty_writeback_cs.to_string());
         Self::write_opt("/proc/sys/vm/dirty_expire_centisecs", vm.dirty_expire_cs.to_string());
-        Self::write_opt("/proc/sys/vm/dirty_background_ratio", vm.dirty_background_ratio.to_string());
-        Self::write_opt("/proc/sys/vm/dirty_ratio", vm.dirty_ratio.to_string());
-        Self::write_opt("/sys/module/page_writeback/parameters/dirty_background_ratio", vm.dirty_background_ratio.to_string());
-        Self::write_opt("/sys/module/page_writeback/parameters/vm_dirty_ratio", vm.dirty_ratio.to_string());
+        // Only write dirty ratios when dirty_bytes caps weren't applied — writing ratios zeroes byte caps in Linux!
+        if !has_dirty_bytes_caps {
+            Self::write_opt("/proc/sys/vm/dirty_background_ratio", vm.dirty_background_ratio.to_string());
+            Self::write_opt("/proc/sys/vm/dirty_ratio", vm.dirty_ratio.to_string());
+            Self::write_opt("/sys/module/page_writeback/parameters/dirty_background_ratio", vm.dirty_background_ratio.to_string());
+            Self::write_opt("/sys/module/page_writeback/parameters/vm_dirty_ratio", vm.dirty_ratio.to_string());
+        }
+        // Reset boost_upper_bound if supported by FPSGO/FBT
+        Self::write_opt("/sys/kernel/fpsgo/fbt/boost_upper_bound", "0");
+        Self::write_opt("/sys/module/fbt_cpu/parameters/boost_upper_bound", "0");
 
         // 8. Remove Active Game Flag & reset adaptive pacing state
         let _ = fs::remove_file("/dev/lynx_active_game");
@@ -1230,8 +1245,11 @@ impl GameController {
         THERMAL_STEP_ACTIVE.store(false, std::sync::atomic::Ordering::Relaxed);
         ADAPTIVE_LAST_FLOOR_PCT.store(0, std::sync::atomic::Ordering::Relaxed);
 
-        // 9. Restore Dynamic Balanced Network & Standard Wi-Fi Power Save
-        crate::subsystems::NetworkController::apply_balance();
+        // 9. Restore Network only when active profile isn't powersave/extreme (respect active profile buffers)
+        let active_prof_now = ConfigStore::get("active_profile").unwrap_or_default().to_ascii_lowercase();
+        if !matches!(active_prof_now.as_str(), "powersave" | "battery" | "extreme" | "dormant") {
+            crate::subsystems::NetworkController::apply_balance();
+        }
 
         // 10. Drain any deferred AOT game compilations safely in the background now that gameplay ended
         Self::drain_deferred_aot_packages();
@@ -1891,9 +1909,11 @@ impl GameController {
                     let (target_mask, target_nice) = if is_kswapd {
                         (kswapd_mask, Some(kswapd_nice))
                     } else if is_kcompactd {
-                        (little_mask, Some(-10))
-                    } else {
+                        if gaming { (little_mask, Some(-10)) } else { (topo.all_mask.max(little_mask), Some(0)) }
+                    } else if gaming {
                         (little_mask, None)
+                    } else {
+                        (topo.all_mask.max(little_mask), None)
                     };
                     if target_mask == 0 {
                         continue;

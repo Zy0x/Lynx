@@ -902,7 +902,20 @@ impl DisplayController {
         is_screen_on: bool,
         is_multitask: bool,
     ) {
-        if !is_screen_on || !Self::has_multi_hz() {
+        if !is_screen_on || active_profile == "dormant" {
+            return;
+        }
+        let is_actual_game_single_hz = fg_app
+            .map(|a| a.category == AppCategory::Game || a.category == AppCategory::Benchmark)
+            .unwrap_or(false);
+        if !Self::has_multi_hz() {
+            // Single-Hz (60 Hz) panels still need /proc/nvt_game_mode reset when leaving a game or entering powersave!
+            let want_nvt_game = active_profile != "powersave"
+                && (active_profile == "performance" || active_profile == "extreme" || is_actual_game_single_hz);
+            if Path::new("/proc/nvt_game_mode").exists() {
+                let target = if want_nvt_game { "1" } else { "0" };
+                let _ = SysfsWriter::write("/proc/nvt_game_mode", target, WriteMode::Direct);
+            }
             return;
         }
 
@@ -970,9 +983,10 @@ impl DisplayController {
         let is_actual_game_app = fg_app
             .map(|a| a.category == AppCategory::Game || a.category == AppCategory::Benchmark)
             .unwrap_or(false);
-        let is_game = active_profile == "performance"
-            || active_profile == "extreme"
-            || is_actual_game_app;
+        let is_game = active_profile != "powersave"
+            && (active_profile == "performance"
+                || active_profile == "extreme"
+                || is_actual_game_app);
 
         let is_media = fg_app.map(|a| a.category == AppCategory::Media).unwrap_or(false);
         let is_social_feed = is_media

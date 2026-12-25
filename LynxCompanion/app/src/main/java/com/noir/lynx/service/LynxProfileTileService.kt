@@ -32,8 +32,9 @@ class LynxProfileTileService : TileService() {
             val state = LynxRepository.readState()
             val nextProfile = when (state.activeProfile.lowercase()) {
                 "balance", "dormant" -> "performance"
-                "performance" -> "extreme"
-                "extreme" -> "powersave"
+                "performance" -> "powersave"
+                // Never jump silently into unrestricted 'extreme' from QS Tile without disclaimer confirmation
+                "extreme" -> "balance"
                 else -> "balance"
             }
             LynxRepository.setProfile(nextProfile)

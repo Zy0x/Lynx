@@ -349,8 +349,11 @@ internal object LynxAppStateRepository {
         } else null
         val effectiveProfile = customProfile?.baseProfile ?: profile
 
-        // Clear locks when leaving extreme mode so cluster frequencies can scale dynamically
-        if (effectiveProfile != "extreme") {
+        val isManualSelection = caller != "watcher" && caller != "automation"
+
+        // Clear manual CPU cluster locks only on explicit user profile changes away from extreme
+        // (transient watcher boosts must never silently wipe user's locked cluster bounds).
+        if (isManualSelection && effectiveProfile != "extreme") {
             LynxRepository.lockedClusterBounds.clear()
             for (cid in 0..15) {
                 LynxRepository.explicitlyUnlockedClusters.add(cid)
@@ -358,25 +361,22 @@ internal object LynxAppStateRepository {
             Shell.cmd("chmod 644 /sys/devices/system/cpu/cpufreq/policy*/scaling_min_freq /sys/devices/system/cpu/cpufreq/policy*/scaling_max_freq 2>/dev/null").exec()
         }
 
-        // User selections from Dashboard, Quick Settings, and the floating HUD all
-        // select the master profile and clear scoped subpage overrides. Watcher and
-        // automation selections are transient and must preserve the user's baseline.
-        val isManualSelection = caller != "watcher" && caller != "automation"
-
         if (!isManualSelection) {
             // FAST PATH: Transient automation / per-app game boost (<15ms).
             // Completely bypasses slow eMMC disk writes, JSON serialization, and state fsyncs!
-            val lynxdPath = getLynxdBinaryPath() ?: LYNXD_PATH
-            val fastCmd = "echo '$profile' > /data/adb/lynx/active_profile 2>/dev/null; setprop lynx.mode '$profile' 2>/dev/null; rm -f /dev/lynx_mode.lock 2>/dev/null; '$lynxdPath' profile apply '$profile' --transient --silent 2>/dev/null"
-            Shell.cmd(fastCmd).exec()
-            LynxRepository.lastActiveProfile = effectiveProfile
-            com.noir.lynx.core.sync.LynxProfileSyncBus.broadcastProfileChange(
-                com.noir.lynx.LynxApp.instance,
-                effectiveProfile,
-                caller
-            )
-            com.noir.lynx.service.LynxAppAutomationService.notifyProfileChanged(effectiveProfile, false)
-            return@withContext true
+            val lynxdPath = getLynxdBinaryPath() ?: return@withContext false
+            val fastCmd = "echo '$effectiveProfile' > /data/adb/lynx/active_profile 2>/dev/null; setprop lynx.mode '$effectiveProfile' 2>/dev/null; rm -f /dev/lynx_mode.lock 2>/dev/null; '$lynxdPath' profile apply '$profile' --transient --silent 2>/dev/null"
+            val ok = Shell.cmd(fastCmd).exec().isSuccess
+            if (ok) {
+                LynxRepository.lastActiveProfile = effectiveProfile
+                com.noir.lynx.core.sync.LynxProfileSyncBus.broadcastProfileChange(
+                    com.noir.lynx.LynxApp.instance,
+                    effectiveProfile,
+                    caller
+                )
+                com.noir.lynx.service.LynxAppAutomationService.notifyProfileChanged(effectiveProfile, false)
+            }
+            return@withContext ok
         }
 
         val lynxdPath = getLynxdBinaryPath()
@@ -384,11 +384,11 @@ internal object LynxAppStateRepository {
         LynxRepository.lastActiveProfile = effectiveProfile
 
         val isGameSessionOverride = caller == "hud_game"
-        val targetBaseline = if (profile == "auto") "balance" else profile
+        val targetBaseline = if (effectiveProfile == "auto") "balance" else effectiveProfile
         val baselineCmd = if (!isGameSessionOverride) "echo '$targetBaseline' > /data/adb/lynx/baseline_profile 2>/dev/null; " else ""
 
         val applyCmd = if (lynxdPath != null) {
-            when (profile) {
+            when (effectiveProfile) {
                 "auto" -> "pgrep -f 'lynxd daemon run' >/dev/null 2>&1 || nohup '$lynxdPath' daemon run </dev/null >/dev/null 2>&1 &"
                 "dormant" -> "rm -f /dev/lynx_mode.lock 2>/dev/null; '$lynxdPath' profile revert"
                 else -> "rm -f /dev/lynx_mode.lock 2>/dev/null; '$lynxdPath' profile apply '$profile'${if (isGameSessionOverride) " --transient" else ""}"
@@ -397,14 +397,14 @@ internal object LynxAppStateRepository {
 
         val batchSetup = buildString {
             append("mkdir -p /data/adb/lynx 2>/dev/null; ")
-            append("echo '$profile' > /data/adb/lynx/active_profile 2>/dev/null; ")
+            append("echo '$effectiveProfile' > /data/adb/lynx/active_profile 2>/dev/null; ")
             if (baselineCmd.isNotBlank()) append(baselineCmd)
-            append("setprop lynx.mode '$profile' 2>/dev/null; ")
+            append("setprop lynx.mode '$effectiveProfile' 2>/dev/null; ")
             if (lynxdPath != null) {
                 if (isGameSessionOverride) {
-                    append("'$safeLynxd' state set active_profile='$profile' 2>/dev/null; ")
+                    append("'$safeLynxd' state set active_profile='$effectiveProfile' 2>/dev/null; ")
                 } else {
-                    append("'$safeLynxd' state set active_profile='$profile' kernel_profile_id='$profile' baseline_profile='$targetBaseline' profile_overrides='' 2>/dev/null; ")
+                    append("'$safeLynxd' state set active_profile='$effectiveProfile' kernel_profile_id='$profile' baseline_profile='$targetBaseline' profile_overrides='' 2>/dev/null; ")
                 }
             }
             if (applyCmd.isNotBlank()) {

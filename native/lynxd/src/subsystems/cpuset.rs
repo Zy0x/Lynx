@@ -160,6 +160,7 @@ impl CpusetController {
                 Self::write_cpuset_group("background", &min_bg_mask);
                 Self::write_cpuset_group("system-background", &bg_mask);
                 Self::write_cpuset_group("restricted", &min_bg_mask);
+                Self::write_cpuset_group("dex2oat", &min_bg_mask);
                 format!(
                     "Cpuset Gaming preset applied (top-app/fg: 0-{}, sys-bg: {}, bg: {}).",
                     max_core, bg_mask, min_bg_mask
@@ -172,9 +173,11 @@ impl CpusetController {
                 let all_mask = format!("0-{}", max_core);
                 Self::write_cpuset_group("top-app", &all_mask);
                 Self::write_cpuset_group("foreground", &little_mask);
+                Self::write_cpuset_group("foreground_window", &little_mask);
                 Self::write_cpuset_group("background", &min_bg_mask);
                 Self::write_cpuset_group("system-background", &min_bg_mask);
                 Self::write_cpuset_group("restricted", &min_bg_mask);
+                Self::write_cpuset_group("dex2oat", &solo_bg_mask);
                 format!("Cpuset Battery preset applied (top-app: {}, fg: {}).", all_mask, little_mask)
             }
 
