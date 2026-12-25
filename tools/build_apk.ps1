@@ -9,7 +9,11 @@ param(
 $ErrorActionPreference = "Stop"
 
 # Rule 17: Shared Toolchain, Build Cache & Disposable Temp Root under F:\Dev\
-if (Test-Path "F:\Dev\toolchains\jdk-17") {
+# Unified Latest Build JDK: Temurin 25 LTS (fallback to jdk-17 if absent)
+if (Test-Path "F:\Dev\toolchains\jdk-25") {
+    $env:JAVA_HOME = "F:\Dev\toolchains\jdk-25"
+    $env:PATH = "F:\Dev\toolchains\jdk-25\bin;" + $env:PATH
+} elseif (Test-Path "F:\Dev\toolchains\jdk-17") {
     $env:JAVA_HOME = "F:\Dev\toolchains\jdk-17"
     $env:PATH = "F:\Dev\toolchains\jdk-17\bin;" + $env:PATH
 }
@@ -47,7 +51,7 @@ $buildOptions = @("--no-daemon", "--no-configuration-cache", "--max-workers=1")
 if ($DisableBuildCache) { $buildOptions += "--no-build-cache" }
 if ($SkipRust) { $buildOptions += @("-x", ":app:buildHudCollector") }
 $unitTasks = @()
-if ($RunUnitTests) { $unitTasks += (":app:test" + $Variant + "UnitTest") }
+if ($RunUnitTests) { $unitTasks += ":app:testDebugUnitTest" }
 
 try {
     if ($Variant -eq "Debug") {

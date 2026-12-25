@@ -288,7 +288,7 @@ fun DeviceInfoHubScreen(
         } else {
             HorizontalPager(
                 state = pagerState,
-                beyondBoundsPageCount = 1,
+                beyondViewportPageCount = 1,
                 key = { tabs[it].name },
                 modifier = Modifier.fillMaxSize()
             ) { pageIndex ->

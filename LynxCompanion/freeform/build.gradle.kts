@@ -1,12 +1,15 @@
 plugins {
-    id("com.android.library")
-    id("org.jetbrains.kotlin.android")
+    alias(libs.plugins.android.library)
 }
 
 android {
     namespace = "com.noir.lynx.freeform"
     resourcePrefix = "lynx_freeform_"
-    compileSdk = 34
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
     defaultConfig {
         minSdk = 26
         consumerProguardFiles("consumer-rules.pro")
@@ -16,14 +19,13 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
 }
 
 dependencies {
-    implementation("androidx.annotation:annotation:1.7.1")
-    api("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
-    implementation("com.github.topjohnwu.libsu:service:5.2.2")
-    testImplementation("junit:junit:4.13.2")
+    implementation(libs.androidx.annotation)
+    api(libs.kotlinx.coroutines.android)
+    implementation(libs.libsu.service)
+    testImplementation(libs.junit)
 }
 
 tasks.withType<Test>().configureEach {

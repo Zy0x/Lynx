@@ -4,7 +4,11 @@ plugins {
 
 android {
     namespace = "de.robv.android.xposed"
-    compileSdk = 34
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
     defaultConfig {
         minSdk = 26
     }

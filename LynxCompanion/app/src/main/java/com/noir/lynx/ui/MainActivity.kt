@@ -15,8 +15,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.input.pointer.util.VelocityTrackerAddPointsFix
 import com.noir.lynx.core.locale.AppLocale
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -46,7 +44,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.LocalOverscrollConfiguration
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -119,14 +117,8 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: LynxViewModel by viewModels()
 
-    @OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        // Compose 1.6.1 defaults to legacy relative-coordinate velocity tracking.
-        // Use original MotionEvent coordinates and exclude ACTION_UP samples so
-        // batched physical touch events cannot inherit movement of the scroll target.
-        VelocityTrackerAddPointsFix = true
 
         // Enable standard Android Edge-to-Edge with transparent dark system bars
         enableEdgeToEdge(
@@ -165,7 +157,7 @@ class MainActivity : ComponentActivity() {
             }
             @OptIn(ExperimentalFoundationApi::class)
             CompositionLocalProvider(
-                LocalOverscrollConfiguration provides null
+                LocalOverscrollFactory provides null
             ) {
                 LynxTheme(
                     accentKey = uiState.selectedAccent,

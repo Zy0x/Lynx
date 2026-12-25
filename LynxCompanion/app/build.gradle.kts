@@ -1,8 +1,8 @@
 import java.security.MessageDigest
 
 plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
 }
 
 val repoRootDir = rootProject.projectDir.resolve("..")
@@ -32,7 +32,7 @@ fun sha256HexFile(f: java.io.File): String {
     return md.digest().joinToString("") { "%02x".format(it) }
 }
 
-val syncModuleAssets by tasks.registering {
+val syncModuleAssets = tasks.register("syncModuleAssets") {
     val outRoot = layout.buildDirectory.dir("generated/moduleAssets")
     val includeDirs = listOf("META-INF", "addon", "core", "platforms", "system", "webroot", "zygisk")
     val includeFiles = listOf(
@@ -120,7 +120,7 @@ val syncModuleAssets by tasks.registering {
     }
 }
 
-val buildHudCollector by tasks.registering(Exec::class) {
+val buildHudCollector = tasks.register<Exec>("buildHudCollector") {
     val nativeRoot = rootProject.projectDir.resolve("../native/lynxd")
     workingDir(nativeRoot)
     inputs.dir(nativeRoot.resolve("src"))
@@ -154,7 +154,11 @@ tasks.named("preBuild").configure {
 
 android {
     namespace = "com.noir.lynx"
-    compileSdk = 34
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "com.noir.lynx"
@@ -210,22 +214,18 @@ android {
             signingConfig = signingConfigs.getByName("lynxKey")
         }
     }
-    sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/hudJni"))
-    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/moduleAssets"))
+    val hudJniDir = layout.buildDirectory.dir("generated/hudJni").get().asFile
+    val moduleAssetsDir = layout.buildDirectory.dir("generated/moduleAssets").get().asFile
+    sourceSets.getByName("main").jniLibs.directories.add(hudJniDir.absolutePath)
+    sourceSets.getByName("main").assets.directories.add(moduleAssetsDir.absolutePath)
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-    }
-    kotlinOptions {
-        jvmTarget = "17"
     }
     buildFeatures {
         aidl = true
         compose = true
         buildConfig = true
-    }
-    composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.8"
     }
     packaging {
         jniLibs {
@@ -244,37 +244,36 @@ android {
 
 dependencies {
     implementation(project(":freeform"))
-    implementation("androidx.core:core-ktx:1.12.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.7.0")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.7.0")
-    implementation("androidx.activity:activity-compose:1.8.2")
-    implementation(platform("androidx.compose:compose-bom:2024.02.00"))
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-graphics")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.compose.animation:animation")
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.activity.compose)
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.graphics)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material.icons.extended)
+    implementation(libs.androidx.compose.animation)
 
     // Coroutines for async state management
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
+    implementation(libs.kotlinx.coroutines.android)
 
     // DataStore for local preferences
-    implementation("androidx.datastore:datastore-preferences:1.0.0")
+    implementation(libs.androidx.datastore.preferences)
 
     // TopJohnWu LibSU - Universal Root Bridge (Magisk, KernelSU, APatch)
-    implementation("com.github.topjohnwu.libsu:core:5.2.2")
-    implementation("com.github.topjohnwu.libsu:io:5.2.2")
+    implementation(libs.libsu.core)
 
     // JSON parsing (lightweight)
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
+    implementation(libs.kotlinx.serialization.json)
 
-    debugImplementation("androidx.compose.ui:ui-tooling")
-    debugImplementation("androidx.compose.ui:ui-test-manifest")
-    testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20240303")
-    androidTestImplementation(platform("androidx.compose:compose-bom:2024.02.00"))
-    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
-    androidTestImplementation("androidx.test:runner:1.5.2")
-    androidTestImplementation("androidx.test.ext:junit:1.1.5")
+    debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+    testImplementation(libs.junit)
+    testImplementation(libs.org.json)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
 }

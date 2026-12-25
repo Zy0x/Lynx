@@ -4,7 +4,11 @@ plugins {
 
 android {
     namespace = "com.noir.lynx.tiktokfix"
-    compileSdk = 34
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "com.noir.lynx.tiktokfix"

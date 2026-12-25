@@ -243,21 +243,22 @@ object SocAndMemoryProbe {
         val apps = try {
             @Suppress("DEPRECATION")
             val pkgs = pm.getInstalledPackages(PackageManager.GET_PERMISSIONS)
-            val userCount = pkgs.count { (it.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) == 0 }
+            val userCount = pkgs.count { ((it.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_SYSTEM) == 0 }
             val sysCount = pkgs.size - userCount
-            val list = pkgs.sortedBy { it.applicationInfo.loadLabel(pm).toString().lowercase(Locale.US) }
-                .map { pkg ->
-                    val isSys = (pkg.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-                    val label = pkg.applicationInfo.loadLabel(pm).toString()
-                    val targetSdk = pkg.applicationInfo.targetSdkVersion
-                    val minSdk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) pkg.applicationInfo.minSdkVersion else 0
+            val list = pkgs.sortedBy { it.applicationInfo?.loadLabel(pm)?.toString()?.lowercase(Locale.US) ?: it.packageName }
+                .mapNotNull { pkg ->
+                    val appInfo = pkg.applicationInfo ?: return@mapNotNull null
+                    val isSys = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                    val label = appInfo.loadLabel(pm).toString()
+                    val targetSdk = appInfo.targetSdkVersion
+                    val minSdk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) appInfo.minSdkVersion else 0
                     val perms = pkg.requestedPermissions?.size ?: 0
                     val apkBytes = try {
-                        val baseSize = pkg.applicationInfo.sourceDir?.let { File(it).length() } ?: 0L
-                        val splitSize = pkg.applicationInfo.splitSourceDirs?.sumOf { File(it).length() } ?: 0L
+                        val baseSize = appInfo.sourceDir?.let { File(it).length() } ?: 0L
+                        val splitSize = appInfo.splitSourceDirs?.sumOf { File(it).length() } ?: 0L
                         baseSize + splitSize
                     } catch (_: Throwable) { 0L }
-                    val splitCount = pkg.applicationInfo.splitSourceDirs?.size ?: 0
+                    val splitCount = appInfo.splitSourceDirs?.size ?: 0
                     val installer = try {
                         val src = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                             pm.getInstallSourceInfo(pkg.packageName).installingPackageName

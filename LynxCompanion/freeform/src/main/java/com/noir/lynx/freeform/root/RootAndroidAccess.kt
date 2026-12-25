@@ -33,7 +33,7 @@ internal class RootAndroidAccess(context: Context) {
                 Boolean::class.javaPrimitiveType -> false
                 else -> error("Unsupported getTasks signature")
             }
-        }.toTypedArray()
+        }.toTypedArray<Any>()
         @Suppress("UNCHECKED_CAST")
         return (method.invoke(atm, *args) as List<ActivityManager.RunningTaskInfo>).filter {
             val taskDisplayId = runCatching {
