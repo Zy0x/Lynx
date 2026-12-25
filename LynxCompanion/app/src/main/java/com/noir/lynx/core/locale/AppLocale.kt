@@ -83,6 +83,21 @@ object AppLocale {
         )
     }
 
+    fun profileBadgeLabel(context: Context, profile: String): String {
+        val normalized = profile.trim().lowercase(Locale.ROOT)
+        val sourceIdLabel = when (normalized) {
+            "powersave", "battery", "hemat" -> "Hemat"
+            "balance", "balanced", "seimbang" -> "Seimbang"
+            "performance", "gaming", "performa" -> "Performa"
+            "extreme", "ekstrem" -> "Ekstrem"
+            "auto", "ai", "otomatis" -> "Otomatis"
+            "dormant", "standby", "siaga" -> "Siaga"
+            else -> return profile.uppercase(Locale.ROOT)
+        }
+        val locale = wrap(context).resources.configuration.locales[0] ?: Locale.getDefault()
+        return localizeUiText(context, sourceIdLabel).uppercase(locale)
+    }
+
     fun wrap(context: Context): Context {
         val languageTag = selected(context)
         if (languageTag == SYSTEM) {

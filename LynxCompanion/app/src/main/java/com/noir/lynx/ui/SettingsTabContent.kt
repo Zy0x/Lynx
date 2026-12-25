@@ -297,15 +297,21 @@ fun SettingsTabContent(
                                     .background(if (daemonRunning) SemanticSafe else SemanticDanger)
                             )
                             Column(Modifier.weight(1f)) {
+                                val isStandaloneDaemon = liveDaemonStatus?.modifier.equals("Standalone", ignoreCase = true) ||
+                                    liveDaemonStatus?.statusText.equals("standalone", ignoreCase = true)
                                 Text(
-                                    text = if (daemonRunning) "Daemon lynxd Aktif" else "Daemon lynxd Tidak Berjalan",
+                                    text = when {
+                                        daemonRunning && isStandaloneDaemon -> "Daemon lynxd Aktif (Standalone)"
+                                        daemonRunning -> "Daemon lynxd Aktif"
+                                        else -> "Daemon lynxd Tidak Berjalan"
+                                    },
                                     color = TextPrimary,
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
                                     text = if (daemonRunning && daemonPid > 0) {
-                                        "PID $daemonPid • Profil: ${liveDaemonStatus?.activeProfile ?: uiState.state.activeProfile}"
+                                        "PID $daemonPid • Profil: ${AppLocale.profileBadgeLabel(context, liveDaemonStatus?.activeProfile ?: uiState.state.activeProfile)}"
                                     } else {
                                         "Ketuk Mulai Ulang untuk menghidupkan layanan adaptif"
                                     },

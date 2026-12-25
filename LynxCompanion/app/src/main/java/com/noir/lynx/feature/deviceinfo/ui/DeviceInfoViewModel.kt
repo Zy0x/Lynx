@@ -43,32 +43,53 @@ class DeviceInfoViewModel : ViewModel() {
     private var activeTriggerListener: TriggerEventListener? = null
     private var activeTriggerSensor: Sensor? = null
     private var prefetchJob: Job? = null
+    private var fastPrefetchJob: Job? = null
 
     /**
-     * Silently warms all remaining hardware tabs in the background after the active tab renders,
-     * so switching tabs feels instantaneous (0ms, zero loading spinner).
+     * Silently warms all remaining hardware tabs in two lanes:
+     * - Fast non-root lane (Display/Media, Battery, Camera/Sensors/Conn, Apps) runs immediately in parallel.
+     * - Root lane (System, SoC/GPU, Memory, Partitions, Drivers) yields to whichever tab the user selects next.
      * NEVER touches Play Integrity / KeyStore Attestation (strictly on-demand!).
      */
     fun startBackgroundPrefetch(context: Context) {
-        if (prefetchJob?.isActive == true) return
         val appCtx = context.applicationContext
-        prefetchJob = viewModelScope.launch(Dispatchers.IO) {
-            delay(180L)
-            val order = listOf(
-                DeviceInfoTab.SYSTEM,
-                DeviceInfoTab.SOC_GPU,
-                DeviceInfoTab.MEMORY,
-                DeviceInfoTab.PARTITIONS,
-                DeviceInfoTab.DRIVERS,
-                DeviceInfoTab.DISPLAY_MEDIA,
-                DeviceInfoTab.BATTERY,
-                DeviceInfoTab.CAMERA_NET
-            )
-            for (tab in order) {
-                val snap = _uiState.value
-                if (tab in snap.loadedTabs || tab in snap.loadingTabs) continue
-                loadTabSync(appCtx, tab)
-                yield()
+        if (fastPrefetchJob?.isActive != true) {
+            fastPrefetchJob = viewModelScope.launch(Dispatchers.IO) {
+                delay(120L)
+                val fastOrder = listOf(
+                    DeviceInfoTab.DISPLAY_MEDIA,
+                    DeviceInfoTab.BATTERY,
+                    DeviceInfoTab.CAMERA_NET,
+                    DeviceInfoTab.APPS
+                )
+                for (tab in fastOrder) {
+                    val snap = _uiState.value
+                    if (tab in snap.loadedTabs || tab in snap.loadingTabs) continue
+                    loadTabSync(appCtx, tab)
+                    yield()
+                }
+            }
+        }
+        if (prefetchJob?.isActive != true) {
+            prefetchJob = viewModelScope.launch(Dispatchers.IO) {
+                delay(180L)
+                val rootOrder = listOf(
+                    DeviceInfoTab.SYSTEM,
+                    DeviceInfoTab.SOC_GPU,
+                    DeviceInfoTab.MEMORY,
+                    DeviceInfoTab.PARTITIONS,
+                    DeviceInfoTab.DRIVERS
+                )
+                while (true) {
+                    val snap = _uiState.value
+                    val active = snap.selectedTab
+                    val nextTab = when {
+                        active in rootOrder && active !in snap.loadedTabs && active !in snap.loadingTabs -> active
+                        else -> rootOrder.firstOrNull { it !in snap.loadedTabs && it !in snap.loadingTabs }
+                    } ?: break
+                    loadTabSync(appCtx, nextTab)
+                    yield()
+                }
             }
         }
     }

@@ -364,7 +364,10 @@ private fun LiveBenchmarkStudioHeroCard(
                     border = BorderStroke(0.8.dp, BorderSubtle)
                 ) {
                     Text(
-                        text = uiState.state.activeProfile.uppercase(),
+                        text = com.noir.lynx.core.locale.AppLocale.profileBadgeLabel(
+                            androidx.compose.ui.platform.LocalContext.current,
+                            uiState.state.activeProfile
+                        ),
                         color = TextSecondary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,

@@ -176,6 +176,10 @@ private val BUILTIN_ADDON_CATALOG = listOf(
 
 internal fun addonModuleCount(): Int = BUILTIN_ADDON_CATALOG.size
 
+internal fun hasNotificationListenerAccess(context: Context): Boolean = runCatching {
+    NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+}.getOrDefault(false)
+
 internal fun countActiveAddons(prefs: HudPreferences, hasNotifAccess: Boolean = true): Int {
     val activeCombos = MacroComboCodec.parseList(prefs.macroCombosRaw).count { it.enabled }
     return (if (prefs.autoSkipEnabled) 1 else 0) +
@@ -228,14 +232,14 @@ fun AddonsHubSubscreen(
     val prefs by store.changes.collectAsState(initial = store.read())
 
     var hasNotifAccess by remember {
-        mutableStateOf(NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName))
+        mutableStateOf(hasNotificationListenerAccess(context))
     }
     var hasCustomPillPos by remember { mutableStateOf(store.hasCustomAutoSkipPillPosition()) }
 
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                hasNotifAccess = NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+                hasNotifAccess = hasNotificationListenerAccess(context)
                 hasCustomPillPos = store.hasCustomAutoSkipPillPosition()
             }
         }

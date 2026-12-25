@@ -37,8 +37,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -460,16 +463,14 @@ private fun HardwareMainHeroRow(
     val cpuOnContainer = MaterialTheme.colorScheme.onTertiaryContainer
 
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(IntrinsicSize.Max),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         // GPU Main Card (Upper = Clock MHz, Lower = Load Track + Pure Load Pill)
         val gpuInner: @Composable () -> Unit = {
             Column(
                 modifier = Modifier
-                    .fillMaxHeight()
+                    .fillMaxWidth()
                     .padding(horizontal = 9.dp, vertical = 7.dp)
             ) {
                 Row(
@@ -519,8 +520,7 @@ private fun HardwareMainHeroRow(
                     }
                 }
 
-                Spacer(modifier = Modifier.weight(1f))
-                Spacer(modifier = Modifier.height(5.dp))
+                Spacer(modifier = Modifier.height(7.dp))
 
                 TelemetryProgressTrack(
                     fraction = (gpuLoad / 100f).coerceIn(0f, 1f),
@@ -542,9 +542,7 @@ private fun HardwareMainHeroRow(
         if (onOpenGpu != null) {
             Surface(
                 onClick = onOpenGpu,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
+                modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(12.dp),
                 color = gpuContainer.copy(alpha = 0.24f),
                 border = BorderStroke(0.8.dp, gpuAccent.copy(alpha = 0.30f)),
@@ -552,9 +550,7 @@ private fun HardwareMainHeroRow(
             )
         } else {
             Surface(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
+                modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(12.dp),
                 color = gpuContainer.copy(alpha = 0.24f),
                 border = BorderStroke(0.8.dp, gpuAccent.copy(alpha = 0.30f)),
@@ -566,7 +562,7 @@ private fun HardwareMainHeroRow(
         val cpuInner: @Composable () -> Unit = {
             Column(
                 modifier = Modifier
-                    .fillMaxHeight()
+                    .fillMaxWidth()
                     .padding(horizontal = 9.dp, vertical = 7.dp)
             ) {
                 Row(
@@ -616,8 +612,7 @@ private fun HardwareMainHeroRow(
                     }
                 }
 
-                Spacer(modifier = Modifier.weight(1f))
-                Spacer(modifier = Modifier.height(5.dp))
+                Spacer(modifier = Modifier.height(7.dp))
 
                 TelemetryProgressTrack(
                     fraction = (cpuLoad / 100f).coerceIn(0f, 1f),
@@ -639,9 +634,7 @@ private fun HardwareMainHeroRow(
         if (onOpenCpu != null) {
             Surface(
                 onClick = onOpenCpu,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
+                modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(12.dp),
                 color = cpuContainer.copy(alpha = 0.26f),
                 border = BorderStroke(0.8.dp, cpuAccent.copy(alpha = 0.30f)),
@@ -649,9 +642,7 @@ private fun HardwareMainHeroRow(
             )
         } else {
             Surface(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
+                modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(12.dp),
                 color = cpuContainer.copy(alpha = 0.26f),
                 border = BorderStroke(0.8.dp, cpuAccent.copy(alpha = 0.30f)),
@@ -667,26 +658,29 @@ private fun TelemetryProgressTrack(
     accent: Color,
     heightDp: Float = 3.5f
 ) {
-    val animated by animateFloatAsState(
+    val animated = animateFloatAsState(
         targetValue = fraction.coerceIn(0f, 1f),
         animationSpec = tween(220),
         label = "LoadBarProgress"
     )
-    Box(
+    val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f)
+    Spacer(
         modifier = Modifier
             .fillMaxWidth()
             .height(heightDp.dp)
-            .clip(RoundedCornerShape(2.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f))
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(animated)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(2.dp))
-                .background(accent)
-        )
-    }
+            .drawBehind {
+                val radius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+                drawRoundRect(color = trackColor, cornerRadius = radius)
+                val fillW = size.width * animated.value
+                if (fillW > 0.5f) {
+                    drawRoundRect(
+                        color = accent,
+                        size = Size(fillW, size.height),
+                        cornerRadius = radius
+                    )
+                }
+            }
+    )
 }
 
 @Composable
@@ -699,55 +693,50 @@ private fun TelemetryPureLoadPill(
     textColor: Color
 ) {
     val tnumStyle = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
-    Surface(
-        shape = RoundedCornerShape(6.dp),
-        color = containerColor,
-        border = BorderStroke(0.6.dp, borderColor),
-        modifier = Modifier.fillMaxWidth()
+    val pillShape = RoundedCornerShape(6.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(containerColor, pillShape)
+            .border(0.6.dp, borderColor, pillShape)
+            .padding(horizontal = 6.dp, vertical = 2.5.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 2.5.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.weight(1f, fill = false)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            Box(
+                modifier = Modifier
+                    .size(4.5.dp)
+                    .background(dotColor, CircleShape)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = if (loadPercent > 0) "Beban ${loadPercent}%" else "Siaga",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = textColor,
+                style = tnumStyle,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip
+            )
+        }
+        if (rightText.isNotBlank()) {
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = rightText,
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.Medium,
+                color = textColor.copy(alpha = 0.85f),
+                style = tnumStyle,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(4.5.dp)
-                        .clip(CircleShape)
-                        .background(dotColor)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = if (loadPercent > 0) "Beban ${loadPercent}%" else "Siaga",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = textColor,
-                    style = tnumStyle,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Clip
-                )
-            }
-            if (rightText.isNotBlank()) {
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = rightText,
-                    fontSize = 9.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = textColor.copy(alpha = 0.85f),
-                    style = tnumStyle,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-            }
+            )
         }
     }
 }
@@ -1292,9 +1281,7 @@ fun TelemetryMemoryCard(
     ) {
         // Row 1: Twin Symmetric Memory Bento Boxes (RAM Fisik & ZRAM Swap)
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Max),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             MemoryBentoTile(
@@ -1310,9 +1297,7 @@ fun TelemetryMemoryCard(
                 pillBgColor = ramPillBg,
                 pillTextColor = ramPillText,
                 onClick = onOpenMemory,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
+                modifier = Modifier.weight(1f)
             )
 
             MemoryBentoTile(
@@ -1328,9 +1313,7 @@ fun TelemetryMemoryCard(
                 pillBgColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
                 pillTextColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 onClick = onOpenMemory,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
+                modifier = Modifier.weight(1f)
             )
         }
 
@@ -1452,7 +1435,7 @@ private fun MemoryBentoTile(
     val inner: @Composable () -> Unit = {
         Column(
             modifier = Modifier
-                .fillMaxHeight()
+                .fillMaxWidth()
                 .padding(horizontal = 9.dp, vertical = 7.dp)
         ) {
             Row(
@@ -1468,9 +1451,11 @@ private fun MemoryBentoTile(
                     maxLines = 1,
                     softWrap = false
                 )
-                Surface(
-                    shape = RoundedCornerShape(5.dp),
-                    color = accent.copy(alpha = 0.14f)
+                val badgeShape = RoundedCornerShape(5.dp)
+                Box(
+                    modifier = Modifier
+                        .background(accent.copy(alpha = 0.14f), badgeShape)
+                        .padding(horizontal = 5.dp, vertical = 1.dp)
                 ) {
                     Text(
                         text = badgeText,
@@ -1478,7 +1463,6 @@ private fun MemoryBentoTile(
                         fontWeight = FontWeight.Bold,
                         color = accent,
                         style = tnumStyle,
-                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
                         maxLines = 1,
                         softWrap = false
                     )
@@ -1517,8 +1501,7 @@ private fun MemoryBentoTile(
                 overflow = TextOverflow.Clip
             )
 
-            Spacer(modifier = Modifier.weight(1f))
-            Spacer(modifier = Modifier.height(5.dp))
+            Spacer(modifier = Modifier.height(7.dp))
 
             TelemetryProgressTrack(
                 fraction = fraction,
@@ -1528,53 +1511,48 @@ private fun MemoryBentoTile(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            Surface(
-                shape = RoundedCornerShape(6.dp),
-                color = pillBgColor,
-                border = BorderStroke(0.6.dp, accent.copy(alpha = 0.22f)),
-                modifier = Modifier.fillMaxWidth()
+            val pillShape = RoundedCornerShape(6.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(pillBgColor, pillShape)
+                    .border(0.6.dp, accent.copy(alpha = 0.22f), pillShape)
+                    .padding(horizontal = 6.dp, vertical = 2.5.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 6.dp, vertical = 2.5.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f, fill = false)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f, fill = false)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(4.5.dp)
-                                .clip(CircleShape)
-                                .background(accent)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = statusText,
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = pillTextColor,
-                            style = tnumStyle,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Clip
-                        )
-                    }
-                    if (rightTag.isNotBlank()) {
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = rightTag,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = pillTextColor.copy(alpha = 0.85f),
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Clip
-                        )
-                    }
+                    Box(
+                        modifier = Modifier
+                            .size(4.5.dp)
+                            .background(accent, CircleShape)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = statusText,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = pillTextColor,
+                        style = tnumStyle,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip
+                    )
+                }
+                if (rightTag.isNotBlank()) {
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = rightTag,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = pillTextColor.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip
+                    )
                 }
             }
         }
@@ -1897,28 +1875,25 @@ fun TelemetryThermalCard(
         compact = true,
         onClick = onOpenThermal,
         action = {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
-                border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.25f))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .background(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f), CircleShape)
+                    .border(0.6.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.25f), CircleShape)
+                    .padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 4.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 4.dp)
-                ) {
-                    Text(
-                        text = "Detail",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer
-                    )
-                    Icon(
-                        imageVector = Icons.Default.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                        modifier = Modifier.size(15.dp)
-                    )
-                }
+                Text(
+                    text = "Detail",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                )
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.size(15.dp)
+                )
             }
         }
     ) {
@@ -1957,38 +1932,36 @@ fun TelemetryThermalCard(
                             ThermalSeverity.WARN -> SemanticWarn
                             ThermalSeverity.SAFE -> SemanticSafe
                         }
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(0.8.dp, BorderSubtle),
-                            modifier = Modifier.weight(1f)
+                        val tileShape = RoundedCornerShape(10.dp)
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh, tileShape)
+                                .border(0.8.dp, BorderSubtle, tileShape)
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = sensor.compactLabel,
-                                    color = TextSecondary,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(end = 6.dp)
-                                )
-                                Text(
-                                    text = "${ThermalZoneClassifier.formatTempC(sensor.zone.tempC)}°C",
-                                    color = tempColor,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    style = tnumStyle,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
+                            Text(
+                                text = sensor.compactLabel,
+                                color = TextSecondary,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 6.dp)
+                            )
+                            Text(
+                                text = "${ThermalZoneClassifier.formatTempC(sensor.zone.tempC)}°C",
+                                color = tempColor,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                style = tnumStyle,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                     }
                     if (row.size == 1) Spacer(Modifier.weight(1f))

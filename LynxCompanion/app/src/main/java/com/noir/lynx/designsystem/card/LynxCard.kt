@@ -1,6 +1,8 @@
 package com.noir.lynx.designsystem.card
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -96,19 +98,20 @@ fun LynxCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (icon != null) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = resolvedIconBg,
-                            border = BorderStroke(0.8.dp, resolvedIconBorder),
-                            modifier = Modifier.padding(end = 9.dp)
+                        val iconShape = RoundedCornerShape(8.dp)
+                        Box(
+                            modifier = Modifier
+                                .padding(end = 9.dp)
+                                .background(resolvedIconBg, iconShape)
+                                .border(0.8.dp, resolvedIconBorder, iconShape)
+                                .padding(5.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
                                 tint = resolvedIconTint,
-                                modifier = Modifier
-                                    .padding(5.dp)
-                                    .size(16.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                         }
                     }

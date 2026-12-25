@@ -1,0 +1,25 @@
+# Human-readable ART Baseline Profile rules for LynxCompanion (compiled into assets/dexopt/baseline.prof by AGP).
+# Pre-compiles hot startup, navigation, localization, Dashboard, and DeviceInfo paths for zero-jank cold launch on mid-range SoCs.
+
+HSPLcom/noir/lynx/LynxApp;->**(**)**
+HSPLcom/noir/lynx/ui/MainActivity;->**(**)**
+HSPLcom/noir/lynx/ui/LynxAppShellKt;->**(**)**
+HSPLcom/noir/lynx/ui/MainDashboardKt;->**(**)**
+HSPLcom/noir/lynx/ui/DashboardTabContentKt;->**(**)**
+HSPLcom/noir/lynx/ui/DashboardHeaderItemKt;->**(**)**
+HSPLcom/noir/lynx/ui/LynxBottomNavigationDockKt;->**(**)**
+HSPLcom/noir/lynx/ui/TuningTabContentKt;->**(**)**
+HSPLcom/noir/lynx/ui/ToolsTabContentKt;->**(**)**
+HSPLcom/noir/lynx/ui/SettingsTabContentKt;->**(**)**
+HSPLcom/noir/lynx/core/locale/LynxTextKt;->**(**)**
+HSPLcom/noir/lynx/core/locale/AppLocale;->**(**)**
+HSPLcom/noir/lynx/designsystem/card/LynxCardKt;->**(**)**
+HSPLcom/noir/lynx/designsystem/theme/LynxThemeKt;->**(**)**
+HSPLcom/noir/lynx/designsystem/theme/LynxDisplayScaleKt;->**(**)**
+HSPLcom/noir/lynx/designsystem/theme/LynxThemeTokensKt;->**(**)**
+HSPLcom/noir/lynx/feature/battery/ui/ChargingHeroDisplayCardKt;->**(**)**
+HSPLcom/noir/lynx/feature/telemetry/ui/TelemetryDashboardCardsKt;->**(**)**
+HSPLcom/noir/lynx/feature/deviceinfo/ui/DeviceInfoHubScreenKt;->**(**)**
+HSPLcom/noir/lynx/feature/deviceinfo/ui/DeviceInfoViewModel;->**(**)**
+HSPLcom/noir/lynx/data/LynxTelemetryReader;->**(**)**
+HSPLcom/noir/lynx/data/LynxNativeStatusRepository;->**(**)**

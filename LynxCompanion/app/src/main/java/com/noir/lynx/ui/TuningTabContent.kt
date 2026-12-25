@@ -205,7 +205,7 @@ fun TuningTabContent(
                                 item(key = "hub_card_profiles") {
                                     SubsystemCategoryCard(
                                         category = TuningCategory.PROFILES,
-                                        badgeText = state.activeProfile.uppercase(),
+                                        badgeText = com.noir.lynx.core.locale.AppLocale.profileBadgeLabel(context, state.activeProfile),
                                         detailText1 = "${uiState.kernelProfileCatalog.profiles.size} Profil",
                                         detailText2 = "${uiState.appProfileRules.size} Aturan App",
                                         onClick = { onSelectedCategoryChange("profiles") },
@@ -241,7 +241,13 @@ fun TuningTabContent(
                                 }
 
                                 item(key = "hub_card_addons") {
-                                    val addonActiveCount = com.noir.lynx.feature.hud.ui.countActiveAddons(hudAddonPrefs)
+                                    val hasNotifAccess = remember(context, hudAddonPrefs.glowEnabled) {
+                                        com.noir.lynx.feature.hud.ui.hasNotificationListenerAccess(context)
+                                    }
+                                    val addonActiveCount = com.noir.lynx.feature.hud.ui.countActiveAddons(
+                                        prefs = hudAddonPrefs,
+                                        hasNotifAccess = hasNotifAccess
+                                    )
                                     val autoSkipSummary = if (hudAddonPrefs.autoSkipEnabled) {
                                         "Auto-Skip ${hudAddonPrefs.autoSkipSpeedMs}ms"
                                     } else {
