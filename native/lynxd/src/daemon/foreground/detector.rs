@@ -12,6 +12,9 @@ pub struct ForegroundDetector {
     last_rules_mtime: u64,
     last_rules_probe_ts: u64,
     last_multitask: bool,
+    last_cgroup_hash: u64,
+    last_detected_pkg: Option<String>,
+    last_full_scan_ts: u64,
 }
 
 impl ForegroundDetector {
@@ -52,6 +55,9 @@ impl ForegroundDetector {
             last_rules_mtime: 0,
             last_rules_probe_ts: 0,
             last_multitask: false,
+            last_cgroup_hash: 0,
+            last_detected_pkg: None,
+            last_full_scan_ts: 0,
         };
         detector.last_rules_mtime = detector.probe_max_rules_mtime();
         detector
@@ -102,20 +108,31 @@ impl ForegroundDetector {
 
     pub(crate) fn dumpsys_cache_ttl_secs(same_candidates: bool) -> u64 {
         if same_candidates {
-            10
+            30
         } else {
             1
         }
     }
 
-    fn scan_cgroup_node(
-        node_path: &PathBuf,
+    pub(crate) fn fnv1a_bytes(parts: &[&[u8]]) -> u64 {
+        let mut hash: u64 = 0xcbf29ce484222325;
+        for part in parts {
+            for &b in *part {
+                hash ^= b as u64;
+                hash = hash.wrapping_mul(0x100000001b3);
+            }
+            // Separator prevents boundary collisions across nodes.
+            hash ^= 0xff;
+            hash = hash.wrapping_mul(0x100000001b3);
+        }
+        hash.max(1)
+    }
+
+    fn scan_cgroup_content(
+        content: &str,
         candidates_oom0: &mut Vec<String>,
         best_fallback: &mut Option<(i32, String)>,
     ) {
-        let Ok(content) = fs::read_to_string(node_path) else {
-            return;
-        };
         for line in content.lines() {
             let pid_str = line.trim();
             if pid_str.is_empty() {
@@ -207,14 +224,40 @@ impl ForegroundDetector {
     /// Detects the raw package name of the top-most foreground application.
     /// Priority 1 & 2: Direct kernel cpuset procfs & cgroup v2 inspection (Sub-1ms, Zero Fork).
     pub fn detect_top_package(&mut self) -> Option<String> {
+        let now_sec = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+
+        // Read each cgroup node once (<400B typical) to hash snapshot before touching /proc/<pid>/*
+        let mut snapshots: Vec<(bool, String)> = Vec::with_capacity(self.cgroup_nodes.len());
+        let mut hash_parts: Vec<&[u8]> = Vec::with_capacity(self.cgroup_nodes.len());
+        for node_path in &self.cgroup_nodes {
+            if let Ok(content) = fs::read_to_string(node_path) {
+                let is_top = node_path.to_string_lossy().contains("top-app");
+                snapshots.push((is_top, content));
+            }
+        }
+        for (_, content) in &snapshots {
+            hash_parts.push(content.as_bytes());
+        }
+        let cg_hash = Self::fnv1a_bytes(&hash_parts);
+        if cg_hash == self.last_cgroup_hash
+            && self.last_detected_pkg.is_some()
+            && !crate::daemon::TouchDetector::is_touch_recent(1500)
+            && now_sec.saturating_sub(self.last_full_scan_ts) < 5
+        {
+            return self.last_detected_pkg.clone();
+        }
+
         // ── Priority 1: Kernel Cpuset top-app Inspection ─────────────────────
         let mut top_candidates: Vec<String> = Vec::new();
         let mut fg_candidates: Vec<String> = Vec::new();
         let mut best_fallback: Option<(i32, String)> = None;
 
-        for node_path in &self.cgroup_nodes {
-            if node_path.to_string_lossy().contains("top-app") {
-                Self::scan_cgroup_node(node_path, &mut top_candidates, &mut best_fallback);
+        for (is_top, content) in &snapshots {
+            if *is_top {
+                Self::scan_cgroup_content(content, &mut top_candidates, &mut best_fallback);
             }
         }
 
@@ -224,7 +267,7 @@ impl ForegroundDetector {
             .count()
             >= 2;
 
-        if !top_candidates.is_empty() {
+        let resolved = if !top_candidates.is_empty() {
             let dumpsys_pkg = if top_candidates.len() >= 2 {
                 #[cfg(target_os = "android")]
                 {
@@ -237,48 +280,51 @@ impl ForegroundDetector {
             } else {
                 None
             };
-            return self.select_top_package_from_candidates(&top_candidates, dumpsys_pkg);
-        }
-
-        // Scan foreground / fallback cgroups only when top-app has no valid user candidates.
-        for node_path in &self.cgroup_nodes {
-            if !node_path.to_string_lossy().contains("top-app") {
-                Self::scan_cgroup_node(node_path, &mut fg_candidates, &mut best_fallback);
-                if !fg_candidates.is_empty() {
-                    break;
+            self.select_top_package_from_candidates(&top_candidates, dumpsys_pkg)
+        } else {
+            // Scan foreground / fallback cgroups only when top-app has no valid user candidates.
+            for (is_top, content) in &snapshots {
+                if !*is_top {
+                    Self::scan_cgroup_content(content, &mut fg_candidates, &mut best_fallback);
+                    if !fg_candidates.is_empty() {
+                        break;
+                    }
                 }
             }
-        }
 
-        if !fg_candidates.is_empty() {
-            let dumpsys_pkg = if fg_candidates.len() >= 2 {
+            if !fg_candidates.is_empty() {
+                let dumpsys_pkg = if fg_candidates.len() >= 2 {
+                    #[cfg(target_os = "android")]
+                    {
+                        Self::query_dumpsys_top_app_for(&fg_candidates)
+                    }
+                    #[cfg(not(target_os = "android"))]
+                    {
+                        None
+                    }
+                } else {
+                    None
+                };
+                self.select_top_package_from_candidates(&fg_candidates, dumpsys_pkg)
+            } else if let Some((_, candidate_pkg)) = best_fallback {
+                Some(candidate_pkg)
+            } else {
+                // ── Priority 2: Fallback focused dumpsys parsing ────────────────────
                 #[cfg(target_os = "android")]
                 {
-                    Self::query_dumpsys_top_app_for(&fg_candidates)
+                    Self::query_dumpsys_top_app()
                 }
                 #[cfg(not(target_os = "android"))]
                 {
                     None
                 }
-            } else {
-                None
-            };
-            return self.select_top_package_from_candidates(&fg_candidates, dumpsys_pkg);
-        }
+            }
+        };
 
-        if let Some((_, candidate_pkg)) = best_fallback {
-            return Some(candidate_pkg);
-        }
-
-        // ── Priority 2: Fallback focused dumpsys parsing ────────────────────
-        #[cfg(target_os = "android")]
-        {
-            Self::query_dumpsys_top_app()
-        }
-        #[cfg(not(target_os = "android"))]
-        {
-            None
-        }
+        self.last_cgroup_hash = cg_hash;
+        self.last_full_scan_ts = now_sec;
+        self.last_detected_pkg = resolved.clone();
+        resolved
     }
 
     /// Returns whether Split-Screen / Freeform / PiP multitasking was observed in the latest
@@ -680,12 +726,23 @@ mod tests {
         assert_eq!(sig_a, "com.mihoyo.genshinimpact,com.noir.lynx");
         assert_eq!(sig_a, sig_b);
 
-        assert_eq!(ForegroundDetector::dumpsys_cache_ttl_secs(true), 10);
+        assert_eq!(ForegroundDetector::dumpsys_cache_ttl_secs(true), 30);
         assert_eq!(ForegroundDetector::dumpsys_cache_ttl_secs(false), 1);
 
         assert!(ForegroundDetector::should_include_root_cgroup_fallback(&[]));
         assert!(!ForegroundDetector::should_include_root_cgroup_fallback(&[
             PathBuf::from("/dev/cpuset/foreground/cgroup.procs"),
         ]));
+    }
+
+    #[test]
+    fn test_cgroup_snapshot_hash_detects_pid_change() {
+        let h1 = ForegroundDetector::fnv1a_bytes(&[b"853\n860\n", b"1200\n1201\n"]);
+        let h2 = ForegroundDetector::fnv1a_bytes(&[b"853\n860\n", b"1200\n1201\n"]);
+        let h3 = ForegroundDetector::fnv1a_bytes(&[b"853\n860\n4000\n", b"1200\n1201\n"]);
+        let h_sep = ForegroundDetector::fnv1a_bytes(&[b"853\n860\n1200\n", b"1201\n"]);
+        assert_eq!(h1, h2);
+        assert_ne!(h1, h3);
+        assert_ne!(h1, h_sep);
     }
 }

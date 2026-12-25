@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -38,9 +38,9 @@ fun MemoryStorageSwipeableSubscreen(
     subscreenFling: FlingBehavior,
     modifier: Modifier = Modifier
 ) {
-    val page0State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-    val page1State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-    val page2State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    val page0State = rememberLazyListState()
+    val page1State = rememberLazyListState()
+    val page2State = rememberLazyListState()
 
     // Only refresh if startup pre-hydration has not completed yet (prevents double-trigger flicker on entry)
     LaunchedEffect(Unit) {
@@ -104,9 +104,9 @@ fun CpuSwipeableSubscreen(
         }
     }
 
-    val page0State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-    val page1State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-    val page2State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    val page0State = rememberLazyListState()
+    val page1State = rememberLazyListState()
+    val page2State = rememberLazyListState()
 
     LynxTabPager(
         pageCount = 3,
@@ -148,9 +148,9 @@ fun GpuSwipeableSubscreen(
     onOpenUnlockerAddon: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val page0State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-    val page1State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-    val page2State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    val page0State = rememberLazyListState()
+    val page1State = rememberLazyListState()
+    val page2State = rememberLazyListState()
 
     LaunchedEffect(Unit) {
         if (!uiState.isGpuHydrated) {
@@ -215,8 +215,8 @@ fun BatterySwipeableSubscreen(
     subscreenFling: FlingBehavior,
     modifier: Modifier = Modifier
 ) {
-    val page0State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-    val page1State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    val page0State = rememberLazyListState()
+    val page1State = rememberLazyListState()
 
     ChargingScreenLifecycle(uiState, viewModel)
     LynxTabPager(
@@ -287,7 +287,7 @@ fun ProfilesSwipeableSubscreen(
     onExtremeConfirmRequired: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val page0State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    val page0State = rememberLazyListState()
 
     LynxTabPager(
         pageCount = 2,
@@ -355,9 +355,9 @@ fun NetworkSwipeableSubscreen(
         }
     }
 
-    val page0State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-    val page1State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-    val page2State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    val page0State = rememberLazyListState()
+    val page1State = rememberLazyListState()
+    val page2State = rememberLazyListState()
 
     LynxTabPager(
         pageCount = 3,
@@ -410,10 +410,10 @@ fun AudioSwipeableSubscreen(
     }
 
     var selectedAudioTab by rememberSaveable { mutableIntStateOf(0) }
-    val page0State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-    val page1State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-    val page2State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-    val page3State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    val page0State = rememberLazyListState()
+    val page1State = rememberLazyListState()
+    val page2State = rememberLazyListState()
+    val page3State = rememberLazyListState()
 
     LynxTabPager(
         pageCount = 4,
@@ -468,10 +468,10 @@ fun HudSwipeableSubscreen(
     val store = remember(context) { com.noir.lynx.feature.hud.data.HudPreferencesStore(context) }
     val prefs by store.changes.collectAsState(initial = store.read())
     var selectedHudTab by rememberSaveable { mutableIntStateOf(0) }
-    val page0State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-    val page1State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-    val page2State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-    val page3State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    val page0State = rememberLazyListState()
+    val page1State = rememberLazyListState()
+    val page2State = rememberLazyListState()
+    val page3State = rememberLazyListState()
 
     Column(
         modifier = modifier.fillMaxSize(),

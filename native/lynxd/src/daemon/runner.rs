@@ -118,6 +118,15 @@ impl DaemonRunner {
         let boot_cap = crate::hardware::capability::HardwareCapability::resolve();
         let boot_topo = crate::subsystems::game::TopologyMasks::from_policies(&boot_cap.cpu.policies, boot_cap.cpu.total_cores);
         crate::subsystems::GameController::pin_self_to_little(boot_topo.little_mask);
+        // Yield CPU/IO priority during the initial 18s post-unlock window so SystemUI & Launcher stay silky smooth.
+        #[cfg(unix)]
+        unsafe {
+            setpriority(0, 0, 10);
+        }
+        #[cfg(all(target_os = "android", target_arch = "aarch64"))]
+        unsafe {
+            let _ = syscall(SYS_IOPRIO_SET, IOPRIO_WHO_PROCESS, 0i64, IOPRIO_BE_LOWEST);
+        }
         Logger::info(if is_english() { format!("Lynx Daemon (lynxd) started successfully [PID: {}]", pid) } else { format!("Daemon Lynx (lynxd) berhasil dimulai [PID: {}]", pid) });
         Logger::info(ui("Mode: Mesin Profil Otonom dengan Histeresis dan Perlindungan Tidur Dalam", "Mode: Autonomous Profile Engine with Hysteresis and Deep Sleep Shield"));
         crate::utils::update_module_prop_description("[ Auto (AI) Mode Active ] Deity Hybrid Architecture");
@@ -246,6 +255,16 @@ impl DaemonRunner {
         crate::state::ConfigStore::sync_profile_markers(&initial_profile, true);
         Self::ensure_tmp_ram_symlinks();
 
+        // Restore normal daemon scheduling after startup bootstrap completes.
+        #[cfg(unix)]
+        unsafe {
+            setpriority(0, 0, 0);
+        }
+        #[cfg(all(target_os = "android", target_arch = "aarch64"))]
+        unsafe {
+            let _ = syscall(SYS_IOPRIO_SET, IOPRIO_WHO_PROCESS, 0i64, IOPRIO_BE_NORMAL);
+        }
+
         let monotonic_boot = std::time::Instant::now();
         let mut last_detect_instant = std::time::Instant::now();
         let mut last_cooldown_check = 0u64;
@@ -260,6 +279,7 @@ impl DaemonRunner {
         let mut game_boost_pkg: Option<String> = None;
         let mut game_boost_pid: Option<u32> = None;
         let mut game_boost_recheck_at: Option<u64> = None;
+        let mut game_worker_guard_at: Option<u64> = None;
         let mut game_notif_quarantine_at: Option<u64> = None;
         let mut game_mem_guard_at: Option<u64> = None;
         let mut game_proactive_reclaim_at: Option<u64> = None;
@@ -489,17 +509,24 @@ impl DaemonRunner {
             let plugged_now = ChargingRegulator::is_hardware_plugged();
             let cur_prof_idle = matches!(decision_engine.current_profile(), "balance" | "powersave");
             let extreme_game_steady = current_screen == ScreenState::On
-                && !plugged_now
                 && !app_switched
                 && decision_engine.current_profile() == "extreme"
                 && game_boost_active;
-            let stationary_idle = current_screen == ScreenState::On
+            let perf_idle_steady = current_screen == ScreenState::On
+                && !app_switched
+                && decision_engine.current_profile() == "performance"
+                && !game_boost_active
+                && last_state.derived.workload_level == crate::state::device_state::WorkloadLevel::Idle
+                && !crate::daemon::TouchDetector::is_touch_recent(3000)
+                && !crate::daemon::TouchDetector::is_finger_down();
+            let stationary_idle = (current_screen == ScreenState::On
                 && !plugged_now
                 && !app_switched
                 && cur_prof_idle
                 && last_state.derived.workload_level == crate::state::device_state::WorkloadLevel::Idle
                 && !crate::daemon::TouchDetector::is_touch_recent(3000)
-                && !crate::daemon::TouchDetector::is_finger_down();
+                && !crate::daemon::TouchDetector::is_finger_down())
+                || perf_idle_steady;
             let capture_interval = Self::state_capture_interval_secs(
                 app_switched,
                 stationary_idle,
@@ -518,6 +545,7 @@ impl DaemonRunner {
                 Self::maybe_recover_stepped_down_sd(
                     state.derived.temp_celsius_float,
                     plugged_now,
+                    game_boost_active,
                     now,
                     &mut sd_recovery_attempts,
                     &mut sd_recovery_last_attempt_ts,
@@ -547,11 +575,14 @@ impl DaemonRunner {
                         game_boost_pkg = None;
                         game_boost_pid = None;
                         game_boost_recheck_at = None;
+                        game_worker_guard_at = None;
                         game_notif_quarantine_at = None;
                         game_mem_guard_at = None;
                         game_proactive_reclaim_at = None;
                         last_bg_reclaim_at = 0;
                         Self::maybe_refresh_ufs_hotcache_on_game_exit(&mut last_hotcache_refresh_at, now);
+                        ChargingRegulator::set_game_charging_context(false);
+                        ChargingRegulator::apply_from_config();
                     }
                     if let Some(prof) = get_profile_by_name(target_profile) {
                         let plan = ExecutionPlan::build(&prof);
@@ -653,8 +684,10 @@ impl DaemonRunner {
                     game_boost_pid = active_pid;
                     Self::relax_systemui_for_game();
                     Self::throttle_noisy_helpers_for_game(game_boost_pkg.as_deref(), true);
+                    Self::sweep_stale_top_app_cpuctl_for_game(game_boost_pkg.as_deref(), game_boost_pid);
                     Self::sanitize_background_priorities_ex(false, game_boost_pkg.as_deref(), true);
                     game_boost_recheck_at = Some(now + 6);
+                    game_worker_guard_at = Some(now + 4);
                     game_notif_quarantine_at = Some(now + 5);
                     game_mem_guard_at = Some(now + 10);
                     game_proactive_reclaim_at = Some(now + 3);
@@ -704,12 +737,20 @@ impl DaemonRunner {
                             cpu_temp_c,
                         );
                         Self::relax_systemui_for_game();
+                        Self::sweep_stale_top_app_cpuctl_for_game(game_boost_pkg.as_deref(), game_boost_pid);
                         Self::sanitize_background_priorities_ex(false, game_boost_pkg.as_deref(), true);
-                        game_boost_recheck_at = Some(now + 10);
+                        game_boost_recheck_at = Some(now + 30);
+                    }
+                    if game_worker_guard_at.map(|ts| now >= ts).unwrap_or(false) {
+                        if let Some(pid) = game_boost_pid {
+                            crate::subsystems::GameController::guard_active_game_thread_priorities(pid);
+                        }
+                        game_worker_guard_at = Some(now + 4);
                     }
                     if game_notif_quarantine_at.map(|ts| now >= ts).unwrap_or(false) {
                         Self::throttle_noisy_helpers_for_game(game_boost_pkg.as_deref(), true);
-                        game_notif_quarantine_at = Some(now + 20);
+                        Self::sweep_stale_top_app_cpuctl_for_game(game_boost_pkg.as_deref(), game_boost_pid);
+                        game_notif_quarantine_at = Some(now + 45);
                     }
                 }
                 if game_proactive_reclaim_at.map(|ts| now >= ts).unwrap_or(false) {
@@ -900,11 +941,13 @@ impl DaemonRunner {
                 game_boost_pkg = None;
                 game_boost_pid = None;
                 game_boost_recheck_at = None;
+                game_worker_guard_at = None;
                 game_notif_quarantine_at = None;
                 game_mem_guard_at = None;
                 game_proactive_reclaim_at = None;
                 last_bg_reclaim_at = 0;
                 Self::maybe_refresh_ufs_hotcache_on_game_exit(&mut last_hotcache_refresh_at, now);
+                ChargingRegulator::set_game_charging_context(false);
             }
 
             // Maintain or cleanly restore the universal 60s cold-boot Big-Core thermal burst window
@@ -1147,11 +1190,9 @@ impl DaemonRunner {
                 );
             }
 
+            let tele_interval = if extreme_game_steady { 5 } else { 3 };
             let refresh_dev_tele = (screen_on || is_plugged_now)
-                && (status_changed
-                    || is_plugged_now
-                    || !matches!(active_prof, "balance" | "powersave")
-                    || now.saturating_sub(last_dev_tele_sync) >= 3);
+                && (status_changed || now.saturating_sub(last_dev_tele_sync) >= tele_interval);
             if refresh_dev_tele {
                 last_dev_tele_sync = now;
                 let unified_json = state.to_unified_json(
@@ -1171,6 +1212,7 @@ impl DaemonRunner {
             let sleep_duration = if is_plugged {
                 match current_screen {
                     ScreenState::Off => Duration::from_secs(4), // Screen off while charging: active 1s ticks in 500ms chunks
+                    _ if extreme_game_steady || stationary_idle => Duration::from_secs(2),
                     _ => Duration::from_secs(1),                // Screen active while charging: responsive yet zero churn
                 }
             } else {
@@ -1217,9 +1259,6 @@ impl DaemonRunner {
                     } else if idx > 0 && idx % 2 == 0 {
                         ChargingRegulator::tick();
                     }
-                    if idx > 0 && idx % 2 == 0 {
-                        crate::subsystems::AdbController::tick();
-                    }
                     sleep(Duration::from_millis(500));
                     if current_screen == ScreenState::Off && screen.detect() == ScreenState::On {
                         break;
@@ -1250,7 +1289,10 @@ impl DaemonRunner {
                 // - In Balance/Powersave during active touch: 500ms sub-cycle ticks (2 Hz), relying on sub-1ms
                 //   TouchDetector::on_hardware_touch() for instant ramp-up while cutting daemon CPU wakeups in half.
                 let needs_subcycle = active_prof != "extreme"
-                    && (active_prof == "performance"
+                    && ((active_prof == "performance"
+                        && (crate::daemon::TouchDetector::is_touch_recent(1500)
+                            || crate::daemon::TouchDetector::is_finger_down()
+                            || state.derived.workload_level != crate::state::device_state::WorkloadLevel::Idle))
                         || crate::daemon::TouchDetector::is_touch_recent(1500)
                         || crate::daemon::TouchDetector::is_finger_down());
                 if needs_subcycle {
@@ -1462,6 +1504,7 @@ impl DaemonRunner {
                             "lynx_mode",
                             &notif_text,
                         ])
+                        .stdin(std::process::Stdio::null())
                         .stdout(std::process::Stdio::null())
                         .stderr(std::process::Stdio::null())
                         .status();
@@ -1487,6 +1530,7 @@ impl DaemonRunner {
                         "reason",
                         &short_reason,
                     ])
+                    .stdin(std::process::Stdio::null())
                     .stdout(std::process::Stdio::null())
                     .stderr(std::process::Stdio::null())
                     .status();
@@ -1506,6 +1550,7 @@ impl DaemonRunner {
                         "profile",
                         &profile_owned,
                     ])
+                    .stdin(std::process::Stdio::null())
                     .stdout(std::process::Stdio::null())
                     .stderr(std::process::Stdio::null())
                     .status();
@@ -1904,8 +1949,26 @@ impl DaemonRunner {
     /// Lightweight check run every ~5 Screen-ON cycles that re-elevates SystemUI immediately
     /// only when its main thread nice drifted > -10 or its cpuctl remained in background.
     pub fn shield_systemui_fast() {
-        let Some(pid) = crate::subsystems::GameController::find_pid_for_package("com.android.systemui") else {
-            return;
+        static CACHED_SYSTEMUI_PID: std::sync::atomic::AtomicU32 =
+            std::sync::atomic::AtomicU32::new(0);
+        let cached_pid = CACHED_SYSTEMUI_PID.load(std::sync::atomic::Ordering::Relaxed);
+        let pid = if cached_pid > 0
+            && std::fs::read(format!("/proc/{}/cmdline", cached_pid))
+                .ok()
+                .map(|bytes| {
+                    let s = String::from_utf8_lossy(&bytes);
+                    s.split('\0').next().unwrap_or("") == "com.android.systemui"
+                })
+                .unwrap_or(false)
+        {
+            cached_pid
+        } else {
+            let Some(found) = crate::subsystems::GameController::find_pid_for_package("com.android.systemui") else {
+                CACHED_SYSTEMUI_PID.store(0, std::sync::atomic::Ordering::Relaxed);
+                return;
+            };
+            CACHED_SYSTEMUI_PID.store(found, std::sync::atomic::Ordering::Relaxed);
+            found
         };
         let sui_path = std::path::PathBuf::from(format!("/proc/{}", pid));
         let cur_nice = std::fs::read_to_string(sui_path.join("stat"))
@@ -1930,8 +1993,9 @@ impl DaemonRunner {
         let Ok(out) = std::process::Command::new("sh")
             .args([
                 "-c",
-                "echo \"$(getprop vendor.debug.sf.latch_unsignaled 2>/dev/null)|$(getprop debug.sf.latch_unsignaled 2>/dev/null)\"",
+                "echo \"$(getprop vendor.debug.sf.latch_unsignaled 2>/dev/null)|$(getprop debug.sf.latch_unsignaled 2>/dev/null)|$(getprop debug.sf.auto_latch_unsignaled 2>/dev/null)\"",
             ])
+            .stdin(std::process::Stdio::null())
             .output()
         else {
             return;
@@ -1940,16 +2004,31 @@ impl DaemonRunner {
         let mut parts = raw.trim().split('|');
         let vendor_val = parts.next().unwrap_or("");
         let current_val = parts.next().unwrap_or("");
-        if Self::should_sync_vendor_latch_unsignaled(vendor_val, current_val) {
-            let _ = std::process::Command::new("sh")
-                .args([
-                    "-c",
-                    "setprop debug.sf.latch_unsignaled 1",
-                ])
-                .output();
+        let auto_val = parts.next().unwrap_or("");
+        let need_legacy = Self::should_sync_vendor_latch_unsignaled(vendor_val, current_val);
+        let need_auto = Self::should_sync_vendor_latch_unsignaled(vendor_val, auto_val);
+        if need_legacy {
+            let _ = std::process::Command::new("/system/bin/setprop")
+                .args(["debug.sf.latch_unsignaled", "1"])
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status();
             Logger::info(ui(
                 "[SF-SYNC] Menyelaraskan debug.sf.latch_unsignaled=1 sesuai kalibrasi vendor.",
                 "[SF-SYNC] Synchronized debug.sf.latch_unsignaled=1 to match vendor calibration.",
+            ));
+        }
+        if need_auto {
+            let _ = std::process::Command::new("/system/bin/setprop")
+                .args(["debug.sf.auto_latch_unsignaled", "1"])
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status();
+            Logger::info(ui(
+                "[SF-SYNC] Menyelaraskan debug.sf.auto_latch_unsignaled=1 sesuai kalibrasi vendor.",
+                "[SF-SYNC] Synchronized debug.sf.auto_latch_unsignaled=1 to match vendor calibration.",
             ));
         }
     }
@@ -2663,6 +2742,113 @@ impl DaemonRunner {
         adjusted
     }
 
+    /// Universal predicate deciding whether a process currently placed in `cpu:/top-app`
+    /// is a leaked non-game background process that should yield `top-app` uclamp bandwidth
+    /// to the active game while staying responsive in `cpu:/foreground`.
+    pub(crate) fn should_demote_from_top_app_cpuctl(
+        pid: u32,
+        active_game_pid: Option<u32>,
+        cmdline: &str,
+        active_game_pkg: Option<&str>,
+    ) -> bool {
+        if pid <= 100 || Some(pid) == active_game_pid {
+            return false;
+        }
+        let base_pkg = cmdline.split('\0').next().unwrap_or("").trim();
+        if base_pkg.is_empty() {
+            return false;
+        }
+        let lower = base_pkg.to_ascii_lowercase();
+        if let Some(game_pkg) = active_game_pkg {
+            let g_low = game_pkg.trim().to_ascii_lowercase();
+            if !g_low.is_empty()
+                && (lower == g_low || lower.starts_with(&format!("{}:", g_low)))
+            {
+                return false;
+            }
+        }
+        const EXEMPT_INFRA: &[&str] = &[
+            "surfaceflinger",
+            "composer",
+            "hwcomposer",
+            "audioserver",
+            "audio.service",
+            "audio-hal",
+            "android.hardware.audio",
+            "android.hardware.graphics",
+            "media.codec",
+            "media.swcodec",
+            "cameraserver",
+            "system_server",
+            "inputmethod",
+            "keyboard",
+            "com.noir.lynx",
+        ];
+        if EXEMPT_INFRA.iter().any(|tok| lower.contains(tok)) {
+            return false;
+        }
+        true
+    }
+
+    /// Demotes leaked non-game processes out of `cpuctl/top-app` (cgroup v1 & v2) into `foreground`
+    /// without scanning `/proc` (reads only `top-app/cgroup.procs`). Original cgroup is saved in
+    /// `ORIG_THROTTLED_CGROUP` with `is_systemui=true` so game exit restores `/top-app` cleanly.
+    fn sweep_stale_top_app_cpuctl_for_game(
+        active_fg_pkg: Option<&str>,
+        active_game_pid: Option<u32>,
+    ) -> usize {
+        let orig_map = ORIG_THROTTLED_CGROUP.get_or_init(|| Mutex::new(HashMap::new()));
+        let mut demoted = 0usize;
+        for (top_path, fg_path) in [
+            (
+                std::path::Path::new("/dev/cpuctl/top-app/cgroup.procs"),
+                std::path::Path::new("/dev/cpuctl/foreground/cgroup.procs"),
+            ),
+            (
+                std::path::Path::new("/sys/fs/cgroup/top-app/cgroup.procs"),
+                std::path::Path::new("/sys/fs/cgroup/foreground/cgroup.procs"),
+            ),
+        ] {
+            if !top_path.exists() || !fg_path.exists() {
+                continue;
+            }
+            let Ok(content) = std::fs::read_to_string(top_path) else {
+                continue;
+            };
+            for line in content.lines() {
+                let Ok(pid) = line.trim().parse::<u32>() else {
+                    continue;
+                };
+                if pid <= 100 || Some(pid) == active_game_pid {
+                    continue;
+                }
+                let Ok(cmd_bytes) = std::fs::read(format!("/proc/{}/cmdline", pid)) else {
+                    continue;
+                };
+                let cmdline = String::from_utf8_lossy(&cmd_bytes);
+                if !Self::should_demote_from_top_app_cpuctl(
+                    pid,
+                    active_game_pid,
+                    &cmdline,
+                    active_fg_pkg,
+                ) {
+                    continue;
+                }
+                if let Ok(mut guard) = orig_map.lock() {
+                    guard.entry(pid).or_insert(OrigThrottledState {
+                        cpuctl: "/top-app".to_string(),
+                        cpuset: None,
+                        is_systemui: true,
+                    });
+                }
+                if std::fs::write(fg_path, format!("{}\n", pid)).is_ok() {
+                    demoted += 1;
+                }
+            }
+        }
+        demoted
+    }
+
     /// Elevates the active Home Launcher (`nexuslauncher`/`launcher3`/`XOSLauncher`/etc.) and its RenderThread
     /// in a single `/proc` pass so home gestures stay smooth during post-boot storms.
     pub fn shield_launcher() {
@@ -3068,6 +3254,8 @@ impl DaemonRunner {
     ) -> u64 {
         if app_switched {
             0
+        } else if stationary_idle && plugged_now {
+            6
         } else if stationary_idle {
             12
         } else if extreme_game_steady {
@@ -3113,10 +3301,18 @@ impl DaemonRunner {
         status: &SdReprobeStatus,
         temp_c: f32,
         plugged: bool,
+        game_active: bool,
         attempts: u8,
         now_secs: u64,
         last_attempt_secs: u64,
     ) -> Option<&'static str> {
+        // Never trigger a MicroSD POR reset during active gameplay or above a kernel-proven <=25MHz cap.
+        if game_active {
+            return None;
+        }
+        if status.cap_hz > 0 && status.cap_hz <= 25_000_000 {
+            return None;
+        }
         if status.hs || status.sclk > 25_000_000 {
             return None;
         }
@@ -3126,17 +3322,27 @@ impl DaemonRunner {
         if last_attempt_secs > 0 && now_secs.saturating_sub(last_attempt_secs) < 900 {
             return None;
         }
+        let preferred = if attempts == 0 && (status.cap_hz == 0 || status.cap_hz >= 48_000_000) {
+            "48"
+        } else if status.cap_hz == 0 || status.cap_hz >= 39_000_000 {
+            "39"
+        } else {
+            return None;
+        };
         if plugged {
             if temp_c >= 36.5 {
                 return None;
             }
-            return if attempts == 0 { Some("48") } else { Some("39") };
+            return Some(preferred);
         }
         if temp_c < 38.5 {
-            return if attempts == 0 { Some("48") } else { Some("39") };
+            return Some(preferred);
         }
         // Warm unplugged tier after chronic stepdowns (>=5): fall directly to conservative 39 MHz SD_HS
-        if status.stepdowns >= 5 && temp_c < 41.0 {
+        if status.stepdowns >= 5
+            && temp_c < 41.0
+            && (status.cap_hz == 0 || status.cap_hz >= 39_000_000)
+        {
             return Some("39");
         }
         None
@@ -3145,11 +3351,15 @@ impl DaemonRunner {
     fn maybe_recover_stepped_down_sd(
         temp_c: f32,
         plugged: bool,
+        game_active: bool,
         now_secs: u64,
         attempts: &mut u8,
         last_attempt_secs: &mut u64,
         last_check_secs: &mut u64,
     ) {
+        if game_active {
+            return;
+        }
         if *last_check_secs > 0 && now_secs.saturating_sub(*last_check_secs) < 60 {
             return;
         }
@@ -3166,6 +3376,7 @@ impl DaemonRunner {
             &status,
             temp_c,
             plugged,
+            game_active,
             *attempts,
             now_secs,
             *last_attempt_secs,
@@ -3503,6 +3714,9 @@ mod tests {
         assert!(!DaemonRunner::should_sync_vendor_latch_unsignaled("1", "1"));
         assert!(!DaemonRunner::should_sync_vendor_latch_unsignaled("0", "0"));
         assert!(!DaemonRunner::should_sync_vendor_latch_unsignaled("", "0"));
+        // Android 14 auto_latch_unsignaled uses the same gate against vendor calibration.
+        assert!(DaemonRunner::should_sync_vendor_latch_unsignaled("1", "0"));
+        assert!(!DaemonRunner::should_sync_vendor_latch_unsignaled("1", "1"));
     }
 
     #[test]
@@ -3612,40 +3826,57 @@ mod tests {
         );
         assert!(DaemonRunner::parse_sd_reprobe_status("invalid garbage").is_none());
 
-        // Attempt 0 when cool & unplugged -> try 48 MHz SD_HS
+        // Capped at 25 MHz by kernel -> never attempt reprobe (prevents CRC ping-pong)
         assert_eq!(
-            DaemonRunner::decide_sd_recovery_target(&status, 37.0, false, 0, 1000, 0),
+            DaemonRunner::decide_sd_recovery_target(&status, 37.0, false, false, 0, 1000, 0),
+            None
+        );
+        // Active gameplay -> never POR-reset MicroSD even if uncapped
+        let uncapped = SdReprobeStatus { cap_hz: 0, ..status };
+        assert_eq!(
+            DaemonRunner::decide_sd_recovery_target(&uncapped, 35.0, false, true, 0, 1000, 0),
+            None
+        );
+        // Uncapped card when cool & unplugged -> try 48 MHz SD_HS
+        assert_eq!(
+            DaemonRunner::decide_sd_recovery_target(&uncapped, 37.0, false, false, 0, 1000, 0),
             Some("48")
         );
         // Inside 900s cooldown after attempt 0 -> skip
         assert_eq!(
-            DaemonRunner::decide_sd_recovery_target(&status, 37.0, false, 1, 1500, 1000),
+            DaemonRunner::decide_sd_recovery_target(&uncapped, 37.0, false, false, 1, 1500, 1000),
             None
         );
         // After 900s cooldown on attempt 1 -> fallback to 39 MHz SD_HS
         assert_eq!(
-            DaemonRunner::decide_sd_recovery_target(&status, 37.0, false, 1, 2000, 1000),
+            DaemonRunner::decide_sd_recovery_target(&uncapped, 37.0, false, false, 1, 2000, 1000),
             Some("39")
         );
         // After 2 attempts -> hard cap reached (never loop)
         assert_eq!(
-            DaemonRunner::decide_sd_recovery_target(&status, 35.0, false, 2, 5000, 2000),
+            DaemonRunner::decide_sd_recovery_target(&uncapped, 35.0, false, false, 2, 5000, 2000),
             None
         );
         // Hot temp >= 38.5C -> skip
         assert_eq!(
-            DaemonRunner::decide_sd_recovery_target(&status, 38.5, false, 0, 1000, 0),
+            DaemonRunner::decide_sd_recovery_target(&uncapped, 38.5, false, false, 0, 1000, 0),
             None
         );
         // Plugged & warm >= 36.5C -> skip
         assert_eq!(
-            DaemonRunner::decide_sd_recovery_target(&status, 36.5, true, 0, 1000, 0),
+            DaemonRunner::decide_sd_recovery_target(&uncapped, 36.5, true, false, 0, 1000, 0),
             None
         );
         // Plugged & cool (< 36.5C) -> allowed
         assert_eq!(
-            DaemonRunner::decide_sd_recovery_target(&status, 36.0, true, 0, 1000, 0),
+            DaemonRunner::decide_sd_recovery_target(&uncapped, 36.0, true, false, 0, 1000, 0),
             Some("48")
+        );
+        // Card capped at 40 MHz -> never exceed cap to 48 MHz, step cleanly to 39 MHz
+        let capped_40m = SdReprobeStatus { cap_hz: 40_000_000, ..status };
+        assert_eq!(
+            DaemonRunner::decide_sd_recovery_target(&capped_40m, 35.0, false, false, 0, 1000, 0),
+            Some("39")
         );
         // Healthy 48 MHz or 39 MHz (hs=true or sclk > 25MHz) -> no-op
         let healthy_hs = SdReprobeStatus {
@@ -3656,7 +3887,7 @@ mod tests {
             stepdowns: 0,
         };
         assert_eq!(
-            DaemonRunner::decide_sd_recovery_target(&healthy_hs, 35.0, false, 0, 1000, 0),
+            DaemonRunner::decide_sd_recovery_target(&healthy_hs, 35.0, false, false, 0, 1000, 0),
             None
         );
         let healthy_39m = SdReprobeStatus {
@@ -3667,24 +3898,25 @@ mod tests {
             stepdowns: 1,
         };
         assert_eq!(
-            DaemonRunner::decide_sd_recovery_target(&healthy_39m, 35.0, false, 0, 1000, 0),
+            DaemonRunner::decide_sd_recovery_target(&healthy_39m, 35.0, false, false, 0, 1000, 0),
             None
         );
-        // Chronic stepdowns (>=5) when warm unplugged (<41.0C) -> step to conservative 39 MHz SD_HS
+        // Chronic stepdowns (>=5) when warm unplugged (<41.0C) & uncapped -> step to conservative 39 MHz SD_HS
         let chronic_sd = SdReprobeStatus {
             stepdowns: 6,
+            cap_hz: 0,
             ..status
         };
         assert_eq!(
-            DaemonRunner::decide_sd_recovery_target(&chronic_sd, 39.5, false, 0, 1000, 0),
+            DaemonRunner::decide_sd_recovery_target(&chronic_sd, 39.5, false, false, 0, 1000, 0),
             Some("39")
         );
         assert_eq!(
-            DaemonRunner::decide_sd_recovery_target(&chronic_sd, 41.0, false, 0, 1000, 0),
+            DaemonRunner::decide_sd_recovery_target(&chronic_sd, 41.0, false, false, 0, 1000, 0),
             None
         );
         assert_eq!(
-            DaemonRunner::decide_sd_recovery_target(&chronic_sd, 39.5, true, 0, 1000, 0),
+            DaemonRunner::decide_sd_recovery_target(&chronic_sd, 39.5, true, false, 0, 1000, 0),
             None
         );
     }
@@ -3704,7 +3936,9 @@ mod tests {
     fn test_state_capture_interval_secs() {
         assert_eq!(DaemonRunner::state_capture_interval_secs(true, true, true, true), 0);
         assert_eq!(DaemonRunner::state_capture_interval_secs(false, true, false, false), 12);
+        assert_eq!(DaemonRunner::state_capture_interval_secs(false, true, false, true), 6);
         assert_eq!(DaemonRunner::state_capture_interval_secs(false, false, true, false), 6);
+        assert_eq!(DaemonRunner::state_capture_interval_secs(false, false, true, true), 6);
         assert_eq!(DaemonRunner::state_capture_interval_secs(false, false, false, true), 2);
         assert_eq!(DaemonRunner::state_capture_interval_secs(false, false, false, false), 4);
     }
@@ -3759,6 +3993,28 @@ mod tests {
             ),
             (None, false, false)
         );
+    }
+
+    #[test]
+    fn test_should_demote_from_top_app_cpuctl_universal() {
+        let game = Some("com.example.heavygame");
+        // Exempt: active game, its subprocesses, compositor/audio/input/system/lynx
+        assert!(!DaemonRunner::should_demote_from_top_app_cpuctl(5000, Some(5000), "com.example.heavygame", game));
+        assert!(!DaemonRunner::should_demote_from_top_app_cpuctl(5001, Some(5000), "com.example.heavygame:UnityKillsMe", game));
+        assert!(!DaemonRunner::should_demote_from_top_app_cpuctl(922, Some(5000), "/system/bin/surfaceflinger", game));
+        assert!(!DaemonRunner::should_demote_from_top_app_cpuctl(860, Some(5000), "/vendor/bin/hw/android.hardware.graphics.composer3-service.mtk", game));
+        assert!(!DaemonRunner::should_demote_from_top_app_cpuctl(913, Some(5000), "/system/bin/audioserver", game));
+        assert!(!DaemonRunner::should_demote_from_top_app_cpuctl(853, Some(5000), "/vendor/bin/hw/android.hardware.audio.service.mediatek", game));
+        assert!(!DaemonRunner::should_demote_from_top_app_cpuctl(1683, Some(5000), "system_server", game));
+        assert!(!DaemonRunner::should_demote_from_top_app_cpuctl(2400, Some(5000), "com.google.android.inputmethod.latin", game));
+        assert!(!DaemonRunner::should_demote_from_top_app_cpuctl(2500, Some(5000), "com.noir.lynx", game));
+        // Demoted: leaked launchers, floating overlays, sidebars, EQ daemons, arbitrary background apps
+        assert!(DaemonRunner::should_demote_from_top_app_cpuctl(2081, Some(5000), "com.android.launcher3", game));
+        assert!(DaemonRunner::should_demote_from_top_app_cpuctl(3825, Some(5000), "com.libremobileos.freeform", game));
+        assert!(DaemonRunner::should_demote_from_top_app_cpuctl(3790, Some(5000), "com.libremobileos.sidebar", game));
+        assert!(DaemonRunner::should_demote_from_top_app_cpuctl(2369, Some(5000), "org.lunaris.dolby", game));
+        assert!(DaemonRunner::should_demote_from_top_app_cpuctl(3000, Some(5000), "com.miui.home", game));
+        assert!(DaemonRunner::should_demote_from_top_app_cpuctl(3100, Some(5000), "com.random.utility", game));
     }
 }
 

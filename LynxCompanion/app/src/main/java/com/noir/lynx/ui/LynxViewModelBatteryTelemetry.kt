@@ -93,17 +93,7 @@ import kotlinx.coroutines.flow.update
                     val effectiveVoltageMv = details.voltageMv * cellMult
                     val totalWh = (chargeSessionEnergyAccMah * (effectiveVoltageMv.toDouble() / 1000.0)) / 1000.0
 
-                    // Night Sleep Guard Automation (23:00 - 06:00 Auto-Bypass at target level)
-                    val isNightGuard = _uiState.value.state.charging.nightSleepGuardEnabled
-                    if (isNightGuard && isChargingNow && details.level >= _uiState.value.state.charging.maxBatteryPercent) {
-                        val cal = java.util.Calendar.getInstance()
-                        val hr = cal.get(java.util.Calendar.HOUR_OF_DAY)
-                        if (hr >= 23 || hr < 6) {
-                            if (!_uiState.value.state.charging.bypassEnabled) {
-                                setBypassCharging(true)
-                            }
-                        }
-                    }
+                    // Night Sleep Guard is handled safely inside lynxd Tier 5/Tier 4 without latching manual bypass_enabled=true.
 
                     // Keep 1Hz values off the app-wide state while the dense battery
                     // information screen is open; only its small live cards observe them.

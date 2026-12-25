@@ -1138,7 +1138,13 @@ fn apply_property(key: &str, val: &str) -> bool {
         if bin.starts_with('/') && !Path::new(bin).exists() {
             continue;
         }
-        if let Ok(status) = Command::new(bin).args([key, val]).status() {
+        if let Ok(status) = Command::new(bin)
+            .args([key, val])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+        {
             if status.success() {
                 set_ok = true;
                 break;
@@ -1150,7 +1156,13 @@ fn apply_property(key: &str, val: &str) -> bool {
         if bin.starts_with('/') && !Path::new(bin).exists() {
             continue;
         }
-        if let Ok(status) = Command::new(bin).args(["-p", key, val]).status() {
+        if let Ok(status) = Command::new(bin)
+            .args(["-p", key, val])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+        {
             if status.success() {
                 reset_ok = true;
                 break;
@@ -1165,7 +1177,13 @@ fn delete_property(key: &str) -> bool {
         if bin.starts_with('/') && !Path::new(bin).exists() {
             continue;
         }
-        if let Ok(status) = Command::new(bin).args(["-p", "--delete", key]).status() {
+        if let Ok(status) = Command::new(bin)
+            .args(["-p", "--delete", key])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+        {
             if status.success() {
                 return true;
             }

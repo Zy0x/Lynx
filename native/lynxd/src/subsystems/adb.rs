@@ -2,6 +2,11 @@ use std::fmt::Write as FmtWrite;
 use std::fs;
 use std::path::Path;
 use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+static LAST_ADB_TICK_EPOCH: AtomicU64 = AtomicU64::new(0);
+static LAST_ADB_HEAL_EPOCH: AtomicU64 = AtomicU64::new(0);
 
 use crate::state::ConfigStore;
 use crate::utils::Logger;
@@ -61,7 +66,12 @@ impl AdbController {
     /// Sets property using both setprop and resetprop (persists across reboots and screen-off).
     fn setprop_persistent(key: &str, val: &str) {
         // 1. Direct setprop
-        let _ = Command::new("setprop").args([key, val]).status();
+        let _ = Command::new("setprop")
+            .args([key, val])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
 
         // 2. Magisk/KSU/APatch resetprop to modify persistent_properties and memory (use -p for persistent)
         for bin in &[
@@ -72,11 +82,25 @@ impl AdbController {
         ] {
             if Path::new(bin).exists() || *bin == "resetprop" {
                 // Try -p first to ensure persistence into /data/property/persistent_properties
-                if Command::new(bin).args(["-p", key, val]).status().is_ok() {
+                if Command::new(bin)
+                    .args(["-p", key, val])
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .status()
+                    .is_ok()
+                {
                     break;
                 }
                 // Fallback to standard resetprop invocation
-                if Command::new(bin).args([key, val]).status().is_ok() {
+                if Command::new(bin)
+                    .args([key, val])
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .status()
+                    .is_ok()
+                {
                     break;
                 }
             }
@@ -144,6 +168,7 @@ impl AdbController {
         Self::setprop_persistent("persist.adb.tcp.port", &port_str);
         let _ = Command::new("setprop")
             .args(["service.adb.tcp.port", &port_str])
+            .stdin(std::process::Stdio::null())
             .stdout( std::process::Stdio::null())
             .stderr( std::process::Stdio::null())
             .status();
@@ -151,16 +176,19 @@ impl AdbController {
         // 2. Android power management / Wi-Fi sleep policy overrides
         let _ = Command::new("settings")
             .args(["put", "global", "wifi_sleep_policy", "2"])
+            .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
             .status();
         let _ = Command::new("settings")
             .args(["put", "global", "adb_allowed_connection_time", "0"])
+            .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
             .status();
         let _ = Command::new("settings")
             .args(["put", "global", "adb_wifi_enabled", "1"])
+            .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
             .status();
@@ -168,16 +196,19 @@ impl AdbController {
         // 3. Doze whitelist to prevent suspend and network cut
         let _ = Command::new("cmd")
             .args(["deviceidle", "whitelist", "+com.android.shell"])
+            .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
             .status();
         let _ = Command::new("dumpsys")
             .args(["deviceidle", "whitelist", "+com.android.shell"])
+            .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
             .status();
         let _ = Command::new("cmd")
             .args(["deviceidle", "whitelist", "+com.android.providers.settings"])
+            .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
             .status();
@@ -188,11 +219,13 @@ impl AdbController {
             Logger::info(if is_english() { format!("[ADB-KEEPALIVE] Starting adbd on port {}...", port) } else { format!("[ADB-KEEPALIVE] Memulai adbd pada port {}...", port) });
             let _ = Command::new("setprop")
                 .args(["ctl.start", "adbd"])
+                .stdin(std::process::Stdio::null())
                 .stdout(std::process::Stdio::null())
                 .stderr(std::process::Stdio::null())
                 .status();
             let _ = Command::new("start")
                 .arg("adbd")
+                .stdin(std::process::Stdio::null())
                 .stdout(std::process::Stdio::null())
                 .stderr(std::process::Stdio::null())
                 .status();
@@ -346,22 +379,26 @@ impl AdbController {
                 Self::setprop_persistent("persist.adb.tcp.port", &port_str);
                 let _ = Command::new("setprop")
                     .args(["service.adb.tcp.port", &port_str])
+                    .stdin(std::process::Stdio::null())
                     .stdout(std::process::Stdio::null())
                     .stderr(std::process::Stdio::null())
                     .status();
                 let _ = Command::new("settings")
                     .args(["put", "global", "adb_wifi_enabled", "1"])
+                    .stdin(std::process::Stdio::null())
                     .stdout(std::process::Stdio::null())
                     .stderr(std::process::Stdio::null())
                     .status();
                 if !Self::is_adbd_running() {
                     let _ = Command::new("setprop")
                         .args(["ctl.start", "adbd"])
+                        .stdin(std::process::Stdio::null())
                         .stdout(std::process::Stdio::null())
                         .stderr(std::process::Stdio::null())
                         .status();
                     let _ = Command::new("start")
                         .arg("adbd")
+                        .stdin(std::process::Stdio::null())
                         .stdout(std::process::Stdio::null())
                         .stderr(std::process::Stdio::null())
                         .status();
@@ -391,6 +428,16 @@ impl AdbController {
 
     /// Autonomous watchdog tick (called by daemon runner).
     pub fn tick() {
+        let now_sec = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let last_tick = LAST_ADB_TICK_EPOCH.load(Ordering::Relaxed);
+        if last_tick > 0 && now_sec.saturating_sub(last_tick) < 10 {
+            return;
+        }
+        LAST_ADB_TICK_EPOCH.store(now_sec, Ordering::Relaxed);
+
         let port = if let Ok(p_str) = fs::read_to_string("/dev/lynx_adb_port") {
             p_str.trim().parse::<u16>().unwrap_or(0)
         } else {
@@ -409,6 +456,11 @@ impl AdbController {
         Self::ensure_watchdog_running();
 
         if !Self::is_port_listening(port) {
+            let last_heal = LAST_ADB_HEAL_EPOCH.load(Ordering::Relaxed);
+            if last_heal > 0 && now_sec.saturating_sub(last_heal) < 30 {
+                return;
+            }
+            LAST_ADB_HEAL_EPOCH.store(now_sec, Ordering::Relaxed);
             Logger::warn(if is_english() { format!("[ADB-WATCHDOG] Port {} drop detected during daemon tick. Auto-healing...", port) } else { format!("[ADB-WATCHDOG] Port {} terputus saat daemon tick. Memulihkan otomatis...", port) });
             let _ = Self::apply(port);
         }

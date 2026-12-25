@@ -525,19 +525,30 @@ fun LynxViewModel.setChargeCurrentLimit(ma: Int) {
 }
 
 fun LynxViewModel.setGameAutoBypassEnabled(enabled: Boolean) {
+    val curChg = _uiState.value.state.charging
+    val clearStaleBypass = !enabled && curChg.bypassEnabled && curChg.chargingMode != "bypass"
     recordStateMutation()
     recordSettingIntent("charging.game_auto_bypass_enabled", enabled)
+    if (clearStaleBypass) {
+        recordSettingIntent("charging.bypass_enabled", false)
+    }
     _uiState.update { current ->
         current.copy(
             state = current.state.copy(
-                charging = current.state.charging.copy(gameAutoBypassEnabled = enabled)
+                charging = current.state.charging.copy(
+                    gameAutoBypassEnabled = enabled,
+                    bypassEnabled = if (clearStaleBypass) false else current.state.charging.bypassEnabled
+                )
             )
         )
     }
     viewModelScope.launch(Dispatchers.IO) {
         LynxRepository.writeStateKey("charging.game_auto_bypass_enabled", enabled.toString(), "bool")
+        if (clearStaleBypass) {
+            LynxRepository.writeStateKey("charging.bypass_enabled", "false", "bool")
+        }
         val lynxdPath = LynxRepository.getLynxdPath()
-        com.topjohnwu.superuser.Shell.cmd("if [ -x '$lynxdPath' ]; then '$lynxdPath' charging apply 2>/dev/null; fi").exec()
+        com.topjohnwu.superuser.Shell.cmd("touch /dev/lynx_charging_reapply 2>/dev/null; if [ -x '$lynxdPath' ]; then '$lynxdPath' charging apply 2>/dev/null; fi").exec()
         refreshBatteryDetails()
         _uiState.update {
             it.copy(
@@ -564,7 +575,7 @@ fun LynxViewModel.setGameAutoLimitEnabled(enabled: Boolean) {
     viewModelScope.launch(Dispatchers.IO) {
         LynxRepository.writeStateKey("charging.game_auto_limit_enabled", enabled.toString(), "bool")
         val lynxdPath = LynxRepository.getLynxdPath()
-        com.topjohnwu.superuser.Shell.cmd("if [ -x '$lynxdPath' ]; then '$lynxdPath' charging apply 2>/dev/null; fi").exec()
+        com.topjohnwu.superuser.Shell.cmd("touch /dev/lynx_charging_reapply 2>/dev/null; if [ -x '$lynxdPath' ]; then '$lynxdPath' charging apply 2>/dev/null; fi").exec()
         refreshBatteryDetails()
         _uiState.update {
             it.copy(
@@ -592,7 +603,7 @@ fun LynxViewModel.setGameLimitCurrentMa(ma: Int) {
     viewModelScope.launch(Dispatchers.IO) {
         LynxRepository.writeStateKey("charging.game_limit_current_ma", safeMa.toString(), "val")
         val lynxdPath = LynxRepository.getLynxdPath()
-        com.topjohnwu.superuser.Shell.cmd("if [ -x '$lynxdPath' ]; then '$lynxdPath' charging apply 2>/dev/null; fi").exec()
+        com.topjohnwu.superuser.Shell.cmd("touch /dev/lynx_charging_reapply 2>/dev/null; if [ -x '$lynxdPath' ]; then '$lynxdPath' charging apply 2>/dev/null; fi").exec()
         refreshBatteryDetails()
         _uiState.update {
             it.copy(

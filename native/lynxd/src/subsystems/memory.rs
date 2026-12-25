@@ -251,7 +251,12 @@ impl MemoryController {
             "PATH=\"/data/adb/ksu/bin:/data/adb/ap/bin:/data/adb/magisk:/system/bin:$PATH\"; {}",
             script
         );
-        let _ = Command::new("/system/bin/sh").args(["-c", &wrapped]).status();
+        let _ = Command::new("/system/bin/sh")
+            .args(["-c", &wrapped])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
         format!(
             "Early-boot ART resetprop applied ({} props, cpus={}, RAM={}MB, eMMC={}).",
             props.len(),
@@ -504,6 +509,9 @@ impl MemoryController {
         );
         let _ = Command::new("/system/bin/sh")
             .args(["-c", &batch_props])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
             .status();
         Self::sync_cached_process_cap();
 
@@ -520,9 +528,13 @@ impl MemoryController {
         };
 
         Self::write_opt("/proc/sys/vm/swappiness", &swap_val);
-        Self::write_opt("/dev/memcg/memory.swappiness", &swap_val);
-        Self::write_opt("/dev/memcg/apps/memory.swappiness", &swap_val);
-        Self::write_opt("/dev/memcg/system/memory.swappiness", "20");
+        if !Self::apply_multitask_memcg(&tier, "balance") {
+            Self::write_opt("/dev/memcg/memory.swappiness", &swap_val);
+            Self::write_opt("/dev/memcg/apps/memory.swappiness", &swap_val);
+            Self::write_opt("/dev/memcg/system/memory.swappiness", "20");
+        } else {
+            let _ = Self::sync_multitask_memcg_pids(&tier, None);
+        }
         Self::write_opt(
             "/sys/module/process_reclaim/parameters/enable_process_reclaim",
             "0",
@@ -827,7 +839,11 @@ impl MemoryController {
             if is_emmc {
                 let _ = SysfsWriter::write("/proc/sys/vm/drop_caches", "2", WriteMode::Direct);
             } else {
-                let _ = Command::new("sync").status();
+                let _ = Command::new("sync")
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .status();
                 let _ = SysfsWriter::write("/proc/sys/vm/drop_caches", "3", WriteMode::Direct);
                 let total_ram_mb = HardwareCapability::resolve_memory().total_ram_mb;
                 if total_ram_mb > 4500 {
@@ -956,18 +972,188 @@ impl MemoryController {
         (direct, memcg)
     }
 
+    /// Detects mounted memcg v1 hierarchy root (`/dev/memcg` or `/sys/fs/cgroup/memory`).
+    pub fn detect_memcg_root() -> Option<&'static Path> {
+        for root in &["/dev/memcg", "/sys/fs/cgroup/memory"] {
+            let p = Path::new(root);
+            if p.join("memory.swappiness").exists() {
+                return Some(p);
+            }
+        }
+        None
+    }
+
+    /// Configures 3-group universal memcg v1 multitasking hierarchy (`system`, `apps`, `apps_bg`)
+    /// strictly on 6GB & 8GB ZRAM devices. Uses ONLY `soft_limit_in_bytes` on `apps_bg` (never hard limit).
+    pub fn apply_multitask_memcg(tier: &crate::hardware::DeviceTier, profile: &str) -> bool {
+        let Some(policy) = tier.memcg_multitask_policy(profile) else {
+            return false;
+        };
+        let Some(root) = Self::detect_memcg_root() else {
+            return false;
+        };
+        let _ = std::fs::write(root.join("memory.use_hierarchy"), "1");
+        let groups: [(&str, u32, Option<u64>); 3] = [
+            ("system", policy.system_swappiness, None),
+            ("apps", policy.apps_fg_swappiness, None),
+            ("apps_bg", policy.apps_bg_swappiness, Some(policy.apps_bg_soft_limit_bytes)),
+        ];
+        for (name, swap, soft_limit) in groups {
+            let gdir = root.join(name);
+            let _ = std::fs::create_dir_all(&gdir);
+            if !gdir.is_dir() {
+                continue;
+            }
+            Self::write_opt(gdir.join("memory.move_charge_at_immigrate"), "0");
+            Self::write_opt(gdir.join("memory.swappiness"), swap.to_string());
+            if let Some(bytes) = soft_limit {
+                Self::write_opt(gdir.join("memory.soft_limit_in_bytes"), bytes.to_string());
+            }
+        }
+        true
+    }
+
+    fn is_critical_memcg_system_proc(cmdline_lower: &str) -> bool {
+        cmdline_lower.contains("system_server")
+            || cmdline_lower.contains("surfaceflinger")
+            || cmdline_lower.contains("com.android.systemui")
+            || cmdline_lower.contains("launcher")
+            || cmdline_lower.contains("quickstep")
+            || cmdline_lower.contains("trebuchet")
+            || cmdline_lower.contains("inputmethod")
+            || cmdline_lower.contains("gboard")
+            || cmdline_lower.contains("latinime")
+            || cmdline_lower.contains("lynxd")
+            || cmdline_lower.contains("mountx")
+    }
+
+    fn read_cgroup_procs_set(path: &Path) -> std::collections::HashSet<i32> {
+        let mut set = std::collections::HashSet::new();
+        if let Ok(content) = std::fs::read_to_string(path) {
+            for tok in content.split_whitespace() {
+                if let Ok(pid) = tok.parse::<i32>() {
+                    set.insert(pid);
+                }
+            }
+        }
+        set
+    }
+
+    /// Classifies running PIDs into `system`, `apps` (foreground/recent), and `apps_bg` (cached/background)
+    /// strictly on 6GB & 8GB memcg-enabled devices, throttled to once per 15s unless `fg_pkg` changes.
+    pub fn sync_multitask_memcg_pids(
+        tier: &crate::hardware::DeviceTier,
+        fg_pkg: Option<&str>,
+    ) -> (usize, usize, usize) {
+        if !tier.is_multitask_memcg_tier() {
+            return (0, 0, 0);
+        }
+        let Some(root) = Self::detect_memcg_root() else {
+            return (0, 0, 0);
+        };
+        let sys_procs = root.join("system/cgroup.procs");
+        let fg_procs = root.join("apps/cgroup.procs");
+        let bg_procs = root.join("apps_bg/cgroup.procs");
+        if !sys_procs.exists() || !fg_procs.exists() || !bg_procs.exists() {
+            return (0, 0, 0);
+        }
+
+        static LAST_MEMCG_SYNC_TS: std::sync::atomic::AtomicU64 =
+            std::sync::atomic::AtomicU64::new(0);
+        static LAST_MEMCG_FG_PKG: std::sync::OnceLock<std::sync::Mutex<String>> =
+            std::sync::OnceLock::new();
+
+        let fg_clean = fg_pkg.unwrap_or("").trim().to_ascii_lowercase();
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let fg_changed = {
+            let lock = LAST_MEMCG_FG_PKG.get_or_init(|| std::sync::Mutex::new(String::new()));
+            let mut prev = lock.lock().unwrap_or_else(|e| e.into_inner());
+            let changed = !fg_clean.is_empty() && *prev != fg_clean;
+            if changed {
+                *prev = fg_clean.clone();
+            }
+            changed
+        };
+        let last = LAST_MEMCG_SYNC_TS.load(std::sync::atomic::Ordering::Relaxed);
+        if !fg_changed && last != 0 && now.saturating_sub(last) < 15 {
+            return (0, 0, 0);
+        }
+        LAST_MEMCG_SYNC_TS.store(now, std::sync::atomic::Ordering::Relaxed);
+
+        let cur_sys = Self::read_cgroup_procs_set(&sys_procs);
+        let cur_fg = Self::read_cgroup_procs_set(&fg_procs);
+        let cur_bg = Self::read_cgroup_procs_set(&bg_procs);
+
+        let (mut moved_sys, mut moved_fg, mut moved_bg) = (0usize, 0usize, 0usize);
+        let Ok(entries) = std::fs::read_dir("/proc") else {
+            return (0, 0, 0);
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Some(pid) = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .and_then(|n| n.parse::<i32>().ok())
+            else {
+                continue;
+            };
+            if pid <= 100 {
+                continue;
+            }
+            let Ok(cmd_raw) = std::fs::read_to_string(path.join("cmdline")) else {
+                continue;
+            };
+            if cmd_raw.is_empty() {
+                continue;
+            }
+            let cmd_lower = cmd_raw.replace('\0', " ").to_ascii_lowercase();
+            let is_sys = Self::is_critical_memcg_system_proc(&cmd_lower);
+            if is_sys {
+                if !cur_sys.contains(&pid) && std::fs::write(&sys_procs, pid.to_string()).is_ok() {
+                    moved_sys += 1;
+                }
+                continue;
+            }
+            if pid <= 1000 {
+                continue;
+            }
+            let score = std::fs::read_to_string(path.join("oom_score_adj"))
+                .ok()
+                .and_then(|s| s.trim().parse::<i32>().ok())
+                .unwrap_or(0);
+            let is_fg = (!fg_clean.is_empty() && cmd_lower.contains(&fg_clean)) || score <= 200;
+            if is_fg {
+                if !cur_fg.contains(&pid) && std::fs::write(&fg_procs, pid.to_string()).is_ok() {
+                    moved_fg += 1;
+                }
+            } else if score >= 300 {
+                if !cur_bg.contains(&pid) && std::fs::write(&bg_procs, pid.to_string()).is_ok() {
+                    moved_bg += 1;
+                }
+            }
+        }
+        (moved_sys, moved_fg, moved_bg)
+    }
+
     /// Synchronizes `/proc/sys/vm/swappiness`, `/proc/sys/vm/direct_swappiness`,
     /// discovered memcg `memory.swappiness` nodes, and `/proc/sys/vm/extfrag_threshold`.
     pub fn sync_swappiness_controls(vm_swappiness: u32) {
         let (direct, memcg) = Self::derived_swappiness_targets(vm_swappiness);
         Self::write_opt("/proc/sys/vm/swappiness", vm_swappiness.to_string());
         Self::write_opt("/proc/sys/vm/direct_swappiness", direct.to_string());
+        let skip_apps_override = crate::hardware::DeviceTier::cached_live().is_multitask_memcg_tier();
         for memcg_path in &[
             "/dev/memcg/apps/memory.swappiness",
             "/dev/memcg/memory.swappiness",
             "/sys/fs/cgroup/memory/apps/memory.swappiness",
             "/sys/fs/cgroup/memory/memory.swappiness",
         ] {
+            if skip_apps_override && memcg_path.contains("/apps/") {
+                continue;
+            }
             if std::path::Path::new(memcg_path).exists() {
                 Self::write_opt(memcg_path, memcg.to_string());
             }
@@ -1020,12 +1206,14 @@ impl MemoryController {
             "gaming" | "game" => {
                 let vm = tier.vm_profile_targets("performance");
                 Self::apply_vm_targets(&vm, "1", tier.is_low_end_ram);
+                let _ = Self::apply_multitask_memcg(&tier, "performance");
                 Self::write_opt("/proc/sys/vm/watermark_boost_factor", "0");
                 Ok(ui("Preset VM diterapkan: Gaming (buffer dirty adaptif, writeback terukur, pelindung VFS).", "VM preset applied: Gaming (Adaptive dirty buffers, measured writeback, VFS shield).").to_string())
             }
             "balanced" | "balance" => {
                 let vm = tier.vm_profile_targets("balance");
                 Self::apply_vm_targets(&vm, "1", tier.is_low_end_ram);
+                let _ = Self::apply_multitask_memcg(&tier, "balance");
                 Self::write_opt("/proc/sys/vm/watermark_boost_factor", "0");
                 Self::write_opt("/proc/sys/vm/compaction_proactiveness", "20");
                 Ok(ui(
@@ -1037,6 +1225,7 @@ impl MemoryController {
             "battery" | "powersave" => {
                 let vm = tier.vm_profile_targets("powersave");
                 Self::apply_vm_targets(&vm, "5", tier.is_low_end_ram);
+                let _ = Self::apply_multitask_memcg(&tier, "powersave");
                 Ok(ui("Preset VM diterapkan: Battery (writeback tertunda, interval flush lebih renggang).", "VM preset applied: Battery (Delayed writeback, relaxed flush intervals).").to_string())
             }
             other => Err(if is_english() {
@@ -1066,6 +1255,9 @@ impl MemoryController {
             .map(|a| a.category == AppCategory::Game || a.category == AppCategory::Benchmark)
             .unwrap_or(false);
         if !is_game {
+            let tier = crate::hardware::DeviceTier::cached_live();
+            let fg_pkg = fg_app.map(|a| a.package.as_str());
+            let _ = Self::sync_multitask_memcg_pids(&tier, fg_pkg);
             Self::check_system_server_vma();
         }
     }

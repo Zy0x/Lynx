@@ -27,6 +27,8 @@ static DEFERRED_AOT_QUEUE: std::sync::OnceLock<std::sync::Mutex<Vec<String>>> =
 static LIGHT_LOAD_STREAK: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 static THERMAL_STEP_ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static ADAPTIVE_LAST_FLOOR_PCT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static ACTIVE_GAME_HOT_TIDS: std::sync::OnceLock<std::sync::Mutex<(u32, Vec<(u32, i32)>)>> =
+    std::sync::OnceLock::new();
 
 const GAME_LIBS: &str = "com.HoYoverse., com.HoYoverse.hkrpgoversea, com.miHoYo., com.miHoYo.GenshinImpact, com.activision., com.epicgames, com.dts., UnityMain, libunity.so, libil2cpp.so, libmain.so, libcri_vip_unity.so, libopus.so, libxlua.so, libUE4.so, libAsphalt9.so, libnative-lib.so, libRiotGamesApi.so, libResources.so, libagame.so, libapp.so, libflutter.so, libMSDKCore.so, libFIFAMobileNeon.so, libUnreal.so, libEOSSDK.so, libcocos2dcpp.so, libfb.so";
 
@@ -98,6 +100,9 @@ impl GameController {
         let iw_mode = if gaming { "off" } else { "on" };
         let iw_ok = Command::new("iw")
             .args(&["dev", "wlan0", "set", "power_save", iw_mode])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
             .status()
             .map(|s| s.success())
             .unwrap_or(false);
@@ -105,6 +110,9 @@ impl GameController {
             let wpa_mode = if gaming { "0" } else { "1" };
             let _ = Command::new("wpa_cli")
                 .args(&["-i", "wlan0", "SET", "power_save", wpa_mode])
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
                 .status();
         }
     }
@@ -455,10 +463,10 @@ impl GameController {
                     if let Some(params) = crate::hardware::storage::StoragePolicy::profile_targets(dev, "performance") {
                         Self::apply_game_block_params(&dev.queue_path, &params);
                         Self::write_opt(dev.queue_path.join("iosched/front_merges"), "1");
-                        // Cap active-gaming SD DMA bursts to 128KB (restored to 1024KB in game_off) so
-                        // large coalesced transfers never head-of-line block random 32-45KB .blk asset slices
-                        // when stepping into new open-world areas (especially at 48MHz 22MB/s fallback).
-                        Self::write_opt(dev.queue_path.join("max_sectors_kb"), "128");
+                        // Cap active-gaming SD DMA bursts to 64KB (restored to 1024KB in game_off) so
+                        // large coalesced transfers never trigger CRC errors or head-of-line block
+                        // random 32-45KB .blk asset slices on external MicroSD cards.
+                        Self::write_opt(dev.queue_path.join("max_sectors_kb"), "64");
                     }
                 }
                 continue;
@@ -547,12 +555,12 @@ impl GameController {
             Self::write_opt("/proc/sys/kernel/sched_latency_ns", "6000000");
             Self::write_opt("/proc/sys/kernel/sched_min_granularity_ns", "1000000");
             Self::write_opt("/proc/sys/kernel/sched_wakeup_granularity_ns", "750000");
-            Self::write_opt("/proc/sys/kernel/sched_migration_cost_ns", "1500000");
+            Self::write_opt("/proc/sys/kernel/sched_migration_cost_ns", "500000");
         } else {
             Self::write_opt("/proc/sys/kernel/sched_latency_ns", "8000000");
             Self::write_opt("/proc/sys/kernel/sched_min_granularity_ns", "1500000");
             Self::write_opt("/proc/sys/kernel/sched_wakeup_granularity_ns", "1500000");
-            Self::write_opt("/proc/sys/kernel/sched_migration_cost_ns", "1500000");
+            Self::write_opt("/proc/sys/kernel/sched_migration_cost_ns", "500000");
         }
         // Keep SurfaceFlinger auto_latch_unsignaled untouched (0) so Mali-G57 + ADPF HintSession pace frames without premature fence latches.
         Self::write_opt("/proc/sys/vm/watermark_boost_factor", "0");
@@ -787,6 +795,8 @@ impl GameController {
             return None;
         }
         let cap_hz = Self::parse_sd_state_u32(state_str, "cap_hz").unwrap_or(0);
+        let sclk = Self::parse_sd_state_u32(state_str, "sclk").unwrap_or(0);
+        let stepdowns = Self::parse_sd_state_u32(state_str, "stepdowns").unwrap_or(0);
         if state_str.contains("hs=0") {
             if cap_hz > 0 && cap_hz < 48_000_000 {
                 return None;
@@ -796,7 +806,11 @@ impl GameController {
             }
             return None;
         }
+        // Never silently promote 39MHz SD_HS cards or previously stepped-down cards to 96MHz SDR104
+        // (avoids 96 -> 78 -> 48 -> 39 -> 24 MHz CRC cascade via 1.8V<->3.3V reprobe).
         if state_str.contains("sdr104=0")
+            && stepdowns == 0
+            && (sclk == 0 || sclk >= 45_000_000)
             && (cap_hz == 0 || cap_hz >= 96_000_000)
             && bat_temp_decideg <= max_batt_decideg
             && elapsed_since_last >= 600
@@ -950,7 +964,8 @@ impl GameController {
         Self::write_opt("/proc/sys/kernel/sched_min_granularity_ns", "3000000");
         Self::write_opt("/proc/sys/kernel/sched_wakeup_granularity_ns", "2000000");
         Self::write_opt("/proc/sys/kernel/sched_migration_cost_ns", "500000");
-        let _ = Command::new("setprop").args(&["debug.sf.auto_latch_unsignaled", "0"]).output();
+        // Android 14 SurfaceFlinger relies on debug.sf.auto_latch_unsignaled=1 (AutoSingleLayer)
+        // for 120 Hz pacing on Mali-G57 + MT6781; never force it to 0 on game exit.
         Self::prioritize_surfaceflinger(-8);
 
         // 4. Reset Audio Multiplier
@@ -1204,6 +1219,12 @@ impl GameController {
 
         // 8. Remove Active Game Flag & reset adaptive pacing state
         let _ = fs::remove_file("/dev/lynx_active_game");
+        if let Some(map) = ACTIVE_GAME_HOT_TIDS.get() {
+            if let Ok(mut guard) = map.lock() {
+                guard.0 = 0;
+                guard.1.clear();
+            }
+        }
         LIGHT_LOAD_STREAK.store(0, std::sync::atomic::Ordering::Relaxed);
         THERMAL_STEP_ACTIVE.store(false, std::sync::atomic::Ordering::Relaxed);
         ADAPTIVE_LAST_FLOOR_PCT.store(0, std::sync::atomic::Ordering::Relaxed);
@@ -1251,8 +1272,17 @@ impl GameController {
             let legacy_val = format_uclamp_min_for_max(min_ratio, legacy_max.as_deref());
             Self::write_opt("/dev/cpuset/top-app/cpu.uclamp.min", &legacy_val);
         }
-        let sysctl_uclamp = ((min_ratio * 1024) / 100).to_string();
-        Self::write_opt("/proc/sys/kernel/sched_util_clamp_min", &sysctl_uclamp);
+        let has_cgroup_uclamp = Path::new(cpuctl_min_path).exists()
+            || Path::new(cg2_min_path).exists()
+            || Path::new("/dev/cpuset/top-app/cpu.uclamp.min").exists();
+        if has_cgroup_uclamp {
+            // Keep global sched_util_clamp_min at 0 when per-cgroup top-app uclamp exists
+            // so background/sync/kworker threads never contend with top-app on Big Cores.
+            Self::write_opt("/proc/sys/kernel/sched_util_clamp_min", "0");
+        } else {
+            let sysctl_uclamp = ((min_ratio * 1024) / 100).to_string();
+            Self::write_opt("/proc/sys/kernel/sched_util_clamp_min", &sysctl_uclamp);
+        }
 
         // Cap background / system-background cgroups tightly during gameplay so social/sync services
         // cannot boost onto max capacity and steal thermal/CPU/I/O headroom from top-app.
@@ -1497,12 +1527,16 @@ impl GameController {
                                     let tid_s = tid.to_string();
                                     let ok = Command::new("chrt")
                                         .args(&["-f", "-p", &tid_s, "2"])
+                                        .stdin(std::process::Stdio::null())
+                                        .stdout(std::process::Stdio::null())
+                                        .stderr(std::process::Stdio::null())
                                         .status()
                                         .map(|s| s.success())
                                         .unwrap_or(false);
                                     if !ok {
                                         let _ = Command::new("chrt")
                                             .args(&["-f", "-p", "2", &tid_s])
+                                            .stdin(std::process::Stdio::null())
                                             .output();
                                     }
                                 }
@@ -1666,39 +1700,55 @@ impl GameController {
             }
         }
 
+        let mut hot_tids: Vec<(u32, i32, u64)> = Vec::new();
         for (idx, t) in threads.iter().enumerate() {
             if let Some(core) = assigned_core_by_idx[idx] {
                 let core_mask = if core < 64 { 1u64 << core } else { topo.all_mask };
                 Self::set_thread_affinity_and_nice(t.tid, core_mask, -20);
                 Self::set_tid_ioprio_rt(t.tid, 0);
+                hot_tids.push((t.tid, -20, t.ticks.saturating_add(1_000_000)));
                 continue;
             }
 
-            let (mask, nice, rt_io, idle_io) = match t.role {
+            let nice = resolve_thread_target_nice(
+                t.role,
+                t.is_engine_worker_pool,
+                t.ticks,
+                shader_compiler_nice,
+            );
+            let (mask, rt_io, idle_io) = match t.role {
                 // Allow a 3rd+ critical Render/Main thread (e.g. UE4/5 RHIThread on 2x Big core SoCs)
                 // to spill onto idle Big cores without ever preempting nice -20 slots #1/#2.
-                ThreadRole::RenderBackend | ThreadRole::MainGameLoop => (topo.all_mask, -14, true, false),
-                ThreadRole::GpuShaderCompiler => (shader_compiler_mask, shader_compiler_nice, true, false),
-                ThreadRole::AssetStreamLoader => (topo.all_mask, -11, true, false),
-                ThreadRole::EngineHeavyWorker => (worker_mask, -12, true, false),
-                ThreadRole::GpuDriverWorker => (worker_mask, -12, false, false),
-                ThreadRole::AudioRealtime => (topo.little_mask.max(1), -12, false, false),
-                ThreadRole::AntiCheatSafe => (worker_mask, 0, false, false),
-                ThreadRole::ActiveGeneric => (worker_mask, 0, false, false),
-                ThreadRole::BackgroundHelper => (
-                    worker_mask,
-                    if t.is_engine_worker_pool { -10 } else { 0 },
-                    false,
-                    false,
-                ),
-                ThreadRole::QuarantineLow => (low_little_mask, 10, false, true),
+                ThreadRole::RenderBackend | ThreadRole::MainGameLoop => (topo.all_mask, true, false),
+                ThreadRole::GpuShaderCompiler => (shader_compiler_mask, true, false),
+                ThreadRole::AssetStreamLoader => (worker_mask, true, false),
+                // Heavy game/render workers run at nice -12 (strictly below nice -20 exclusive slots #1/#2),
+                // so allowing topo.all_mask lets NativeThread/UnityMultiRende/mali-cmar use idle Big-core headroom.
+                ThreadRole::EngineHeavyWorker => (topo.all_mask, true, false),
+                ThreadRole::GpuDriverWorker => (topo.all_mask, false, false),
+                ThreadRole::AudioRealtime => (topo.little_mask.max(1), false, false),
+                ThreadRole::AntiCheatSafe => (worker_mask, false, false),
+                ThreadRole::ActiveGeneric => (worker_mask, false, false),
+                ThreadRole::BackgroundHelper => (worker_mask, false, false),
+                ThreadRole::QuarantineLow => (low_little_mask, false, true),
             };
             Self::set_thread_affinity_and_nice(t.tid, mask, nice);
+            if nice < 0 {
+                hot_tids.push((t.tid, nice, t.ticks));
+            }
             if rt_io {
                 Self::set_tid_ioprio_rt(t.tid, 0);
             } else if idle_io {
                 Self::set_tid_ioprio_idle(t.tid);
             }
+        }
+        // Keep only the top 24 hot negative-nice TIDs for the ultra-lightweight 4s priority guard
+        hot_tids.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.1.cmp(&b.1)));
+        hot_tids.truncate(24);
+        let cached_pairs: Vec<(u32, i32)> = hot_tids.into_iter().map(|(tid, n, _)| (tid, n)).collect();
+        let store = ACTIVE_GAME_HOT_TIDS.get_or_init(|| std::sync::Mutex::new((0, Vec::new())));
+        if let Ok(mut guard) = store.lock() {
+            *guard = (pid, cached_pairs);
         }
 
         if first_pass {
@@ -2106,6 +2156,7 @@ impl GameController {
             || irq_line_lower.contains("wmt")
             || irq_line_lower.contains("ccci")
             || irq_line_lower.contains("dpmaif")
+            || irq_line_lower.contains("btif")
         {
             non_prime_cpus[0]
         } else if irq_line_lower.contains("novatek")
@@ -2118,6 +2169,7 @@ impl GameController {
         } else if irq_line_lower.contains("ufshcd")
             || irq_line_lower.contains("msdc")
             || irq_line_lower.contains("mmc")
+            || irq_line_lower.contains("externdevice")
         {
             non_prime_cpus[2 % n]
         } else if irq_line_lower.contains("disp")
@@ -2152,6 +2204,20 @@ impl GameController {
         if non_prime_cpus.is_empty() {
             return;
         }
+        // Disable Novatek NT36672C Big-core IRQ pinning BEFORE writing smp_affinity so
+        // nvt_ts_resume() cannot overwrite IRQ 78 (11013000.spi3) back to cores 6-7.
+        let nvt_big_node = Path::new("/proc/nvt_irq_big_cores");
+        if nvt_big_node.exists() {
+            let nvt_save = Path::new("/dev/lynx_orig_nvt_irq_big_cores");
+            let cur_nvt = fs::read_to_string(nvt_big_node).unwrap_or_default();
+            let cur_nvt_trim = cur_nvt.trim();
+            if !nvt_save.exists() && !cur_nvt_trim.is_empty() {
+                let _ = fs::write(nvt_save, cur_nvt_trim);
+            }
+            if cur_nvt_trim != "0" {
+                let _ = fs::write(nvt_big_node, "0");
+            }
+        }
         let Ok(interrupts) = fs::read_to_string("/proc/interrupts") else { return };
         let save_file = Path::new("/dev/lynx_orig_irq_aff");
         let should_save = !save_file.exists();
@@ -2166,6 +2232,7 @@ impl GameController {
                 || lower.contains("ufshcd")
                 || lower.contains("msdc")
                 || lower.contains("mmc")
+                || lower.contains("externdevice")
                 || lower.contains("disp")
                 || lower.contains("dsi")
                 || lower.contains("mdss")
@@ -2176,6 +2243,7 @@ impl GameController {
                 || lower.contains("wmt")
                 || lower.contains("ccci")
                 || lower.contains("dpmaif")
+                || lower.contains("btif")
                 || lower.contains("novatek")
                 || lower.contains("nvt-ts")
                 || lower.contains("ts-spi")
@@ -2216,6 +2284,14 @@ impl GameController {
     }
 
     fn restore_offloaded_irqs() {
+        let nvt_save = Path::new("/dev/lynx_orig_nvt_irq_big_cores");
+        if let Ok(orig) = fs::read_to_string(nvt_save) {
+            let orig_trim = orig.trim();
+            if !orig_trim.is_empty() && Path::new("/proc/nvt_irq_big_cores").exists() {
+                let _ = fs::write("/proc/nvt_irq_big_cores", orig_trim);
+            }
+            let _ = fs::remove_file(nvt_save);
+        }
         let save_file = Path::new("/dev/lynx_orig_irq_aff");
         if let Ok(content) = fs::read_to_string(save_file) {
             for line in content.lines() {
@@ -2241,6 +2317,43 @@ impl GameController {
 
     #[cfg(not(any(target_os = "android", target_os = "linux")))]
     fn set_tid_nice(_tid: u32, _nice: i32) {}
+
+    /// Parses Linux `/proc/<pid>/task/<tid>/stat` live `nice` value (field 19, index 16 after `) `),
+    /// safely handling thread names containing spaces or parentheses (e.g. `(Worker Thread)`).
+    pub(crate) fn parse_stat_nice(stat: &str) -> Option<i32> {
+        let after_comm = stat.rsplit_once(')')?.1;
+        let nice_tok = after_comm.split_whitespace().nth(16)?;
+        nice_tok.parse::<i32>().ok()
+    }
+
+    /// Ultra-lightweight 4s guard for active game hot threads (zero `/proc` or `task/` directory scans).
+    /// Restores any cached critical/worker thread whose nice value drifted worse (higher) than target.
+    pub fn guard_active_game_thread_priorities(pid: u32) -> usize {
+        let snapshot: Vec<(u32, i32)> = match ACTIVE_GAME_HOT_TIDS.get() {
+            Some(store) => match store.lock() {
+                Ok(guard) if guard.0 == pid => guard.1.clone(),
+                _ => return 0,
+            },
+            None => return 0,
+        };
+        let mut restored = 0usize;
+        for (tid, target_nice) in snapshot {
+            if target_nice >= 0 {
+                continue;
+            }
+            let stat_path = format!("/proc/{}/task/{}/stat", pid, tid);
+            let Ok(stat) = fs::read_to_string(&stat_path) else {
+                continue;
+            };
+            if let Some(live_nice) = Self::parse_stat_nice(&stat) {
+                if live_nice > target_nice {
+                    Self::set_tid_nice(tid, target_nice);
+                    restored += 1;
+                }
+            }
+        }
+        restored
+    }
 
     #[cfg(any(target_os = "android", target_os = "linux"))]
     fn set_thread_affinity(tid: u32, mask: u64) {
@@ -2819,6 +2932,32 @@ pub(crate) fn compute_rank_ticks(
     }
 }
 
+/// Universal engine-agnostic nice target selector.
+/// Automatically promotes active worker/generic threads (`eff_ticks >= 20`) of ANY known or
+/// unknown game engine to `nice -10` so job-fence workers are never starved by background apps.
+pub(crate) fn resolve_thread_target_nice(
+    role: ThreadRole,
+    is_engine_worker_pool: bool,
+    eff_ticks: u64,
+    shader_compiler_nice: i32,
+) -> i32 {
+    match role {
+        ThreadRole::RenderBackend | ThreadRole::MainGameLoop => -14,
+        ThreadRole::GpuShaderCompiler => shader_compiler_nice,
+        ThreadRole::AssetStreamLoader => -11,
+        ThreadRole::EngineHeavyWorker | ThreadRole::GpuDriverWorker | ThreadRole::AudioRealtime => -12,
+        ThreadRole::AntiCheatSafe => 0,
+        ThreadRole::QuarantineLow => 10,
+        ThreadRole::ActiveGeneric | ThreadRole::BackgroundHelper => {
+            if is_engine_worker_pool || eff_ticks >= 20 {
+                -10
+            } else {
+                0
+            }
+        }
+    }
+}
+
 pub(crate) fn classify_thread_role(comm: &str, ticks: u64, proc_comm: &str) -> ThreadRole {
     let lower = comm.trim().to_ascii_lowercase();
 
@@ -3198,8 +3337,12 @@ mod tests {
         assert!(!GameController::should_reprobe_sd_uhs(healthy, 350, 365, 0, u64::MAX));
         assert!(!GameController::should_reprobe_sd_uhs(fallback, 350, 365, 2, u64::MAX));
         assert!(!GameController::should_reprobe_sd_uhs(fallback, 350, 365, 0, 599));
-        // Persistent kernel stable ceiling (cap_hz < 96MHz) must block 96MHz SDR104 reprobe
+        // Persistent kernel stable ceiling (cap_hz < 96MHz), 39MHz SD_HS tier, or prior stepdowns must block 96MHz SDR104 reprobe
         assert!(!GameController::should_reprobe_sd_uhs(capped_48, 340, 365, 0, u64::MAX));
+        let hs39 = "sclk=39000000 mclk=40000000 timing=2 f_max=40000000 sdr104=0 hs=1 hs_phase=0 cap_hz=0 stepdowns=0\n";
+        let hs48_stepped = "sclk=47999984 mclk=50000000 timing=2 f_max=50000000 sdr104=0 hs=1 hs_phase=0 cap_hz=0 stepdowns=1\n";
+        assert!(!GameController::should_reprobe_sd_uhs(hs39, 340, 365, 0, u64::MAX));
+        assert!(!GameController::should_reprobe_sd_uhs(hs48_stepped, 340, 365, 0, u64::MAX));
 
         // 24MHz Default-Speed (`hs=0`) only recovers to 48MHz HS when genuinely cool (<= 36.5C),
         // >= 300s elapsed, and kernel has not capped stable speed below 48MHz.
@@ -3495,5 +3638,33 @@ mod tests {
             assert_eq!(m & big_4_4, 0);
         }
         assert_eq!(GameController::resolve_single_core_irq_mask("ufshcd", &[], 0), 0);
+    }
+
+    #[test]
+    fn resolve_thread_target_nice_promotes_unknown_active_workers_safely() {
+        assert_eq!(resolve_thread_target_nice(ThreadRole::RenderBackend, false, 0, -8), -14);
+        assert_eq!(resolve_thread_target_nice(ThreadRole::MainGameLoop, false, 0, -8), -14);
+        assert_eq!(resolve_thread_target_nice(ThreadRole::GpuShaderCompiler, false, 0, -6), -6);
+        assert_eq!(resolve_thread_target_nice(ThreadRole::AssetStreamLoader, false, 0, -8), -11);
+        assert_eq!(resolve_thread_target_nice(ThreadRole::EngineHeavyWorker, false, 0, -8), -12);
+        assert_eq!(resolve_thread_target_nice(ThreadRole::GpuDriverWorker, false, 0, -8), -12);
+        assert_eq!(resolve_thread_target_nice(ThreadRole::AudioRealtime, false, 0, -8), -12);
+        assert_eq!(resolve_thread_target_nice(ThreadRole::AntiCheatSafe, true, 500, -8), 0);
+        assert_eq!(resolve_thread_target_nice(ThreadRole::QuarantineLow, true, 500, -8), 10);
+        // Behavioral promotion for ANY engine's active generic/worker threads
+        assert_eq!(resolve_thread_target_nice(ThreadRole::ActiveGeneric, false, 20, -8), -10);
+        assert_eq!(resolve_thread_target_nice(ThreadRole::ActiveGeneric, false, 5, -8), 0);
+        assert_eq!(resolve_thread_target_nice(ThreadRole::BackgroundHelper, true, 0, -8), -10);
+        assert_eq!(resolve_thread_target_nice(ThreadRole::BackgroundHelper, false, 40, -8), -10);
+        assert_eq!(resolve_thread_target_nice(ThreadRole::BackgroundHelper, false, 4, -8), 0);
+    }
+
+    #[test]
+    fn parse_stat_nice_handles_spaces_and_parens_in_comm() {
+        let s1 = "17461 (Worker Thread) S 17130 850 0 0 -1 1077936192 10 0 0 0 100 50 0 0 30 10 90 0 12345 0 0";
+        assert_eq!(GameController::parse_stat_nice(s1), Some(10));
+        let s2 = "17459 (UnityGfx (Main)) R 17130 850 0 0 -1 1077936192 10 0 0 0 100 50 0 0 0 -20 90 0 12345 0 0";
+        assert_eq!(GameController::parse_stat_nice(s2), Some(-20));
+        assert_eq!(GameController::parse_stat_nice("malformed"), None);
     }
 }

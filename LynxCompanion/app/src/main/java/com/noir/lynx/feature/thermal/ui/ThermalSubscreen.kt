@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -59,8 +60,8 @@ fun ThermalSwipeableSubscreen(
     subscreenFling: FlingBehavior,
     modifier: Modifier = Modifier
 ) {
-    val page0State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-    val page1State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    val page0State = rememberLazyListState()
+    val page1State = rememberLazyListState()
     var activeRawEditorContent by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {

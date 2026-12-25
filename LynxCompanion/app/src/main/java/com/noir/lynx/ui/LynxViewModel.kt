@@ -710,6 +710,9 @@ class LynxViewModel : ViewModel() {
                 isUnconstrainedMaxHw = boolOf("charging.is_unconstrained_max_hw", rawState.charging.isUnconstrainedMaxHw),
                 nightSleepGuardEnabled = boolOf("charging.night_sleep_guard_enabled", rawState.charging.nightSleepGuardEnabled),
                 dualCellMultiplier = intOf("charging.dual_cell_multiplier", rawState.charging.dualCellMultiplier),
+                gameAutoBypassEnabled = boolOf("charging.game_auto_bypass_enabled", rawState.charging.gameAutoBypassEnabled),
+                gameAutoLimitEnabled = boolOf("charging.game_auto_limit_enabled", rawState.charging.gameAutoLimitEnabled),
+                gameLimitCurrentMa = intOf("charging.game_limit_current_ma", rawState.charging.gameLimitCurrentMa),
             ),
             network = rawState.network.copy(
                 wifiPingStabilizer = boolOf("network.wifi_ping_stabilizer", rawState.network.wifiPingStabilizer),

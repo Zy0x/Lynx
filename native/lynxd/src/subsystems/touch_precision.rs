@@ -72,19 +72,36 @@ impl TouchPrecisionController {
         ];
         for bin in resetprop_candidates {
             if !bin.contains('/') || Path::new(bin).exists() {
-                if let Ok(st) = Command::new(bin).args(["-n", key, val]).status() {
+                if let Ok(st) = Command::new(bin)
+                    .args(["-n", key, val])
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .status()
+                {
                     if st.success() {
                         return;
                     }
                 }
-                if let Ok(st) = Command::new(bin).args([key, val]).status() {
+                if let Ok(st) = Command::new(bin)
+                    .args([key, val])
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .status()
+                {
                     if st.success() {
                         return;
                     }
                 }
             }
         }
-        let _ = Command::new("/system/bin/setprop").args([key, val]).status();
+        let _ = Command::new("/system/bin/setprop")
+            .args([key, val])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
     }
 
     pub fn configured_input_resampling() -> bool {
@@ -206,27 +223,47 @@ impl TouchPrecisionController {
         ];
         for (tier, pkg) in OVERLAYS {
             let action = if *tier == overlay { "enable" } else { "disable" };
-            let _ = Command::new("/system/bin/cmd").args(["overlay", action, pkg]).status();
+            let _ = Command::new("/system/bin/cmd")
+                .args(["overlay", action, pkg])
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status();
         }
 
         let _ = Command::new("/system/bin/settings")
             .args(["put", "secure", "back_gesture_inset_scale_left", &scale_l])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
             .status();
         let _ = Command::new("/system/bin/settings")
             .args(["put", "secure", "back_gesture_inset_scale_right", &scale_r])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
             .status();
 
         // Force SystemUI EdgeBackGestureHandler to reload threshold via a transient sentinel value
         let tmp_thresh = if (ml_thresh - 0.95).abs() > 0.005 { "0.951" } else { "0.961" };
         let _ = Command::new("/system/bin/device_config")
             .args(["put", "systemui", "use_back_gesture_ml_model", "false"])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
             .status();
         let _ = Command::new("/system/bin/device_config")
             .args(["put", "systemui", "back_gesture_ml_model_threshold", tmp_thresh])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
             .status();
         std::thread::sleep(std::time::Duration::from_millis(250));
         let _ = Command::new("/system/bin/device_config")
             .args(["put", "systemui", "back_gesture_ml_model_threshold", &ml_thresh_str])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
             .status();
         let _ = Command::new("/system/bin/device_config")
             .args([
@@ -235,6 +272,9 @@ impl TouchPrecisionController {
                 "use_back_gesture_ml_model",
                 if ml_enabled { "true" } else { "false" },
             ])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
             .status();
     }
 

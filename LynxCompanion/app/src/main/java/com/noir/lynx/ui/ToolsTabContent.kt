@@ -114,7 +114,6 @@ fun ToolsTabContent(
     onSelectedCategoryChange: (String?) -> Unit,
     toolsHubLazyState: androidx.compose.foundation.lazy.LazyListState,
     toolsHubFling: FlingBehavior,
-    toolsSubscreenLazyState: androidx.compose.foundation.lazy.LazyListState,
     toolsSubscreenFling: FlingBehavior,
     onNavigateToTuning: (String) -> Unit = {}
 ) {
@@ -298,9 +297,10 @@ fun ToolsTabContent(
                     categoryAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
                 )
 
-                // 2. Subscreen Scrollable Content
+                // 2. Subscreen Scrollable Content (isolated per category so scroll never leaks across tools)
+                val categoryListState = rememberLazyListState()
                 LazyColumn(
-                    state = toolsSubscreenLazyState,
+                    state = categoryListState,
                     flingBehavior = toolsSubscreenFling,
                     modifier = Modifier.fillMaxSize()
                 ) {

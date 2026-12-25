@@ -1,3 +1,5 @@
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
 #[cfg(unix)]
 use std::fs;
 use std::path::Path;
@@ -60,7 +62,13 @@ impl SchedulerGuardian {
     ///   - /dev/stune/top-app/schedtune.prefer_idle -> 0o666
     ///   - /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_ta_boost -> 0o664 (system-writable default)
     ///   - /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_ta_uclamp_min -> 0o664
+    /// PowerHAL-cooperative mode for top-app cgroup uclamp nodes (writable by `system` UID 1000).
+    pub(crate) fn uclamp_node_mode(_lock: bool) -> u32 {
+        0o664
+    }
+
     pub fn enforce_permission_shield(lock: bool) {
+        let uclamp_mode = Self::uclamp_node_mode(lock);
         if lock {
             Self::set_node_mode(Self::STUNE_TOP_BOOST, 0o644);
             Self::set_node_mode(Self::STUNE_TOP_IDLE, 0o644);
@@ -68,10 +76,10 @@ impl SchedulerGuardian {
             Self::set_node_mode(Self::PERFMGR_TA_BOOST, 0o444);
             Self::set_node_mode(Self::PERFMGR_TA_UCLAMP_MIN, 0o444);
             Self::set_node_mode(Self::PERFMGR_PERF_TA_UCLAMP_MIN, 0o444);
-            Self::set_node_mode(Self::CPUCTL_TOP_UCLAMP_MIN, 0o444);
-            Self::set_node_mode(Self::CPUCTL_TOP_UCLAMP_LAT, 0o444);
-            Self::set_node_mode(Self::CG2_TOP_UCLAMP_MIN, 0o444);
-            Self::set_node_mode(Self::CG2_TOP_UCLAMP_LAT, 0o444);
+            Self::set_node_mode(Self::CPUCTL_TOP_UCLAMP_MIN, uclamp_mode);
+            Self::set_node_mode(Self::CPUCTL_TOP_UCLAMP_LAT, uclamp_mode);
+            Self::set_node_mode(Self::CG2_TOP_UCLAMP_MIN, uclamp_mode);
+            Self::set_node_mode(Self::CG2_TOP_UCLAMP_LAT, uclamp_mode);
             Self::set_node_mode(Self::GED_CUSTOM_BOOST_GPU_FREQ, 0o444);
             Self::set_node_mode(Self::GED_CUSTOM_UPBOUND_GPU_FREQ, 0o444);
         } else {
@@ -81,10 +89,10 @@ impl SchedulerGuardian {
             Self::set_node_mode(Self::PERFMGR_TA_BOOST, 0o664);
             Self::set_node_mode(Self::PERFMGR_TA_UCLAMP_MIN, 0o664);
             Self::set_node_mode(Self::PERFMGR_PERF_TA_UCLAMP_MIN, 0o664);
-            Self::set_node_mode(Self::CPUCTL_TOP_UCLAMP_MIN, 0o644);
-            Self::set_node_mode(Self::CPUCTL_TOP_UCLAMP_LAT, 0o644);
-            Self::set_node_mode(Self::CG2_TOP_UCLAMP_MIN, 0o644);
-            Self::set_node_mode(Self::CG2_TOP_UCLAMP_LAT, 0o644);
+            Self::set_node_mode(Self::CPUCTL_TOP_UCLAMP_MIN, uclamp_mode);
+            Self::set_node_mode(Self::CPUCTL_TOP_UCLAMP_LAT, uclamp_mode);
+            Self::set_node_mode(Self::CG2_TOP_UCLAMP_MIN, uclamp_mode);
+            Self::set_node_mode(Self::CG2_TOP_UCLAMP_LAT, uclamp_mode);
             Self::set_node_mode(Self::GED_CUSTOM_BOOST_GPU_FREQ, 0o664);
             Self::set_node_mode(Self::GED_CUSTOM_UPBOUND_GPU_FREQ, 0o664);
         }
@@ -146,6 +154,17 @@ impl SchedulerGuardian {
             return;
         }
 
+        static LAST_GUARDIAN_TICK_SECS: AtomicU64 = AtomicU64::new(0);
+        let now_secs = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let last_tick = LAST_GUARDIAN_TICK_SECS.load(Ordering::Relaxed);
+        if last_tick > 0 && now_secs.saturating_sub(last_tick) < 4 {
+            return;
+        }
+        LAST_GUARDIAN_TICK_SECS.store(now_secs, Ordering::Relaxed);
+
         let tier = crate::hardware::DeviceTier::cached_live();
         let Some((target_stune_boost, target_ta_boost, target_fg_boost, enforce_high_cap, threshold)) =
             Self::resolve_tick_policy(active_profile, &tier)
@@ -179,30 +198,28 @@ impl SchedulerGuardian {
                         target_uclamp,
                         max_raw.as_deref(),
                     );
-                    if is_locked_mode {
-                        Self::set_node_mode(Self::CPUCTL_TOP_UCLAMP_MIN, 0o644);
-                        Self::set_node_mode(Self::CG2_TOP_UCLAMP_MIN, 0o644);
-                    }
+                    // Keep top-app uclamp nodes cooperative (0o664) so PowerHAL/ADPF never hits fd: -1.
+                    Self::set_node_mode(Self::CPUCTL_TOP_UCLAMP_MIN, Self::uclamp_node_mode(is_locked_mode));
+                    Self::set_node_mode(Self::CG2_TOP_UCLAMP_MIN, Self::uclamp_node_mode(is_locked_mode));
                     let _ = SysfsWriter::write(
                         Path::new(Self::CPUCTL_TOP_UCLAMP_MIN),
                         &val,
-                        WriteMode::ForcePermission,
+                        WriteMode::Direct,
                     );
                     if Path::new(Self::CG2_TOP_UCLAMP_MIN).exists() {
                         let _ = SysfsWriter::write(
                             Path::new(Self::CG2_TOP_UCLAMP_MIN),
                             &val,
-                            WriteMode::ForcePermission,
+                            WriteMode::Direct,
                         );
                     }
-                    let _ = SysfsWriter::write(
-                        Path::new("/proc/sys/kernel/sched_util_clamp_min"),
-                        &((target_uclamp * 1024) / 100).to_string(),
-                        WriteMode::ForcePermission,
-                    );
-                    if is_locked_mode {
-                        Self::set_node_mode(Self::CPUCTL_TOP_UCLAMP_MIN, 0o444);
-                        Self::set_node_mode(Self::CG2_TOP_UCLAMP_MIN, 0o444);
+                    // Keep global sched_util_clamp_min at 0 whenever per-cgroup top-app uclamp exists.
+                    if SysfsReader::read_int::<u32>("/proc/sys/kernel/sched_util_clamp_min").unwrap_or(0) > 0 {
+                        let _ = SysfsWriter::write(
+                            Path::new("/proc/sys/kernel/sched_util_clamp_min"),
+                            "0",
+                            WriteMode::ForcePermission,
+                        );
                     }
                     Logger::info(ui(
                         &format!(
@@ -392,5 +409,11 @@ mod tests {
 
         assert!(SchedulerGuardian::resolve_tick_policy("powersave", &low_end).is_none());
         assert!(SchedulerGuardian::resolve_tick_policy("dormant", &flagship).is_none());
+    }
+
+    #[test]
+    fn uclamp_nodes_stay_powerhal_cooperative_0664() {
+        assert_eq!(SchedulerGuardian::uclamp_node_mode(true), 0o664);
+        assert_eq!(SchedulerGuardian::uclamp_node_mode(false), 0o664);
     }
 }

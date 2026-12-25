@@ -194,7 +194,7 @@ impl ProfileVerifier {
             "Scheduler",
             "Kernel Migration Cost",
             "/proc/sys/kernel/sched_migration_cost_ns",
-            if is_perf_or_ext { "1500000" } else { "500000" },
+            "500000",
         );
 
         if cap.vendor == Vendor::MediaTek {

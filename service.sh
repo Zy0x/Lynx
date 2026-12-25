@@ -18,7 +18,7 @@ fi
     while [ "$(getprop sys.boot_completed)" != "1" ]; do
         sleep 2
     done
-    sleep 3
+    sleep 8
 
     # Self-heal companion APK upgrade on first boot if recovery/installer skipped pm install -r
     if [ -f "$MODPATH/LynxKernelManager.apk" ] && command -v pm >/dev/null 2>&1; then
@@ -32,9 +32,9 @@ fi
         sh "$MODPATH/core/audio_policy_guard.sh" --late >/dev/null 2>&1 || true
     fi
 
-    # Universal Dynamic Hybrid UFS Hot-Cache for MountX / MicroSD games (auto-discovery, zero-hardcode)
+    # Universal Dynamic Hybrid UFS Hot-Cache for MountX / MicroSD games (deferred past 18s unlock window)
     if [ -f "$MODPATH/core/ufs_hotcache.sh" ]; then
-        sh "$MODPATH/core/ufs_hotcache.sh" --boot >/dev/null 2>&1 &
+        (sleep 15; sh "$MODPATH/core/ufs_hotcache.sh" --boot >/dev/null 2>&1 || true) &
     fi
 
     # Prioritize GSI system Bluetooth Audio HAL (sysbta) threads to prevent A2DP frame drops under UI load

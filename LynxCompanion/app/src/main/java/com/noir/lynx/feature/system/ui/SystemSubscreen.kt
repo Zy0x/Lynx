@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -2132,10 +2133,10 @@ fun SystemSwipeableSubscreen(
     subscreenFling: FlingBehavior,
     modifier: Modifier = Modifier
 ) {
-    val page0State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-    val page1State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-    val page2State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-    val page3State = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    val page0State = rememberLazyListState()
+    val page1State = rememberLazyListState()
+    val page2State = rememberLazyListState()
+    val page3State = rememberLazyListState()
 
     LaunchedEffect(Unit) {
         viewModel.selectSystemTab(uiState.selectedSystemTab)

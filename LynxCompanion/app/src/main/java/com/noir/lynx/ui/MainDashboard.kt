@@ -114,19 +114,11 @@ fun MainDashboard(
     val state = uiState.state
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    val dashboardLazyState = rememberLazyListState()
-    val toolsLazyState = rememberLazyListState()
-    val tuningHubLazyState = rememberLazyListState()
-    val subscreenLazyState = rememberLazyListState()
-
     val dashboardFling = rememberFluidFlingBehavior()
     val tuningHubFling = rememberFluidFlingBehavior()
-    val toolsFling = rememberFluidFlingBehavior()
     val subscreenFling = rememberFluidFlingBehavior()
 
     var selectedToolsCategory by rememberSaveable { mutableStateOf<String?>(null) }
-    val toolsHubLazyState = rememberLazyListState()
-    val toolsSubscreenLazyState = rememberLazyListState()
     val toolsHubFling = rememberFluidFlingBehavior()
     val toolsSubscreenFling = rememberFluidFlingBehavior()
 
@@ -137,16 +129,15 @@ fun MainDashboard(
         pageCount = { 5 },
     )
     var programmaticTargetTab by remember { mutableStateOf<Int?>(null) }
+    var activePageScrolling by remember { mutableStateOf(false) }
+
+    LaunchedEffect(uiState.currentTab) {
+        activePageScrolling = false
+    }
 
     val isAnyScrollInProgress by remember {
         derivedStateOf {
-            mainPagerState.isScrollInProgress ||
-            dashboardLazyState.isScrollInProgress ||
-            toolsLazyState.isScrollInProgress ||
-            tuningHubLazyState.isScrollInProgress ||
-            subscreenLazyState.isScrollInProgress ||
-            toolsHubLazyState.isScrollInProgress ||
-            toolsSubscreenLazyState.isScrollInProgress
+            mainPagerState.isScrollInProgress || activePageScrolling
         }
     }
     LaunchedEffect(isAnyScrollInProgress) {
@@ -187,7 +178,7 @@ fun MainDashboard(
         viewModel.syncHudPrefs(context)
     }
     BackHandler(enabled = uiState.currentTab == 1 && uiState.selectedTuningCategory != null) {
-        android.util.Log.i("LynxNavigation", "system-back category=${uiState.selectedTuningCategory} scrolling=${subscreenLazyState.isScrollInProgress}")
+        android.util.Log.i("LynxNavigation", "system-back category=${uiState.selectedTuningCategory}")
         viewModel.setSelectedTuningCategory(null)
     }
     BackHandler(enabled = (uiState.currentTab == 3) && selectedToolsCategory != null) {
@@ -201,11 +192,7 @@ fun MainDashboard(
     ) {
         viewModel.switchTab(0)
     }
-    LaunchedEffect(selectedToolsCategory) {
-        toolsSubscreenLazyState.scrollToItem(0)
-    }
     LaunchedEffect(uiState.selectedTuningCategory) {
-        subscreenLazyState.scrollToItem(0)
         if (uiState.selectedTuningCategory == "gpu") {
             viewModel.refreshGpuInfo()
             viewModel.refreshGraphicsCapabilities()
@@ -276,75 +263,97 @@ fun MainDashboard(
         ) { page ->
             when (page) {
             // ── TAB 0: DASHBOARD ────────────────────────────────────────
-            0 -> DashboardTabContent(
-                uiState = uiState,
-                viewModel = viewModel,
-                currentAccent = currentAccent,
-                dashboardLazyState = dashboardLazyState,
-                dashboardFling = dashboardFling,
-                onExtremeConfirmRequired = onExtremeConfirmRequired,
-                onNavigateToProfilesCatalog = {
-                    android.util.Log.i("LynxNavigation", "navigating to profiles catalog (tab 0)")
-                    viewModel.setSelectedProfileTab(0)
-                    viewModel.setSelectedTuningCategory("profiles")
-                    viewModel.switchTab(1)
-                },
-                onNavigateToAutomationRules = {
-                    android.util.Log.i("LynxNavigation", "navigating to automation rules (tab 1)")
-                    viewModel.setSelectedProfileTab(1)
-                    viewModel.setSelectedTuningCategory("profiles")
-                    viewModel.switchTab(1)
-                },
-                onNavigateToTuningCategory = { categoryId ->
-                    android.util.Log.i("LynxNavigation", "navigating from dashboard to tuning=$categoryId")
-                    viewModel.setSelectedTuningCategory(categoryId)
-                    viewModel.switchTab(1)
-                },
-                onNavigateToDiagnostics = {
-                    android.util.Log.i("LynxNavigation", "navigating to diagnostics log hub")
-                    selectedToolsCategory = com.noir.lynx.feature.navigation.model.ToolsCategory.LOG_CENTER.id
-                    viewModel.switchTab(3)
+            0 -> {
+                val dashboardLazyState = rememberLazyListState()
+                LaunchedEffect(dashboardLazyState.isScrollInProgress) {
+                    if (uiState.currentTab == 0) {
+                        activePageScrolling = dashboardLazyState.isScrollInProgress
+                    }
                 }
-            )
+                DashboardTabContent(
+                    uiState = uiState,
+                    viewModel = viewModel,
+                    currentAccent = currentAccent,
+                    dashboardLazyState = dashboardLazyState,
+                    dashboardFling = dashboardFling,
+                    onExtremeConfirmRequired = onExtremeConfirmRequired,
+                    onNavigateToProfilesCatalog = {
+                        android.util.Log.i("LynxNavigation", "navigating to profiles catalog (tab 0)")
+                        viewModel.setSelectedProfileTab(0)
+                        viewModel.setSelectedTuningCategory("profiles")
+                        viewModel.switchTab(1)
+                    },
+                    onNavigateToAutomationRules = {
+                        android.util.Log.i("LynxNavigation", "navigating to automation rules (tab 1)")
+                        viewModel.setSelectedProfileTab(1)
+                        viewModel.setSelectedTuningCategory("profiles")
+                        viewModel.switchTab(1)
+                    },
+                    onNavigateToTuningCategory = { categoryId ->
+                        android.util.Log.i("LynxNavigation", "navigating from dashboard to tuning=$categoryId")
+                        viewModel.setSelectedTuningCategory(categoryId)
+                        viewModel.switchTab(1)
+                    },
+                    onNavigateToDiagnostics = {
+                        android.util.Log.i("LynxNavigation", "navigating to diagnostics log hub")
+                        selectedToolsCategory = com.noir.lynx.feature.navigation.model.ToolsCategory.LOG_CENTER.id
+                        viewModel.switchTab(3)
+                    }
+                )
+            }
             // ── TAB 1: TUNING HUB ────────────────────────────────────────
-            1 -> TuningTabContent(
-                uiState = uiState,
-                viewModel = viewModel,
-                selectedCategory = uiState.selectedTuningCategory,
-                onSelectedCategoryChange = {
-                    android.util.Log.i("LynxNavigation", "onSelectedCategoryChange: $it")
-                    viewModel.setSelectedTuningCategory(it)
-                },
-                tuningHubLazyState = tuningHubLazyState,
-                tuningHubFling = tuningHubFling,
-                subscreenLazyState = subscreenLazyState,
-                subscreenFling = subscreenFling,
-                onAddAppClick = { showAddAppDialog = true },
-                onEditRuleClick = { editingRule = it },
-                onExtremeConfirmRequired = onExtremeConfirmRequired
-            )
+            1 -> {
+                val tuningHubLazyState = rememberLazyListState()
+                LaunchedEffect(tuningHubLazyState.isScrollInProgress) {
+                    if (uiState.currentTab == 1) {
+                        activePageScrolling = tuningHubLazyState.isScrollInProgress
+                    }
+                }
+                TuningTabContent(
+                    uiState = uiState,
+                    viewModel = viewModel,
+                    selectedCategory = uiState.selectedTuningCategory,
+                    onSelectedCategoryChange = {
+                        android.util.Log.i("LynxNavigation", "onSelectedCategoryChange: $it")
+                        viewModel.setSelectedTuningCategory(it)
+                    },
+                    tuningHubLazyState = tuningHubLazyState,
+                    tuningHubFling = tuningHubFling,
+                    subscreenFling = subscreenFling,
+                    onAddAppClick = { showAddAppDialog = true },
+                    onEditRuleClick = { editingRule = it },
+                    onExtremeConfirmRequired = onExtremeConfirmRequired
+                )
+            }
 
             // ── TAB 2: DEVICE INFO HUB (FULL-DEPTH READ-ONLY INSPECTOR) ─
             2 -> DeviceInfoHubScreen()
 
             // ── TAB 3: TOOLS (CATEGORIZED TOOLS & LAB HUB) ─
-            3 -> ToolsTabContent(
-                uiState = uiState,
-                viewModel = viewModel,
-                selectedCategory = selectedToolsCategory,
-                onSelectedCategoryChange = {
-                    android.util.Log.i("LynxNavigation", "onSelectedToolsCategoryChange: $it")
-                    selectedToolsCategory = it
-                },
-                toolsHubLazyState = toolsHubLazyState,
-                toolsHubFling = toolsHubFling,
-                toolsSubscreenLazyState = toolsSubscreenLazyState,
-                toolsSubscreenFling = toolsSubscreenFling,
-                onNavigateToTuning = { targetCategory ->
-                    viewModel.setSelectedTuningCategory(targetCategory)
-                    viewModel.switchTab(1)
+            3 -> {
+                val toolsHubLazyState = rememberLazyListState()
+                LaunchedEffect(toolsHubLazyState.isScrollInProgress) {
+                    if (uiState.currentTab == 3) {
+                        activePageScrolling = toolsHubLazyState.isScrollInProgress
+                    }
                 }
-            )
+                ToolsTabContent(
+                    uiState = uiState,
+                    viewModel = viewModel,
+                    selectedCategory = selectedToolsCategory,
+                    onSelectedCategoryChange = {
+                        android.util.Log.i("LynxNavigation", "onSelectedToolsCategoryChange: $it")
+                        selectedToolsCategory = it
+                    },
+                    toolsHubLazyState = toolsHubLazyState,
+                    toolsHubFling = toolsHubFling,
+                    toolsSubscreenFling = toolsSubscreenFling,
+                    onNavigateToTuning = { targetCategory ->
+                        viewModel.setSelectedTuningCategory(targetCategory)
+                        viewModel.switchTab(1)
+                    }
+                )
+            }
 
             // ── TAB 4: SETTINGS & PREFERENCES (DEDICATED APP SETTINGS) ─
             4 -> SettingsTabContent(

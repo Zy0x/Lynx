@@ -134,8 +134,12 @@ internal object LynxDisplayRepository {
                 # 1. Standard Android Settings Provider
                 settings put system min_refresh_rate $minVal 2>/dev/null
                 settings put system peak_refresh_rate $peakVal 2>/dev/null
+                settings put system user_refresh_rate ${if (isAuto) "0" else "$hz"} 2>/dev/null
                 settings put secure user_refresh_rate ${if (isAuto) "0" else "$hz"} 2>/dev/null
+                settings put global min_refresh_rate $minVal 2>/dev/null
+                settings put global peak_refresh_rate $peakVal 2>/dev/null
                 settings put global user_refresh_rate ${if (isAuto) "0" else "$hz"} 2>/dev/null
+                settings put global infinix_refresh_rate_mode ${if (isAuto) "0" else "$hz"} 2>/dev/null
 
                 # 2. Android DisplayManager User Preferred Display Mode (Android 11+)
                 if [ "$isAuto" = "true" ]; then

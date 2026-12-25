@@ -234,13 +234,18 @@ impl StoragePolicy {
                 // - Balance (Download/Verify/Extract): 256KB RA + 128 depth (+ 1024KB max_sectors_kb) saturates
                 //   sequential R/W up to 85 MB/s read & 16 MB/s synced write.
                 // - Performance/Extreme (Active Open-World Gaming & MountX random 32-45KB .blk streaming):
-                //   64KB RA keeps SD queue latency low (~2.3ms vs 11.6ms at 256KB on 48MHz 22MB/s bus)
-                //   and avoids 4x read amplification / PSI IO spikes, paired with 256 queue depth +
-                //   10ms read_expire + 5000ms write_expire + writes_starved=16 + fifo_batch=32 on mq-deadline.
+                //   64KB RA + 64 depth + 64KB max_sectors_kb keeps SD DMA bursts small to prevent
+                //   CRC/POR stalls & head-of-line blocking on external MicroSD cards, paired with
+                //   10ms read_expire + 5000ms write_expire + writes_starved=16 + fifo_batch=16 on mq-deadline.
                 let (ra, nr, exp, wexp, starv, batch, sched) = match profile_name {
-                    "extreme" | "performance" => (64, 256, 10, 5000, 16, 32, "mq-deadline"),
+                    "extreme" | "performance" => (64, 64, 10, 5000, 16, 16, "mq-deadline"),
                     "powersave" => (128, 64, 100, 500, 2, 16, "noop"),
                     _ => (256, 128, 20, 350, 4, 16, "mq-deadline"),
+                };
+                let max_sectors_kb = if matches!(profile_name, "extreme" | "performance") {
+                    Some(64)
+                } else {
+                    None
                 };
                 Some(StorageTuneParams {
                     read_ahead_kb: ra,
@@ -255,7 +260,7 @@ impl StoragePolicy {
                     bfq_low_latency: None,
                     bfq_timeout_sync_ms: None,
                     wbt_lat_usec: None,
-                    max_sectors_kb: None,
+                    max_sectors_kb,
                 })
             }
             _ => None,
@@ -745,12 +750,14 @@ mod tests {
         assert_eq!(sd_bal.read_ahead_kb, 256);
         assert_eq!(sd_bal.nr_requests, Some(128));
         assert_eq!(sd_bal.fifo_batch, Some(16));
+        assert_eq!(sd_bal.max_sectors_kb, None);
         assert_eq!(sd_perf.read_ahead_kb, 64);
-        assert_eq!(sd_perf.nr_requests, Some(256));
+        assert_eq!(sd_perf.nr_requests, Some(64));
         assert_eq!(sd_perf.read_expire_ms, Some(10));
         assert_eq!(sd_perf.write_expire_ms, Some(5000));
         assert_eq!(sd_perf.writes_starved, Some(16));
-        assert_eq!(sd_perf.fifo_batch, Some(32));
+        assert_eq!(sd_perf.fifo_batch, Some(16));
+        assert_eq!(sd_perf.max_sectors_kb, Some(64));
         assert_eq!(sd_perf.scheduler, "mq-deadline");
     }
 }

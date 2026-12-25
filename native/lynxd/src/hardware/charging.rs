@@ -17,6 +17,21 @@ static GAME_GUARD_LAYER: AtomicU8 = AtomicU8::new(0); // 0=none, 1=bypass, 2=lim
 static GAME_GUARD_ACTIVE_MA: AtomicU32 = AtomicU32::new(0);
 static GAME_GUARD_LAST_ADJUST_EPOCH: AtomicU64 = AtomicU64::new(0);
 static LAST_BYPASS_TELEMETRY_EPOCH: AtomicU64 = AtomicU64::new(0);
+static LAST_EXTERNAL_CHG_POLL_EPOCH: AtomicU64 = AtomicU64::new(0);
+static LAST_SETTINGS_GLOBAL_MTIME_NS: AtomicU64 = AtomicU64::new(0);
+static LAST_SETTINGS_GLOBAL_FALLBACK_EPOCH: AtomicU64 = AtomicU64::new(0);
+static LAST_EXTERNAL_CHG_SYNC_TS: AtomicU64 = AtomicU64::new(0);
+static LAST_EXTERNAL_FB_SYNC_TS: AtomicU64 = AtomicU64::new(0);
+static EXTERNAL_CHG_SYNC_INIT: AtomicBool = AtomicBool::new(false);
+static EXTERNAL_FB_SYNC_INIT: AtomicBool = AtomicBool::new(false);
+static LAST_PUBLISHED_CHG_MODE: AtomicU8 = AtomicU8::new(255);
+static MANUAL_MODE_OVERRIDE_UNTIL: AtomicU64 = AtomicU64::new(0);
+static LAST_PLUG_CHECK_MS: AtomicU64 = AtomicU64::new(0);
+static LAST_PLUG_RESULT: AtomicBool = AtomicBool::new(false);
+static LAST_PS_TRAVERSAL_EPOCH: AtomicU64 = AtomicU64::new(0);
+static LAST_COOLING_NEUTRALISE_EPOCH: AtomicU64 = AtomicU64::new(0);
+static WAKE_LOCK_HELD: AtomicBool = AtomicBool::new(false);
+const LAST_EXT_CHG_TS_PATH: &str = "/dev/lynx_last_ext_chg_ts";
 
 fn can_soft_reconnect() -> bool {
     let now = SystemTime::now()
@@ -61,6 +76,7 @@ const LYNX_KERNEL_SOC_CENTI_NODE: &str = "/proc/lynx/soc_centi";
 const LYNX_KERNEL_HYPER_CHARGE_NODE: &str = "/proc/lynx/hyper_charge";
 const LYNX_KERNEL_CHARGE_LIMIT_NODE: &str = "/proc/lynx/charge_limit_ma";
 const GAME_CHARGE_GUARD_PATH: &str = "/dev/lynx_game_charge_guard";
+const CHARGING_REAPPLY_TRIGGER_PATH: &str = "/dev/lynx_charging_reapply";
 
 const DISCONNECT_CHARGING_RESETS: &[(&str, &str)] = &[
     (LYNX_KERNEL_BYPASS_NODE, "0"),
@@ -576,6 +592,16 @@ impl ChargingRegulator {
 
     /// Guarantees that Android Health HAL and BatteryService can always traverse and inspect power_supply sysfs nodes.
     pub fn ensure_power_supply_traversal() {
+        let now_sec = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let last = LAST_PS_TRAVERSAL_EPOCH.load(Ordering::Relaxed);
+        if last > 0 && now_sec.saturating_sub(last) < 60 {
+            return;
+        }
+        LAST_PS_TRAVERSAL_EPOCH.store(now_sec, Ordering::Relaxed);
+
         const CRITICAL_DIRS: &[&str] = &[
             "/sys/class/power_supply",
             "/sys/class/qcom-battery",
@@ -1583,7 +1609,9 @@ impl ChargingRegulator {
         elapsed_since_adjust_secs: u64,
     ) -> u32 {
         if current_ma == 0 {
-            return if batt_temp_c >= 45.5 {
+            return if batt_temp_c >= 47.0 {
+                900
+            } else if batt_temp_c >= 45.5 {
                 1200
             } else if batt_temp_c >= 43.0 {
                 1500
@@ -1592,8 +1620,10 @@ impl ChargingRegulator {
             };
         }
 
-        let thermal_ceiling_ma = if batt_temp_c >= 45.5 {
-            1700
+        let thermal_ceiling_ma = if batt_temp_c >= 47.0 {
+            1100
+        } else if batt_temp_c >= 45.5 {
+            1500
         } else if batt_temp_c >= 43.5 {
             2000
         } else {
@@ -1605,6 +1635,10 @@ impl ChargingRegulator {
             return (current_ma + 200).min(thermal_ceiling_ma);
         }
 
+        if batt_temp_c >= 47.0 && current_ma > 1100 {
+            return current_ma.saturating_sub(200).max(900);
+        }
+
         if elapsed_since_adjust_secs < 6 {
             return current_ma;
         }
@@ -1612,6 +1646,10 @@ impl ChargingRegulator {
         if net_ibat_ma < 80 && batt_temp_c < 43.0 {
             let comfort_cap = if batt_temp_c < 41.5 { 2000 } else { 1700 };
             return (current_ma + 100).min(comfort_cap);
+        }
+
+        if batt_temp_c >= 47.0 && net_ibat_ma > 50 {
+            return current_ma.saturating_sub(100).max(900);
         }
 
         if batt_temp_c >= 45.5 && net_ibat_ma > 100 {
@@ -1738,19 +1776,35 @@ impl ChargingRegulator {
     /// Leaving a game immediately tears down the active gaming charging guard cleanly.
     pub fn set_game_charging_context(active: bool) {
         let prev = GAME_CHARGING_CONTEXT.swap(active, Ordering::AcqRel);
-        if prev && !active && GAME_GUARD_LAYER.load(Ordering::Acquire) != 0 {
+        if !active
+            && (prev
+                || GAME_GUARD_LAYER.load(Ordering::Acquire) != 0
+                || Path::new(GAME_CHARGE_GUARD_PATH).exists())
+        {
             Self::exit_game_charging_guard();
         }
+    }
+
+    pub(crate) fn is_lynx_kernel_manual_bypass_active() -> bool {
+        Self::has_lynx_kernel_bypass()
+            && Self::is_flag_enabled(Self::read_node(LYNX_KERNEL_BYPASS_NODE).as_deref())
     }
 
     /// Tears down active gaming charging guard and restores user's configured mode cleanly.
     pub fn exit_game_charging_guard() {
         let prev_layer = GAME_GUARD_LAYER.load(Ordering::Acquire);
+        let disk_guard = fs::read_to_string(GAME_CHARGE_GUARD_PATH).ok();
+        let disk_is_bypass = disk_guard
+            .as_deref()
+            .map(|raw| Self::parse_game_charge_guard_marker(raw).0 == "bypass")
+            .unwrap_or(false);
+        let had_disk_guard = disk_guard.is_some();
         Self::clear_game_guard_markers(true);
-        if prev_layer == 0 {
+        if prev_layer == 0 && !had_disk_guard {
             return;
         }
-        if prev_layer == 1 {
+        let was_bypass_layer = prev_layer == 1 || disk_is_bypass;
+        if was_bypass_layer {
             let cfg = ConfigStore::load_charging_config();
             if !cfg.bypass_enabled && !Self::is_lynx_kernel_full_bypass_latched() {
                 Self::clear_bypass_hardware_state();
@@ -1782,7 +1836,7 @@ impl ChargingRegulator {
             Self::set_perm(LYNX_KERNEL_CHARGE_LIMIT_NODE, 0o666);
             Self::write_node(LYNX_KERNEL_CHARGE_LIMIT_NODE, "0");
         }
-        Self::apply_bypass_charging();
+        Self::apply_bypass_charging_internal(false);
         let confirmed = if Self::has_lynx_kernel_bypass() {
             Self::is_flag_enabled(Self::read_node(LYNX_KERNEL_BYPASS_NODE).as_deref())
         } else {
@@ -1831,7 +1885,10 @@ impl ChargingRegulator {
             Self::write_node(LYNX_KERNEL_CHARGE_LIMIT_NODE, &ichg_ma_str);
         }
 
-        if prev_layer == 1 || Path::new("/dev/lynx_bypass_active").exists() {
+        if prev_layer == 1
+            || Path::new("/dev/lynx_bypass_active").exists()
+            || Self::is_lynx_kernel_manual_bypass_active()
+        {
             Self::clear_bypass_hardware_state();
         }
 
@@ -2033,6 +2090,9 @@ impl ChargingRegulator {
     /// Acquires a Linux kernel wake_lock to prevent userspace execution from being
     /// frozen in Suspend-to-RAM while cable is plugged in and active charging is underway.
     pub fn acquire_charging_wake_lock() {
+        if WAKE_LOCK_HELD.swap(true, Ordering::Relaxed) {
+            return;
+        }
         if Path::new("/sys/power/wake_lock").exists() {
             let _ = fs::write("/sys/power/wake_lock", "lynx_charging\n");
         }
@@ -2040,6 +2100,9 @@ impl ChargingRegulator {
 
     /// Releases the Linux kernel wake_lock so device can enter deep sleep when unplugged or full.
     pub fn release_charging_wake_lock() {
+        if !WAKE_LOCK_HELD.swap(false, Ordering::Relaxed) {
+            return;
+        }
         if Path::new("/sys/power/wake_unlock").exists() {
             let _ = fs::write("/sys/power/wake_unlock", "lynx_charging\n");
         }
@@ -2226,8 +2289,16 @@ impl ChargingRegulator {
         // Active charging is in progress: hold wake lock so daemon loop runs smoothly even when screen is off!
         Self::acquire_charging_wake_lock();
 
-        // Neutralize battery cooling devices from thermal-engine throttling
-        Self::neutralise_battery_cooling_devices();
+        // Neutralize battery cooling devices from thermal-engine throttling (throttled to 30s)
+        let now_cool = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let last_cool = LAST_COOLING_NEUTRALISE_EPOCH.load(Ordering::Relaxed);
+        if last_cool == 0 || now_cool.saturating_sub(last_cool) >= 30 {
+            LAST_COOLING_NEUTRALISE_EPOCH.store(now_cool, Ordering::Relaxed);
+            Self::neutralise_battery_cooling_devices();
+        }
 
         let is_hyper = cfg.charging_mode == "hyper" || cfg.extreme_charging_enabled;
         let is_qcom = Self::is_qualcomm_soc();
@@ -2716,6 +2787,10 @@ impl ChargingRegulator {
     /// Mode 1: True Hardware Bypass Charging (Zero Battery Current, Vsys powered by Adapter)
     /// Mode 1: True Hardware Bypass / Anti-Flapping Single-Path Float (Zero Battery Degradation, Vsys powered by Adapter)
     pub fn apply_bypass_charging() {
+        Self::apply_bypass_charging_internal(true);
+    }
+
+    fn apply_bypass_charging_internal(publish_user_mode: bool) {
         // Hardware Interlock / Brownout Protection Guard:
         // Genuine Bypass mode requires external VBUS power from a connected charger.
         // Isolating the battery without external power drops VSYS to 0V and triggers an instant hardware brownout/reboot.
@@ -2739,6 +2814,9 @@ impl ChargingRegulator {
             }
             let _ = fs::write("/dev/lynx_bypass_active", "1");
             Self::write_node("/proc/lynx/hyper_charge", "0");
+            if publish_user_mode {
+                Self::publish_global_charging_mode(3);
+            }
             let _ = std::process::Command::new("dumpsys")
                 .args(["battery", "reset"])
                 .output();
@@ -4119,8 +4197,9 @@ impl ChargingRegulator {
 
     /// Mode 1: Cool Mode (1000–1200 mA strict limit, cold & safe)
     pub fn apply_cool_mode(limit_ma: u32) {
-        let target = if limit_ma > 0 && limit_ma <= 1500 { limit_ma } else { 1000 };
+        let target = if limit_ma > 0 && limit_ma <= 3500 { limit_ma } else { 1000 };
         let cur_cap = Self::read_i64(&format!("{}/capacity", BATT_DIR)).unwrap_or(50);
+        Self::publish_global_charging_mode(1);
         Self::apply_regulated_charging(target);
         let _ = fs::write("/dev/lynx_charging_state", format!("state=cool cap={}\n", cur_cap));
     }
@@ -4130,6 +4209,7 @@ impl ChargingRegulator {
         Self::clear_bypass_hardware_state();
         let _ = fs::write("/dev/lynx_standard_charging", "standard\n");
         Self::write_node("/proc/lynx/hyper_charge", "0");
+        Self::publish_global_charging_mode(0);
 
         Self::unlock_extreme_nodes();
         Self::restore_charger_thermal_safety();
@@ -4230,6 +4310,7 @@ impl ChargingRegulator {
     pub fn apply_hyper_mode() {
         let cur_cap = Self::read_i64(&format!("{}/capacity", BATT_DIR)).unwrap_or(50);
         Self::write_node("/proc/lynx/hyper_charge", "1");
+        Self::publish_global_charging_mode(2);
         Self::apply_extreme_charging(100, true, 12000);
         let _ = fs::write("/dev/lynx_charging_state", format!("state=hyper cap={}\n", cur_cap));
 
@@ -4258,10 +4339,14 @@ impl ChargingRegulator {
                 if adpv_clean > 3500 && adpv_clean < 6500 && cur_now_ma > 0 && cur_now_ma < 1550 {
                     Self::trigger_charger_soft_reconnect();
                 }
-            } else if adpv_clean > 3500 && cur_now_ma < 350 {
-                // Non-QC / MediaTek / 5V Standard Chargers: Only kick if genuinely stalled!
-                // Standard 5V charging (4.6V - 5.2V) with healthy current (> 350mA) must NOT be interrupted!
-                Self::trigger_charger_soft_reconnect();
+            } else {
+                let rfc_ta_active = Self::read_node("/proc/lynx/status")
+                    .map(|s| s.contains("Transsion RFC Fast TA    : 1"))
+                    .unwrap_or(false);
+                // Never interrupt active 9V/12V HV, active RFC 33W TA, or healthy charging current (>= 300 mA)
+                if !rfc_ta_active && adpv_clean > 3500 && adpv_clean <= 6500 && cur_now_ma < 300 {
+                    Self::trigger_charger_soft_reconnect();
+                }
             }
         }
     }
@@ -5177,74 +5262,126 @@ impl ChargingRegulator {
     /// Reads real physical battery cell temperature in decicelsius (e.g. 345 = 34.5°C).
     /// Immune to `/sys/devices/platform/battery/Battery_Temperature` spoofing on MediaTek.
     pub fn read_real_battery_temp_dc() -> i64 {
-        // Tier 1: Hardware AuxADC Battery NTC Thermistor (Channel 3)
+        use std::path::PathBuf;
+        use std::sync::atomic::AtomicI64;
+        use std::sync::OnceLock;
+
+        struct CachedTempNodes {
+            auxadc_path: Option<&'static str>,
+            batt_tz_path: Option<PathBuf>,
+            bts_tz_path: Option<PathBuf>,
+            wmt_tz_path: Option<PathBuf>,
+        }
+
         const AUXADC_PATHS: &[&str] = &[
             "/sys/bus/iio/devices/iio:device1/in_voltage3_BAT_TEMP_input",
             "/sys/devices/platform/1000d000.pwrap/1000d000.pwrap:mt6358-pmic/mt635x-auxadc/iio:device1/in_voltage3_BAT_TEMP_input",
             "/sys/bus/iio/devices/iio:device0/in_voltage3_BAT_TEMP_input",
         ];
-        for &node in AUXADC_PATHS {
-            if let Some(mv) = Self::read_i64(node) {
-                if mv > 100 && mv < 1500 {
-                    return Self::auxadc_mv_to_dc(mv);
-                }
-            }
+
+        static LAST_REAL_TEMP_EPOCH: AtomicU64 = AtomicU64::new(0);
+        static LAST_REAL_TEMP_DC: AtomicI64 = AtomicI64::new(0);
+        let now_sec = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let last_ts = LAST_REAL_TEMP_EPOCH.load(Ordering::Relaxed);
+        let cached_val = LAST_REAL_TEMP_DC.load(Ordering::Relaxed);
+        if cached_val > 0 && last_ts > 0 && now_sec.saturating_sub(last_ts) < 2 {
+            return cached_val;
         }
 
-        // Tier 2: Physical Unspoofed Kernel Thermal Zones
-        let mut batt_tz_dc: Option<i64> = None;
-        let mut wmt_tz_dc: Option<i64> = None;
-        let mut bts_tz_dc: Option<i64> = None;
-
-        if let Ok(entries) = fs::read_dir("/sys/class/thermal") {
-            for entry in entries.flatten() {
-                let name = entry.file_name();
-                let name_str = name.to_string_lossy();
-                if name_str.starts_with("thermal_zone") {
+        static TEMP_NODES: OnceLock<CachedTempNodes> = OnceLock::new();
+        let nodes = TEMP_NODES.get_or_init(|| {
+            let auxadc_path = AUXADC_PATHS
+                .iter()
+                .copied()
+                .find(|&p| Path::new(p).exists());
+            let mut batt_tz_path: Option<PathBuf> = None;
+            let mut bts_tz_path: Option<PathBuf> = None;
+            let mut wmt_tz_path: Option<PathBuf> = None;
+            if let Ok(entries) = fs::read_dir("/sys/class/thermal") {
+                for entry in entries.flatten() {
+                    let name = entry.file_name();
+                    let name_str = name.to_string_lossy();
+                    if !name_str.starts_with("thermal_zone") {
+                        continue;
+                    }
                     let tz_dir = format!("/sys/class/thermal/{}", name_str);
                     let tz_type = Self::read_node(&format!("{}/type", tz_dir))
                         .unwrap_or_default()
                         .to_lowercase();
-                    if let Some(raw_tz) = Self::read_i64(&format!("{}/temp", tz_dir)) {
-                        if raw_tz > 10_000 && raw_tz < 95_000 {
-                            let dc = raw_tz / 100;
-                            if tz_type.contains("battery")
-                                || tz_type.contains("mtktsbattery")
-                                || tz_type.contains("bms")
-                            {
-                                batt_tz_dc = Some(dc);
-                            } else if tz_type.contains("mtktswmt") {
-                                wmt_tz_dc = Some(dc);
-                            } else if tz_type.contains("mtktsbtsmdpa") || tz_type.contains("mtktsap") {
-                                bts_tz_dc = Some((dc - 40).max(280));
-                            }
-                        }
+                    let temp_path = PathBuf::from(format!("{}/temp", tz_dir));
+                    if !temp_path.exists() {
+                        continue;
+                    }
+                    if batt_tz_path.is_none()
+                        && (tz_type.contains("battery")
+                            || tz_type.contains("mtktsbattery")
+                            || tz_type.contains("bms"))
+                    {
+                        batt_tz_path = Some(temp_path);
+                    } else if wmt_tz_path.is_none() && tz_type.contains("mtktswmt") {
+                        wmt_tz_path = Some(temp_path);
+                    } else if bts_tz_path.is_none()
+                        && (tz_type.contains("mtktsbtsmdpa") || tz_type.contains("mtktsap"))
+                    {
+                        bts_tz_path = Some(temp_path);
                     }
                 }
             }
-        }
-
-        // If mtktsbattery is NOT spoofed to 28.0C (280 dC), use it directly;
-        // otherwise use the unspoofed physical board/WMT thermistor!
-        if let Some(bdc) = batt_tz_dc {
-            if bdc != 280 && bdc > 150 {
-                return bdc;
+            CachedTempNodes {
+                auxadc_path,
+                batt_tz_path,
+                bts_tz_path,
+                wmt_tz_path,
             }
-        }
-        if let Some(wdc) = wmt_tz_dc {
-            return wdc;
-        }
-        if let Some(apdc) = bts_tz_dc {
-            return apdc;
-        }
+        });
 
-        // Tier 3: Standard battery temp if valid and not spoofed
-        let batt_raw = Self::read_i64(&format!("{}/temp", BATT_DIR)).unwrap_or(280);
-        if batt_raw != 280 && batt_raw > 150 {
-            return batt_raw;
-        }
+        let read_tz_dc = |path: &Path| -> Option<i64> {
+            let raw = Self::read_i64(&path.to_string_lossy())?;
+            if raw > 10_000 && raw < 95_000 {
+                Some(raw / 100)
+            } else {
+                None
+            }
+        };
 
-        batt_tz_dc.unwrap_or(320)
+        let result = 'resolve: {
+            // Tier 1: Hardware AuxADC Battery NTC Thermistor (Channel 3)
+            if let Some(node) = nodes.auxadc_path {
+                if let Some(mv) = Self::read_i64(node) {
+                    if mv > 100 && mv < 1500 {
+                        break 'resolve Self::auxadc_mv_to_dc(mv);
+                    }
+                }
+            }
+
+            // Tier 2: Cached physical unspoofed thermal zones (skip mtktswmt SDIO stall unless fallback needed)
+            let batt_tz_dc = nodes.batt_tz_path.as_deref().and_then(read_tz_dc);
+            if let Some(bdc) = batt_tz_dc {
+                if bdc != 280 && bdc > 150 {
+                    break 'resolve bdc;
+                }
+            }
+            if let Some(apdc) = nodes.bts_tz_path.as_deref().and_then(read_tz_dc) {
+                break 'resolve (apdc - 40).max(280);
+            }
+            // Tier 3: Standard battery temp if valid and not spoofed
+            let batt_raw = Self::read_i64(&format!("{}/temp", BATT_DIR)).unwrap_or(280);
+            if batt_raw != 280 && batt_raw > 150 {
+                break 'resolve batt_raw;
+            }
+            // Last resort only: mtktswmt (may trigger _stp_psm_do_wait SDIO wakeup)
+            if let Some(wdc) = nodes.wmt_tz_path.as_deref().and_then(read_tz_dc) {
+                break 'resolve wdc;
+            }
+            batt_tz_dc.unwrap_or(320)
+        };
+
+        LAST_REAL_TEMP_DC.store(result, Ordering::Relaxed);
+        LAST_REAL_TEMP_EPOCH.store(now_sec, Ordering::Relaxed);
+        result
     }
 
     #[inline]
@@ -5391,14 +5528,21 @@ impl ChargingRegulator {
                     || cur_now_ma <= 250;
                 if is_saturated {
                     let _ = fs::write("/dev/lynx_charging_state", format!("state=bypass_100 cap={}\n", cur_cap));
-                    Self::apply_bypass_charging();
+                    Self::apply_bypass_charging_internal(false);
                     return;
                 }
             }
         }
 
         // Tier 2.5: 2-Layer Gaming Charging Guard (Active when foreground app is Game/Benchmark & Screen ON)
-        if GAME_CHARGING_CONTEXT.load(Ordering::Acquire) {
+        // Honor explicit user manual charging mode override for 180s (emergency thermal >=44C still protected below).
+        let now_ovr_check = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let manual_override_active = now_ovr_check < MANUAL_MODE_OVERRIDE_UNTIL.load(Ordering::Relaxed)
+            && real_dc < 440;
+        if GAME_CHARGING_CONTEXT.load(Ordering::Acquire) && !manual_override_active {
             let now_sec = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .map(|d| d.as_secs())
@@ -5461,10 +5605,16 @@ impl ChargingRegulator {
                     }
                 }
             }
-        } else if GAME_GUARD_LAYER.load(Ordering::Acquire) != 0 {
+        } else if GAME_GUARD_LAYER.load(Ordering::Acquire) != 0
+            || Path::new(GAME_CHARGE_GUARD_PATH).exists()
+        {
             let prev_layer = GAME_GUARD_LAYER.load(Ordering::Acquire);
+            let disk_is_bypass = fs::read_to_string(GAME_CHARGE_GUARD_PATH)
+                .ok()
+                .map(|raw| Self::parse_game_charge_guard_marker(&raw).0 == "bypass")
+                .unwrap_or(false);
             Self::clear_game_guard_markers(true);
-            if prev_layer == 1 && !Self::is_lynx_kernel_full_bypass_latched() {
+            if (prev_layer == 1 || disk_is_bypass) && !Self::is_lynx_kernel_full_bypass_latched() {
                 Self::clear_bypass_hardware_state();
             }
         }
@@ -5473,7 +5623,9 @@ impl ChargingRegulator {
         // With 3% hysteresis buffer to prevent continuous flapping
         let smart_limit = cfg.max_battery_percent.clamp(0, 100) as u32;
         if !is_hyper && cfg.auto_cut_enabled && smart_limit > 0 && smart_limit < 100 {
-            let is_currently_bypassed = Path::new("/dev/lynx_bypass_active").exists();
+            let is_currently_bypassed = Self::is_smart_limit_bypass_state(
+                Self::read_node("/dev/lynx_charging_state").as_deref(),
+            );
             let lower_hysteresis_bound = smart_limit.saturating_sub(3);
 
             if is_currently_bypassed {
@@ -5483,7 +5635,7 @@ impl ChargingRegulator {
                         "/dev/lynx_charging_state",
                         format!("state=bypass_limit cap={} limit={} hyst={}\n", cur_cap, smart_limit, lower_hysteresis_bound),
                     );
-                    Self::apply_bypass_charging();
+                    Self::apply_bypass_charging_internal(false);
                     return;
                 } else {
                     // Battery dropped below lower bound: drop bypass lock so charging can top it back up to limit
@@ -5507,11 +5659,20 @@ impl ChargingRegulator {
                     "/dev/lynx_charging_state",
                     format!("state=bypass_limit cap={} limit={}\n", cur_cap, smart_limit),
                 );
-                Self::apply_bypass_charging();
+                Self::apply_bypass_charging_internal(false);
                 return;
             }
-        } else if (Path::new("/dev/lynx_bypass_active").exists() || Self::read_node("/dev/lynx_charging_state").map(|s| s.contains("bypass")).unwrap_or(false)) && !cfg.bypass_enabled {
-            // Config explicitly requested bypass disabled: purge stale bypass marker and clear hardware bypass state
+        }
+        // Always purge any stale automated/leftover bypass state when user bypass is OFF
+        // and kernel full-charge bypass is NOT latched.
+        if !cfg.bypass_enabled
+            && !Self::is_lynx_kernel_full_bypass_latched()
+            && (Path::new("/dev/lynx_bypass_active").exists()
+                || Self::is_lynx_kernel_manual_bypass_active()
+                || Self::read_node("/dev/lynx_charging_state")
+                    .map(|s| s.contains("bypass"))
+                    .unwrap_or(false))
+        {
             Self::clear_bypass_hardware_state();
         }
 
@@ -5874,16 +6035,38 @@ impl ChargingRegulator {
     }
 
     pub fn is_hardware_plugged() -> bool {
-        // Vector 1: Primary check - Online power supply rails across USB, AC, Charger, MAIN, DC
-        let usb_online = Self::read_node(&format!("{}/online", USB_DIR)).unwrap_or_default();
-        let ac_online = Self::read_node(&format!("{}/ac/online", PS_DIR)).unwrap_or_default();
-        let chg_online = Self::read_node(&format!("{}/charger/online", PS_DIR)).unwrap_or_default();
-        let main_online = Self::read_node(&format!("{}/online", MAIN_DIR)).unwrap_or_default();
-        let dc_online = Self::read_node(&format!("{}/dc/online", PS_DIR)).unwrap_or_default();
+        let now_ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        let last_ms = LAST_PLUG_CHECK_MS.load(Ordering::Relaxed);
+        if last_ms > 0 && now_ms.saturating_sub(last_ms) < 350 {
+            return LAST_PLUG_RESULT.load(Ordering::Relaxed);
+        }
 
-        let has_online_rail = usb_online == "1" || ac_online == "1" || chg_online == "1" || main_online == "1" || dc_online == "1";
+        // Vector 1: Discover existing online rail paths once and short-circuit immediately on "1"
+        static ONLINE_RAIL_PATHS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+        let rails = ONLINE_RAIL_PATHS.get_or_init(|| {
+            [
+                format!("{}/online", USB_DIR),
+                format!("{}/ac/online", PS_DIR),
+                format!("{}/charger/online", PS_DIR),
+                format!("{}/online", MAIN_DIR),
+                format!("{}/dc/online", PS_DIR),
+            ]
+            .into_iter()
+            .filter(|p| Path::new(p).exists())
+            .collect()
+        });
+        for rail_path in rails {
+            if Self::read_node(rail_path).as_deref() == Some("1") {
+                LAST_PLUG_RESULT.store(true, Ordering::Relaxed);
+                LAST_PLUG_CHECK_MS.store(now_ms, Ordering::Relaxed);
+                return true;
+            }
+        }
 
-        // Vector 2: Battery status
+        // Vector 2: Battery status (only reached when all online rails are 0/absent)
         let batt_status = Self::read_node(&format!("{}/status", BATT_DIR)).unwrap_or_default();
 
         // Vector 3: Charger Type / Protocol ID
@@ -5900,7 +6083,10 @@ impl ChargingRegulator {
             .unwrap_or(0);
         let adpv_clean = if adpv > 100_000 { adpv / 1000 } else { adpv };
 
-        Self::evaluate_plugged_state(has_online_rail, &batt_status, &chg_type, adpv_clean)
+        let plugged = Self::evaluate_plugged_state(false, &batt_status, &chg_type, adpv_clean);
+        LAST_PLUG_RESULT.store(plugged, Ordering::Relaxed);
+        LAST_PLUG_CHECK_MS.store(now_ms, Ordering::Relaxed);
+        plugged
     }
 
     /// Confirms that a requested bypass actually stopped cell charging. A marker
@@ -5917,6 +6103,9 @@ impl ChargingRegulator {
 
     pub fn handle_connect(now_sec: u64) {
         PLUGGED_AT_EPOCH.store(now_sec, Ordering::Relaxed);
+        LAST_PLUG_CHECK_MS.store(0, Ordering::Relaxed);
+        LAST_PS_TRAVERSAL_EPOCH.store(0, Ordering::Relaxed);
+        LAST_COOLING_NEUTRALISE_EPOCH.store(0, Ordering::Relaxed);
         LAST_THERMAL_BIND_CHECK_EPOCH.store(0, Ordering::Relaxed);
         LAST_HYPER_REINIT_EPOCH.store(0, Ordering::Relaxed);
         let _ = fs::remove_file("/dev/lynx_soft_reconnect_done");
@@ -5962,6 +6151,7 @@ impl ChargingRegulator {
     }
 
     pub fn handle_disconnect() {
+        LAST_PLUG_CHECK_MS.store(0, Ordering::Relaxed);
         Self::release_charging_wake_lock();
         Self::clear_game_guard_markers(true);
         LAST_BYPASS_TELEMETRY_EPOCH.store(0, Ordering::Relaxed);
@@ -6113,32 +6303,35 @@ impl ChargingRegulator {
     }
 
     pub fn is_qualcomm_soc() -> bool {
-        if Self::is_mediatek_soc() {
-            return false;
-        }
-        if let Ok(raw) = fs::read("/sys/firmware/devicetree/base/compatible")
-            .or_else(|_| fs::read("/proc/device-tree/compatible"))
-        {
-            let lower = String::from_utf8_lossy(&raw).to_lowercase();
-            if lower.contains("qcom") || lower.contains("qualcomm") {
-                return true;
+        static IS_QCOM: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *IS_QCOM.get_or_init(|| {
+            if Self::is_mediatek_soc() {
+                return false;
             }
-        }
-        let soc0_is_qcom = Path::new("/sys/devices/soc0").exists() && {
-            let family = fs::read_to_string("/sys/devices/soc0/family").unwrap_or_default();
-            let machine = fs::read_to_string("/sys/devices/soc0/machine").unwrap_or_default();
-            let vendor = fs::read_to_string("/sys/devices/soc0/vendor").unwrap_or_default();
-            Self::soc0_indicates_qualcomm(&family, &machine, &vendor)
-        };
-        Path::new("/sys/class/qcom-battery").exists()
-            || Path::new("/sys/class/power_supply/bms").exists()
-            || soc0_is_qcom
-            || Path::new("/sys/class/kgsl").exists()
-            || Path::new("/dev/kgsl-3d0").exists()
-            || Path::new("/sys/bus/platform/drivers/qcom,qpnp-smb2").exists()
-            || Path::new("/sys/bus/platform/drivers/pm8150b_charger").exists()
-            || Path::new("/sys/bus/platform/drivers/pm660_charger").exists()
-            || Path::new("/sys/bus/platform/drivers/qpnp-pdphy").exists()
+            if let Ok(raw) = fs::read("/sys/firmware/devicetree/base/compatible")
+                .or_else(|_| fs::read("/proc/device-tree/compatible"))
+            {
+                let lower = String::from_utf8_lossy(&raw).to_lowercase();
+                if lower.contains("qcom") || lower.contains("qualcomm") {
+                    return true;
+                }
+            }
+            let soc0_is_qcom = Path::new("/sys/devices/soc0").exists() && {
+                let family = fs::read_to_string("/sys/devices/soc0/family").unwrap_or_default();
+                let machine = fs::read_to_string("/sys/devices/soc0/machine").unwrap_or_default();
+                let vendor = fs::read_to_string("/sys/devices/soc0/vendor").unwrap_or_default();
+                Self::soc0_indicates_qualcomm(&family, &machine, &vendor)
+            };
+            Path::new("/sys/class/qcom-battery").exists()
+                || Path::new("/sys/class/power_supply/bms").exists()
+                || soc0_is_qcom
+                || Path::new("/sys/class/kgsl").exists()
+                || Path::new("/dev/kgsl-3d0").exists()
+                || Path::new("/sys/bus/platform/drivers/qcom,qpnp-smb2").exists()
+                || Path::new("/sys/bus/platform/drivers/pm8150b_charger").exists()
+                || Path::new("/sys/bus/platform/drivers/pm660_charger").exists()
+                || Path::new("/sys/bus/platform/drivers/qpnp-pdphy").exists()
+        })
     }
 
     /// Checks whether the Qualcomm hardware has a physical direct Switched-Capacitor (SC) charge pump
@@ -6158,26 +6351,29 @@ impl ChargingRegulator {
 
     /// Checks whether the underlying physical hardware is a MediaTek SoC.
     pub fn is_mediatek_soc() -> bool {
-        if let Ok(raw) = fs::read("/sys/firmware/devicetree/base/compatible")
-            .or_else(|_| fs::read("/proc/device-tree/compatible"))
-        {
-            let lower = String::from_utf8_lossy(&raw).to_lowercase();
-            if lower.contains("mediatek") || lower.contains("mtk") {
-                return true;
+        static IS_MTK: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *IS_MTK.get_or_init(|| {
+            if let Ok(raw) = fs::read("/sys/firmware/devicetree/base/compatible")
+                .or_else(|_| fs::read("/proc/device-tree/compatible"))
+            {
+                let lower = String::from_utf8_lossy(&raw).to_lowercase();
+                if lower.contains("mediatek") || lower.contains("mtk") {
+                    return true;
+                }
             }
-        }
-        if let Ok(family) = fs::read_to_string("/sys/devices/soc0/family") {
-            let lower = family.trim().to_lowercase();
-            if lower.contains("mediatek") || lower.contains("mtk") {
-                return true;
+            if let Ok(family) = fs::read_to_string("/sys/devices/soc0/family") {
+                let lower = family.trim().to_lowercase();
+                if lower.contains("mediatek") || lower.contains("mtk") {
+                    return true;
+                }
             }
-        }
-        Path::new("/sys/devices/platform/charger").exists()
-            || Path::new("/sys/devices/platform/mt_charger").exists()
-            || Path::new("/proc/ppm").exists()
-            || Path::new("/proc/ged").exists()
-            || Path::new("/dev/ged").exists()
-            || Path::new("/dev/mali0").exists()
+            Path::new("/sys/devices/platform/charger").exists()
+                || Path::new("/sys/devices/platform/mt_charger").exists()
+                || Path::new("/proc/ppm").exists()
+                || Path::new("/proc/ged").exists()
+                || Path::new("/dev/ged").exists()
+                || Path::new("/dev/mali0").exists()
+        })
     }
 
     /// Ground Truth Hardware Platform Detection (Immune to User-Space Props Spoofing).
@@ -6284,22 +6480,311 @@ impl ChargingRegulator {
     }
 
     /// Periodic tick called inside `DaemonRunner::run()` every cycle.
+    fn publish_global_charging_mode(mode_id: u8) {
+        if LAST_PUBLISHED_CHG_MODE.load(Ordering::Relaxed) == mode_id {
+            return;
+        }
+        let val = mode_id.to_string();
+        let fb_val = if Self::read_node(LYNX_KERNEL_FULL_BYPASS_NODE)
+            .map(|s| s.trim() == "1")
+            .unwrap_or(true)
+        {
+            "1"
+        } else {
+            "0"
+        };
+        let lim_val = Self::read_node(LYNX_KERNEL_CHARGE_LIMIT_NODE)
+            .and_then(|s| s.trim().parse::<u32>().ok())
+            .filter(|&v| v >= 500 && v <= 3500);
+        std::thread::spawn(move || {
+            let ok = std::process::Command::new("/system/bin/settings")
+                .args(["put", "global", "infinix_charging_mode", &val])
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false);
+            if ok {
+                LAST_PUBLISHED_CHG_MODE.store(mode_id, Ordering::Relaxed);
+            }
+            let _ = std::process::Command::new("/system/bin/settings")
+                .args(["put", "global", "infinix_full_bypass", fb_val])
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status();
+            if let Some(lim) = lim_val {
+                let _ = std::process::Command::new("/system/bin/settings")
+                    .args(["put", "global", "infinix_charge_limit_ma", &lim.to_string()])
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .status();
+            }
+        });
+    }
+
+    pub(crate) fn is_smart_limit_bypass_state(raw_state: Option<&str>) -> bool {
+        raw_state
+            .map(|s| s.contains("state=bypass_limit"))
+            .unwrap_or(false)
+    }
+
+    fn sync_external_full_bypass_only() {
+        let fb_ts_raw = match std::process::Command::new("/system/bin/settings")
+            .args(["get", "global", "infinix_full_bypass_sync_ts"])
+            .output()
+        {
+            Ok(out) => String::from_utf8_lossy(&out.stdout).trim().to_string(),
+            Err(_) => return,
+        };
+        let fb_ts = match fb_ts_raw.parse::<u64>() {
+            Ok(v) if v > 0 => v,
+            _ => {
+                EXTERNAL_FB_SYNC_INIT.store(true, Ordering::Relaxed);
+                return;
+            }
+        };
+        if !EXTERNAL_FB_SYNC_INIT.swap(true, Ordering::AcqRel) {
+            LAST_EXTERNAL_FB_SYNC_TS.store(fb_ts, Ordering::Relaxed);
+            return;
+        }
+        if fb_ts <= LAST_EXTERNAL_FB_SYNC_TS.load(Ordering::Relaxed) {
+            return;
+        }
+        LAST_EXTERNAL_FB_SYNC_TS.store(fb_ts, Ordering::Relaxed);
+        if let Some(fb) = std::process::Command::new("/system/bin/settings")
+            .args(["get", "global", "infinix_full_bypass"])
+            .output()
+            .ok()
+            .and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse::<u8>().ok())
+        {
+            let enabled = fb == 1;
+            let _ = ConfigStore::set(
+                "charging.auto_cut_enabled",
+                if enabled { "true" } else { "false" },
+                "bool",
+            );
+            Self::write_node(LYNX_KERNEL_FULL_BYPASS_NODE, if enabled { "1" } else { "0" });
+        }
+    }
+
+    /// Zero-fork gate: skip spawning `/system/bin/settings` when `settings_global.xml`'s
+    /// modification timestamp is unchanged. Falls back to a 10s interval when unreadable.
+    pub(crate) fn settings_global_changed_or_fallback(
+        xml_path: &Path,
+        initialized: bool,
+        last_mtime_ns: &AtomicU64,
+        now_sec: u64,
+        last_fallback_sec: &AtomicU64,
+    ) -> bool {
+        let mtime_ns = fs::metadata(xml_path)
+            .ok()
+            .and_then(|m| m.modified().ok())
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map(|d| d.as_nanos() as u64)
+            .unwrap_or(0);
+        if mtime_ns > 0 {
+            let prev = last_mtime_ns.load(Ordering::Relaxed);
+            if initialized && prev == mtime_ns {
+                return false;
+            }
+            last_mtime_ns.store(mtime_ns, Ordering::Relaxed);
+            return true;
+        }
+        let last_fb = last_fallback_sec.load(Ordering::Relaxed);
+        if initialized && last_fb > 0 && now_sec.saturating_sub(last_fb) < 10 {
+            return false;
+        }
+        last_fallback_sec.store(now_sec, Ordering::Relaxed);
+        true
+    }
+
+    fn sync_external_charging_request() -> bool {
+        let now_sec = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        let last_poll = LAST_EXTERNAL_CHG_POLL_EPOCH.load(Ordering::Relaxed);
+        if now_sec.saturating_sub(last_poll) < 2 {
+            return false;
+        }
+        LAST_EXTERNAL_CHG_POLL_EPOCH.store(now_sec, Ordering::Relaxed);
+
+        let xml_path = Path::new("/data/system/users/0/settings_global.xml");
+        let initialized = EXTERNAL_CHG_SYNC_INIT.load(Ordering::Relaxed);
+        if !Self::settings_global_changed_or_fallback(
+            xml_path,
+            initialized,
+            &LAST_SETTINGS_GLOBAL_MTIME_NS,
+            now_sec,
+            &LAST_SETTINGS_GLOBAL_FALLBACK_EPOCH,
+        ) {
+            return false;
+        }
+
+        Self::sync_external_full_bypass_only();
+
+        let ts_raw = match std::process::Command::new("/system/bin/settings")
+            .args(["get", "global", "infinix_charging_sync_ts"])
+            .output()
+        {
+            Ok(out) => String::from_utf8_lossy(&out.stdout).trim().to_string(),
+            Err(_) => return false,
+        };
+        let ts = match ts_raw.parse::<u64>() {
+            Ok(v) if v > 0 => v,
+            _ => {
+                EXTERNAL_CHG_SYNC_INIT.store(true, Ordering::Relaxed);
+                return false;
+            }
+        };
+        if !EXTERNAL_CHG_SYNC_INIT.swap(true, Ordering::AcqRel) {
+            let persisted = fs::read_to_string(LAST_EXT_CHG_TS_PATH)
+                .ok()
+                .and_then(|s| s.trim().parse::<u64>().ok())
+                .unwrap_or(0);
+            LAST_EXTERNAL_CHG_SYNC_TS.store(persisted, Ordering::Relaxed);
+            if ts <= persisted {
+                return false;
+            }
+        }
+        if ts <= LAST_EXTERNAL_CHG_SYNC_TS.load(Ordering::Relaxed) {
+            return false;
+        }
+        LAST_EXTERNAL_CHG_SYNC_TS.store(ts, Ordering::Relaxed);
+        let _ = fs::write(LAST_EXT_CHG_TS_PATH, ts.to_string());
+        // Clear any active gaming guard so user's explicit choice from Charging Anim / InfinixParts takes effect immediately!
+        Self::clear_game_guard_markers(false);
+        MANUAL_MODE_OVERRIDE_UNTIL.store(now_sec.saturating_add(180), Ordering::Relaxed);
+
+        let mode_id = std::process::Command::new("/system/bin/settings")
+            .args(["get", "global", "infinix_charging_mode"])
+            .output()
+            .ok()
+            .and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse::<u8>().ok())
+            .unwrap_or(0);
+        let limit_ma = std::process::Command::new("/system/bin/settings")
+            .args(["get", "global", "infinix_charge_limit_ma"])
+            .output()
+            .ok()
+            .and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse::<u32>().ok())
+            .unwrap_or(1500);
+        let full_bypass = std::process::Command::new("/system/bin/settings")
+            .args(["get", "global", "infinix_full_bypass"])
+            .output()
+            .ok()
+            .and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse::<u8>().ok());
+
+        if let Some(fb) = full_bypass {
+            let enabled = fb == 1;
+            let _ = ConfigStore::set(
+                "charging.auto_cut_enabled",
+                if enabled { "true" } else { "false" },
+                "bool",
+            );
+            Self::write_node(LYNX_KERNEL_FULL_BYPASS_NODE, if enabled { "1" } else { "0" });
+        }
+
+        LAST_PUBLISHED_CHG_MODE.store(mode_id, Ordering::Relaxed);
+        match mode_id {
+            1 => {
+                let lim = limit_ma.clamp(500, 3500);
+                let _ = ConfigStore::set_batch(&[
+                    ("charging.charging_mode".to_string(), "cool".to_string(), Some("str".to_string())),
+                    ("charging.bypass_enabled".to_string(), "false".to_string(), Some("bool".to_string())),
+                    ("charging.extreme_charging_enabled".to_string(), "false".to_string(), Some("bool".to_string())),
+                    ("charging.limit_current_ma".to_string(), lim.to_string(), Some("val".to_string())),
+                    ("charging.is_unconstrained_max_hw".to_string(), "false".to_string(), Some("bool".to_string())),
+                ]);
+                if Self::is_hardware_plugged() {
+                    Self::apply_cool_mode(lim);
+                }
+            }
+            2 => {
+                let _ = ConfigStore::set_batch(&[
+                    ("charging.charging_mode".to_string(), "hyper".to_string(), Some("str".to_string())),
+                    ("charging.bypass_enabled".to_string(), "false".to_string(), Some("bool".to_string())),
+                    ("charging.extreme_charging_enabled".to_string(), "true".to_string(), Some("bool".to_string())),
+                    ("charging.limit_current_ma".to_string(), "12000".to_string(), Some("val".to_string())),
+                    ("charging.is_unconstrained_max_hw".to_string(), "true".to_string(), Some("bool".to_string())),
+                ]);
+                if Self::is_hardware_plugged() {
+                    Self::apply_hyper_mode();
+                } else {
+                    Self::write_node(LYNX_KERNEL_HYPER_CHARGE_NODE, "1");
+                }
+            }
+            3 => {
+                let _ = ConfigStore::set_batch(&[
+                    ("charging.charging_mode".to_string(), "bypass".to_string(), Some("str".to_string())),
+                    ("charging.bypass_enabled".to_string(), "true".to_string(), Some("bool".to_string())),
+                    ("charging.extreme_charging_enabled".to_string(), "false".to_string(), Some("bool".to_string())),
+                ]);
+                if Self::is_hardware_plugged() {
+                    Self::apply_bypass_charging();
+                }
+            }
+            _ => {
+                let _ = ConfigStore::set_batch(&[
+                    ("charging.charging_mode".to_string(), "standard".to_string(), Some("str".to_string())),
+                    ("charging.bypass_enabled".to_string(), "false".to_string(), Some("bool".to_string())),
+                    ("charging.extreme_charging_enabled".to_string(), "false".to_string(), Some("bool".to_string())),
+                    ("charging.limit_current_ma".to_string(), "2000".to_string(), Some("val".to_string())),
+                    ("charging.is_unconstrained_max_hw".to_string(), "false".to_string(), Some("bool".to_string())),
+                ]);
+                if Self::is_hardware_plugged() {
+                    Self::apply_standard_mode();
+                } else {
+                    Self::write_node(LYNX_KERNEL_HYPER_CHARGE_NODE, "0");
+                    Self::write_node(LYNX_KERNEL_CHARGE_LIMIT_NODE, "0");
+                }
+            }
+        }
+        true
+    }
+
     pub fn tick() {
+        static LAST_STEADY_TICK_EPOCH: AtomicU64 = AtomicU64::new(0);
+        static LAST_TICK_GAME_CTX: AtomicBool = AtomicBool::new(false);
+
+        let mut trigger_fired = false;
+        if Path::new(CHARGING_REAPPLY_TRIGGER_PATH).exists() {
+            let _ = fs::remove_file(CHARGING_REAPPLY_TRIGGER_PATH);
+            Self::apply_from_config();
+            trigger_fired = true;
+        }
+        let ext_changed = Self::sync_external_charging_request();
         let is_plugged = Self::is_hardware_plugged();
         let was_plugged = WAS_PLUGGED_STATE.swap(is_plugged, Ordering::AcqRel);
 
         if !is_plugged {
+            LAST_STEADY_TICK_EPOCH.store(0, Ordering::Relaxed);
             Self::handle_disconnect();
             return;
         }
 
         let now_sec = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
         if !was_plugged {
+            LAST_STEADY_TICK_EPOCH.store(0, Ordering::Relaxed);
             Self::handle_connect(now_sec);
         }
 
         let plugged_at = PLUGGED_AT_EPOCH.load(Ordering::Relaxed);
         let plugged_elapsed = now_sec.saturating_sub(plugged_at);
+
+        let game_ctx_now = GAME_CHARGING_CONTEXT.load(Ordering::Acquire);
+        let prev_game_ctx = LAST_TICK_GAME_CTX.swap(game_ctx_now, Ordering::Relaxed);
+        if was_plugged
+            && plugged_elapsed >= 10
+            && !trigger_fired
+            && !ext_changed
+            && game_ctx_now == prev_game_ctx
+        {
+            let last_steady = LAST_STEADY_TICK_EPOCH.load(Ordering::Relaxed);
+            if last_steady > 0 && now_sec.saturating_sub(last_steady) < 3 {
+                return;
+            }
+        }
+        LAST_STEADY_TICK_EPOCH.store(now_sec, Ordering::Relaxed);
 
         let is_qcom_single = Self::is_qualcomm_soc() && !Self::has_qcom_direct_charge_pump();
         let is_pc_cold = Self::is_laptop_port();
@@ -6375,7 +6860,7 @@ impl ChargingRegulator {
         let cur_cap = Self::read_i64(&format!("{}/capacity", BATT_DIR)).unwrap_or(50) as u32;
 
         let reconnect_already_done = Path::new("/dev/lynx_soft_reconnect_done").exists();
-        let is_pd_active = Self::is_usb_pd_active();
+        let is_pd_active = is_pd_cold;
 
         let is_game_guard_active = GAME_GUARD_LAYER.load(Ordering::Relaxed) != 0
             || GAME_CHARGING_CONTEXT.load(Ordering::Relaxed);
@@ -7010,6 +7495,32 @@ mod tests {
     }
 
     #[test]
+    fn test_settings_global_mtime_gate_and_fallback() {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        let tmp = std::env::temp_dir().join("lynx_test_settings_global_gate.xml");
+        std::fs::write(&tmp, "<settings/>").expect("write tmp xml");
+        let last_mtime = AtomicU64::new(0);
+        let last_fb = AtomicU64::new(0);
+
+        // First call before init always runs
+        assert!(ChargingRegulator::settings_global_changed_or_fallback(&tmp, false, &last_mtime, 100, &last_fb));
+        // Unchanged mtime after init skips forks
+        assert!(!ChargingRegulator::settings_global_changed_or_fallback(&tmp, true, &last_mtime, 102, &last_fb));
+        // Simulate changed mtime (force stored mtime to a different non-zero value)
+        last_mtime.store(1, Ordering::Relaxed);
+        assert!(ChargingRegulator::settings_global_changed_or_fallback(&tmp, true, &last_mtime, 104, &last_fb));
+        let _ = std::fs::remove_file(&tmp);
+
+        // Missing file falls back to 10s throttle
+        let missing = std::env::temp_dir().join("lynx_missing_settings_global_xyz.xml");
+        let fb_mtime = AtomicU64::new(0);
+        let fb_ts = AtomicU64::new(0);
+        assert!(ChargingRegulator::settings_global_changed_or_fallback(&missing, false, &fb_mtime, 200, &fb_ts));
+        assert!(!ChargingRegulator::settings_global_changed_or_fallback(&missing, true, &fb_mtime, 205, &fb_ts));
+        assert!(ChargingRegulator::settings_global_changed_or_fallback(&missing, true, &fb_mtime, 210, &fb_ts));
+    }
+
+    #[test]
     fn test_format_mtk_charger_hex_ua() {
         // Microamperes formatted as decimal uA for MTK kernel drivers
         assert_eq!(ChargingRegulator::format_mtk_charger_hex_ua(7000), "7000000");
@@ -7216,6 +7727,47 @@ mod tests {
 
         // Decouple float when status is "Not charging" but Charger_Type dropped to 0
         assert!(!ChargingRegulator::evaluate_plugged_state(false, "Not charging", "0", 3700));
+    }
+
+    #[test]
+    fn test_game_charge_guard_never_bypasses_when_auto_bypass_disabled() {
+        for temp in [35.0f32, 40.0, 45.0, 47.5, 49.0] {
+            let dec_auto = ChargingRegulator::decide_gaming_charging_layer(
+                true, false, false, true, true, 0, 1500, 100, temp, 10,
+            );
+            assert!(
+                matches!(dec_auto, super::GameChargingDecision::LimitAuto(_)),
+                "temp={temp} expected LimitAuto, got {dec_auto:?}"
+            );
+            let dec_manual = ChargingRegulator::decide_gaming_charging_layer(
+                true, false, false, true, true, 1500, 1500, 100, temp, 10,
+            );
+            assert_eq!(dec_manual, super::GameChargingDecision::LimitManual(1500));
+        }
+    }
+
+    #[test]
+    fn test_evaluate_gaming_adaptive_limit_thermal_stepdown() {
+        assert_eq!(
+            ChargingRegulator::evaluate_gaming_adaptive_limit_ma(0, 0, 47.5, 10),
+            900
+        );
+        assert_eq!(
+            ChargingRegulator::evaluate_gaming_adaptive_limit_ma(1600, 100, 47.5, 2),
+            1400
+        );
+        assert_eq!(
+            ChargingRegulator::evaluate_gaming_adaptive_limit_ma(1500, 150, 46.0, 10),
+            1400
+        );
+    }
+
+    #[test]
+    fn test_smart_limit_bypass_state_ignores_game_bypass_marker() {
+        assert!(ChargingRegulator::is_smart_limit_bypass_state(Some("state=bypass_limit cap=80 limit=80\n")));
+        assert!(!ChargingRegulator::is_smart_limit_bypass_state(Some("state=bypass_game cap=63\n")));
+        assert!(!ChargingRegulator::is_smart_limit_bypass_state(Some("state=bypass_forced cap=63\n")));
+        assert!(!ChargingRegulator::is_smart_limit_bypass_state(None));
     }
 
     #[test]

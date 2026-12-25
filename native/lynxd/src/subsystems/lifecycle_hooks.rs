@@ -317,6 +317,7 @@ impl LifecycleHooks {
         if Path::new(&custom_rules).is_file() {
             let _ = Command::new("sh")
                 .arg(&custom_rules)
+                .stdin(Stdio::null())
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
                 .status();
@@ -338,6 +339,9 @@ impl LifecycleHooks {
                     hotcache_script.to_str().unwrap_or("/data/adb/modules/Lynx/core/ufs_hotcache.sh"),
                     "--sync-back",
                 ])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
                 .status();
         }
         let _ = crate::subsystems::AdbController::disable();
@@ -386,11 +390,13 @@ impl LifecycleHooks {
         // 6. Reset Android Framework Services & Thermal Baseline
         let _ = Command::new("cmd")
             .args(["thermalservice", "reset"])
+            .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status();
         let _ = Command::new("cmd")
             .args(["wifi", "force-low-latency-mode", "disabled"])
+            .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status();
@@ -438,6 +444,7 @@ impl LifecycleHooks {
         for pkg in &["com.noir.lynx", "com.noir.lynx.debug", "bellavita.toast"] {
             let _ = Command::new("pm")
                 .args(["uninstall", pkg])
+                .stdin(Stdio::null())
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
                 .status();

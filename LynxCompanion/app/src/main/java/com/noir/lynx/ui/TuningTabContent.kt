@@ -118,7 +118,6 @@ fun TuningTabContent(
     onSelectedCategoryChange: (String?) -> Unit,
     tuningHubLazyState: androidx.compose.foundation.lazy.LazyListState,
     tuningHubFling: FlingBehavior,
-    subscreenLazyState: androidx.compose.foundation.lazy.LazyListState,
     subscreenFling: FlingBehavior,
     onAddAppClick: () -> Unit,
     onEditRuleClick: (AppProfileRule) -> Unit,
@@ -616,8 +615,9 @@ fun TuningTabContent(
                                         modifier = Modifier.weight(1f).fillMaxWidth()
                                     )
                                     else -> {
+                                        val fallbackListState = rememberLazyListState()
                                         LazyColumn(
-                                            state = subscreenLazyState,
+                                            state = fallbackListState,
                                             flingBehavior = subscreenFling,
                                             modifier = Modifier
                                                 .weight(1f)

@@ -476,6 +476,9 @@ pub const DEFAULT_CONFIG_TEMPLATE: &str = r#"{
             {
                 let _ = std::process::Command::new("/system/bin/setprop")
                     .args(&["lynx.mode", clean_p])
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
                     .status();
             }
         }

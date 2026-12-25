@@ -213,6 +213,9 @@ impl SystemController {
         };
         Command::new(bin)
             .args([key, val])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
             .status()
             .map(|s| s.success())
             .unwrap_or(false)
@@ -399,6 +402,9 @@ impl SystemController {
             );
             let _ = Command::new("/system/bin/sh")
                 .args(["-c", &wrapped])
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
                 .status();
         }
 

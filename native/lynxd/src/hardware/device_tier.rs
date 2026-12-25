@@ -34,6 +34,16 @@ pub struct VmProfileTargets {
     pub allow_drop_caches_full: bool,
 }
 
+/// Universal memcg v1 multitasking policy scoped strictly to 6GB & 8GB RAM tiers
+/// so 6–8 background apps stay warm in ZRAM without evicting critical UI or foreground apps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MemcgMultitaskPolicy {
+    pub system_swappiness: u32,
+    pub apps_fg_swappiness: u32,
+    pub apps_bg_swappiness: u32,
+    pub apps_bg_soft_limit_bytes: u64,
+}
+
 impl DeviceTier {
     pub const LOW_END_RAM_MAX_MB: u64 = 4500;
     pub const MID_RAM_MAX_MB: u64 = 6500;
@@ -558,17 +568,18 @@ impl DeviceTier {
     }
 
     /// Universal tier-aware `schedutil` rate limits `(up_rate_limit_us, down_rate_limit_us)`
-    /// for `balance` mode: protects Low-RAM/eMMC/single-cluster devices with instant 1ms ramp
-    /// and 4ms hold while filtering tiny <4.5ms Big-core idle wakes on UFS devices.
+    /// for `balance` mode: instant 0.5ms ramp-up paired with frame-coherent hold (10ms Little /
+    /// 16ms Big on Low-RAM/eMMC so frequencies do not dip mid-frame on 60Hz panels), while keeping
+    /// idle downclock 100% intact for daily battery efficiency.
     pub fn balance_schedutil_rates(&self, is_little: bool, is_single_cluster: bool) -> (&'static str, &'static str) {
         if self.is_low_end_ram || self.is_emmc_primary || is_single_cluster {
             if is_little || is_single_cluster {
-                ("1000", "4000")
+                ("500", "10000")
             } else {
-                ("1000", "8000")
+                ("500", "16000")
             }
         } else {
-            ("1000", "3000")
+            ("500", "8000")
         }
     }
 
@@ -614,6 +625,37 @@ impl DeviceTier {
     /// Daemon idle loop sleep seconds in stationary `balance`/`powersave` mode.
     pub fn balance_daemon_idle_sleep_secs(&self) -> u64 {
         if self.is_low_end_ram || self.is_emmc_primary { 5 } else { 4 }
+    }
+
+    /// True strictly for 6GB & 8GB RAM tiers (4.5 GB < RAM <= 9.0 GB), leaving
+    /// <=4.5 GB low-RAM and >=10 GB flagship tiers untouched.
+    pub fn is_multitask_memcg_tier(&self) -> bool {
+        self.total_ram_mb > Self::LOW_END_RAM_MAX_MB && self.total_ram_mb <= 9000
+    }
+
+    /// Computes universal 3-group memcg v1 multitasking policy (`system`, `apps`, `apps_bg`)
+    /// strictly for 6GB & 8GB ZRAM-enabled devices.
+    pub fn memcg_multitask_policy(&self, profile: &str) -> Option<MemcgMultitaskPolicy> {
+        if !self.is_multitask_memcg_tier() || !self.has_zram {
+            return None;
+        }
+        let prof = profile.trim().to_ascii_lowercase();
+        let is_gaming = matches!(prof.as_str(), "performance" | "extreme" | "gaming" | "game");
+        let is_6gb = self.total_ram_mb <= Self::MID_RAM_MAX_MB;
+        let (system_swappiness, apps_fg_swappiness, apps_bg_swappiness, pct) = match (is_6gb, is_gaming) {
+            (true, true) => (15, 50, 95, 22u64),
+            (true, false) => (15, 50, 85, 35u64),
+            (false, true) => (15, 45, 90, 28u64),
+            (false, false) => (15, 45, 80, 45u64),
+        };
+        let apps_bg_soft_limit_bytes =
+            (self.total_ram_mb.saturating_mul(pct) / 100).saturating_mul(1024 * 1024);
+        Some(MemcgMultitaskPolicy {
+            system_swappiness,
+            apps_fg_swappiness,
+            apps_bg_swappiness,
+            apps_bg_soft_limit_bytes,
+        })
     }
 }
 
@@ -775,13 +817,13 @@ mod tests {
         let ufs_8g = DeviceTier::classify(7812, Some(BlockDeviceType::Ufs), false, false);
 
         // Low-RAM/eMMC keeps fast 1ms Little ramp & 4ms hold while holding Big cluster 8ms to eliminate 60Hz sawtooth
-        assert_eq!(low_emmc.balance_schedutil_rates(true, false), ("1000", "4000"));
-        assert_eq!(low_emmc.balance_schedutil_rates(false, false), ("1000", "8000"));
-        assert_eq!(low_emmc.balance_schedutil_rates(true, true), ("1000", "4000"));
+        assert_eq!(low_emmc.balance_schedutil_rates(true, false), ("500", "10000"));
+        assert_eq!(low_emmc.balance_schedutil_rates(false, false), ("500", "16000"));
+        assert_eq!(low_emmc.balance_schedutil_rates(true, true), ("500", "10000"));
 
-        // High-RAM UFS uses symmetric 1ms instant ramp-up and 3ms hold across Little & Big clusters
-        assert_eq!(ufs_8g.balance_schedutil_rates(true, false), ("1000", "3000"));
-        assert_eq!(ufs_8g.balance_schedutil_rates(false, false), ("1000", "3000"));
+        // High-RAM UFS uses symmetric 0.5ms instant ramp-up and 8ms hold across Little & Big clusters
+        assert_eq!(ufs_8g.balance_schedutil_rates(true, false), ("500", "8000"));
+        assert_eq!(ufs_8g.balance_schedutil_rates(false, false), ("500", "8000"));
 
         // Background uclamp caps protect Low-RAM/eMMC breathing room and system-background HAL headroom
         assert_eq!(low_emmc.background_uclamp_max_pct("balance"), Some((45, 90)));
@@ -818,5 +860,39 @@ mod tests {
 
         let ufs_8g = DeviceTier::classify(7812, Some(BlockDeviceType::Ufs), false, false);
         assert_eq!(ufs_8g.dirty_bytes_caps("balance"), None);
+    }
+
+    #[test]
+    fn memcg_multitask_policy_targets_only_6gb_and_8gb_zram_tiers() {
+        let ram4g = DeviceTier::classify_with_vm_caps(3663, Some(BlockDeviceType::Emmc), false, false, false, true);
+        let ram6g = DeviceTier::classify_with_vm_caps(6000, Some(BlockDeviceType::Ufs), false, false, false, true);
+        let ram8g = DeviceTier::classify_with_vm_caps(7028, Some(BlockDeviceType::Ufs), false, false, false, true);
+        let ram12g = DeviceTier::classify_with_vm_caps(12000, Some(BlockDeviceType::Ufs), false, false, true, true);
+        let ram8g_no_zram = ram8g.with_zram(false);
+
+        assert!(!ram4g.is_multitask_memcg_tier());
+        assert!(ram6g.is_multitask_memcg_tier());
+        assert!(ram8g.is_multitask_memcg_tier());
+        assert!(!ram12g.is_multitask_memcg_tier());
+
+        assert_eq!(ram4g.memcg_multitask_policy("balance"), None);
+        assert_eq!(ram12g.memcg_multitask_policy("balance"), None);
+        assert_eq!(ram8g_no_zram.memcg_multitask_policy("balance"), None);
+
+        let p6_bal = ram6g.memcg_multitask_policy("balance").unwrap();
+        assert_eq!((p6_bal.system_swappiness, p6_bal.apps_fg_swappiness, p6_bal.apps_bg_swappiness), (15, 50, 85));
+        assert_eq!(p6_bal.apps_bg_soft_limit_bytes, 2100 * 1024 * 1024);
+
+        let p6_game = ram6g.memcg_multitask_policy("extreme").unwrap();
+        assert_eq!((p6_game.system_swappiness, p6_game.apps_fg_swappiness, p6_game.apps_bg_swappiness), (15, 50, 95));
+        assert_eq!(p6_game.apps_bg_soft_limit_bytes, 1320 * 1024 * 1024);
+
+        let p8_bal = ram8g.memcg_multitask_policy("balance").unwrap();
+        assert_eq!((p8_bal.system_swappiness, p8_bal.apps_fg_swappiness, p8_bal.apps_bg_swappiness), (15, 45, 80));
+        assert_eq!(p8_bal.apps_bg_soft_limit_bytes, 3162 * 1024 * 1024);
+
+        let p8_game = ram8g.memcg_multitask_policy("performance").unwrap();
+        assert_eq!((p8_game.system_swappiness, p8_game.apps_fg_swappiness, p8_game.apps_bg_swappiness), (15, 45, 90));
+        assert_eq!(p8_game.apps_bg_soft_limit_bytes, 1967 * 1024 * 1024);
     }
 }

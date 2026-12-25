@@ -1,3 +1,61 @@
+# Lynx [Daily Balance Responsiveness, Stuck Thermal Recovery, Scroll Isolation & lynxd Sync] 7.0.0-RC629
+Released on: 2026-12-26
+> Bundled `lynxd v0.5.0 (7.0.0-RC629 rev=1321)` — V7 Locked (`SHA-256: e1ce8ba45030afc7e0cd8ccd3f81d19fac1016449460c85229ba5359e1170e79`)
+
+### Perbaikan & Optimasi Terbaru
+- **Auto-Heal Batas Maksimum CPU & `thermal_zone` Macet (`cluster.rs`, `thermal.rs`, `CpuCeilingAndVmGuard.kt`)**:
+  - Mendeteksi anomali `scaling_max_freq < cpuinfo_max_freq` (>= max(200 MHz, 10%)) pada mode harian `balance`/`auto` tanpa mengganggu profil hemat daya, kunci pengguna (`0444`), maupun batas suhu aman (`CPU < 75 °C`, `Baterai < 44 °C`).
+  - Menaikkan trip pasif kulit prematur (< 55 °C → 60 °C/75 °C) terlebih dahulu lalu mengembalikan `policy=step_wise` (menjaga `mode=enabled` agar JEITA tetap aman) sehingga kernel melepas `instance->target` yang tertahan.
+- **Tuning `schedutil` Mode `balance` Responsif & Hemat Daya (`device_tier.rs`)**:
+  - Low-RAM/eMMC: `1000/4000` & `1000/8000` → **`500/10000`** (Little) & **`500/16000`** (Big) agar frekuensi tidak turun di tengah frame 60 Hz (`16,6 ms`), namun tetap downclock penuh saat idle; UFS: `1000/3000` → **`500/8000`**.
+- **Isolasi Total Posisi Scroll Antar-Tab & Sub-Halaman (`MainDashboard.kt`, `TuningTabContent.kt`, `ToolsTabContent.kt`, `TuningTabSubscreenPagers.kt`, `ThermalSubscreen.kt`, `SystemSubscreen.kt`)**:
+  - Menghapus `LazyListState` bersama dan seluruh `LazyListState.Saver` lintas-kunjungan sehingga perpindahan tab/sub-halaman tidak pernah membawa posisi scroll tab lain.
+- **MGLRU, ZRAM 64-bit & Default `adb_keepalive = false`**:
+  - MGLRU probing `7 → 3 → y → 1` dengan cache batas maksimum kernel, pengecekan ZRAM aman untuk >= 4 GB di `mksh`, dan default `adb_keepalive.enabled = false`.
+
+# Lynx [Universal Anti-Stutter Engine: Behavioral Active-Worker Priority Guard, cpu:/top-app Leak Sweeper & MicroSD 64KB Anti-CRC Cap] 7.0.0-RC628
+Released on: 2026-12-22
+> Bundled `lynxd v0.5.0 (7.0.0-RC628 rev=1320)` — V7 Locked (`SHA-256: c7923868beb0c7c5d944f032b85fe61786e4e242a61f542fcdef8e377232f537`)
+
+### Universal Anti-Stutter Engine (Zero Game / Engine Hardcoding)
+- **Behavioral Active-Worker Promotion + 4s Per-TID Priority Guard ([game.rs](file:///E:/Data/GitHub/Lynx/native/lynxd/src/subsystems/game.rs), [runner.rs](file:///E:/Data/GitHub/Lynx/native/lynxd/src/daemon/runner.rs))**:
+  - Menambahkan `resolve_thread_target_nice()` yang otomatis mempromosikan thread pekerja aktif (`is_engine_worker_pool || eff_ticks >= 20`) dari engine game apa pun (Unity, UE4/5, Cocos, Godot, C++ kustom, emulator) ke **`nice -10`** tanpa mengorbankan `AntiCheatSafe` (`0`) maupun `QuarantineLow` (`+10`).
+  - Menambahkan `ACTIVE_GAME_HOT_TIDS` (top-24 TID) + `guard_active_game_thread_priorities(pid)` setiap `4 detik` (nol `read_dir("/proc")` / `task/`) dengan `parse_stat_nice()` aman terhadap spasi/kurung pada nama thread untuk langsung memulihkan `nice` jika mesin game menurunkannya kembali ke `+10`.
+- **Universal `cpu:/top-app` Leak Sweeper ([runner.rs](file:///E:/Data/GitHub/Lynx/native/lynxd/src/daemon/runner.rs))**:
+  - Menambahkan `should_demote_from_top_app_cpuctl()` dan `sweep_stale_top_app_cpuctl_for_game()` (membaca hanya `top-app/cgroup.procs`) untuk memindahkan proses latar belakang yang bocor (`Launcher3`, `freeform`, `sidebar`, `dolby`, dll.) ke `cpu:/foreground` saat gaming aktif sambil tetap mengecualikan game aktif + subprocess, `surfaceflinger`, `composer`, `audioserver`, `audio-hal`, `media.codec`, `cameraserver`, `system_server`, IME, dan `com.noir.lynx`. Dipulihkan otomatis saat `game_off`.
+- **Universal External MicroSD Anti-CRC DMA Cap ([storage.rs](file:///E:/Data/GitHub/Lynx/native/lynxd/src/hardware/storage.rs), [game.rs](file:///E:/Data/GitHub/Lynx/native/lynxd/src/subsystems/game.rs))**:
+  - Mengubah profil `performance`/`extreme` khusus `BlockDeviceType::Sd` menjadi `max_sectors_kb=64`, `nr_requests=64`, `fifo_batch=16` (internal UFS `sda`/`sdc` dan eMMC tidak tersentuh) untuk mencegah error CRC `err=-84` & POR freeze `1.25s` saat streaming aset besar.
+- **Verifikasi Live (`H812X69801234567`, Genshin `extreme` aktif, ARM64 `108/108` unit tests PASS)**:
+  - **`mmcblk0` queue**: `max_sectors_kb=64 nr_requests=64 ra=64 fifo_batch=16` (`sda`/`sdc` tetap `512/64/128/16`), **`MMC0_ERR_DELTA=0`**.
+  - **`/dev/cpuctl/top-app/cgroup.procs`**: bersih (nol `launcher3`/`freeform`/`sidebar`/`dolby` bocor).
+  - **Worker Threads**: `UnityGfxDeviceW`/`UnityMain` `-20` (core `7`/`6`), 3× `Worker Thread` terkunci stabil **`-10 → -10`** (+15 dtk), `MIHOYO_NETWORK` `-10`, bahkan thread generik `Thread-123` otomatis dipromosikan `0 → -10`.
+  - **`lynxd` CPU (15 dtk steady gaming)**: **`0.80%`** (`self=0.80%`, `child=0.00%` — turun **-93%** dari `11.78%`!), `global_uclamp=0`, `cpu.uclamp.min=0664 (70.00%)`, `LIBPERFMGR_FD_NEG1=0`, `AVC_DENIED=0`, `FATAL_CRASH=0`.
+
+# Lynx [Universal Daemon CPU & Fork-Storm Elimination, PowerHAL-Cooperative uclamp 0664, Zero Global uclamp Pollution & Safe sd_reprobe] 7.0.0-RC627
+Released on: 2026-12-22
+> Bundled `lynxd v0.5.0 (7.0.0-RC627 rev=1319)` — V7 Locked (`SHA-256: e44e24fb8d7d83b273349650cb8be5ccb59d958a730d5fe8a435a1cf1aa4c0f1`)
+
+### Universal `lynxd` Performance, Cooperative Scheduling & Syscall Optimization
+- **Zero-Fork `settings_global.xml` `mtime` Gates ([charging.rs](file:///E:/Data/GitHub/Lynx/native/lynxd/src/hardware/charging.rs), [display.rs](file:///E:/Data/GitHub/Lynx/native/lynxd/src/subsystems/display.rs))**:
+  - Menambahkan `settings_global_changed_or_fallback()` pada `sync_external_charging_request()` dan `sync_external_refresh_rate_request()` untuk melewati spawn `/system/bin/settings` saat `settings_global.xml` tidak berubah (mengeliminasi 60+ fork/menit di idle & gaming).
+- **Display FPS Probe & Anti-Drift Backoff ([display.rs](file:///E:/Data/GitHub/Lynx/native/lynxd/src/subsystems/display.rs))**:
+  - Membatasi probe `dumpsys SurfaceFlinger` FPS hanya untuk aplikasi `Game`/`Benchmark` aktual (bukan Launcher saat mode `performance`), serta menambahkan `game_fps_probe_interval_ms()` (`5s` → `30s` saat cadence stabil/60fps-capped) dan menaikkan anti-drift verify `10s → 30s`.
+- **Charging & Thermal Sysfs Caching / Short-Circuit ([charging.rs](file:///E:/Data/GitHub/Lynx/native/lynxd/src/hardware/charging.rs))**:
+  - `OnceLock` cache untuk `is_mediatek_soc()`, `is_qualcomm_soc()`, daftar `ONLINE_RAIL_PATHS`, dan node thermal baterai (menghindari `mtktswmt` SDIO stall kecuali fallback terakhir + cache 2s `read_real_battery_temp_dc()`).
+  - Short-circuit + cache 350ms pada `is_hardware_plugged()` (langsung `return true` saat rail online `"1"` tanpa membaca `battery/status`, `type`, atau `ADC_Charger_Voltage`).
+  - Throttle steady-state `ChargingRegulator::tick()` ke `3s`, `ensure_power_supply_traversal()` ke `60s`, `neutralise_battery_cooling_devices()` ke `30s`, dan deduplikasi penulisan `/sys/power/wake_lock` / `wake_unlock`.
+- **Foreground Cgroup Snapshot Hash & Hot-Loop Trim ([detector.rs](file:///E:/Data/GitHub/Lynx/native/lynxd/src/daemon/foreground/detector.rs), [runner.rs](file:///E:/Data/GitHub/Lynx/native/lynxd/src/daemon/runner.rs), [adb.rs](file:///E:/Data/GitHub/Lynx/native/lynxd/src/subsystems/adb.rs))**:
+  - Menambahkan FNV-1a snapshot hash (`fnv1a_bytes()`) pada cgroup `top-app`/`foreground` untuk melewati crawl `/proc/<pid>` saat daftar PID tidak berubah, serta menaikkan TTL cache `dumpsys` kandidat sama `10s → 30s`.
+  - Cache PID `SystemUI` di `shield_systemui_fast()`, backoff recheck gaming `10s → 30s` dan karantina notif `20s → 45s`, mencegah subcycle 4 Hz saat idle di profil `performance`, throttle `refresh_dev_tele` (`3s/5s`), serta menghilangkan duplikasi `AdbController::tick()` (throttle `10s` + backoff heal `30s`).
+- **PowerHAL-Cooperative `uclamp` & Safe `sd_reprobe` ([translator.rs](file:///E:/Data/GitHub/Lynx/native/lynxd/src/hardware/translator.rs), [game.rs](file:///E:/Data/GitHub/Lynx/native/lynxd/src/subsystems/game.rs), [scheduler_guardian.rs](file:///E:/Data/GitHub/Lynx/native/lynxd/src/subsystems/scheduler_guardian.rs), [runner.rs](file:///E:/Data/GitHub/Lynx/native/lynxd/src/daemon/runner.rs))**:
+  - Menjaga `/proc/sys/kernel/sched_util_clamp_min = 0` saat per-cgroup `top-app/cpu.uclamp.min` tersedia.
+  - Mempertahankan izin kooperatif **`0664`** (menghapus kunci `0444`) pada `cpu.uclamp.{min,latency_sensitive}` sehingga `libperfmgr` `fd: -1` turun dari `199 → 0`.
+  - Menambahkan guard `game_active` dan `status.cap_hz` pada `decide_sd_recovery_target()` agar kartu SD kronis tidak berosilasi CRC selama gaming.
+- **Verifikasi Live (`H812X69801234567`, ARM64 `86/86` targeted unit tests PASS)**:
+  - **Home / Idle (plugged, `performance`)**: CPU `~6.80% → 1.20%` (`self=1.00%`, `child=0.20%`, **-82%**), `syscr` `2,202 → 1,097 / 10s`.
+  - **Genshin Impact (`extreme`)**: Initial 30s (termasuk launch burst `t=3–6s`) `11.78% → 3.53%` (**-70%**); steady-state (`t > 8s`) **`11.78% → 1.40%`** (`self=1.40%`, `child=0.00%`, **-88%**, **0% child fork**).
+  - **Safety Invariants**: `libperfmgr cpu.uclamp.min fd: -1 = 0`, global `sched_util_clamp_min = 0`, `cpu.uclamp.min = 0664` (`40.00%` idle / `69.92%` Genshin), `SD_ERR_DELTA = 0`, `AVC_DENIED = 0`, `state=bypass_game`, `0` crash.
+
 # Lynx [Anti-Stutter Game Engine Overhaul: 2-Pass Dual-UnityMain Pinning, Download/Telemetry Quarantine, SF/HWC Top-App, Touch SPI3 IRQ, WiFi CAM & Swappiness 10] 7.0.0-RC580
 Released on: 2026-12-08
 > Lynx Kernel Manager v3.4.185 (Bundled `lynxd rev=1272`)

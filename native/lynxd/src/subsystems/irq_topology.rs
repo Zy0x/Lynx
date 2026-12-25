@@ -458,7 +458,13 @@ impl IrqTopology {
                     || comm.contains("touch"));
             if matches_irq || matches_ctrl || matches_touch_kthread {
                 for bin in &["taskset", "/system/bin/taskset"] {
-                    if let Ok(st) = Command::new(bin).args(["-p", target_mask, &pid_str]).status() {
+                    if let Ok(st) = Command::new(bin)
+                        .args(["-p", target_mask, &pid_str])
+                        .stdin(std::process::Stdio::null())
+                        .stdout(std::process::Stdio::null())
+                        .stderr(std::process::Stdio::null())
+                        .status()
+                    {
                         if st.success() {
                             pinned += 1;
                             break;

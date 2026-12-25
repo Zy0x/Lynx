@@ -31,6 +31,11 @@ static LAST_APP_SWITCH_MS: AtomicU64 = AtomicU64::new(0);
 static LAST_GAME_FPS_PROBE_MS: AtomicU64 = AtomicU64::new(0);
 static GAME_LOW_FPS_STREAK: AtomicU32 = AtomicU32::new(0);
 static GAME_DYNAMIC_HZ_CACHED: AtomicU32 = AtomicU32::new(0);
+static LAST_EXTERNAL_RR_POLL_MS: AtomicU64 = AtomicU64::new(0);
+static LAST_EXTERNAL_RR_SYNC_TS: AtomicU64 = AtomicU64::new(0);
+static EXTERNAL_RR_SYNC_INIT: AtomicBool = AtomicBool::new(false);
+static LAST_RR_SETTINGS_MTIME_NS: AtomicU64 = AtomicU64::new(0);
+static LAST_RR_SETTINGS_FALLBACK_EPOCH: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone, Default)]
 pub struct DisplayModeTable {
@@ -377,7 +382,7 @@ impl DisplayController {
             Self::write_opt("/proc/sys/kernel/sched_latency_ns", &latency_ns.to_string());
             Self::write_opt("/proc/sys/kernel/sched_min_granularity_ns", &min_gran_ns.to_string());
             Self::write_opt("/proc/sys/kernel/sched_wakeup_granularity_ns", &wakeup_gran_ns.to_string());
-            Self::write_opt("/proc/sys/kernel/sched_migration_cost_ns", "1000000");
+            Self::write_opt("/proc/sys/kernel/sched_migration_cost_ns", "500000");
             // Keep NT36672C SPI at verified 15MHz (20MHz degrades flex signal integrity to fw_ver=0xFF)
             if !std::fs::read_to_string("/proc/nvt_spi_speed").map(|s| s.contains("15000000")).unwrap_or(false) {
                 Self::write_opt("/proc/nvt_spi_speed", "15000000");
@@ -389,7 +394,7 @@ impl DisplayController {
             Self::write_opt("/proc/sys/kernel/sched_latency_ns", "8000000");
             Self::write_opt("/proc/sys/kernel/sched_min_granularity_ns", "1500000");
             Self::write_opt("/proc/sys/kernel/sched_wakeup_granularity_ns", "1500000");
-            Self::write_opt("/proc/sys/kernel/sched_migration_cost_ns", "1500000");
+            Self::write_opt("/proc/sys/kernel/sched_migration_cost_ns", "500000");
             crate::subsystems::game::GameController::prioritize_surfaceflinger(
                 Self::resolve_surfaceflinger_nice(target_hz, active_game),
             );
@@ -621,7 +626,8 @@ impl DisplayController {
              settings put secure user_refresh_rate 0 2>/dev/null; \
              settings put global min_refresh_rate {min} 2>/dev/null; \
              settings put global peak_refresh_rate {peak} 2>/dev/null; \
-             settings put global user_refresh_rate 0 2>/dev/null",
+             settings put global user_refresh_rate 0 2>/dev/null; \
+             settings put global infinix_refresh_rate_mode 0 2>/dev/null",
             min = min_hz_str,
             peak = peak_hz_str,
         );
@@ -643,6 +649,7 @@ impl DisplayController {
              settings put global min_refresh_rate {hz} 2>/dev/null; \
              settings put global peak_refresh_rate {hz} 2>/dev/null; \
              settings put global user_refresh_rate {t} 2>/dev/null; \
+             settings put global infinix_refresh_rate_mode {t} 2>/dev/null; \
              tr=$(settings get system tran_refresh_mode 2>/dev/null); \
              [ -n \"$tr\" ] && [ \"$tr\" != \"null\" ] && settings put system tran_refresh_mode {t} 2>/dev/null",
             hz = hz_str,
@@ -742,6 +749,24 @@ impl DisplayController {
             || p.contains("trebuchet")
     }
 
+    pub(crate) fn is_static_or_reading_app(pkg: &str) -> bool {
+        let p = pkg.trim().to_ascii_lowercase();
+        p.contains("kindle")
+            || p.contains("tachiyomi")
+            || p.contains("mihon")
+            || p.contains("moonreader")
+            || p.contains("readera")
+            || p.contains("adobe.reader")
+            || p.contains("wps")
+            || p.contains("maps")
+            || p.contains("waze")
+            || p.contains("clock")
+            || p.contains("deskclock")
+            || p.contains("calculator")
+            || p.contains("gallery")
+            || p.contains("photos")
+    }
+
     /// Immediately restores high refresh rate on physical screen wake so post-deep-sleep gestures
     /// and Recents transitions never start stuck at 60Hz.
     #[inline]
@@ -786,6 +811,91 @@ impl DisplayController {
         });
     }
 
+    pub(crate) fn game_fps_probe_interval_ms(
+        is_capped_60_game: bool,
+        cached_hz: u32,
+        low_fps_streak: u32,
+    ) -> u64 {
+        if is_capped_60_game || (cached_hz > 0 && low_fps_streak >= 3) {
+            30_000
+        } else {
+            5_000
+        }
+    }
+
+    fn sync_external_refresh_rate_request(now_ms: u64) {
+        let last_poll = LAST_EXTERNAL_RR_POLL_MS.load(Ordering::Relaxed);
+        if now_ms.saturating_sub(last_poll) < 2000 {
+            return;
+        }
+        LAST_EXTERNAL_RR_POLL_MS.store(now_ms, Ordering::Relaxed);
+        let xml_path = Path::new("/data/system/users/0/settings_global.xml");
+        let initialized = EXTERNAL_RR_SYNC_INIT.load(Ordering::Relaxed);
+        if !crate::hardware::ChargingRegulator::settings_global_changed_or_fallback(
+            xml_path,
+            initialized,
+            &LAST_RR_SETTINGS_MTIME_NS,
+            now_ms / 1000,
+            &LAST_RR_SETTINGS_FALLBACK_EPOCH,
+        ) {
+            return;
+        }
+        let ts_raw = match Self::run_cmd("settings", &["get", "global", "infinix_refresh_rate_sync_ts"]) {
+            Ok(out) => String::from_utf8_lossy(&out.stdout).trim().to_string(),
+            Err(_) => return,
+        };
+        let ts = match ts_raw.parse::<u64>() {
+            Ok(v) if v > 0 => v,
+            _ => {
+                EXTERNAL_RR_SYNC_INIT.store(true, Ordering::Relaxed);
+                return;
+            }
+        };
+        if !EXTERNAL_RR_SYNC_INIT.swap(true, Ordering::AcqRel) {
+            LAST_EXTERNAL_RR_SYNC_TS.store(ts, Ordering::Relaxed);
+            return;
+        }
+        let prev_ts = LAST_EXTERNAL_RR_SYNC_TS.load(Ordering::Relaxed);
+        if ts <= prev_ts {
+            return;
+        }
+        LAST_EXTERNAL_RR_SYNC_TS.store(ts, Ordering::Relaxed);
+        let mode_raw = match Self::run_cmd("settings", &["get", "global", "infinix_refresh_rate_mode"]) {
+            Ok(out) => String::from_utf8_lossy(&out.stdout).trim().to_string(),
+            Err(_) => return,
+        };
+        let req_mode = mode_raw.parse::<u32>().unwrap_or(0);
+        let _ = fs::remove_file(SESSION_HZ_OVERRIDE_PATH);
+        let _ = ConfigStore::set(
+            "display_touch.refresh_rate_lock",
+            &req_mode.to_string(),
+            "val",
+        );
+        CACHED_REFRESH_LOCK_HZ.store(req_mode, Ordering::Relaxed);
+        LAST_CFG_MTIME_MS.store(0, Ordering::Relaxed);
+        LAST_CFG_SIZE.store(0, Ordering::Relaxed);
+
+        let modes = Self::get_display_modes();
+        if req_mode == 0 {
+            WAS_HZ_LOCKED.store(false, Ordering::Relaxed);
+            STEADY_SOCIAL_HZ_LOCKED.store(false, Ordering::Relaxed);
+            let low_hz = modes.supported_rates.first().copied().unwrap_or(60);
+            let high_hz = modes.supported_rates.last().copied().unwrap_or(low_hz);
+            let _ = Self::run_cmd("cmd", &["display", "clear-user-preferred-display-mode", "0"]);
+            let _ = Self::run_cmd("service", &["call", "SurfaceFlinger", "1035", "i32", "-1"]);
+            Self::sync_android_auto_refresh_settings(&format!("{}.0", low_hz), &format!("{}.0", high_hz));
+            CURRENT_DISPLAY_HZ.store(0, Ordering::Relaxed);
+            Logger::info("[DISPLAY] External sync -> Auto adaptive refresh rate");
+        } else {
+            let chosen = Self::resolve_app_rule_hz(Some(req_mode), &modes.supported_rates).unwrap_or(req_mode);
+            let sf_id = modes.sf_modes.iter().find(|(hz, _)| *hz == chosen).map(|(_, id)| *id);
+            WAS_HZ_LOCKED.store(true, Ordering::Relaxed);
+            Self::apply_hz_hardware(chosen, sf_id);
+            CURRENT_DISPLAY_HZ.store(chosen, Ordering::Relaxed);
+            Logger::info(format!("[DISPLAY] External sync -> locked {} Hz", chosen));
+        }
+    }
+
     pub fn tick_dynamic_display_scaler(
         fg_app: Option<&ForegroundApp>,
         active_profile: &str,
@@ -795,6 +905,12 @@ impl DisplayController {
         if !is_screen_on || !Self::has_multi_hz() {
             return;
         }
+
+        let now_poll_ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis() as u64;
+        Self::sync_external_refresh_rate_request(now_poll_ms);
 
         let modes = Self::get_display_modes();
 
@@ -848,12 +964,15 @@ impl DisplayController {
         let is_app_switch_grace = Self::is_within_app_switch_grace(
             now_ms,
             LAST_APP_SWITCH_MS.load(Ordering::Relaxed),
-            4500,
+            2200,
         );
 
+        let is_actual_game_app = fg_app
+            .map(|a| a.category == AppCategory::Game || a.category == AppCategory::Benchmark)
+            .unwrap_or(false);
         let is_game = active_profile == "performance"
             || active_profile == "extreme"
-            || fg_app.map(|a| a.category == AppCategory::Game).unwrap_or(false);
+            || is_actual_game_app;
 
         let is_media = fg_app.map(|a| a.category == AppCategory::Media).unwrap_or(false);
         let is_social_feed = is_media
@@ -881,8 +1000,16 @@ impl DisplayController {
             .map(|a| Self::is_launcher_package(&a.package))
             .unwrap_or(false);
         let effective_multitask = is_multitask || is_launcher;
+        let is_static_reader = fg_app
+            .map(|a| Self::is_static_or_reading_app(&a.package))
+            .unwrap_or(false);
         let tier = crate::hardware::DeviceTier::cached_live();
-        let (kinetic_window_ms, dwell_ms) = tier.balance_display_idle_windows_ms(effective_multitask, is_social_feed);
+        let (base_kinetic_ms, base_dwell_ms) = tier.balance_display_idle_windows_ms(effective_multitask, is_social_feed);
+        let (kinetic_window_ms, dwell_ms) = if is_static_reader && !effective_multitask && !is_social_feed {
+            (base_kinetic_ms.min(1200), base_dwell_ms.min(1200))
+        } else {
+            (base_kinetic_ms, base_dwell_ms)
+        };
 
         let app_rule_hz = Self::resolve_app_rule_hz(
             fg_app.and_then(|a| a.target_refresh_rate),
@@ -896,9 +1023,13 @@ impl DisplayController {
                 .unwrap_or(false);
 
         let mut dynamic_game_hz: Option<u32> = None;
-        if is_game && app_rule_hz.is_none() && lock_cfg == 0 && active_profile != "powersave" {
+        if is_actual_game_app && app_rule_hz.is_none() && lock_cfg == 0 && active_profile != "powersave" {
             let last_probe = LAST_GAME_FPS_PROBE_MS.load(Ordering::Relaxed);
-            if now_ms.saturating_sub(last_probe) >= 3_000 {
+            let cached_before = GAME_DYNAMIC_HZ_CACHED.load(Ordering::Relaxed);
+            let streak_before = GAME_LOW_FPS_STREAK.load(Ordering::Relaxed);
+            let probe_interval =
+                Self::game_fps_probe_interval_ms(is_capped_60_game, cached_before, streak_before);
+            if now_ms.saturating_sub(last_probe) >= probe_interval {
                 LAST_GAME_FPS_PROBE_MS.store(now_ms, Ordering::Relaxed);
                 let measured = Self::run_cmd("dumpsys", &["SurfaceFlinger"])
                     .ok()
@@ -968,7 +1099,7 @@ impl DisplayController {
                 // Long-form video streaming (YouTube, Netflix, VLC, MX Player):
                 // If actively touching / scrubbing timeline: High Tier (120Hz)
                 // If watching video hands-off: Low Tier (60Hz) after 2s to match 24/30/60 FPS video and save ~35-40% battery
-                if TouchDetector::is_touch_recent(2000) || TouchDetector::is_touch_moving(2000) {
+                if TouchDetector::is_touch_recent(1500) || TouchDetector::is_touch_moving(1500) {
                     high_hz
                 } else {
                     low_hz
@@ -1025,10 +1156,10 @@ impl DisplayController {
             Self::apply_hz_auto_state(target_hz, sf_id, lock_gaming_bounds, is_social_feed);
             LAST_GAME_HZ_VERIFY_MS.store(now_ms, Ordering::Relaxed);
         } else if need_steady_lock && (target_hz >= 90 || enforce_exact_hz_lock) {
-            // Anti-drift guard: every 10s during gaming, per-app Hz lock, or social-feed playback,
+            // Anti-drift guard: every 30s during gaming, per-app Hz lock, or social-feed playback,
             // verify SurfaceFlinger's real activeMode was not drifted by Android DisplayModeDirector.
             let last_verify = LAST_GAME_HZ_VERIFY_MS.load(Ordering::Relaxed);
-            if now_ms.saturating_sub(last_verify) >= 10_000 {
+            if now_ms.saturating_sub(last_verify) >= 30_000 {
                 LAST_GAME_HZ_VERIFY_MS.store(now_ms, Ordering::Relaxed);
                 if let Some(live_hz) = Self::probe_live_active_hz() {
                     if live_hz + 5 < target_hz
@@ -1221,6 +1352,18 @@ mod tests {
     }
 
     #[test]
+    fn identifies_static_or_reading_apps_for_battery_saving_60hz() {
+        assert!(DisplayController::is_static_or_reading_app("com.amazon.kindle"));
+        assert!(DisplayController::is_static_or_reading_app("app.mihon"));
+        assert!(DisplayController::is_static_or_reading_app("com.google.android.apps.maps"));
+        assert!(DisplayController::is_static_or_reading_app("com.google.android.deskclock"));
+        assert!(DisplayController::is_static_or_reading_app("com.google.android.apps.photos"));
+        assert!(!DisplayController::is_static_or_reading_app("com.infinix.parts"));
+        assert!(!DisplayController::is_static_or_reading_app("com.zhiliaoapp.musically"));
+        assert!(!DisplayController::is_static_or_reading_app("com.miHoYo.GenshinImpact"));
+    }
+
+    #[test]
     fn detects_60fps_capped_heavy_3d_games() {
         assert!(DisplayController::is_60fps_capped_game("com.miHoYo.GenshinImpact"));
         assert!(DisplayController::is_60fps_capped_game("com.HoYoverse.hkrpgoversea"));
@@ -1259,5 +1402,13 @@ mod tests {
         assert_eq!(DisplayController::resolve_dynamic_game_hz(Some(88.0), 60, &rates, 0), Some(90));
         assert_eq!(DisplayController::resolve_dynamic_game_hz(Some(118.0), 60, &rates, 0), Some(120));
         assert_eq!(DisplayController::resolve_dynamic_game_hz(Some(88.0), 60, &[60, 120], 0), Some(120));
+    }
+
+    #[test]
+    fn game_fps_probe_interval_backs_off_when_cadence_settled() {
+        assert_eq!(DisplayController::game_fps_probe_interval_ms(false, 0, 0), 5_000);
+        assert_eq!(DisplayController::game_fps_probe_interval_ms(false, 60, 2), 5_000);
+        assert_eq!(DisplayController::game_fps_probe_interval_ms(false, 60, 3), 30_000);
+        assert_eq!(DisplayController::game_fps_probe_interval_ms(true, 0, 0), 30_000);
     }
 }

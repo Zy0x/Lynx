@@ -77,6 +77,9 @@ impl MaintenanceController {
                     hotcache_script.to_str().unwrap_or("/data/adb/modules/Lynx/core/ufs_hotcache.sh"),
                     "--sync-back",
                 ])
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
                 .status();
         }
         if !Self::is_device_busy() {
@@ -209,6 +212,9 @@ impl MaintenanceController {
             }
             let status = Command::new("cmd")
                 .args(["package", "compile", "-m", "speed-profile", "-p", pkg])
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
                 .status();
             if status.map(|s| s.success()).unwrap_or(false) {
                 compiled += 1;

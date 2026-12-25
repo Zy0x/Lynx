@@ -67,6 +67,9 @@ impl DevOptsController {
     fn run_shell_ok(script: &str) -> bool {
         Command::new("/system/bin/sh")
             .args(["-c", script])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
             .status()
             .map(|s| s.success())
             .unwrap_or(false)
