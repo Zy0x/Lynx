@@ -129,19 +129,17 @@ fun MainDashboard(
         pageCount = { 5 },
     )
     var programmaticTargetTab by remember { mutableStateOf<Int?>(null) }
-    var activePageScrolling by remember { mutableStateOf(false) }
+    val latestTab by rememberUpdatedState(uiState.currentTab)
 
     LaunchedEffect(uiState.currentTab) {
-        activePageScrolling = false
+        viewModel.isUserScrolling = false
     }
 
-    val isAnyScrollInProgress by remember {
-        derivedStateOf {
-            mainPagerState.isScrollInProgress || activePageScrolling
-        }
-    }
-    LaunchedEffect(isAnyScrollInProgress) {
-        viewModel.isUserScrolling = isAnyScrollInProgress
+    LaunchedEffect(mainPagerState) {
+        snapshotFlow { mainPagerState.isScrollInProgress }
+            .collect { scrolling ->
+                viewModel.isUserScrolling = scrolling
+            }
     }
 
     LaunchedEffect(uiState.currentTab, isSubscreenOpen) {
@@ -265,10 +263,13 @@ fun MainDashboard(
             // ── TAB 0: DASHBOARD ────────────────────────────────────────
             0 -> {
                 val dashboardLazyState = rememberLazyListState()
-                LaunchedEffect(dashboardLazyState.isScrollInProgress) {
-                    if (uiState.currentTab == 0) {
-                        activePageScrolling = dashboardLazyState.isScrollInProgress
-                    }
+                LaunchedEffect(dashboardLazyState) {
+                    snapshotFlow { dashboardLazyState.isScrollInProgress }
+                        .collect { scrolling ->
+                            if (latestTab == 0) {
+                                viewModel.isUserScrolling = scrolling || mainPagerState.isScrollInProgress
+                            }
+                        }
                 }
                 DashboardTabContent(
                     uiState = uiState,
@@ -304,10 +305,13 @@ fun MainDashboard(
             // ── TAB 1: TUNING HUB ────────────────────────────────────────
             1 -> {
                 val tuningHubLazyState = rememberLazyListState()
-                LaunchedEffect(tuningHubLazyState.isScrollInProgress) {
-                    if (uiState.currentTab == 1) {
-                        activePageScrolling = tuningHubLazyState.isScrollInProgress
-                    }
+                LaunchedEffect(tuningHubLazyState) {
+                    snapshotFlow { tuningHubLazyState.isScrollInProgress }
+                        .collect { scrolling ->
+                            if (latestTab == 1) {
+                                viewModel.isUserScrolling = scrolling || mainPagerState.isScrollInProgress
+                            }
+                        }
                 }
                 TuningTabContent(
                     uiState = uiState,
@@ -332,10 +336,13 @@ fun MainDashboard(
             // ── TAB 3: TOOLS (CATEGORIZED TOOLS & LAB HUB) ─
             3 -> {
                 val toolsHubLazyState = rememberLazyListState()
-                LaunchedEffect(toolsHubLazyState.isScrollInProgress) {
-                    if (uiState.currentTab == 3) {
-                        activePageScrolling = toolsHubLazyState.isScrollInProgress
-                    }
+                LaunchedEffect(toolsHubLazyState) {
+                    snapshotFlow { toolsHubLazyState.isScrollInProgress }
+                        .collect { scrolling ->
+                            if (latestTab == 3) {
+                                viewModel.isUserScrolling = scrolling || mainPagerState.isScrollInProgress
+                            }
+                        }
                 }
                 ToolsTabContent(
                     uiState = uiState,
@@ -382,12 +389,12 @@ fun MainDashboard(
                         )
                     )
             )
-            val dockTab = if (mainPagerState.isScrollInProgress) {
-                mainPagerState.currentPage.coerceIn(0, 4)
-            } else {
-                uiState.currentTab
-            }
-            LynxBottomNavigationDock(dockTab, currentAccent) { index -> viewModel.switchTab(index) }
+            MainDashboardDockHost(
+                mainPagerState = mainPagerState,
+                currentTab = uiState.currentTab,
+                currentAccent = currentAccent,
+                onSelectTab = { index -> viewModel.switchTab(index) },
+            )
         }
 
         // ── 3. Material Design 3 SnackbarHost ──────────────────────────
@@ -421,4 +428,23 @@ fun MainDashboard(
             }
         }
     }
+}
+
+@Composable
+private fun BoxScope.MainDashboardDockHost(
+    mainPagerState: androidx.compose.foundation.pager.PagerState,
+    currentTab: Int,
+    currentAccent: Color,
+    onSelectTab: (Int) -> Unit,
+) {
+    val dockTab by remember(mainPagerState, currentTab) {
+        derivedStateOf {
+            if (mainPagerState.isScrollInProgress) {
+                mainPagerState.currentPage.coerceIn(0, 4)
+            } else {
+                currentTab
+            }
+        }
+    }
+    LynxBottomNavigationDock(dockTab, currentAccent, onSelectTab)
 }

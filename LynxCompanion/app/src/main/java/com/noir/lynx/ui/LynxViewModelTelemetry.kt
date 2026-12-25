@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 
     internal fun LynxViewModel.startTelemetryPolling() {
         if (telemetryPollingJob?.isActive == true) return
+        val isLowRamTier = com.noir.lynx.feature.hud.overlay.HudMemoryPolicy.isLowRamDevice()
         telemetryPollingJob = viewModelScope.launch(Dispatchers.IO) {
             var counter = 0
             while (true) {
@@ -41,6 +42,22 @@ import kotlinx.coroutines.launch
                 // Main UI thread has 100% budget for smooth 60/90/120 FPS animation and touch tracking.
                 if (isUserScrolling) {
                     delay(300L)
+                    continue
+                }
+                val snapTab = _uiState.value.currentTab
+                val snapCat = _uiState.value.selectedTuningCategory
+                val isDashboardVisible = snapTab == 0
+                val isLiveTuningVisible = snapTab == 1 && snapCat in setOf("cpu", "gpu", "thermal", "charging", "memory")
+                // On non-telemetry hubs (Tuning Hub, Device Info, Tools, Settings), skip frequent
+                // polling and whole-tree _uiState copies so scrolling & tab swipes stay silky smooth.
+                if (!isDashboardVisible && !isLiveTuningVisible && !isBatteryScreenActive) {
+                    counter++
+                    if (counter % 6 == 0 && _uiState.value.state.charging.extremeChargingEnabled &&
+                        (_uiState.value.batteryDetails?.isCharging == true || (_uiState.value.batteryDetails?.currentMa ?: 0) > 200) &&
+                        _uiState.value.nativeStatus?.daemonRunning != true) {
+                        LynxRepository.reapplyExtremeChargingLock()
+                    }
+                    delay(if (isLowRamTier) 6000L else 4500L)
                     continue
                 }
                 // The battery route owns its own one-second battery refresh. CPU/GPU/thermal
@@ -70,7 +87,7 @@ import kotlinx.coroutines.launch
                     val gpu: GpuInfo
 
                     if (tel != null && tel.cpu.isNotEmpty()) {
-                        val livePerCoreMap = if (!isMonitorTabActive && (counter % 2 == 0 || LynxRepository.latestPerCoreLoads.isEmpty())) {
+                        val livePerCoreMap = if (!isMonitorTabActive && (isDashboardVisible || snapCat == "cpu") && (counter % 2 == 0 || LynxRepository.latestPerCoreLoads.isEmpty())) {
                             LynxRepository.sampleCpuStatLoads().second
                         } else {
                             LynxRepository.latestPerCoreLoads
@@ -220,9 +237,14 @@ import kotlinx.coroutines.launch
                 } catch (e: Exception) {
                     // Ignore transient read errors
                 }
-                val targetInterval = if (hasFastTel) 1500L else 2500L
+                val targetInterval = when {
+                    hasFastTel && isLowRamTier -> 2400L
+                    hasFastTel -> 1500L
+                    isLowRamTier -> 3500L
+                    else -> 2500L
+                }
                 val elapsed = System.currentTimeMillis() - startMs
-                val nextDelay = (targetInterval - elapsed).coerceAtLeast(300L)
+                val nextDelay = (targetInterval - elapsed).coerceAtLeast(400L)
                 delay(nextDelay)
             }
         }
