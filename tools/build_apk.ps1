@@ -3,7 +3,8 @@ param(
     [string]$Variant = "Release",
     [switch]$DisableBuildCache,
     [switch]$RunUnitTests,
-    [switch]$SkipRust
+    [switch]$SkipRust,
+    [switch]$ForceLowRam
 )
 
 $ErrorActionPreference = "Stop"
@@ -33,21 +34,48 @@ foreach ($dir in @($gradleCache, $androidHome, $tempDir)) {
 
 $env:ANDROID_USER_HOME = $androidHome
 $env:GRADLE_USER_HOME = $gradleCache
-$env:GRADLE_OPTS = "-Djava.io.tmpdir=$tempDir -Dorg.gradle.user.home=$gradleCache -Xmx3072m -XX:+UseG1GC"
+# Compact launcher JVM; real worker heap is controlled by LynxCompanion/gradle.properties (Rule 21).
+$launcherXmxMb = 1024
+$twoWorkersMinRamGb = 5.0
+$lowRamWarnGb = 2.0
+$lowRamAbortGb = 1.5
+$maxWorkersCap = 2
+$sharedManifestPath = "E:\Data\GitHub\Shared\AndroidToolchain\toolchain.json"
+if (Test-Path $sharedManifestPath) {
+    $bp = (Get-Content $sharedManifestPath -Raw | ConvertFrom-Json).buildProfile
+    if ($bp) {
+        if ($bp.launcherXmxMb) { $launcherXmxMb = [int]$bp.launcherXmxMb }
+        if ($bp.adaptiveTwoWorkersMinFreeRamGb) { $twoWorkersMinRamGb = [double]$bp.adaptiveTwoWorkersMinFreeRamGb }
+        if ($bp.lowRamWarnGb) { $lowRamWarnGb = [double]$bp.lowRamWarnGb }
+        if ($bp.lowRamAbortGb) { $lowRamAbortGb = [double]$bp.lowRamAbortGb }
+        if ($bp.maxWorkersCap) { $maxWorkersCap = [int]$bp.maxWorkersCap }
+    }
+}
+$env:GRADLE_OPTS = "-Djava.io.tmpdir=$tempDir -Dorg.gradle.user.home=$gradleCache -Xmx${launcherXmxMb}m -XX:+UseG1GC"
 
 try {
     [System.Diagnostics.Process]::GetCurrentProcess().PriorityClass = [System.Diagnostics.ProcessPriorityClass]::BelowNormal
     Write-Host "[SAFETY] Prioritas proses build diatur ke BelowNormal demi kestabilan sistem." -ForegroundColor Cyan
 } catch {}
 
-$freeRam = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB
-if ($freeRam -lt 2.0) {
-    Write-Warning "[SAFETY] Peringatan: Sisa RAM fisik rendah ($([math]::Round($freeRam, 2)) GB). Menjaga worker tunggal..."
+$freeRam = [math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB, 2)
+$javaCount = @(Get-Process -Name java -ErrorAction SilentlyContinue).Count
+if ($javaCount -gt 2) {
+    Write-Warning "[SAFETY] $javaCount proses Java aktif. Hindari build Gradle paralel bersamaan!"
+}
+if ($freeRam -lt $lowRamAbortGb -and -not $ForceLowRam) {
+    throw "[SAFETY] Sisa RAM fisik terlalu rendah ($freeRam GB < $lowRamAbortGb GB). Tutup aplikasi berat/tunggu build aktif, atau gunakan -ForceLowRam."
+}
+$workers = if ($freeRam -ge $twoWorkersMinRamGb -and $javaCount -le 2) { $maxWorkersCap } else { 1 }
+if ($freeRam -lt $lowRamWarnGb) {
+    Write-Warning "[SAFETY] Peringatan: Sisa RAM fisik rendah ($freeRam GB). Menjaga worker tunggal (--max-workers=1)..."
+} else {
+    Write-Host "[SAFETY] Sisa RAM: $freeRam GB | Java aktif: $javaCount | Launcher: -Xmx${launcherXmxMb}m | Workers: $workers" -ForegroundColor Gray
 }
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location "$repoRoot\LynxCompanion"
-$buildOptions = @("--no-daemon", "--no-configuration-cache", "--max-workers=1")
+$buildOptions = @("--no-daemon", "--no-configuration-cache", "--max-workers=$workers")
 if ($DisableBuildCache) { $buildOptions += "--no-build-cache" }
 if ($SkipRust) { $buildOptions += @("-x", ":app:buildHudCollector") }
 $unitTasks = @()

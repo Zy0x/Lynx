@@ -3,4 +3,4 @@ linker = "F:/Dev/toolchains/android-sdk/ndk/27.0.12077973/toolchains/llvm/prebui
 
 [build]
 target = "aarch64-linux-android"
-jobs = 4
+jobs = 2
